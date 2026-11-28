@@ -10,7 +10,7 @@ Actualizado: 2026-11-28. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 
 ## Siguiente, en orden (2026-11-27)
 
-La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada la build `6810e1fa3dfa` (27 nov, desde `430a74c`), con todo lo hecho hasta hoy y el core en `c86a157`. El usuario la está usando y avisa si algo falla.
+La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada la build `38d6aada1f5e` (28 nov, desde `6430bad`), con todo lo hecho hasta hoy y el core en `cfc3b7f`. El usuario la está usando y avisa si algo falla.
 
 1. **Usar la build instalada** y arreglar lo que salga ([P0](#p0--uso-diario-sin-sorpresas), fila 1). Hasta ahora, sin quejas.
 2. **Terminar de retirar Python de `media/`** ([F5](#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26)), en este orden:
@@ -19,7 +19,7 @@ La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada 
    - ~~(f) el golden como archivos en git~~ (27 nov);
    - (g) borrar `media/*.py`, salvo `legacy-save` y descargas.
 
-   Cómo encuentran el motor sin el checkout: **decidido por el usuario el 2026-11-28, por el registro** ([§10](vendor/nu9ve-core/contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28)). Hecho del lado de nüün el 28 nov, sin instalar: `nuun-engine serve` y la app escribe `installed/nuun.json` al arrancar ([STATUS](docs/STATUS.md#la-app-anota-su-instalación-registro-10--2026-11-28)). Antes de (g): instalar y comprobarlo en vivo, y que Clipper y Kyū lancen `serve` desde el registro en lugar de `nu9ve.py media` ([aviso](docs/platforms/media-cli-callers.md#aviso-para-la-sesión-de-clipper)).
+   Cómo encuentran el motor sin el checkout: **decidido por el usuario el 2026-11-28, por el registro** ([§10](vendor/nu9ve-core/contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28)). Hecho del lado de nüün el 28 nov e instalado en la M1 (`38d6aada1f5e`): `nuun-engine serve` y la app escribe `installed/nuun.json` al arrancar; un cliente por el registro lanzó `serve` y leyó el catálogo ([STATUS](docs/STATUS.md#la-app-anota-su-instalación-registro-10--2026-11-28)). Antes de (g): que Clipper y Kyū lancen `serve` desde el registro en lugar de `nu9ve.py media` ([aviso](docs/platforms/media-cli-callers.md#aviso-para-la-sesión-de-clipper)).
 3. **Lo que queda de U1 y U2** ([UX](#ux--acciones-y-procesos-pedido-del-usuario-2026-11-26)):
    - ~~la ventana compacta en su sitio y cómo restablecerla~~ y ~~la nota JPG+DNG del dron~~ (27 nov);
    - ~~abrir la compacta con el segundo disco~~ (27 nov);
