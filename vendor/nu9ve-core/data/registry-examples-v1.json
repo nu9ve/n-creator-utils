@@ -1,7 +1,7 @@
 {
   "contract": "contracts/nu9ve-registry-v1.md",
   "regenerate": "python3 -I scripts/registry-examples.py",
-  "note": "records: problem null means valid (§2, §3, §5); liveness: state against a process table (§4, §6); windows_start: §4 conversion; folders: §1; names: which files a client lists (§5).",
+  "note": "records: problem null means valid (§2, §3, §5); liveness: state against a process table (§4, §6); windows_start: §4 conversion; folders: §1; names: which files a client lists (§5); installed: §10.1 records, problem null means valid; launch: the command line of §10.3 for a valid record and a profile (null for none), with the executable unresolved.",
   "folders": [
     {
       "platform": "macos",
@@ -346,6 +346,242 @@
     {
       "filetime": 133761542451234569,
       "process_start_us": 1731680645123456
+    }
+  ],
+  "installed": [
+    {
+      "name": "installed app with its team",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": null
+    },
+    {
+      "name": "ad hoc: no team",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":null,\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": null
+    },
+    {
+      "name": "frames on stdio, no profile argument",
+      "file": "nove.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nove\",\"app_version\":\"0.40.0\",\"bundle\":\"/Applications/nove.app\",\"engine\":\"Contents/Helpers/nove-engine\",\"serve\":\"frames\",\"profile_arg\":false,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": null
+    },
+    {
+      "name": "a field the client does not know is ignored",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\",\"future\":{\"x\":1}}",
+      "problem": null
+    },
+    {
+      "name": "Windows package folder",
+      "file": "nove.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nove\",\"app_version\":\"0.40.0\",\"bundle\":\"C:\\\\Program Files\\\\WindowsApps\\\\nove_1.0_x64\",\"engine\":\"nove-engine.exe\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": null
+    },
+    {
+      "name": "the registry record is not an installed record",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-registry/1\",\"app\":\"nuun\",\"app_version\":\"0.12.0\",\"pid\":4242,\"process_start_us\":1795100645123456,\"transport\":{\"kind\":\"unix\",\"path\":\"/Users/qa/Library/Application Support/nove-development/engine/runtime/ipc\"},\"engine\":{\"contract\":\"nu9ve-engine/1\",\"protocol\":\"nove/1\",\"engine\":\"rust\",\"version\":\"0.12.0\"},\"capabilities\":[\"data_catalog_v1\",\"mcp_tools_v1\"],\"written_at\":\"2026-11-19T15:04:05Z\"}",
+      "problem": "missing_field"
+    },
+    {
+      "name": "another major version",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/2\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "unknown_contract"
+    },
+    {
+      "name": "file name and app differ",
+      "file": "clipper.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "app_mismatch"
+    },
+    {
+      "name": "profile_arg as a string",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":\"true\",\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "wrong_type"
+    },
+    {
+      "name": "team_id as a number",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":12,\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "wrong_type"
+    },
+    {
+      "name": "missing team_id",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "missing_field"
+    },
+    {
+      "name": "empty version",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_version"
+    },
+    {
+      "name": "relative bundle",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_bundle"
+    },
+    {
+      "name": "bundle with ..",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/../nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_bundle"
+    },
+    {
+      "name": "absolute engine",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"/usr/bin/python3\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_engine"
+    },
+    {
+      "name": "engine that climbs out",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"../../../usr/bin/python3\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_engine"
+    },
+    {
+      "name": "engine with a backslash",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents\\\\MacOS\\\\nuun\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_engine"
+    },
+    {
+      "name": "engine with an empty component",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents//nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_engine"
+    },
+    {
+      "name": "engine with arguments is just a strange name, never split",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine --evil\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": null
+    },
+    {
+      "name": "serve is not a command",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"rpc-serve\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_serve"
+    },
+    {
+      "name": "team_id in lower case",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"ab12cd34ef\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_team_id"
+    },
+    {
+      "name": "written_at with an offset",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T12:00:00-06:00\"}",
+      "problem": "bad_time"
+    },
+    {
+      "name": "over 16 KiB",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\",\"padding\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "problem": "too_large"
+    },
+    {
+      "name": "group-readable file",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "unsafe_permissions",
+      "stat": {
+        "kind": "file",
+        "owner": "self",
+        "mode": "0644"
+      }
+    }
+  ],
+  "launch": [
+    {
+      "name": "no profile",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": null,
+      "want": {
+        "argv": [
+          "/Users/qa/Applications/nuun.app/Contents/Resources/backend/nuun-engine",
+          "serve"
+        ],
+        "serve": "lines",
+        "signed": true
+      }
+    },
+    {
+      "name": "with a profile",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": "e64",
+      "want": {
+        "argv": [
+          "/Users/qa/Applications/nuun.app/Contents/Resources/backend/nuun-engine",
+          "serve",
+          "--profile",
+          "e64"
+        ],
+        "serve": "lines",
+        "signed": true
+      }
+    },
+    {
+      "name": "ad hoc says unsigned",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":null,\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": null,
+      "want": {
+        "argv": [
+          "/Users/qa/Applications/nuun.app/Contents/Resources/backend/nuun-engine",
+          "serve"
+        ],
+        "serve": "lines",
+        "signed": false
+      }
+    },
+    {
+      "name": "frames",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"frames\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": null,
+      "want": {
+        "argv": [
+          "/Users/qa/Applications/nuun.app/Contents/Resources/backend/nuun-engine",
+          "serve"
+        ],
+        "serve": "frames",
+        "signed": true
+      }
+    },
+    {
+      "name": "profile to an engine without --profile",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":false,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": "e64",
+      "want": {
+        "problem": "profile_unsupported"
+      }
+    },
+    {
+      "name": "profile that could be an option",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": "--help",
+      "want": {
+        "problem": "bad_profile_id"
+      }
+    },
+    {
+      "name": "the engine name is one argument, never split",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine --evil\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"AB12CD34EF\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "profile_id": null,
+      "want": {
+        "argv": [
+          "/Users/qa/Applications/nuun.app/Contents/Resources/backend/nuun-engine --evil",
+          "serve"
+        ],
+        "serve": "lines",
+        "signed": true
+      }
     }
   ]
 }

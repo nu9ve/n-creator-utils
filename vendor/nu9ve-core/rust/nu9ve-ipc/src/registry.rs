@@ -47,7 +47,7 @@ pub fn valid_profile_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
-fn valid_app(app: &str) -> bool {
+pub(crate) fn valid_app(app: &str) -> bool {
     let bytes = app.as_bytes();
     (1..=32).contains(&bytes.len())
         && bytes[0].is_ascii_lowercase()
@@ -69,7 +69,7 @@ fn valid_capability(capability: &str) -> bool {
         && version.bytes().all(|b| b.is_ascii_digit())
 }
 
-fn valid_utc(text: &str) -> bool {
+pub(crate) fn valid_utc(text: &str) -> bool {
     let b = text.as_bytes();
     let digits = |range: std::ops::Range<usize>| range.into_iter().all(|i| b[i].is_ascii_digit());
     if b.len() < 20 || !b.ends_with(b"Z") {
@@ -346,7 +346,7 @@ pub struct Entry {
 }
 
 /// §5: the folder must be this user's and private before anything in it is trusted.
-fn folder_is_private(dir: &Path) -> io::Result<()> {
+pub(crate) fn folder_is_private(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -363,7 +363,7 @@ fn folder_is_private(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn read_private(path: &Path) -> Result<Vec<u8>, &'static str> {
+pub(crate) fn read_private(path: &Path) -> Result<Vec<u8>, &'static str> {
     let meta = fs::symlink_metadata(path).map_err(|_| "unreadable")?;
     if !meta.is_file() {
         return Err("unsafe_permissions");
@@ -496,7 +496,7 @@ impl Drop for Registration {
     }
 }
 
-fn create_private_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn create_private_dir(dir: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]

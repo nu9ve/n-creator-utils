@@ -43,7 +43,7 @@ Estado: **propuesta** (2026-11-27), implementada en el agente `nu9ve` 0.3.0 (C3c
 **Cómo va el socket:**
 - Una conexión persistente por app, con mensajes en los dos sentidos.
 - Marcos de 4 bytes de largo más JSON UTF-8, de [motor §1](nu9ve-engine-v1.md), como mucho 64 KiB.
-- En macOS, el socket va en `<carpeta del agente>/runtime/surface`: carpeta `0700`, socket `0600`. El agente comprueba el uid del par en cada conexión, y la app comprueba el socket con `lstat` antes de conectar ([motor §9](nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario)).
+- En macOS, el socket va en `<carpeta del agente>/runtime/surface`: carpeta `0700`, socket `0600`. **Debe:** el socket aparece ya privado (el agente lo crea con otro nombre en la misma carpeta, lo pasa a `0600` y lo renombra), porque una app en modo directo lo descubre por el evento de la carpeta y rechaza uno que otros alcanzan. El agente comprueba el uid del par en cada conexión, y la app comprueba el socket con `lstat` antes de conectar ([motor §9](nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario)).
 - El agente lo anuncia con la capacidad `surface_v1` en el `engine_info` de su motor `suite` y en su registro, sólo mientras sirve el socket. La ruta va en el mismo `engine_info`, como `surface.socket`; el registro no cambia de forma. Sin agente, o si no responde, la app la deduce de la carpeta del agente ([agente §1](nu9ve-agent-v1.md#1-dónde)).
 - No es una petición y su respuesta: es un canal de eventos aparte del motor `suite`, que sigue con una petición por conexión.
 
@@ -97,7 +97,7 @@ Agente → app:
 - **Debe:** `states` lleva sólo lo que cambió. El estado de una acción con argumento va por argumento. `catalog` reemplaza el catálogo entero, por ejemplo cuando cambian los presets. Una acción del catálogo sin estado avisado se pinta como `available`; una que no está en el catálogo queda apagada y no se manda.
 - Cada acción del catálogo puede traer `color`, el de su luz. La luz de un control sale, en este orden, del `color` del mapeo, de la `light` que la app pidió para ese estado (color, tenue y movimiento), del `color` del catálogo y, si no hay ninguno, de `white` ([mapa §2](nu9ve-controller-map-v1.md#2-luces-que-pide-una-app)).
 - **Debe:** `focus` con `"active": true` cuando la app pasa al frente (§5). `"active": false` puede mandarse y no quita la página.
-- `welcome` y `devices` traen los aparatos abiertos: `device` (id del agente, estable mientras corre), `profile` (o `null`) y `port`. `page` dice de qué aparato es.
+- `welcome` y `devices` traen los aparatos abiertos: `device` (id del agente, estable mientras corre), `profile` (o `null`) y `port`. `page` dice de qué aparato es y, con `pinned`, si la página está fijada con el control de página: entonces `focus` no la mueve y el configurador puede decir «Página fijada en esta app» (pedido de Stalker, 2026-11-28).
 - **Debe:** `action` trae la acción del catálogo, su `argument`, y `value` (0 a 1, ya normalizado y filtrado) si es continua o `delta` si es relativa ([mapa §4](nu9ve-controller-map-v1.md#4-lectura-en-vivo)). Un botón en una acción continua manda `value` 1 y 0, alternando. `control` es el id del control en el perfil o, para una dirección cruda, su etiqueta (`CH 1 · NOTE 0x30`). `via` es `page` o `zone` (§5). `host_ns` es el reloj de host del mensaje MIDI, el mismo de la [señal de grabación §5](nu9ve-recording-v1.md#5-reloj-alinear-otra-línea-de-tiempo), para que una acción caiga en el instante exacto de la sesión.
 - **Debe:** una acción de disparo nunca se pierde ni se junta con otra. De una continua, si la app va atrasada, el agente manda sólo el último valor de cada control.
 - **Debe:** `released` dice que el agente soltó el aparato (va a actualizarse o a salir). La app no abre el aparato por su cuenta mientras la conexión siga viva.
@@ -118,6 +118,7 @@ Agente → app:
 - **Qué:** un [mapa v1](nu9ve-controller-map-v1.md#3-mapa) (por aparato, con `devices[].match`) con dos campos opcionales por aparato:
   - `zones`: `[{"when":"recording","controls":["left-8","left-2"]}]`;
   - `modes`: `{"recording":{"mappings":[…]}}`, que reemplaza los mapeos de esos controles en ese modo.
+- **Un mapa sin `zones`** (de antes de las zonas, o de una app que no las usa): sus controles son de la app sólo cuando tiene la página. El agente no adivina zonas. Si la app quiere las suyas de fábrica, las escribe en su mapa al migrarlo, como hace Stalker.
 - **Debe:** cada app escribe **sólo** su archivo, con su configurador. El agente los lee y los vuelve a leer cuando cambian (eventos del sistema de archivos, no sondeo). nüün los lee todos.
 - **`suite.json`** en la raíz de `controllers/`: lo que no es de ninguna app. Por ahora, el control de cambiar de página por aparato: `{"schemaVersion":1,"devices":[{"match":"Launchpad Pro","pageControl":"bottom-8"}]}`, o `null` para ninguno. Sin él, vale el del perfil.
 - Con agente, el archivo propio de una app (Stalker: `controllers.json`) pasa a esta carpeta. Sin agente, la app sigue leyendo el mismo archivo en modo directo, así que no hay dos verdades.
@@ -159,6 +160,7 @@ Quién cumple qué está en [adopción por app](../docs/adoption.md#nu9ve-surfac
 
 ## Cambios
 
+- **2026-11-28, `nu9ve agent` 0.3.1:** `pinned` en `page`; el socket aparece ya privado; regla de los mapas sin `zones`. Lo encontró Stalker en su QA de C3d.
 - **2026-11-27, con C3c:** `focus` en lugar de `NSWorkspace` (decisión del usuario); `device` en `page`; `port` en `devices`; `color` en el catálogo y el orden de las luces; la ruta del socket en `engine_info`; `suite.json` en la raíz; una conexión por app. Sigue siendo `nu9ve-surface/1`: nadie la usaba.
 
 Un tipo de mensaje o un campo opcional nuevo es una versión menor, con su línea en el [CHANGELOG](../CHANGELOG.md). Cambiar el significado de un mensaje o las reglas de dueño de la §1 es `nu9ve-surface/2`.

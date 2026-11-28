@@ -122,11 +122,15 @@ impl App {
     }
     /// The next message of a type, skipping the others.
     fn next(&mut self, kind: &str) -> Value {
+        let mut skipped = Vec::new();
         loop {
-            let m = self.read().unwrap_or_else(|| panic!("no {kind} message"));
+            let Some(m) = self.read() else {
+                panic!("no {kind} message; skipped {skipped:?}")
+            };
             if m["type"] == kind {
                 return m;
             }
+            skipped.push(m["type"].clone());
         }
     }
     fn hello(&mut self, app: &str, catalog: Value, states: Value) -> Value {
@@ -366,6 +370,8 @@ fn the_page_follows_focus_and_a_recording_zone_stays() {
     // Record is the recorder's only while it records.
     s.midi.play([0xb0, 10, 127], 2_000_000);
     s.midi.play([0xb0, 10, 0], 2_100_000);
+    // Only what is sent from now on: left-8 was already red while the recorder had the page.
+    s.midi.take_sent();
     s.recording("recorder", "recording");
     // The agent sees the signal by itself and lights the zone (red, available: dim).
     assert!(
@@ -448,7 +454,9 @@ fn the_page_control_pins_each_app_then_follows_the_front_again() {
         m.play([0xb0, 8, 0], t + 1);
     };
     press(&s.midi, 1_000_000);
-    assert_eq!(player.next("page")["page"], true, "pinned to the next app");
+    let page = player.next("page");
+    assert_eq!(page["page"], true, "pinned to the next app");
+    assert_eq!(page["pinned"], true, "the app can say the page is pinned");
     assert_eq!(recorder.next("page")["page"], false);
     assert!(
         eventually(|| s.midi.sent().iter().any(|m| m == "B0 08 03")),
@@ -501,4 +509,33 @@ fn session_changes_page_by_default_and_suite_json_can_turn_it_off() {
     );
     s.midi.play([0xb0, 0x5f, 127], 2_000_000);
     assert_eq!(player.next("action")["action"], "scene.crossfade");
+}
+
+#[test]
+fn a_controllers_folder_created_after_the_agent_started_is_seen() {
+    let mut s = Setup::new();
+    std::fs::remove_dir_all(s.root.join("controllers")).unwrap();
+    let socket = s.start();
+    assert!(
+        std::fs::symlink_metadata(&socket).is_ok_and(|m| {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode() & 0o077 == 0
+        }),
+        "the socket appears already private"
+    );
+    let mut app = App::connect(&socket);
+    app.hello("recorder", catalog(), json!([]));
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(s.midi.systems(), 0, "no map yet");
+    // The app creates the folder and writes its first map, as a migration does.
+    std::fs::create_dir_all(s.root.join("controllers/_")).unwrap();
+    s.map(
+        "recorder",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    assert!(
+        eventually(|| s.midi.is_open()),
+        "the agent opens the controller without a restart"
+    );
+    assert_eq!(app.next("page")["pinned"], false);
 }

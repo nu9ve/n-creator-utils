@@ -252,8 +252,13 @@ impl Server {
             // The serve lock is held: a socket left here is from an agent that did not stop in order.
             fs::remove_file(&config.socket)?;
         }
-        let listener = UnixListener::bind(&config.socket)?;
-        fs::set_permissions(&config.socket, fs::Permissions::from_mode(0o600))?;
+        // Bound under a temporary name and renamed once it is 0600: an app that sees the socket appear
+        // always finds it private, and the rename is the one event its folder watch needs (§2).
+        let staging = runtime.join(format!(".surface.{}", std::process::id()));
+        let _ = fs::remove_file(&staging);
+        let listener = UnixListener::bind(&staging)?;
+        fs::set_permissions(&staging, fs::Permissions::from_mode(0o600))?;
+        fs::rename(&staging, &config.socket)?;
 
         let (tx, rx) = mpsc::channel();
         let closing = Arc::new(AtomicBool::new(false));
@@ -625,6 +630,14 @@ mod watch {
         fn rearm(&mut self) {
             let mut folders = Vec::new();
             for root in &self.roots {
+                // A folder that does not exist yet (the first app creates `controllers/`): watch the
+                // nearest one that does, and the folder itself once it appears.
+                if !root.is_dir() {
+                    if let Some(parent) = root.ancestors().skip(1).find(|p| p.is_dir()) {
+                        folders.push(parent.to_path_buf());
+                    }
+                    continue;
+                }
                 folders.push(root.clone());
                 for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
                     if e.file_type().is_ok_and(|t| t.is_dir()) {

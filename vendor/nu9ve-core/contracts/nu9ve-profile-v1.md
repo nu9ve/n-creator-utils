@@ -1,6 +1,6 @@
 # Perfiles en esta máquina v1
 
-Estado: **propuesta** (2026-11-25). Es la pieza local de los perfiles del [modelo de la suite](../docs/suite-devices.md#5-modelo): un registro por máquina de los perfiles (las identidades de trabajo, como `e64` en nüün) y, por cada app, dónde vive la biblioteca de ese perfil. Así nüün sabe qué perfiles existen en la computadora y en qué apps, aunque un perfil exista sólo en una, y nove abre la biblioteca de otro perfil sin adivinar rutas. Nace del pedido A98 de nove. Ejemplos: [`data/profile-examples-v1.json`](../data/profile-examples-v1.json). Implementaciones: el crate `rust/nu9ve-profiles` y el ayudante [`scripts/nu9ve_profiles.py`](../scripts/nu9ve_profiles.py), que es la referencia.
+Estado: **propuesta** (2026-11-25). Es la pieza local de los perfiles del [modelo de la suite](../docs/suite-devices.md#5-modelo): un registro por máquina de los perfiles (las identidades de trabajo, como `e64` en nüün) y, por cada app, dónde vive la biblioteca de ese perfil. Así nüün sabe qué perfiles existen en la computadora y en qué apps, aunque un perfil exista sólo en una, y nove abre la biblioteca de otro perfil sin adivinar rutas. Nace del pedido A98 de nove. Ejemplos: [`data/profile-examples-v1.json`](../data/profile-examples-v1.json). Implementaciones: el crate `rust/nu9ve-profiles`, el ayudante [`scripts/nu9ve_profiles.py`](../scripts/nu9ve_profiles.py), que es la referencia, y desde el 2026-11-28 `Nu9veProfiles` en `swift/`, que pasa los mismos ejemplos y escribe a la vez que el crate sin perder cambios.
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Archivo» es `profiles.json`. «Perfil» es una identidad de trabajo de la persona en esta máquina. «App» es el nombre corto de [`nu9ve-registry-v1` §2](nu9ve-registry-v1.md#2-archivo) (`nove`, `nuun`).
 
@@ -136,7 +136,7 @@ Reglas:
 
 ## 8. Ejemplos
 
-[`data/profile-examples-v1.json`](../data/profile-examples-v1.json): dónde está el archivo según el sistema y las variables, archivos válidos e inválidos con su código, secuencias de cambios con el documento final y los rechazos, y listados por app. `python3 -I scripts/profile-examples.py --check` los comprueba contra la referencia; `cargo test -p nu9ve-profiles` los corre en Rust, con escritores concurrentes.
+[`data/profile-examples-v1.json`](../data/profile-examples-v1.json): dónde está el archivo según el sistema y las variables, archivos válidos e inválidos con su código, secuencias de cambios con el documento final y los rechazos, y listados por app. `python3 -I scripts/profile-examples.py --check` los comprueba contra la referencia; `cargo test -p nu9ve-profiles` los corre en Rust, con escritores concurrentes; `scripts/check-swift.sh` los corre en Swift, con escritores de Swift y del crate sobre el mismo archivo.
 
 ## 9. Adopción
 

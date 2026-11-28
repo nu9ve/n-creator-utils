@@ -115,13 +115,13 @@ private func client(_ dir: URL) -> SurfaceClient {
 
         agent.send(["type": "welcome", "contract": "nu9ve-surface/1", "agent": "0.3.0",
                     "devices": [["device": "pad-1", "profile": "novation-launchpad-pro", "port": "Launchpad Pro Standalone Port"]]])
-        agent.send(["type": "page", "page": true, "device": "pad-1"])
+        agent.send(["type": "page", "page": true, "pinned": true, "device": "pad-1"])
         agent.send(["type": "action", "action": "record.toggle", "device": "pad-1", "control": "pad-1-1", "via": "page", "host_ns": 123_000_000])
         agent.send(["type": "action", "action": "mix.level", "value": 0.42, "device": "pad-1", "control": "pad-2-1", "via": "zone", "host_ns": 124_000_000])
         agent.send(["type": "something-later"])
         #expect(await eventually { actions.count == 2 })
         #expect(surface.devices.first?.port == "Launchpad Pro Standalone Port")
-        #expect(surface.pages == ["pad-1"] && pages.first! == ("pad-1", true))
+        #expect(surface.pages == ["pad-1"] && pages.first! == ("pad-1", true) && surface.pinned == ["pad-1"])
         #expect(actions[0].action == "record.toggle" && actions[0].hostNS == 123_000_000 && actions[0].via == "page")
         #expect(actions[1].value == 0.42 && actions[1].via == "zone")
 
@@ -198,5 +198,23 @@ private func client(_ dir: URL) -> SurfaceClient {
         #expect(SurfaceClient.agentFolder(environment: [:], home: home)?.path == "/Users/ana/Library/Application Support/nu9ve/agent")
         #expect(SurfaceClient.agentFolder(environment: ["NU9VE_AGENT_DIR": "/tmp/qa/agent"], home: home)?.path == "/tmp/qa/agent")
         #expect(SurfaceClient.agentFolder(environment: ["NU9VE_AGENT_DIR": "qa/agent"], home: home) == nil)
+    }
+}
+
+extension SurfaceClientTests {
+    /// An older agent creates its socket and makes it 0600 a moment later: the client still connects.
+    @Test func aSocketThatBecomesPrivateJustAfterItAppearsIsTaken() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("runtime"), withIntermediateDirectories: true)
+        let surface = client(dir)
+        surface.start()
+        #expect(surface.mode == .direct)
+        let agent = try FakeAgent(folder: dir, mode: 0o755)
+        defer { agent.stop() }
+        try? await Task.sleep(for: .milliseconds(150))
+        chmod(agent.path, 0o600)
+        #expect(await eventually { surface.mode == .agent && agent.types() == ["hello"] })
+        surface.stop()
     }
 }

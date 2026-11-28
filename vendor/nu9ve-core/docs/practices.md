@@ -106,6 +106,43 @@ Lo pide [AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite) y lo hacen las 
 
 La sesión del core lo comprueba en el repo antes de registrarlo en [adopción](adoption.md). Por ejemplo, revisa los marcadores y los índices sobre los discos con la referencia del core.
 
-## 6. Mantener esta guía
+## 6. Lo que hacen algunas apps y conviene replicar
+
+Releído en los repos el 2026-11-28. Cada práctica, con quién ya la tiene; la última columna dice a quién le falta. Ninguna es una regla nueva: son las que ya funcionan en una app.
+
+| Práctica | Ya la tienen | Falta en |
+| --- | --- | --- |
+| `vendor/nu9ve-core/** -text` en `.gitattributes` ([README](../README.md#cómo-lo-usa-una-app)) | neuf; nüün y curado fuerzan LF en todo el repo | Clipper, kyu, SoundBender, Stalker y Fractos; nove pasa de `text eol=lf` a `-text` |
+| Un gate local de un comando que corre `--check` (§3) | kyu y SoundBender (`scripts/validate.sh`), Stalker (`scripts/check.sh`), Fractos (`scripts/verify-packages.sh`) | Clipper, nove y nüün (está en su CI, no en un script); neuf (lo corre al construir); curado (repartido en varios comandos) |
+| Firmar con `scripts/nu9ve_sign.py` (§2.1) | nüün, neuf | nove (en su plan), Stalker, curado, SoundBender, kyu y Fractos |
+| Guardar la build anterior al instalar (§2) | nüün, Fractos | kyu (la borra), Stalker (copia encima), nove (a mano), Clipper (sin instalador) |
+| QA por `<APP>_QA_ROOT` (§1) | nüün, nove, Stalker, neuf | curado (sólo propuesto), kyu (un argumento), Clipper (raíces sueltas), Fractos (`MAC_QA_*`); SoundBender usa el nombre viejo `SOUNDSHOP_` |
+| Comprobar que no falte ninguna cadena traducida (`scripts/check_localization.py`) | nüün | curado, nove y SoundBender, que tienen interfaz en dos idiomas |
+| Comprobar los enlaces de los documentos sin red | SoundBender (`scripts/check-docs.py` en `validate.sh`), Fractos (`scripts/verify-docs.sh`) | Todas las demás |
+| Registro de decisiones | curado (`DECISIONS.md`), SoundBender (`docs/decisions/`), nove (`docs/decisions.md`) | Clipper, neuf y Stalker; kyu, nüün y Fractos lo tienen a medias |
+| Certificado de desarrollo estable, para que los permisos de macOS (micrófono, pantalla) sigan entre builds | Stalker (`scripts/create-dev-certificate.sh`) | Las que piden permisos: nüün, nove, Fractos |
+| Fijar el motor de otra app por commit y comprobarlo | neuf (`engine.lock.json`, `check-engine.py`) | Kyū y Stalker, cuando fijen el motor de nüün |
+| `cargo deny` con el `deny.toml` del core en el gate | SoundBender (`validate.sh`) | Las demás con Rust: nüün, Clipper, nove, curado |
+| Respaldar la base antes de migrarla, y una copia diaria con `VACUUM INTO` | kyu (su decisión 9) | Las que migran una base SQLite: nüün, nove, Clipper |
+| `sys.dont_write_bytecode` para no dejar `__pycache__` dentro de `vendor/` | Clipper, nove y nüün | Las que corren Python de la copia |
+| Tipos de sesión (diseño, plan, aplicación, laboratorio, cierre) y una build por tanda | nove (`docs/workflow.md`) | Conviene leerlo antes de copiarlo: sirve en las apps con muchas sesiones a la vez |
+
+Dónde están hoy, app por app:
+
+| App | QA | Respaldo | Gate | Decisiones | Localización | Dorados | Firma | Windows | `-text` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Clipper | Parcial | No | Parcial | No | No | Sí | No | No | No |
+| curado | No | Parcial | Parcial | Sí | Parcial | Parcial | No | Sí | Parcial |
+| nove | Sí | Parcial | Parcial | Sí | No | Parcial | No | Sí | Parcial |
+| neuf | Sí | Parcial | Parcial | No | No | No | Sí | No | Sí |
+| kyu | Parcial | No | Sí | Parcial | No | No | No | No | No |
+| SoundBender | Sí | Parcial | Sí | Sí | No | Sí | No | No | No |
+| Stalker | Sí | No | Sí | No | No | Parcial | No | No | No |
+| nüün | Sí | Sí | Parcial | Parcial | Sí | Sí | Sí | Sí | Parcial |
+| Fractos | Parcial | Sí | Sí | Parcial | No | Parcial | No | No | No |
+
+El CI está a mano en todas. nüün conserva un `.gitlab-ci.yml` sin remoto que no corre: conviene borrarlo para que nadie lo tome por el gate.
+
+## 7. Mantener esta guía
 
 Una fila cambia cuando cambia lo que hace la app, con su línea en el CHANGELOG. Si una diferencia de las de arriba se vuelve un problema, la solución es una regla en un contrato (que sube de versión si rompe), no un cambio aquí.

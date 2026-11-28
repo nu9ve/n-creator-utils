@@ -111,5 +111,7 @@ Se leyó el código, sin correrlo: nüün `engine/crates/nuun-media/src/action.r
 
 Se queda en cada app: el almacén y sus claves, el `within` y el alias `closure-progress` de nüün, su mapa de etapas, los textos de `summary`, y el hilo, `busy` y `nove_result` de nove. Compila con Rust 1.89 (las `let`-chains de nüün son estables desde 1.88 en edition 2024).
 
+**Hecho el 2026-11-28:** [`rust/nu9ve-progress`](../rust/README.md), con lo de la lista de arriba ([encargos](suite-adoption.md#el-núcleo-del-registro-de-acción)).
+
 **Decisión del usuario (2026-11-27): un registro `running` cuyo proceso murió se cierra como `failed`**, como hace nove, «por ahora». nüün hoy lo reemplaza al pasar 60 s sin latido, y cambia al adoptar el crate. El contrato admite las dos, así que no cambia.
 

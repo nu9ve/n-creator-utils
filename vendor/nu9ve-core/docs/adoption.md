@@ -221,6 +221,16 @@ nove es el primero que se registra (2026-11-20). Las demás necesitan antes:
 | nüün | Socket Unix en marcos, mientras corre `rpc-serve`, con las reglas de [motor §9](../contracts/nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario) | **En Mac, hecho** (`n-creator-utils` `0c21510`, 2026-11-23): se registra como `nuun` (`nuun-suite/1`) y sirve `data_catalog` y `data_export`; bajo QA sólo con `NU9VE_ENGINES_DIR`, y el registro se borra al cerrar. Desde `f088343` (core `f267022`) el registro lleva `library` y `profile_id`. Aceptado en ventana en un sandbox (`45b47fd`). En Windows falta el named pipe |
 | Clipper | Ninguno: `serve` es stdio | Igual que nüün |
 
+**Apps instaladas ([§10](../contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28), versión menor del 2026-11-28).** Nadie la adoptó todavía. Encargos en [cada app](suite-adoption.md#el-motor-de-otra-app-por-el-registro).
+
+| App | Papel | Estado |
+| --- | --- | --- |
+| nüün | Publica `installed/nuun.json` al arrancar (`Nu9veRegistry`); su motor acepta `serve` (hoy `rpc-serve`) y `--profile` | Pendiente |
+| Clipper | Cliente en Rust (`nu9ve_ipc::installed::find`) para el worker de nüün, en lugar de `nu9ve` en el `PATH` o `nu9ve.py` | Pendiente |
+| Kyū | Cliente en Swift (`InstalledApps.find`), su N2 y K3 | Pendiente |
+| Stalker | Cliente en Swift, en lugar de `NuunBackend.locate` | Pendiente |
+| nove, Clipper, neuf | Publican si otra app necesita su motor | Sin pedido |
+
 ## nu9ve-data-v1
 
 [Catálogo de datos v1](../contracts/nu9ve-data-v1.md)
@@ -280,13 +290,13 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 
 ## nu9ve-action-v1
 
-[Acciones largas y su progreso v1](../contracts/nu9ve-action-v1.md), propuesta del 2026-11-26, desde la [propuesta de nüün](actions-next.md). **Al 2026-11-27 lo cumplen nüün (productor y vista), nove (productor) y curado (productor y vista); neuf lo lee con un adaptador.** Clipper, el otro productor previsto, sigue sin empezar. Leído en los commits de cada app, sin probar a mano en ninguna.
+[Acciones largas y su progreso v1](../contracts/nu9ve-action-v1.md), propuesta del 2026-11-26, desde la [propuesta de nüün](actions-next.md). **Al 2026-11-28 lo cumplen nüün (productor y vista), nove (productor), curado (productor y vista) y Clipper (productor); neuf lo lee con un adaptador.** nove, al adoptar `Nu9veActionProgress`, pasa al monitor las claves del wire (`snake_case`), no las de su cliente (`camelCase`); es de su integración, no del contrato. Clipper, el otro productor previsto, sigue sin empezar. Leído en los commits de cada app, sin probar a mano en ninguna.
 
 | App | Qué aporta o usa | Estado |
 | --- | --- | --- |
 | core | La vista común: `Nu9veAction` y `Nu9veActionProgress` en `swift/` (2026-11-26) | Hecho: el modelo pasa los ejemplos del contrato; las vistas, en los cinco skins, sin probar a mano en una app |
 | nüün | Productor (`ActionMeter` en Python, `Meter`/`ActionProgress` en Rust) y la vista de origen (`ActionProgress.swift`), que cambia por `Nu9veActionProgress` | **Adoptado el 2026-11-27** (core `6718418`). F4a (`50dda32`): registro en Rust en `action-progress:<id>` y `closure-progress:<id>` con `contract`, `progress_id`, `action`, `state`, `unit`, `cancellable` y los tres instantes; latido cada 5 s, como mucho 4 escrituras por segundo, etapas comunes o `nuun.*`, y el registro se conserva al terminar (se retira al día siguiente). F4b (`89eb694`): `action_progress {progress_id}` con `unknown` sin registro e `invalid_params`; `engine_info` declara `action_progress_v1`; pasa las peticiones de `action-examples-v1.json`. F4c (`6ed70ac`): las siete pantallas usan `ActionProgressScreen` con `ActionMonitor`, y se borró `ActionProgress.swift`. U3 (`9af83ea`): indicador en la barra y el Dock y panel compacto. U1.3 (`b982d02`): la revisión de «Copiar al otro disco» con la vista de acción. Quedan los alias `closure_progress {plan_id}` mientras haya lectores viejos. Sin aceptar en ventana |
-| Clipper | Productor: `ProgressPlan` con pesos (`unit` `work`), Stage y Step (`phase` y `step`) | Sin empezar: `action_progress` en `clipper-core serve` leyendo el archivo de progreso de cada trabajo. Sus reglas de ETA ya son las del contrato |
+| Clipper | Productor: `ProgressPlan` con pesos (`unit` `work`), Stage y Step (`phase` y `step`) | **Productor desde el 2026-11-28** (`9b8bf9c5`, prioridad c): `clipper-core serve` responde `action_progress`, con `limits` en `engine_info`. Falta fijar el contrato en su `vendor/nu9ve-core.paths` y que neuf deje su adaptador de `clipper-job-events/1` |
 | curado | Productor y vista, en TypeScript | **Desde el 2026-11-27** (`aa90a28` y `65a083d`, core `bb3a16e`, su ADR-039): importar, reanalizar y separar escriben su registro y se leen con `action_progress`; el panel muestra barra, etapa y cierre, e importar se cancela. Un chip en la barra de título y el Dock muestran el avance; Demucs manda su fracción y tiene ETA. Leído en sus commits, sin verlo corriendo desde el core |
 | neuf | Lector: `Nu9veAction` y `Nu9veActionProgress` en el export y la cola de Clipper | **Desde el 2026-11-27** (`64d5b51`, core `912f0e9`): un [adaptador único](../../neuf/apps/Neuf/Neuf/ClipperJobAction.swift) traduce `clipper-job-events/1` al registro hasta que `clipper-core` responda `action_progress`; la fracción es la de Clipper y no baja |
 | nove | Productor para sus trabajos largos | **Productor desde la build 36** (2026-11-27, `a3a38be`, core `f267022`): Atlas (cobertura y faltantes) y la publicación de Salidas responden `action_progress`; pasa 7/7 ejemplos del contrato por stdio, también contra el motor instalado con raíces de QA. El render de Salidas conserva su indicador local y la vista sigue siendo propia: adoptar `Nu9veActionProgress` es opcional y está pendiente. `events` sigue para su historial. Recorrido en pantalla pendiente |
@@ -299,7 +309,11 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 | --- | --- | --- |
 | nove | Primer escritor: registra su biblioteca personal como `e64` y cada perfil nuevo como una biblioteca nueva; su motor lee el archivo (`profile_info`, `profiles_overview`) y dice su perfil en el registro de motores | Integrado en la build 34 (A98): fija `nu9ve-profiles`. Falta el recorrido de perfiles en la app instalada |
 | nüün | Lee el archivo para saber qué perfiles hay en la máquina y en qué apps; agrega su entrada (`nuun`) a sus perfiles | **Hecho en QA** (`n-creator-utils` `25a356b`, core `f267022`): su motor fija el crate (`suite_profiles`, `suite_profiles_register`) y Ajustes → Perfiles muestra «Perfiles en esta Mac». Probado con raíces aisladas. Falta registrar los perfiles reales, cuando el usuario lo pida, y aceptar la vista en ventana |
+| neuf | Escribe su entrada (`apps.neuf`) y usa la biblioteca de Clipper por perfil | **Desde el 2026-11-27** (`17961bd`, `223a972`, core `b4dee11`), con un `SuiteProfiles` propio en Swift. Choca con la decisión del 27 nov ([perfiles §7](profiles-pages-actions-next.md#7-decisiones-del-usuario-2026-11-27)): las versiones nativas escriben sólo desde `Nu9veProfiles` del core y tras pasar sus ejemplos. **`Nu9veProfiles` existe desde el 2026-11-28.** Cómo cambia neuf, en un commit propio después de volver a fijar `swift`: `SuiteProfiles.read` → `Nu9veProfiles.read(at:)` (valida toda la §3, no sólo la forma); `forApp` → `Nu9veProfiles.forApp(_:app:)`; `createProfile` → `change(at:, createProfileChange(id, displayName:, kind: "person"))`; `upsertNeuf` → `change(at:, upsertAppChange(id, app: "neuf", library:, isDefault:))`; `isValidProfileID` e `isValidName` → `profileIDOK` y `nameOK`; borra su `change(at:_:)`, su candado y su escritura. `clipper_profile` pasa a su biblioteca ([abajo](#el-campo-propio-de-neuf)) |
 | Atlas, Clipper | Leen; agregan su entrada si trabajan por perfil | Sin empezar |
+| SoundBender | La pide para sus perfiles por app (C4) | Puede empezar con `Nu9veProfiles` |
+
+<a id="el-campo-propio-de-neuf"></a>**El campo propio de neuf** (decidido por el usuario el 2026-11-28: **va a su biblioteca**, porque `profiles.json` guarda sólo nombres y rutas, [perfiles §0](../contracts/nu9ve-profile-v1.md#0-para-qué-y-para-qué-no)). Al adoptar `Nu9veProfiles`, neuf mueve `clipper_profile` a los ajustes de la biblioteca de ese perfil y deja de escribirlo en su entrada. Lo que sigue es el porqué: `upsert_app_entry` conserva los campos que no conoce, pero ningún cambio de la §5 los escribe, y neuf guarda `clipper_profile` (el perfil creativo de sus proyectos nuevos) en su entrada. Hasta que el usuario decida, `Nu9veProfiles` lo conserva al reescribir y neuf lo puede seguir escribiendo con su código sólo para ese campo, o moverlo a su biblioteca.
 
 ## nu9ve-recording-v1
 
@@ -308,7 +322,7 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 | App | Papel | Estado |
 | --- | --- | --- |
 | Stalker | Productor: `stalker.json` en sus cuatro estados y la notificación `app.nu9ve.recording.changed` | **Productor desde el 2026-11-27** (`a5c20c6`, build 11, core `39ddde6`). La app pone `preparing` desde la cuenta atrás, con el `sessionID` del manifiesto en minúsculas. El motor pone `recording` tras fijar el epoch y antes de `startCapture`, y `finalizing` al detener; la app vuelve a `idle` con la sesión escrita. Notifica después de escribir. Escribe en modo `Plain` en una carpeta `0700` que no es enlace, no pisa a otro Stalker vivo y borra su archivo al salir. En QA, la carpeta cuelga de `STALKER_QA_ROOT`. 114 pruebas: 14 nuevas con los 66 casos de los ejemplos, el ciclo del productor y un `kill -9` grabando, que deja de contar. Falta verlo a mano en una grabación real. Su lector (`StalkerCore/RecordingSignal.swift`) sube al core como `Nu9veRecording` cuando nove, nüün o Fractos vayan a leer la señal |
-| Apps con sonidos (Fractos, nüün, Kyū, SoundBender, curado, Stalker) | Consumidoras de `quiet` para [sonido §6](../contracts/nu9ve-sound-v1.md#6-cuándo-calla) | Sin empezar: cada una calla sólo cuando graba ella misma. `quiet` calla sólo la interfaz, nunca el sonido del programa (el sampler de Stalker, la mezcla de curado o SoundBender) |
+| Apps con sonidos (Fractos, nüün, Kyū, SoundBender, curado, Stalker) | Consumidoras de `quiet` para [sonido §6](../contracts/nu9ve-sound-v1.md#6-cuándo-calla) | **Fractos, desde el 2026-11-27** (`9dd6824`, sin subir): la Mac calla con `Nu9veRecording`; leer la señal desde una app con sandbox pide una excepción de entitlement, que falta decidir. Las demás, sin empezar: cada una calla sólo cuando graba ella misma. `quiet` calla sólo la interfaz, nunca el sonido del programa (el sampler de Stalker, la mezcla de curado o SoundBender) |
 | nove, nüün | Consumidoras de `quiet` para retener avisos | Sin empezar |
 | Extensión de Brave, escenario | Consumidores de `sessions` para `web.ndjson` | No existen todavía ([navegador](suite-browser.md)) |
 
@@ -320,7 +334,7 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 | --- | --- | --- |
 | Stalker | Perfil v2 del Launchpad Pro y mapa en `controllers.json` | **Cumple** (build 12), con el `Nu9veMIDI` del core desde `9e45060`. Falta a mano: reconectar el cable, «Aprender» con el aparato y el DDJ-SB |
 | curado | Mapa: su preset `{slot, kind, value}` pasa a ids de su catálogo; luces del DDJ-SB con el perfil v2 | Sin empezar. El perfil v2 ya está en `nu9ve-midi` (Rust, 2026-11-27): al volver a fijar, suma `data/midi/novation-launchpad-pro-v2.json` a su lista y describe las luces del DDJ-SB como `onOff` cuando se vean en el aparato |
-| SoundBender | Segunda app con controlador (C4), si la elige el usuario | Sin empezar |
+| SoundBender | Segunda app con controlador (C4), elegida por el usuario | **Mapa desde el 2026-11-27** (`24e5503`, core `c86a157`): `controllers/_/soundbender.json` con los ids de su catálogo (`682396b`). Sin probar con el aparato |
 
 ## nu9ve-surface-v1
 
@@ -329,8 +343,8 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 | Quién | Papel | Estado |
 | --- | --- | --- |
 | Agente `nu9ve` | Dueño del aparato: abre, pinta, reparte acciones, sigue la página y la señal de grabación (C3) | **Hecho en el core el 2026-11-27** (0.3.0, C3a a C3c), con pruebas de apps falsas y de CoreMIDI con un aparato virtual. Sin probar con el Launchpad Pro real ni instalado en la M1 |
-| Stalker | Primer cliente, con su modo directo de M0 cuando no hay agente | Sin empezar (C3d): su catálogo `StalkerAction` y sus estados ya están separados del aparato. El encargo está en [C3d](suite-adoption.md#c3d-stalker-como-primer-cliente-de-surface) |
-| SoundBender o curado | Segunda app (C4) | Sin empezar |
+| Stalker | Primer cliente, con su modo directo de M0 cuando no hay agente | **Cliente desde el 2026-11-27** (`a8403bc`, build 13, core `de89b01`): `SurfaceClient`, mapa migrado a `controllers/_/stalker.json` con zonas `recording` de fábrica, «Aprender» abriendo sólo la entrada y `Nu9veRecording` en lugar de su copia. QA con el agente 0.3.0, el Launchpad Pro y una segunda app: páginas, «Session», zona al grabar y caída a directo. Sus cuatro avisos los arregla el agente 0.3.1 (2026-11-28). Falta «Aprender» con el aparato y con el agente instalado |
+| SoundBender | Segunda app (C4), elegida por el usuario | **Cliente desde el 2026-11-27** (`24e5503`, core `c86a157`). Sin probar con el aparato |
 | nüün | Vista de conjunto: aparatos, apps, perfiles y conflictos (C4) | Sin empezar. Las piezas están en el core desde el 2026-11-27: `SurfaceMaps` (mapas y conflictos) y `SurfaceClient.agentFolder` en `Nu9veSurface`. Encargo en [nüün: controladores](suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos) |
 
 ## nu9ve-device-v1

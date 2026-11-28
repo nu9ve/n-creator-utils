@@ -1,0 +1,517 @@
+//! Installed apps that are not running, and how a client launches their engine
+//! (contracts/nu9ve-registry-v1.md §10).
+//!
+//! The record says where the app is; the command line is fixed by the contract
+//! (`<engine> serve [--profile <id>]`). Nothing read from the file is run as given.
+
+use serde_json::{Map, Value, json};
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::registry::{
+    self, State, create_private_dir, folder_is_private, read_private, valid_app, valid_profile_id,
+    valid_utc,
+};
+
+pub const CONTRACT: &str = "nu9ve-installed/1";
+pub const ENV_DIR: &str = "NU9VE_INSTALLED_DIR";
+
+/// §10.1: the folder, or `None` when there is none. A relative override disables it.
+pub fn default_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os(ENV_DIR) {
+        let dir = PathBuf::from(dir);
+        return dir.is_absolute().then_some(dir);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = PathBuf::from(std::env::var_os("HOME")?);
+        home.is_absolute()
+            .then(|| home.join("Library/Application Support/nu9ve/installed"))
+    }
+    #[cfg(windows)]
+    {
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+        local
+            .is_absolute()
+            .then(|| local.join("nu9ve").join("installed"))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        None
+    }
+}
+
+/// How the engine talks on stdin and stdout when launched with `serve` (engine §1).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Serve {
+    Lines,
+    Frames,
+}
+
+impl Serve {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Lines => "lines",
+            Self::Frames => "frames",
+        }
+    }
+}
+
+/// One installed app (§10.1).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Installed {
+    pub app: String,
+    pub app_version: String,
+    pub bundle: PathBuf,
+    /// Relative to `bundle`, `/`-separated.
+    pub engine: String,
+    pub serve: Serve,
+    pub profile_arg: bool,
+    pub team_id: Option<String>,
+    pub written_at: String,
+}
+
+impl Installed {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "contract": CONTRACT,
+            "app": self.app,
+            "app_version": self.app_version,
+            "bundle": self.bundle.to_string_lossy(),
+            "engine": self.engine,
+            "serve": self.serve.as_str(),
+            "profile_arg": self.profile_arg,
+            "team_id": self.team_id,
+            "written_at": self.written_at,
+        })
+    }
+
+    /// §10.3 without touching the disk: the arguments after the executable.
+    pub fn arguments(&self, profile_id: Option<&str>) -> Result<Vec<OsString>, &'static str> {
+        let mut args = vec![OsString::from("serve")];
+        if let Some(profile) = profile_id {
+            if !valid_profile_id(profile) {
+                return Err("bad_profile_id");
+            }
+            if !self.profile_arg {
+                return Err("profile_unsupported");
+            }
+            args.push("--profile".into());
+            args.push(profile.into());
+        }
+        Ok(args)
+    }
+}
+
+fn has_control(text: &str) -> bool {
+    text.chars().any(char::is_control)
+}
+
+fn valid_bundle(bundle: &str) -> bool {
+    let bytes = bundle.as_bytes();
+    let posix = bundle.starts_with('/');
+    let drive =
+        bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'\\';
+    let unc = bundle.starts_with("\\\\");
+    (posix || drive || unc)
+        && bundle.chars().count() <= 1024
+        && !has_control(bundle)
+        && !bundle
+            .split(['/', '\\'])
+            .any(|part| part == "." || part == "..")
+}
+
+fn valid_engine(engine: &str) -> bool {
+    (1..=512).contains(&engine.chars().count())
+        && !has_control(engine)
+        && !engine.contains('\\')
+        && !engine.starts_with('/')
+        && !engine
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
+}
+
+fn valid_team_id(team: &str) -> bool {
+    team.len() == 10
+        && team
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+}
+
+fn text(map: &Map<String, Value>, key: &str) -> String {
+    map[key].as_str().unwrap_or_default().to_owned()
+}
+
+/// §10.1: a record read from `<file_name>`, or the code of its first problem.
+pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Installed, &'static str> {
+    if bytes.len() > registry::MAX_RECORD_BYTES {
+        return Err("too_large");
+    }
+    let value: Value = serde_json::from_slice(bytes).map_err(|_| "not_json")?;
+    let Value::Object(map) = value else {
+        return Err("not_object");
+    };
+    for (key, kind) in [
+        ("contract", "string"),
+        ("app", "string"),
+        ("app_version", "string"),
+        ("bundle", "string"),
+        ("engine", "string"),
+        ("serve", "string"),
+        ("profile_arg", "bool"),
+        ("team_id", "string_or_null"),
+        ("written_at", "string"),
+    ] {
+        let Some(field) = map.get(key) else {
+            return Err("missing_field");
+        };
+        let fits = match kind {
+            "string" => field.is_string(),
+            "bool" => field.is_boolean(),
+            _ => field.is_string() || field.is_null(),
+        };
+        if !fits {
+            return Err("wrong_type");
+        }
+    }
+    if map["contract"] != CONTRACT {
+        return Err("unknown_contract");
+    }
+    let app = text(&map, "app");
+    if !valid_app(&app) {
+        return Err("bad_app");
+    }
+    if file_name.strip_suffix(".json") != Some(app.as_str()) {
+        return Err("app_mismatch");
+    }
+    let app_version = text(&map, "app_version");
+    if !(1..=64).contains(&app_version.chars().count()) || has_control(&app_version) {
+        return Err("bad_version");
+    }
+    let bundle = text(&map, "bundle");
+    if !valid_bundle(&bundle) {
+        return Err("bad_bundle");
+    }
+    let engine = text(&map, "engine");
+    if !valid_engine(&engine) {
+        return Err("bad_engine");
+    }
+    let serve = match map["serve"].as_str() {
+        Some("lines") => Serve::Lines,
+        Some("frames") => Serve::Frames,
+        _ => return Err("bad_serve"),
+    };
+    let team_id = map["team_id"].as_str().map(str::to_owned);
+    if team_id.as_deref().is_some_and(|team| !valid_team_id(team)) {
+        return Err("bad_team_id");
+    }
+    let written_at = text(&map, "written_at");
+    if !valid_utc(&written_at) {
+        return Err("bad_time");
+    }
+    Ok(Installed {
+        app,
+        app_version,
+        bundle: PathBuf::from(bundle),
+        engine,
+        serve,
+        profile_arg: map["profile_arg"].as_bool().unwrap_or_default(),
+        team_id,
+        written_at,
+    })
+}
+
+/// One app's record, `Ok(None)` when it has no file, `Err(code)` when the file is invalid.
+pub fn read(dir: &Path, app: &str) -> io::Result<Option<Result<Installed, &'static str>>> {
+    if !valid_app(app) {
+        return Ok(None);
+    }
+    let path = dir.join(format!("{app}.json"));
+    match fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+        Ok(_) => {}
+    }
+    folder_is_private(dir)?;
+    Ok(Some(
+        read_private(&path).and_then(|bytes| parse(&format!("{app}.json"), &bytes)),
+    ))
+}
+
+/// §10.2: the app writes its own record. Rewrites only when something but `written_at` changed.
+pub fn publish(dir: &Path, record: &Installed) -> io::Result<bool> {
+    if let Ok(Some(Ok(current))) = read(dir, &record.app)
+        && (Installed {
+            written_at: record.written_at.clone(),
+            ..current
+        }) == *record
+    {
+        return Ok(false);
+    }
+    create_private_dir(dir)?;
+    let bytes = serde_json::to_vec(&record.to_json()).map_err(io::Error::other)?;
+    let path = dir.join(format!("{}.json", record.app));
+    nu9ve_fs::atomic_write_with(&path, &bytes, nu9ve_fs::SyncMode::Plain)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(true)
+}
+
+/// What §10.3 gives a client: the executable, already resolved, and its arguments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Launch {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+    pub serve: Serve,
+    /// `false` for an ad hoc app (`team_id: null`): launched, and the interface can say so.
+    pub signed: bool,
+    pub app_version: String,
+}
+
+impl Launch {
+    /// A command for the child: stdin, stdout and stderr are the caller's to set.
+    pub fn command(&self) -> std::process::Command {
+        let mut command = std::process::Command::new(&self.program);
+        command.args(&self.args);
+        command
+    }
+}
+
+/// §10.5, the client's view of an app it needs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Found {
+    /// Its engine is open: talk to it through the registry (§6).
+    Live(Box<registry::Record>),
+    /// Installed and checked: launch [`Launch`] as a child.
+    Installed(Launch),
+}
+
+/// Why there is no engine to talk to (§10.5). `NotInstalled` is also an app that was removed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Missing {
+    NotInstalled,
+    /// The record is fine but §10.4 failed, or the request cannot be met (`profile_unsupported`).
+    Rejected(&'static str),
+    /// The record does not meet §10.1.
+    Invalid(&'static str),
+}
+
+impl Missing {
+    /// The client error code of §10.5.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NotInstalled => "not_installed",
+            Self::Rejected(_) | Self::Invalid(_) => "engine_rejected",
+        }
+    }
+
+    /// `details.reason` of `engine_rejected`.
+    pub fn reason(&self) -> Option<&'static str> {
+        match self {
+            Self::NotInstalled => None,
+            Self::Rejected(reason) | Self::Invalid(reason) => Some(reason),
+        }
+    }
+}
+
+/// §10.3 in order: the live engine first, then the installed one, checked (§10.4).
+/// `engines` and `installed` are the folders (`registry::default_dir`, [`default_dir`]).
+pub fn find(
+    engines: Option<&Path>,
+    installed: Option<&Path>,
+    app: &str,
+    profile_id: Option<&str>,
+) -> Result<Found, Missing> {
+    if let Some(dir) = engines
+        && let Ok(Some(registry::Entry {
+            state: State::Live(record),
+            ..
+        })) = registry::read_entry(dir, app)
+        && (profile_id.is_none() || record.profile_id.as_deref() == profile_id)
+    {
+        return Ok(Found::Live(Box::new(record)));
+    }
+    let Some(dir) = installed else {
+        return Err(Missing::NotInstalled);
+    };
+    let record = match read(dir, app) {
+        Ok(None) | Err(_) => return Err(Missing::NotInstalled),
+        Ok(Some(Err(problem))) => return Err(Missing::Invalid(problem)),
+        Ok(Some(Ok(record))) => record,
+    };
+    let args = record.arguments(profile_id).map_err(Missing::Rejected)?;
+    let program = check(&record).map_err(|reason| match reason {
+        "bundle_missing" => Missing::NotInstalled,
+        other => Missing::Rejected(other),
+    })?;
+    Ok(Found::Installed(Launch {
+        program,
+        args,
+        serve: record.serve,
+        signed: record.team_id.is_some(),
+        app_version: record.app_version,
+    }))
+}
+
+/// §10.4: the real path of the engine, or the first reason not to run it.
+pub fn check(record: &Installed) -> Result<PathBuf, &'static str> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let bundle = fs::canonicalize(&record.bundle)
+            .ok()
+            .filter(|path| path.is_dir())
+            .ok_or("bundle_missing")?;
+        let joined = record.bundle.join(&record.engine);
+        if fs::symlink_metadata(&joined).is_err() {
+            return Err("engine_missing");
+        }
+        let engine = fs::canonicalize(&joined).map_err(|_| "engine_missing")?;
+        if !engine.starts_with(&bundle) || engine == bundle {
+            return Err("engine_outside_bundle");
+        }
+        let meta = fs::metadata(&engine).map_err(|_| "engine_missing")?;
+        let owner_ok = meta.uid() == 0 || Some(meta.uid()) == crate::process::current_uid();
+        let mode = meta.permissions().mode();
+        if !meta.is_file() || mode & 0o111 == 0 || mode & 0o022 != 0 || !owner_ok {
+            return Err("engine_unsafe");
+        }
+        if let Some(team) = &record.team_id {
+            signature::check(&bundle, team)?;
+        }
+        Ok(engine)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = record;
+        Err("unsupported")
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod signature {
+    //! `SecStaticCodeCheckValidity` on the bundle, strict and with its resources, against
+    //! `anchor apple generic and certificate leaf[subject.OU] = "<team>"`.
+
+    use std::ffi::c_void;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+
+    type CFTypeRef = *const c_void;
+    type OSStatus = i32;
+
+    const UTF8: u32 = 0x0800_0100;
+    const CHECK_ALL_ARCHITECTURES: u32 = 1 << 0;
+    const STRICT_VALIDATE: u32 = 1 << 4;
+    const REQUIREMENT_FAILED: OSStatus = -67050;
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFURLCreateFromFileSystemRepresentation(
+            allocator: CFTypeRef,
+            buffer: *const u8,
+            length: isize,
+            is_directory: u8,
+        ) -> CFTypeRef;
+        fn CFStringCreateWithBytes(
+            allocator: CFTypeRef,
+            bytes: *const u8,
+            length: isize,
+            encoding: u32,
+            external: u8,
+        ) -> CFTypeRef;
+        fn CFRelease(object: CFTypeRef);
+    }
+
+    #[link(name = "Security", kind = "framework")]
+    unsafe extern "C" {
+        fn SecStaticCodeCreateWithPath(
+            path: CFTypeRef,
+            flags: u32,
+            code: *mut CFTypeRef,
+        ) -> OSStatus;
+        fn SecRequirementCreateWithString(
+            text: CFTypeRef,
+            flags: u32,
+            requirement: *mut CFTypeRef,
+        ) -> OSStatus;
+        fn SecStaticCodeCheckValidity(
+            code: CFTypeRef,
+            flags: u32,
+            requirement: CFTypeRef,
+        ) -> OSStatus;
+    }
+
+    /// Releases a Core Foundation object when it goes out of scope.
+    struct Owned(CFTypeRef);
+
+    impl Drop for Owned {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                // SAFETY: the object came from a Create call and is released once.
+                unsafe { CFRelease(self.0) };
+            }
+        }
+    }
+
+    pub fn check(bundle: &Path, team: &str) -> Result<(), &'static str> {
+        let path = bundle.as_os_str().as_bytes();
+        let requirement =
+            format!("anchor apple generic and certificate leaf[subject.OU] = \"{team}\"");
+        // SAFETY: the buffers outlive the calls, lengths are theirs, and every object is owned once.
+        unsafe {
+            let url = Owned(CFURLCreateFromFileSystemRepresentation(
+                std::ptr::null(),
+                path.as_ptr(),
+                path.len() as isize,
+                1,
+            ));
+            let text = Owned(CFStringCreateWithBytes(
+                std::ptr::null(),
+                requirement.as_ptr(),
+                requirement.len() as isize,
+                UTF8,
+                0,
+            ));
+            if url.0.is_null() || text.0.is_null() {
+                return Err("signature_invalid");
+            }
+            let mut code = std::ptr::null();
+            if SecStaticCodeCreateWithPath(url.0, 0, &mut code) != 0 {
+                return Err("signature_invalid");
+            }
+            let code = Owned(code);
+            let mut required = std::ptr::null();
+            if SecRequirementCreateWithString(text.0, 0, &mut required) != 0 {
+                return Err("signature_invalid");
+            }
+            let required = Owned(required);
+            match SecStaticCodeCheckValidity(
+                code.0,
+                CHECK_ALL_ARCHITECTURES | STRICT_VALIDATE,
+                std::ptr::null(),
+            ) {
+                0 => {}
+                _ => return Err("signature_invalid"),
+            }
+            match SecStaticCodeCheckValidity(code.0, CHECK_ALL_ARCHITECTURES, required.0) {
+                0 => Ok(()),
+                REQUIREMENT_FAILED => Err("team_mismatch"),
+                _ => Err("signature_invalid"),
+            }
+        }
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+mod signature {
+    //! No code signatures here (Linux runs only the tests): a record with a team is refused.
+    pub fn check(_: &std::path::Path, _: &str) -> Result<(), &'static str> {
+        Err("signature_invalid")
+    }
+}

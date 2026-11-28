@@ -85,7 +85,7 @@ Una sola implementación por plataforma, pura y probada:
 | Opción | Valores | Por defecto |
 | --- | --- | --- |
 | Skin | Los de la [§5](#5-catálogo-de-skins) que la app soporte | El de su identidad |
-| Época | Original, Con tu color. Sólo con Macintosh y Windows 9x ([§5](#época-de-los-skins-de-época)) | Original |
+| Época | Original, Con tu color. Sólo con Macintosh y Windows 9x ([§5](#época-de-los-skins-de-época)) | Con tu color, desde el 2026-11-26 (§5) |
 | Color | Presets de la app, selector HSV y hex | El de su identidad |
 | Modo | Claro, Oscuro, Sistema | El de su identidad; Sistema si no hay razón para otro |
 | Contraste | Neutro, Tonal, Alto | Neutro |

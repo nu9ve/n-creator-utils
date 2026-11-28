@@ -5,6 +5,7 @@
 //! folder with [`scan`] and talks to a live engine with [`request`].
 
 mod client;
+pub mod installed;
 mod process;
 mod registry;
 mod time;

@@ -1,7 +1,7 @@
 # Copia fijada de nu9ve/core. No se edita: el cambio va a nu9ve/core y se vuelve a sincronizar.
 repo=nu9ve/core
-commit=c86a1579afa32af874f1ca0883404f5cc614a3d8
-date=2026-11-27
+commit=cfc3b7f2de00f13e6bf367f9241b3a8aae300ecb
+date=2026-11-28
 path=contracts
 path=data
 path=docs

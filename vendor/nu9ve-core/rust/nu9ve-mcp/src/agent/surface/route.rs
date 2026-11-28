@@ -54,8 +54,8 @@ struct App {
     catalog: BTreeMap<String, Item>,
     states: BTreeMap<ActionKey, (ActionState, Option<Value>)>,
     toggles: BTreeMap<ActionKey, bool>,
-    /// The devices whose page it was told it has.
-    pages: BTreeSet<String>,
+    /// The devices whose page it was told it has, and whether that page is pinned.
+    pages: BTreeMap<String, bool>,
 }
 
 struct Device {
@@ -201,7 +201,7 @@ fn hello_app(v: &Value) -> Result<App, &'static str> {
         catalog: catalog_of(v.get("catalog").unwrap_or(&Value::Null)),
         states: BTreeMap::new(),
         toggles: BTreeMap::new(),
-        pages: BTreeSet::new(),
+        pages: BTreeMap::new(),
     })
 }
 
@@ -577,15 +577,20 @@ impl Surface {
             }
             device.page = page;
             let id = device.id.clone();
+            let is_pinned = device.pinned.is_some();
             for (conn, app) in self.apps.iter_mut() {
                 let has = page == Some(*conn);
-                if has != app.pages.contains(port) {
-                    if has {
-                        app.pages.insert(port.clone());
-                    } else {
-                        app.pages.remove(port);
-                    }
-                    out.push(send(*conn, json!({"type":"page","page":has,"device":id})));
+                let now = has.then_some(is_pinned);
+                if now != app.pages.get(port).copied() {
+                    match now {
+                        Some(p) => app.pages.insert(port.clone(), p),
+                        None => app.pages.remove(port),
+                    };
+                    // `pinned`: the page was pinned with the page control and `focus` does not move it (§5).
+                    out.push(send(
+                        *conn,
+                        json!({"type":"page","page":has,"pinned":has && is_pinned,"device":id}),
+                    ));
                 }
             }
         }

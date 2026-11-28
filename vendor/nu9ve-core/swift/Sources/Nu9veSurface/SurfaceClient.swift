@@ -60,6 +60,8 @@ public final class SurfaceClient {
     public private(set) var devices: [Device] = []
     /// The devices whose page this app has.
     public private(set) var pages: Set<String> = []
+    /// Of those, the ones pinned with the page control: coming to the front does not move them (§5).
+    public private(set) var pinned: Set<String> = []
 
     /// Called before the mode changes to `.agent` (let go of the controller) and after any other change.
     public var onMode: ((Mode) -> Void)?
@@ -174,7 +176,7 @@ public final class SurfaceClient {
 
     private func lost() {
         connection = nil
-        devices = []; pages = []
+        devices = []; pages = []; pinned = []
         guard !stopped else { return }
         setMode(.waiting)
         retry?.cancel()
@@ -203,6 +205,8 @@ public final class SurfaceClient {
             MainActor.assumeIsolated {
                 guard let self, self.mode == .direct, !self.stopped else { return }
                 if self.attempt(fallback: .direct) { return }
+                // An agent before 0.3.1 makes the socket private just after creating it: look again shortly.
+                self.lookAgain()
                 // The runtime folder may have just appeared: watch it instead of its parent.
                 if watched != folder, FileManager.default.fileExists(atPath: folder.path) { self.enterDirect() }
             }
@@ -211,6 +215,20 @@ public final class SurfaceClient {
         folderWatch?.cancel()
         folderWatch = source
         source.resume()
+        // The agent may have come back between the last attempt and the watch: one more look.
+        if attempt(fallback: .direct) { return }
+    }
+
+    /// A few short looks after a folder event, then back to waiting for events.
+    private func lookAgain() {
+        retry?.cancel()
+        retry = Task { [weak self] in
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled, !self.stopped, self.mode == .direct else { return }
+                if self.attempt(fallback: .direct) { return }
+            }
+        }
     }
 
     private func received(_ message: [String: Any]) {
@@ -224,6 +242,7 @@ public final class SurfaceClient {
         case "page":
             guard let device = message["device"] as? String, let has = message["page"] as? Bool else { return }
             if has { pages.insert(device) } else { pages.remove(device) }
+            if has, message["pinned"] as? Bool == true { pinned.insert(device) } else { pinned.remove(device) }
             onPage?(device, has)
         case "action":
             guard let action = message["action"] as? String else { return }

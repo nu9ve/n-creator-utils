@@ -29,7 +29,9 @@ let package = Package(
         .library(name: "Nu9veActionProgress", targets: ["Nu9veActionProgress"]),
         .library(name: "Nu9veMIDI", targets: ["Nu9veMIDI"]),
         .library(name: "Nu9veRecording", targets: ["Nu9veRecording"]),
-        .library(name: "Nu9veSurface", targets: ["Nu9veSurface"])
+        .library(name: "Nu9veSurface", targets: ["Nu9veSurface"]),
+        .library(name: "Nu9veRegistry", targets: ["Nu9veRegistry"]),
+        .library(name: "Nu9veProfiles", targets: ["Nu9veProfiles"])
     ],
     targets: [
         // macOS-only code, compiled empty elsewhere. Knows no app: each passes its own names.
@@ -63,6 +65,10 @@ let package = Package(
         .target(name: "Nu9veRecording", swiftSettings: strictSettings),
         // nu9ve-surface-v1, the app side: the client of the agent's controller socket and the maps of every app.
         .target(name: "Nu9veSurface", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
+        // nu9ve-registry-v1 §10: installed apps and the fixed command line of their engine. Foundation, Darwin, Security.
+        .target(name: "Nu9veRegistry", dependencies: ["Nu9veEngine"], swiftSettings: strictSettings),
+        // nu9ve-profile-v1, the native version of the crate nu9ve-profiles: the same rules, examples and lock.
+        .target(name: "Nu9veProfiles", dependencies: ["Nu9veEngine"], swiftSettings: strictSettings),
         // A renderer the score tests and the comparison with the apps' engines use. Not a product.
         .executableTarget(name: "Nu9veScoreFixture", dependencies: ["Nu9veScore"], swiftSettings: strictSettings),
         // A test engine the client's tests launch. Not a product.
@@ -86,6 +92,8 @@ let package = Package(
         ),
         .testTarget(name: "Nu9veMIDITests", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veRecordingTests", dependencies: ["Nu9veRecording"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veProfilesTests", dependencies: ["Nu9veProfiles", "Nu9veEngine"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veRegistryTests", dependencies: ["Nu9veRegistry", "Nu9veEngine"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veSurfaceTests", dependencies: ["Nu9veSurface", "Nu9veMIDI"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veVisionTests", dependencies: ["Nu9veVision"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veScoreTests", dependencies: ["Nu9veScore"], exclude: ["Fixtures"], swiftSettings: strictSettings),
