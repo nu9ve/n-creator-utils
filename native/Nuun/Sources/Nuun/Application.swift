@@ -4,6 +4,8 @@ import NuMacShell
 import UserNotifications
 import NuunCore
 import Nu9veTheme
+import Nu9veRegistry
+import os
 
 private extension NSToolbarItem.Identifier {
     static let shellBar = NSToolbarItem.Identifier("nuun.shell")
@@ -61,9 +63,24 @@ private extension NSToolbarItem.Identifier {
         #if DEBUG
         if QASnapshots.run(self) { return }
         #endif
+        publishInstalled()
         if !CommandLine.arguments.contains("--background") { show() }
         model.mountChanged()
         // The quick importer defaults on; an explicit Settings opt-out stays respected. No idle timer.
+    }
+    /// nu9ve-registry-v1 §10.2: each launch from the installed bundle says where nüün and its engine are, so other
+    /// apps (Clipper, Kyū, Stalker) launch `nuun-engine serve` without a checkout. A build folder, `swift run` and
+    /// the sandbox (its own `NU9VE_INSTALLED_DIR`, from EngineEnvironment) never take the installed app's place.
+    private func publishInstalled() {
+        let engine = "Contents/Resources/backend/nuun-engine"
+        guard FileManager.default.isExecutableFile(atPath: Bundle.main.bundleURL.appendingPathComponent(engine).path) else { return }
+        do {
+            let result = try InstalledApps.publish(app: "nuun", engine: engine, serve: .lines, profileArgument: false,
+                                                   environment: EngineEnvironment.values)
+            Logger(subsystem: "app.nu9ve.media", category: "suite").info("installed record: \(String(describing: result), privacy: .public)")
+        } catch {
+            Logger(subsystem: "app.nu9ve.media", category: "suite").error("installed record not written: \(String(describing: error), privacy: .public)")
+        }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let window, window.isVisible { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }

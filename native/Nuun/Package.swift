@@ -12,7 +12,9 @@ let package = Package(
         .executableTarget(name: "Nuun", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                        .product(name: "NuMacShell", package: "swift"),
                                                        .product(name: "Nu9veAction", package: "swift"),
-                                                       .product(name: "Nu9veActionProgress", package: "swift")]),
+                                                       .product(name: "Nu9veActionProgress", package: "swift"),
+                                                       // Nu9veRegistry (nu9ve/core): installed/nuun.json at launch (registry §10).
+                                                       .product(name: "Nu9veRegistry", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift")],

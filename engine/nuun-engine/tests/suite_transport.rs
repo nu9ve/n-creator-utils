@@ -162,3 +162,39 @@ fn under_qa_without_its_own_registry_nothing_is_registered() {
     drop(child.stdin.take());
     child.wait().unwrap();
 }
+
+/// nu9ve-registry-v1 §10.3: another app launches the installed engine with `serve`, as its child. It speaks
+/// lines like `rpc-serve`, starting with `engine_info`, and never registers itself: the live record is the app's.
+#[test]
+fn serve_answers_in_lines_and_leaves_the_registry_alone() {
+    use std::io::{BufRead, BufReader, Write};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (state, home, engines) = (root.join("state"), root.join("home"), root.join("engines"));
+    std::fs::create_dir_all(&home).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nuun-engine"))
+        .args(["--state-dir", state.to_str().unwrap(), "serve"])
+        .env("HOME", &home)
+        .env("NU9VE_ENGINES_DIR", &engines)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(stdin, r#"{{"id": 1, "method": "engine_info"}}"#).unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let reply: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        (reply["id"].as_i64(), reply["ok"].as_bool()),
+        (Some(1), Some(true))
+    );
+    assert!(reply["data"]["protocol"].is_string());
+    // Answered, so it is serving: had it registered, the record would be there by now.
+    assert!(matches!(nu9ve_ipc::read_entry(&engines, "nuun"), Ok(None)));
+    drop(stdin);
+    assert!(child.wait().unwrap().success());
+}

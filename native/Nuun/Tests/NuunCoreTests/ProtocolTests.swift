@@ -321,3 +321,14 @@ func replyDecodingTiming() throws {
     if case .object(var fields) = reordered { fields["paths"] = .array(changed["paths"].array.reversed()); reordered = .object(fields) }
     #expect(WorkCopyPrompt.signature(reordered) == WorkCopyPrompt.signature(changed))
 }
+
+/// nu9ve-registry-v1 §10.2: under scripts/sandbox.py the app's installed/nuun.json goes to the sandbox's own folder,
+/// never the person's; outside it nothing is set, so only an app in /Applications or ~/Applications writes.
+@Test func installedRecordStaysInsideTheSandbox() {
+    let root = "/tmp/qa-root"
+    let sandboxed = EngineEnvironment.values(for: ["NU9VE_SANDBOX": root, "NU9VE_MEDIA_HOME": root + "/state", "HOME": "/Users/x"])
+    #expect(sandboxed["NU9VE_INSTALLED_DIR"] == root + "/home/Library/Application Support/nu9ve/installed")
+    let explicit = EngineEnvironment.values(for: ["NU9VE_SANDBOX": root, "NU9VE_MEDIA_HOME": root + "/state", "NU9VE_INSTALLED_DIR": "/tmp/mine"])
+    #expect(explicit["NU9VE_INSTALLED_DIR"] == "/tmp/mine")
+    #expect(EngineEnvironment.values(for: ["HOME": "/Users/x"])["NU9VE_INSTALLED_DIR"] == nil)
+}

@@ -49,6 +49,8 @@ Texto para que el usuario lo pase; esta sesión no escribe a otras.
 
 > nüün, 2026-11-27: desde el commit de F5 (c), `nu9ve.py media projects | sources | volumes list | resolve` responde con `nuun-engine media` cuando hay un motor que la entiende, y si no, con Python como antes. El sobre es el mismo (`ok`, `command`, `data` o `error`) y los valores también. Cambian el orden de las claves (Rust las ordena) y el tiempo de arranque (unos 50 ms en vez de 80). Para fijar un motor, `NUUN_ENGINE=<ruta>`; para volver a Python, `NUUN_MEDIA_ENGINE=python`. Nada cambia en `CLIPPER_NU9VE` ni en `CLIPPER_NU9VE_STATE_DIR`.
 
+> nüün, 2026-11-28 (registro §10): al arrancar desde `/Applications` o `~/Applications`, nüün escribe `~/Library/Application Support/nu9ve/installed/nuun.json` con `serve: "lines"` y `profile_arg: false`. Con `nu9ve_ipc::installed::find` (o `InstalledApps.find` en Swift) se lanza `<bundle>/Contents/Resources/backend/nuun-engine serve` como hijo: habla las mismas líneas que `rpc-serve` (empezar por `engine_info`) y no se registra en `engines/`. Los métodos son los del servicio (`projects`, `sources`, `volumes`, `resolve`, …), no las órdenes de la CLI `media`. Si hay un registro `live` de nüün, se usa ése primero. `NUUN_ENGINE` sigue para QA y desarrollo, y gana. Cuando Clipper y Kyū lo usen, nüün puede hacer F5 (g) y quitar `nu9ve.py media`.
+
 ## Paso (d), hecho el 2026-11-27
 
 `nuun-engine [--state-dir D] media [--state-dir D] mcp` es el servidor MCP de `media/mcp.py` en Rust ([mcp.rs](../../engine/nuun-engine/src/mcp.rs)): stdio, las mismas ocho herramientas de sólo lectura, el mismo `serverInfo` y las mismas respuestas. Sólo llama a esos ocho métodos de lectura. `nu9ve.py media mcp` comprueba que el motor lo entienda con una conversación vacía y le cede el proceso (`exec`); con un motor viejo, o con `NUUN_MEDIA_ENGINE=python`, sigue Python.
@@ -69,5 +71,5 @@ Siguen corriendo Python en vivo, y se van con `media/` en (g): las pruebas de re
 
 ## Lo que queda
 
-- **Cómo lo encuentran sin el checkout:** un `nu9ve` instalado que apunte a `nuun.app/Contents/Resources/backend/nuun-engine` cubriría a Clipper y a Kyū sin cambiarlos; la otra opción es que cada uno busque la app, como Stalker. Lo decide el usuario con la sesión de Clipper. Hasta entonces, Clipper usa el checkout y por él llega a Rust.
+- **Cómo lo encuentran sin el checkout:** decidido por el usuario el 2026-11-28: por el registro de apps instaladas ([registry §10](../../vendor/nu9ve-core/contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28)). nüün ya escribe `installed/nuun.json` y su motor acepta `serve` (sin instalar todavía). Falta que Clipper y Kyū lo usen (aviso abajo); hasta entonces, Clipper sigue por el checkout y por él llega a Rust.
 - **(g):** borrar `media/*.py`, el runtime de Python del bundle y las pruebas y herramientas que corren Python en vivo (lista arriba); `engine_golden.py --check` y `media_answers.py --check` salen del gate con ellos ([PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26)).

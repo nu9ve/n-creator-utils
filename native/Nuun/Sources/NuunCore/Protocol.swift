@@ -135,8 +135,11 @@ public struct BackendConfiguration: Codable, Sendable {
 /// catalog inside it), HOME points inside it too: Stalker libraries, the missions inbox (~/Downloads) and Clipper's
 /// projects are the environment's, never the person's. The app itself keeps its own HOME and settings.
 public enum EngineEnvironment {
-    public static let values: [String: String] = {
-        var env = ProcessInfo.processInfo.environment
+    public static let values: [String: String] = values(for: ProcessInfo.processInfo.environment)
+
+    /// The same from a given environment (tests).
+    public static func values(for base: [String: String]) -> [String: String] {
+        var env = base
         if let root = env["NU9VE_SANDBOX"], let home = env["NU9VE_MEDIA_HOME"], home.hasPrefix(root + "/") {
             env["HOME"] = root + "/home"
             env["CLIPPER_PROJECTS_ROOT"] = root + "/home/Downloads/clipper-projects"
@@ -144,14 +147,16 @@ public enum EngineEnvironment {
             // nothing in this Mac's agent, device.json or engine registry.
             let suite = root + "/home/Library/Application Support/nu9ve"
             for (key, path) in [("NU9VE_AGENT_DIR", "/agent"), ("NU9VE_DEVICE_FILE", "/device.json"),
-                                ("NU9VE_ENGINES_DIR", "/engines"), ("NU9VE_VOLUMES_DIR", "/volumes")] where env[key] == nil {
+                                ("NU9VE_ENGINES_DIR", "/engines"), ("NU9VE_VOLUMES_DIR", "/volumes"),
+                                // nu9ve-registry-v1 §10.2: an app with a QA root writes installed/ only in its own folder.
+                                ("NU9VE_INSTALLED_DIR", "/installed")] where env[key] == nil {
                 env[key] = suite + path
             }
         }
         // The version in the engine's suite record (nu9ve-registry-v1 §2): the app's, as its «Acerca de».
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String { env["NUUN_APP_VERSION"] = version }
         return env
-    }()
+    }
 }
 
 /// One long-lived child that answers one JSON line per request (`rpc-serve` of either engine).

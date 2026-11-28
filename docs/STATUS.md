@@ -328,6 +328,13 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### La app anota su instalación (registro §10) · 2026-11-28
+
+- Core fijado en `cfc3b7f` (`54d71fb`): trae la versión menor de [`nu9ve-registry-v1` §10](../vendor/nu9ve-core/contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28), `nu9ve-progress`, `Nu9veProfiles` y `Nu9veRegistry`. `Cargo.lock` sube `nu9ve-mcp` a 0.3.1. Gate con el pin: `sync-core --check` al día, Python 440, Rust sin fallos salvo las dos ignoradas que se lanzan aparte (`cancel_file_child`, `real_export_copy_ingests_once`), Swift 38, golden y respuestas de media al día.
+- `nuun-engine serve`: las mismas líneas que `rpc-serve`, para que otra app lance el motor instalado como hijo (§10.3), sin publicar el registro de la suite (ése es el del motor de la app abierta). Prueba en `tests/suite_transport.rs`: responde `engine_info` y deja vacía la carpeta de motores.
+- La app escribe `~/Library/Application Support/nu9ve/installed/nuun.json` al arrancar desde `/Applications` o `~/Applications` (`InstalledApps.publish`, `serve: lines`, `profile_arg: false`, `team_id` leído de su firma). El sandbox y la QA usan su propio `NU9VE_INSTALLED_DIR` (`EngineEnvironment`, `scripts/sandbox.py`); una build de `swift run` no escribe. Swift 39 (prueba del entorno del sandbox) y `test_media_sandbox` en verde.
+- La build instalada (`6810e1fa3dfa`) es de equipo `CL6T53DD56` y pasa `codesign --verify --deep --strict`, lo que pide §10.4. **Sin instalar ni probar en vivo**: falta instalar una build con este cambio, abrirla y comprobar el archivo y un `serve` lanzado desde él.
+
 ### Mejoras de la app y firma del core · 2026-11-27
 
 Lo que quedaba de U1, el primer corte de U2, parte del cierre de U3 y la firma del core ([PLAN](../PLAN.md#siguiente-en-orden-2026-11-27)). **Sin instalar ni mirar en ventana**: entra en la próxima build.

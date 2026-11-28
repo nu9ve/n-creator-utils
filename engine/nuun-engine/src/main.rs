@@ -1308,6 +1308,17 @@ fn main() {
                 }
             }
         }
+        // nu9ve-registry-v1 §10.3: another app launches the installed engine as its child with `serve`
+        // (`serve: "lines"`, `profile_arg: false` in installed/nuun.json). The same lines as `rpc-serve`,
+        // but it never publishes a suite record: that record is the app's own engine, and a child that
+        // registered itself would take the place of the live one (§10.3, step 1).
+        Some("serve") => match engine.serve(io::stdin().lock(), io::stdout().lock()) {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("serve: {error}");
+                1
+            }
+        },
         // The suite methods in frames on stdio, for the core's example checks (`--server`).
         Some("suite-frames") => match suite::serve_stdio(&engine.home(), engine.isolated()) {
             Ok(()) => 0,
@@ -1330,7 +1341,7 @@ fn main() {
         }
         _ => {
             eprintln!(
-                "usage: nuun-engine [--state-dir DIR] rpc-serve | rpc | suite-frames | media … | --version"
+                "usage: nuun-engine [--state-dir DIR] rpc-serve | serve | rpc | suite-frames | media … | --version"
             );
             2
         }
