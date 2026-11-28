@@ -10,7 +10,7 @@ Actualizado: 2026-11-27. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 
 ## Siguiente, en orden (2026-11-27)
 
-La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada la build `c4350a4e0416`, con todo lo hecho hasta F5 (c) y el core en `b4dee11`. El repo ya fija `1ea3234`, que sólo cambia el agente `nu9ve` del bundle (control MIDI de la suite): entra en la próxima instalación. El usuario la está usando y avisa si algo falla.
+La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada la build `6810e1fa3dfa` (27 nov, desde `430a74c`), con todo lo hecho hasta hoy y el core en `c86a157`. El usuario la está usando y avisa si algo falla.
 
 1. **Usar la build instalada** y arreglar lo que salga ([P0](#p0--uso-diario-sin-sorpresas), fila 1). Hasta ahora, sin quejas.
 2. **Terminar de retirar Python de `media/`** ([F5](#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26)), en este orden:
