@@ -328,6 +328,23 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Vista «Controladores» · 2026-11-29
+
+El [encargo del core](../vendor/nu9ve-core/docs/suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos), en Biblioteca → Controladores. **Sin instalar ni mirar en ventana.**
+
+- **Sólo lee** los mapas de `controllers/` ([surface §6](../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md)) con `SurfaceMaps` del core; nüün no edita el mapa de ninguna app.
+- **Por perfil y aparato.** Por cada perfil de persona (`_` o el `profile_id`) y cada aparato (los mapas cuyo `match` nombra el mismo puerto son uno), muestra qué app tiene cada control: acciones, las de `modes.recording` («al grabar»), las zonas y los mapas apagados.
+- **La cara del aparato** sale de `layout` y `grid` del perfil cuando los trae: un color por app, ámbar cuando hay varias, y el control de página con borde. El control de página viene de `suite.json` o del perfil.
+- **Conflictos y quién gana:**
+  - `zone`: gana la app que graba ahora, según la señal de [`nu9ve-recording`](../vendor/nu9ve-core/contracts/nu9ve-recording-v1.md) leída con `RecordingSignalWatcher`; si ninguna graba, la primera en conectarse;
+  - `reserved`: gana el cambio de página;
+  - `repeated`: gana la primera entrada;
+  - `unreadable`: el agente se salta el mapa.
+- **Por eventos.** `ControllerFolderWatcher` pone un `DispatchSource` sobre `controllers/`, cada subcarpeta y cada mapa, y se rearma en cada cambio. Si la carpeta aún no existe, vigila la carpeta superior más cercana. Sin temporizador, y sólo mientras la vista está abierta.
+- **QA:** `NU9VE_CONTROLLERS_DIR` y `NU9VE_RECORDING_DIR` cuelgan de la raíz de QA (`EngineEnvironment`, `scripts/sandbox.py`).
+- **Pruebas:** cinco en `ControllerOverviewTests` sobre una carpeta de mapas falsa (por perfil y aparato, quién gana, carpeta ausente, carpetas de QA y el vigilante con carpeta nueva, mapa nuevo y edición en el mismo archivo). Swift 44 en verde, inglés con 0 faltantes, y `controllers-conflicts.png` en `--qa-snapshots` con mapas de ejemplo.
+- **Para el core:** su fila de adopción de `nu9ve-surface-v1` puede decir que nüün lee los mapas con `SurfaceMaps` y `RecordingSignalWatcher`, sin ningún cambio en el core.
+
 ### La app anota su instalación (registro §10) · 2026-11-28
 
 - Core fijado en `cfc3b7f` (`54d71fb`): trae la versión menor de [`nu9ve-registry-v1` §10](../vendor/nu9ve-core/contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28), `nu9ve-progress`, `Nu9veProfiles` y `Nu9veRegistry`. `Cargo.lock` sube `nu9ve-mcp` a 0.3.1. Gate con el pin: `sync-core --check` al día, Python 440, Rust sin fallos salvo las dos ignoradas que se lanzan aparte (`cancel_file_child`, `real_export_copy_ingests_once`), Swift 38, golden y respuestas de media al día.

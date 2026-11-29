@@ -91,13 +91,14 @@ enum Route: String, CaseIterable, Identifiable {
 }
 
 enum LibrarySection: String, CaseIterable, Identifiable {
-    case projects, files, disks, activity
+    case projects, files, disks, controllers, activity
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
         case .projects: "Proyectos"
         case .files: "Archivos"
         case .disks: "Discos"
+        case .controllers: "Controladores"
         case .activity: "Actividad"
         }
     }
@@ -106,6 +107,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         case .projects: "folder"
         case .files: "square.stack"
         case .disks: "externaldrive"
+        case .controllers: "slider.horizontal.3"
         case .activity: "clock.arrow.circlepath"
         }
     }

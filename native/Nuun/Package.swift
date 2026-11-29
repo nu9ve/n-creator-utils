@@ -6,7 +6,10 @@ let package = Package(
     products: [.executable(name: "Nuun", targets: ["Nuun"])],
     dependencies: [.package(path: "../../vendor/nu9ve-core/swift")],
     targets: [
-        .target(name: "NuunCore", dependencies: [.product(name: "Nu9veTheme", package: "swift")]),
+        // Nu9veSurface and Nu9veMIDI (nu9ve/core): the controller maps of the suite, read only, for «Controladores».
+        .target(name: "NuunCore", dependencies: [.product(name: "Nu9veTheme", package: "swift"),
+                                                 .product(name: "Nu9veSurface", package: "swift"),
+                                                 .product(name: "Nu9veMIDI", package: "swift")]),
         // NuMacShell (nu9ve/core): the square window, the bar of the three commons, About and the app's identity.
         // Nu9veAction and Nu9veActionProgress (nu9ve/core): the record of a long action and its common view.
         .executableTarget(name: "Nuun", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
@@ -14,10 +17,16 @@ let package = Package(
                                                        .product(name: "Nu9veAction", package: "swift"),
                                                        .product(name: "Nu9veActionProgress", package: "swift"),
                                                        // Nu9veRegistry (nu9ve/core): installed/nuun.json at launch (registry §10).
-                                                       .product(name: "Nu9veRegistry", package: "swift")]),
+                                                       .product(name: "Nu9veRegistry", package: "swift"),
+                                                       // Nu9veRecording (nu9ve/core): who records now, for who wins a zone.
+                                                       .product(name: "Nu9veRecording", package: "swift"),
+                                                       .product(name: "Nu9veSurface", package: "swift"),
+                                                       .product(name: "Nu9veMIDI", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
-                                                          .product(name: "Nu9veAction", package: "swift")],
+                                                          .product(name: "Nu9veAction", package: "swift"),
+                                                          .product(name: "Nu9veSurface", package: "swift"),
+                                                          .product(name: "Nu9veMIDI", package: "swift")],
                     exclude: ["Fixtures"])
     ]
 )

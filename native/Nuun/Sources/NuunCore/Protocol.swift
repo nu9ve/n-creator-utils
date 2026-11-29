@@ -149,7 +149,9 @@ public enum EngineEnvironment {
             for (key, path) in [("NU9VE_AGENT_DIR", "/agent"), ("NU9VE_DEVICE_FILE", "/device.json"),
                                 ("NU9VE_ENGINES_DIR", "/engines"), ("NU9VE_VOLUMES_DIR", "/volumes"),
                                 // nu9ve-registry-v1 §10.2: an app with a QA root writes installed/ only in its own folder.
-                                ("NU9VE_INSTALLED_DIR", "/installed")] where env[key] == nil {
+                                ("NU9VE_INSTALLED_DIR", "/installed"),
+                                // Controller maps (surface §6) and the recording signal (recording §1): QA ones too.
+                                ("NU9VE_CONTROLLERS_DIR", "/controllers"), ("NU9VE_RECORDING_DIR", "/recording")] where env[key] == nil {
                 env[key] = suite + path
             }
         }

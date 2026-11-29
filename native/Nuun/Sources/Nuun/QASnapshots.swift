@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import NuMacShell
 import NuunCore
+import Nu9veSurface
 import Nu9veTheme
 
 /// Debug-only visual QA without screen-recording permission: `--qa-snapshots DIR` renders each
@@ -454,6 +455,10 @@ import Nu9veTheme
             model.librarySection = section
             await render(MainView(model: model), size: full, to: folder.appendingPathComponent("library-\(section.rawValue).png"))
         }
+        // Controladores with fixture maps (a temporary folder, never this Mac's controllers/), read only.
+        let controllers = ControllersState()
+        controllers.show(controllerFixture(), folder: URL(fileURLWithPath: "/Users/demo/Library/Application Support/nu9ve/controllers"))
+        await render(ControllersView(state: controllers, live: false), size: full, to: folder.appendingPathComponent("controllers-conflicts.png"))
         model.librarySection = .disks
         diskFixture(model)
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("library-disks.png"))
@@ -520,6 +525,23 @@ import Nu9veTheme
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("empty-content.png"))
         print("QA snapshots written to \(folder.path)")
         NSApp.terminate(nil)
+    }
+
+    /// Three apps' maps on a Launchpad Pro: a zone two of them want, an action on the page control and a broken map.
+    static func controllerFixture() -> ControllerOverview {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("nuun-qa-controllers-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func write(_ text: String, _ path: String) {
+            let url = root.appendingPathComponent(path)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(text.utf8).write(to: url)
+        }
+        func map(_ device: String) -> String { #"{"schemaVersion":1,"enabled":true,"devices":[\#(device)]}"# }
+        write(map(#"{"match":"Launchpad Pro","profile":"novation-launchpad-pro","mappings":[{"control":"left-8","action":"recording.toggle"},{"control":"left-7","action":"marker.add"}],"zones":[{"when":"recording","controls":["left-8"]}]}"#), "_/stalker.json")
+        write(map(#"{"match":"Launchpad Pro","profile":"novation-launchpad-pro","mappings":[{"control":"top-5","action":"bank.next"},{"control":"pad-1-1","action":"pad.play","argument":"kick"},{"control":"pad-1-2","action":"pad.play","argument":"snare"},{"control":"pad-2-1","action":"pad.play","argument":"hat"}],"zones":[{"when":"always","controls":["left-8"]}]}"#), "_/soundbender.json")
+        write(map(#"{"match":"Launchpad Pro","profile":"novation-launchpad-pro","mappings":[{"control":"pad-8-8","action":"clip.cut"},{"control":"pad-8-7","action":"clip.mark"}]}"#), "_/clipper.json")
+        write("{", "_/kyu.json")
+        return ControllerOverview.build(SurfaceMaps.read(root))
     }
 
     /// A drone card plan shaped like the planner's: mission sessions, unregistered survey, already on SSD, a discard.

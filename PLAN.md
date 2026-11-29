@@ -1,6 +1,6 @@
 # Plan de trabajo
 
-Actualizado: 2026-11-28. Éste es el backlog priorizado. [STATUS](docs/STATUS.md) dice qué funciona hoy y con qué evidencia; [CONTEXT](docs/CONTEXT.md) guarda las decisiones. La historia por entrega está en [releases/](docs/releases/status-log-2026-10-25_2026-11-08.md) y no es otra lista de pendientes.
+Actualizado: 2026-11-29. Éste es el backlog priorizado. [STATUS](docs/STATUS.md) dice qué funciona hoy y con qué evidencia; [CONTEXT](docs/CONTEXT.md) guarda las decisiones. La historia por entrega está en [releases/](docs/releases/status-log-2026-10-25_2026-11-08.md) y no es otra lista de pendientes.
 
 ## Cerrado (no reabrir sin un hecho nuevo)
 
@@ -27,7 +27,7 @@ La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada 
    - Acumulados en Discos: ~~primer corte~~ (27 nov); faltan las acciones por grupo y elegir el tipo de análisis.
 
    De U3, ~~Reanudar, Reintentar y Ver el recibo~~ (27 nov: Reanudar en un ingreso detenido, Reintentar y Ver el recibo en «Copiar al otro disco»); faltan en cierre de proyecto, liberación y conversaciones.
-4. **Vista «Controladores»** (encargo del core, pedido del usuario el 2026-11-27, [encargo](vendor/nu9ve-core/docs/suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos)): sólo lectura, qué app tiene cada control por perfil y aparato, los conflictos de `SurfaceMaps` con quién gana y el control de página; relee por eventos. El core ya está fijado con `swift` (`cfc3b7f`).
+4. ~~**Vista «Controladores»**~~ (hecha el 29 nov, sin instalar; [STATUS](docs/STATUS.md#vista-controladores--2026-11-29)) (encargo del core, pedido del usuario el 2026-11-27, [encargo](vendor/nu9ve-core/docs/suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos)): sólo lectura, qué app tiene cada control por perfil y aparato, los conflictos de `SurfaceMaps` con quién gana y el control de página; relee por eventos. El core ya está fijado con `swift` (`cfc3b7f`).
 5. **Deuda que se ve:**
    - ~~el inglés de 112 claves~~ (hecho el 27 nov: `check_localization.py` pasa con 0 faltantes);
    - ~~firmar con `nu9ve_sign.py` del core~~ (27 nov: `build_media_app.py` e `install_media_app.py` usan la copia fijada; [prácticas §2.1](vendor/nu9ve-core/docs/practices.md#21-firmar-y-notarizar)).

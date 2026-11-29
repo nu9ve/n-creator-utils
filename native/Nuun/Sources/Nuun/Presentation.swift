@@ -203,6 +203,7 @@ struct LibraryShell: View {
                 case .projects: ProjectsView(model: model)
                 case .files: LibraryView(model: model)
                 case .disks: DisksView(model: model)
+                case .controllers: ControllersView()
                 case .activity: ActivityView(model: model)
                 }
             }

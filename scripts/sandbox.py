@@ -54,7 +54,8 @@ def environment(root):
                 CLIPPER_PROJECTS_ROOT=str(root / 'home/Downloads/clipper-projects'),
                 NU9VE_AGENT_DIR=str(suite / 'agent'), NU9VE_DEVICE_FILE=str(suite / 'device.json'),
                 NU9VE_ENGINES_DIR=str(suite / 'engines'), NU9VE_VOLUMES_DIR=str(suite / 'volumes'),
-                NU9VE_INSTALLED_DIR=str(suite / 'installed'))
+                NU9VE_INSTALLED_DIR=str(suite / 'installed'),
+                NU9VE_CONTROLLERS_DIR=str(suite / 'controllers'), NU9VE_RECORDING_DIR=str(suite / 'recording'))
 
 
 ENGINE = REPO / 'engine/target/release/nuun-engine'
@@ -393,7 +394,8 @@ def main():
     if args.command == 'env':
         env = environment(root)
         for key in ('NU9VE_SANDBOX', 'NU9VE_MEDIA_HOME', 'HOME', 'CLIPPER_PROJECTS_ROOT', 'NU9VE_AGENT_DIR',
-                    'NU9VE_DEVICE_FILE', 'NU9VE_ENGINES_DIR', 'NU9VE_VOLUMES_DIR', 'NU9VE_INSTALLED_DIR'):
+                    'NU9VE_DEVICE_FILE', 'NU9VE_ENGINES_DIR', 'NU9VE_VOLUMES_DIR', 'NU9VE_INSTALLED_DIR',
+                    'NU9VE_CONTROLLERS_DIR', 'NU9VE_RECORDING_DIR'):
             print('export %s=%s' % (key, json.dumps(env[key])))
         return None
     if args.command == 'detach':
