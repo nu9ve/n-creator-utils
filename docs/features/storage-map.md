@@ -181,7 +181,7 @@ Con la misma envoltura JSON para CLI y app. Las lecturas van por el lector persi
 | `storage_collections` | Lectura | [Colecciones](#colecciones) fuera de los discos (Agentes), sólo metadatos |
 | `storage_accumulations` | Lectura (motor Rust, `rpc`) | El último escaneo de [acumulados](#acumulados), con el plan, los discos ahora y la historia |
 | `storage_accumulations_scan` | Escaneo | Sólo metadatos; guarda la revisión en `<catálogo>/accumulations/` |
-| `storage_accumulations_settings` | Catálogo | Carpetas de código y umbrales de disco casi lleno |
+| `storage_accumulations_settings` | Catálogo | Carpetas de código, umbrales de disco casi lleno y `kinds`, los tipos del análisis (`null`, todos, por omisión) |
 
 MCP expone `media_storage_overview`, `media_storage_tree` y `media_storage_collections`, de sólo lectura.
 
@@ -219,7 +219,14 @@ Pedido del usuario (2026-11-25): saber qué se acumula en disco, como builds, de
 - **Por disco.** Se agrupa por volumen. Hay aviso de casi lleno con un umbral del interno configurable, 20 GiB por omisión, y un 5 % en los externos.
 - **Revisiones.** Cada escaneo se guarda en `<catálogo>/accumulations/`, hasta 26. La vista compara contra el anterior para ver qué crece, y la suite recibe el más nuevo como dataset `storage-accumulations` (`table`, `personal`) por `data_catalog`/`data_export`.
 
-**En Discos (U2, primer corte del 2026-11-27).** Cada cuadro del mapa dice cuánto de lo que encontró el último escaneo de Acumulados está dentro de esa carpeta, y el detalle de la selección lo suma con «Ver acumulados…» y «Volver a medir». Cada hallazgo trae el remoto del repo (`repo_remote`, `origin` o el primero, sin usuario ni clave) y el icono del proyecto (`project_icon`: un favicon o icono de los lugares de siempre, sólo por su existencia), que la tabla muestra. Faltan las acciones por grupo (todos los builds menos el último, cachés regenerables, carpetas ocultas con descargas grandes) y elegir el tipo de análisis, que van con la fase 2.
+**En Discos (U2, primer corte del 2026-11-27).** Cada cuadro del mapa dice cuánto de lo que encontró el último escaneo de Acumulados está dentro de esa carpeta, y el detalle de la selección lo suma con «Ver acumulados…» y «Volver a medir». Cada hallazgo trae el remoto del repo (`repo_remote`, `origin` o el primero, sin usuario ni clave) y el icono del proyecto (`project_icon`: un favicon o icono de los lugares de siempre, sólo por su existencia), que la tabla muestra. **Grupos y tipo de análisis (U2, 2026-11-29).** El plan trae `selections`, grupos que la persona elige de una vez para revisar. Cada uno lleva los `ids` de sus hallazgos, los bytes, lo que dejó fuera por estar en uso (`held_in_use`) y cuántas confirmaciones pedirá. Nunca incluye un hallazgo `manual`, y los grupos pueden solaparse:
+
+- `previous_builds`: en cada carpeta que guarda builds o respaldos (`packaging`, `app-backups`), todas menos la más reciente. Un `dist/` solo en su proyecto es la más reciente, y lo de dentro de un mismo `dist/` no se separa.
+- `regenerable_caches`: lo que se regenera (`regenerates: yes`) salvo los modelos. Deja fuera lo que está en uso: el hallazgo, su repo o las conversaciones de agentes de su proyecto se movieron en los últimos 14 días (`in_use_days`). Eso es lo que usa el próximo build.
+- `hidden_downloads`: los modelos de ML y las descargas de red de 1 GiB o más en una carpeta oculta, sin uso en esos 14 días.
+- `everything`: todo lo que puede ir a la Papelera, también lo que está en uso.
+
+En la hoja, «Por grupo» filtra la tabla. «Análisis» elige los tipos (`kinds` en los ajustes; por omisión, todos). Un tipo que queda fuera no se mide ni se recorre por dentro. Cada escaneo guarda sus `kinds`, y la comparación con el anterior sólo se hace si coinciden. Mandar un grupo a la Papelera sigue siendo la fase 2.
 
 **Fase 2, pendiente: ejecución.** La persona aprueba el plan por grupo. Por omisión va a la Papelera; borrar en definitiva pide confirmación explícita. Lo que no se regenera pide una segunda confirmación, y los grupos `manual` nunca van a la Papelera. Antes de mover se vuelve a medir cada ruta, y si cambió se pide revisar de nuevo. Después se mide lo liberado de verdad con `df` y se guarda con su recibo, como las limpiezas de tarjetas. La Papelera de un disco externo no libera espacio hasta vaciarla, y la vista lo dice.
 

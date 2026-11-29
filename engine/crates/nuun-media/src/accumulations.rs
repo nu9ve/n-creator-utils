@@ -444,7 +444,34 @@ fn settings_of(catalog: &Catalog) -> Result<Value> {
     Ok(json!({
         "roots": saved.get("roots").cloned().unwrap_or(Value::Null),
         "internal_min_free_bytes": saved["internal_min_free_bytes"].as_u64().unwrap_or(INTERNAL_MIN_FREE),
-        "external_min_free_percent": saved["external_min_free_percent"].as_u64().unwrap_or(EXTERNAL_MIN_FREE_PERCENT)}))
+        "external_min_free_percent": saved["external_min_free_percent"].as_u64().unwrap_or(EXTERNAL_MIN_FREE_PERCENT),
+        // U2: the kinds of the analysis; null is every kind (the default).
+        "kinds": saved.get("kinds").cloned().unwrap_or(Value::Null)}))
+}
+
+/// Every kind of the rules, in their order, with the labels of its rules: what the analysis can choose.
+pub fn analysis_kinds() -> Value {
+    let mut kinds: Vec<(String, Vec<Value>)> = Vec::new();
+    for rule in rules() {
+        let kind = rule["kind"].as_str().unwrap_or_default().to_owned();
+        match kinds.iter_mut().find(|(k, _)| *k == kind) {
+            Some((_, labels)) => labels.push(rule["label"].clone()),
+            None => kinds.push((kind, vec![rule["label"].clone()])),
+        }
+    }
+    json!(
+        kinds
+            .into_iter()
+            .map(|(kind, labels)| json!({"kind": kind, "rules": labels}))
+            .collect::<Vec<_>>()
+    )
+}
+
+/// Whether a rule takes part in the analysis the settings chose.
+fn chosen(settings: &Value, rule: &Value) -> bool {
+    settings["kinds"]
+        .as_array()
+        .is_none_or(|kinds| kinds.contains(&rule["kind"]))
 }
 
 /// `storage_accumulations_settings`: sin parámetros lee; con ellos guarda en el catálogo, bajo su candado.
@@ -457,6 +484,7 @@ pub fn settings(home: &Path, params: &Value) -> Result<Value> {
                     "roots",
                     "internal_min_free_bytes",
                     "external_min_free_percent",
+                    "kinds",
                 ]
                 .contains(&k.as_str())
             })
@@ -498,6 +526,29 @@ pub fn settings(home: &Path, params: &Value) -> Result<Value> {
                 .filter(|n| *n <= 50)
                 .ok_or_else(|| Error::new("invalid_params", "external_min_free_percent is 0–50"))?
         );
+    }
+    if let Some(kinds) = given.get("kinds") {
+        if kinds.is_null() {
+            value["kinds"] = Value::Null;
+        } else {
+            let known: Vec<Value> = rules().iter().map(|r| r["kind"].clone()).collect();
+            let list = kinds
+                .as_array()
+                .filter(|l| !l.is_empty() && l.iter().all(|k| known.contains(k)))
+                .ok_or_else(|| {
+                    Error::new(
+                        "invalid_params",
+                        "kinds is null (every kind) or a non-empty list of known kinds",
+                    )
+                })?;
+            let mut unique: Vec<Value> = Vec::new();
+            for k in list {
+                if !unique.contains(k) {
+                    unique.push(k.clone());
+                }
+            }
+            value["kinds"] = json!(unique);
+        }
     }
     WritableCatalog::open(home)?.set(SETTINGS, &value)?;
     Ok(value)
@@ -597,6 +648,10 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
                 }
                 let name = entry.file_name().to_string_lossy().into_owned();
                 if let Some(rule) = match_rule(&rules, &path, &name) {
+                    // A kind left out of the analysis is neither measured nor walked into.
+                    if !chosen(settings, rule) {
+                        continue;
+                    }
                     let size = measure(&path, dev, &mut seen, &mut budget);
                     let detail = (rule["git"] == true).then(|| git_detail(&path));
                     found.push(Found {
@@ -613,7 +668,7 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
         }
     }
     // 2. Fixed places under the person's home.
-    for rule in &rules {
+    for rule in rules.iter().filter(|r| chosen(settings, r)) {
         let mut places: Vec<PathBuf> = Vec::new();
         for p in strs(&rule["paths"]) {
             let at = ctx.user_home.join(p);
@@ -776,7 +831,7 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
     json!({
         "contract": "nuun-accumulations/1", "scan_id": scan_id, "scanned_at": scanned_at,
         "roots": walked_roots, "truncated": budget == 0,
-        "findings": rows, "volume_paths": volume_paths,
+        "findings": rows, "volume_paths": volume_paths, "kinds": settings["kinds"],
         "libraries": libraries_view(&libraries),
         "summary": summary(&rows_ref(&rows)), "settings": settings})
 }
@@ -823,6 +878,86 @@ fn libraries_view(libraries: &[Library]) -> Value {
 /// The cleanup plan by kind: what, how much it frees, how it comes back, the risk and how many confirmations.
 /// Nothing in it is an action: `action: manual` groups are never offered for the Trash.
 pub fn plan(rows: &[Value]) -> Value {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    plan_at(rows, now)
+}
+
+/// A finding is in use when it, its repo or its project's agents moved in the last `IN_USE_DAYS`: what the next
+/// build uses. The selections leave it out unless the person asks to clean everything.
+const IN_USE_DAYS: i64 = 14;
+/// «Large downloads» in a hidden folder: from this size.
+const LARGE_DOWNLOAD: u64 = GIB;
+
+fn in_use(row: &Value, cutoff: &str) -> bool {
+    ["last_used_at", "repo_activity_at", "agent_activity_at"]
+        .iter()
+        .any(|k| row[*k].as_str().is_some_and(|t| t >= cutoff))
+}
+
+/// U2: the groups the person can pick at once (storage-map «Acumulados»). A selection is a list of findings to
+/// review, never an action; `manual` findings are never in one. Selections may overlap.
+fn selections(rows: &[Value], now: i64) -> Value {
+    let cutoff = nu9ve_profiles::utc_at(now - IN_USE_DAYS * 86_400);
+    let trash: Vec<&Value> = rows.iter().filter(|r| r["action"] == "trash").collect();
+    let bytes = |r: &Value| r["bytes_on_disk"].as_u64().unwrap_or(0);
+    let pack = |id: &str, picked: Vec<&Value>, held: Vec<&Value>| {
+        json!({"id": id,
+               "ids": picked.iter().map(|r| r["id"].clone()).collect::<Vec<_>>(),
+               "findings": picked.len(), "bytes": picked.iter().map(|r| bytes(r)).sum::<u64>(),
+               "held_in_use": {"findings": held.len(), "bytes": held.iter().map(|r| bytes(r)).sum::<u64>()},
+               "confirmations": picked.iter().filter_map(|r| r["confirmations"].as_u64()).max().unwrap_or(1)})
+    };
+    // 1. Every build but the newest: per folder that holds them (a project's dist/ and build/, a backups folder).
+    let mut builds: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
+    for r in trash
+        .iter()
+        .filter(|r| r["kind"] == "packaging" || r["kind"] == "app-backups")
+    {
+        let holder = Path::new(r["path"].as_str().unwrap_or_default())
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        builds.entry(holder).or_default().push(r);
+    }
+    let mut previous = Vec::new();
+    for list in builds.values_mut() {
+        list.sort_by(|a, b| b["last_used_at"].as_str().cmp(&a["last_used_at"].as_str()));
+        previous.extend(list.iter().skip(1).copied());
+    }
+    // 2. Caches that come back on their own, except what the next build uses.
+    let caches = |r: &&Value| r["regenerates"] == "yes" && r["kind"] != "model-cache";
+    let (cache_held, cache_picked): (Vec<&Value>, Vec<&Value>) = trash
+        .iter()
+        .copied()
+        .filter(caches)
+        .partition(|r| in_use(r, &cutoff));
+    // 3. Large downloads in hidden folders (old models): downloaded again from the network.
+    let hidden = |r: &&Value| {
+        r["kind"] == "model-cache"
+            || (r["cost"] == "network"
+                && bytes(r) >= LARGE_DOWNLOAD
+                && Path::new(r["path"].as_str().unwrap_or_default())
+                    .components()
+                    .any(|c| c.as_os_str().to_string_lossy().starts_with('.')))
+    };
+    let (hidden_held, hidden_picked): (Vec<&Value>, Vec<&Value>) = trash
+        .iter()
+        .copied()
+        .filter(hidden)
+        .partition(|r| in_use(r, &cutoff));
+    json!([
+        pack("previous_builds", previous, vec![]),
+        pack("regenerable_caches", cache_picked, cache_held),
+        pack("hidden_downloads", hidden_picked, hidden_held),
+        // 4. Clean everything: also what is in use.
+        pack("everything", trash.clone(), vec![]),
+    ])
+}
+
+/// `plan` at a given time (tests).
+pub fn plan_at(rows: &[Value], now: i64) -> Value {
     let mut groups: BTreeMap<String, Value> = BTreeMap::new();
     for row in rows {
         let rule = row["rule"].as_str().unwrap_or_default().to_owned();
@@ -845,7 +980,7 @@ pub fn plan(rows: &[Value]) -> Value {
         .map(|g| g["bytes"].as_u64().unwrap_or(0))
         .sum();
     json!({"groups": list, "trash_bytes": trash, "automatic": false, "needs": "reviewed_plan",
-           "default_destination": "trash"})
+           "default_destination": "trash", "selections": selections(rows, now), "in_use_days": IN_USE_DAYS})
 }
 
 // ------------------------------------------------------------------ persistence
@@ -882,12 +1017,15 @@ pub fn read(home: &Path) -> Result<Value> {
         .iter()
         .filter_map(|(id, path)| {
             let scan = read_json(path)?;
-            Some(json!({"scan_id": id, "scanned_at": scan["scanned_at"], "summary": scan["summary"]}))
+            Some(
+                json!({"scan_id": id, "scanned_at": scan["scanned_at"], "summary": scan["summary"],
+                        "kinds": scan.get("kinds").cloned().unwrap_or(Value::Null)}),
+            )
         })
         .collect();
     let Some(scan) = kept.last().and_then(|(_, p)| read_json(p)) else {
         return Ok(
-            json!({"state": "none", "settings": settings, "history": history,
+            json!({"state": "none", "settings": settings, "history": history, "analysis_kinds": analysis_kinds(),
                          "volumes": [volume_now(Path::new("/"), &settings)]}),
         );
     };
@@ -922,6 +1060,7 @@ fn with_live(mut scan: Value, settings: &Value, history: Vec<Value>) -> Value {
     scan["volumes"] = json!(volumes.into_values().collect::<Vec<_>>());
     scan["history"] = json!(history);
     scan["settings"] = settings.clone();
+    scan["analysis_kinds"] = analysis_kinds();
     scan["state"] = json!("ok");
     scan
 }
@@ -1229,6 +1368,116 @@ mod tests {
         assert_eq!(exported["status"], "ready");
     }
 
+    fn row(id: &str, path: &str, kind: &str, bytes: u64, used: &str) -> Value {
+        let rule = rules().into_iter().find(|r| r["kind"] == kind).unwrap();
+        json!({"id": id, "path": path, "rule": rule["id"], "kind": kind, "label": rule["label"],
+               "bytes_on_disk": bytes, "last_used_at": used, "regenerates": rule["regenerates"],
+               "cost": rule["cost"], "cost_note": rule["cost_note"], "risk": rule["risk"],
+               "action": rule["action"], "confirmations": rule["confirmations"]})
+    }
+
+    #[test]
+    fn selections_pick_groups_and_keep_what_is_in_use() {
+        // 2026-11-29T00:00:00Z; in use = moved since 2026-11-15.
+        let now = 1_795_910_400;
+        let old = "2026-10-01T00:00:00Z";
+        let recent = "2026-11-28T00:00:00Z";
+        let rows = vec![
+            row(
+                "b1",
+                "/h/Library/Application Support/nove-update-backups/2026-11-01",
+                "app-backups",
+                200,
+                old,
+            ),
+            row(
+                "b2",
+                "/h/Library/Application Support/nove-update-backups/2026-11-24",
+                "app-backups",
+                210,
+                recent,
+            ),
+            row("d1", "/h/code/app/dist", "packaging", 50, old),
+            row("n1", "/h/code/web/node_modules", "node-modules", 400, old),
+            row(
+                "n2",
+                "/h/code/live/node_modules",
+                "node-modules",
+                300,
+                recent,
+            ),
+            row("t1", "/h/code/web/.turbo", "js-build", 20, old),
+            row("m1", "/h/.cache/huggingface", "model-cache", 9 * GIB, old),
+            row("m2", "/h/.ollama/models", "model-cache", 5 * GIB, recent),
+            row("g1", "/h/code/web/.git", "git", 900, old),
+        ];
+        let plan = plan_at(&rows, now);
+        let pick = |id: &str| {
+            plan["selections"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["id"] == id)
+                .unwrap()
+                .clone()
+        };
+        let ids = |s: &Value| {
+            s["ids"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        // The newest backup stays; a lone dist/ is the newest of its project.
+        let builds = pick("previous_builds");
+        assert_eq!(ids(&builds), ["b1"]);
+        assert_eq!(builds["confirmations"], 2);
+        let caches = pick("regenerable_caches");
+        assert_eq!(ids(&caches), ["n1", "t1"]);
+        assert_eq!(caches["held_in_use"], json!({"findings": 1, "bytes": 300}));
+        let hidden = pick("hidden_downloads");
+        assert_eq!(ids(&hidden), ["m1"]);
+        assert_eq!(hidden["bytes"], 9 * GIB);
+        assert_eq!(hidden["held_in_use"]["findings"], 1);
+        // Everything that can go to the Trash, in use or not; git is manual and never selected.
+        let all = pick("everything");
+        assert_eq!(all["findings"], 8);
+        assert!(!ids(&all).contains(&"g1".to_owned()));
+    }
+
+    #[test]
+    fn the_analysis_runs_only_the_chosen_kinds() {
+        let (_dir, home) = fixture();
+        let ctx = Context::new(home.clone(), &json!({}), Some(profiles(&home)));
+        let settings = json!({"kinds": ["python"]});
+        let inv = inventory(&ctx, &settings, "2026-11-25T00:00:00Z", "t");
+        let kinds: HashSet<&str> = inv["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["kind"].as_str().unwrap())
+            .collect();
+        assert_eq!(kinds, HashSet::from(["python"]));
+        assert_eq!(inv["kinds"], json!(["python"]));
+        // node_modules left out is not walked into either: nothing under it is a finding.
+        assert!(
+            !inv["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["path"].as_str().unwrap().contains("node_modules"))
+        );
+        let every = analysis_kinds();
+        assert!(
+            every
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|k| k["kind"] == "python" && k["rules"].as_array().unwrap().len() == 2)
+        );
+    }
+
     #[test]
     fn settings_validate_and_persist() {
         let dir = tempfile::tempdir().unwrap();
@@ -1249,6 +1498,16 @@ mod tests {
         assert_eq!(
             settings(&nuun, &json!({})).unwrap()["roots"],
             json!(["/tmp/x"])
+        );
+        assert!(settings(&nuun, &json!({"kinds": []})).is_err());
+        assert!(settings(&nuun, &json!({"kinds": ["photos"]})).is_err());
+        assert_eq!(
+            settings(&nuun, &json!({"kinds": ["rust", "python", "rust"]})).unwrap()["kinds"],
+            json!(["rust", "python"])
+        );
+        assert_eq!(
+            settings(&nuun, &json!({"kinds": null})).unwrap()["kinds"],
+            Value::Null
         );
     }
 }

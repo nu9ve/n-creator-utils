@@ -1334,3 +1334,35 @@
 "Cara de %@" = "Face of %@";
 "cambio de página" = "page change";
 "Ninguna app asigna controles de este aparato." = "No app assigns controls of this device.";
+
+/* Acumulados: analysis kinds and groups (U2) */
+"Análisis parcial: %@" = "Partial analysis: %@";
+"Análisis: %lld de %lld tipos" = "Analysis: %lld of %lld kinds";
+"Análisis: todo" = "Analysis: everything";
+"Todo" = "Everything";
+"Este escaneo sólo buscó esos tipos. En «Análisis», elige «Todo» para el resto." = "This scan looked only for those kinds. In “Analysis”, choose “Everything” for the rest.";
+"Qué tipos busca el próximo escaneo. Por omisión, todos." = "Which kinds the next scan looks for. By default, all of them.";
+"Rust target/" = "Rust target/";
+"Builds de JS (Next, Turbo)" = "JS builds (Next, Turbo)";
+"node_modules/" = "node_modules/";
+"Entornos y cachés de Python" = "Python environments and caches";
+"Xcode y SwiftPM" = "Xcode and SwiftPM";
+"Empaquetado (dist/, build/)" = "Packaging (dist/, build/)";
+"Objetos de git" = "Git objects";
+"Modelos de ML" = "ML models";
+"Cachés de apps" = "App caches";
+"Docker" = "Docker";
+"Respaldos de apps" = "App backups";
+"Por grupo" = "By group";
+"Elige un grupo para ver qué entra. Todavía no se manda nada a la Papelera: eso llega con la fase 2." = "Pick a group to see what goes in. Nothing is sent to the Trash yet: that comes with phase 2.";
+"Builds anteriores, menos la última" = "Previous builds, all but the latest";
+"Cachés que se regeneran" = "Caches that regenerate";
+"Descargas grandes en carpetas ocultas" = "Large downloads in hidden folders";
+"Limpiar todo" = "Clean everything";
+"En cada carpeta con builds o respaldos, todas menos la más reciente." = "In each folder with builds or backups, all but the most recent.";
+"Turbo, .next, node_modules, entornos, DerivedData… Deja fuera lo que se usó en los últimos %lld días." = "Turbo, .next, node_modules, environments, DerivedData… Leaves out what was used in the last %lld days.";
+"Modelos y descargas de 1 GiB o más en carpetas ocultas, sin uso en %lld días." = "Models and downloads of 1 GiB or more in hidden folders, unused for %lld days.";
+"Todo lo que puede ir a la Papelera, también lo que usa el próximo build." = "Everything that can go to the Trash, including what the next build uses.";
+"Hallazgos: %lld" = "Findings: %lld";
+"· quedan fuera %lld en uso (%@)" = "· %lld in use left out (%@)";
+"Incluye respaldos que no se regeneran: pedirán dos confirmaciones" = "Includes backups that do not regenerate: they will ask for two confirmations";

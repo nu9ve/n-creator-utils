@@ -328,6 +328,13 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Acumulados: grupos y tipo de análisis (U2) · 2026-11-29
+
+Lo que faltaba de U2 ([storage-map](features/storage-map.md#acumulados)). **Sin instalar ni mirar en ventana.** Sigue siendo sólo lectura: elegir un grupo no mueve nada.
+
+- **Motor.** `plan.selections` con cuatro grupos: builds anteriores menos la última, cachés que se regeneran sin lo que está en uso (14 días), descargas grandes en carpetas ocultas y limpiar todo. Además, `kinds` en `storage_accumulations_settings`: un tipo fuera del análisis no se mide ni se recorre por dentro. Cada escaneo guarda sus `kinds` en la revisión y en el historial, y `analysis_kinds` lista los tipos con sus reglas. Pruebas nuevas en `accumulations.rs`: selecciones a una hora fija, el análisis con un solo tipo, y la validación de `kinds`. `nuun-media` accumulations: 7 en verde; fmt y clippy limpios; `test_suite_storage`, golden y respuestas de media al día.
+- **App.** En la hoja de Acumulados, «Por grupo» muestra los bytes, los hallazgos y lo que se deja fuera por estar en uso, y filtra la tabla. «Análisis: …» elige los tipos (Todo o cada uno). El resumen dice «Análisis parcial» y sólo compara con el escaneo anterior si es del mismo tipo. `accumulations-groups.png` en `--qa-snapshots` con un escaneo de ejemplo; inglés con 0 faltantes.
+
 ### Vista «Controladores» · 2026-11-29
 
 El [encargo del core](../vendor/nu9ve-core/docs/suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos), en Biblioteca → Controladores. **Sin instalar ni mirar en ventana.**

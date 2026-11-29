@@ -40,6 +40,15 @@ extension Model {
             } catch { self.error = error.localizedDescription }
         }
     }
+    /// U2: the kinds of the next analysis; nil is every kind (the default). Saved in the catalog; the next scan uses it.
+    func accumulationKinds(_ kinds: [String]?) {
+        Task {
+            do {
+                _ = try await oneShot("storage_accumulations_settings", ["kinds": kinds.map { .array($0.map(JSONValue.string)) } ?? .null])
+                await loadAccumulations()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
     func loadSuiteProfiles() async {
         suiteProfiles = try? await oneShot("suite_profiles", [:])
     }
@@ -55,6 +64,44 @@ extension Model {
 private func ago(_ text: String) -> String {
     guard let date = ISO8601DateFormatter().date(from: text) else { return "—" }
     return RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date())
+}
+
+/// The kind of an accumulation rule (rules.json), for choosing the analysis.
+private func kindTitle(_ kind: String) -> String {
+    switch kind {
+    case "rust": String(localized: "Rust target/")
+    case "js-build": String(localized: "Builds de JS (Next, Turbo)")
+    case "node-modules": String(localized: "node_modules/")
+    case "python": String(localized: "Entornos y cachés de Python")
+    case "xcode": String(localized: "Xcode y SwiftPM")
+    case "packaging": String(localized: "Empaquetado (dist/, build/)")
+    case "git": String(localized: "Objetos de git")
+    case "model-cache": String(localized: "Modelos de ML")
+    case "caches": String(localized: "Cachés de apps")
+    case "docker": String(localized: "Docker")
+    case "app-backups": String(localized: "Respaldos de apps")
+    default: kind
+    }
+}
+
+/// U2: the groups the engine offers to pick at once (plan.selections).
+private func selectionTitle(_ id: String) -> String {
+    switch id {
+    case "previous_builds": String(localized: "Builds anteriores, menos la última")
+    case "regenerable_caches": String(localized: "Cachés que se regeneran")
+    case "hidden_downloads": String(localized: "Descargas grandes en carpetas ocultas")
+    case "everything": String(localized: "Limpiar todo")
+    default: id
+    }
+}
+private func selectionNote(_ id: String, days: Int) -> String {
+    switch id {
+    case "previous_builds": String(localized: "En cada carpeta con builds o respaldos, todas menos la más reciente.")
+    case "regenerable_caches": String(localized: "Turbo, .next, node_modules, entornos, DerivedData… Deja fuera lo que se usó en los últimos \(days) días.")
+    case "hidden_downloads": String(localized: "Modelos y descargas de 1 GiB o más en carpetas ocultas, sin uso en \(days) días.")
+    case "everything": String(localized: "Todo lo que puede ir a la Papelera, también lo que usa el próximo build.")
+    default: ""
+    }
 }
 
 private func regenTitle(_ value: String) -> String {
@@ -73,6 +120,8 @@ struct AccumulationsSheet: View {
     @Environment(\.closeSheet) private var dismiss
     @Bindable var model: Model
     @State private var group = ""
+    /// U2: a group from plan.selections; the table shows only its findings. Exclusive with `group`.
+    @State private var selection = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Acumulados", subtitle: "Builds, dependencias, cachés y respaldos que crecen solos. Esta vista sólo lee: no borra ni mueve nada.")
@@ -86,8 +135,12 @@ struct AccumulationsSheet: View {
                 } else {
                     summary(data)
                     HStack(alignment: .top, spacing: 12) {
-                        plan(data["plan"]["groups"].array).frame(minWidth: 280, maxWidth: 360)
-                        findings(data["findings"].array.filter { group.isEmpty || $0["rule"].string == group })
+                        VStack(alignment: .leading, spacing: 12) {
+                            selections(data["plan"])
+                            plan(data["plan"]["groups"].array)
+                        }.frame(minWidth: 280, maxWidth: 360)
+                        let picked = Set(data["plan"]["selections"].array.first { $0["id"].string == selection }?["ids"].array.map(\.string) ?? [])
+                        findings(data["findings"].array.filter { (group.isEmpty || $0["rule"].string == group) && (selection.isEmpty || picked.contains($0["id"].string)) })
                     }
                     libraries(data["libraries"].array)
                 }
@@ -105,6 +158,7 @@ struct AccumulationsSheet: View {
                     }
                     Button("Volver a las de siempre (~/code…)") { model.accumulationRoots(nil) }
                 }.fixedSize()
+                analysisMenu(model.accumulations)
                 Spacer()
                 Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Escanear", systemImage: "arrow.clockwise") { model.scanAccumulations() }
@@ -145,25 +199,87 @@ struct AccumulationsSheet: View {
     }
     private func summary(_ data: JSONValue) -> some View {
         let history = data["history"].array
-        let previous = history.dropLast().last?["summary"]["bytes"].double
+        // Comparing with a scan of other kinds would read as growth or savings that are not there.
+        let previous = history.dropLast().last.flatMap { $0["kinds"] == data["kinds"] ? $0["summary"]["bytes"].double : nil }
         let now = data["summary"]["bytes"].double
         return HStack {
             Text(String(localized: "\(bytesLabel(now)) en \(Int(data["summary"]["findings"].double)) hallazgos")).font(.headline)
             if let previous { Text(String(localized: "(\(now >= previous ? "+" : "−")\(bytesLabel(abs(now - previous))) desde el escaneo anterior)")).font(.caption).foregroundStyle(.secondary) }
             Spacer()
             Text(String(localized: "Escaneado \(ago(data["scanned_at"].string))")).font(.caption).foregroundStyle(.secondary)
+            if !data["kinds"].array.isEmpty {
+                Label(String(localized: "Análisis parcial: \(data["kinds"].array.map { kindTitle($0.string) }.joined(separator: ", "))"), systemImage: "line.3.horizontal.decrease.circle")
+                    .font(.caption).lineLimit(1).help("Este escaneo sólo buscó esos tipos. En «Análisis», elige «Todo» para el resto.")
+            }
             if data["truncated"].bool { Label("Incompleto", systemImage: "exclamationmark.circle").font(.caption).help("Se alcanzó el tope de entradas; elige carpetas más pequeñas.") }
         }
+    }
+    /// U2: pick a whole group at once. Only a list to review: sending it to the Trash is phase 2.
+    private func selections(_ plan: JSONValue) -> some View {
+        let days = Int(plan["in_use_days"].double)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Por grupo").font(.headline)
+            Text("Elige un grupo para ver qué entra. Todavía no se manda nada a la Papelera: eso llega con la fase 2.").font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(plan["selections"].array, id: \.["id"].string) { item in
+                let id = item["id"].string
+                Button { selection = selection == id ? "" : id; group = "" } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(selectionTitle(id)).fontWeight(selection == id ? .semibold : .regular)
+                            Spacer()
+                            Text(bytesLabel(item["bytes"].double)).monospacedDigit()
+                        }
+                        Text(selectionNote(id, days: days)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            Text(String(localized: "Hallazgos: \(Int(item["findings"].double))"))
+                            if item["held_in_use"]["findings"].double > 0 {
+                                Text(String(localized: "· quedan fuera \(Int(item["held_in_use"]["findings"].double)) en uso (\(bytesLabel(item["held_in_use"]["bytes"].double)))"))
+                            }
+                            if item["confirmations"].double >= 2 {
+                                Image(systemName: "exclamationmark.shield").foregroundStyle(palette.warning).help("Incluye respaldos que no se regeneran: pedirán dos confirmaciones")
+                            }
+                        }.font(.caption2).foregroundStyle(.secondary)
+                    }.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(item["findings"].double == 0)
+            }
+        }.modifier(Panel())
+    }
+    /// U2: what the next scan looks for; by default, every kind.
+    private func analysisMenu(_ data: JSONValue?) -> some View {
+        let kinds = data?["analysis_kinds"].array.map { $0["kind"].string } ?? []
+        // null (or nothing yet) is every kind.
+        let saved = data?["settings"]["kinds"].array.map(\.string) ?? []
+        let chosen: [String]? = saved.isEmpty ? nil : saved
+        return Menu(chosen == nil ? String(localized: "Análisis: todo") : String(localized: "Análisis: \(chosen!.count) de \(kinds.count) tipos")) {
+            Button("Todo") { model.accumulationKinds(nil) }
+            Divider()
+            ForEach(kinds, id: \.self) { kind in
+                let on = chosen?.contains(kind) ?? true
+                Toggle(kindTitle(kind), isOn: Binding(get: { on }, set: { value in
+                    var next = chosen ?? kinds
+                    if value { next.append(kind) } else { next.removeAll { $0 == kind } }
+                    let ordered = kinds.filter(next.contains)
+                    // Every kind is the default; none is not an analysis.
+                    guard !ordered.isEmpty else { return }
+                    model.accumulationKinds(ordered.count == kinds.count ? nil : ordered)
+                }))
+            }
+        }
+        .fixedSize().disabled(kinds.isEmpty || model.accumulationsRunning)
+        .help("Qué tipos busca el próximo escaneo. Por omisión, todos.")
     }
     private func plan(_ groups: [JSONValue]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Plan por tipo").font(.headline)
             Text("Nada se borra desde aquí. Por omisión irá a la Papelera; lo que no se regenera pedirá dos confirmaciones.").font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    Button { group = "" } label: { Text("Todos").fontWeight(group.isEmpty ? .semibold : .regular) }.buttonStyle(.plain)
+                    Button { group = ""; selection = "" } label: { Text("Todos").fontWeight(group.isEmpty && selection.isEmpty ? .semibold : .regular) }.buttonStyle(.plain)
                     ForEach(groups, id: \.["rule"].string) { g in
-                        Button { group = g["rule"].string } label: {
+                        Button { group = g["rule"].string; selection = "" } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
                                     Text(g["label"].string).fontWeight(group == g["rule"].string ? .semibold : .regular)
