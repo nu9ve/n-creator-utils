@@ -54,14 +54,35 @@ class RealClosureTests(MediaFixture):
                'CLIPPER_PROFILES_ROOT':str(self.root/'profiles'), 'CLIPPER_LIBRARY_PROJECTS_ROOT':str(self.root/'editor/{profile}'),
                'CLIPPER_RENDER_TEMP_ROOT':str(self.root/'render-temp'), 'STALKER_RETITLE_FIXTURE_ROOT':str(self.root),
                'CLIPPER_NU9VE_STATE_DIR':str(self.catalog.home), 'PYTHONDONTWRITEBYTECODE':'1'}
-        launcher = self.root/'nuun.py'
-        launcher.write_text(f'''import sys
+        # Clipper finds nüün by the registry and talks to its `serve` (lines, registry §10; Clipper ebd27293).
+        # CLIPPER_NU9VE replaces the installed engine: `[--state-dir DIR] serve`. This one answers each method
+        # with the matching order of the CLI on the fixture catalog, as Clipper's tests/test_media_handoff.py does.
+        launcher = self.root/'nuun-serve.py'
+        launcher.write_text(f'''import contextlib, io, json, sys
 sys.path[:0]=[{str(REPO)!r}, {str(REPO/'tests')!r}]
 from test_media_engine import FixtureVolumes
 import media.service
 media.service.VolumeBackend=FixtureVolumes
 from media.cli import main
-raise SystemExit(main(sys.argv[2:]))
+args = sys.argv[1:]
+assert args[-1] == 'serve', args
+prefix = args[:-1]
+orders = {{'projects': lambda p: ['projects'], 'volumes': lambda p: ['volumes', 'list'],
+          'resolve': lambda p: ['resolve', p['asset_id']],
+          'sources': lambda p: ['sources', '--project', p['project'], '--purpose', p.get('purpose') or 'edit']}}
+for line in sys.stdin:
+    request = json.loads(line)
+    if request['method'] == 'engine_info':
+        reply = {{'ok': True, 'data': {{'contract': 'nu9ve-engine/1', 'engine': 'fixture'}}}}
+    elif request['method'] not in orders:
+        reply = {{'ok': False, 'error': {{'code': 'method_not_found', 'message': request['method']}}}}
+    else:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try: main(prefix + orders[request['method']](request.get('params') or {{}}))
+            except SystemExit: pass
+        reply = json.loads(out.getvalue())
+    print(json.dumps({{**reply, 'id': request['id']}}), flush=True)
 ''')
         env['CLIPPER_NU9VE'] = f'{sys.executable} {launcher}'
         self.stack.enter_context(mock.patch.dict(os.environ, env))

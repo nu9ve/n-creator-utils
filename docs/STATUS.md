@@ -328,6 +328,14 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Clipper encuentra a nüün por el registro · 2026-11-29
+
+Clipper (`ebd27293`, fijado en `cfc3b7f` con `8ac5385f`) busca el motor de nüün con `nu9ve_ipc::installed::find` y le habla por `serve`, un hijo por operación. Ya no llama a `nu9ve media` ni a `nu9ve.py`. `CLIPPER_NU9VE` y `CLIPPER_NU9VE_STATE_DIR` siguen para QA (`[--state-dir DIR] serve`). Su sesión arregló de paso la fecha del handoff: el motor sólo aceptaba los días 1 a 28 del mes.
+
+- **De este lado:** el nüün falso de `test_media_closure.RealClosureTests` deja de servir la CLI `media` y sirve `serve` por líneas (`engine_info`, `projects`, `volumes`, `sources`, `resolve`), cada método con la orden de la CLI sobre el catálogo de prueba, igual que el `tests/test_media_handoff.py` de Clipper.
+- **Gate:** `test_media_closure` 7 de 7; Python 440 de 440.
+- **Kyū** (`bbe1457`) y **Stalker** (`9fe348a`) también encuentran a nüün por el registro, en commits locales sin subir. F5 (g) queda desbloqueado del lado de los clientes; cuidado con un detalle: las pruebas de integración de Clipper todavía usan el fixture Python de nüün (`tests/test_media_engine.py`, `media.cli`) y necesitan un reemplazo antes de borrar `media/*.py`.
+
 ### Reanudar, Reintentar y Ver el recibo en el cierre (U3) · 2026-11-29
 
 Lo que faltaba de U3 ([PLAN · UX](../PLAN.md#ux--acciones-y-procesos-pedido-del-usuario-2026-11-26)). Antes ya estaba en el ingreso y en «Copiar al otro disco». **Instalado en la M1 el 29 nov (`f9b28d0e27d2`); falta mirarlo en ventana.**
@@ -347,7 +355,7 @@ Lo que faltaba de U3 ([PLAN · UX](../PLAN.md#ux--acciones-y-procesos-pedido-del
 - Swift: 45 pruebas.
 - Golden y respuestas de media: al día.
 - Inglés: 0 faltantes.
-- **Python: 437 de 440.** Fallan `test_media_closure.RealClosureTests` (tres pruebas) con «The library domain needs clipper-core (library_handoff_resolve)». Esas pruebas usan la CLI del checkout local de Clipper (`~/code/ai/clipper`), que desde su `9b8bf9c5` del 28 nov pide un `clipper-core` que no está compilado en esta Mac. No viene de esta tanda: el único cambio de Python desde `146918b` son dos variables nuevas en `scripts/sandbox.py`, que esas pruebas no usan. Hay que compilar `clipper-core` en esta Mac, o que la prueba se salte sin él como ya hace sin la CLI.
+- **Python: 437 de 440** ese día. Fallaban `test_media_closure.RealClosureTests` con «The library domain needs clipper-core (library_handoff_resolve)». La causa estaba en Clipper: su motor sólo aceptaba los días 1 a 28 en la fecha del handoff y hoy es 29. Ya está arreglado; ver [la entrada siguiente](#clipper-encuentra-a-nüün-por-el-registro--2026-11-29).
 
 ### Acumulados: grupos y tipo de análisis (U2) · 2026-11-29
 
