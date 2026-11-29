@@ -328,6 +328,27 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Reanudar, Reintentar y Ver el recibo en el cierre (U3) · 2026-11-29
+
+Lo que faltaba de U3 ([PLAN · UX](../PLAN.md#ux--acciones-y-procesos-pedido-del-usuario-2026-11-26)). Antes ya estaba en el ingreso y en «Copiar al otro disco». **Sin instalar ni mirar en ventana.**
+
+- **Liberación** (Revisar liberación) y **cierre de proyecto** (Completar y liberar):
+  - tras una pausa, el botón de aplicar dice «Reanudar»; tras un error, «Reintentar» y por qué se detuvo;
+  - un plan que quedó `applying` porque nüün se cerró a medias también dice «Reanudar»;
+  - es el mismo plan revisado: el motor salta lo ya retirado (`cleaned` en su registro) y vuelve a verificar antes de seguir;
+  - al terminar, «Ver el recibo» abre en Finder el recibo del respaldo del catálogo que la liberación deja en MEDIA (`.ncreator/catalog-backups/…json`).
+- **Conversaciones** (Ajustes → Conversaciones): después de «Respaldar ahora» se ve cuántos archivos copió cada colección y su «Ver el recibo» (`_nuun/receipts/<plan>.json`, junto al manifiesto). Si falló, el botón pasa a «Reintentar», que vuelve a revisar sin copiar dos veces lo ya verificado.
+- **Código:** `ActionStop` en NuunCore (pausa o fallo, y qué hace el botón) con su prueba. `ReceiptLink` sólo aparece si el disco está conectado y el archivo existe. El motor no cambió.
+- **Capturas:** `release-retry.png` y `conversations-outcome.png` en `--qa-snapshots`, con datos de ejemplo.
+
+**Gate del 29 nov, con las tres fases de hoy:**
+- `sync-core --check`: al día en `cfc3b7f`.
+- Rust: fmt, clippy y `cargo test` sin fallos. Las ignoradas no se lanzaron aparte; esta tanda sólo toca `accumulations.rs`.
+- Swift: 45 pruebas.
+- Golden y respuestas de media: al día.
+- Inglés: 0 faltantes.
+- **Python: 437 de 440.** Fallan `test_media_closure.RealClosureTests` (tres pruebas) con «The library domain needs clipper-core (library_handoff_resolve)». Esas pruebas usan la CLI del checkout local de Clipper (`~/code/ai/clipper`), que desde su `9b8bf9c5` del 28 nov pide un `clipper-core` que no está compilado en esta Mac. No viene de esta tanda: el único cambio de Python desde `146918b` son dos variables nuevas en `scripts/sandbox.py`, que esas pruebas no usan. Hay que compilar `clipper-core` en esta Mac, o que la prueba se salte sin él como ya hace sin la CLI.
+
 ### Acumulados: grupos y tipo de análisis (U2) · 2026-11-29
 
 Lo que faltaba de U2 ([storage-map](features/storage-map.md#acumulados)). **Sin instalar ni mirar en ventana.** Sigue siendo sólo lectura: elegir un grupo no mueve nada.

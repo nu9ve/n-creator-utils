@@ -162,6 +162,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var workCopyRequest: WorkCopyRequest?
     var conversations: JSONValue?
     var conversationUpdateResult = ""
+    /// U3: the last «Respaldar ahora»: its receipts, or why it stopped.
+    var conversationsOutcome: ConversationsOutcome?
     /// Acumulados en disco (`storage_accumulations`) y perfiles de la suite en esta Mac (`suite_profiles`).
     var accumulations: JSONValue?
     var accumulationsRunning = false
@@ -198,6 +200,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var closurePlan: JSONValue?
     var closureReviewing = false
     var closureApplying = false
+    /// U3: how the last «Completar y liberar» stopped, so its button says «Reanudar» or «Reintentar».
+    var closureStop: ActionStop?
     var showClosure = false
     var showSaveAll = false
     var excludedSaveAllItems: Set<String> = []
@@ -262,6 +266,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var clipperAvailable = false
     var retainStalkerSource = false
     var releasePlan: JSONValue?
+    /// U3: how the last «Liberar copias verificadas» stopped.
+    var releaseStop: ActionStop?
     var releaseHistory: [JSONValue] = []
     var showRelease = false
     var auditPath = ""

@@ -1366,3 +1366,11 @@
 "Hallazgos: %lld" = "Findings: %lld";
 "· quedan fuera %lld en uso (%@)" = "· %lld in use left out (%@)";
 "Incluye respaldos que no se regeneran: pedirán dos confirmaciones" = "Includes backups that do not regenerate: they will ask for two confirmations";
+
+/* U3: resume, retry and receipts in the closeout of releases, project closeouts and conversations */
+"En pausa. Lo hecho queda en el registro; «Reanudar» sigue con el mismo plan." = "Paused. What was done stays in the record; “Resume” goes on with the same plan.";
+"Quedó a medias. «Reanudar» sigue con el mismo plan; lo hecho no se repite." = "It was left halfway. “Resume” goes on with the same plan; what was done is not repeated.";
+"Se detuvo: %@. «Reintentar» vuelve a verificar y sigue con el mismo plan." = "It stopped: %@. “Retry” verifies again and goes on with the same plan.";
+"Se detuvo: %@. «Reintentar» vuelve a revisar; lo ya verificado en el disco no se copia otra vez." = "It stopped: %@. “Retry” reviews again; what is already verified on the disk is not copied again.";
+"Respaldo verificado en %@" = "Backup verified on %@";
+"%@: %lld archivos nuevos o cambiados" = "%@: %lld new or changed files";

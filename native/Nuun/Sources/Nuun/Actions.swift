@@ -113,6 +113,63 @@ extension ActionProgressStyle {
 }
 
 /// A long action in one line, for a card: the core's bar and the engine's numbers.
+extension ActionStop {
+    /// The apply button's title for a plan that is not completed.
+    static func applyTitle(_ stop: ActionStop?, state: String, otherwise: LocalizedStringKey) -> LocalizedStringKey {
+        switch next(stop, state: state) {
+        case .resume: "Reanudar"
+        case .retry: "Reintentar"
+        case nil: otherwise
+        }
+    }
+}
+
+/// U3: why the stop happened and what the next button does, under the reviewed plan.
+struct ActionStopNote: View {
+    @Environment(\.creatorPalette) private var palette
+    let stop: ActionStop?
+    let state: String
+    var body: some View {
+        switch stop {
+        case .paused:
+            Label("En pausa. Lo hecho queda en el registro; «Reanudar» sigue con el mismo plan.", systemImage: "pause.circle")
+                .font(.caption).foregroundStyle(.secondary)
+        case .failed(let message):
+            Label("Se detuvo: \(message). «Reintentar» vuelve a verificar y sigue con el mismo plan.", systemImage: "exclamationmark.triangle")
+                .font(.caption).foregroundStyle(palette.warning).textSelection(.enabled)
+        case nil:
+            if state == "applying" {
+                Label("Quedó a medias. «Reanudar» sigue con el mismo plan; lo hecho no se repite.", systemImage: "arrow.clockwise.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// U3: «Ver el recibo» for a file on a disk nüün knows; nothing when the disk is not here or the file is missing.
+struct ReceiptLink: View {
+    let model: Model
+    /// The volume's id or name.
+    let volume: String
+    /// Relative to the volume's root.
+    let path: String
+    var title: LocalizedStringKey = "Ver el recibo"
+    var body: some View {
+        if let url = model.receiptURL(volume: volume, path: path) {
+            Button(title) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.link).font(.caption)
+                .help(url.path)
+        }
+    }
+}
+
+extension Model {
+    func receiptURL(volume: String, path: String) -> URL? {
+        guard !path.isEmpty, let root = self.volume(volume)?["root"].string, !root.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: root).appendingPathComponent(path)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+}
+
 struct ActionLine: View {
     @Environment(\.creatorPalette) private var palette
     let snapshot: ActionSnapshot

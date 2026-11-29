@@ -332,3 +332,13 @@ func replyDecodingTiming() throws {
     #expect(explicit["NU9VE_INSTALLED_DIR"] == "/tmp/mine")
     #expect(EngineEnvironment.values(for: ["HOME": "/Users/x"])["NU9VE_INSTALLED_DIR"] == nil)
 }
+
+@Test func aStoppedPlanResumesOrRetries() {
+    #expect(ActionStop(BackendFailure(code: "cancelled", message: "x")) == .paused)
+    #expect(ActionStop.next(.paused, state: "reviewed") == .resume)
+    #expect(ActionStop.next(.failed("disk gone"), state: "applying") == .retry)
+    // Reopened after nüün closed midway: no error in this session, but the journal says it was applying.
+    #expect(ActionStop.next(nil, state: "applying") == .resume)
+    #expect(ActionStop.next(nil, state: "reviewed") == nil)
+    if case .failed = ActionStop(BackendFailure(code: "source_changed", message: "Source changed")) {} else { Issue.record("not failed") }
+}

@@ -13,6 +13,7 @@ extension Model {
         closureProject = item
         closureSettings = .object([:]); closureCandidates = []; closureDeliveries = []; closureGroup = []; stopAction(.closure); actionMonitors[.closure] = nil
         let id = item["project_id"].string.isEmpty ? item["id"].string : item["project_id"].string
+        closureStop = nil
         closurePlan = stored ?? releaseHistory.filter { $0["closure_project_id"].string == id && $0["state"].string != "completed" }.max { $0["created_at"].string < $1["created_at"].string }
         showClosure = true
         operation(String(localized: "Buscando finales del proyecto"), scope: .space) {
@@ -63,6 +64,7 @@ extension Model {
             self.closureReviewing = review
             defer { self.closureReviewing = false }
             self.closurePlan = nil
+            self.closureStop = nil
             self.closureSettings = try await self.client!.call("closure_save", ["project_id": id, "required": .array(required.sorted().map { .string($0) }),
                 "no_more": .bool(noMore), "published": .bool(published), "finals": .array(finals), "profile_default": .bool(profileDefault)])
             if review {
@@ -85,11 +87,17 @@ extension Model {
     }
     func applyProjectClosure() {
         guard let reviewed = closurePlan else { return }
+        closureStop = nil
         operation(String(localized: "Respaldando finales y liberando trabajo"), scope: .space) {
             self.closureApplying = true
             self.startAction(.closure, reviewed["id"].string)
             defer { self.closureApplying = false; self.stopAction(.closure) }
-            self.closurePlan = try await self.client!.call("closure_apply", ["plan_id": reviewed["id"], "digest": reviewed["digest"], "confirm_discard": .bool(true)])
+            do {
+                self.closurePlan = try await self.client!.call("closure_apply", ["plan_id": reviewed["id"], "digest": reviewed["digest"], "confirm_discard": .bool(true)])
+            } catch {
+                self.closureStop = ActionStop(error)
+                throw error
+            }
             if let result = self.closurePlan, result["closure_settings"] != .null { self.closureSettings = result["closure_settings"] }
             self.closureDeliveries = (try? await self.client!.call("closure_deliveries", ["project_id": reviewed["closure_project_id"]]).array) ?? self.closureDeliveries
             self.message = reviewed["closure_finish"] == .bool(false) ? String(localized: "Finales publicados respaldados") : String(localized: "Proyecto completado")
@@ -197,7 +205,7 @@ struct ProjectClosureSheet: View {
                         Text("Nada que aplicar: el proyecto ya está completo").font(.caption).foregroundStyle(palette.muted)
                     } else if plan["state"].string != "completed" {
                         Button("Editar entregas") { model.closurePlan = nil }
-                        Button(applyTitle(plan), role: plan["entries"].array.isEmpty ? nil : .destructive) { model.applyProjectClosure() }
+                        Button(ActionStop.applyTitle(model.closureStop, state: plan["state"].string, otherwise: applyTitle(plan)), role: plan["entries"].array.isEmpty ? nil : .destructive) { model.applyProjectClosure() }
                             .buttonStyle(CreatorButtonStyle(prominent: true))
                             .disabled(!plan["consumers"]["blockers"].array.isEmpty)
                     }
@@ -426,6 +434,13 @@ struct ProjectClosureSheet: View {
                     ForEach(Array((plan["preserved"].array + plan["retained_editors"].array + plan["transcripts"]["notes"].array).enumerated()), id: \.offset) { _, value in Text(value.string).font(.caption).textSelection(.enabled) }
                 }
                 if !plan["metadata_backup_error"].string.isEmpty { Label(plan["metadata_backup_error"].string, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning) }
+                if plan["state"].string == "completed" {
+                    // U3: the catalog backup written after the closeout, on the archive disk.
+                    ReceiptLink(model: model, volume: plan["archive_id"].string,
+                                path: plan["metadata_backup"]["path"].string.isEmpty ? "" : plan["metadata_backup"]["path"].string + ".json")
+                } else if !plan["already_complete"].bool {
+                    ActionStopNote(stop: model.closureStop, state: plan["state"].string)
+                }
                 if plan["state"].string != "completed" && (plan["entries"].array.contains(where: { $0["category"].string == "intermediate" }) || !plan["clipper_regenerable"].array.isEmpty) {
                     // User decision 2026-11-07: the reviewed list plus the apply button is the consent; no extra checkbox.
                     Text("Al completar se descartan los intermedios de la lista, sin respaldo. Revisa que ninguna otra edición los necesite.")

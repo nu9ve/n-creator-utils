@@ -103,15 +103,28 @@ extension Model {
         let progressID = newProgressID()
         startAction(.conversations, progressID)
         defer { stopAction(.conversations); conversationsRunning = false }
+        let archive = conversations?["settings"]["archive"].string ?? ""
+        let titles = Dictionary((conversations?["collections"].array ?? []).map { ($0["id"].string, $0["title"].string) }, uniquingKeysWith: { a, _ in a })
         do {
             let result = try await oneShot("conversations_run", ["when": .string(when), "progress_id": .string(progressID)])
+            if !result["results"].array.isEmpty {
+                // U3: what was backed up now and each collection's receipt, next to its manifest on the backup disk.
+                conversationsOutcome = ConversationsOutcome(archive: archive, failure: nil, receipts: result["results"].array.map {
+                    .init(title: titles[$0["collection"].string] ?? $0["collection"].string, path: $0["receipt"]["path"].string,
+                          copied: Int($0["result"]["copied"].double) + Int($0["result"]["versioned"].double))
+                })
+            }
             let copied = result["results"].array.reduce(0) { $0 + Int($1["result"]["copied"].double) + Int($1["result"]["versioned"].double) }
             if !result["results"].array.isEmpty {
                 message = String(localized: "Conversaciones respaldadas: \(copied) archivos nuevos o cambiados")
             }
             await loadConversations()
             if let found = try? await oneShot("suite_suggestions", [:]) { suiteSuggestions = found["suggestions"].array }
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            // U3: «Reintentar» plans again: what was already verified on the disk is not copied twice.
+            conversationsOutcome = ConversationsOutcome(archive: archive, failure: error.localizedDescription, receipts: [])
+            self.error = error.localizedDescription
+        }
     }
     func updateConversationCopy(_ suggestion: JSONValue) async {
         guard !conversationsRunning else { return }
@@ -673,11 +686,12 @@ struct ConversationsSettings: View {
             HStack {
                 Spacer()
                 if model.conversationsRunning { ProgressView().controlSize(.small) }
-                Button("Respaldar ahora") { Task { await model.runConversations(when: "now") } }
+                Button(model.conversationsOutcome?.failure != nil ? "Reintentar" : "Respaldar ahora") { Task { await model.runConversations(when: "now") } }
                     .buttonStyle(CreatorButtonStyle(prominent: true))
                     .disabled(model.conversationsRunning || settings["archive"].string.isEmpty
                               || !(status?["collections"].array.contains { !$0["decided_at"].string.isEmpty } ?? false))
             }
+            if let outcome = model.conversationsOutcome { ConversationsOutcomeView(model: model, outcome: outcome) }
             Divider()
             DisclosureGroup("Exportar historial a un SSD de trabajo") {
                 Text("Crea una copia verificable para consultar en otra Mac. Vuelve a exportar cuando quieras actualizarla.")
@@ -767,5 +781,36 @@ struct ConversationsSettings: View {
         let last = c["backup"]["updated_at"].string
         parts.append(last.isEmpty ? String(localized: "nunca respaldado") : String(localized: "último respaldo \(String(last.prefix(10)))"))
         return parts.joined(separator: " · ")
+    }
+}
+
+/// U3: the last «Respaldar ahora» of this session.
+struct ConversationsOutcome: Equatable {
+    struct Receipt: Equatable { var title: String, path: String, copied: Int }
+    /// The backup disk's name, where the receipts are.
+    var archive: String
+    var failure: String?
+    var receipts: [Receipt]
+}
+
+struct ConversationsOutcomeView: View {
+    @Environment(\.creatorPalette) private var palette
+    let model: Model
+    let outcome: ConversationsOutcome
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let failure = outcome.failure {
+                Label("Se detuvo: \(failure). «Reintentar» vuelve a revisar; lo ya verificado en el disco no se copia otra vez.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(palette.warning).textSelection(.enabled)
+            } else {
+                Label("Respaldo verificado en \(outcome.archive)", systemImage: "checkmark.seal.fill").font(.callout).foregroundStyle(palette.success)
+                ForEach(outcome.receipts, id: \.path) { receipt in
+                    HStack(spacing: 8) {
+                        Text("\(receipt.title): \(receipt.copied) archivos nuevos o cambiados").font(.caption)
+                        ReceiptLink(model: model, volume: outcome.archive, path: receipt.path)
+                    }
+                }
+            }
+        }.modifier(Panel(padding: 10))
     }
 }

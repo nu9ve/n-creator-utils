@@ -145,12 +145,14 @@ extension Model {
     func prepareLocalRelease(_ capture: JSONValue) {
         let title = capture["tag"]["name"].string.isEmpty ? capture["project_hint"]["name"].string : capture["tag"]["name"].string
         operation(String(localized: "Verificando respaldo y dependencias"), scope: .space) {
+            self.releaseStop = nil
             self.releasePlan = try await self.client!.call("plan_release", ["source": capture["path"], "archive": .string(self.archive), "project": .string(title.isEmpty ? URL(fileURLWithPath: capture["path"].string).lastPathComponent : title)])
             self.open(.disks); self.showRelease = true; self.changeMode?(.full)
         }
     }
     func prepareWorkRelease() {
         operation(String(localized: "Preparando liberación del proyecto"), scope: .space) {
+            self.releaseStop = nil
             self.releasePlan = try await self.client!.call("plan_release", ["work": .string(self.work), "archive": .string(self.archive), "path": .string(self.auditPath), "project": .string(self.releaseProject)])
         }
     }
@@ -165,10 +167,16 @@ extension Model {
     }
     func applyRelease() {
         guard let reviewed = releasePlan else { return }
+        releaseStop = nil
         operation(String(localized: "Liberando copias verificadas"), scope: .space) {
             self.watchAction("release", reviewed["id"].string)
             defer { self.runningAction = ""; self.stopAction(.action) }
-            self.releasePlan = try await self.client!.call("apply_release", ["plan_id": reviewed["id"], "digest": reviewed["digest"]])
+            do {
+                self.releasePlan = try await self.client!.call("apply_release", ["plan_id": reviewed["id"], "digest": reviewed["digest"]])
+            } catch {
+                self.releaseStop = ActionStop(error)
+                throw error
+            }
             self.message = String(localized: "Espacio liberado; respaldo y catálogo conservados en MEDIA")
             if let result = self.releasePlan, !result["metadata_backup_error"].string.isEmpty {
                 self.message = String(localized: "Espacio liberado; catálogo previo conservado")
@@ -221,6 +229,13 @@ struct ReleaseSheet: View {
                         ForEach(Array(plan["consumers"]["relinks"].array.enumerated()), id: \.offset) { _, value in
                             VStack(alignment: .leading) { Text("Clipper: " + value["project"].string); Text(value["from"].string + " → " + value["to"].string).textSelection(.enabled) }.font(.caption)
                         }
+                        if plan["state"].string == "completed" {
+                            // U3: the catalog backup written after releasing, next to it on MEDIA.
+                            ReceiptLink(model: model, volume: plan["archive_id"].string,
+                                        path: plan["metadata_backup"]["path"].string.isEmpty ? "" : plan["metadata_backup"]["path"].string + ".json")
+                        } else {
+                            ActionStopNote(stop: model.releaseStop, state: plan["state"].string)
+                        }
                         DisclosureGroup("Archivos y destinos verificados") {
                             ForEach(Array(plan["entries"].array.enumerated()), id: \.offset) { _, entry in Text(entry["path"].string + " → " + entry["archive_path"].string).font(.caption).textSelection(.enabled) }
                             ForEach(Array(plan["preserved"].array.enumerated()), id: \.offset) { _, value in Text("Conservar: \(value.string)").font(.caption) }
@@ -246,7 +261,7 @@ struct ReleaseSheet: View {
                             Button("Reenlazar Clipper") { model.relinkRelease() }
                                 .disabled(!plan["consumers"]["blockers"].array.isEmpty || model.busy)
                         }
-                        Button("Liberar copias verificadas", role: .destructive) { model.applyRelease() }
+                        Button(ActionStop.applyTitle(model.releaseStop, state: plan["state"].string, otherwise: "Liberar copias verificadas"), role: .destructive) { model.applyRelease() }
                             .buttonStyle(CreatorButtonStyle(prominent: true))
                             .disabled(!plan["consumers"]["blockers"].array.isEmpty || !plan["consumers"]["relinks"].array.isEmpty || model.busy)
                     }
