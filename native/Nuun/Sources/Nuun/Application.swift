@@ -69,6 +69,7 @@ private extension NSToolbarItem.Identifier {
         if QASnapshots.run(self) { return }
         #endif
         publishInstalled()
+        startController()
         if !CommandLine.arguments.contains("--background") { show() }
         model.mountChanged()
         // The quick importer defaults on; an explicit Settings opt-out stays respected. No idle timer.
@@ -429,6 +430,8 @@ private extension NSToolbarItem.Identifier {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         saveFrame()
         model.cancelStorage()
+        // `bye` to the agent, or the button off in direct mode (surface §1).
+        model.catchupSurface?.stop()
         guard model.busy else { model.reader?.stop(); return .terminateNow }
         model.cancel()
         Task {

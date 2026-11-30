@@ -188,6 +188,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// When each place's action started, for the compact panel (newest on top), and which one ran there.
     var actionStarted: [ActionSlot: Date] = [:]
     var actionNames: [ActionSlot: String] = [:]
+    /// «Poner al día» on the suite's controller (ControllerCatchup.swift); nil in QA.
+    @ObservationIgnored var catchupSurface: CatchupSurface?
     /// The compact panel of the bar's indicator (nu9ve-interaction-v1 §7, size 2).
     var showActionPanel = false
     /// Where each saved delivery stands now (`closure.delivery_states`): the same reading as the Projects row.

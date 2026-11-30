@@ -1377,3 +1377,7 @@
 "Se actualizó el agente a %@" = "The agent was updated to %@";
 "Ícono" = "Icon";
 "Se ve en el Dock y al cambiar de app mientras nüün está abierta; Finder muestra siempre MediaBender." = "Shows in the Dock and the app switcher while nüün is open; Finder always shows MediaBender.";
+"El lote no cabe en los destinos actuales." = "The batch does not fit on the current destinations.";
+"Poniendo al día desde el controlador" = "Catching up from the controller";
+"Primera pulsación: pide confirmar; la segunda aplica el lote ya revisado en «Poner al día». Sin lote revisado, abre «Poner al día»." = "First press asks to confirm; the second applies the batch already reviewed in “Catch up”. With no reviewed batch, it opens “Catch up”.";
+"«Poner al día» en el Launchpad (Pad 1·8)" = "“Catch up” on the Launchpad (Pad 1·8)";

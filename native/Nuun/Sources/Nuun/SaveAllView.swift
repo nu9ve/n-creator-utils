@@ -618,19 +618,8 @@ struct SaveAllSheet: View {
         model.operation(String(localized: "Aplicando planes revisados"), scope: .space) {
             do {
                 let result = try await client.call("save_all_apply", request)
-                model.saveAllResult = result
                 if !result["draft_warning"].string.isEmpty { failure = result["draft_warning"].string }
-                let attempted = Set(result["results"].array.filter { $0["error"] == .null }.map(\.["id"].string))
-                for (key, plan) in snapshot where attempted.contains(plan.display["id"].string) {
-                    model.saveAllPlans.removeValue(forKey: key)
-                    model.ingestDrafts.removeValue(forKey: plan.display["source"].string)
-                }
-                if let active = model.plan, attempted.contains(active["id"].string) {
-                    model.invalidatePlan()
-                    model.loadedSourceKey = ""
-                }
-                model.finals = nil
-                model.finalsCheckedAt = nil
+                model.recordSaveAllResult(result, applied: snapshot.map { (key: $0.0, value: $0.1) })
             } catch { failure = error.localizedDescription }
             model.loadSaveAll()
         }

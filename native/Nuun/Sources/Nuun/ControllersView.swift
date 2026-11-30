@@ -56,6 +56,8 @@ struct ControllersView: View {
     @State var state = ControllersState()
     /// QA renders a fixture and never starts the watchers.
     var live = true
+    /// nüün's own map: «Poner al día» on the Launchpad (ControllerCatchup.swift). nil in QA.
+    var catchup: CatchupSurface?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -66,6 +68,7 @@ struct ControllersView: View {
                         .disabled(!FileManager.default.fileExists(atPath: folder.path))
                 }
             }
+            if let catchup { CatchupToggle(surface: catchup) }
             if state.folder == nil {
                 Label("Los mapas de controladores están desactivados: NU9VE_CONTROLLERS_DIR no es una ruta absoluta.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(palette.warning)
@@ -276,5 +279,24 @@ struct DeviceFace: View {
         if control.isPage { text += " · " + String(localized: "cambio de página") }
         if !apps.isEmpty { text += " · " + apps.joined(separator: ", ") }
         return text
+    }
+}
+
+/// nüün's only own map (surface §6: each app edits its file): «Poner al día» on Pad 1·8 of the Launchpad Pro.
+private struct CatchupToggle: View {
+    let surface: CatchupSurface
+    @Environment(\.creatorPalette) private var palette
+    @State private var on = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("«Poner al día» en el Launchpad (Pad 1·8)", isOn: $on)
+                .onChange(of: on) { _, value in surface.setEnabled(value); on = surface.enabled }
+                .disabled(surface.problem != nil)
+            Text("Primera pulsación: pide confirmar; la segunda aplica el lote ya revisado en «Poner al día». Sin lote revisado, abre «Poner al día».")
+                .font(.caption).foregroundStyle(.secondary)
+            if let problem = surface.problem { Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning) }
+        }
+        .onAppear { on = surface.enabled }
     }
 }
