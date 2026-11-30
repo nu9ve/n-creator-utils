@@ -70,7 +70,11 @@ extension Model {
     }
     /// The same review and apply as any ingest: nothing copies until the reviewed plan runs, and the source stays.
     func planFinals(_ group: JSONValue) {
-        finalsGroup = group
+        // The previous plan leaves the screen first, and the group counts only once its plan exists: a failed plan
+        // (no published folder for this profile) must not leave another profile's plan under this group's key in
+        // «Poner al día» (two keys, one plan, 2026-11-30).
+        guard !busy else { return }
+        plan = nil; reviewedPlan = nil; finalsGroup = nil
         operation(String(localized: "Preparando plan")) {
             let params: [String: JSONValue] = ["profile": group["profile"], "archive": .string(self.archive), "work": group["work"], "release": .bool(!self.finalsKeepSource)]
             let document = try await self.client!.call("plan_finals_document", params).string
@@ -79,6 +83,7 @@ extension Model {
             self.project = reviewed.display["units"].array.first?["project"].string ?? ""; self.profile = group["profile"].string
             self.plan = reviewed.display
             self.reviewedPlan = reviewed
+            self.finalsGroup = group
             self.route = .ingest; self.ingestStep = .review
             self.message = String(localized: "Plan listo para revisar; no se ha copiado ni borrado media")
         }

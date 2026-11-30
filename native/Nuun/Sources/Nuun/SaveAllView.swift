@@ -134,8 +134,20 @@ extension Model {
         let key = saveAllPlanKey(reviewed.display)
         saveAllProject = nil
         showSaveAll = true
-        updateSaveAll(["key": .string(key), "document": .string(reviewed.document),
-                       "include": .bool(true)])
+        // One plan, one key: the same plan (or another one of the same source) saved under another key leaves the
+        // batch first, or the review refuses two plans with the same source.
+        let stale = saveAllPlans.filter { other, plan in
+            other != key && (plan.display["id"] == reviewed.display["id"] || plan.display["source"] == reviewed.display["source"])
+        }.keys.sorted()
+        func add() {
+            updateSaveAll(["key": .string(key), "document": .string(reviewed.document), "include": .bool(true)])
+        }
+        func remove(_ keys: ArraySlice<String>) {
+            guard let first = keys.first else { add(); return }
+            // `then` runs while the update still counts as running: the next one goes on the next turn.
+            updateSaveAll(["key": .string(first)]) { Task { @MainActor in remove(keys.dropFirst()) } }
+        }
+        remove(stale[...])
     }
 
     func openSaveAll(project: String? = nil) {
