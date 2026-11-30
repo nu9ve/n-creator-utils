@@ -457,12 +457,27 @@ const ONCE_READS: [&str; 24] = [
 /// One-shot reads that `serve` answers too: what another app asks nüün's engine when it finds it by the registry
 /// (nu9ve-registry-v1 §10; Clipper's `nuun.rs`: `projects`, `volumes`, `sources`, `resolve`; Kyū: `sources`).
 /// Python's `serve_reads` never had them, so `READ_METHODS` (its mirror) stays as it is.
-const SERVE_ONCE_READS: [&str; 3] = ["sources", "resolve", "handoff"];
+/// Stalker (its `NuunBackend`): `captures` and `retitle_operations` too.
+const SERVE_ONCE_READS: [&str; 5] = [
+    "sources",
+    "resolve",
+    "handoff",
+    "captures",
+    "retitle_operations",
+];
+
+/// The only writes another app's `serve` child answers (registry §10.3): Stalker renames its own session through
+/// nüün (docs/contracts/stalker-retitle-v1.md). Under the same writer lock and checks as the one-shot `rpc`.
+/// The app's own reader (`rpc-serve`) stays read-only.
+const SUITE_WRITES: [&str; 1] = ["retitle_capture"];
 
 /// How a request arrived: a line of `rpc-serve` (reads only, 1 MiB) or the one-shot `rpc` (16 MiB, writes allowed).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
+    /// `rpc-serve`, the app's own reader: reads only.
     Serve,
+    /// `serve`, another app's child found by the registry (§10.3): reads, plus `SUITE_WRITES`.
+    Suite,
     Once,
 }
 
@@ -984,9 +999,11 @@ impl Engine {
         }
         let readable =
             READ_METHODS.contains(&method) || (READ_WHEN_EMPTY.contains(&method) && empty);
-        if mode == Mode::Serve {
+        if mode != Mode::Once {
             require(
-                readable || SERVE_ONCE_READS.contains(&method),
+                readable
+                    || SERVE_ONCE_READS.contains(&method)
+                    || (mode == Mode::Suite && SUITE_WRITES.contains(&method)),
                 "read_only",
                 format!("rpc-serve only answers reads: {method}"),
             )?;
@@ -1075,7 +1092,7 @@ impl Engine {
         }
     }
 
-    fn serve(&self, input: impl BufRead, output: impl Write) -> io::Result<()> {
+    fn serve(&self, input: impl BufRead, output: impl Write, mode: Mode) -> io::Result<()> {
         let platform = platform_backend(&self.home());
         let platform = platform.as_deref();
         let ported = ported();
@@ -1085,13 +1102,9 @@ impl Engine {
             output,
             self.info(&ported, &native, platform),
             |request: Request<'_>| {
-                self.dispatch(
-                    request.method,
-                    &Value::Object(request.params.clone()),
-                    Mode::Serve,
-                )
-                .map(Into::into)
-                .map_err(Into::into)
+                self.dispatch(request.method, &Value::Object(request.params.clone()), mode)
+                    .map(Into::into)
+                    .map_err(Into::into)
             },
         )
     }
@@ -1100,9 +1113,9 @@ impl Engine {
     fn answer(&self, line: &str, mode: Mode) -> Value {
         match mode {
             Mode::Once => serde_json::from_str(&self.reply_once(line.as_bytes()).line()).unwrap(),
-            Mode::Serve => {
+            Mode::Serve | Mode::Suite => {
                 let mut output = Vec::new();
-                self.serve(line.as_bytes(), &mut output).unwrap();
+                self.serve(line.as_bytes(), &mut output, mode).unwrap();
                 serde_json::from_slice(&output).unwrap()
             }
         }
@@ -1300,7 +1313,7 @@ fn main() {
         Some("rpc-serve") => {
             // While the app reads, the suite finds nüün on its own socket (data_catalog, data_export).
             let served = suite::start(engine.home(), engine.isolated());
-            let result = engine.serve(io::stdin().lock(), io::stdout().lock());
+            let result = engine.serve(io::stdin().lock(), io::stdout().lock(), Mode::Serve);
             // `exit` skips destructors: the record goes first, only if it is still this engine's.
             if let Some(served) = served {
                 served.stop();
@@ -1317,7 +1330,7 @@ fn main() {
         // (`serve: "lines"`, `profile_arg: false` in installed/nuun.json). The same lines as `rpc-serve`,
         // but it never publishes a suite record: that record is the app's own engine, and a child that
         // registered itself would take the place of the live one (§10.3, step 1).
-        Some("serve") => match engine.serve(io::stdin().lock(), io::stdout().lock()) {
+        Some("serve") => match engine.serve(io::stdin().lock(), io::stdout().lock(), Mode::Suite) {
             Ok(()) => 0,
             Err(error) => {
                 eprintln!("serve: {error}");
@@ -1626,20 +1639,55 @@ mod tests {
         let e = Engine {
             state_dir: Some(temp.path().join("state")),
         };
+        let library = temp.path().canonicalize().unwrap().join("library");
+        std::fs::create_dir_all(&library).unwrap();
         for (method, params) in [
             ("sources", json!({"project": "intro"})),
             ("resolve", json!({"asset_id": "missing"})),
             ("handoff", json!({"asset_ids": ["missing"]})),
+            ("captures", json!({"root": library.display().to_string()})),
+            ("retitle_operations", json!({})),
         ] {
             let request = json!({"id": 1, "method": method, "params": params}).to_string();
-            let serve = e.answer(&request, Mode::Serve);
-            assert_ne!(serve["error"]["code"], "read_only", "{method}: {serve}");
-            assert_eq!(serve, e.answer(&request, Mode::Once), "{method}");
+            let once = e.answer(&request, Mode::Once);
+            for mode in [Mode::Serve, Mode::Suite] {
+                let served = e.answer(&request, mode);
+                assert_ne!(served["error"]["code"], "read_only", "{method}: {served}");
+                assert_eq!(served, once, "{method}");
+            }
         }
         assert!(
             !temp.path().join("state/catalog.sqlite3").exists(),
             "reads never create a catalog"
         );
+    }
+
+    /// Stalker renames its own session through the `serve` child it launches (registry §10.3); the app's own reader
+    /// still refuses every write, and `serve` refuses every other one.
+    #[cfg(unix)]
+    #[test]
+    fn only_another_apps_serve_child_takes_the_retitle_write() {
+        let temp = tempfile::tempdir().unwrap();
+        let e = Engine {
+            state_dir: Some(temp.path().canonicalize().unwrap().join("state")),
+        };
+        // Empty params fail on the operation id, before any lock or file is touched.
+        let retitle = r#"{"id": 1, "method": "retitle_capture", "params": {}}"#;
+        assert_eq!(e.answer(retitle, Mode::Serve)["error"]["code"], "read_only");
+        let suite = e.answer(retitle, Mode::Suite);
+        assert_ne!(suite["error"]["code"], "read_only", "{suite}");
+        assert_eq!(suite, e.answer(retitle, Mode::Once));
+        for write in [
+            r#"{"id": 2, "method": "apply", "params": {}}"#,
+            r#"{"id": 3, "method": "register_volume", "params": {}}"#,
+            r#"{"id": 4, "method": "apply_release", "params": {}}"#,
+        ] {
+            assert_eq!(
+                e.answer(write, Mode::Suite)["error"]["code"],
+                "read_only",
+                "{write}"
+            );
+        }
     }
 
     #[test]
@@ -1779,7 +1827,9 @@ mod tests {
             writeln!(input, "{}", case["request"].as_str().unwrap()).unwrap();
         }
         let mut output = Vec::new();
-        engine().serve(input.as_slice(), &mut output).unwrap();
+        engine()
+            .serve(input.as_slice(), &mut output, Mode::Serve)
+            .unwrap();
         let output = String::from_utf8(output).unwrap();
         assert_eq!(output.lines().count(), cases.len());
         for (line, case) in output.lines().zip(cases) {
@@ -1827,7 +1877,9 @@ mod tests {
             }
         }
         let mut output = Vec::new();
-        engine().serve(input.as_slice(), &mut output).unwrap();
+        engine()
+            .serve(input.as_slice(), &mut output, Mode::Serve)
+            .unwrap();
         let output = String::from_utf8(output).unwrap();
         assert!(output.ends_with('\n'));
         assert_eq!(output.lines().count(), expected.len());

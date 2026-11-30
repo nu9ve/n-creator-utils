@@ -328,6 +328,35 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### `captures` y el retitulado por `serve`, para Stalker · 2026-11-29
+
+Stalker encuentra a nüün por el registro (`9fe348a`) y le pide `captures`, `retitle_operations` y la escritura `retitle_capture` por el hijo `serve`. Hasta hoy, `serve` daba `read_only` a las tres y Stalker volvía al `rpc` de una vez.
+
+- **Las lecturas:** `captures` y `retitle_operations` entran en `SERVE_ONCE_READS`, como `sources`, `resolve` y `handoff` para Clipper.
+- **La escritura:** el motor distingue ahora el lector de la propia app (`rpc-serve`, `Mode::Serve`) del hijo que lanza otra app (`serve`, `Mode::Suite`). Sólo `Mode::Suite` acepta escrituras, y sólo las de `SUITE_WRITES`: hoy, `retitle_capture`. Corre con el mismo candado de escritura y las mismas comprobaciones que por `rpc`. El lector de la app sigue rechazando toda escritura (`ProtocolTests.swift`).
+- **Pruebas:** `only_another_apps_serve_child_takes_the_retitle_write` comprueba que `retitle_capture` es `read_only` en `rpc-serve`, que por `serve` responde igual que `rpc` y que `apply`, `register_volume` y `apply_release` siguen siendo `read_only` en `serve`. `serve_answers_the_reads_other_apps_ask` cubre las cinco lecturas en los dos modos. `test_nuun_fixture` las corre por el `serve` real del motor de prueba.
+- **Gate:** Rust del motor 14 pruebas y clippy con y sin `fixture`; Python 449 de 449; Swift 45; dorado y respuestas al día.
+- **Sin instalar:** la build de la M1, `c54d8b1fd1aa`, todavía da `read_only`. Stalker lo ve en cuanto se instale una build nueva.
+
+### Nota para la sesión del core: el agente se queda atrás · 2026-11-29
+
+El agente de la M1 es el **0.2.2**, firmado ad hoc e instalado el 23 nov por un instalador de desarrollo. nüün trae el **0.3.1**, firmado con el Team ID `CL6T53DD56`, y su motor responde `outdated` / `offer_update`. Stalker necesita el 0.3.x para manejar el Launchpad, y con el 0.2.2 lo abre por su cuenta.
+
+Lo dicen [`nu9ve-agent-v1`](../vendor/nu9ve-core/contracts/nu9ve-agent-v1.md) §3 y §4: una app **nunca** actualiza en silencio, sólo ofrece «Actualizar» en Ajustes. Por eso, si nadie pulsa el botón, el agente se queda atrás aunque varias apps traigan uno más nuevo.
+
+**Decisión del usuario, 29 nov:** que se actualice solo, pero sólo desde una fuente confiable y firmada. Propuesta de versión menor de §3 para que la escriba el core:
+- **Cuándo se actualiza sin preguntar:** cuando la versión del bundle es mayor que la instalada, siguiendo las reglas de §3; nunca baja de versión ni pone `public` sobre `cloud`.
+- **Qué fuente cuenta como confiable:**
+  - el binario del bundle está firmado con un Team ID de la suite, y ese Team ID es el mismo de la firma de la app que lo trae, leída del sistema como en el registro §10;
+  - la app está instalada en `/Applications` o `~/Applications`; no vale una build de desarrollo, ni QA, ni el sandbox.
+- **Cuándo se queda manual:** una app con firma ad hoc, o cuya firma no coincide, sigue con «Actualizar» en Ajustes, como hoy.
+- **El cambio de firma:** reemplazar un agente ad hoc por uno firmado sube la confianza y vale. Al revés, nunca.
+- **El procedimiento:** igual que §4. Comprobar `nu9ve --version`, parar el agente, publicar con rename y arrancarlo de nuevo; si algo falla, se queda el anterior.
+- **Qué se ve:** Ajustes dice después «Se actualizó el agente a 0.3.1», y `agent.json` guarda `installed_by`.
+- **Qué falta decidir:** qué Team IDs cuentan como de la suite, que hoy es sólo `CL6T53DD56`, y si el instalador propio del core hace lo mismo (§9, punto 2, abierto).
+
+Cuando el core lo escriba, nüün lo implementa en `SuiteAgent.swift`: al arrancar, si `offersUpdate` y la firma cumple, llama a `agent install --by nuun` sin pedirlo. Mientras tanto, la M1 se pone al día con «Actualizar» en Ajustes de nüün.
+
 ### Pruebas de seguridad en Rust antes de borrar Python · 2026-11-29
 
 Una [revisión](platforms/python-retirement-audit.md) cruzó cada prueba de Python con Rust antes de F5 (g). Los seis huecos que tocan datos ya tienen prueba en Rust: 37 pruebas nuevas en `transfer.rs`, `release.rs`, `projects.rs`, `closeout.rs`, `collection_release.rs` y `dng.rs`. Sólo son pruebas; el único código nuevo es un punto de inyección `#[cfg(test)]` en el bucle de copia, para simular una lectura mala de la tarjeta. En ningún caso Rust resultó menos seguro que Python.

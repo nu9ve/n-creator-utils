@@ -64,6 +64,8 @@ Texto para que el usuario lo pase; esta sesión no escribe a otras.
 >
 > Todo con `EngineFixture` y `integration_settings` (`clipper_executable`). El fixture ya compila el motor aunque el runner aísle `HOME`: fija `CARGO_HOME` y `RUSTUP_HOME` al home real si no están puestos.
 
+> nüün, 2026-11-29, **para Stalker**: el hijo `serve` que lanzas desde el registro ya responde `captures` y `retitle_operations`, y acepta la escritura `retitle_capture`, con el mismo candado y las mismas comprobaciones que `rpc`. Es la única escritura que acepta (`SUITE_WRITES` en `engine/nuun-engine/src/main.rs`); el lector de la app (`rpc-serve`) sigue sin escrituras. Hace falta una build nueva de nüün instalada: con `c54d8b1fd1aa` todavía da `read_only`.
+
 ## Paso (d), hecho el 2026-11-27
 
 `nuun-engine [--state-dir D] media [--state-dir D] mcp` es el servidor MCP de `media/mcp.py` en Rust ([mcp.rs](../../engine/nuun-engine/src/mcp.rs)): stdio, las mismas ocho herramientas de sólo lectura, el mismo `serverInfo` y las mismas respuestas. Sólo llama a esos ocho métodos de lectura. `nu9ve.py media mcp` comprueba que el motor lo entienda con una conversación vacía y le cede el proceso (`exec`); con un motor viejo, o con `NUUN_MEDIA_ENGINE=python`, sigue Python.

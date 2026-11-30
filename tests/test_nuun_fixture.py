@@ -66,6 +66,22 @@ class EngineFixtureTests(unittest.TestCase):
         self.assertEqual(len(replies[3]['data']['sources']), 1)
         self.assertTrue(replies[4]['data']['locations'])
 
+    def test_serve_answers_what_stalker_asks(self):
+        f = self.fixture
+        library = f.root / 'stalker-library'; library.mkdir()
+        command = [str(f.engine), '--state-dir', str(f.home), 'serve']
+        requests = [{'id': 1, 'method': 'captures', 'params': {'root': str(library)}},
+                    {'id': 2, 'method': 'retitle_operations'},
+                    {'id': 3, 'method': 'retitle_capture', 'params': {}},
+                    {'id': 4, 'method': 'apply', 'params': {}}]
+        result = subprocess.run(command, input=''.join(json.dumps(r) + '\n' for r in requests),
+                                capture_output=True, text=True, timeout=60, env=f.environment())
+        replies = {r['id']: r for r in map(json.loads, result.stdout.splitlines())}
+        self.assertTrue(replies[1]['ok'] and replies[2]['ok'], replies)
+        # The retitle write reaches its own checks (empty params) instead of `read_only`; other writes do not.
+        self.assertNotEqual(replies[3]['error']['code'], 'read_only')
+        self.assertEqual(replies[4]['error']['code'], 'read_only')
+
     def test_a_broken_manifest_never_reaches_real_disks(self):
         f = self.fixture
         (f.home / 'fixture-volumes.json').write_text('{')
