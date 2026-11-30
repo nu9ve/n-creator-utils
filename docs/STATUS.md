@@ -342,7 +342,9 @@ Pedido del usuario: terminar de retirar Python. La condición previa la cumplió
   - `check_localization.py` sin faltantes, `profile-examples.py` y `bench-examples.py --check` en verde, `git diff --check` limpio.
 - **Sin instalar:** la app estaba abierta y el instalador no la cierra. La M1 sigue con `e216f96c478a`, que todavía lleva `media/` en el bundle sin usarlo.
 - **`sync-core.sh --check`:** avisa que el core avanzó después de `81abd2b` (`15ef301`, `8cf7608`: íconos, ayudantes y docs). No se volvió a fijar.
+- **Lo que rompió fuera, y la auditoría no tenía:** dos scripts de prueba de **Stalker** importan el `media/` de Python de nüün: `scripts/test-retitle-bridge.py` (`Catalog`, `retitle`, `producer`, `MediaError`) y `scripts/test-contract-closure.py` (`resolve`). Contra nüün en `7a5a4d4`, antes del borrado, el puente pasaba 22 de 22; ahora no carga. En Clipper, `tests/test_media_handoff.py` pasa 22 y fallan las dos variantes de `test_real_stalker_coordinator_with_real_clipper_dependencies`, que cargan ese script de Stalker. La app y el uso real no cambian: Stalker habla con `nuun-engine serve`. El arreglo es de Stalker, con `EngineFixture` (aviso en [quién llama](platforms/media-cli-callers.md#paso-g-hecho-el-2026-11-29)).
 - **Falta:**
+  - Que Stalker pase esos dos scripts a `EngineFixture`.
   - Instalar y abrir la build.
   - Una corrida de `nu9ve save` con una SD real, cuando la pidas.
   - `sandbox.py ingest` con imágenes montadas (no se corrió).
