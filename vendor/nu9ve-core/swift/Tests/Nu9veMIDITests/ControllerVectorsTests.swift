@@ -16,11 +16,13 @@ private func light(_ any: Any?) -> MIDILight {
     let o = any as? [String: Any] ?? [:]
     let color = (o["color"] as? String).flatMap(MIDIColor.init(rawValue:))
     let motion = (o["motion"] as? String).flatMap(MIDILight.Motion.init(rawValue:)) ?? .solid
-    return MIDILight(color, dim: o["dim"] as? Bool ?? false, motion: motion)
+    return MIDILight(color, dim: o["dim"] as? Bool ?? false, motion: motion, rgb: (o["rgb"] as? String).flatMap(MIDILight.RGB.init(hex:)))
 }
 
 private func lightJSON(_ l: MIDILight) -> [String: Any] {
-    ["color": l.color.map { $0.rawValue as Any } ?? NSNull(), "dim": l.dim, "motion": l.motion.rawValue]
+    var json: [String: Any] = ["color": l.color.map { $0.rawValue as Any } ?? NSNull(), "dim": l.dim, "motion": l.motion.rawValue]
+    if let rgb = l.rgb { json["rgb"] = rgb.hex }
+    return json
 }
 
 private func lights(_ any: Any?) -> [String: MIDILight] {

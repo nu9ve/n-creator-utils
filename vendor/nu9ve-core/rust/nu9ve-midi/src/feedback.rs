@@ -63,12 +63,35 @@ pub enum Motion {
     Pulse,
 }
 
-/// A light by its meaning. `color: None` is off, and an off light never moves.
+/// An exact color, `#rrggbb` on the wire (map §2). It refines a light's `color`, which stays the
+/// closest of the nine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Rgb(pub [u8; 3]);
+
+impl Rgb {
+    /// `#rrggbb`, either case; anything else is `None`.
+    pub fn parse(text: &str) -> Option<Self> {
+        let digits = text.strip_prefix('#')?;
+        if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let value = u32::from_str_radix(digits, 16).ok()?;
+        Some(Self([(value >> 16) as u8, (value >> 8) as u8, value as u8]))
+    }
+
+    pub fn hex(self) -> String {
+        let [r, g, b] = self.0;
+        format!("#{r:02x}{g:02x}{b:02x}")
+    }
+}
+
+/// A light by its meaning. `color: None` is off, and an off light never moves nor has an RGB.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Light {
     pub color: Option<Color>,
     pub dim: bool,
     pub motion: Motion,
+    pub rgb: Option<Rgb>,
 }
 
 impl Light {
@@ -76,6 +99,7 @@ impl Light {
         color: None,
         dim: false,
         motion: Motion::Solid,
+        rgb: None,
     };
 
     pub fn new(color: Option<Color>, dim: bool, motion: Motion) -> Self {
@@ -87,6 +111,15 @@ impl Light {
             } else {
                 Motion::Solid
             },
+            rgb: None,
+        }
+    }
+
+    /// The same light with an exact color, kept only when it is lit.
+    pub fn with_rgb(self, rgb: Option<Rgb>) -> Self {
+        Self {
+            rgb: self.color.and(rgb),
+            ..self
         }
     }
 
@@ -149,8 +182,28 @@ pub struct Feedback {
     pub flash: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pulse: Option<String>,
+    /// How a still light takes an exact color. Without it, the palette's closest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rgb: Option<RgbMessage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
+}
+
+/// A template in hex with `{number}`, `{r}`, `{g}` and `{b}`, each channel from 0 to `max`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RgbMessage {
+    pub message: String,
+    pub max: u8,
+}
+
+const RGB_PLACEHOLDERS: [&str; 4] = ["{number}", "{r}", "{g}", "{b}"];
+
+/// A channel from 0–255 to 0–`max`, a quarter when dim, rounding up so a lit channel never goes dark.
+fn scaled(channel: u8, max: u8, dim: bool) -> u8 {
+    let numerator = u32::from(channel) * u32::from(max);
+    let denominator = 255 * if dim { 4 } else { 1 };
+    numerator.div_ceil(denominator) as u8
 }
 
 /// Hex bytes separated by spaces: `"F0 00 20 29 F7"`.
@@ -183,6 +236,19 @@ impl Feedback {
         }
         if self.palette.values().any(|v| *v > 0x7f) || self.on.is_some_and(|v| v > 0x7f) {
             return Err(format!("{profile}: light values end at 0x7F"));
+        }
+        if let Some(rgb) = &self.rgb {
+            let filled = RGB_PLACEHOLDERS
+                .iter()
+                .fold(rgb.message.clone(), |text, p| text.replace(p, "00"));
+            if !RGB_PLACEHOLDERS.iter().all(|p| rgb.message.contains(p))
+                || hex_bytes(&filled).is_none()
+                || !(1..=0x7f).contains(&rgb.max)
+            {
+                return Err(format!(
+                    "{profile}: rgb needs a hex message with {{number}}, {{r}}, {{g}} and {{b}}, and a max from 1 to 0x7F"
+                ));
+            }
         }
         Ok(())
     }
@@ -228,7 +294,22 @@ impl Feedback {
         let value = self.value(light);
         let still = vec![status, key.number, value];
         let template = match light.motion {
-            Motion::Solid => return vec![still],
+            Motion::Solid => {
+                let (Some(Rgb([r, g, b])), Some(rgb)) = (light.rgb, &self.rgb) else {
+                    return vec![still];
+                };
+                let filled = [
+                    ("{number}", key.number),
+                    ("{r}", scaled(r, rgb.max, light.dim)),
+                    ("{g}", scaled(g, rgb.max, light.dim)),
+                    ("{b}", scaled(b, rgb.max, light.dim)),
+                ]
+                .iter()
+                .fold(rgb.message.clone(), |text, (p, byte)| {
+                    text.replace(p, &format!("{byte:02X}"))
+                });
+                return hex_bytes(&filled).map_or(vec![still], |m| vec![m]);
+            }
             Motion::Flash => &self.flash,
             Motion::Pulse => &self.pulse,
         };

@@ -5,7 +5,7 @@
 
 use nu9ve_midi::{
     ActionState, Color, DeviceMap, Gesture, Key, Light, LightBoard, MapFile, Mapping, Message,
-    Motion, Profile, Reader, ZoneWhen,
+    Motion, Profile, Reader, Rgb, ZoneWhen,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -136,11 +136,16 @@ fn light_from(value: &Value) -> Option<Light> {
         Some("pulse") => Motion::Pulse,
         _ => return None,
     };
-    Some(Light::new(
-        color,
-        o.get("dim").and_then(Value::as_bool).unwrap_or(false),
-        motion,
-    ))
+    // §4: `rgb` refines `color`. One that is not `#rrggbb` is ignored, not the light.
+    let rgb = o.get("rgb").and_then(Value::as_str).and_then(Rgb::parse);
+    Some(
+        Light::new(
+            color,
+            o.get("dim").and_then(Value::as_bool).unwrap_or(false),
+            motion,
+        )
+        .with_rgb(rgb),
+    )
 }
 
 fn state_from(text: &str) -> Option<ActionState> {
@@ -489,7 +494,9 @@ impl Surface {
         // The app may ask for its own light; a mapping's color still wins (map §2).
         match asked.as_ref().and_then(light_from) {
             Some(light) if light.is_off() => Light::OFF,
-            Some(light) => Light::new(mapping.color.or(light.color), light.dim, light.motion),
+            // A mapping's color also replaces the app's exact one.
+            Some(light) => Light::new(mapping.color.or(light.color), light.dim, light.motion)
+                .with_rgb(light.rgb.filter(|_| mapping.color.is_none())),
             None => Light::for_state(state, color),
         }
     }

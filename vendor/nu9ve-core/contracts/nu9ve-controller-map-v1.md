@@ -34,10 +34,12 @@ El v2 es el [v1 del crate](../rust/nu9ve-midi/README.md#perfil-físico-v1) con t
 | `palette` | Con `palette` | Color → valor (0–0x7F). Los nombres son `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink` y `white`, cada uno con su `<color>.dim` opcional |
 | `on` | No | El valor encendido de un `onOff`; por omisión 0x7F |
 | `flash`, `pulse` | No | Plantillas en hex con `{number}` y `{value}` que el aparato anima solo (Launchpad: SysEx `23` y `28`) |
+| `rgb` | No | Cómo toma una luz quieta un color exacto: `message`, plantilla en hex con `{number}`, `{r}`, `{g}` y `{b}`, y `max`, el valor más alto de cada canal (1–0x7F). Launchpad Pro: `F0 00 20 29 02 10 0B {number} {r} {g} {b} F7` con `max` 63. Versión menor del 2026-11-29 |
 | `evidence` | No | Qué se vio en el aparato y qué viene del manual |
 
 - **Debe:** una luz quieta es el mismo mensaje que el control manda, con el valor del color: Note On (`0x90 | canal`) o CC (`0xB0 | canal`) en su dirección.
 - **Debe:** un color sin su `.dim` usa el brillante; uno que falta en la paleta usa `white`, y si tampoco está, 0x7F.
+- **Debe:** una luz quieta con un color exacto (§2) y un perfil con `rgb` se dibuja **sólo** con ese mensaje: cada canal pasa de 0–255 a 0–`max` redondeando hacia arriba, y a una cuarta parte si es tenue, sin que un canal encendido llegue a 0. Sin `rgb` en el perfil, o con movimiento, se dibuja el color de la paleta, como siempre.
 - **Debe:** con `flash` o `pulse`, se manda la luz quieta y después la plantilla. Sin plantilla, la app parpadea por software, **sólo** mientras algo parpadea.
 - **Debe al conectar:** `init`, después **todas** las luces apagadas (el aparato puede mostrar restos de otra app) y luego el estado. Desde ahí, sólo lo que cambia. Al soltar el aparato, se apaga lo que se encendió.
 - **Debe:** los controles que son copia (`mirrorOf`) no tienen luz propia.
@@ -52,10 +54,11 @@ Una app no escribe bytes: pide una luz por su sentido y el perfil la dibuja.
 | Parte | Valores |
 | --- | --- |
 | Color | Uno de los nueve de la §1, o ninguno (apagada) |
+| Color exacto | Opcional: `#rrggbb`, sólo con un color. Lo dibuja el perfil que tiene `rgb` (§1); los demás dibujan el color, que la app elige como el más cercano de los nueve. Versión menor del 2026-11-29, pedida por Stalker para el color de un *look* |
 | Tenue | Sí o no |
 | Movimiento | `solid`, `flash` o `pulse` |
 
-Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warning`, [`nu9ve-surface-v1` §3](nu9ve-surface-v1.md#3-estados-y-luces)). Por convención: `off` apagada, `available` tenue, `active` brillante y `warning` naranja parpadeando. Una app puede elegir otro color por acción, y un mapeo puede cambiarlo (`color`, §3).
+Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warning`, [`nu9ve-surface-v1` §3](nu9ve-surface-v1.md#3-estados-y-luces)). Por convención: `off` apagada, `available` tenue, `active` brillante y `warning` naranja parpadeando. Una app puede elegir otro color por acción, y un mapeo puede cambiarlo (`color`, §3). El `color` de un mapeo reemplaza también el color exacto.
 
 ## 3. Mapa
 

@@ -126,13 +126,18 @@ private func client(_ dir: URL) -> SurfaceClient {
         #expect(actions[1].value == 0.42 && actions[1].via == "zone")
 
         // Only what changed: the same state twice is sent once, with its light.
-        surface.update([.init("record.toggle", .active, light: MIDILight(.red, motion: .pulse))])
-        surface.update([.init("record.toggle", .active, light: MIDILight(.red, motion: .pulse))])
+        let exact = MIDILight.RGB(hex: "#E0301A")
+        surface.update([.init("record.toggle", .active, light: MIDILight(.red, motion: .pulse, rgb: exact))])
+        surface.update([.init("record.toggle", .active, light: MIDILight(.red, motion: .pulse, rgb: exact))])
         surface.focus()
         surface.stop()
         #expect(await eventually { agent.types() == ["hello", "states", "focus", "bye"] })
         let states = agent.received[1]["states"] as? [[String: Any]]
-        #expect(states?.count == 1 && (states?[0]["light"] as? [String: Any])?["motion"] as? String == "pulse")
+        let light = states?.first?["light"] as? [String: Any]
+        #expect(states?.count == 1 && light?["motion"] as? String == "pulse" && light?["color"] as? String == "red")
+        #expect(light?["rgb"] as? String == "#e0301a", "surface §4: the exact color, next to the closest of the nine")
+        #expect(MIDILight.RGB(hex: "e0301a") == nil && MIDILight.RGB(hex: "#e0301") == nil && MIDILight.RGB(hex: "#+0301a") == nil)
+        #expect(MIDILight(nil, rgb: exact).rgb == nil, "an off light has no RGB")
     }
 
     @Test func withoutAnAgentTheAppIsDirectAndTheAgentIsTakenWhenItComes() async throws {

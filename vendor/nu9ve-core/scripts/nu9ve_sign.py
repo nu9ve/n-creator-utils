@@ -17,6 +17,11 @@ The rules (docs/practices.md §2.1):
   prefix, never a certificate name, because the name carries the person's.
 - Signing goes inside out: every Mach-O under --nested (deepest first), then --inner in the order given, then the app.
   Always hardened runtime. A secure timestamp only with --distribution, since it needs the network.
+- --team-requirement <path> (an --inner path or `.` for the app) signs that code again with a designated requirement
+  by team instead of codesign's default, which pins the certificate's name: `identifier "<its identifier>" and anchor
+  apple generic and certificate leaf[subject.OU] = "<its team>"`. The keychain and TCC trust code by that requirement,
+  so a renewed certificate, another Mac's Apple Development or a Developer ID of the same team keep their grants. Ad
+  hoc has no team and keeps the default.
 - Then `codesign --verify --deep --strict`.
 - Notarizing refuses an app not signed with Developer ID, zips it with ditto outside the bundle's folder, submits it
   with a notarytool keychain profile and waits, staples the ticket and asks Gatekeeper.
@@ -24,6 +29,7 @@ The rules (docs/practices.md §2.1):
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +41,10 @@ MACHO_MAGICS = {
     b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca',  # universal
 }
 KINDS = {'development': 'Apple Development', 'distribution': 'Developer ID Application'}
+
+
+TEAM = re.compile(r'^[A-Z0-9]{10}$')
+IDENTIFIER = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 
 
 class SignError(Exception):
@@ -119,13 +129,48 @@ def codesign_command(path, identity, distribution=False, entitlements=None):
     return command + [str(path)]
 
 
-def sign(app, identity, inner=(), nested=(), entitlements=None, distribution=False, run=subprocess.run):
-    """Signs inside out and verifies. Entitlements go only on the app itself."""
+def team_requirement(identifier, team):
+    """The designated requirement by team: the same code of the same team, whatever certificate signed it."""
+    if not IDENTIFIER.match(identifier or ''):
+        raise SignError('not a code signing identifier: %r' % identifier)
+    if not TEAM.match(team or ''):
+        raise SignError('not a team identifier: %r' % team)
+    return ('designated => identifier "%s" and anchor apple generic and certificate leaf[subject.OU] = "%s"'
+            % (identifier, team))
+
+
+def signed_fields(path, run=subprocess.run):
+    """(identifier, team) of signed code, from `codesign -dvv`; team is None when ad hoc."""
+    shown = run(['/usr/bin/codesign', '-dvv', str(path)], capture_output=True, text=True)
+    fields = {}
+    for line in ((shown.stderr or '') + (shown.stdout or '')).splitlines():
+        key, _, value = line.partition('=')
+        fields.setdefault(key.strip(), value.strip())
+    team = fields.get('TeamIdentifier')
+    return fields.get('Identifier'), (None if team in (None, '', 'not set') else team)
+
+
+def sign(app, identity, inner=(), nested=(), entitlements=None, distribution=False, team_requirement_paths=(),
+         run=subprocess.run):
+    """Signs inside out and verifies. Entitlements go only on the app itself. Each of `team_requirement_paths` (an
+    `inner` path or `.`) is signed again with the requirement by team, right after its first signature, so whatever
+    contains it seals the final one."""
     if distribution and identity == AD_HOC:
         raise SignError('a distribution build needs a Developer ID identity, not ad hoc')
     app = Path(app)
+    by_team = set()
+    for item in team_requirement_paths:
+        if item not in ('.',) and item not in inner:
+            raise SignError('--team-requirement must name an --inner path or `.`: %s' % item)
+        by_team.add(app if item == '.' else app / item)
     for path in signing_order(app, inner, nested):
-        run(codesign_command(path, identity, distribution, entitlements if path == app else None), check=True)
+        command = codesign_command(path, identity, distribution, entitlements if path == app else None)
+        run(command, check=True)
+        if path in by_team and identity != AD_HOC:
+            identifier, team = signed_fields(path, run)
+            if team is None:
+                raise SignError('signed without a team, so no requirement by team: %s' % path.name)
+            run(command[:-1] + ['-r=' + team_requirement(identifier, team), command[-1]], check=True)
     run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=True)
 
 
@@ -167,6 +212,8 @@ def main(argv=None):
     signer.add_argument('--nested', action='append', default=[],
                         help='a folder inside the app whose Mach-O files are all signed, deepest first')
     signer.add_argument('--entitlements', help='entitlements for the app itself')
+    signer.add_argument('--team-requirement', action='append', default=[], metavar='PATH',
+                        help='an --inner path (or . for the app) to sign with a designated requirement by team')
     notary = commands.add_parser('notarize', help='notarize, staple and assess a Developer ID app')
     notary.add_argument('app')
     notary.add_argument('--profile', required=True, help='notarytool keychain profile (xcrun notarytool store-credentials)')
@@ -185,7 +232,7 @@ def main(argv=None):
         print('Signing: ' + note, file=sys.stderr)
         if identity == AD_HOC:
             print('Warning: ad hoc changes with every build, so macOS asks for its permissions again.', file=sys.stderr)
-        sign(args.app, identity, args.inner, args.nested, args.entitlements, args.distribution)
+        sign(args.app, identity, args.inner, args.nested, args.entitlements, args.distribution, args.team_requirement)
         print('Signed and verified: ' + args.app)
         return 0
     except (SignError, subprocess.CalledProcessError) as error:

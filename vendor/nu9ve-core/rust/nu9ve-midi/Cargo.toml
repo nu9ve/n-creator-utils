@@ -3,7 +3,7 @@ name = "nu9ve-midi"
 description = "MIDI control reading, gesture detection, hardware profiles, lights and the CoreMIDI port"
 edition = "2024"
 rust-version = "1.89"
-version = "0.1.0"
+version = "0.1.1"
 license = "UNLICENSED"
 publish = false
 

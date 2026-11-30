@@ -271,7 +271,11 @@ public final class SurfaceClient {
         var out: [String: Any] = ["action": state.action, "state": state.state.rawValue]
         if let argument = state.argument { out["argument"] = argument }
         if let light = state.light {
-            out["light"] = ["color": light.color.map { $0.rawValue as Any } ?? NSNull(), "dim": light.dim, "motion": light.motion.rawValue]
+            var asked: [String: Any] = ["color": light.color.map { $0.rawValue as Any } ?? NSNull(), "dim": light.dim,
+                                        "motion": light.motion.rawValue]
+            // Surface §4: `rgb` refines `color`; an agent that does not know it shows `color`.
+            if let rgb = light.rgb { asked["rgb"] = rgb.hex }
+            out["light"] = asked
         }
         return out
     }

@@ -3,15 +3,16 @@ name = "nu9ve-exchange"
 description = "The exchange folder between a person's machines: signed records, trust by pairing, reader states (nu9ve-exchange-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.1.0"
+version = "0.1.1"
 license = "UNLICENSED"
 publish = false
 
 [dependencies]
 # Canonical bytes (what is signed), SHA-256 hex and random bytes for new keys (nu9ve-json-v1).
 nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
-# Ed25519 signatures of every record, verified strictly. dalek-cryptography, BSD-3-Clause.
-ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std", "zeroize", "fast"] }
+# Ed25519 signatures of every record, verified strictly. dalek-cryptography, BSD-3-Clause. 3.0 since 2026-11-29: it brings
+# curve25519-dalek 5.1, out of RUSTSEC-2026-0620 (4.1.3, AVX-512 backend). `std` is no longer a feature.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize", "fast"] }
 # Signatures and public keys travel as standard base64. MIT or Apache-2.0.
 base64 = "=0.22.1"
 # Key fingerprints: SHA-256 of the public key. RustCrypto, MIT or Apache-2.0.

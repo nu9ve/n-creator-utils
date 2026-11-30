@@ -316,6 +316,22 @@ fn an_app_gets_its_actions_and_its_lights() {
         ["90 51 05", "F0 00 20 29 02 10 28 51 05 F7"]
     );
 
+    // An exact color (§4 `rgb`) draws with the profile's RGB message; a mapping's color still wins.
+    app.send(json!({"type":"states","states":[
+        {"action":"scene.crossfade","state":"active","light":{"color":"purple","rgb":"#8000ff"}},
+        {"action":"recording.toggle","state":"active","light":{"color":"red","rgb":"#00ff00"}}]}));
+    assert!(eventually(|| s.midi.sent().len() >= 2));
+    let sent = s.midi.take_sent();
+    assert!(
+        sent.contains(&"F0 00 20 29 02 10 0B 47 20 00 3F F7".to_owned()),
+        "{sent:?}"
+    );
+    assert!(
+        sent.contains(&"90 51 05".to_owned()),
+        "the mapping's red, still: {sent:?}"
+    );
+    assert!(!sent.iter().any(|m| m.contains(" 0B 51 ")), "{sent:?}");
+
     // The map changes on disk: the agent reads it again by itself.
     s.map(
         "recorder",

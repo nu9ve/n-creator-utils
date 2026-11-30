@@ -10,13 +10,29 @@ public enum MIDIColor: String, Codable, CaseIterable, Sendable {
 
 public struct MIDILight: Hashable, Sendable {
     public enum Motion: String, Codable, Sendable { case solid, flash, pulse }
+    /// An exact color, `#rrggbb` on the wire (map §2). It refines `color`, which stays the closest of the nine.
+    public struct RGB: Hashable, Sendable {
+        public var red: UInt8, green: UInt8, blue: UInt8
+        public init(_ red: UInt8, _ green: UInt8, _ blue: UInt8) { self.red = red; self.green = green; self.blue = blue }
+        /// `#rrggbb`, either case; anything else is nil.
+        public init?(hex: String) {
+            let digits = Array(hex.utf8)
+            guard digits.count == 7, digits[0] == UInt8(ascii: "#"),
+                  let value = UInt32(String(hex.dropFirst()), radix: 16), hex.dropFirst().allSatisfy(\.isHexDigit) else { return nil }
+            self.init(UInt8(value >> 16 & 0xff), UInt8(value >> 8 & 0xff), UInt8(value & 0xff))
+        }
+        public var hex: String { String(format: "#%02x%02x%02x", red, green, blue) }
+    }
     /// nil is off.
     public var color: MIDIColor?
     public var dim: Bool
     public var motion: Motion
+    /// Only with a color: an off light has no RGB.
+    public var rgb: RGB?
 
-    public init(_ color: MIDIColor?, dim: Bool = false, motion: Motion = .solid) {
+    public init(_ color: MIDIColor?, dim: Bool = false, motion: Motion = .solid, rgb: RGB? = nil) {
         self.color = color; self.dim = dim; self.motion = color == nil ? .solid : motion
+        self.rgb = color == nil ? nil : rgb
     }
     public static let off = MIDILight(nil)
     public var isOff: Bool { color == nil }
@@ -56,10 +72,19 @@ public struct MIDIFeedback: Codable, Equatable, Sendable {
     /// Templates in hex with `{number}` and `{value}`. Without them the app blinks in software.
     public var flash: String?
     public var pulse: String?
+    /// How a still light takes an exact color (map §1). Without it, the palette's closest.
+    public var rgb: RGBMessage?
     public var evidence: String?
 
+    /// A template in hex with `{number}`, `{r}`, `{g}` and `{b}`, each channel from 0 to `max`.
+    public struct RGBMessage: Codable, Equatable, Sendable {
+        public var message: String
+        public var max: UInt8
+        public init(message: String, max: UInt8) { self.message = message; self.max = max }
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case kind, allControls, initialize = "init", palette, on, flash, pulse, evidence
+        case kind, allControls, initialize = "init", palette, on, flash, pulse, rgb, evidence
     }
 
     public func validate(profile: String) throws {
@@ -73,6 +98,19 @@ public struct MIDIFeedback: Codable, Equatable, Sendable {
         if palette?.values.contains(where: { $0 > 0x7f }) == true || (on ?? 0) > 0x7f {
             throw MIDIProfile.Invalid(description: "\(profile): light values end at 0x7F")
         }
+        if let rgb {
+            let placeholders = ["{number}", "{r}", "{g}", "{b}"]
+            let filled = placeholders.reduce(rgb.message) { $0.replacingOccurrences(of: $1, with: "00") }
+            guard placeholders.allSatisfy(rgb.message.contains), Self.bytes(filled) != nil, (1...0x7f).contains(rgb.max) else {
+                throw MIDIProfile.Invalid(description: "\(profile): rgb needs a hex message with {number}, {r}, {g} and {b}, and a max from 1 to 0x7F")
+            }
+        }
+    }
+
+    /// A channel from 0–255 to 0–`max`, a quarter when dim, rounding up so a lit channel never goes dark.
+    static func scaled(_ channel: UInt8, max: UInt8, dim: Bool) -> UInt8 {
+        let numerator = Int(channel) * Int(max), denominator = 255 * (dim ? 4 : 1)
+        return UInt8((numerator + denominator - 1) / denominator)
     }
 
     public var initMessages: [[UInt8]] { (initialize ?? []).compactMap(Self.bytes) }
@@ -103,7 +141,14 @@ public struct MIDIFeedback: Codable, Equatable, Sendable {
         let status = (key.kind == .cc ? 0xb0 : 0x90) | key.channel
         let still = [status, key.number, value(light)]
         switch light.motion {
-        case .solid: return [still]
+        case .solid:
+            guard let exact = light.rgb, let rgb else { return [still] }
+            let filled = [("{number}", key.number), ("{r}", exact.red), ("{g}", exact.green), ("{b}", exact.blue)]
+                .reduce(rgb.message) { text, part in
+                    let byte = part.0 == "{number}" ? part.1 : Self.scaled(part.1, max: rgb.max, dim: light.dim)
+                    return text.replacingOccurrences(of: part.0, with: String(format: "%02X", byte))
+                }
+            return Self.bytes(filled).map { [$0] } ?? [still]
         case .flash, .pulse:
             let template = light.motion == .flash ? flash : pulse
             guard let template else { return [phase ? still : [status, key.number, 0]] }

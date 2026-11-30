@@ -45,7 +45,8 @@
     },
     "flash": "F0 00 20 29 02 10 23 {number} {value} F7",
     "pulse": "F0 00 20 29 02 10 28 {number} {value} F7",
-    "evidence": "Colors 5, 13, 21, 45 and 53, flash and pulse seen on the unit on 2026-11-27. The init message selects Programmer layout (reference manual)."
+    "rgb": {"message": "F0 00 20 29 02 10 0B {number} {r} {g} {b} F7", "max": 63},
+    "evidence": "Colors 5, 13, 21, 45 and 53, flash and pulse seen on the unit on 2026-11-27. The init message selects Programmer layout (reference manual). The RGB message (0Bh, each channel 0–3Fh) comes from the programmer's reference manual and is not yet seen on the unit (2026-11-29)."
   },
   "controls": [
     {

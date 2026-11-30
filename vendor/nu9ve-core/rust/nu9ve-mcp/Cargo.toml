@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.4.0"
+version = "0.4.1"
 license = "UNLICENSED"
 publish = false
 
@@ -22,13 +22,13 @@ serde_json = "=1.0.154"
 nu9ve-engine = { path = "../nu9ve-engine", version = "=0.1.0" }
 # The agent: the device identity (nu9ve-device-v1) and the exchange folder (nu9ve-exchange-v1).
 nu9ve-device = { path = "../nu9ve-device", version = "=0.1.0" }
-nu9ve-exchange = { path = "../nu9ve-exchange", version = "=0.1.0" }
+nu9ve-exchange = { path = "../nu9ve-exchange", version = "=0.1.1" }
 # The agent's own files are written atomically (nu9ve-fs-v1).
 nu9ve-fs = { path = "../nu9ve-fs", version = "=0.1.0" }
 # Volume markers and their serial, for the agent's sightings (nu9ve-volume-v1).
 nu9ve-volumes = { path = "../nu9ve-volumes", version = "=0.1.0" }
 # The agent owns the suite's controller (nu9ve-surface-v1): profiles, maps, lights and CoreMIDI.
-nu9ve-midi = { path = "../nu9ve-midi", version = "=0.1.0" }
+nu9ve-midi = { path = "../nu9ve-midi", version = "=0.1.1" }
 # The recording signal, for the surface's recording mode and zones (nu9ve-recording-v1).
 nu9ve-recording = { path = "../nu9ve-recording", version = "=0.1.0" }
 # The agent owns the suite's lights (nu9ve-lights-v1): the domain and one crate per protocol.

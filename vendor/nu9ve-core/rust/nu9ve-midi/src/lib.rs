@@ -20,7 +20,8 @@ pub mod reader;
 
 pub use detect::{Detected, Event, Explorer, Seen, Want, classify, parse_log, replay};
 pub use feedback::{
-    ActionState, Color, Feedback, FeedbackKind, Light, LightBoard, Motion, hex_bytes,
+    ActionState, Color, Feedback, FeedbackKind, Light, LightBoard, Motion, Rgb, RgbMessage,
+    hex_bytes,
 };
 pub use input::{Encoding, Gate, Mode, combine_cc14, normalize};
 pub use map::{

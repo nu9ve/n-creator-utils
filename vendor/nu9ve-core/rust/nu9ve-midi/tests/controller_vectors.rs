@@ -1,7 +1,7 @@
 //! data/midi/controller-vectors-v1.json: written with Nu9veMIDI (Swift) as the reference, passed here too.
 
 use nu9ve_midi::{
-    ActionState, Color, Gesture, Light, LightBoard, Message, Motion, Profile, Reader, Reading,
+    ActionState, Color, Gesture, Light, LightBoard, Message, Motion, Profile, Reader, Reading, Rgb,
     hex_bytes,
 };
 use serde_json::{Value, json};
@@ -29,10 +29,15 @@ fn light(v: &Value) -> Light {
     let color = v["color"].as_str().map(|c| Color::from_name(c).unwrap());
     let motion: Motion = serde_json::from_value(v["motion"].clone()).unwrap_or_default();
     Light::new(color, v["dim"].as_bool().unwrap_or(false), motion)
+        .with_rgb(v["rgb"].as_str().and_then(Rgb::parse))
 }
 
 fn light_json(l: Light) -> Value {
-    json!({"color": l.color.map(Color::name), "dim": l.dim, "motion": l.motion})
+    let mut out = json!({"color": l.color.map(Color::name), "dim": l.dim, "motion": l.motion});
+    if let Some(rgb) = l.rgb {
+        out["rgb"] = json!(rgb.hex());
+    }
+    out
 }
 
 fn lights(v: &Value) -> BTreeMap<String, Light> {
