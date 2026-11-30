@@ -4,6 +4,7 @@ import Nu9veMIDI
 import Nu9veSurface
 import Nu9veTheme
 import NuunCore
+import OSLog
 
 // nüün on the Launchpad (core docs/surface-effects-next.md §5, E2). `CatchupSurface` (NuunCore) holds the cycle and the
 // surface client; this file says what nüün's state means for it and what each press does on screen.
@@ -75,6 +76,7 @@ extension Model {
 
     /// `catchup.start` at Inicio: nüün comes to the front on «Poner al día», as with its button.
     func openSaveAllFromController() {
+        Logger(subsystem: "app.nu9ve.media", category: "controller").info("abre «Poner al día» desde el controlador")
         controllerReturn = ControllerReturn(route: route, presentation: presentation, wasActive: NSApp.isActive)
         openWindow?()
         NSApp.activate()

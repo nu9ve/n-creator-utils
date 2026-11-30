@@ -1,6 +1,7 @@
 import Foundation
 import Nu9veMIDI
 import Nu9veSurface
+import OSLog
 
 // nüün on the suite's controller (core docs/surface-effects-next.md §5, phase E2). nüün is a client of
 // nu9ve-surface-v1 with three actions on the Launchpad Pro: `catchup.start` («Poner al día», `pad-1-8`) and, while a
@@ -173,6 +174,8 @@ public final class CatchupSurface {
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
+    /// `log show --predicate 'subsystem == "app.nu9ve.media" AND category == "controller"'`: what arrives and what nüün does.
+    private let log = Logger(subsystem: "app.nu9ve.media", category: "controller")
     private let agentFolder: URL?
     private let profiles: [MIDIProfile]
     private let failureHold: Duration, finishHold: Duration
@@ -261,6 +264,9 @@ public final class CatchupSurface {
         var next = cycle
         next.screen = screen; next.pending = pending; next.busy = busy
         next.compact = compact; next.awaiting = awaiting; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
+        if next.screen != cycle.screen || next.busy != cycle.busy {
+            log.info("pantalla \(String(describing: screen), privacy: .public) · ocupado \(busy) · pendientes \(pending)")
+        }
         if next != cycle { cycle = next; apply() }
     }
 
@@ -305,6 +311,7 @@ public final class CatchupSurface {
 
     /// A press from the agent or, in direct mode, from the controller.
     public func press(_ action: String) {
+        log.info("pulsación \(action, privacy: .public) · pantalla \(String(describing: self.cycle.screen), privacy: .public) · fase \(String(describing: self.cycle.phase), privacy: .public) · ocupado \(self.cycle.busy)")
         switch action {
         case CatchupCycle.action:
             // «Transferir» in the compact ingest: the same step as green.
@@ -388,6 +395,10 @@ public final class CatchupSurface {
                                    agentFolder: agentFolder)
         client.onMode = { [weak self] mode in self?.modeChanged(mode) }
         client.onAction = { [weak self] action in self?.press(action.action) }
+        client.onPage = { [weak self] device, has in self?.log.info("página \(device, privacy: .public): \(has)") }
+        client.onDevices = { [weak self] devices in
+            self?.log.info("aparatos: \(devices.map { "\($0.port) modo \($0.modeOK)" }.joined(separator: ", "), privacy: .public)")
+        }
         client.onEffectDone = { [weak self] id in
             if id == CatchupCycle.done { self?.backToIdle() }
         }
@@ -397,6 +408,7 @@ public final class CatchupSurface {
     }
 
     private func modeChanged(_ next: SurfaceClient.Mode) {
+        log.info("superficie: \(String(describing: next), privacy: .public)")
         mode = next
         switch next {
         case .agent: closeDirect()       // let go before the agent opens it (surface §1)
