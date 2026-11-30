@@ -15,6 +15,7 @@ use std::io::{self, BufRead, Read, Write};
 use std::path::PathBuf;
 
 mod mcp;
+mod save;
 mod suite;
 
 /// media/cli.py `READ_METHODS` and `READ_WHEN_EMPTY`; tests/test_engine_boundary.py keeps them equal.
@@ -1304,6 +1305,14 @@ fn main() {
                 return;
             }
             "media" => std::process::exit(media_cli(state_dir, &args[i + 1..])),
+            // F5 (g): the human save flow of `media/save.py` (save.rs). Its own `--state-dir` wins.
+            "save" => {
+                let mut rest: Vec<String> = args[i + 1..].to_vec();
+                if let Some(dir) = &state_dir {
+                    rest.insert(0, format!("--state-dir={}", dir.display()));
+                }
+                std::process::exit(save::save_cli(&rest));
+            }
             other => command = Some(other.to_owned()),
         }
         i += 1;
@@ -1359,7 +1368,7 @@ fn main() {
         }
         _ => {
             eprintln!(
-                "usage: nuun-engine [--state-dir DIR] rpc-serve | serve | rpc | suite-frames | media … | --version"
+                "usage: nuun-engine [--state-dir DIR] rpc-serve | serve | rpc | suite-frames | media … | save … | --version"
             );
             2
         }

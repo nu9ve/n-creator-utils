@@ -11,17 +11,15 @@ import sys
 COMMANDS = {'save', 'inspect', 'download', 'split', 'doctor', 'control', 'media', 'legacy-save'}
 
 
-# F5 (c), 2026-11-27: the read orders other apps send (docs/platforms/media-cli-callers.md) go to the Rust engine,
-# `nuun-engine media <order>`, which answers the same values (tests/test_media_cli_rust.py). Everything else, and
-# any order Rust refuses as usage (exit 2: a usage error, or an engine older than its `media` CLI), stays in Python.
-# `NUUN_MEDIA_ENGINE=python` keeps Python (the oracle tests); `NUUN_ENGINE` names the engine, as for Stalker.
-# F5 (d): `media mcp` too, by handing the process to the engine.
-RUST_ORDERS = {'projects', 'sources', 'volumes', 'resolve', 'captures', 'integration-capabilities', 'retitle-operations'}
+# F5 (g), 2026-11-29: `media/` is gone. `media …` and `save …` are the Rust engine's (`nuun-engine media <order>`,
+# `nuun-engine save`), with no Python behind them. `NUUN_ENGINE` names the engine, as for Stalker.
+# docs/platforms/media-cli-callers.md says who calls them.
+ENGINE_ORDERS = {'rpc', 'rpc-serve', 'serve'}
 
 
 def rust_engines():
-    """Candidate engines: only `NUUN_ENGINE` when it is set; otherwise, nearest first, the one beside this file in
-    the app bundle, this checkout's builds and the installed app."""
+    """Candidate engines: only `NUUN_ENGINE` when it is set; otherwise this checkout's builds, newest first, then the
+    installed app."""
     import os
     from pathlib import Path
 
@@ -30,57 +28,39 @@ def rust_engines():
     if named:  # the one named, and only it
         candidates = [Path(named)]
     else:
-        # nuun.app/Contents/Resources/backend/{source/nu9ve.py,nuun-engine}, then this checkout's builds.
-        candidates = [here.parent / 'nuun-engine',
-                      here / 'engine' / 'target' / 'release' / 'nuun-engine',
-                      here / 'engine' / 'target' / 'debug' / 'nuun-engine']
+        # The checkout's newest build first: a stale `release` must not hide a fresh `debug`.
+        built = [here / 'engine' / 'target' / kind / 'nuun-engine' for kind in ('release', 'debug')]
+        candidates = sorted((p for p in built if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
         candidates += [Path(root).expanduser() / 'nuun.app' / 'Contents' / 'Resources' / 'backend' / 'nuun-engine'
                        for root in ('~/Applications', '/Applications')]
     return [path for path in candidates if path.is_file() and os.access(path, os.X_OK)]
 
 
-def media_order(args):
-    """The order of `media [--state-dir D] <order> …`, or None when the arguments are not the plain form Rust reads."""
-    rest = list(args)
+def engine_arguments(command, args):
+    """The engine's command line for `nu9ve <command> …`. `media rpc | rpc-serve | serve` are the engine's own
+    orders (after any `--state-dir`); every other `media` order is its `media` CLI."""
+    if command == 'save':
+        return ['save', *args]
+    rest, state = list(args), []
     while rest[:1] == ['--state-dir'] and len(rest) >= 2:
-        rest = rest[2:]
-    if not rest or any(arg in {'-h', '--help'} or arg.startswith('--state-dir') for arg in rest):
-        return None
-    return rest[0]
+        state, rest = state + rest[:2], rest[2:]
+    if rest[:1] and rest[0] in ENGINE_ORDERS:
+        return [*state, *rest]
+    return ['media', *args]
 
 
-def rust_media(args):
-    """Answer `media …` with the Rust engine; None when Python should (not a Rust order, no engine, or exit 2)."""
+def run_engine(command, args):
+    """Hand this process to the engine (`exec`): its output, its exit code. 1 when there is none."""
     import os
 
-    if os.environ.get('NUUN_MEDIA_ENGINE') == 'python':
-        return None
-    if media_order(args) == 'mcp':
-        # F5 (d): the MCP stdio server is a conversation, so the engine takes over this process. An engine that
-        # answers an empty conversation without a usage error (exit 2) has it.
-        for engine in rust_engines():
-            try:
-                probe = subprocess.run([str(engine), 'media', *args], input=b'', capture_output=True, timeout=10)
-            except (OSError, subprocess.SubprocessError):
-                continue
-            if probe.returncode != 2:
-                sys.stdout.flush()
-                os.execv(str(engine), [str(engine), 'media', *args])
-        return None
-    if media_order(args) not in RUST_ORDERS:
-        return None
-    for engine in rust_engines():
-        try:
-            child = subprocess.run([str(engine), 'media', *args], capture_output=True)
-        except OSError:
-            continue
-        if child.returncode == 2:
-            continue
-        sys.stdout.buffer.write(child.stdout)
-        sys.stdout.buffer.flush()
-        sys.stderr.buffer.write(child.stderr)
-        return child.returncode
-    return None
+    engines = rust_engines()
+    if not engines:
+        print(f'nu9ve {command} necesita el motor de nüün (nuun-engine): instala nüün o compílalo con '
+              '`cargo build -p nuun-engine` en engine/, o fija NUUN_ENGINE.', file=sys.stderr)
+        return 1
+    engine = str(engines[0])
+    sys.stdout.flush()
+    os.execv(engine, [engine, *engine_arguments(command, args)])
 
 
 def doctor():
@@ -102,7 +82,7 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description='Inspeccionar, importar y organizar media creativa.')
     parser.add_argument('command', choices=sorted(COMMANDS), nargs='?',
-                        help='inspect / save / download / split / doctor; control es un prototipo sin conectar')
+                        help='inspect / save / media (motor de Rust) / download / split / doctor; control es un prototipo sin conectar')
     # Keep each command's --help with its own parser.
     if not args or args[0] in {'-h', '--help'}:
         parser.print_help()
@@ -114,15 +94,8 @@ def main(argv=None):
     command = parser.parse_args(args[:1]).command
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
     try:
-        if command == 'media':
-            forwarded = rust_media(args[1:])
-            if forwarded is not None:
-                return forwarded
-            from media.cli import main as media_main
-            return media_main(args[1:])
-        elif command == 'save':
-            from media.save import main as safe_save
-            return safe_save(args[1:])
+        if command in {'media', 'save'}:
+            return run_engine(command, args[1:])
         elif command == 'control':
             parser.error('control no está conectado al CLI; consulta docs/modules.md')
         elif command == 'doctor':
