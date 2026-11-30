@@ -742,4 +742,161 @@ mod tests {
         );
         assert_eq!(project_hint(&json!({"project": {"version": 2}})), json!({}));
     }
+
+    /// DiscardCaptureTests (tests/test_media_projects.py): a finished session of a known library, in a temporary
+    /// root with its own catalog, places and home.
+    #[cfg(unix)]
+    struct Discard {
+        _temp: tempfile::TempDir,
+        root: PathBuf,
+        state: PathBuf,
+        library: PathBuf,
+        folder: PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl Discard {
+        const SESSION: &'static str = "6f1c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f";
+
+        fn new() -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().canonicalize().unwrap();
+            let state = root.join("state");
+            crate::catalog::fixture::create(&state);
+            let library = root.join("Stalker");
+            let folder = library.join("prueba.stalker");
+            std::fs::create_dir_all(&folder).unwrap();
+            let manifest = json!({"producer": "stalker", "schemaVersion": 3, "sessionID": Self::SESSION,
+                "status": "completed", "createdAt": "2026-11-01T00:00:00Z",
+                "tracks": [{"relativePath": "screen.mov"}]});
+            std::fs::write(folder.join("manifest.json"), manifest.to_string()).unwrap();
+            std::fs::write(folder.join("screen.mov"), [b'x'; 100]).unwrap();
+            Self {
+                _temp: temp,
+                root,
+                state,
+                library,
+                folder,
+            }
+        }
+
+        fn check(&self, integrations: &crate::integrations::Integrations) -> Result<Value> {
+            let places = Places {
+                registry: self.root.join("sin-registro.json"),
+                common: Vec::new(),
+                fallback: self.root.join("fallback"),
+            };
+            let params = json!({"path": self.folder, "override": self.library});
+            let catalog = Catalog::open(&self.state).unwrap();
+            discard_check_with(
+                &catalog,
+                &params,
+                &places,
+                integrations,
+                &self.root.join("home"),
+            )
+        }
+
+        /// A configured Clipper that answers `deps` with these projects and offline projects.
+        fn clipper(&self, projects: Value, offline: Value) -> crate::integrations::Integrations {
+            use std::os::unix::fs::PermissionsExt;
+            let script = self.root.join("clipper");
+            let deps = json!({"schema": "clipper-library-deps/1", "capabilities": [], "projects": projects,
+                              "offline_projects": offline});
+            std::fs::write(&script, format!("#!/bin/sh\ncat <<'JSON'\n{deps}\nJSON\n")).unwrap();
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::integrations::Integrations::fixture(
+                &script.display().to_string(),
+                self.root.join("clipper-projects"),
+            )
+        }
+
+        fn sql(&self, statement: &str, params: impl rusqlite::Params) {
+            rusqlite::Connection::open(self.state.join("catalog.sqlite3"))
+                .unwrap()
+                .execute(statement, params)
+                .unwrap();
+        }
+    }
+
+    /// test_reports_what_would_go_and_touches_nothing and test_a_backed_up_session_goes_through_release: a backed-up
+    /// session (its digest in `sessions`) is refused with `capture_archived`.
+    #[cfg(unix)]
+    #[test]
+    fn a_backed_up_session_goes_through_release() {
+        let d = Discard::new();
+        let clean = crate::integrations::Integrations::isolated();
+        let found = d.check(&clean).unwrap();
+        assert_eq!(
+            (&found["session_id"], &found["tracks"], &found["blockers"]),
+            (&json!(Discard::SESSION), &json!(1), &json!([]))
+        );
+        assert!(found["bytes"].as_u64().unwrap() > 100);
+        assert!(d.folder.join("screen.mov").exists());
+        d.sql(
+            "INSERT INTO sessions VALUES(?,?,?)",
+            (
+                Discard::SESSION,
+                found["manifest_digest"].as_str().unwrap(),
+                "asset-1",
+            ),
+        );
+        assert_eq!(d.check(&clean).unwrap_err().code, "capture_archived");
+        assert!(d.folder.join("screen.mov").exists());
+    }
+
+    /// test_an_unfinished_operation_blocks_it: a paused job holding a file of the session; a completed one does not.
+    #[cfg(unix)]
+    #[test]
+    fn an_unfinished_operation_blocks_the_discard() {
+        let d = Discard::new();
+        let clean = crate::integrations::Integrations::isolated();
+        let plan = json!({"source": d.library, "files": [{"path": "prueba.stalker/screen.mov"}]});
+        d.sql(
+            "INSERT INTO jobs VALUES(?,?,?,?,?,?,?)",
+            (
+                "j",
+                "d",
+                plan.to_string(),
+                "paused",
+                None::<String>,
+                "x",
+                "x",
+            ),
+        );
+        assert_eq!(d.check(&clean).unwrap_err().code, "capture_in_use");
+        d.sql("UPDATE jobs SET state='completed'", []);
+        assert_eq!(d.check(&clean).unwrap()["blockers"], json!([]));
+    }
+
+    /// test_clipper_use_blocks_and_unknown_only_warns: a use in Clipper blocks, offline projects and an unreachable
+    /// Clipper only warn.
+    #[cfg(unix)]
+    #[test]
+    fn clipper_use_blocks_and_an_unknown_clipper_only_warns() {
+        let d = Discard::new();
+        let source = d.folder.join("screen.mov").display().to_string();
+        let used = json!([{"project_id": "p", "clipper_root": d.root.join("clip"), "relinks": [],
+            "assets": [{"asset_id": "a", "path": source, "in_use": true, "queued_exports": [], "items": []}]}]);
+        let found = d.check(&d.clipper(used, json!([]))).unwrap();
+        assert_eq!(
+            found["blockers"],
+            json!([format!("Fuente en uso sin reemplazo editable: {source}")])
+        );
+        let found = d.check(&d.clipper(json!([]), json!(["/offline"]))).unwrap();
+        assert_eq!(
+            (&found["blockers"], &found["warnings"]),
+            (&json!([]), &json!(["offline_projects"]))
+        );
+        // Clipper was configured but cannot be run: the check still answers, with a warning.
+        let missing = crate::integrations::Integrations::fixture(
+            &d.root.join("no-clipper").display().to_string(),
+            d.root.join("clipper-projects"),
+        );
+        let found = d.check(&missing).unwrap();
+        assert_eq!(
+            (&found["blockers"], &found["warnings"]),
+            (&json!([]), &json!(["clipper_unknown"]))
+        );
+    }
 }

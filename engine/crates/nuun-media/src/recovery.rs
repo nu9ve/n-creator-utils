@@ -520,6 +520,55 @@ mod tests {
         assert_eq!(current["job_id"], previous["job_id"]);
     }
 
+    /// tests/test_media_ingest_simplified.py `test_recovery_rejects_unknown_receipt_major`.
+    #[test]
+    fn recovery_rejects_an_unknown_receipt_major() {
+        let s = crate::volumes::test_backend::setup();
+        std::fs::write(s.card.join("clip.MP4"), b"original media").unwrap();
+        let plan = crate::planner::build_plan(
+            &s.home,
+            &s.backend,
+            &json!({
+                "source": s.card, "archive": "MEDIA", "work": "EDICION", "project": "intro"
+            }),
+        )
+        .unwrap();
+        crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &plan,
+            text(&plan, "digest"),
+            &|_, _| Ok(()),
+        )
+        .unwrap();
+        let path = s
+            .archive
+            .join(format!(".ncreator/receipts/{}.json", text(&plan, "id")));
+        let mut receipt: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        receipt["schema"] = json!("nu9ve-transfer-receipt/999");
+        std::fs::write(&path, receipt.to_string()).unwrap();
+        let home = s.home.with_file_name("new-catalog");
+        let database = crate::catalog::fixture::create(&home);
+        crate::catalog::fixture::register(
+            &database,
+            "MEDIA",
+            "archive",
+            &s.archive,
+            &s.backend.describe(&s.archive, false).unwrap(),
+            "001_raw",
+        );
+        drop(database);
+        assert_eq!(
+            recover(&home, &s.backend, &json!({"volume": "MEDIA"}))
+                .unwrap_err()
+                .code,
+            "unsupported_receipt"
+        );
+        let reader = Catalog::open(&home).unwrap();
+        assert!(crate::reads::jobs(&reader).unwrap().is_empty());
+        assert!(crate::snapshot::library(&reader).unwrap().is_empty());
+    }
+
     #[test]
     fn recover_and_restore_verified_bytes_without_the_source() {
         let s = crate::volumes::test_backend::setup();

@@ -511,6 +511,293 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    const SECRET: &str = "TOKEN=sk-fixture-never-printed";
+
+    #[cfg(unix)]
+    /// tests/test_agent_storage.py `write`: `size` bytes starting with `text`, modified `age_days` before `now`.
+    fn write(path: &Path, size: usize, age_days: f64, now: f64, text: &str) -> PathBuf {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut bytes = text.as_bytes().to_vec();
+        bytes.resize(size, b'x');
+        fs::write(path, bytes).unwrap();
+        let stamp = UNIX_EPOCH + std::time::Duration::from_secs_f64(now - age_days * DAY as f64);
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(stamp)
+            .unwrap();
+        path.to_path_buf()
+    }
+
+    /// tests/test_agent_storage.py `fixture`: a fixture home, never the real one.
+    #[cfg(unix)]
+    struct Home {
+        _temp: tempfile::TempDir,
+        home: PathBuf,
+        now: f64,
+    }
+
+    #[cfg(unix)]
+    fn home() -> Home {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().canonicalize().unwrap().join("home");
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
+        let w = |rel: &str, size, age, text| write(&home.join(rel), size, age, now, text);
+        let repo = ".claude/projects/-Users-someone-secret-repo";
+        w(&format!("{repo}/session-id-1234.jsonl"), 5000, 0.0, SECRET);
+        w(&format!("{repo}/older.jsonl"), 3000, 15.0, "");
+        w(".claude/file-history/abc/v1", 700, 15.0, "");
+        // Counted once.
+        fs::hard_link(
+            home.join(".claude/file-history/abc/v1"),
+            home.join(".claude/file-history/abc/v1-link"),
+        )
+        .unwrap();
+        // Outside the growth window.
+        w(".claude/history.jsonl", 300, 200.0, "");
+        w(".claude/shell-snapshots/snapshot-zsh.sh", 400, 1.0, "");
+        w(".claude/debug/trace.txt", 200, 1.0, "");
+        w(".claude/settings.json", 100, 30.0, "");
+        // An unknown name: other, never cache.
+        w(".claude/mystery/thing.bin", 50, 1.0, "");
+        let outside = w("outside/big.bin", 1_000_000, 1.0, "");
+        // The link, never its target.
+        std::os::unix::fs::symlink(&outside, home.join(".claude/projects/link-to-big")).unwrap();
+        w(
+            ".codex/sessions/2026/11/10/rollout-private.jsonl.zst",
+            6000,
+            8.0,
+            "",
+        );
+        w(
+            ".codex/archived_sessions/rollout-old.jsonl.zst",
+            900,
+            60.0,
+            "",
+        );
+        w(".codex/thread_history_1.sqlite", 4000, 0.0, "");
+        w(".codex/thread_history_1.sqlite-wal", 100, 0.0, "");
+        w(".codex/logs_2.sqlite", 2000, 0.0, "");
+        w(".codex/config.toml", 80, 90.0, "");
+        // Temporary files with ids: one part.
+        w(".codex/..state.json.tmp-1784-0f1e2d3c-uuid-a", 30, 3.0, "");
+        w(".codex/..state.json.tmp-1785-0f1e2d3c-uuid-b", 20, 3.0, "");
+        let app = "Library/Application Support/Claude";
+        w(&format!("{app}/Cache/Cache_Data/data_0"), 8000, 2.0, "");
+        w(&format!("{app}/Code Cache/js/index"), 1500, 2.0, "");
+        w(&format!("{app}/DawnGraphiteCache/data_1"), 500, 2.0, "");
+        w(&format!("{app}/claude-code/2.1.0/claude"), 9000, 20.0, "");
+        w(
+            &format!("{app}/IndexedDB/https_claude.ai_0.indexeddb.leveldb/000003.log"),
+            1200,
+            1.0,
+            "",
+        );
+        w(&format!("{app}/config.json"), 60, 1.0, "");
+        Home {
+            _temp: temp,
+            home,
+            now,
+        }
+    }
+
+    #[cfg(unix)]
+    fn agents(answer: &Value) -> &Value {
+        &answer["collections"][0]
+    }
+
+    #[cfg(unix)]
+    fn root<'a>(answer: &'a Value, id: &str) -> &'a Value {
+        agents(answer)["roots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap()
+    }
+
+    #[cfg(unix)]
+    fn part<'a>(root: &'a Value, name: &str) -> &'a Value {
+        root["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["name"] == name)
+            .unwrap()
+    }
+
+    /// test_classes_and_bytes_from_metadata: a hard link counts once, a symlink is the link, not its target.
+    #[cfg(unix)]
+    #[test]
+    fn classes_and_bytes_come_from_metadata() {
+        let h = home();
+        let answer = collections(&h.home, h.now);
+        let claude = root(&answer, "claude_code");
+        assert_eq!(claude["state"], "ok");
+        let history = part(claude, "file-history");
+        assert_eq!(
+            (&history["bytes"], &history["files"]),
+            (&json!(700), &json!(1))
+        );
+        let projects = part(claude, "projects");
+        assert!(projects["bytes"].as_u64().unwrap() < 1_000_000);
+        assert_eq!(projects["files"], 3);
+        assert_eq!(part(claude, "mystery")["class"], "other");
+        let bytes = |root: &Value, class: &str| root["classes"][class]["bytes"].as_u64().unwrap();
+        assert_eq!(
+            bytes(claude, "history"),
+            projects["bytes"].as_u64().unwrap() + 700 + 300
+        );
+        assert_eq!(bytes(claude, "cache"), 400);
+        assert_eq!(bytes(claude, "logs"), 200);
+        assert_eq!(bytes(claude, "state"), 100);
+        let codex = root(&answer, "codex");
+        assert_eq!(bytes(codex, "history"), 6000 + 900 + 4000 + 100);
+        assert_eq!(bytes(codex, "logs"), 2000);
+        assert_eq!(bytes(codex, "state"), 80);
+        let temporary = part(codex, "*.tmp-*");
+        assert_eq!(
+            (
+                &temporary["class"],
+                &temporary["files"],
+                &temporary["bytes"]
+            ),
+            (&json!("cache"), &json!(2), &json!(50))
+        );
+        let app = root(&answer, "claude_app");
+        assert_eq!(bytes(app, "cache"), 8000 + 1500 + 500 + 9000);
+        assert_eq!(bytes(app, "state"), 1200 + 60);
+        let total = agents(&answer);
+        let sum: u64 = total["roots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["bytes"].as_u64().unwrap())
+            .sum();
+        assert_eq!(total["bytes"], sum);
+        assert_eq!(
+            total["release"],
+            json!({"automatic": false, "candidates": total["classes"]["cache"]["allocated"],
+                   "needs": "reviewed_plan"})
+        );
+    }
+
+    /// test_never_opens_a_file_nor_returns_deep_names_or_content. Rust has no `open` to forbid; a file nobody may
+    /// read is still measured, so the walk uses metadata only, and no deep name, content or home path comes back.
+    #[cfg(unix)]
+    #[test]
+    fn never_opens_a_file_nor_returns_deep_names_or_content() {
+        use std::os::unix::fs::PermissionsExt;
+        let h = home();
+        let settings = h.home.join(".claude/settings.json");
+        fs::set_permissions(&settings, fs::Permissions::from_mode(0o000)).unwrap();
+        let answer = collections(&h.home, h.now);
+        fs::set_permissions(&settings, fs::Permissions::from_mode(0o644)).unwrap();
+        let claude = root(&answer, "claude_code");
+        assert_eq!(claude["classes"]["state"]["bytes"], 100);
+        assert_eq!(claude["unreadable"], 0);
+        let text = answer.to_string();
+        for private in [
+            "session-id-1234",
+            "secret-repo",
+            "rollout",
+            "sk-fixture",
+            "Cache_Data",
+            "snapshot-zsh",
+            "indexeddb.leveldb",
+            "uuid-a",
+        ] {
+            assert!(!text.contains(private), "{private}");
+        }
+        assert!(!text.contains(&h.home.display().to_string()));
+    }
+
+    /// test_weekly_growth_by_mtime: WEEKS complete weeks and this one, old files outside the window, and the
+    /// average of the last four complete weeks.
+    #[cfg(unix)]
+    #[test]
+    fn weekly_growth_counts_the_window_only() {
+        let h = home();
+        let answer = collections(&h.home, h.now);
+        let growth = &agents(&answer)["growth"];
+        assert_eq!(
+            growth["basis"],
+            if cfg!(target_os = "macos") {
+                "created"
+            } else {
+                "mtime"
+            }
+        );
+        let weeks = growth["weeks"].as_array().unwrap();
+        assert_eq!(weeks.len() as i64, WEEKS + 1);
+        assert_eq!(weeks.last().unwrap()["complete"], false);
+        assert!(
+            weeks[..weeks.len() - 1]
+                .iter()
+                .all(|w| w["complete"] == true)
+        );
+        let starts: Vec<&str> = weeks.iter().map(|w| w["start"].as_str().unwrap()).collect();
+        let mut sorted = starts.clone();
+        sorted.sort();
+        assert_eq!(starts, sorted);
+        let counted: u64 = weeks.iter().map(|w| w["allocated"].as_u64().unwrap()).sum();
+        // history.jsonl (200 days), archived (60 days) and config.toml (90 days) are older than the window.
+        assert!(counted > 0);
+        assert!(counted < agents(&answer)["allocated"].as_u64().unwrap());
+        let two_weeks_ago = date(week_start(
+            ((h.now - 15.0 * DAY as f64) / DAY as f64).floor() as i64,
+        ));
+        let week = weeks.iter().find(|w| w["start"] == two_weeks_ago).unwrap();
+        assert!(week["classes"]["history"].as_u64().unwrap() > 0);
+        let full: Vec<&Value> = weeks.iter().filter(|w| w["complete"] == true).collect();
+        let last = &full[full.len() - 4..];
+        assert_eq!(
+            growth["weekly_average"],
+            json!(
+                last.iter()
+                    .map(|w| w["allocated"].as_u64().unwrap())
+                    .sum::<u64>()
+                    / 4
+            )
+        );
+    }
+
+    /// test_missing_and_unreadable: a missing root says so; a folder that cannot be listed is counted, not fatal.
+    #[cfg(unix)]
+    #[test]
+    fn missing_and_unreadable_folders_are_reported() {
+        use std::os::unix::fs::PermissionsExt;
+        let h = home();
+        fs::remove_dir_all(h.home.join(".codex")).unwrap();
+        let locked = h.home.join(".claude/projects/-Users-someone-secret-repo");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        let answer = collections(&h.home, h.now);
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        let codex = root(&answer, "codex");
+        assert_eq!(
+            (&codex["state"], &codex["files"]),
+            (&json!("missing"), &json!(0))
+        );
+        let claude = root(&answer, "claude_code");
+        // As Python's (which skips it for root, who may list a folder with mode 000).
+        assert_eq!(claude["unreadable"], 1);
+        assert_eq!(claude["state"], "ok");
+    }
+
+    /// test_service_and_mcp_expose_it_read_only: the method takes no parameters.
+    #[test]
+    fn the_method_refuses_parameters() {
+        assert_eq!(
+            call(&json!({"home": "/"})).unwrap_err().code,
+            "invalid_params"
+        );
+    }
+
     #[test]
     fn dates_are_civil_utc() {
         assert_eq!(date(0), "1970-01-01");

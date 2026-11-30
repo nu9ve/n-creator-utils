@@ -1359,6 +1359,55 @@ mod tests {
         (s, plan, args)
     }
 
+    /// tests/test_action_progress.py `ReleaseProgressTests`: one overall measure, 2× the bytes (verify each archive
+    /// copy, then re-read each original before retiring it), what is held now, and a log of what left the work disk.
+    #[test]
+    fn release_reports_one_overall_measure_with_a_log() {
+        let (s, plan, args) = release_fixture();
+        let key = format!("action-progress:{}", text(&plan, "id"));
+        let seen = std::cell::RefCell::new(Vec::new());
+        let watch = |_: &str, _: &Value| {
+            if let Some(record) = Catalog::open(&s.home).unwrap().get(&key).unwrap() {
+                seen.borrow_mut().push(record);
+            }
+            Ok(())
+        };
+        let done = crate::action::within(|| {
+            apply_with(&s.home, &s.backend, &args, empty_consumers, &watch)
+        })
+        .unwrap();
+        assert_eq!(done["state"], "completed");
+        let last = Catalog::open(&s.home).unwrap().get(&key).unwrap().unwrap();
+        let bytes = plan["bytes"].as_u64().unwrap();
+        assert_eq!(last["overall_total"], json!(2 * bytes));
+        assert_eq!(last["overall_done"], last["overall_total"]);
+        // Python's `release_complete`, in the common stages of nu9ve-action-v1 (action.rs `common_stage`).
+        assert_eq!(last["stage"], "finishing");
+        let targets: std::collections::BTreeSet<String> = last["log"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|line| text(line, "target").to_owned())
+            .collect();
+        assert_eq!(targets, ["EDICION".to_owned()].into_iter().collect());
+        let seen = seen.into_inner();
+        assert!(
+            !seen.is_empty(),
+            "the reader sees the measure while it runs"
+        );
+        let mut previous = 0;
+        for record in &seen {
+            let now = record["overall_done"].as_u64().unwrap_or_default();
+            assert!(now >= previous, "the bar never goes back: {seen:?}");
+            previous = now;
+        }
+        assert!(
+            seen.iter()
+                .any(|r| r["current"]["action"] == "release" && r["current"]["from"] == "EDICION"),
+            "{seen:?}"
+        );
+    }
+
     fn empty_consumers(_: &[(String, Option<String>)]) -> Result<Value> {
         Ok(json!({"blockers": [], "relinks": []}))
     }

@@ -558,4 +558,544 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
         assert_eq!(run(&s, &concurrent).unwrap_err().code, "retitle_pending");
         assert_eq!(run(&s, &request).unwrap()["result"], result["result"]);
     }
+
+    const PRELUDE: &str = r#"
+import hashlib, json, os, subprocess, sys
+from pathlib import Path
+action = sys.argv[2]
+request = json.load(sys.stdin)
+with open(Path(STATE) / 'stalker.log', 'a') as log:
+    log.write(action + '\n')
+def fixture():
+    fds = [int(fd) for fd in os.environ.get('NUUN_RETITLE_LOCK_FDS', '').split(',') if fd]
+    out = subprocess.run([sys.executable, FIXTURE, 'nuun-retitle', action, '--json'],
+                         input=json.dumps(request).encode(), capture_output=True, pass_fds=fds, check=True)
+    return json.loads(out.stdout)
+def rewrite(path, **changes):
+    manifest_path = Path(path) / 'manifest.json'
+    value = json.loads(manifest_path.read_bytes())
+    value.update(changes)
+    raw = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
+    manifest_path.write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
+"#;
+
+    /// Replace the fake Stalker with a Python `body` that logs each action and may delegate to the shared fixture.
+    fn scripted_producer(s: &Setup, body: &str) {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/contracts/stalker-producer.py")
+            .canonicalize()
+            .unwrap();
+        let script = s.home.join("stalker.py");
+        let header = format!(
+            "STATE = '{}'\nFIXTURE = '{}'\n",
+            s.home.display(),
+            fixture.display()
+        );
+        std::fs::write(&script, format!("{header}{PRELUDE}{body}\n")).unwrap();
+        std::fs::write(
+            s.home.join("stalker"),
+            format!(
+                "#!/bin/sh\nexport STALKER_RETITLE_FIXTURE_ROOT='{}'\nexec python3 '{}' \"$@\"\n",
+                s.archive.parent().unwrap().display(),
+                script.display()
+            ),
+        )
+        .unwrap();
+    }
+
+    /// Replace the fake Clipper's dependency report.
+    fn clipper_deps(s: &Setup, deps: &Value) {
+        std::fs::write(
+            s.home.join("clipper"),
+            format!("#!/bin/sh\ncat <<'EOF'\n{deps}\nEOF\n"),
+        )
+        .unwrap();
+    }
+
+    fn empty_deps() -> Value {
+        json!({"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"],
+            "offline_projects":[],"projects":[]})
+    }
+
+    fn deps_with(path: &Path, queued: &[&str]) -> Value {
+        let mut deps = empty_deps();
+        deps["projects"] = json!([{"clipper_root":"/fixture/clipper-project","relinks":[],
+            "assets":[{"asset_id":"fixture-asset","path":path,"in_use":false,
+                "queued_exports":queued,"items":[]}]}]);
+        deps
+    }
+
+    /// Producer actions logged since the last call, then cleared.
+    fn actions(s: &Setup) -> Vec<String> {
+        let log = s.home.join("stalker.log");
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        let _ = std::fs::remove_file(&log);
+        text.lines().map(str::to_owned).collect()
+    }
+
+    fn operation(s: &Setup, id: &Value) -> Option<Value> {
+        Catalog::open(&s.home)
+            .unwrap()
+            .get(&format!("retitle:{}", id.as_str().unwrap()))
+            .unwrap()
+    }
+
+    fn request_for(root: &Path, manifest: &Value, sha: &str, id: &str) -> Value {
+        json!({"operation_id":id,"path":root,"session_id":uuid(&manifest["sessionID"]).unwrap(),
+            "expected_manifest_sha256":sha,"project":{"version":1,"name":"nuevo","country":"mx"}})
+    }
+
+    fn assert_untouched(root: &Path, sha: &str) {
+        assert_eq!(manifest_at(root).unwrap().1, sha);
+        assert_eq!(
+            std::fs::read(root.join("screen.mov")).unwrap(),
+            b"fixture video"
+        );
+    }
+
+    #[test]
+    fn old_producer_without_the_capability_never_changes_the_manifest() {
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "2f1d7c3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        );
+        for body in [
+            r#"print(json.dumps({'schema':'stalker-capabilities/1','capabilities':[]}))"#,
+            "sys.exit(2)",
+        ] {
+            scripted_producer(&s, body);
+            let error = run(&s, &request).unwrap_err();
+            assert_eq!(error.code, "stalker_upgrade_required");
+            assert_eq!(actions(&s), ["capabilities"]);
+            assert_untouched(&root, &sha);
+            assert!(operation(&s, &request["operation_id"]).is_none());
+        }
+    }
+
+    fn archive_only_plan(s: &Setup) -> Value {
+        crate::planner::build_plan(
+            &s.home,
+            &s.backend,
+            &json!({"source":s.card,"archive":"MEDIA","work":"EDICION","project":"retitle",
+                "archive_only":true,"confirm_archive_only":true,"work_decision":"pending","cleanup":false}),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn archived_session_and_clipper_references_block_before_any_intent() {
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "3a2b1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c0d",
+        );
+        clipper_deps(&s, &deps_with(&root, &[]));
+        let error = run(&s, &request).unwrap_err();
+        assert_eq!(error.code, "retitle_dependencies");
+        assert!(error.message.contains("Clipper references"), "{error:?}");
+        assert!(!actions(&s).iter().any(|a| a == "apply"));
+        assert!(operation(&s, &request["operation_id"]).is_none());
+        assert_untouched(&root, &sha);
+
+        clipper_deps(&s, &empty_deps());
+        let plan = archive_only_plan(&s);
+        crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &plan,
+            plan["digest"].as_str().unwrap(),
+            &|_, _| Ok(()),
+        )
+        .unwrap();
+        let error = run(&s, &request).unwrap_err();
+        assert_eq!(error.code, "retitle_archived");
+        assert!(!actions(&s).iter().any(|a| a == "apply"));
+        assert!(operation(&s, &request["operation_id"]).is_none());
+        assert_untouched(&root, &sha);
+    }
+
+    #[test]
+    fn unknown_clipper_dependencies_or_queues_fail_before_mutation() {
+        let s = setup();
+        producer_fixture(&s);
+        scripted_producer(&s, "print(json.dumps(fixture()))");
+        let (root, manifest, sha) = capture(&s);
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e",
+        );
+        let mut offline = empty_deps();
+        offline["offline_projects"] = json!([{"clipper_root":"/fixture/offline"}]);
+        let registry = s.home.join("clipper-home/Downloads/clipper-projects");
+        for (deps, reason, unknown_registry) in [
+            (offline, crate::clipper::OFFLINE_PROJECTS, false),
+            (deps_with(&root, &["job-1"]), "Exportación en cola", false),
+            (empty_deps(), "Registro Clipper desconocido", true),
+        ] {
+            if unknown_registry {
+                std::fs::create_dir_all(&registry).unwrap();
+                std::fs::write(registry.join(".linked-projects.json"), br#"{"schema":"x"}"#)
+                    .unwrap();
+            }
+            clipper_deps(&s, &deps);
+            let error = run(&s, &request).unwrap_err();
+            assert_eq!(error.code, "retitle_dependencies");
+            assert!(error.message.contains(reason), "{error:?}");
+            assert_eq!(actions(&s), ["capabilities"]);
+            assert!(operation(&s, &request["operation_id"]).is_none());
+            assert_untouched(&root, &sha);
+        }
+    }
+
+    #[test]
+    fn an_ack_that_does_not_match_stays_pending_and_blocks_plans() {
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        let sid = uuid(&manifest["sessionID"]).unwrap();
+        let plan =
+            json!({"units":[{"session_id":sid,"capture_manifest_digest":digest(&manifest)}]});
+        // The producer also changes metadata outside `project`.
+        scripted_producer(
+            &s,
+            r#"result = fixture()
+if action == 'apply':
+    result['manifest_sha256'] = rewrite(request['path'], createdAt='2020-01-01T00:00:00Z')
+print(json.dumps(result))"#,
+        );
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f",
+        );
+        for _ in 0..2 {
+            let error = run(&s, &request).unwrap_err();
+            assert_eq!(error.code, "revision_mismatch");
+            assert_eq!(
+                operation(&s, &request["operation_id"]).unwrap()["state"],
+                "pending"
+            );
+            let catalog = Catalog::open(&s.home).unwrap();
+            assert_eq!(
+                crate::planner::check_retitle(&catalog, &plan)
+                    .unwrap_err()
+                    .code,
+                "retitle_pending"
+            );
+        }
+        assert_eq!(
+            std::fs::read(root.join("screen.mov")).unwrap(),
+            b"fixture video"
+        );
+
+        // An ACK for another operation is refused; the same operation_id then reconciles without a second apply.
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        scripted_producer(
+            &s,
+            r#"result = fixture()
+if action == 'apply':
+    result['operation_id'] = '00000000-0000-4000-8000-000000000000'
+print(json.dumps(result))"#,
+        );
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "6d5e4f3a-2b1c-4d0e-9f8a-7b6c5d4e3f2a",
+        );
+        assert_eq!(run(&s, &request).unwrap_err().code, "stalker_invalid");
+        assert_eq!(actions(&s), ["capabilities", "status", "apply"]);
+        assert_eq!(
+            operation(&s, &request["operation_id"]).unwrap()["state"],
+            "pending"
+        );
+        scripted_producer(&s, "print(json.dumps(fixture()))");
+        assert_eq!(run(&s, &request).unwrap()["state"], "applied");
+        assert_eq!(actions(&s), ["capabilities", "status"]);
+        let (after, _) = manifest_at(&root).unwrap();
+        assert!(unchanged_except_project(&manifest, &after));
+    }
+
+    #[test]
+    fn a_cancelled_plan_never_applies_after_retitle() {
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        let old = archive_only_plan(&s);
+        crate::settings::cancel_plan(&s.home, &json!({"plan_id":old["id"]})).unwrap();
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "7e6f5a4b-3c2d-4e1f-8a9b-8c7d6e5f4a3b",
+        );
+        assert_eq!(run(&s, &request).unwrap()["state"], "applied");
+        let error = crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &old,
+            old["digest"].as_str().unwrap(),
+            &|_, _| Ok(()),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "plan_changed");
+        let catalog = Catalog::open(&s.home).unwrap();
+        let jobs: i64 = catalog
+            .db()
+            .unwrap()
+            .query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(jobs, 0);
+        assert_eq!(
+            std::fs::read(root.join("screen.mov")).unwrap(),
+            b"fixture video"
+        );
+    }
+
+    #[test]
+    fn a_dead_owners_writer_lock_is_released_by_the_kernel() {
+        use std::process::{Command, Stdio};
+        use std::time::Instant;
+        const CHILD: &str = "NUUN_RETITLE_TEST_LOCK_OWNER";
+        if let Some(home) = std::env::var_os(CHILD) {
+            let home = PathBuf::from(home);
+            let _lock = writer_lock(&home).unwrap();
+            std::fs::write(home.join("locked"), b"").unwrap();
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "retitle::tests::a_dead_owners_writer_lock_is_released_by_the_kernel",
+            ])
+            .env(CHILD, &s.home)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let start = Instant::now();
+        while !s.home.join("locked").exists() && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let busy = writer_lock(&s.home).err().map(|e| e.code);
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "8f7a6b5c-4d3e-4f2a-9b0c-9d8e7f6a5b4c",
+        );
+        let blocked = run(&s, &request).err().map(|e| e.code);
+        let _ = child.kill();
+        child.wait().unwrap();
+        assert_eq!(busy.as_deref(), Some("job_busy"));
+        assert_eq!(blocked.as_deref(), Some("job_busy"));
+        assert_untouched(&root, &sha);
+        drop(writer_lock(&s.home).unwrap());
+        assert_eq!(run(&s, &request).unwrap()["state"], "applied");
+    }
+
+    #[test]
+    fn legacy_stalker_schemas_are_accepted_and_an_unknown_major_is_refused() {
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, _) = capture(&s);
+        let path = root.join("manifest.json");
+        for version in 1..=3 {
+            let mut value = manifest.clone();
+            value["schemaVersion"] = json!(version);
+            let map = value.as_object_mut().unwrap();
+            map.remove("epochWallClock");
+            map.remove("captureTimeZone");
+            std::fs::write(&path, nu9ve_json::canonical(&value)).unwrap();
+            assert_eq!(manifest_at(&root).unwrap().0["schemaVersion"], version);
+        }
+        let mut value = manifest.clone();
+        value["schemaVersion"] = json!(4);
+        let raw = nu9ve_json::canonical(&value);
+        std::fs::write(&path, &raw).unwrap();
+        assert_eq!(manifest_at(&root).unwrap_err().code, "invalid_bundle");
+        let sha = hex(&Sha256::digest(&raw));
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d",
+        );
+        assert_eq!(run(&s, &request).unwrap_err().code, "invalid_bundle");
+        assert!(operation(&s, &request["operation_id"]).is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), raw);
+    }
+
+    /// pending_setup: the first apply fails, then Stalker's journal renames the session and rewrites `project`.
+    fn renamed_pending(s: &Setup) -> (Value, PathBuf, Value) {
+        producer_fixture(s);
+        let (root, manifest, sha) = capture(s);
+        scripted_producer(
+            s,
+            "if action == 'apply': sys.exit(1)\nprint(json.dumps(fixture()))",
+        );
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "0b9c8d7e-6f5a-4b4c-9d2e-1f0a9b8c7d6e",
+        );
+        assert_eq!(run(s, &request).unwrap_err().code, "stalker_failed");
+        assert_eq!(
+            operation(s, &request["operation_id"]).unwrap()["state"],
+            "pending"
+        );
+        let target = root.with_file_name("renamed.stalker");
+        std::fs::rename(&root, &target).unwrap();
+        let mut value = manifest.clone();
+        value["project"] = request["project"].clone();
+        let raw = nu9ve_json::canonical(&value);
+        std::fs::write(target.join("manifest.json"), &raw).unwrap();
+        let pending = json!({"schema":"stalker-retitle-result/1","status":"pending",
+            "operation_id":request["operation_id"],"session_id":request["session_id"],"path":target,
+            "project":request["project"],"previous_manifest_sha256":sha,
+            "manifest_sha256":hex(&Sha256::digest(&raw))});
+        std::fs::write(s.home.join("pending.json"), pending.to_string()).unwrap();
+        actions(s);
+        (request, target, pending)
+    }
+
+    const JOURNAL: &str = r#"pending = json.loads((Path(STATE) / 'pending.json').read_text())
+if action == 'status':
+    print(json.dumps(pending))
+elif action == 'apply':
+    if (Path(STATE) / 'apply-fails').exists(): sys.exit(1)
+    print(json.dumps(dict(pending, status='applied')))
+else:
+    print(json.dumps(fixture()))"#;
+
+    #[test]
+    fn dispatch_after_rename_checks_both_paths_and_is_idempotent() {
+        let s = setup();
+        let (request, target, _) = renamed_pending(&s);
+        scripted_producer(&s, JOURNAL);
+        // References on the renamed folder block the replay before Stalker is asked to apply.
+        clipper_deps(&s, &deps_with(&target, &[]));
+        assert_eq!(run(&s, &request).unwrap_err().code, "retitle_dependencies");
+        assert_eq!(actions(&s), ["capabilities", "status"]);
+        assert_eq!(
+            operation(&s, &request["operation_id"]).unwrap()["state"],
+            "pending"
+        );
+        clipper_deps(&s, &empty_deps());
+        let result = run(&s, &request).unwrap();
+        assert_eq!(result["state"], "applied");
+        assert_eq!(result["result"]["path"], json!(target));
+        assert_eq!(actions(&s), ["capabilities", "status", "apply"]);
+        assert_eq!(run(&s, &request).unwrap(), result);
+        assert!(actions(&s).is_empty());
+        assert_eq!(
+            std::fs::read(target.join("screen.mov")).unwrap(),
+            b"fixture video"
+        );
+    }
+
+    #[test]
+    fn an_invalid_pending_record_never_dispatches() {
+        let s = setup();
+        let (request, target, pending) = renamed_pending(&s);
+        scripted_producer(&s, JOURNAL);
+        let elsewhere = s.archive.parent().unwrap().join("elsewhere.stalker");
+        for (field, value) in [
+            ("path", json!(elsewhere)),
+            ("previous_manifest_sha256", json!("0".repeat(64))),
+            ("project", json!({})),
+            ("manifest_sha256", json!("invalid")),
+        ] {
+            let mut bad = pending.clone();
+            bad[field] = value;
+            std::fs::write(s.home.join("pending.json"), bad.to_string()).unwrap();
+            let error = run(&s, &request).unwrap_err();
+            assert_eq!(error.code, "stalker_invalid", "{field}");
+            assert!(error.message.contains("Invalid pending"), "{error:?}");
+            assert_eq!(actions(&s), ["capabilities", "status"]);
+        }
+        assert_eq!(
+            operation(&s, &request["operation_id"]).unwrap()["state"],
+            "pending"
+        );
+        assert_eq!(
+            std::fs::read(target.join("screen.mov")).unwrap(),
+            b"fixture video"
+        );
+    }
+
+    #[test]
+    fn a_failed_recovery_stays_pending_and_the_same_operation_reconciles() {
+        let s = setup();
+        let (request, target, _) = renamed_pending(&s);
+        scripted_producer(&s, JOURNAL);
+        std::fs::write(s.home.join("apply-fails"), b"").unwrap();
+        assert_eq!(run(&s, &request).unwrap_err().code, "stalker_failed");
+        assert_eq!(actions(&s), ["capabilities", "status", "apply"]);
+        assert_eq!(
+            operation(&s, &request["operation_id"]).unwrap()["state"],
+            "pending"
+        );
+        std::fs::remove_file(s.home.join("apply-fails")).unwrap();
+        assert_eq!(run(&s, &request).unwrap()["state"], "applied");
+        assert_eq!(
+            std::fs::read(target.join("screen.mov")).unwrap(),
+            b"fixture video"
+        );
+    }
+
+    #[test]
+    fn retitle_operations_lists_the_applied_operation() {
+        let s = setup();
+        producer_fixture(&s);
+        let (root, manifest, sha) = capture(&s);
+        let request = request_for(
+            &root,
+            &manifest,
+            &sha,
+            "1c0d9e8f-7a6b-4c5d-8e3f-2a1b0c9d8e7f",
+        );
+        let applied = run(&s, &request).unwrap();
+        let listed = crate::reads::retitle_operations(&Catalog::open(&s.home).unwrap()).unwrap();
+        assert_eq!(listed, json!([applied]));
+        assert_eq!(listed[0]["request"]["schema"], STALKER_CAPABILITY);
+        assert_eq!(listed[0]["result"]["schema"], "stalker-retitle-result/1");
+    }
+
+    #[test]
+    fn an_old_profile_client_keeps_the_explicit_clipper_profile() {
+        let s = setup();
+        let value = json!({"id":"canal-a","name":"canal-a","raw_dir":"canal-a_raw"});
+        let mut explicit = value.clone();
+        explicit["clipper_profile"] = json!("opaque:clipper-profile");
+        crate::settings::save_profile(&s.home, &explicit).unwrap();
+        assert_eq!(
+            crate::settings::save_profile(&s.home, &value).unwrap()["clipper_profile"],
+            "opaque:clipper-profile"
+        );
+        let mut cleared = value.clone();
+        cleared["clipper_profile"] = Value::Null;
+        assert!(
+            crate::settings::save_profile(&s.home, &cleared).unwrap()["clipper_profile"].is_null()
+        );
+    }
 }

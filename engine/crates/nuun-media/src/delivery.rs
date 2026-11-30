@@ -337,3 +337,99 @@ fn deliver_with(
     progress.report()?;
     Ok(json!({"delivered": delivered, "volume_id": work["id"]}))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::volumes::test_backend::setup;
+
+    fn files_under(dir: &Path) -> Vec<std::path::PathBuf> {
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                found.extend(files_under(&path));
+            } else {
+                found.push(path);
+            }
+        }
+        found
+    }
+
+    /// DeliveryProgressTests (tests/test_action_progress.py): one overall measure of twice the delivered bytes (read
+    /// from the archive, verified on the work disk), closed at 100 % with every file counted and logged. Python also
+    /// watches each report (never back, `current` from MEDIA to EDICION); here only the closed record is seen, and
+    /// action.rs tests the floor that keeps a report from moving back.
+    #[test]
+    fn delivery_reports_one_overall_measure_with_a_log() {
+        let s = setup();
+        std::fs::create_dir_all(s.card.join("DCIM")).unwrap();
+        std::fs::write(s.card.join("DCIM/photo.JPG"), b"photo-data").unwrap();
+        std::fs::write(s.card.join("DCIM/photo.DNG"), b"raw-data").unwrap();
+        let plan = crate::planner::build_plan(
+            &s.home,
+            &s.backend,
+            &json!({"source": s.card, "archive": "MEDIA", "work": "EDICION", "project": "intro",
+                    "profile": "canal-a", "archive_only": true, "confirm_archive_only": true,
+                    "work_decision": "pending"}),
+        )
+        .unwrap();
+        crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &plan,
+            plan["digest"].as_str().unwrap(),
+            &|_, _| Ok(()),
+        )
+        .unwrap();
+        let db = rusqlite::Connection::open(s.home.join("catalog.sqlite3")).unwrap();
+        let pending: String = db
+            .query_row(
+                "SELECT asset_id FROM work WHERE state='pending' ORDER BY asset_id",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let answer = crate::action::within(|| {
+            deliver(
+                &s.home,
+                &s.backend,
+                &json!({"asset_ids": [pending], "work": "EDICION", "progress_id": "deliver-1"}),
+            )
+        })
+        .unwrap();
+        assert_eq!(answer["delivered"], json!([pending]));
+        let delivered: Vec<_> = files_under(&s.work)
+            .into_iter()
+            .filter(|p| p.extension().is_some_and(|e| e == "JPG" || e == "DNG"))
+            .collect();
+        assert!(!delivered.is_empty());
+        let bytes: u64 = delivered
+            .iter()
+            .map(|p| std::fs::metadata(p).unwrap().len())
+            .sum();
+        let record = Catalog::open(&s.home)
+            .unwrap()
+            .get("action-progress:deliver-1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(record["state"], "complete");
+        assert_eq!(record["action"], "copy");
+        assert_eq!(record["overall_total"], json!(2 * bytes));
+        assert_eq!(record["overall_done"], record["overall_total"]);
+        assert_eq!(record["files_done"], record["files_total"]);
+        assert_eq!(record["files_done"], json!(delivered.len()));
+        let log = record["log"].as_array().unwrap();
+        assert_eq!(
+            log.iter().filter(|line| line["kind"] == "copied").count(),
+            delivered.len()
+        );
+        assert!(log.iter().all(|line| line["target"] == "EDICION"));
+        let state: String = db
+            .query_row("SELECT state FROM work WHERE asset_id=?", [&pending], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(state, "ready");
+    }
+}

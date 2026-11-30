@@ -1319,6 +1319,102 @@ mod tests {
         );
     }
 
+    /// A fixture whose eject answers `failure` (a code) or succeeds, recording each request.
+    struct FailingEject<'a> {
+        inner: &'a Fixture,
+        failure: Option<&'static str>,
+        calls: std::sync::Mutex<Vec<PathBuf>>,
+    }
+
+    impl Backend for FailingEject<'_> {
+        fn mounted_roots(&self) -> Vec<PathBuf> {
+            self.inner.mounted_roots()
+        }
+        fn describe(&self, root: &Path, external: bool) -> Result<Value> {
+            self.inner.describe(root, external)
+        }
+        fn usage(&self, root: &Path) -> Option<(u64, u64)> {
+            self.inner.usage(root)
+        }
+        fn eject(&self, root: &Path, _expected: &Value) -> Result<()> {
+            self.calls.lock().unwrap().push(root.to_owned());
+            match self.failure {
+                Some(code) => Err(Error::new(code, "fixture eject failure")),
+                None => Ok(()),
+            }
+        }
+    }
+
+    /// test_backend_uses_only_normal_eject_and_reports_failure / test_eject_timeout_is_explicit_and_never_claims_
+    /// success, at the `eject_card` boundary: a failed or unanswered eject is the answer, never `ejected: true`, and
+    /// the writer lock is free again afterwards. The diskutil call itself (`MacBackend::eject` mapping
+    /// `Failure::Status`/`Timeout`) has no seam in this crate.
+    #[test]
+    fn a_failed_or_uncertain_eject_never_claims_success() {
+        let s = setup();
+        for code in ["eject_failed", "eject_uncertain"] {
+            let backend = FailingEject {
+                inner: &s.backend,
+                failure: Some(code),
+                calls: Default::default(),
+            };
+            let args = json!({"source": s.card,
+                              "identity": card_identity(&backend.describe(&s.card, true).unwrap())});
+            assert_eq!(eject_card(&s.home, &backend, &args).unwrap_err().code, code);
+            assert_eq!(
+                *backend.calls.lock().unwrap(),
+                std::slice::from_ref(&s.card)
+            );
+            drop(crate::catalog::writer_lock(&s.home).unwrap());
+        }
+    }
+
+    /// test_protects_destination_after_physical_disk_number_changes: the archive remounted on the card's physical
+    /// store is still a destination, for the listing and for eject.
+    #[test]
+    fn a_destination_is_protected_after_its_physical_disk_number_changes() {
+        let mut s = setup();
+        for root in [&s.archive, &s.card] {
+            s.backend
+                .physical
+                .insert(normalize(root), "remounted-physical-store".into());
+        }
+        let backend = FailingEject {
+            inner: &s.backend,
+            failure: None,
+            calls: Default::default(),
+        };
+        let args = json!({"source": s.card,
+                          "identity": card_identity(&backend.describe(&s.card, true).unwrap())});
+        assert_eq!(
+            eject_card(&s.home, &backend, &args).unwrap_err().code,
+            "destination_volume"
+        );
+        assert_eq!(
+            source_cards(&catalog(&s), &backend, None).unwrap(),
+            json!([])
+        );
+        assert!(backend.calls.lock().unwrap().is_empty());
+    }
+
+    /// test_missing_identity_rejected: no identity, no eject.
+    #[test]
+    fn eject_without_an_identity_is_refused() {
+        let s = setup();
+        let backend = FailingEject {
+            inner: &s.backend,
+            failure: None,
+            calls: Default::default(),
+        };
+        assert_eq!(
+            eject_card(&s.home, &backend, &json!({"source": s.card}))
+                .unwrap_err()
+                .code,
+            "invalid_request"
+        );
+        assert!(backend.calls.lock().unwrap().is_empty());
+    }
+
     #[test]
     fn non_cards_and_images_are_rejected() {
         for change in [

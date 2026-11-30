@@ -2340,6 +2340,367 @@ mod tests {
         changed["cleanup"] = json!(true);
         assert_eq!(validate_plan(&changed).unwrap_err().code, "plan_changed");
     }
+
+    // tests/test_mission_match.py: a mission registry on the archive and DJI stills that carry a serial and the
+    // flight XMP, as Python's `DroneFixture.pair` writes them.
+
+    const FLIGHT_XMP: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description drone-dji:RelativeAltitude="+45.10" drone-dji:GimbalPitchDegree="-89.90" drone-dji:FlightYawDegree="-100.40"/></rdf:RDF></x:xmpmeta>"#;
+
+    /// The sample's EXIF offset tag (0x9011, 7 bytes) becomes BodySerialNumber (0xA431): same size, now a serial.
+    fn with_serial(mut bytes: Vec<u8>) -> Vec<u8> {
+        let entry = [0x11, 0x90, 0x02, 0x00, 0x07, 0x00, 0x00, 0x00];
+        let at = bytes.windows(entry.len()).position(|w| w == entry).unwrap();
+        bytes[at..at + 2].copy_from_slice(&0xA431u16.to_le_bytes());
+        bytes
+    }
+
+    fn still_jpg(when: &str) -> Vec<u8> {
+        with_serial(sample::jpeg("DJI", "FC3170", when, Some(FLIGHT_XMP)))
+    }
+
+    fn still_dng(when: &str) -> Vec<u8> {
+        with_serial(sample::tiff("DJI", "FC3170", when))
+    }
+
+    fn drone_pair(dir: &Path, stem: &str, when: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(format!("{stem}.JPG")), still_jpg(when)).unwrap();
+        std::fs::write(dir.join(format!("{stem}.DNG")), still_dng(when)).unwrap();
+    }
+
+    const T1: &str = "2026:11:04 16:32:12";
+
+    fn record(when: &str, name: &str, cid: &str) -> Value {
+        json!({"captureID": cid, "planID": "P1", "sessionID": "S1", "mediaCreatedAt": when,
+               "imageJPEGReference": name, "latitude": 29.09, "longitude": -110.9583333})
+    }
+
+    fn registry(s: &Setup, records: Value, exported: &str) {
+        let area = s.archive.join("004_datos/subaereo/coverage");
+        std::fs::create_dir_all(&area).unwrap();
+        let history = json!({"plans": [{"id": "P1", "name": "Calles-45m-1104-1625"}], "captureLog": records,
+            "nuun": {"sources": {"x": {"kind": "all", "exportedAt": exported}}}});
+        std::fs::write(area.join("history.json"), history.to_string()).unwrap();
+    }
+
+    /// A drone card with DJI_0001 and a registry that matches it (capture C1).
+    fn mission_card() -> Setup {
+        let s = setup();
+        drone_pair(&s.card.join("DCIM/101MEDIA"), "DJI_0001", T1);
+        registry(
+            &s,
+            json!([record("2026-11-04 16:32:13", "DJI_0001.JPG", "C1")]),
+            "2026-11-05T05:00:00Z",
+        );
+        s
+    }
+
+    fn reviewed(s: &Setup, extra: Value) -> Result<Value> {
+        build_plan(&s.home, &s.backend, &params(s, extra))
+    }
+
+    fn apply(s: &Setup, plan: &Value) -> Result<Value> {
+        crate::transfer::apply(&s.home, &s.backend, plan, text(plan, "digest"), &|_, _| {
+            Ok(())
+        })
+    }
+
+    fn units_map(s: &Setup) -> Vec<Value> {
+        std::fs::read_to_string(
+            s.work
+                .join("001_proyectos/atlas-subaereo/_nuun/units.ndjson"),
+        )
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+    }
+
+    fn files_named(root: &Path, needle: &str) -> usize {
+        let mut n = 0;
+        let mut pending = vec![root.to_path_buf()];
+        while let Some(dir) = pending.pop() {
+            for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else if entry.file_name().to_string_lossy().contains(needle) {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    fn discard_0340(extra: Value) -> (Setup, Value) {
+        let s = mission_card();
+        drone_pair(
+            &s.card.join("DCIM/101MEDIA"),
+            "DJI_0340",
+            "2026:11:04 16:40:00",
+        );
+        let mut params = json!({"assignments": {
+            "DCIM/101MEDIA/DJI_0340.JPG": {"discard": true},
+            "DCIM/101MEDIA/DJI_0340.DNG": {"discard": true}}});
+        for (k, v) in extra.as_object().unwrap() {
+            params[k] = v.clone();
+        }
+        let plan = reviewed(&s, params).unwrap();
+        (s, plan)
+    }
+
+    #[test]
+    fn an_explicit_project_wins_over_a_matched_mission() {
+        let s = mission_card();
+        let assignments = json!({"DCIM/101MEDIA/DJI_0001.JPG": {"project": "otra"},
+                                 "DCIM/101MEDIA/DJI_0001.DNG": {"project": "otra"}});
+        let plan = plan(&s, json!({"cleanup": true, "assignments": assignments})).unwrap();
+        let unit = media_unit(&plan);
+        assert_eq!(
+            (unit["mission"]["state"].as_str(), unit["project"].as_str()),
+            (Some("matched"), Some("otra"))
+        );
+    }
+
+    #[test]
+    fn a_still_already_in_the_work_root_is_not_copied_again() {
+        let s = mission_card();
+        let old = s.work.join("001_proyectos/atlas-subaereo/102MEDIA");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("DJI_0001.JPG"), still_jpg(T1)).unwrap();
+        let plan = reviewed(&s, json!({"cleanup": true})).unwrap();
+        let unit = media_unit(&plan);
+        assert_eq!(
+            unit["work_existing"],
+            json!({"DCIM/101MEDIA/DJI_0001.JPG": "001_proyectos/atlas-subaereo/102MEDIA/DJI_0001.JPG"})
+        );
+        assert!(plan["layout"]["DCIM/101MEDIA/DJI_0001.JPG"]["work"].is_null());
+        assert_eq!(plan["missions"]["subaereo"]["work_existing"], 1);
+        let result = apply(&s, &plan).unwrap();
+        assert_eq!(result["state"], "completed");
+        assert_eq!(result["units_map"], "written");
+        let lines = units_map(&s);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["work"]["jpg"], "102MEDIA/DJI_0001.JPG");
+        assert!(
+            !s.work
+                .join("001_proyectos/atlas-subaereo/misiones")
+                .exists()
+        );
+        assert_eq!(files_named(&s.work, ".JPG"), 1, "no second work copy");
+    }
+
+    #[test]
+    fn the_same_name_and_size_with_another_capture_time_is_still_copied() {
+        let s = mission_card();
+        let old = s.work.join("001_proyectos/atlas-subaereo/101MEDIA");
+        std::fs::create_dir_all(&old).unwrap();
+        // Same name and byte size, another EXIF time: never matched by name alone.
+        std::fs::write(old.join("DJI_0001.JPG"), still_jpg("2026:05:30 10:00:00")).unwrap();
+        let plan = reviewed(&s, json!({"cleanup": true})).unwrap();
+        assert!(media_unit(&plan).get("work_existing").is_none());
+        assert!(plan["layout"]["DCIM/101MEDIA/DJI_0001.JPG"]["work"].is_string());
+    }
+
+    fn consumer_folder(s: &Setup) -> PathBuf {
+        s.work.join("001_proyectos/atlas-subaereo/101MEDIA")
+    }
+
+    fn backup_only(folder: &Path) -> Value {
+        json!({"source": folder.display().to_string(), "work": null, "cleanup": false, "archive_only": true,
+               "confirm_archive_only": true, "work_decision": "skipped"})
+    }
+
+    #[test]
+    fn backing_up_the_consumers_own_folder_keeps_it_as_the_work_copy() {
+        let s = mission_card();
+        let folder = consumer_folder(&s);
+        drone_pair(&folder, "DJI_0001", T1);
+        let plan = reviewed(&s, backup_only(&folder)).unwrap();
+        assert_eq!(
+            media_unit(&plan)["work_existing"],
+            json!({"DJI_0001.JPG": "001_proyectos/atlas-subaereo/101MEDIA/DJI_0001.JPG"})
+        );
+        assert_eq!(plan["source_work_id"], "id-EDICION");
+        let result = apply(&s, &plan).unwrap();
+        assert_eq!(
+            (result["state"].as_str(), result["units_map"].as_str()),
+            (Some("source_retained"), Some("written"))
+        );
+        assert!(folder.join("DJI_0001.JPG").is_file() && folder.join("DJI_0001.DNG").is_file());
+        assert!(
+            s.archive
+                .join("001_raw/dron/misiones/2026/11/26NOV04-163213_CALLES-45M-1104-1625/26NOV04-163212_MAVICAIR2_MX-SUBAEREO[].DNG")
+                .is_file()
+        );
+        let lines = units_map(&s);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            (
+                lines[0]["work"]["jpg"].as_str(),
+                lines[0]["dcim_folder"].as_str()
+            ),
+            (Some("101MEDIA/DJI_0001.JPG"), Some("101MEDIA"))
+        );
+        assert_eq!(
+            files_named(&s.work, "DJI_0001"),
+            2,
+            "nothing copied into the work disk"
+        );
+    }
+
+    #[test]
+    fn a_still_already_backed_up_from_its_card_is_not_backed_up_twice() {
+        let s = mission_card();
+        let first = reviewed(&s, json!({"cleanup": false})).unwrap();
+        assert_eq!(apply(&s, &first).unwrap()["state"], "source_retained");
+        let folder = consumer_folder(&s);
+        drone_pair(&folder, "DJI_0001", T1);
+        drone_pair(&folder, "DJI_0002", "2026:05:30 10:00:00");
+        let plan = reviewed(&s, backup_only(&folder)).unwrap();
+        assert_eq!(
+            plan["already_archived"],
+            json!(["DJI_0001.DNG", "DJI_0001.JPG"])
+        );
+        let summary = &plan["missions"]["subaereo"];
+        assert_eq!(
+            (
+                summary["units"]["matched"].as_u64().unwrap()
+                    + summary["units"]["none"].as_u64().unwrap(),
+                summary["already_archived"].as_u64()
+            ),
+            (1, Some(1))
+        );
+        let media: Vec<&Value> = plan["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|u| !truthy(&u["support"]))
+            .map(|u| &u["paths"])
+            .collect();
+        assert_eq!(media, [&json!(["DJI_0002.DNG", "DJI_0002.JPG"])]);
+        assert!(plan["layout"].get("DJI_0001.DNG").is_none());
+        let archived = files_named(&s.archive.join("001_raw"), ".DNG");
+        assert_eq!(apply(&s, &plan).unwrap()["state"], "source_retained");
+        assert_eq!(
+            files_named(&s.archive.join("001_raw"), ".DNG"),
+            archived + 1,
+            "only DJI_0002 is new on the archive"
+        );
+        assert_eq!(units_map(&s).len(), 2);
+    }
+
+    #[test]
+    fn a_work_disk_folder_with_an_editing_copy_explains_backup_only() {
+        let s = setup();
+        let folder = consumer_folder(&s);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("DJI_0001.JPG"), b"x").unwrap();
+        let error = plan(
+            &s,
+            json!({"source": folder.display().to_string(), "cleanup": false}),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "source_on_work_disk");
+        assert!(error.message.contains("EDICION"), "{}", error.message);
+        assert!(folder.join("DJI_0001.JPG").is_file());
+    }
+
+    #[test]
+    fn a_discarded_still_is_not_backed_up_and_leaves_the_card_with_cleanup() {
+        let (s, plan) = discard_0340(json!({"cleanup": true}));
+        assert_eq!(
+            plan["discarded"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| d["paths"].clone())
+                .collect::<Vec<_>>(),
+            [json!([
+                "DCIM/101MEDIA/DJI_0340.DNG",
+                "DCIM/101MEDIA/DJI_0340.JPG"
+            ])]
+        );
+        assert!(plan["layout"].get("DCIM/101MEDIA/DJI_0340.JPG").is_none());
+        assert_eq!(apply(&s, &plan).unwrap()["state"], "completed");
+        let folder = s.card.join("DCIM/101MEDIA");
+        assert!(!folder.join("DJI_0340.JPG").exists() && !folder.join("DJI_0340.DNG").exists());
+        assert!(!folder.join("DJI_0001.JPG").exists());
+        // Archive names come from the capture time: 16:40:00 never reached either destination.
+        assert_eq!(files_named(&s.archive, "164000"), 0);
+        assert_eq!(files_named(&s.work, "164000"), 0);
+        let removed: i64 = rusqlite::Connection::open(s.home.join("catalog.sqlite3"))
+            .unwrap()
+            .query_row(
+                "SELECT COUNT(*) FROM events WHERE job_id=? AND kind='discard_removed'",
+                [text(&plan, "id")],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(removed, 2);
+    }
+
+    #[test]
+    fn without_cleanup_a_discarded_still_stays_on_the_card() {
+        let (s, plan) = discard_0340(json!({"cleanup": false}));
+        assert_eq!(apply(&s, &plan).unwrap()["state"], "source_retained");
+        let folder = s.card.join("DCIM/101MEDIA");
+        assert!(folder.join("DJI_0340.JPG").is_file() && folder.join("DJI_0340.DNG").is_file());
+    }
+
+    #[test]
+    fn a_discarded_still_changed_after_review_stops_the_cleanup() {
+        let (s, plan) = discard_0340(json!({"cleanup": true}));
+        let changed = s.card.join("DCIM/101MEDIA/DJI_0340.JPG");
+        std::fs::write(&changed, b"replaced after review").unwrap();
+        assert!(apply(&s, &plan).is_err());
+        assert_eq!(std::fs::read(&changed).unwrap(), b"replaced after review");
+    }
+
+    #[test]
+    fn an_unregistered_survey_is_a_hint_not_a_mission() {
+        let s = setup();
+        drone_pair(&s.card.join("DCIM/101MEDIA"), "DJI_0001", T1);
+        registry(&s, json!([]), "2026-11-06T00:00:00Z");
+        let plan = plan(&s, json!({"cleanup": true})).unwrap();
+        let unit = media_unit(&plan);
+        assert_eq!(
+            (
+                unit["mission"]["state"].as_str(),
+                unit["mission"]["likely_mission"].as_bool()
+            ),
+            (Some("none"), Some(true))
+        );
+        let summary = &plan["missions"]["subaereo"];
+        assert_eq!(
+            (
+                summary["unregistered_likely"].as_u64(),
+                summary["likely"].as_u64()
+            ),
+            (Some(1), Some(0))
+        );
+        assert_eq!(unit["project"], "intro");
+    }
+
+    /// tests/test_media_ingest_simplified.py `test_a_media_unit_cannot_be_disguised_as_support`.
+    #[test]
+    fn a_media_unit_cannot_be_disguised_as_support() {
+        let s = setup();
+        std::fs::create_dir_all(s.card.join("DCIM")).unwrap();
+        std::fs::write(s.card.join("DCIM/photo.JPG"), b"photo-data").unwrap();
+        std::fs::write(s.card.join("DCIM/photo.DNG"), b"raw-data").unwrap();
+        let reviewed = plan(&s, json!({})).unwrap();
+        for project in [None, Some("camera-support")] {
+            let mut disguised = reviewed.clone();
+            disguised["units"][0]["support"] = json!(true);
+            if let Some(project) = project {
+                disguised["units"][0]["project"] = json!(project);
+            }
+            disguised.as_object_mut().unwrap().remove("digest");
+            disguised["digest"] = json!(digest(&disguised));
+            assert_eq!(validate_plan(&disguised).unwrap_err().code, "invalid_plan");
+        }
+    }
 }
 
 /// Differential test of `plan` against the Python oracle (rust-engine.md §7), on the card trees of

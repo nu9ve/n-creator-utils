@@ -887,3 +887,282 @@ pub fn confirm_device(home: &Path, params: &Value) -> Result<Value> {
     catalog.set("device-registry", &Value::Object(registry))?;
     Ok(entry)
 }
+
+/// Ports of tests/test_media_engine.py (profiles, LibraryDefaultsTests, ProjectPreviewTests) and
+/// tests/test_devices.py (confirm_device), on temporary fixture volumes.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::Catalog;
+    use crate::volumes::test_backend::{Setup, setup};
+
+    fn fixture() -> Setup {
+        let s = setup();
+        std::fs::create_dir_all(s.card.join("DCIM")).unwrap();
+        std::fs::write(s.card.join("DCIM/photo.JPG"), b"photo-data").unwrap();
+        std::fs::write(s.card.join("DCIM/photo.DNG"), b"raw-data").unwrap();
+        s
+    }
+
+    fn plan(s: &Setup, extra: Value) -> Result<Value> {
+        let mut params = json!({"source": s.card.display().to_string(), "archive": "MEDIA", "work": "EDICION",
+                                "project": "intro"});
+        for (k, v) in extra.as_object().unwrap() {
+            params[k] = v.clone();
+        }
+        crate::planner::build_plan(&s.home, &s.backend, &params)
+    }
+
+    fn media_unit(plan: &Value) -> &Value {
+        plan["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["support"] != true)
+            .unwrap()
+    }
+
+    fn profiles(s: &Setup) -> Vec<Value> {
+        crate::snapshot::profiles(&Catalog::open(&s.home).unwrap()).unwrap()
+    }
+
+    /// test_profile_route_is_frozen_in_reviewed_plan: a profile saved after review never moves the reviewed route.
+    #[test]
+    fn profile_route_is_frozen_in_the_reviewed_plan() {
+        let s = fixture();
+        let value = json!({"id": "blog", "name": "blog", "raw_dir": "blog_sources", "work": "EDICION",
+                           "archive": "MEDIA"});
+        let saved = save_profile(&s.home, &value).unwrap();
+        assert_eq!(
+            (&saved["work"], &saved["archive"], &saved["clipper_profile"]),
+            (&json!("id-EDICION"), &json!("id-MEDIA"), &Value::Null)
+        );
+        let reviewed = plan(&s, json!({"profile": "blog", "cleanup": true})).unwrap();
+        assert_eq!(reviewed["profile_routes"], json!({"blog": "blog_sources"}));
+        let preview = reviewed["preview"].as_array().unwrap();
+        assert!(!preview.is_empty());
+        assert!(preview.iter().all(|row| {
+            row["work_path"]
+                .as_str()
+                .is_some_and(|p| p.contains("/blog_sources/intro/"))
+        }));
+        let mut moved = value.clone();
+        moved["raw_dir"] = json!("new_sources");
+        save_profile(&s.home, &moved).unwrap();
+        crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &reviewed,
+            reviewed["digest"].as_str().unwrap(),
+            &|_, _| Ok(()),
+        )
+        .unwrap();
+        assert!(s.work.join("001_proyectos/blog_sources/intro").is_dir());
+        assert!(!s.work.join("001_proyectos/new_sources").exists());
+        assert_eq!(profiles(&s)[0]["raw_dir"], "new_sources");
+    }
+
+    /// test_profile_rejects_escaping_paths_and_wrong_volume_role: nothing is saved.
+    #[test]
+    fn profile_refuses_escaping_paths_and_a_wrong_volume_role() {
+        let s = setup();
+        for raw in ["../outside", "/absolute", ".", "a/../b"] {
+            assert!(
+                save_profile(
+                    &s.home,
+                    &json!({"id": "canal-a", "name": "canal-a", "raw_dir": raw}),
+                )
+                .is_err(),
+                "{raw}"
+            );
+        }
+        let error = save_profile(
+            &s.home,
+            &json!({"id": "canal-a", "name": "canal-a", "raw_dir": "canal-a_raw", "work": "MEDIA"}),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "invalid_role");
+        assert!(error.message.contains("role"));
+        assert_eq!(profiles(&s), Vec::<Value>::new());
+    }
+
+    /// LibraryDefaultsTests: profile, country and city come from the request or the library, never the code.
+    #[test]
+    fn plan_uses_the_library_defaults_and_asks_when_there_are_none() {
+        let s = fixture();
+        let found = plan(&s, json!({})).unwrap();
+        assert_eq!(
+            (
+                &media_unit(&found)["profile"],
+                &found["country"],
+                &found["city"]
+            ),
+            (&json!("canal-a"), &json!("mx"), &json!("oaxaca"))
+        );
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .set("defaults", &json!({"work": "EDICION"}))
+            .unwrap();
+        assert_eq!(plan(&s, json!({})).unwrap_err().code, "defaults_required");
+        let given = plan(
+            &s,
+            json!({"profile": "otro", "country": "pe", "city": "lima"}),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                &media_unit(&given)["profile"],
+                &given["country"],
+                &given["city"]
+            ),
+            (&json!("otro"), &json!("pe"), &json!("lima"))
+        );
+        // The `defaults` method without parameters answers what the library has.
+        assert_eq!(
+            defaults(&s.home, &json!({})).unwrap(),
+            json!({"work": "EDICION"})
+        );
+    }
+
+    /// The `defaults` method merges what it is given and refuses unknown keys or values that are not strings.
+    #[test]
+    fn defaults_merge_and_refuse_unknown_keys_or_values() {
+        let s = setup();
+        assert_eq!(
+            defaults(&s.home, &json!({"country": "pe"})).unwrap(),
+            json!({"city": "oaxaca", "country": "pe", "profile": "canal-a"})
+        );
+        for bad in [json!({"volume": "x"}), json!({"city": 5})] {
+            assert_eq!(
+                defaults(&s.home, &bad).unwrap_err().code,
+                "invalid_settings"
+            );
+        }
+        assert_eq!(defaults(&s.home, &json!({})).unwrap()["country"], "pe");
+    }
+
+    /// ProjectPreviewTests: the preview is the planner's project name and creates no project.
+    #[test]
+    fn preview_matches_the_planner_without_creating_a_project() {
+        let s = fixture();
+        for name in [
+            "buscando baches con el dron",
+            "  edición cámara / toma 2 ",
+            "mi_proyecto",
+        ] {
+            let preview = crate::reads::project_preview(&json!({"name": name})).unwrap();
+            let reviewed = plan(&s, json!({"project": name, "profile": "canal-a"})).unwrap();
+            assert_eq!(preview["name"], media_unit(&reviewed)["project"], "{name}");
+        }
+        let db = rusqlite::Connection::open(s.home.join("catalog.sqlite3")).unwrap();
+        let count: i64 = db
+            .query_row("SELECT COUNT(*) FROM projects", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+        assert!(crate::reads::project_preview(&json!({"name": " /// "})).is_err());
+    }
+
+    /// test_confirmed_device_is_remembered_and_wins_over_the_template. The photo fixtures carry no serial, so the
+    /// plan half is the registry rule of `devices::resolve` on the remembered registry.
+    #[test]
+    fn a_confirmed_device_is_remembered_and_wins_over_the_template() {
+        let s = setup();
+        let entry = confirm_device(
+            &s.home,
+            &json!({"make": "DJI", "model": "FC9999", "serial": "NEWSERIAL", "category": "dji-drone",
+                    "source": "Mini 4", "label": "DJI Mini 4"}),
+        )
+        .unwrap();
+        assert_eq!(
+            (&entry["source"], &entry["category"], &entry["label"]),
+            (&json!("MINI4"), &json!("dji-drone"), &json!("DJI Mini 4"))
+        );
+        let catalog = Catalog::open(&s.home).unwrap();
+        let listing = crate::reads::devices(&catalog).unwrap();
+        assert_eq!(listing["recipe"]["id"], "nu9ve-default");
+        let sources: Vec<&Value> = listing["registry"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| &d["source"])
+            .collect();
+        assert_eq!(sources, [&json!("MINI4")]);
+        let registry = catalog.get("device-registry").unwrap().unwrap();
+        let recipe = nuun_recipe::effective(catalog.get("recipe").unwrap().as_ref());
+        let device = crate::devices::resolve(
+            &json!({"make": "DJI", "model": "FC9999", "serial": "NEWSERIAL"}),
+            Some(&registry),
+            &recipe,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            (&device["category"], &device["rule"], &device["source"]),
+            (&json!("dji-drone"), &json!("registry"), &json!("MINI4"))
+        );
+        drop(catalog);
+        // Without a serial, or with a category the recipe does not know, nothing more is remembered.
+        let no_serial =
+            json!({"make": "DJI", "model": "FC9999", "serial": "", "category": "dji-drone"});
+        assert_eq!(
+            confirm_device(&s.home, &no_serial).unwrap_err().code,
+            "invalid_device"
+        );
+        let unknown = json!({"make": "DJI", "model": "FC9999", "serial": "X", "category": "drone"});
+        assert_eq!(
+            confirm_device(&s.home, &unknown).unwrap_err().code,
+            "invalid_camera"
+        );
+        let registry = Catalog::open(&s.home)
+            .unwrap()
+            .get("device-registry")
+            .unwrap()
+            .unwrap();
+        assert_eq!(registry.as_object().unwrap().len(), 1);
+    }
+
+    /// The `integration_settings` method: known keys with their types only; unset ones answer their defaults.
+    #[test]
+    fn integration_settings_validate_and_round_trip() {
+        let s = setup();
+        assert_eq!(
+            integration_settings(&s.home, &json!({})).unwrap(),
+            json!({"clipper_executable": "", "stalker_executable": "", "capture_override": "",
+                   "retain_stalker_source": false})
+        );
+        for bad in [
+            json!({"clipper": "/bin/x"}),
+            json!({"clipper_executable": 5}),
+            json!({"retain_stalker_source": "yes"}),
+        ] {
+            assert_eq!(
+                integration_settings(&s.home, &bad).unwrap_err().code,
+                "invalid_settings",
+                "{bad}"
+            );
+        }
+        let saved = integration_settings(
+            &s.home,
+            &json!({"clipper_executable": "/opt/clipper", "retain_stalker_source": true}),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                &saved["clipper_executable"],
+                &saved["retain_stalker_source"]
+            ),
+            (&json!("/opt/clipper"), &json!(true))
+        );
+        assert_eq!(
+            Catalog::open(&s.home)
+                .unwrap()
+                .get("clipper-executable")
+                .unwrap(),
+            Some(json!("/opt/clipper"))
+        );
+        let cleared =
+            integration_settings(&s.home, &json!({"retain_stalker_source": false})).unwrap();
+        assert_eq!(cleared["retain_stalker_source"], false);
+        assert_eq!(cleared["clipper_executable"], "/opt/clipper");
+    }
+}

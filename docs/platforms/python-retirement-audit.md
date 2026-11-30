@@ -58,7 +58,35 @@ Sólo se añadieron pruebas de Rust; ningún cambio de comportamiento. En ningú
 
 ## Huecos, por riesgo para los datos
 
-Los puntos 1 a 6 quedaron portados (arriba). Siguen abiertos del 7 en adelante.
+Los puntos 1 a 6 quedaron portados (arriba) y los 7 a 11 también (abajo).
+
+## Portado el 2026-11-29: huecos 7 a 11
+
+Otras 61 pruebas de Rust, también sin cambios de comportamiento. Una dejó ver un error.
+
+| Hueco | Archivo | Pruebas nuevas |
+| --- | --- | --- |
+| 7. Almacenamiento | `storage/write.rs` (10) | el índice no autoriza una liberación, ni manipulado; carpetas denegadas; enlaces y enlaces duros; índice dañado o de otra versión; `only_here` frente a `probable` sin hashear; impostores; mismo disco físico; recibos sin hashear |
+| 8. Ingreso y misiones | `planner.rs` (11), `transfer.rs` (2), `recovery.rs` (1) | proyecto explícito; ya en trabajo; carpeta de quien consume; ya respaldado; `source_on_work_disk`; foto descartada con y sin limpieza y cambiada; levantamiento sin registrar; media disfrazada de soporte; sólo soporte sin proyecto; recibo de versión mayor desconocida; id de trabajo viejo |
+| 9. Colecciones vivas | `living.rs` (5) | tocado pero idéntico; cambiado después de revisar; falta en el archivo; informe de Ableton; rechazos |
+| 10. Retitulado | `retitle.rs` (12) | productor viejo; archivado y referencias de Clipper; dependencias o cola desconocidas; ACK que no coincide; plan cancelado; lock de un dueño muerto; versiones de Stalker; despacho después de renombrar; pendiente inválido; fallo que queda pendiente; `retitle_operations`; `clipper_profile` explícito |
+| 11. Bajo riesgo | `settings.rs` (7), `volumes.rs` (3), `captures.rs` (3), `delivery.rs` (1), `agent_storage.rs` (5), `release.rs` (1) | perfiles, valores por omisión, `project_preview`, `confirm_device`, `integration_settings`; expulsión fallida o incierta; descartar una captura; medidas de progreso de la entrega y la liberación; almacenamiento de agentes |
+
+**El error que salió**, en `storage/write.rs` `replaced_rows_give_their_space_back`, ignorada como BUG: después de reemplazar filas, el índice no devuelve su espacio. `reclaim` corre `PRAGMA incremental_vacuum` con `execute_batch`, que al parecer sólo libera una página, y Python lo corre hasta el final. Pierde espacio en disco, no datos.
+
+**No portado:**
+- la guarda de disco lleno del escaneo: lee el espacio real del disco y no tiene costura;
+- nombres que no son UTF-8: APFS no los acepta, así que no se puede armar el fixture;
+- el `diskutil` de la expulsión;
+- la validación con JSON Schema del sobre de la CLI de retitulado;
+- el paso a paso del progreso de la entrega: sólo se comprueba el registro cerrado.
+
+**Fixture de Swift:** `tests/fixtures/native_plan_backend.py` ya usa el motor de prueba (`nuun_fixture`) y no `media/`. `ProtocolTests.swift` pasa con él.
+
+**Diferencias seguras:**
+- `same_physical_disk` también se rechaza al aplicar, y no sólo al planear;
+- el cierre vuelve a hashear los respaldos en vez de fiarse de sus sellos;
+- la etapa final común de una acción es `finishing`, donde Python decía `release_complete`.
 
 1. **El último guardián del ingreso:** volver a leer el origen antes de borrarlo, para detectar una lectura mala pasajera. El código de `transfer.rs` existe, pero ninguna prueba lo comprueba. Tampoco hay prueba de los enlaces simbólicos en el plan y en `apply`, ni de que falte espacio antes de copiar.
 2. **Rechazos al aplicar una liberación** (`test_media_release`):

@@ -337,7 +337,14 @@ Una [revisión](platforms/python-retirement-audit.md) cruzó cada prueba de Pyth
   - Rust: fmt; clippy con y sin `fixture`; `cargo test` con `TMPDIR` resuelto, todo verde (227 en `nuun-media`).
   - Ignoradas: el dorado pasa entero. Fallan, igual que antes, `real_export_copy_ingests_once` (pide `NUUN_MISSIONS_EXPORT`) y `cancel_file_child` (es el hijo que lanza `a_cancel_file_pauses_the_copy`).
   - Python: 448 de 448. Dorado y respuestas al día.
-- **Sigue:** los huecos 7 a 11 de la revisión, de menor riesgo. Después, quitar Python del bundle y la vuelta a Python de `nu9ve.py`, y borrar `media/*.py`.
+- **Huecos 7 a 11, el mismo día:** 61 pruebas más, de almacenamiento, ingreso y misiones, colecciones vivas, retitulado y casos menores ([revisión](platforms/python-retirement-audit.md#portado-el-2026-11-29-huecos-7-a-11)).
+  - El fixture de transporte de Swift ya usa el motor de prueba.
+  - **Un error encontrado:** el índice de almacenamiento no devuelve espacio después de reemplazar filas, porque `reclaim` sólo libera una página con `incremental_vacuum`. Queda con su prueba ignorada (`replaced_rows_give_their_space_back`). Pierde espacio en disco, no datos.
+  - **Gate:**
+    - Rust: verde, 287 en `nuun-media`.
+    - Ignoradas: el dorado pasa. Fallan las dos de siempre y la del error.
+    - Python: 448 de 448. Swift: 45. Dorado y respuestas al día.
+- **Sigue:** arreglar `reclaim`; quitar Python del bundle y la vuelta a Python de `nu9ve.py`; borrar `media/*.py`.
 
 ### El fixture sin Python (F5 g) · 2026-11-29
 

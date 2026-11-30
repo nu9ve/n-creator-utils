@@ -883,4 +883,260 @@ mod tests {
         assert_eq!(review()["unchanged"]["files"], 1);
         assert_eq!(apply(&s.home, &s.backend, &args).unwrap(), result);
     }
+
+    /// test_living.py `bump`: rewrite a file with a later mtime even on coarse clocks.
+    fn bump(path: &Path, data: &[u8]) {
+        let before = std::fs::metadata(path).unwrap().modified().unwrap();
+        std::fs::write(path, data).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(before + std::time::Duration::from_secs(2))
+            .unwrap();
+    }
+
+    fn review_of(s: &crate::volumes::test_backend::Setup, folder: &str) -> Result<Value> {
+        plan(
+            &s.home,
+            &s.backend,
+            &json!({"source":s.card,"archive":"MEDIA","folder":folder}),
+        )
+    }
+
+    fn apply_reviewed(s: &crate::volumes::test_backend::Setup, reviewed: &Value) -> Value {
+        apply(
+            &s.home,
+            &s.backend,
+            &json!({"plan_id":reviewed["id"],"digest":reviewed["digest"]}),
+        )
+        .unwrap()
+    }
+
+    fn take(s: &crate::volumes::test_backend::Setup) {
+        Root::open(&s.card)
+            .unwrap()
+            .write_bytes("song Project/take1.wav", &b"take".repeat(100), false)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_touched_but_identical_file_is_adopted_not_versioned() {
+        let s = crate::volumes::test_backend::setup();
+        take(&s);
+        apply_reviewed(&s, &review_of(&s, "projects").unwrap());
+        bump(&s.card.join("song Project/take1.wav"), &b"take".repeat(100));
+        let second = review_of(&s, "projects").unwrap();
+        assert_eq!(second["changed"].as_array().unwrap().len(), 1);
+        let result = apply_reviewed(&s, &second);
+        assert_eq!(result["result"]["adopted"], 1);
+        assert_eq!(result["result"]["versioned"], 0);
+        assert!(!s.archive.join("projects/_nuun/versions").exists());
+        assert_eq!(
+            std::fs::read(s.archive.join("projects/song Project/take1.wav")).unwrap(),
+            b"take".repeat(100)
+        );
+        assert_eq!(review_of(&s, "projects").unwrap()["unchanged"]["files"], 1);
+    }
+
+    #[test]
+    fn a_file_changed_after_review_is_skipped_and_nothing_is_overwritten() {
+        let s = crate::volumes::test_backend::setup();
+        let source = Root::open(&s.card).unwrap();
+        source.write_bytes("song.als", b"v1-set", false).unwrap();
+        source.write_bytes("kept.wav", b"kept", false).unwrap();
+        // A new file edited while reviewing is not archived with bytes nobody reviewed.
+        let reviewed = review_of(&s, "projects").unwrap();
+        bump(&s.card.join("song.als"), b"edited while reviewing");
+        let result = apply_reviewed(&s, &reviewed);
+        assert_eq!(result["result"]["changed_since_review"], 1);
+        assert_eq!(result["result"]["copied"], 1);
+        assert!(!s.archive.join("projects/song.als").exists());
+        assert_eq!(
+            std::fs::read(s.card.join("song.als")).unwrap(),
+            b"edited while reviewing"
+        );
+        let again = review_of(&s, "projects").unwrap();
+        assert_eq!(again["new"][0]["path"], "song.als");
+        apply_reviewed(&s, &again);
+        // An archived file whose source changes again after review keeps its archived bytes and no version.
+        bump(&s.card.join("song.als"), b"v2");
+        let reviewed = review_of(&s, "projects").unwrap();
+        assert_eq!(reviewed["changed"][0]["path"], "song.als");
+        bump(&s.card.join("song.als"), b"v3 while reviewing");
+        let result = apply_reviewed(&s, &reviewed);
+        assert_eq!(result["result"]["changed_since_review"], 1);
+        assert_eq!(result["result"]["versioned"], 0);
+        assert_eq!(
+            std::fs::read(s.archive.join("projects/song.als")).unwrap(),
+            b"edited while reviewing"
+        );
+        assert!(!s.archive.join("projects/_nuun/versions").exists());
+        assert_eq!(
+            std::fs::read(s.card.join("song.als")).unwrap(),
+            b"v3 while reviewing"
+        );
+    }
+
+    #[test]
+    fn an_archive_file_that_went_missing_is_copied_again() {
+        let s = crate::volumes::test_backend::setup();
+        take(&s);
+        apply_reviewed(&s, &review_of(&s, "projects").unwrap());
+        let archived = s.archive.join("projects/song Project/take1.wav");
+        std::fs::remove_file(&archived).unwrap();
+        let reviewed = review_of(&s, "projects").unwrap();
+        assert_eq!(reviewed["changed"][0]["path"], "song Project/take1.wav");
+        assert_eq!(reviewed["unchanged"]["files"], 0);
+        let result = apply_reviewed(&s, &reviewed);
+        assert_eq!(result["result"]["copied"], 1);
+        assert_eq!(result["result"]["versioned"], 0);
+        assert_eq!(std::fs::read(&archived).unwrap(), b"take".repeat(100));
+        assert!(s.card.join("song Project/take1.wav").is_file());
+    }
+
+    #[test]
+    fn the_ableton_report_lists_external_samples_not_covered() {
+        let s = crate::volumes::test_backend::setup();
+        let lib = s.card.parent().unwrap().join("samples");
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(lib.join("kick.wav"), b"kick").unwrap();
+        take(&s);
+        let project = s.card.join("song Project");
+        let xml = s.card.parent().unwrap().join("song.xml");
+        std::fs::write(
+            &xml,
+            format!(
+                r#"<Ableton><Path Value="{}"/><Path Value="/nowhere/gone.wav"/><Path Value="{}"/></Ableton>"#,
+                lib.join("kick.wav").display(),
+                project.join("take1.wav").display()
+            ),
+        )
+        .unwrap();
+        let gz = std::process::Command::new("/usr/bin/gzip")
+            .arg("-nc")
+            .arg(&xml)
+            .output()
+            .unwrap();
+        assert!(gz.status.success());
+        std::fs::write(project.join("song.als"), gz.stdout).unwrap();
+        let report = &review_of(&s, "projects").unwrap()["ableton"];
+        assert_eq!(report["sets"], 1);
+        assert_eq!(report["missing"], 1);
+        assert_eq!(
+            report["not_covered"][0]["path"],
+            json!(lib.join("kick.wav"))
+        );
+        assert_eq!(report["not_covered"].as_array().unwrap().len(), 1);
+        assert_eq!(report["not_covered_bytes"], 4);
+        // Once the sample library is its own collection, the same reference is covered.
+        let library = plan(
+            &s.home,
+            &s.backend,
+            &json!({"source":lib,"archive":"MEDIA","folder":"samples"}),
+        )
+        .unwrap();
+        apply_reviewed(&s, &library);
+        assert_eq!(
+            review_of(&s, "projects").unwrap()["ableton"]["not_covered"],
+            json!([])
+        );
+        assert_eq!(std::fs::read(lib.join("kick.wav")).unwrap(), b"kick");
+    }
+
+    #[test]
+    fn refusals_leave_the_source_and_archive_untouched() {
+        let mut s = crate::volumes::test_backend::setup();
+        take(&s);
+        let code = |s: &crate::volumes::test_backend::Setup, params: Value| {
+            plan(&s.home, &s.backend, &params).unwrap_err().code
+        };
+        assert_eq!(
+            code(
+                &s,
+                json!({"source":s.archive.join("x"),"archive":"MEDIA","folder":"f"})
+            ),
+            "invalid_request"
+        );
+        std::fs::create_dir(s.archive.join("inner")).unwrap();
+        assert_eq!(
+            code(
+                &s,
+                json!({"source":s.archive.join("inner"),"archive":"MEDIA","folder":"f"})
+            ),
+            "overlapping_roots"
+        );
+        // The archive's root inside the source overlaps too.
+        assert_eq!(
+            code(
+                &s,
+                json!({"source":s.archive.parent().unwrap(),"archive":"MEDIA","folder":"f"})
+            ),
+            "overlapping_roots"
+        );
+        let lib = s.card.parent().unwrap().join("samples");
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(lib.join("kick.wav"), b"kick").unwrap();
+        let library = plan(
+            &s.home,
+            &s.backend,
+            &json!({"source":lib,"archive":"MEDIA","folder":"005_produccion/samples"}),
+        )
+        .unwrap();
+        apply_reviewed(&s, &library);
+        assert_eq!(
+            review_of(&s, "005_produccion/samples/sub")
+                .unwrap_err()
+                .code,
+            "overlapping_roots"
+        );
+        assert_eq!(
+            review_of(&s, "005_produccion").unwrap_err().code,
+            "overlapping_roots"
+        );
+        assert_eq!(
+            review_of(&s, "005_produccion/_nuun").unwrap_err().code,
+            "invalid_request"
+        );
+        assert_eq!(review_of(&s, "_nuun").unwrap_err().code, "invalid_request");
+        let reviewed = review_of(&s, "005_produccion/projects").unwrap();
+        let wrong = apply(
+            &s.home,
+            &s.backend,
+            &json!({"plan_id":reviewed["id"],"digest":"x".repeat(64)}),
+        );
+        assert_eq!(wrong.unwrap_err().code, "plan_changed");
+        assert!(!s.archive.join("005_produccion/projects").exists());
+        // A source with its own `_nuun` folder would collide with the collection's manifest and versions.
+        Root::open(&s.card)
+            .unwrap()
+            .write_bytes("_nuun/manifest.json", b"{}", false)
+            .unwrap();
+        assert_eq!(review_of(&s, "other").unwrap_err().code, "invalid_request");
+        std::fs::remove_dir_all(s.card.join("_nuun")).unwrap();
+        let same = crate::volumes::normalize(&s.archive);
+        s.backend
+            .physical
+            .insert(crate::volumes::normalize(&s.card), same.clone());
+        assert_eq!(
+            review_of(&s, "005_produccion/projects").unwrap_err().code,
+            "same_physical_disk"
+        );
+        // A plan reviewed before the disks turned out to be one is refused at apply too.
+        assert_eq!(
+            apply(
+                &s.home,
+                &s.backend,
+                &json!({"plan_id":reviewed["id"],"digest":reviewed["digest"]}),
+            )
+            .unwrap_err()
+            .code,
+            "same_physical_disk"
+        );
+        assert!(!s.archive.join("005_produccion/projects").exists());
+        assert_eq!(
+            std::fs::read(s.card.join("song Project/take1.wav")).unwrap(),
+            b"take".repeat(100)
+        );
+    }
 }

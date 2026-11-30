@@ -2676,4 +2676,100 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
             .unwrap();
         assert_eq!(check, "1");
     }
+
+    /// tests/test_media_ingest_simplified.py `test_support_only_can_be_archived_without_creating_a_project`.
+    #[test]
+    fn support_only_can_be_archived_without_creating_a_project() {
+        let s = fixture();
+        std::fs::remove_dir_all(s.card.join("DCIM")).unwrap();
+        std::fs::create_dir_all(s.card.join("AVF_INFO")).unwrap();
+        std::fs::write(s.card.join("AVF_INFO/AVIN0001.BNP"), b"camera index").unwrap();
+        std::fs::write(s.card.join("MEDIAPRO.XML"), "<support/>").unwrap();
+        let plan = plan(
+            &s,
+            json!({"project": "", "work": null, "archive_only": true, "confirm_archive_only": true,
+                   "work_decision": "skipped"}),
+        );
+        assert!(
+            plan["units"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|u| u["support"] == true)
+        );
+        run(&s, &plan, &ok()).unwrap();
+        let catalog = Catalog::open(&s.home).unwrap();
+        assert!(crate::snapshot::library(&catalog).unwrap().is_empty());
+        assert!(
+            catalog
+                .json_rows("SELECT json_object('id', id) FROM projects", [])
+                .unwrap()
+                .is_empty()
+        );
+        // The camera index stays: only its verified backup was made.
+        assert!(s.card.join("AVF_INFO/AVIN0001.BNP").is_file());
+        assert_eq!(count(&s.archive, "/AVIN0001.BNP"), 1);
+        let identity = s.backend.describe(&s.card, false).unwrap();
+        let hint =
+            crate::volumes::card_hint(&s.card, &catalog, &s.backend, Some(&identity)).unwrap();
+        assert!(hint.get("last_project").is_none());
+    }
+
+    /// tests/test_media_ingest_simplified.py `test_new_review_fields_do_not_reuse_a_legacy_job_id_with_another_digest`:
+    /// the job id covers `planner_revision`, so a pre-revision job with the same inputs never shares it.
+    #[test]
+    fn new_review_fields_do_not_reuse_a_legacy_job_id_with_another_digest() {
+        let s = fixture();
+        let plan = plan(&s, json!({"cleanup": false}));
+        let mut basis = plan.clone();
+        for key in [
+            "id",
+            "digest",
+            "preview",
+            "destinations",
+            "planner_revision",
+        ] {
+            basis.as_object_mut().unwrap().remove(key);
+        }
+        let legacy_id = uuid5(&NAMESPACE_URL, &digest(&basis));
+        assert_ne!(plan["id"], legacy_id);
+        let mut legacy = plan.clone();
+        legacy["id"] = json!(legacy_id);
+        let now = nu9ve_time::now_utc();
+        rusqlite::Connection::open(s.home.join("catalog.sqlite3"))
+            .unwrap()
+            .execute(
+                "INSERT INTO jobs VALUES(?,?,?,?,?,?,?)",
+                (
+                    &legacy_id,
+                    "legacy-digest",
+                    String::from_utf8(canonical(&legacy)).unwrap(),
+                    "source_retained",
+                    None::<String>,
+                    &now,
+                    &now,
+                ),
+            )
+            .unwrap();
+        let again = self::plan(&s, json!({"cleanup": false}));
+        assert_eq!(again["id"], plan["id"]);
+        assert_eq!(run(&s, &plan, &ok()).unwrap()["state"], "source_retained");
+        assert_eq!(count(&s.archive, ".JPG"), 1);
+        // The legacy row is left as it was.
+        let legacy_state: String = rusqlite::Connection::open(s.home.join("catalog.sqlite3"))
+            .unwrap()
+            .query_row(
+                "SELECT digest || ':' || state FROM jobs WHERE id=?",
+                [&legacy_id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(legacy_state, "legacy-digest:source_retained");
+        // A reused id with another digest is refused, never treated as the earlier job.
+        let mut reused = plan.clone();
+        reused["id"] = json!(legacy_id);
+        reused.as_object_mut().unwrap().remove("digest");
+        reused["digest"] = json!(digest(&reused));
+        assert_eq!(run(&s, &reused, &ok()).unwrap_err().code, "job_conflict");
+    }
 }
