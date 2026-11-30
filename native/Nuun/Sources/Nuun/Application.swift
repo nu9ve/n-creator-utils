@@ -430,11 +430,12 @@ private extension NSToolbarItem.Identifier {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         saveFrame()
         model.cancelStorage()
-        // `bye` to the agent, or the button off in direct mode (surface §1).
-        model.catchupSurface?.stop()
-        guard model.busy else { model.reader?.stop(); return .terminateNow }
-        model.cancel()
+        // Lights and effects off, then `bye` to the agent (or the buttons off in direct mode, surface §1).
+        let surface = model.catchupSurface
+        model.catchupSurface = nil
+        if model.busy { model.cancel() }
         Task {
+            if let surface { await withCheckedContinuation { done in surface.leave { done.resume() } } }
             while model.busy { try? await Task.sleep(for: .milliseconds(200)) }
             model.reader?.stop()
             NSApp.reply(toApplicationShouldTerminate: true)

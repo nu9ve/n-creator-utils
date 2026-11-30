@@ -386,4 +386,21 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         surface.update(screen: .home, pending: 100, busy: false)
         #expect(await eventually { agent.stops().contains("catchup.glow") && agent.effects().last?["kind"] as? String == "particles" })
     }
+
+    @Test func quittingTurnsEverythingOffBeforeBye() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { agent.stop() }
+        agent.send(welcome05)
+        surface.update(screen: .home, pending: 100, busy: false)
+        #expect(await eventually { agent.effects().last?["kind"] as? String == "particles" })
+        var done = false
+        surface.leave(after: .milliseconds(150)) { done = true }
+        #expect(await eventually { done })
+        #expect(await eventually { agent.types().last == "bye" })
+        let types = agent.types()
+        let bye = types.lastIndex(of: "bye")!, stop = types.lastIndex(of: "effect_stop")!
+        #expect(stop < bye && agent.state() == "off" && agent.stops().contains("catchup"))
+    }
 }

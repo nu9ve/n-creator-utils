@@ -189,6 +189,14 @@ extension AppDelegate {
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.model.catchupSurface?.focus(); self?.trackController() }
         })
+        // The window's visibility is not observable: closing, minimizing or hiding nüün turns its buttons and effects off.
+        for name in [NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
+                     NSWindow.didBecomeKeyNotification, NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                // After AppKit has finished closing or showing the window.
+                Task { @MainActor in self?.trackController() }
+            })
+        }
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.model.catchupSurface?.setColor(Self.controllerColor()) }
         })
@@ -196,7 +204,7 @@ extension AppDelegate {
 
     /// Which screen is in front, for the controller.
     private var controllerScreen: CatchupCycle.Screen {
-        guard window?.isVisible == true else { return .other }
+        guard let window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden else { return .other }
         if model.showSaveAll { return .sheet }
         if model.route == .ingest { return .panel }
         return model.route == .home ? .home : .other

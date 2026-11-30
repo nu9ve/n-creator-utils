@@ -244,6 +244,22 @@ public final class CatchupSurface {
         mode = nil
     }
 
+    /// On quit: everything off and every effect stopped first, a moment for the agent to draw that (its frames end
+    /// when the last effect goes), then `bye`. An agent 0.5.0 that loses its last app closes the device at once and
+    /// would leave the last frame lit (reported to the core, 2026-11-30). `then` runs when it is safe to quit.
+    public func leave(after delay: Duration = .milliseconds(350), then: @escaping @MainActor () -> Void) {
+        timer?.cancel(); timer = nil
+        guard let client, mode == .agent else { stop(); then(); return }
+        log.info("se despide: luces apagadas y efectos fuera antes del bye")
+        client.update(cycle.states.map { SurfaceClient.State($0.action, argument: $0.argument, .off) })
+        client.stopAllEffects()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            self?.stop()
+            then()
+        }
+    }
+
     /// Turns nüün's map on or off (its own file only, surface §6).
     public func setEnabled(_ on: Bool) {
         guard on != enabled, mapFile != nil, problem == nil else { return }
