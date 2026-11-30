@@ -37,10 +37,17 @@ def main():
     contents = output / 'Contents'
     executable_dir = contents / 'MacOS'; executable_dir.mkdir(parents=True)
     resources = contents / 'Resources'; resources.mkdir()
-    with tempfile.TemporaryDirectory(prefix='creator-icon-') as temporary:
-        iconset = Path(temporary) / 'Creator.iconset'
-        subprocess.run(['swift', str(repo / 'scripts/media_icon.swift'), str(iconset)], check=True)
-        subprocess.run(['/usr/bin/iconutil', '-c', 'icns', str(iconset), '-o', str(resources / 'Creator.icns')], check=True)
+    # nu9ve-icon-v1 §4: the two icons come from the core's generator in the pinned copy, run here into a temporary
+    # folder; nothing generated is kept in git. The bundle's icon is the Bender; the original and the menu bar
+    # template go as resources (AppIconSwitcher, §6).
+    with tempfile.TemporaryDirectory(prefix='nuun-icons-') as temporary:
+        subprocess.run([sys.executable, '-I', str(repo / 'vendor/nu9ve-core/brand/scripts/make-icons.py'), 'nuun',
+                        '--out', temporary], check=True, stdout=subprocess.DEVNULL)
+        icons = Path(temporary) / 'nuun'
+        shutil.copy2(icons / 'bender/AppIcon.icns', resources / 'AppIcon.icns')
+        shutil.copy2(icons / 'original/AppIcon.icns', resources / 'AppIconOriginal.icns')
+        shutil.copy2(icons / 'bender/template-18.png', resources / 'MenuBarTemplate.png')
+        shutil.copy2(icons / 'bender/template-36.png', resources / 'MenuBarTemplate@2x.png')
     shutil.copy2(binary, executable_dir / 'Nuun')
     # Spanish is the development language (keys); other languages ship as .lproj tables.
     for table in sorted((repo / 'native/Nuun/Localization').glob('*.lproj')):
@@ -62,8 +69,10 @@ def main():
     agent.chmod(0o755)
     subprocess.run([str(agent), '--version'], check=True, capture_output=True)
     fingerprint = hashlib.sha256()
-    inputs = [repo / name for name in ['scripts/build_media_app.py', 'scripts/media_icon.swift',
-                                        'native/Nuun/Package.swift', 'vendor/nu9ve-core/swift/Package.swift']]
+    inputs = [repo / name for name in ['scripts/build_media_app.py', 'native/Nuun/Package.swift',
+                                        'vendor/nu9ve-core/swift/Package.swift', 'vendor/nu9ve-core/brand/fonts.json']]
+    inputs.extend(p for folder in ('vendor/nu9ve-core/brand/scripts', 'vendor/nu9ve-core/brand/sources')
+                  for p in (repo / folder).rglob('*') if p.is_file())
     for folder in ['native/Nuun/Sources', 'native/Nuun/Localization',
                    'vendor/nu9ve-core/swift/Sources/Nu9veTheme']:
         inputs.extend(p for p in (repo / folder).rglob('*') if p.suffix in {'.swift', '.strings', '.stringsdict'})
@@ -76,7 +85,7 @@ def main():
     info = {'CFBundleIdentifier': 'app.nu9ve.media', 'CFBundleName': 'nüün', 'CFBundleDisplayName': 'nüün',
             'CFBundleExecutable': 'Nuun', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.2.0',
             'CFBundleVersion': '1', 'LSMinimumSystemVersion': '15.0', 'CFBundleDevelopmentRegion': 'es', 'CFBundleLocalizations': ['es', 'en'], 'LSUIElement': True,
-            'CFBundleIconFile': 'Creator.icns', 'LSApplicationCategoryType': 'public.app-category.productivity',
+            'CFBundleIconFile': 'AppIcon.icns', 'LSApplicationCategoryType': 'public.app-category.productivity',
             'NSHumanReadableCopyright': '© 2026 nu9ve',
             'LSHasLocalizedDisplayName': True, 'Nu9veSearchAliases': ['nuun', 'nun', 'creator utils'],
             'NSHighResolutionCapable': True, 'NSRemovableVolumesUsageDescription': 'Respaldar y organizar media de tus tarjetas y discos elegidos.',

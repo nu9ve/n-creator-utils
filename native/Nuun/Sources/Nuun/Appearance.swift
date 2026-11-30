@@ -263,9 +263,13 @@ struct AppearanceSettings: View {
     // nu9ve-theme-v1 §5 (2026-11-26): without a stored era, «Con tu color»; «Original» is chosen apart.
     @AppStorage("era") private var eraID = ThemeEra.tinted.rawValue
     private var era: ThemeEra { ThemeEra(rawValue: eraID) ?? .tinted }
+    // nu9ve-icon-v1 §5: Bender by default; it changes the Dock icon only, never the skin or the color.
+    @AppStorage(AppIcons.key) private var iconID = AppIconStyle.default.rawValue
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Apariencia", systemImage: "paintpalette").font(.title3.weight(.semibold))
+            iconPicker
+            Divider()
             Picker("Tema", selection: $appearance) { Text("Claro").tag("light"); Text("Oscuro").tag("dark"); Text("Sistema").tag("system") }
                 .pickerStyle(.segmented).fixedSize()
                 .disabled(palette.skin.forcedDark(era: era) != nil)
@@ -316,6 +320,37 @@ struct AppearanceSettings: View {
             }
         }
     }
+    /// Ícono: the two icons side by side, applied at once (§5). A build from source has neither image and
+    /// shows the names only.
+    private var iconPicker: some View {
+        let chosen = AppIconStyle(id: iconID)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Ícono").font(.headline)
+            HStack(spacing: 12) {
+                ForEach(AppIconStyle.allCases, id: \.self) { style in
+                    let image = style == .original ? AppIcons.original : AppIcons.bender
+                    Button { iconID = style.id; AppIcons.apply() } label: {
+                        VStack(spacing: 4) {
+                            if let image {
+                                Image(nsImage: image).resizable().interpolation(.high).frame(width: 56, height: 56)
+                            }
+                            Text(verbatim: style == .bender ? "MediaBender" : "nüün").font(.caption)
+                        }
+                        .padding(6)
+                        .background(chosen == style ? palette.accentSoft : .clear, in: palette.control)
+                        .overlay(palette.control.stroke(chosen == style ? palette.accent : palette.line, lineWidth: chosen == style ? 2 : 1))
+                        .contentShape(palette.control)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: style.title))
+                    .accessibilityAddTraits(chosen == style ? .isSelected : [])
+                }
+            }
+            Text("Se ve en el Dock y al cambiar de app mientras nüün está abierta; Finder muestra siempre MediaBender.")
+                .font(.caption).foregroundStyle(palette.muted)
+        }
+    }
+
     /// A preset only moves the color; light/dark stays the user's choice.
     private func apply(_ preset: ThemePreset) {
         let hsv = preset.color.hsv

@@ -99,6 +99,16 @@ class ReleaseBuildTests(unittest.TestCase):
         self.assertNotIn('fixture', build)
         self.assertIn("'cargo', 'build', '--release'", build)
 
+    def test_the_app_icons_come_from_the_core_generator(self):
+        # nu9ve-icon-v1 §4: generated when packaging, from the pinned copy, into a temporary folder; never in git.
+        repo = Path(__file__).resolve().parents[1]
+        build = (repo / 'scripts/build_media_app.py').read_text()
+        self.assertIn("vendor/nu9ve-core/brand/scripts/make-icons.py'), 'nuun'", build)
+        self.assertIn("'CFBundleIconFile': 'AppIcon.icns'", build)
+        self.assertIn("'AppIconOriginal.icns'", build)
+        tracked = subprocess.run(['git', 'ls-files', '*.icns'], cwd=repo, capture_output=True, text=True).stdout
+        self.assertEqual(tracked, '')
+
 
 if __name__ == '__main__':
     unittest.main()

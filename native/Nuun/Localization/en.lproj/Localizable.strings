@@ -1375,3 +1375,5 @@
 "%@: %lld archivos nuevos o cambiados" = "%@: %lld new or changed files";
 "Instalar sólo ocurre cuando lo pides aquí. Un agente más viejo se actualiza solo al abrir nüün firmada desde Aplicaciones. nüün nunca arranca su propia copia del agente." = "Installing only happens when you ask here. An older agent updates itself when you open a signed nüün from Applications. nüün never starts its own copy of the agent.";
 "Se actualizó el agente a %@" = "The agent was updated to %@";
+"Ícono" = "Icon";
+"Se ve en el Dock y al cambiar de app mientras nüün está abierta; Finder muestra siempre MediaBender." = "Shows in the Dock and the app switcher while nüün is open; Finder always shows MediaBender.";

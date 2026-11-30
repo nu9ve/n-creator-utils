@@ -23,10 +23,15 @@ private extension NSToolbarItem.Identifier {
     var mainToolbar: NSToolbar?
     var appliedSkin: ThemeSkin?
 
+    /// nu9ve-icon-v1 §6: the chosen icon before any window shows, so the change is never seen.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        AppIcons.apply()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        status.button?.image = NSImage(systemSymbolName: "externaldrive.badge.checkmark", accessibilityDescription: "nüün")
+        status.button?.image = AppIcons.menuBar
         let menu = NSMenu()
         menu.addItem(withTitle: String(localized: "Abrir nüün…"), action: #selector(show), keyEquivalent: "")
         menu.addItem(withTitle: String(localized: "Importador rápido…"), action: #selector(showImporter), keyEquivalent: "")
@@ -57,7 +62,7 @@ private extension NSToolbarItem.Identifier {
         }
         // A skin with its own window changes the window itself; the content follows by @AppStorage.
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.applySkinChrome() }
+            Task { @MainActor in self?.applySkinChrome(); AppIcons.apply() }
         })
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
         #if DEBUG
