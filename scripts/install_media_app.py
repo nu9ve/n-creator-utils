@@ -4,6 +4,7 @@ import argparse
 import datetime
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -24,7 +25,10 @@ def install(app, destination):
     subprocess.run(['/usr/bin/codesign', '--verify', '--strict', str(app)], check=True)
     processes = subprocess.run(['/bin/ps', '-axo', 'command='], check=True, capture_output=True, text=True).stdout
     # The executable was MediaMenu until 2026-11-26 (F2): an older build still running is refused too.
-    if any(any(name in line for name in ('/Contents/MacOS/Nuun', '/Contents/MacOS/MediaMenu')) for line in processes.splitlines() if not line.lstrip().startswith(('python', '/bin/zsh', '/bin/bash'))):
+    # The executable itself (followed by its arguments or the end of the line), not a path that only starts the
+    # same: NuunPackageTests.xctest/Contents/MacOS/NuunPackageTests is a test bundle, not the app.
+    running = re.compile(r'\.app/Contents/MacOS/(Nuun|MediaMenu)(\s|$)')
+    if any(running.search(line) for line in processes.splitlines() if not line.lstrip().startswith(('python', '/bin/zsh', '/bin/bash'))):
         raise RuntimeError('Close Media from its menu before updating. An active operation will not be interrupted.')
     destination.parent.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex[:8]
