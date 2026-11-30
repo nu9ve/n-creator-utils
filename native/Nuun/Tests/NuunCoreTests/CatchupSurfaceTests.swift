@@ -14,6 +14,7 @@ final class CatchupFakeAgent: @unchecked Sendable {
     private let lock = NSLock()
     private var client: Int32 = -1
     private var frames: [[String: Any]] = []
+    private var stopped = false
 
     init(folder: URL) throws {
         let runtime = folder.appendingPathComponent("runtime")
@@ -36,7 +37,7 @@ final class CatchupFakeAgent: @unchecked Sendable {
     private func accept() {
         while true {
             let fd = Darwin.accept(listener, nil, nil)
-            if fd < 0 { return }
+            if fd < 0 || lock.withLock({ stopped }) { if fd >= 0 { close(fd) }; return }
             lock.withLock { client = fd }
             var header = [UInt8](repeating: 0, count: 4)
             while recv(fd, &header, 4, MSG_WAITALL) == 4 {
@@ -60,10 +61,21 @@ final class CatchupFakeAgent: @unchecked Sendable {
     func types() -> [String] { received.compactMap { $0["type"] as? String } }
     func clear() { lock.withLock { frames = [] } }
 
-    /// The agent goes away: its socket closes and its file is removed.
+    /// The agent goes away: its socket closes and its file is removed. On macOS closing a listening socket does not
+    /// wake a thread blocked in accept(), and a test process left that way never exits (2026-11-30): a connection of
+    /// its own wakes it first, and the thread ends.
     func stop() {
-        let fd = lock.withLock { client }
+        let fd = lock.withLock { stopped = true; return client }
         if fd >= 0 { shutdown(fd, SHUT_RDWR); close(fd) }
+        let wake = socket(AF_UNIX, SOCK_STREAM, 0)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes); $0[bytes.count] = 0 }
+        _ = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(wake, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        close(wake)
         shutdown(listener, SHUT_RDWR); close(listener)
         unlink(path)
     }
@@ -106,7 +118,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
 }
 
 @MainActor
-@Suite(.serialized) struct CatchupSurfaceTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) struct CatchupSurfaceTests {
     // MARK: pure
 
     @Test func cycleFollowsTheScreen() {
