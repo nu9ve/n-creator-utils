@@ -121,8 +121,8 @@ App → agente:
 Agente → app:
 
 ```json
-{"type":"welcome","contract":"nu9ve-surface/1","agent":"0.5.0","devices":[…],
- "effects":["breathe","particles","converge","glow","burst","finish"],"fps":30}
+{"type":"welcome","contract":"nu9ve-surface/1","agent":"0.5.1","devices":[…],
+ "effects":["breathe","particles","converge","glow","burst","finish","sweep"],"fps":30}
 {"type":"effect_done","id":"done"}
 {"type":"effect_unknown","id":"beat"}
 ```
@@ -154,6 +154,7 @@ Agente → app:
 | `glow` | Toda la región a `level`, con una onda lenta que sale de `anchor` (o del centro) | 3 s |
 | `burst` | Un anillo que sale de `anchor` | 0,7 s |
 | `finish` | Un barrido de la región que termina en `anchor`, que se apaga | 1,4 s |
+| `sweep` | Barras a lo ancho de las filas de la región que avanzan, fila por fila, desde la de `anchor` (o desde la primera) hacia afuera: una cada cuatro filas, con una fila a medio brillo detrás. Para «copiando» sin saber cuánto falta. Versión menor del 2026-11-30 (agente 0.5.1) | 2 s |
 
 **Capas**, de abajo hacia arriba, en cada control:
 
@@ -234,6 +235,7 @@ Quién cumple qué está en [adopción por app](../docs/adoption.md#nu9ve-surfac
 
 ## Cambios
 
+- **2026-11-30, `nu9ve agent` 0.5.1:** el efecto `sweep` (§4.1), pedido por el usuario para «Transferir» en la compacta de nüün. Versión menor: un agente que no lo conoce contesta `effect_unknown`, y una app lo manda sólo si está en `effects` del `welcome`.
 - **2026-11-29, `nu9ve agent` 0.5.0:** efectos (§4.1: `effect`, `effect_stop`, `effect_done`, `effect_unknown`, y `effects` y `fps` en `welcome`), sus capas, y el aparato que se va o sale de su modo (§4.2, `mode_ok` en `devices`). Versión menor: una app vieja no los ve, y una nueva sin `effects` en el `welcome` no los manda.
 - **2026-11-28, `nu9ve agent` 0.3.1:** `pinned` en `page`; el socket aparece ya privado; regla de los mapas sin `zones`. Lo encontró Stalker en su QA de C3d.
 - **2026-11-27, con C3c:** `focus` en lugar de `NSWorkspace` (decisión del usuario); `device` en `page`; `port` en `devices`; `color` en el catálogo y el orden de las luces; la ruta del socket en `engine_info`; `suite.json` en la raíz; una conexión por app. Sigue siendo `nu9ve-surface/1`: nadie la usaba.

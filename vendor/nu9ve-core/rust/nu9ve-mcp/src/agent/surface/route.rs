@@ -289,8 +289,19 @@ impl Surface {
             .filter(|m| m.enabled)
     }
 
+    /// The app's map for a port: its `match`, and with a known profile one of the profile's `ports` too.
+    /// `match: "Launchpad Pro"` is in «Launchpad Pro Live Port» as well, which the profile does not list
+    /// (two devices, and two sources connecting at once).
     fn device_map(&self, app: &App, port: &str) -> Option<&DeviceMap> {
-        self.map_of(app)?.device(port)
+        self.map_of(app)?.devices.iter().find(|d| {
+            d.matches_port(port)
+                && d.profile.as_ref().is_none_or(|id| {
+                    self.profiles
+                        .iter()
+                        .find(|p| p.id == *id)
+                        .is_none_or(|p| p.matches(port))
+                })
+        })
     }
 
     /// §8: MIDI is open only while a connected app has a map turned on.
@@ -835,8 +846,10 @@ impl Surface {
             .collect();
         for port in gone {
             if let Some(mut d) = self.devices.remove(&port) {
+                // No app maps it any more (the last one left): a whole frame off, effects included,
+                // before the port closes.
                 if let Some(board) = &mut d.board {
-                    let off = board.darken();
+                    let off = board.blackout();
                     if !off.is_empty() {
                         out.push(Out::Midi(port.clone(), off));
                     }
@@ -1080,7 +1093,7 @@ impl Surface {
         let mut out = Vec::new();
         for (port, d) in &mut self.devices {
             if let Some(board) = &mut d.board {
-                let off = board.darken();
+                let off = board.blackout();
                 if !off.is_empty() {
                     out.push(Out::Midi(port.clone(), off));
                 }

@@ -1,15 +1,23 @@
 //! CoreMIDI for [`MidiSystem`], by direct FFI to the system frameworks: no third-party crate.
 //!
-//! A thread of its own creates the client and runs a `CFRunLoop`, where CoreMIDI delivers its
-//! notifications (a source appears or goes away). It sleeps in the kernel until one comes: nothing polls.
-//! Messages arrive on CoreMIDI's own receive thread. Both call the [`Sink`] directly.
+//! One CoreMIDI client per process, created the first time and never disposed: a process that disposed its
+//! client and created another got -2 from `MIDIClientCreate` for ever (the agent 0.5.0 on the M1).
+//! A thread of its own creates it and runs a `CFRunLoop`, where CoreMIDI delivers its notifications (a
+//! source appears or goes away). It sleeps in the kernel until one comes: nothing polls. Each [`CoreMidi`]
+//! has its own input port on that client; dropping it disposes only the port.
+//! CoreMIDI sends the notifications of every client of the process to the run loop that was current when
+//! `MIDIClientCreate` was first called, so that first call is always ours (a [`VirtualPort`] makes the
+//! process's client before its own). Messages arrive on CoreMIDI's own receive thread. Both call the
+//! [`Sink`] directly.
+//!
+//! CoreMIDI's calls that connect or disconnect a source wait for its input thread, and that thread waits
+//! for the lock of the open ports in [`Shared::receive`]: they are never made with that lock held.
 
 use crate::port::{MidiSystem, Piece, PortEvent, Sink, Splitter};
 use std::collections::BTreeMap;
 use std::ffi::{CString, c_char, c_void};
 use std::io;
-use std::sync::{Arc, Mutex, mpsc};
-use std::thread::JoinHandle;
+use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::time::Duration;
 
 type OSStatus = i32;
@@ -18,7 +26,6 @@ type MIDIClientRef = MIDIObjectRef;
 type MIDIPortRef = MIDIObjectRef;
 type MIDIEndpointRef = MIDIObjectRef;
 type CFStringRef = *const c_void;
-type CFRunLoopRef = *mut c_void;
 
 #[repr(C)]
 struct MIDINotification {
@@ -63,6 +70,7 @@ unsafe extern "C" {
         refcon: *mut c_void,
     ) -> OSStatus;
     fn MIDIPortDisconnectSource(port: MIDIPortRef, source: MIDIEndpointRef) -> OSStatus;
+    fn MIDIPortDispose(port: MIDIPortRef) -> OSStatus;
     fn MIDIGetNumberOfSources() -> usize;
     fn MIDIGetSource(index: usize) -> MIDIEndpointRef;
     fn MIDIGetNumberOfDestinations() -> usize;
@@ -108,9 +116,67 @@ unsafe extern "C" {
     fn CFStringGetCString(text: CFStringRef, buffer: *mut c_char, size: isize, encoding: u32)
     -> u8;
     fn CFRelease(object: *const c_void);
-    fn CFRunLoopGetCurrent() -> CFRunLoopRef;
     fn CFRunLoopRun();
-    fn CFRunLoopStop(run_loop: CFRunLoopRef);
+    fn CFRunLoopGetCurrent() -> *mut c_void;
+    fn CFRunLoopSourceCreate(
+        alloc: *const c_void,
+        order: isize,
+        context: *mut RunLoopSourceContext,
+    ) -> *mut c_void;
+    fn CFRunLoopAddSource(run_loop: *mut c_void, source: *mut c_void, mode: CFStringRef);
+    static kCFRunLoopDefaultMode: CFStringRef;
+}
+
+/// `CFRunLoopSourceContext`, version 0.
+#[repr(C)]
+struct RunLoopSourceContext {
+    version: isize,
+    info: *mut c_void,
+    retain: *const c_void,
+    release: *const c_void,
+    copy_description: *const c_void,
+    equal: *const c_void,
+    hash: *const c_void,
+    schedule: *const c_void,
+    cancel: *const c_void,
+    perform: extern "C" fn(*mut c_void),
+}
+
+extern "C" fn never(_: *mut c_void) {}
+
+/// Runs this thread's run loop for as long as the process lives. `CFRunLoopRun` returns at once from a
+/// run loop with no source, and CoreMIDI adds its own only at times: a source of ours that is never
+/// signalled keeps it asleep in the kernel until a notification comes.
+///
+/// # Safety
+/// Called once, on the thread that created the client.
+unsafe fn run_for_ever() {
+    let mut context = RunLoopSourceContext {
+        version: 0,
+        info: std::ptr::null_mut(),
+        retain: std::ptr::null(),
+        release: std::ptr::null(),
+        copy_description: std::ptr::null(),
+        equal: std::ptr::null(),
+        hash: std::ptr::null(),
+        schedule: std::ptr::null(),
+        cancel: std::ptr::null(),
+        perform: never,
+    };
+    // SAFETY: a valid context, copied by CoreFoundation; the source is kept for the life of the process
+    // and added to this thread's run loop, which then runs.
+    unsafe {
+        let source = CFRunLoopSourceCreate(std::ptr::null(), 0, &mut context);
+        if !source.is_null() {
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, kCFRunLoopDefaultMode);
+        }
+        loop {
+            CFRunLoopRun();
+            if source.is_null() {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }
+    }
 }
 
 unsafe extern "C" {
@@ -123,7 +189,28 @@ const SETUP_CHANGED: i32 = 1;
 const OBJECT_ADDED: i32 = 2;
 const OBJECT_REMOVED: i32 = 3;
 /// `kMIDIServerStartErr`: the MIDI server is still starting. Some runs report -304 for the same case.
-const SERVER_STARTING: [OSStatus; 2] = [-10839, -304];
+pub const SERVER_STARTING: [OSStatus; 2] = [-10839, -304];
+
+/// `MIDIClientCreate` failed with this status. Inside an [`io::Error`]: see [`client_status`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClientError(pub OSStatus);
+
+impl std::fmt::Display for ClientError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "MIDIClientCreate: {}", self.0)
+    }
+}
+
+impl std::error::Error for ClientError {}
+
+/// The status of a failed `MIDIClientCreate`, if that is what `error` is. Not [`SERVER_STARTING`] means
+/// this process will not get a client: an owner like the agent starts again.
+pub fn client_status(error: &io::Error) -> Option<OSStatus> {
+    error
+        .get_ref()
+        .and_then(|e| e.downcast_ref::<ClientError>())
+        .map(|e| e.0)
+}
 
 /// A CFString owned here, released on drop.
 struct CfString(CFStringRef);
@@ -261,31 +348,49 @@ struct Open {
     splitter: Splitter,
 }
 
-/// Shared with CoreMIDI's callbacks.
+/// Shared with CoreMIDI's callbacks. A [`CoreMidi`] that is dropped leaves its `Shared` behind, empty and
+/// without its sink: a callback already running may still read it.
 struct Shared {
-    sink: Sink,
+    sink: Mutex<Option<Sink>>,
     known: Mutex<Vec<String>>,
     open: Mutex<BTreeMap<String, Open>>,
-    input: Mutex<MIDIPortRef>,
 }
 
 impl Shared {
     /// After a notification: which sources came and went. An open one that went away is closed.
     fn rescan(&self) {
-        let now: Vec<String> = sources().into_iter().map(|(n, _)| n).collect();
-        let Ok(mut known) = self.known.lock() else {
+        let mut events = Vec::new();
+        {
+            let Ok(mut known) = self.known.lock() else {
+                return;
+            };
+            // Read with the lock held: a rescan with an older listing must not undo a newer one.
+            let now: Vec<String> = sources().into_iter().map(|(n, _)| n).collect();
+            for gone in known.iter().filter(|n| !now.contains(n)) {
+                if let Ok(mut open) = self.open.lock() {
+                    open.remove(gone);
+                }
+                events.push(PortEvent::Disconnected { name: gone.clone() });
+            }
+            for came in now.iter().filter(|n| !known.contains(n)) {
+                events.push(PortEvent::Connected { name: came.clone() });
+            }
+            *known = now;
+        }
+        self.emit(events);
+    }
+
+    /// Calls the sink with no lock of ours held.
+    fn emit(&self, events: Vec<PortEvent>) {
+        if events.is_empty() {
+            return;
+        }
+        let Some(sink) = self.sink.lock().ok().and_then(|s| s.clone()) else {
             return;
         };
-        for gone in known.iter().filter(|n| !now.contains(n)) {
-            if let Ok(mut open) = self.open.lock() {
-                open.remove(gone);
-            }
-            (self.sink)(PortEvent::Disconnected { name: gone.clone() });
+        for event in events {
+            sink(event);
         }
-        for came in now.iter().filter(|n| !known.contains(n)) {
-            (self.sink)(PortEvent::Connected { name: came.clone() });
-        }
-        *known = now;
     }
 
     fn receive(&self, list: *const c_void, source: MIDIEndpointRef) {
@@ -319,16 +424,25 @@ impl Shared {
                 }
             }
         }
-        for event in events {
-            (self.sink)(event);
-        }
+        self.emit(events);
     }
 }
 
-extern "C" fn on_notification(notification: *const MIDINotification, refcon: *mut c_void) {
-    // SAFETY: refcon is the Shared that outlives the client; the notification is valid for this call.
-    let (shared, id) = unsafe { (&*(refcon as *const Shared), (*notification).message_id) };
-    if matches!(id, SETUP_CHANGED | OBJECT_ADDED | OBJECT_REMOVED) {
+extern "C" fn on_notification(notification: *const MIDINotification, _: *mut c_void) {
+    // SAFETY: the notification is valid for this call.
+    let id = unsafe { (*notification).message_id };
+    if !matches!(id, SETUP_CHANGED | OBJECT_ADDED | OBJECT_REMOVED) {
+        return;
+    }
+    let Some(client) = CLIENT.lock().ok().and_then(|c| *c) else {
+        return;
+    };
+    let live: Vec<Arc<Shared>> = client
+        .listeners
+        .lock()
+        .map(|l| l.iter().filter_map(Weak::upgrade).collect())
+        .unwrap_or_default();
+    for shared in live {
         shared.rescan();
     }
 }
@@ -339,21 +453,29 @@ extern "C" fn on_packets(list: *const c_void, refcon: *mut c_void, source: *mut 
     shared.receive(list, source as usize as MIDIEndpointRef);
 }
 
-/// The CoreMIDI system of this process. Dropping it disposes the client and ends its thread.
-pub struct CoreMidi {
-    shared: Arc<Shared>,
+/// The process's one client, its output port and the systems that listen to its notifications.
+struct Client {
     client: MIDIClientRef,
     output: MIDIPortRef,
-    run_loop: usize,
-    thread: Option<JoinHandle<()>>,
+    listeners: Mutex<Vec<Weak<Shared>>>,
 }
 
-fn create_client(name: &CfString, refcon: *mut c_void) -> Result<MIDIClientRef, OSStatus> {
+/// Created by the first [`CoreMidi`] that succeeds and kept until the process ends.
+static CLIENT: Mutex<Option<&'static Client>> = Mutex::new(None);
+
+fn create_client(name: &CfString) -> Result<MIDIClientRef, OSStatus> {
     let mut status = -1;
     for attempt in 0..10 {
         let mut client = 0;
-        // SAFETY: refcon points to a Shared kept alive until the client is disposed.
-        status = unsafe { MIDIClientCreate(name.0, Some(on_notification), refcon, &mut client) };
+        // SAFETY: a name and an out pointer; the notify proc reads the process's client, not a refcon.
+        status = unsafe {
+            MIDIClientCreate(
+                name.0,
+                Some(on_notification),
+                std::ptr::null_mut(),
+                &mut client,
+            )
+        };
         if status == 0 {
             return Ok(client);
         }
@@ -365,77 +487,98 @@ fn create_client(name: &CfString, refcon: *mut c_void) -> Result<MIDIClientRef, 
     Err(status)
 }
 
+/// The process's client, created on its own thread the first time. A failure is not kept: the next call
+/// tries again.
+fn client(name: &str) -> io::Result<&'static Client> {
+    let mut slot = CLIENT.lock().map_err(|_| io::Error::other("poisoned"))?;
+    if let Some(client) = *slot {
+        return Ok(client);
+    }
+    let (tx, rx) = mpsc::channel::<io::Result<(MIDIClientRef, MIDIPortRef)>>();
+    let name = name.to_owned();
+    // CoreMIDI delivers the client's notifications on the run loop of the thread that created it, which
+    // runs as long as the process.
+    std::thread::Builder::new()
+        .name("nu9ve-midi".into())
+        .spawn(move || {
+            let ready = (|| {
+                let client = create_client(&CfString::new(&name))
+                    .map_err(|s| io::Error::other(ClientError(s)))?;
+                let mut output = 0;
+                let cout = CfString::new(&format!("{name} out"));
+                // SAFETY: a live client and an out pointer.
+                let status = unsafe { MIDIOutputPortCreate(client, cout.0, &mut output) };
+                if status != 0 {
+                    // SAFETY: our client, not shared yet.
+                    unsafe { MIDIClientDispose(client) };
+                    return Err(io::Error::other(format!("MIDI output port: {status}")));
+                }
+                Ok((client, output))
+            })();
+            let ok = ready.is_ok();
+            let _ = tx.send(ready);
+            if ok {
+                // SAFETY: runs this thread's own run loop; nothing stops it.
+                unsafe { run_for_ever() };
+            }
+        })?;
+    let (client, output) = rx
+        .recv()
+        .map_err(|_| io::Error::other("the MIDI thread ended"))??;
+    let client: &'static Client = Box::leak(Box::new(Client {
+        client,
+        output,
+        listeners: Mutex::new(Vec::new()),
+    }));
+    *slot = Some(client);
+    Ok(client)
+}
+
+/// A MIDI system on the process's client. Dropping it disconnects its sources and disposes its input
+/// port; the client stays.
+pub struct CoreMidi {
+    shared: Arc<Shared>,
+    client: &'static Client,
+    input: MIDIPortRef,
+}
+
 impl CoreMidi {
-    /// Opens a client called `name`. It reports every source present as `Connected` right away. Retries
-    /// for a few seconds while the MIDI server is starting.
+    /// A system on the process's client, which is called `name` if this creates it. It reports every
+    /// source present as `Connected` right away. Retries for a few seconds while the MIDI server is
+    /// starting; a client that cannot be created is a [`ClientError`] (see [`client_status`]).
     pub fn new(name: &str, sink: Sink) -> io::Result<Self> {
+        let client = client(name)?;
         let shared = Arc::new(Shared {
-            sink,
+            sink: Mutex::new(Some(sink)),
             known: Mutex::new(Vec::new()),
             open: Mutex::new(BTreeMap::new()),
-            input: Mutex::new(0),
         });
-        type Ready = io::Result<(MIDIClientRef, MIDIPortRef, MIDIPortRef, usize)>;
-        let (tx, rx) = mpsc::channel::<Ready>();
-        let refcon = Arc::as_ptr(&shared) as usize;
-        let name = name.to_owned();
-        let thread = std::thread::Builder::new()
-            .name("nu9ve-midi".into())
-            .spawn(move || {
-                let ready = (|| {
-                    let client = create_client(&CfString::new(&name), refcon as *mut c_void)
-                        .map_err(|s| io::Error::other(format!("MIDIClientCreate: {s}")))?;
-                    let (mut input, mut output) = (0, 0);
-                    let cin = CfString::new(&format!("{name} in"));
-                    let cout = CfString::new(&format!("{name} out"));
-                    // SAFETY: a live client; the read proc's refcon is the same Shared.
-                    let ports = unsafe {
-                        (
-                            MIDIInputPortCreate(
-                                client,
-                                cin.0,
-                                on_packets,
-                                refcon as *mut c_void,
-                                &mut input,
-                            ),
-                            MIDIOutputPortCreate(client, cout.0, &mut output),
-                        )
-                    };
-                    if ports != (0, 0) {
-                        // SAFETY: our client.
-                        unsafe { MIDIClientDispose(client) };
-                        return Err(io::Error::other(format!("MIDI ports: {ports:?}")));
-                    }
-                    // SAFETY: the run loop of this thread, valid while the thread lives.
-                    let run_loop = unsafe { CFRunLoopGetCurrent() } as usize;
-                    Ok((client, input, output, run_loop))
-                })();
-                let ok = ready.is_ok();
-                let _ = tx.send(ready);
-                if ok {
-                    // CoreMIDI delivers its notifications on this run loop. It returns when stopped.
-                    // SAFETY: runs this thread's own run loop.
-                    unsafe { CFRunLoopRun() };
-                }
-            })?;
-        let (client, input, output, run_loop) = rx
-            .recv()
-            .map_err(|_| io::Error::other("the MIDI thread ended"))??;
-        if let Ok(mut port) = shared.input.lock() {
-            *port = input;
+        let mut input = 0;
+        let cin = CfString::new(&format!("{name} in"));
+        // SAFETY: a live client; the read proc's refcon is this Shared, which is never freed while a
+        // callback may read it (see Drop).
+        let status = unsafe {
+            MIDIInputPortCreate(
+                client.client,
+                cin.0,
+                on_packets,
+                Arc::as_ptr(&shared) as *mut c_void,
+                &mut input,
+            )
+        };
+        if status != 0 {
+            return Err(io::Error::other(format!("MIDI input port: {status}")));
+        }
+        if let Ok(mut l) = client.listeners.lock() {
+            l.retain(|w| w.strong_count() > 0);
+            l.push(Arc::downgrade(&shared));
         }
         shared.rescan();
         Ok(Self {
             shared,
             client,
-            output,
-            run_loop,
-            thread: Some(thread),
+            input,
         })
-    }
-
-    fn input(&self) -> MIDIPortRef {
-        self.shared.input.lock().map(|p| *p).unwrap_or(0)
     }
 }
 
@@ -451,32 +594,41 @@ impl MidiSystem for CoreMidi {
                 format!("no MIDI source {name}"),
             ));
         };
-        let mut open = self
-            .shared
-            .open
-            .lock()
-            .map_err(|_| io::Error::other("poisoned"))?;
-        if open.get(name).is_some_and(|o| o.source == source) {
-            return Ok(());
-        }
-        if let Some(old) = open.remove(name) {
+        // The entry goes in first, so the packets that come as soon as the source is connected find it;
+        // the connection itself is made with the lock released (see the module).
+        let old = {
+            let mut open = self
+                .shared
+                .open
+                .lock()
+                .map_err(|_| io::Error::other("poisoned"))?;
+            if open.get(name).is_some_and(|o| o.source == source) {
+                return Ok(());
+            }
+            open.insert(
+                name.to_owned(),
+                Open {
+                    source,
+                    destination: destination(name),
+                    splitter: Splitter::default(),
+                },
+            )
+        };
+        if let Some(old) = old {
             // SAFETY: our input port and a source it was connected to.
-            unsafe { MIDIPortDisconnectSource(self.input(), old.source) };
+            unsafe { MIDIPortDisconnectSource(self.input, old.source) };
         }
         // SAFETY: our input port; the refcon is the endpoint, read back in the read proc.
         let status =
-            unsafe { MIDIPortConnectSource(self.input(), source, source as usize as *mut c_void) };
+            unsafe { MIDIPortConnectSource(self.input, source, source as usize as *mut c_void) };
         if status != 0 {
+            if let Ok(mut open) = self.shared.open.lock()
+                && open.get(name).is_some_and(|o| o.source == source)
+            {
+                open.remove(name);
+            }
             return Err(io::Error::other(format!("MIDIPortConnectSource: {status}")));
         }
-        open.insert(
-            name.to_owned(),
-            Open {
-                source,
-                destination: destination(name),
-                splitter: Splitter::default(),
-            },
-        );
         Ok(())
     }
 
@@ -489,7 +641,7 @@ impl MidiSystem for CoreMidi {
             .and_then(|mut o| o.remove(name));
         if let Some(old) = removed {
             // SAFETY: our input port and a source it was connected to.
-            unsafe { MIDIPortDisconnectSource(self.input(), old.source) };
+            unsafe { MIDIPortDisconnectSource(self.input, old.source) };
         }
     }
 
@@ -513,7 +665,7 @@ impl MidiSystem for CoreMidi {
             port.destination
         };
         match destination {
-            Some(d) => send_to(self.output, d, messages),
+            Some(d) => send_to(self.client.output, d, messages),
             None => Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("{name} has no destination for its lights"),
@@ -524,13 +676,24 @@ impl MidiSystem for CoreMidi {
 
 impl Drop for CoreMidi {
     fn drop(&mut self) {
-        // SAFETY: our client; after this no callback runs, so the Shared can go.
-        unsafe { MIDIClientDispose(self.client) };
-        // SAFETY: the run loop of our thread, which is still alive until joined.
-        unsafe { CFRunLoopStop(self.run_loop as CFRunLoopRef) };
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+        if let Ok(mut s) = self.shared.sink.lock() {
+            *s = None;
         }
+        let open = self
+            .shared
+            .open
+            .lock()
+            .map(|mut o| std::mem::take(&mut *o))
+            .unwrap_or_default();
+        for old in open.into_values() {
+            // SAFETY: our input port and a source it was connected to; no lock of ours is held.
+            unsafe { MIDIPortDisconnectSource(self.input, old.source) };
+        }
+        // SAFETY: our own input port, disposed once; the client stays for the next system.
+        unsafe { MIDIPortDispose(self.input) };
+        // A read proc may still be running with this refcon: the Shared, now empty and without a sink, is
+        // left behind (a few bytes per system).
+        std::mem::forget(self.shared.clone());
     }
 }
 
@@ -557,6 +720,9 @@ extern "C" fn ignore_notification(_: *const MIDINotification, _: *mut c_void) {}
 
 impl VirtualPort {
     pub fn new(name: &str) -> io::Result<Self> {
+        // CoreMIDI sends every client's notifications to the run loop of the thread that called
+        // `MIDIClientCreate` first in the process: that is the process's client, on its own thread.
+        client("nu9ve-midi")?;
         let cf = CfString::new(name);
         let mut status = -1;
         let mut client = 0;

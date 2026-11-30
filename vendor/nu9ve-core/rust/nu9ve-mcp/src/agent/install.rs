@@ -378,11 +378,22 @@ mod startup {
             .success())
     }
 
-    /// Stops and unloads the agent's startup, if it is loaded. Not verified on a real LaunchAgent.
+    /// Whether launchd has the agent's service loaded in this user's GUI domain.
+    #[cfg(target_os = "macos")]
+    fn loaded() -> io::Result<bool> {
+        launchctl(&["print", &format!("{}/{LABEL}", domain())])
+    }
+
+    /// Stops and unloads the agent's startup, if it is loaded. `bootout` returns before launchd has
+    /// finished with the service, and a `bootstrap` right after fails: it waits until it is gone.
     pub fn remove(unregister: bool) -> io::Result<()> {
         #[cfg(target_os = "macos")]
         {
             launchctl(&["bootout", &format!("{}/{LABEL}", domain())])?;
+            let deadline = Instant::now() + STOP_WAIT;
+            while loaded()? && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(100));
+            }
             if unregister {
                 match fs::remove_file(plist_path()?) {
                     Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
@@ -406,7 +417,10 @@ mod startup {
         Ok(())
     }
 
-    /// Writes and loads the startup, which starts the agent. Not verified on a real LaunchAgent or task.
+    /// Writes and loads the startup, which starts the agent in the user's GUI domain (`gui/<uid>`), with
+    /// launchd's environment and not the app's that ran the install. `bootstrap` is tried again for a few
+    /// seconds (launchd may still be unloading the old one); if the service stays loaded it is restarted
+    /// with `kickstart -k`; if neither works it is an error, never an agent left stopped in silence.
     pub fn add(binary: &Path, dir: &Path) -> io::Result<&'static str> {
         #[cfg(target_os = "macos")]
         {
@@ -420,10 +434,24 @@ mod startup {
                 nu9ve_fs::SyncMode::Plain,
             )?;
             set_mode(&path, 0o644)?;
-            if !launchctl(&["bootstrap", &domain(), &path.to_string_lossy()])? {
-                launchctl(&["kickstart", "-k", &format!("{}/{LABEL}", domain())])?;
+            let plist = path.to_string_lossy().into_owned();
+            let deadline = Instant::now() + STOP_WAIT;
+            loop {
+                if launchctl(&["bootstrap", &domain(), &plist])? {
+                    return Ok("launchd");
+                }
+                if Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
             }
-            Ok("launchd")
+            if loaded()? && launchctl(&["kickstart", "-k", &format!("{}/{LABEL}", domain())])? {
+                return Ok("launchd");
+            }
+            Err(other(format!(
+                "launchd did not load {LABEL} in {}; the agent is installed but not running",
+                domain()
+            )))
         }
         #[cfg(windows)]
         {

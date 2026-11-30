@@ -50,9 +50,10 @@ public final class SurfaceClient {
     }
 
     /// An effect the agent draws on the controller (surface §4.1). The app declares it once and changes
-    /// it only when its meaning changes; the agent draws every frame.
+    /// it only when its meaning changes; the agent draws every frame. `sweep` (bars across the rows, away
+    /// from the anchor's row) needs an agent that lists it in `effectKinds` (0.5.1 and later).
     public struct Effect: Equatable, Sendable {
-        public enum Kind: String, Sendable, CaseIterable { case breathe, particles, converge, glow, burst, finish }
+        public enum Kind: String, Sendable, CaseIterable { case breathe, particles, converge, glow, burst, finish, sweep }
         public enum Region: Equatable, Sendable {
             /// The half by columns and rows of the anchor's grid that holds the anchor (on the Launchpad, a 4×4).
             case quadrant
@@ -161,6 +162,44 @@ public final class SurfaceClient {
         folderWatch?.cancel(); folderWatch = nil
         connection?.send(["type": "bye"])
         connection?.close(); connection = nil
+    }
+
+    /// How long `leave` waits, by default, between switching everything off and `bye`.
+    public static let leaveDelay: Duration = .milliseconds(350)
+
+    /// On quit, or when the app turns its controller off: every action of the catalog off (with no light
+    /// of its own), every effect stopped, a moment for the agent to draw that, then `bye` (`stop`). `then`
+    /// runs when it is safe to quit. Without the moment, an agent that loses its last app may close the
+    /// device on the frame before. Not connected: `stop` and `then` at once.
+    ///
+    /// In the app, from `applicationShouldTerminate`:
+    /// `surface.leave { NSApp.reply(toApplicationShouldTerminate: true) }; return .terminateLater`.
+    public func leave(after delay: Duration = SurfaceClient.leaveDelay, then: @escaping @MainActor () -> Void) {
+        guard !stopped, connection != nil, mode == .agent else { stop(); then(); return }
+        retry?.cancel(); retry = nil
+        var off: [String: State] = [:]
+        for item in catalog {
+            let arguments: [String?] = item.arguments.isEmpty ? [nil] : item.arguments.map(\.value)
+            for argument in arguments {
+                let s = State(item.id, argument: argument, .off)
+                off[s.key] = s
+            }
+        }
+        for s in states.values { off[s.key] = State(s.action, argument: s.argument, .off) }
+        update(off.values.sorted { $0.key < $1.key })
+        stopAllEffects()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            self?.stop()
+            then()
+        }
+    }
+
+    /// `leave`, awaited.
+    public func leave(after delay: Duration = SurfaceClient.leaveDelay) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            leave(after: delay) { done.resume() }
+        }
     }
 
     /// The app's states now: only those that changed since the last call are sent.

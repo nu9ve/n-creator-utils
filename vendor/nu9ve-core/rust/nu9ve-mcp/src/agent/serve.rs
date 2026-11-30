@@ -17,6 +17,13 @@ const EVERY: Duration = Duration::from_secs(180);
 /// A change is published once things settle for this long: an engine writes its record, a disk mounts.
 const SETTLE: Duration = Duration::from_millis(800);
 
+/// The surface loop on one event longer than this is stuck (a call into CoreMIDI that never returns).
+#[cfg(target_os = "macos")]
+const STUCK: Duration = Duration::from_secs(20);
+/// After this many refused CoreMIDI clients the agent starts again.
+#[cfg(target_os = "macos")]
+const CLIENT_REFUSED: u32 = 3;
+
 /// Set when the service has to stop: a signal, or `engine_shutdown` from the suite engine.
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -34,6 +41,31 @@ pub(super) fn log(message: &str) {
         "{} nu9ve agent: {message}",
         nu9ve_device::now_utc()
     );
+}
+
+/// Whether launchd started this agent (its LaunchAgent): launchd then starts it again when it fails.
+fn under_launchd() -> bool {
+    std::env::var("XPC_SERVICE_NAME").is_ok_and(|n| n == super::install::LABEL)
+}
+
+/// The agent cannot go on in this process. Under launchd it exits with a failure, and launchd starts a
+/// new one (`KeepAlive` with `SuccessfulExit` false); started otherwise (by hand, QA) it runs itself again
+/// with the same arguments and environment. Neither waits for the threads, which may be stuck: the serve
+/// lock and the sockets close with the process (all opened close-on-exec).
+#[cfg(unix)]
+pub(super) fn restart(reason: &str) -> ! {
+    log(&format!("starting again: {reason}"));
+    if !under_launchd()
+        && let Ok(exe) = std::env::current_exe()
+    {
+        use std::os::unix::process::CommandExt;
+        let e = std::process::Command::new(exe)
+            .args(std::env::args_os().skip(1))
+            .exec();
+        log(&format!("could not run again: {e}"));
+    }
+    // SAFETY: ends the process at once, with no exit handlers that a stuck thread could block.
+    unsafe { libc::_exit(75) }
 }
 
 /// The lock that makes this the only agent serving from its folder. Its text says who holds it.
@@ -456,14 +488,31 @@ type SurfaceServer = ();
 /// open their controller directly (surface §1).
 #[cfg(target_os = "macos")]
 fn start_surface(dir: &Path) -> SurfaceServer {
+    use nu9ve_midi::coremidi::{SERVER_STARTING, client_status};
     use nu9ve_midi::{MidiSystem, coremidi::CoreMidi};
     let (socket, controllers, recording) = super::surface::paths(dir);
+    // A client CoreMIDI refuses for a reason other than the server starting is refused for ever in this
+    // process (-2 on the M1): after a few, the agent starts again.
+    let mut refused = 0;
     let config = super::surface::Config {
         socket,
         controllers,
         recording,
-        midi: Box::new(|sink| {
-            Ok(Box::new(CoreMidi::new("nu9ve agent", sink)?) as Box<dyn MidiSystem>)
+        midi: Box::new(move |sink| match CoreMidi::new("nu9ve agent", sink) {
+            Ok(midi) => Ok(Box::new(midi) as Box<dyn MidiSystem>),
+            Err(e) => {
+                if client_status(&e).is_some_and(|s| !SERVER_STARTING.contains(&s)) {
+                    refused += 1;
+                    if refused >= CLIENT_REFUSED {
+                        restart(&format!("{e}, {refused} times in this process"));
+                    }
+                }
+                Err(e)
+            }
+        }),
+        stuck: Some(super::surface::Stuck {
+            after: STUCK,
+            then: Box::new(|why| restart(why)),
         }),
     };
     match super::surface::Server::start(config) {
@@ -493,9 +542,14 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     let _lock = ServeLock::take(&agent.dir)?;
     let mut watcher = Watcher::new(watched())?;
     log(&format!(
-        "serving {} (pid {})",
+        "serving {} (pid {}, {})",
         agent.device_id(),
-        std::process::id()
+        std::process::id(),
+        if under_launchd() {
+            "started by launchd"
+        } else {
+            "started by hand"
+        }
     ));
     // nu9ve-surface-v1: dropped on every way out, which darkens the controller and tells the apps (§7).
     let surface = start_surface(&agent.dir);

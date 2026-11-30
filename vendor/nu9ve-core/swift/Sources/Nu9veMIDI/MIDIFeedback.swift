@@ -6,6 +6,22 @@ import Foundation
 /// Colors an app can ask for. A profile maps each to the closest value it has.
 public enum MIDIColor: String, Codable, CaseIterable, Sendable {
     case red, orange, yellow, green, cyan, blue, purple, pink, white
+
+    /// The named color closest to an exact one, by hue: what goes in `color` next to `rgb` (surface §4)
+    /// for an agent or a controller that knows only the nine. A gray, or a color with less than a quarter
+    /// of chroma, is `white`.
+    public static func nearest(_ rgb: MIDILight.RGB) -> MIDIColor {
+        let r = Double(rgb.red) / 255, g = Double(rgb.green) / 255, b = Double(rgb.blue) / 255
+        let high = max(r, g, b), low = min(r, g, b), chroma = high - low
+        guard high > 0, chroma / high >= 0.25 else { return .white }
+        var hue: Double
+        if high == r { hue = (g - b) / chroma } else if high == g { hue = (b - r) / chroma + 2 } else { hue = (r - g) / chroma + 4 }
+        hue = (hue * 60).truncatingRemainder(dividingBy: 360)
+        if hue < 0 { hue += 360 }
+        let named: [(Double, MIDIColor)] = [(0, .red), (30, .orange), (60, .yellow), (120, .green), (180, .cyan),
+                                            (230, .blue), (275, .purple), (320, .pink), (360, .red)]
+        return named.min { abs($0.0 - hue) < abs($1.0 - hue) }!.1
+    }
 }
 
 public struct MIDILight: Hashable, Sendable {

@@ -91,7 +91,7 @@ Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warni
 | --- | --- | --- |
 | `schemaVersion` | Sí | `1`. Otro valor no se lee |
 | `enabled` | Sí | Interruptor general. Apagado, la app no abre el sistema MIDI |
-| `devices[].match` | Sí | Subcadena del nombre del puerto, sin distinguir mayúsculas, como los alias del perfil |
+| `devices[].match` | Sí | Subcadena del nombre del puerto, sin distinguir mayúsculas, como los alias del perfil. Con un `profile` conocido, el puerto también tiene que ser uno de los `ports` del perfil: `Launchpad Pro` está en «Launchpad Pro Live Port», que el perfil no lista |
 | `devices[].profile` | Sí | Id del perfil, o `null` para un aparato sin perfil |
 | `mappings[].control` | Uno de los dos | Id del control en el perfil. De una copia (`mirrorOf`) se guarda el principal |
 | `mappings[].key` | Uno de los dos | Dirección cruda: `kind`, `channel` desde 1 y `number` en decimal o hex. Para un aparato sin perfil, o un control que el perfil no tiene |

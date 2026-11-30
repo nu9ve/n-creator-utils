@@ -157,6 +157,8 @@ Cada sesión deja su informe y su fila en [adopción](adoption.md#nu9ve-surface-
 - **Decisiones de la implementación:** `quadrant` sale de la rejilla del ancla (sus controles del mismo `kind` y canal), sin campo nuevo en el perfil. Las partículas vuelan hacia controles de la región, para que se vean aunque el ancla esté en una esquina. `effect_stop` corta en el acto (sólo el reemplazo se funde). Un `once` que reemplaza a otro empieza su ciclo de nuevo; los demás conservan el reloj. El agente no guarda efectos: tras un reinicio, la app los vuelve a mandar (`SurfaceClient` lo hace solo, salvo los `once`). Mientras el aparato está fuera de su modo, el agente no manda acciones.
 - **Si `0Ah` u `0Bh` no funcionan en el aparato:** se quitan `paletteBatch` o `rgbBatch` del perfil y el agente vuelve a un mensaje por luz, sin otro cambio.
 
+**2026-11-30, `sweep`:** el efecto de líneas que pidió el usuario para «Transferir» en la compacta de nüün (antes `converge` y `glow`). Decisión del usuario el mismo día: se llama `sweep` y corre en ciclo (2 s), con `level` como brillo y sin avance 0–1. Va en el agente 0.5.1, con su referencia en `scripts/effect-vectors.py` y sus cuadros en los vectores; `SurfaceClient.Effect.Kind.sweep` en Swift.
+
 ## 9. Lo que falta ver a mano con el Launchpad Pro
 
 Con un agente de QA (`NU9VE_AGENT_DIR` y `NU9VE_DEVICE_FILE` en una carpeta propia, sin tocar el instalado) y una app con mapa para el Launchpad:

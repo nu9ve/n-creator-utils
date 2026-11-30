@@ -20,6 +20,8 @@ pub const BRIGHT: f64 = 0.5;
 pub const DIM: f64 = 0.15;
 const MAX_REGION: usize = 128;
 const ENERGY: f64 = 0.5;
+/// `sweep`: a bar every this many rows; one cycle moves them this far, so the cycle has no seam.
+const SWEEP_GAP: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum EffectKind {
@@ -29,16 +31,19 @@ pub enum EffectKind {
     Glow,
     Burst,
     Finish,
+    /// Bars across the rows, moving away from the anchor's row (surface §4.1, since 2026-11-30).
+    Sweep,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 6] = [
+    pub const ALL: [EffectKind; 7] = [
         EffectKind::Breathe,
         EffectKind::Particles,
         EffectKind::Converge,
         EffectKind::Glow,
         EffectKind::Burst,
         EffectKind::Finish,
+        EffectKind::Sweep,
     ];
 
     pub fn name(self) -> &'static str {
@@ -49,6 +54,7 @@ impl EffectKind {
             EffectKind::Glow => "glow",
             EffectKind::Burst => "burst",
             EffectKind::Finish => "finish",
+            EffectKind::Sweep => "sweep",
         }
     }
 
@@ -188,6 +194,7 @@ impl Effect {
             EffectKind::Glow => 3.0,
             EffectKind::Burst => 0.7,
             EffectKind::Finish => 1.4,
+            EffectKind::Sweep => 2.0,
         }
     }
 
@@ -463,6 +470,22 @@ pub fn intensities(
                     .map(|d| if *d < 0.5 { level * (1.0 - v) } else { 0.0 })
                     .collect()
             }
+        }
+        EffectKind::Sweep => {
+            // Bars across the rows of the region that move away from the anchor's row (or from its first
+            // row), a bar every SWEEP_GAP rows, each with a dimmer row behind it.
+            let y0 = match effect.anchor.as_deref().and_then(|a| face.spot(a)) {
+                Some(a) => spots[a].y,
+                None => region.iter().map(|i| spots[*i].y).fold(f64::MAX, f64::min),
+            };
+            let u = (t / 2.0) % 1.0;
+            region
+                .iter()
+                .map(|i| {
+                    let w = (u * SWEEP_GAP - (spots[*i].y - y0).abs()).rem_euclid(SWEEP_GAP);
+                    level * (1.0 - w / 2.0).max(0.0)
+                })
+                .collect()
         }
     };
     if capturing {

@@ -3,7 +3,7 @@
 //! test plays). Nothing touches CoreMIDI or the person's folders.
 #![cfg(target_os = "macos")]
 
-use nu9ve_mcp::agent::surface::{Config, Server};
+use nu9ve_mcp::agent::surface::{Config, Server, Stuck};
 use nu9ve_midi::{MidiSystem, PortEvent, Sink};
 use serde_json::{Value, json};
 use std::io::{self, Read, Write};
@@ -43,6 +43,8 @@ struct Wire {
     calls: usize,
     /// A slow output: each send takes this long.
     delay: Duration,
+    /// An open that does not return while this is set, like `MIDIPortConnectSource` in a deadlock.
+    hang: bool,
     systems: usize,
 }
 
@@ -56,6 +58,9 @@ impl MidiSystem for FakeSystem {
         vec![PORT.into()]
     }
     fn open(&mut self, name: &str) -> io::Result<()> {
+        while self.0.lock().unwrap().hang {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         self.0.lock().unwrap().open.push(name.into());
         Ok(())
     }
@@ -204,6 +209,7 @@ struct Setup {
     server: Option<Server>,
     root: PathBuf,
     midi: FakeMidi,
+    stuck: Option<Stuck>,
     _dir: tempfile::TempDir,
 }
 
@@ -217,6 +223,7 @@ impl Setup {
             _dir: dir,
             root,
             midi: FakeMidi::default(),
+            stuck: None,
             server: None,
         }
     }
@@ -233,6 +240,7 @@ impl Setup {
             controllers: self.root.join("controllers"),
             recording: Some(self.root.join("recording")),
             midi: self.midi.factory(),
+            stuck: self.stuck.take(),
         })
         .unwrap();
         self.server = Some(server);
@@ -696,7 +704,8 @@ fn an_effect_runs_is_replaced_and_stops() {
             "converge",
             "glow",
             "burst",
-            "finish"
+            "finish",
+            "sweep"
         ])
     );
     assert_eq!(welcome["fps"], 30);
@@ -1012,4 +1021,112 @@ fn a_slow_output_skips_frames_and_an_action_never_waits_for_them() {
     std::thread::sleep(Duration::from_millis(400));
     assert_eq!(s.midi.take_calls(), 0, "nothing was queued");
     s.midi.0.lock().unwrap().delay = Duration::ZERO;
+}
+
+#[test]
+fn a_loop_stuck_on_one_event_calls_the_watchdog() {
+    let mut s = Setup::new();
+    s.map(
+        "recorder",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    let tx = Mutex::new(tx);
+    s.stuck = Some(Stuck {
+        after: Duration::from_millis(300),
+        then: Box::new(move |why| {
+            let _ = tx.lock().unwrap().send(why.to_owned());
+        }),
+    });
+    let socket = s.start();
+    // An ordinary session never wakes it: every event ends well within its time.
+    let mut first = App::connect(&socket);
+    first.hello("recorder", catalog(), json!([]));
+    assert!(eventually(|| s.midi.is_open()));
+    first.send(json!({"type":"bye"}));
+    assert!(eventually(|| !s.midi.is_open()));
+    assert!(rx.recv_timeout(Duration::from_millis(600)).is_err());
+
+    // Opening the controller never returns: the watchdog says so once.
+    s.midi.0.lock().unwrap().hang = true;
+    let mut app = App::connect(&socket);
+    app.send(
+        json!({"type":"hello","contract":"nu9ve-surface/1","app":"recorder","pid":std::process::id(),
+        "process_start_us":1,"profile_id":null,"catalog":catalog(),"states":[]}),
+    );
+    let why = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the watchdog");
+    assert!(why.contains("surface loop"), "{why}");
+    s.midi.0.lock().unwrap().hang = false;
+    assert!(eventually(|| s.midi.is_open()));
+}
+
+#[test]
+fn a_port_the_profile_does_not_list_is_never_opened() {
+    let mut s = Setup::new();
+    s.map(
+        "recorder",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("recorder", catalog(), json!([]));
+    assert!(eventually(|| s.midi.is_open()));
+    // The Launchpad Pro also shows a Live Port: `match` is in its name, the profile lists only the
+    // Standalone Port.
+    s.midi.event(PortEvent::Connected {
+        name: "Launchpad Pro Live Port".into(),
+    });
+    app.send(json!({"type":"focus"}));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(s.midi.0.lock().unwrap().open, [PORT]);
+    let devices = app.next("devices");
+    assert_eq!(devices["devices"].as_array().unwrap().len(), 1, "{devices}");
+}
+
+/// What each pad shows after `sent`: its last message, a note value or an exact color.
+fn pads_after(sent: &[String]) -> std::collections::BTreeMap<u8, bool> {
+    let mut lit = std::collections::BTreeMap::new();
+    for m in sent {
+        let b: Vec<u8> = m
+            .split(' ')
+            .map(|x| u8::from_str_radix(x, 16).unwrap())
+            .collect();
+        match b.as_slice() {
+            [0x90, n, v] => {
+                lit.insert(*n, *v != 0);
+            }
+            [0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x0b, n, r, g, bl, 0xf7] => {
+                lit.insert(*n, (*r, *g, *bl) != (0, 0, 0));
+            }
+            _ => {}
+        }
+    }
+    lit
+}
+
+#[test]
+fn the_last_app_leaving_darkens_every_pad_effects_included() {
+    let mut s = Setup::new();
+    s.map("player", effects_map());
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("player", effects_catalog(), json!([]));
+    assert_eq!(app.next("page")["page"], true);
+    app.send(json!({"type":"effect","id":"glow","kind":"glow","region":"all","color":"cyan","level":1.0}));
+    assert!(eventually(|| pads_after(&s.midi.sent())
+        .values()
+        .filter(|l| **l)
+        .count()
+        > 30));
+    app.send(json!({"type":"bye"}));
+    assert!(eventually(|| !s.midi.is_open()));
+    let after = pads_after(&s.midi.sent());
+    let pads: Vec<u8> = (1..=8)
+        .flat_map(|r| (1..=8).map(move |c| r * 10 + c))
+        .collect();
+    for pad in pads {
+        assert_eq!(after.get(&pad), Some(&false), "pad {pad} is still lit");
+    }
 }

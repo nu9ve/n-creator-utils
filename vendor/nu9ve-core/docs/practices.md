@@ -144,6 +144,19 @@ Dónde están hoy, app por app:
 
 El CI está a mano en todas. nüün conserva un `.gitlab-ci.yml` sin remoto que no corre: conviene borrarlo para que nadie lo tome por el gate.
 
-## 7. Mantener esta guía
+## 7. Apps con controlador
+
+Lo que aprendió nüün en E2 ([efectos en el controlador](surface-effects-next.md)) al ser cliente de [`nu9ve-surface-v1`](../contracts/nu9ve-surface-v1.md) con el agente 0.5.0 y el Launchpad Pro, pedido por el usuario el 2026-11-30 para Stalker, SoundBender y las que vengan. El contrato dice qué se manda; esto, cómo lo hace bien una app.
+
+- **Al salir, apagar y esperar antes del `bye`.** Acciones a `off`, efectos fuera, unos 350 ms y `bye`: `SurfaceClient.leave(after:then:)` de `Nu9veSurface`. En `applicationShouldTerminate`, `surface.leave { NSApp.reply(toApplicationShouldTerminate: true) }` y `return .terminateLater`. Desde la 0.5.1 el agente también apaga el aparato al irse la última app, pero así la app no depende de eso y otra app que siga conectada no hereda sus luces.
+- **La ventana cerrada, minimizada u oculta cuenta como «fuera».** La app apaga lo suyo (`off` y `stopAllEffects`) y lo vuelve a poner al volver. Escuchar `NSWindow.willCloseNotification`, `didMiniaturizeNotification` y `didDeminiaturizeNotification`, y `NSApplication.didHideNotification` y `didUnhideNotification`; `didBecomeActive` sigue siendo el `focus` (§5). Una app que se queda con la ventana cerrada (en la barra de menús) deja el aparato como si se hubiera ido.
+- **Un registro `controller` por app.** `Logger(subsystem: <id de la app>, category: "controller")` con el modo de la superficie (`agent`, `waiting`, `direct`), la página, los aparatos con su `modeOK`, cada cambio de pantalla y cada pulsación con su estado. Con él se vio en nüün que llegaba la conexión pero no el `welcome` (el agente trabado). Se lee con `log stream --predicate 'category == "controller"'`.
+- **Pruebas con un agente falso, nunca con CoreMIDI real.** `FakeAgent` de `Nu9veSurfaceTesting` (target de ayuda en `swift/`) escucha en un `runtime/surface` temporal; la app se prueba con su controlador en `opensMIDI: false` (o lo que tenga para no abrir CoreMIDI). Abrir CoreMIDI en una prueba toca el aparato de la persona y puede pisar al agente. Las pruebas de CoreMIDI de verdad son del core (`nu9ve-midi`, con puertos virtuales).
+- **En las pruebas, esperar «contiene», no «el último efecto».** El orden de los mensajes varía (estados, efectos y `focus` salen por caminos distintos): esperar con un plazo (`eventually`) a que lo enviado contenga lo esperado, nunca a que el último mensaje sea uno dado. En nüün dos esperas por tiempo eran frágiles y se pasaron a `eventually`.
+- **Firmar siempre con la identidad del equipo.** Una build ad hoc (por ejemplo, olvidar `--identity`) hace que macOS vuelva a pedir permisos y el llavero vuelva a preguntar ([§2.1](#21-firmar-y-notarizar)). Si una build salió ad hoc, se reinstala firmada.
+
+Quién lo tiene hoy: nüün, todo (en su copia, con su `CatchupSurface.leave` y su `FakeAgent`; pasa a los del core al volver a fijarlo). Stalker y SoundBender, ninguno todavía.
+
+## 8. Mantener esta guía
 
 Una fila cambia cuando cambia lo que hace la app, con su línea en el CHANGELOG. Si una diferencia de las de arriba se vuelve un problema, la solución es una regla en un contrato (que sube de versión si rompe), no un cambio aquí.

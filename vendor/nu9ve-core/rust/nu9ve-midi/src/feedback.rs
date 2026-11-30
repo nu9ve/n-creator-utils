@@ -622,6 +622,26 @@ impl LightBoard {
     }
 
     /// Everything that was lit goes off, when the owner lets go of the controller.
+    /// Every lit control off, whatever was sent, in one frame (batched when the board batches). For the
+    /// last frame before a port closes: a light this board did not know it had lit (an effect's last frame
+    /// that went out late, a frame the device missed) goes dark too.
+    pub fn blackout(&mut self) -> Vec<Vec<u8>> {
+        let Some(feedback) = &self.profile.feedback else {
+            return Vec::new();
+        };
+        let lit: Vec<(&Control, Light)> = self
+            .profile
+            .controls
+            .iter()
+            .filter(|c| self.profile.is_lit(c))
+            .map(|c| (c, Light::OFF))
+            .collect();
+        let out = self.draw(feedback, &lit);
+        self.sent.clear();
+        self.wanted.clear();
+        out
+    }
+
     pub fn darken(&mut self) -> Vec<Vec<u8>> {
         let Some(feedback) = &self.profile.feedback else {
             return Vec::new();

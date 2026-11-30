@@ -3,68 +3,7 @@ import Foundation
 import Nu9veMIDI
 import Testing
 @testable import Nu9veSurface
-
-/// A fake agent: a Unix socket in `<folder>/runtime/surface` that records the frames it gets and sends
-/// what the test asks. One client at a time.
-final class FakeAgent: @unchecked Sendable {
-    let path: String
-    private let listener: Int32
-    private let lock = NSLock()
-    private var client: Int32 = -1
-    private var frames: [[String: Any]] = []
-
-    init(folder: URL, mode: mode_t = 0o600) throws {
-        let runtime = folder.appendingPathComponent("runtime")
-        try FileManager.default.createDirectory(at: runtime, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        path = runtime.appendingPathComponent("surface").path
-        unlink(path)
-        listener = socket(AF_UNIX, SOCK_STREAM, 0)
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes); $0[bytes.count] = 0 }
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        precondition(bound == 0 && listen(listener, 4) == 0)
-        chmod(path, mode)
-        Thread.detachNewThread { [self] in accept() }
-    }
-
-    private func accept() {
-        while true {
-            let fd = Darwin.accept(listener, nil, nil)
-            if fd < 0 { return }
-            lock.withLock { client = fd }
-            var header = [UInt8](repeating: 0, count: 4)
-            while recv(fd, &header, 4, MSG_WAITALL) == 4 {
-                let size = header.reduce(0) { $0 << 8 | Int($1) }
-                var payload = [UInt8](repeating: 0, count: size)
-                guard recv(fd, &payload, size, MSG_WAITALL) == size else { break }
-                if let m = try? JSONSerialization.jsonObject(with: Data(payload)) as? [String: Any] { lock.withLock { frames.append(m) } }
-            }
-        }
-    }
-
-    func send(_ message: [String: Any]) {
-        let payload = try! JSONSerialization.data(withJSONObject: message)
-        let n = payload.count
-        let frame = [UInt8(n >> 24), UInt8(n >> 16 & 0xff), UInt8(n >> 8 & 0xff), UInt8(n & 0xff)] + [UInt8](payload)
-        let fd = lock.withLock { client }
-        _ = frame.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
-    }
-
-    var received: [[String: Any]] { lock.withLock { frames } }
-    func types() -> [String] { received.compactMap { $0["type"] as? String } }
-
-    /// The agent goes away: its socket closes and its file is removed.
-    func stop() {
-        let fd = lock.withLock { client }
-        if fd >= 0 { shutdown(fd, SHUT_RDWR); close(fd) }
-        shutdown(listener, SHUT_RDWR); close(listener)
-        unlink(path)
-    }
-}
+import Nu9veSurfaceTesting
 
 /// A short folder: Unix socket paths end at 104 bytes.
 private func folder() -> URL {
@@ -90,7 +29,7 @@ private func client(_ dir: URL) -> SurfaceClient {
 }
 
 @MainActor
-@Suite(.serialized) struct SurfaceClientTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) struct SurfaceClientTests {
     @Test func helloStatesFocusActionsAndBye() async throws {
         let dir = folder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -281,5 +220,61 @@ extension SurfaceClientTests {
         #expect(surface.effects.isEmpty)
         surface.stop()
         agent.stop()
+    }
+}
+
+extension SurfaceClientTests {
+    /// Leaving: every action off and every effect stopped, then `bye` after the moment, then `then`.
+    @Test func leaveSwitchesOffWaitsAndSaysBye() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let agent = try FakeAgent(folder: dir)
+        defer { agent.stop() }
+        let surface = client(dir)
+        surface.start()
+        #expect(await eventually { agent.types() == ["hello"] })
+        agent.send(["type": "welcome", "contract": "nu9ve-surface/1", "agent": "0.5.1", "fps": 30,
+                    "effects": ["breathe", "particles", "converge", "glow", "burst", "finish"], "devices": []])
+        #expect(await eventually { surface.effectKinds.count == 6 })
+        surface.update([.init("record.toggle", .active, light: MIDILight(.red, motion: .pulse))])
+        surface.effect(.init(id: "glow", kind: .glow))
+        #expect(await eventually { agent.types() == ["hello", "states", "effect"] })
+
+        let asked = ContinuousClock.now
+        var left: Duration?
+        surface.leave(after: .milliseconds(300)) { left = ContinuousClock.now - asked }
+        #expect(await eventually { left != nil })
+        #expect(left! >= .milliseconds(300))
+        #expect(await eventually { agent.types().last == "bye" })
+        let types = agent.types()
+        // Contains, not «the last effect»: the order of the frames is not the test's business.
+        #expect(types.contains("effect_stop") && types.filter { $0 == "states" }.count == 2)
+        let off = agent.received.last { $0["type"] as? String == "states" }?["states"] as? [[String: Any]] ?? []
+        #expect(Set(off.compactMap { $0["action"] as? String }) == ["record.toggle", "mix.level"])
+        #expect(off.allSatisfy { $0["state"] as? String == "off" && $0["light"] == nil })
+        #expect(surface.effects.isEmpty)
+
+        // Not connected: at once.
+        var now = false
+        surface.leave { now = true }
+        #expect(now)
+    }
+}
+
+extension SurfaceClientTests {
+    /// `stop` wakes the accepting thread: a test process never stays alive on it.
+    @Test func theFakeAgentStopsItsThread() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let idle = try FakeAgent(folder: dir)
+        idle.stop()
+        #expect(await eventually { idle.finished }, "no client ever came: accept() was blocked")
+        let busy = try FakeAgent(folder: dir)
+        let surface = client(dir)
+        surface.start()
+        #expect(await eventually { busy.types() == ["hello"] })
+        busy.stop()
+        #expect(await eventually { busy.finished })
+        surface.stop()
     }
 }

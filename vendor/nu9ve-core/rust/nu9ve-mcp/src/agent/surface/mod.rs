@@ -35,6 +35,13 @@ const MAX_FILE: u64 = 1024 * 1024;
 /// Opens the MIDI system. Called when an app with a map connects; dropped when none is left.
 pub type MidiFactory = Box<dyn FnMut(Sink) -> io::Result<Box<dyn MidiSystem>> + Send>;
 
+/// What the agent does when the central loop is stuck on one event for longer than `after`: the agent
+/// starts again (`serve`). Nothing else can unstick a call into CoreMIDI that never returns.
+pub struct Stuck {
+    pub after: Duration,
+    pub then: Box<dyn Fn(&str) + Send>,
+}
+
 pub struct Config {
     /// `<agent folder>/runtime/surface`.
     pub socket: PathBuf,
@@ -43,6 +50,8 @@ pub struct Config {
     /// nu9ve-recording-v1 §1, or `None` to never read it.
     pub recording: Option<PathBuf>,
     pub midi: MidiFactory,
+    /// The watchdog of the central loop, or `None` for none.
+    pub stuck: Option<Stuck>,
 }
 
 /// §2 and §6: the socket in the agent folder, and the controllers and recording folders as its siblings
@@ -405,8 +414,83 @@ fn accept(listener: UnixListener, stop: i32, tx: Sender<Event>, closing: Arc<Ato
     }
 }
 
+/// Whether the central loop is on an event, and which: the watchdog waits on it without a timer while the
+/// loop waits for events.
+#[derive(Default)]
+struct Beat {
+    state: Mutex<(u64, bool, bool)>,
+    changed: Condvar,
+}
+
+impl Beat {
+    fn set(&self, busy: bool) {
+        if let Ok(mut s) = self.state.lock() {
+            if busy {
+                s.0 += 1;
+            }
+            s.1 = busy;
+        }
+        self.changed.notify_one();
+    }
+
+    fn stop(&self) {
+        if let Ok(mut s) = self.state.lock() {
+            s.2 = true;
+        }
+        self.changed.notify_one();
+    }
+
+    /// Sleeps until the loop takes an event, then gives it `after` to finish it. Returns when one event
+    /// took longer, or when the loop stopped (`false`).
+    fn watch(&self, after: Duration) -> bool {
+        let Ok(mut s) = self.state.lock() else {
+            return false;
+        };
+        loop {
+            while !s.1 && !s.2 {
+                s = match self.changed.wait(s) {
+                    Ok(s) => s,
+                    Err(_) => return false,
+                };
+            }
+            if s.2 {
+                return false;
+            }
+            let event = s.0;
+            let (next, timeout) = match self
+                .changed
+                .wait_timeout_while(s, after, |s| s.1 && s.0 == event && !s.2)
+            {
+                Ok(r) => r,
+                Err(_) => return false,
+            };
+            s = next;
+            if timeout.timed_out() && s.1 && s.0 == event && !s.2 {
+                return true;
+            }
+        }
+    }
+}
+
 /// Owns the surface, the MIDI system and the apps' outboxes. Every event ends here, one at a time.
 fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
+    let beat = Arc::new(Beat::default());
+    if let Some(stuck) = config.stuck.take() {
+        let beat = beat.clone();
+        std::thread::spawn(move || {
+            if beat.watch(stuck.after) {
+                (stuck.then)(&format!(
+                    "the surface loop has been on one event for more than {} s",
+                    stuck.after.as_secs()
+                ));
+            }
+        });
+    }
+    central_loop(config, rx, tx, &beat);
+    beat.stop();
+}
+
+fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat: &Beat) {
     let mut surface = Surface::new(nu9ve_midi::bundled_profiles());
     let mut midi: Option<Box<dyn MidiSystem>> = None;
     let mut apps: BTreeMap<Conn, Arc<Outbox>> = BTreeMap::new();
@@ -443,6 +527,7 @@ fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
                 }
             }
         };
+        beat.set(true);
         surface.set_now(clock());
         let ticked = matches!(event, Event::Tick);
         let outs = match event {
@@ -548,6 +633,7 @@ fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
         } else if !needs {
             blinking.store(false, Ordering::SeqCst);
         }
+        beat.set(false);
     }
 }
 
