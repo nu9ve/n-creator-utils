@@ -74,8 +74,24 @@ extension Model {
         updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
     }
 
+    /// The item has a plan in the batch: by its own key, or by its source (a plan saved under another key, such as
+    /// a finals plan saved as `delivery:` when its group was not known).
+    func saveAllPlanned(_ item: SaveAllItem) -> Bool {
+        if saveAllPlans[item.id] != nil { return true }
+        let source: String
+        switch item.action {
+        case .card(let path): source = path
+        case .stalker(let root): source = root
+        case .finals(let group): source = group["folder"].string
+        default: return false
+        }
+        guard !source.isEmpty else { return false }
+        return saveAllPlans.values.contains { $0.display["source"].string == source }
+    }
+
     /// `catchup.start` at Inicio: nüün comes to the front on «Poner al día», as with its button.
     func openSaveAllFromController() {
+        controllerVisited = []
         Logger(subsystem: "app.nu9ve.media", category: "controller").info("abre «Poner al día» desde el controlador")
         controllerReturn = ControllerReturn(route: route, presentation: presentation, wasActive: NSApp.isActive)
         openWindow?()
@@ -87,6 +103,7 @@ extension Model {
     /// there. Without a remembered view (the person opened it), only the screen closes.
     func leaveFromController() {
         showSaveAll = false
+        controllerVisited = []
         if let back = controllerReturn {
             route = back.route
             if back.presentation != presentation { changeMode?(back.presentation) }
@@ -104,6 +121,7 @@ extension Model {
         var request = request
         request["progress_id"] = .string(progressID)
         catchupSurface?.started()
+        controllerVisited = []
         operation(String(localized: "Aplicando planes revisados"), scope: .space) {
             var success = false
             defer {
@@ -142,7 +160,8 @@ extension Model {
     func ingestControllerStep(_ step: CatchupSurface.Step) {
         switch step {
         case .primary:
-            guard !busy else { return }
+            // After a failed step the screen may still show the previous plan: green does not add it; red goes back.
+            guard !busy, error.isEmpty else { return }
             switch ingestStep {
             case .source, .content:
                 if !source.isEmpty { goToStep(.destinations) }

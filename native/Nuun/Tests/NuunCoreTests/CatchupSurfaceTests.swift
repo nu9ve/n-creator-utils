@@ -136,7 +136,11 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         // The ingest: green and red, no catch-up effect.
         cycle.phase = .idle; cycle.busy = false; cycle.screen = .panel
         states = byAction(cycle)
-        #expect(states["catchup.start"]?.state == .off && states["nuun.confirm"]?.state == .available && cycle.effects.isEmpty)
+        #expect(states["catchup.start"]?.state == .off && states["nuun.confirm"]?.state == .available)
+        // Only the sparks around green and red, in their colors.
+        #expect(cycle.effects.map(\.id) == ["confirm.sparks", "cancel.sparks"])
+        #expect(cycle.effects.map(\.anchor) == ["pad-8-8", "pad-8-1"] && cycle.effects.map(\.color) == [.green, .red])
+        #expect(cycle.effects.allSatisfy { $0.kind == .particles && $0.region == .ring })
         cycle.screen = .home; cycle.phase = .failed
         #expect(byAction(cycle)["catchup.start"]?.state == .warning && cycle.effects.isEmpty)
         #expect(CatchupCycle.energy(0) == 0 && CatchupCycle.energy(400) == 1)
@@ -230,7 +234,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(await eventually { opened == 1 })
         #expect(steps.isEmpty)
         surface.update(screen: .sheet, pending: 100, busy: false)
-        #expect(await eventually { agent.effects().last?["kind"] as? String == "converge" })
+        #expect(await eventually { agent.effects().contains { $0["kind"] as? String == "converge" } })
         #expect(agent.state() == "active" && agent.state(CatchupCycle.confirm) == "available" && agent.state(CatchupCycle.cancel) == "available")
         press(agent)                                   // the button again on the sheet: nothing
         press(agent, CatchupCycle.confirm); press(agent, CatchupCycle.cancel)
@@ -286,7 +290,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         surface.finished(success: false)
         #expect(await eventually { agent.state() == "warning" && agent.stops().contains("catchup.glow") })
         #expect(!agent.effects().contains { $0["kind"] as? String == "finish" })
-        #expect(await eventually { surface.cycle.phase == .idle && agent.effects().last?["kind"] as? String == "converge" })
+        #expect(await eventually { surface.cycle.phase == .idle && agent.effects().contains { $0["kind"] as? String == "converge" } })
     }
 
     @Test func agentWithoutEffectsGetsOnlyTheLights() async throws {
@@ -351,7 +355,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         cycle.color = .cyan; cycle.screen = .panel
         let start = { (c: CatchupCycle) in c.states.first { $0.action == CatchupCycle.action }! }
         // The full window's ingest: no «Transferir».
-        #expect(start(cycle).state == .off && cycle.effects.isEmpty)
+        #expect(start(cycle).state == .off && cycle.effects.allSatisfy { $0.anchor != CatchupCycle.anchor })
         cycle.compact = true
         #expect(start(cycle).state == .available && start(cycle).light?.color == .green && start(cycle).light?.motion == .solid)
         cycle.awaiting = true
@@ -372,16 +376,22 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         surface.onOpen = { opened += 1 }
         surface.onStep = { steps.append($0) }
         surface.update(screen: .panel, pending: 100, busy: false, compact: true, awaiting: true)
-        #expect(await eventually { agent.effects().last?["kind"] as? String == "converge" && agent.effects().last?["color"] as? String == "green" })
+        #expect(await eventually { agent.effects().contains { $0["kind"] as? String == "converge" && $0["color"] as? String == "green" } })
+        #expect(agent.effects().contains { $0["id"] as? String == "confirm.sparks" })
         press(agent)
         #expect(await eventually { steps == [.primary] })
         #expect(opened == 0)
+        press(agent, CatchupCycle.confirm)
+        #expect(await eventually { steps == [.primary, .primary] })
+        #expect(await eventually { agent.effects().contains { $0["id"] as? String == "step.burst" && $0["anchor"] as? String == "pad-8-8" && $0["once"] as? Bool == true } })
         // Copying: glow with the progress; the button waits.
         surface.update(screen: .panel, pending: 100, busy: true, compact: true, awaiting: false, transfer: 0.2)
         #expect(await eventually { agent.effects().last?["kind"] as? String == "glow" && agent.effects().last?["level"] as? Double == 0.2 })
         press(agent)
         try await Task.sleep(for: .milliseconds(100))
-        #expect(steps == [.primary])
+        #expect(steps == [.primary, .primary])
+        // While it copies, green and red have no sparks.
+        #expect(await eventually { agent.stops().contains("confirm.sparks") && agent.stops().contains("cancel.sparks") })
         // Done and back to Inicio: the glow goes, the catch-up sparks come back.
         surface.update(screen: .home, pending: 100, busy: false)
         #expect(await eventually { agent.stops().contains("catchup.glow") && agent.effects().last?["kind"] as? String == "particles" })

@@ -46,7 +46,10 @@ public struct CatchupCycle: Equatable, Sendable {
     public static let anchor = "pad-1-8", confirmControl = "pad-8-8", cancelControl = "pad-8-1"
     /// Effect ids. `catchup` goes from particles to converge by replacement, so the agent keeps its phase.
     public static let sparks = "catchup", glow = "catchup.glow", burst = "catchup.burst", done = "catchup.done"
-    static let steady: Set<String> = [sparks, glow]
+    /// Green and red: medium sparks around each while they can be pressed, and a big burst from the one pressed
+    /// (asked by the user, 2026-11-30).
+    public static let confirmSparks = "confirm.sparks", cancelSparks = "cancel.sparks", pressed = "step.burst"
+    static let steady: Set<String> = [sparks, glow, confirmSparks, cancelSparks]
 
     public var phase: Phase = .idle
     public var screen: Screen = .other
@@ -108,6 +111,17 @@ public struct CatchupCycle: Equatable, Sendable {
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
     public var effects: [SurfaceClient.Effect] {
+        main + steps
+    }
+
+    /// Medium sparks around green and red while a screen waits for them; nothing while it applies or copies.
+    var steps: [SurfaceClient.Effect] {
+        guard stepping, !busy, !running else { return [] }
+        return [SurfaceClient.Effect(id: Self.confirmSparks, kind: .particles, anchor: Self.confirmControl, region: .ring, color: .green, energy: 0.35),
+                SurfaceClient.Effect(id: Self.cancelSparks, kind: .particles, anchor: Self.cancelControl, region: .ring, color: .red, energy: 0.2)]
+    }
+
+    var main: [SurfaceClient.Effect] {
         switch (screen, phase) {
         case (.home, .running(let fraction)), (.sheet, .running(let fraction)):
             return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: Self.anchor, region: .all,
@@ -336,9 +350,13 @@ public final class CatchupSurface {
             onOpen?()
         case CatchupCycle.confirm:
             guard cycle.stepping, !cycle.busy else { return }
+            client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.confirmControl,
+                                                region: .all, color: .green, once: true))
             onStep?(.primary)
         case CatchupCycle.cancel:
             guard cycle.stepping else { return }
+            client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.cancelControl,
+                                                region: .all, color: .red, once: true))
             onStep?(.secondary)
         default:
             break

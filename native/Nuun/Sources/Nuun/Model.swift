@@ -194,6 +194,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var controllerCommand: ControllerCommand?
     /// Where nüün was when the controller opened a screen.
     @ObservationIgnored var controllerReturn: ControllerReturn?
+    /// Pending items green already opened in this visit to «Poner al día»: each once, never in a loop.
+    @ObservationIgnored var controllerVisited: Set<String> = []
     /// The compact panel of the bar's indicator (nu9ve-interaction-v1 §7, size 2).
     var showActionPanel = false
     /// Where each saved delivery stands now (`closure.delivery_states`): the same reading as the Projects row.

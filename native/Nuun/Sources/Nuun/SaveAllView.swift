@@ -644,8 +644,10 @@ struct SaveAllSheet: View {
                 addFolder(folderPlan)
             } else if !showSelected {
                 if !selected.isEmpty { showSelected = true } else if !plans.isEmpty { calculate() }
-            } else if let next = selected.first(where: { model.saveAllPlans[$0.id] == nil }) {
-                // A pending item without a plan: its own step, as its button in the list.
+            } else if let next = selected.first(where: { !model.saveAllPlanned($0) && !model.controllerVisited.contains($0.id) }) {
+                // A pending item without a plan: its own step, as its button in the list, once per visit. One that
+                // could not be planned (its flow is missing) is skipped next time instead of opening it again.
+                model.controllerVisited.insert(next.id)
                 switch next.action {
                 case .work(let ids): prepareWork(next, ids: ids)
                 case .missions: reviewingExports = true
