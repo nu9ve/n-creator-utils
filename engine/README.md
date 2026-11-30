@@ -1,6 +1,6 @@
 # Motor de nüün en Rust
 
-Adoptado el 2026-11-09 ([análisis y ruta](../docs/platforms/rust-engine.md), [PLAN](../PLAN.md)). Habla el mismo protocolo que `python -S nu9ve.py media rpc-serve`: una línea JSON por petición `{id, method, params}` y una por respuesta, `{id, ok: true, data}` o `{id, ok: false, error: {code, message}}`. Python (`media/`) es el **oráculo** hasta que cada método llegue a paridad. Un método de lectura que todavía no está portado responde `not_ported` con un `reason`, y el cliente pregunta a otro motor.
+**El único motor desde el 2026-11-29** (F5 g: se borró `media/*.py`; lo de abajo que nombra a Python es historia de la paridad, con el dorado congelado en git). Adoptado el 2026-11-09 ([análisis y ruta](../docs/platforms/rust-engine.md), [PLAN](../PLAN.md)). Habla el mismo protocolo que `python -S nu9ve.py media rpc-serve`: una línea JSON por petición `{id, method, params}` y una por respuesta, `{id, ok: true, data}` o `{id, ok: false, error: {code, message}}`. Python (`media/`) es el **oráculo** hasta que cada método llegue a paridad. Un método de lectura que todavía no está portado responde `not_ported` con un `reason`, y el cliente pregunta a otro motor.
 
 | Crate | Qué tiene | Origen en Python |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Adoptado el 2026-11-09 ([análisis y ruta](../docs/platforms/rust-engine.md), [P
 | `crates/nu9ve-time` | Tiempo civil con la semántica de `datetime` de Python: `fromisoformat`, `isoformat`, `strftime` (C locale), `fromtimestamp` con redondeo a par y `astimezone()` con el algoritmo de CPython (`local_to_seconds`: pliegues y huecos de horario de verano). En Mac la hora local sale de `localtime_r`, la misma de Python, y respeta `TZ`; en Windows, de la zona del sistema (`chrono`). Para zonas IANA del manifiesto, `jiff` lee la base del sistema o las reglas incluidas para Windows | `datetime`, `media/evidence.py` |
 | `crates/nuun-recipe` | La receta como datos (`template.json`, transcripción de `TEMPLATE`), receta efectiva, familias de tarjeta por las dos primeras carpetas (contenido primero), resumen de `recipe` | `media/recipes.py`, `media/volumes.py` `card_hint` |
 | `crates/nuun-media` | Catálogo SQLite con lecturas que no crean el catálogo y escrituras con el esquema de Python. Comparte el lock de escritor (`writer.lock`, el mismo `flock` que Python en Mac). Reglas de `slug` y rutas relativas, identidad, independencia física, destinos, `volumes`, `source_cards` y `card_hint`; escaneo de tarjetas, EXIF/XMP de fotos y dispositivo por receta; misiones (índice y match), nombres de destino (`layout`), lecturas seguras bajo una raíz (`tree`) y el planner de tarjetas | `media/catalog.py`, `media/volumes.py`, `media/service.py`, `media/planner.py`, `media/photo_meta.py`, `media/recipes.py`, `media/missions.py`, `media/layout.py`, `media/common.py` `Tree` |
-| `nuun-engine` | Binario `nuun-engine [--state-dir DIR] rpc-serve \| rpc \| --version` | `media/cli.py` |
+| `nuun-engine` | Binario `nuun-engine [--state-dir DIR] rpc-serve \| serve \| rpc \| suite-frames \| media … \| save … \| --version` (`save.rs`: el flujo humano de `media/save.py`) | `media/cli.py`, `media/save.py` |
 
 Los `nu9ve-*` son candidatos a compartirse con nove, curado y kyu ([§6 del análisis](../docs/platforms/rust-engine.md#6-qué-compartir-en-rust-entre-las-apps), [qué se muda y cuándo](../vendor/nu9ve-core/docs/suite-split.md)); los `nuun-*` son de nüün. Ninguna pieza `nu9ve-*` nombra una app de la suite, ni en comentarios: lo comprueba el chequeo de frontera de nu9ve/core desde la copia fijada (`vendor/nu9ve-core/scripts/check-boundary.sh engine/crates/nu9ve-*`).
 
@@ -105,9 +105,8 @@ Las dependencias son las mismas versiones que nove y curado y ya estaban en la c
 **Diferencial con Python (fase 0).** En una máquina con Python (la Mac):
 
 ```bash
-python3 scripts/engine_golden.py            # regenera (sólo a propósito; revisar el diff)
-python3 scripts/engine_golden.py --check    # ¿siguen siendo las respuestas de Python las que están en git?
-python3 scripts/media_answers.py --check    # lo mismo para la CLI y el MCP de media (F5 f)
+# Desde F5 (g), 2026-11-29, no hay Python que regenere el dorado: los archivos de tests/fixtures/engine-golden/
+# quedan congelados en git y sus pruebas corren con `cargo test --workspace -- --ignored`.
 cd engine && TZ=America/Phoenix cargo test --offline -- --ignored
 ```
 
@@ -121,6 +120,7 @@ El dorado prueba casos armados; la **sombra** prueba el catálogo real, sólo le
 
 ```bash
 cd engine && cargo build --release --offline && cd ..
+# Retirada con Python en F5 (g), 2026-11-29. Era:
 python3 scripts/engine_shadow.py replay              # las mismas lecturas a los dos motores, sin la app
 python3 scripts/engine_shadow.py enable --engine engine/target/release/nuun-engine   # la app la usa al reabrir nüün
 python3 scripts/engine_shadow.py report              # resumen de los últimos 7 días
@@ -179,10 +179,10 @@ El script monta imágenes ExFAT, HFS+ y FAT32, crea un catálogo aislado y carga
 ```sh
 python3 scripts/sandbox.py status
 (cd engine && cargo build --release --locked --offline)
-python3 scripts/sandbox.py compare sony
-python3 scripts/sandbox.py compare drone
-python3 scripts/sandbox.py compare drone --no-cleanup
-python3 scripts/sandbox.py compare drone --with-mission
+python3 scripts/sandbox.py ingest sony
+python3 scripts/sandbox.py ingest drone
+python3 scripts/sandbox.py ingest drone --no-cleanup
+python3 scripts/sandbox.py ingest drone --with-mission
 python3 scripts/sandbox.py open --app /ruta/a/nuun-de-prueba.app
 ```
 

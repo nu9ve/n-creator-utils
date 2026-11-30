@@ -709,10 +709,11 @@ mod tests {
     fn golden(name: &str) -> (tempfile::TempDir, std::path::PathBuf, String, Value) {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../tests/fixtures/engine-golden/recipe.json");
-        let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(&path).expect("run scripts/engine_golden.py"),
-        )
-        .unwrap();
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect(
+                "tests/fixtures/engine-golden is missing: it is frozen in git since F5 (g)",
+            ))
+            .unwrap();
         let case = golden[name].clone();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
@@ -767,7 +768,7 @@ mod tests {
 
     /// Phase L: Python's scans of an archive and a work disk, read back by this engine, the same answers.
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn index_reads_match_python() {
         let (_temp, state, root, case) = golden("storage");
         let catalog = Catalog::open(&state).unwrap();
@@ -798,7 +799,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn scans_and_comparisons_match_python() {
         let (_temp, state, root, case) = golden("storage");
         std::fs::remove_file(state.join("storage-index.sqlite3")).unwrap();
@@ -848,7 +849,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn interrupted_index_work_preserves_published_scan_and_completed_hashes() {
         let (_temp, state, root, _) = golden("storage");
         std::fs::remove_file(state.join("storage-index.sqlite3")).unwrap();
@@ -950,7 +951,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn observed_folder_and_coverage_match_python() {
         let (_temp, state, root, case) = golden("storage");
         let observed_root = Path::new(&root).join("observed");

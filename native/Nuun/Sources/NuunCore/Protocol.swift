@@ -111,8 +111,8 @@ public enum ProtocolBoundary {
 }
 
 public struct BackendConfiguration: Codable, Sendable {
-    /// Unused since F5 (e) (2026-11-27): the app no longer runs Python. Kept so a `backend-config.json` of an
-    /// older build still decodes; `script` still locates a checkout's `engine/target` in a build from source.
+    /// Unused since F5 (e) (2026-11-27), and no build writes `backend-config.json` since F5 (g): the app runs no
+    /// Python. `script` still locates a checkout's `engine/target` in a build from source.
     public var python: String
     public var script: String
     public var stateDirectory: String?

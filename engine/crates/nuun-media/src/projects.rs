@@ -1457,14 +1457,15 @@ mod tests {
 
     /// Phase L / step 6: the same disks, finals, receipts, aliases and sessions as Python's, the same answers.
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn deliveries_and_overview_match_python() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../tests/fixtures/engine-golden/recipe.json");
-        let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(&path).expect("run scripts/engine_golden.py"),
-        )
-        .unwrap();
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect(
+                "tests/fixtures/engine-golden is missing: it is frozen in git since F5 (g)",
+            ))
+            .unwrap();
         let case = &golden["projects"];
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();

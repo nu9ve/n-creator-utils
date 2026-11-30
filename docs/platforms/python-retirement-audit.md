@@ -1,5 +1,7 @@
 # Antes de borrar `media/*.py`: qué cubre Rust · 2026-11-29
 
+**Borrado el mismo día** (F5 g, [paso (g)](media-cli-callers.md#paso-g-hecho-el-2026-11-29)). El error de `reclaim` que salió en el hueco 7 quedó corregido antes de borrar: `replaced_rows_give_their_space_back` ya no está ignorada. Lo de abajo es la revisión que lo autorizó.
+
 Revisión de sólo lectura de F5 (g) ([PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26), [quién llama a `media`](media-cli-callers.md)). Cada prueba de Python en `tests/` se comparó con las de Rust en `engine/`, buscando el mismo comportamiento y los mismos códigos de error. No se corrió nada. «Cubierto» quiere decir que hay una prueba de Rust que comprueba sustancialmente lo mismo; que el código exista no cuenta.
 
 ## Lo que cambia al borrar

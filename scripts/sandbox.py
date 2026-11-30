@@ -5,7 +5,7 @@ touching a real SD or disk.
     python3 scripts/sandbox.py create          # disks (sparse images), cards with test media, catalog, registered disks
     python3 scripts/sandbox.py open            # mounts what is missing and opens nüün inside the environment
     python3 scripts/sandbox.py card sony|drone|gopro|h6|canon   # (re)fills that card with fresh test media
-    python3 scripts/sandbox.py compare sony    # the same card ingest (plan, verified copy, cleanup) by Python, then Rust
+    python3 scripts/sandbox.py ingest sony     # a whole card ingest (plan, verified copy, cleanup) by the engine
     python3 scripts/sandbox.py status          # what is mounted and registered
     python3 scripts/sandbox.py env             # shell exports to use the CLI inside the environment
     python3 scripts/sandbox.py detach          # ejects every test disk
@@ -13,7 +13,7 @@ touching a real SD or disk.
 
 Everything lives in one folder (default ~/Library/Application Support/n-creator-utils/sandbox, never inside the real
 catalog folder). Its marker `.nuun-sandbox`, `NU9VE_SANDBOX` and a catalog inside it are what let nüün count these
-images as a card or a USB disk (media/volumes.py `sandbox_image`); without the three, an image is still never a card
+images as a card or a USB disk (engine/crates/nuun-media/src/volumes.rs, the sandbox images); without the three, an image is still never a card
 or a replica. nüün shows a yellow «Entorno de prueba» strip while it runs here, and its engines use a HOME inside the
 environment, so Stalker libraries, the missions inbox and Clipper projects are test ones too.
 """
@@ -61,9 +61,9 @@ def environment(root):
 ENGINE = REPO / 'engine/target/release/nuun-engine'
 
 
-def rpc(root, method, params=None, engine='python', check=True):
-    """One request to an engine inside the environment (`rust`: engine/target/release/nuun-engine)."""
-    command = ([str(ENGINE), 'rpc'] if engine == 'rust' else [sys.executable, '-S', str(REPO / 'nu9ve.py'), 'media', 'rpc'])
+def rpc(root, method, params=None, engine='rust', check=True):
+    """One request to the engine inside the environment (engine/target/release/nuun-engine). Python is gone (F5 g)."""
+    command = [str(ENGINE), 'rpc']
     done = subprocess.run(command, cwd=str(REPO),
                           input=json.dumps({'method': method, 'params': params or {}}), capture_output=True, text=True,
                           env=environment(root))
@@ -150,7 +150,6 @@ def fill_card(root, kind):
         files['DCIM/100GOPRO/GX010001.LRV'] = fake('gopro-lrv', 32 * 1024)
         files['DCIM/100GOPRO/GX010001.THM'] = b'thm'
     elif kind == 'h6':
-        from scripts.engine_golden import pcm_wav
         files['ZOOM0001/ZOOM0001_LR.WAV'] = pcm_wav(3, 48000, 2, 3)
         files['ZOOM0001/ZOOM0001_Tr1.WAV'] = pcm_wav(3, 48000, 1, 3)
     elif kind == 'canon':
@@ -231,26 +230,25 @@ def reset(root, engine):
     rpc(root, 'defaults', {'archive': 'MEDIA-TEST', 'work': 'EDICION-TEST', 'project': 'prueba'}, engine)
 
 
-def seed_drone_mission(root):
-    """Install one synthetic Atlas history using the same schema as the existing differential fixtures."""
-    import hashlib
-    from media.missions import empty_state, merge, render
-    from media.recipes import TEMPLATE
-    from tests.test_missions import capture, export
+def pcm_wav(seconds, rate=48000, channels=2, width=3):
+    """A silent PCM WAV (was scripts/engine_golden.py, gone with Python in F5 g)."""
+    import struct
+    data = b'\x00' * (rate * channels * width * seconds)
+    fmt = struct.pack('<HHIIHH', 1, channels, rate, rate * channels * width, channels * width, width * 8)
+    body = b'WAVE' + b'fmt ' + struct.pack('<I', len(fmt)) + fmt + b'data' + struct.pack('<I', len(data)) + data
+    return b'RIFF' + struct.pack('<I', len(body)) + body
 
-    flow = TEMPLATE['missions'][0]
-    captures = [capture('C%d' % n, '2026-11-04T23:3%d:12Z' % n,
-                        mediaCreatedAt='2026-11-04 16:3%d:12' % n,
-                        imageJPEGReference='DJI_000%d.JPG' % n,
-                        latitude=29.0984139, longitude=-110.9622722) for n in (1, 2, 3)]
-    data = export('2026-11-05T05:00:00Z', 'all', [{'id': 'P1', 'name': 'Mision de prueba'}], captures)
-    history = empty_state(flow)
-    merge(history, data, hashlib.sha256(json.dumps(data).encode()).hexdigest(), 'coverage-fixture.json', flow)
-    for source in history['nuun']['sources'].values():
-        source['incorporated_at'] = '2026-11-05T05:00:00Z'
-    path = Path(attach(root, 'MEDIA-TEST')) / flow['archive_area'] / 'history.json'
+
+# One synthetic Atlas history, frozen on 2026-11-29 from the Python that wrote it (media/missions.py, F5 g).
+DRONE_HISTORY = REPO / 'tests/fixtures/sandbox/drone-history.json'
+DRONE_ARCHIVE_AREA = '004_datos/subaereo/coverage'
+
+
+def seed_drone_mission(root):
+    """Install the synthetic Atlas history that matches the drone card's three photos."""
+    path = Path(attach(root, 'MEDIA-TEST')) / DRONE_ARCHIVE_AREA / 'history.json'
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(render(history, flow))
+    path.write_bytes(DRONE_HISTORY.read_bytes())
 
 
 def ingest(root, kind, engine, cleanup=True, with_mission=False):
@@ -264,16 +262,8 @@ def ingest(root, kind, engine, cleanup=True, with_mission=False):
         params['camera'] = 'dji-drone'
     card_before = files_under(card)
     planned = rpc(root, 'plan_document', params, engine, check=False)
-    oracle = rpc(root, 'plan_document', params, 'rust' if engine == 'python' else 'python', check=False)
-    # Exact plan parity uses the same inode, ctime, mount and catalog IDs. The refilled card in the
-    # second apply gets new identities, so the post-apply comparison checks routes and content.
-    if planned.get('ok') != oracle.get('ok') or (
-        planned.get('data') != oracle.get('data') if planned.get('ok')
-        else planned.get('error', {}).get('code') != oracle.get('error', {}).get('code')
-    ):
-        raise SystemExit('Plan or error differs on the same card and catalog: ' + kind)
     if not planned.get('ok'):
-        # A refused plan is a result too: both engines must refuse the same card for the same reason.
+        # A refused plan is a result too.
         return {'plan_error': planned.get('error', {}).get('code'), 'card_after': files_under(card),
                 'card_retained': files_under(card) == card_before,
                 'archive': files_under(attach(root, 'MEDIA-TEST')), 'work': files_under(attach(root, 'EDICION-TEST'))}
@@ -292,44 +282,29 @@ def ingest(root, kind, engine, cleanup=True, with_mission=False):
             'card_after': files_under(card), 'card_retained': files_under(card) == card_before}
 
 
-def compare(root, kind, cleanup=True, with_mission=False):
+def check_ingest(root, kind, cleanup=True, with_mission=False):
+    """A whole card ingest by the engine, and whether it ended as that card should (was `compare`, Python against
+    Rust, until F5 g)."""
     if not ENGINE.is_file():
         raise SystemExit('Build the engine first: cd engine && cargo build --release --offline')
-    import re
-
-    def stable(value):
-        # Unit ids hash the card files' inode and ctime, new each time the card is filled: not an engine difference.
-        return json.loads(re.sub(r'ingest-[0-9a-f-]{36}', 'ingest-<unit>', json.dumps(value)))
-
-    python = stable(ingest(root, kind, 'python', cleanup, with_mission))
-    rust = stable(ingest(root, kind, 'rust', cleanup, with_mission))
-    same = True
-    for key in sorted(python.keys() | rust.keys()):
-        if python.get(key) != rust.get(key):
-            same = False
-            print('DIFFERS', key)
-            print('  python:', json.dumps(python.get(key), sort_keys=True)[:600])
-            print('  rust:  ', json.dumps(rust.get(key), sort_keys=True)[:600])
-    print('%s card%s: %s' % (kind, '' if cleanup else ' (no cleanup)', 'same result in both engines' if same else 'results differ'))
-    if 'plan_error' in python:
-        print('  plan refused by both:', python['plan_error'], '| left on card:', len(python['card_after']))
+    result = ingest(root, kind, 'rust', cleanup, with_mission)
+    if 'plan_error' in result:
+        print('%s card: plan refused: %s | left on card: %d' % (kind, result['plan_error'], len(result['card_after'])))
+        accepted = (kind == 'drone' and cleanup and not with_mission and result['plan_error'] == 'mission_export_missing'
+                    and result['card_retained'] and not result['archive'] and not result['work'])
     else:
-        print('  apply:', python['apply'], '| archive files:', len(python['archive']), '| work files:', len(python['work']),
-              '| left on card:', len(python['card_after']))
-    if 'plan_error' in python:
-        accepted = (kind == 'drone' and cleanup and not with_mission and python['plan_error'] == 'mission_export_missing'
-                    and python['card_retained'] and not python['archive'] and not python['work'])
-    else:
+        print('%s card%s: apply: %s | archive files: %d | work files: %d | left on card: %d' % (
+            kind, '' if cleanup else ' (no cleanup)', result['apply'], len(result['archive']), len(result['work']),
+            len(result['card_after'])))
         expected = 'source_retained' if not cleanup else 'camera_action_required' if kind == 'sony' else 'completed'
-        accepted = all(python.get(key) == expected for key in ('apply', 'job_state', 'resume_state'))
-        accepted = accepted and bool(python['archive']) and bool(python['work'])
-        accepted = accepted and (python['card_retained'] if not cleanup else not python['card_retained'])
+        accepted = all(result.get(key) == expected for key in ('apply', 'job_state', 'resume_state'))
+        accepted = accepted and bool(result['archive']) and bool(result['work'])
+        accepted = accepted and (result['card_retained'] if not cleanup else not result['card_retained'])
         if with_mission:
-            rows = next((rows for path, rows in python['work'].items() if path.endswith('/_nuun/units.ndjson')), [])
+            rows = next((rows for path, rows in result['work'].items() if path.endswith('/_nuun/units.ndjson')), [])
             accepted = accepted and len(rows) == 3 and all(row['mission_state'] == 'matched' for row in rows)
-    if same and not accepted:
-        print('  unexpected outcome; matching failures do not validate ingest')
-    return 0 if same and accepted else 1
+    print('  ' + ('as expected' if accepted else 'unexpected outcome'))
+    return 0 if accepted else 1
 
 
 def status(root):
@@ -366,15 +341,15 @@ def detach(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('command', choices=['create', 'open', 'card', 'compare', 'status', 'env', 'detach', 'remove'])
+    parser.add_argument('command', choices=['create', 'open', 'card', 'ingest', 'status', 'env', 'detach', 'remove'])
     parser.add_argument('kind', nargs='?', choices=sorted(CARDS))
     parser.add_argument('--root', default=str(DEFAULT_ROOT))
     parser.add_argument('--app', type=Path, default=APP, help='open: path to a development .app')
-    parser.add_argument('--with-mission', action='store_true', help='compare drone: seed a matching Atlas export')
-    parser.add_argument('--no-cleanup', action='store_true', help='compare: back up without cleaning the card')
+    parser.add_argument('--with-mission', action='store_true', help='ingest drone: seed a matching Atlas export')
+    parser.add_argument('--no-cleanup', action='store_true', help='ingest: back up without cleaning the card')
     args = parser.parse_args()
-    if args.with_mission and (args.command != 'compare' or args.kind != 'drone'):
-        parser.error('--with-mission requires compare drone')
+    if args.with_mission and (args.command != 'ingest' or args.kind != 'drone'):
+        parser.error('--with-mission requires ingest drone')
     root = check_root(Path(args.root))
     if args.command == 'create':
         return create(root)
@@ -387,8 +362,8 @@ def main():
             raise SystemExit('Which card? ' + '|'.join(sorted(CARDS)))
         mount, count = fill_card(root, args.kind)
         return print('card', args.kind, '→', mount, count, 'files')
-    if args.command == 'compare':
-        return compare(root, args.kind or 'sony', not args.no_cleanup, args.with_mission)
+    if args.command == 'ingest':
+        return check_ingest(root, args.kind or 'sony', not args.no_cleanup, args.with_mission)
     if args.command == 'status':
         return status(root)
     if args.command == 'env':

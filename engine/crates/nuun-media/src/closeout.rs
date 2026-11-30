@@ -1366,7 +1366,7 @@ esac
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn published_closeout_matches_python() {
         let s = fixture();
         let path = s.archive.join(PUBLISHED);
@@ -1380,7 +1380,7 @@ esac
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn editorial_closeout_matches_python() {
         let s = editorial_fixture();
         std::fs::remove_dir_all(s.work.join(CLIPPER)).unwrap();

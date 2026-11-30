@@ -1,6 +1,6 @@
 //! Differential test against the Python oracle (rust-engine.md §7, phase 0).
 //!
-//! `tests/fixtures/engine-golden/recipe.json` is written by `scripts/engine_golden.py` on a machine with Python
+//! `tests/fixtures/engine-golden/recipe.json` was written by `scripts/engine_golden.py` from the Python engine; frozen in git since F5 (g)
 //! (the Mac today). Ignored by default so a machine without the file does not pass silently:
 //! `cargo test --offline -- --ignored` runs it and fails if the file is missing.
 
@@ -10,17 +10,13 @@ use std::path::PathBuf;
 fn golden() -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../tests/fixtures/engine-golden/recipe.json");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|_| {
-        panic!(
-            "Missing {}: run `python3 scripts/engine_golden.py` first",
-            path.display()
-        )
-    });
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|_| panic!("Missing {} (frozen in git since F5 g)", path.display()));
     serde_json::from_str(&text).expect("golden file is JSON")
 }
 
 #[test]
-#[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+#[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
 fn canonical_json_matches_python_byte_for_byte() {
     for case in golden()["canonical"].as_array().unwrap() {
         let bytes = nu9ve_json::canonical(&case["value"]);
@@ -36,7 +32,7 @@ fn canonical_json_matches_python_byte_for_byte() {
 }
 
 #[test]
-#[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+#[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
 fn template_and_recipe_rpc_match_python() {
     let golden = golden();
     // Same digest means template.json is an exact transcription of media/recipes.py TEMPLATE.
@@ -51,7 +47,7 @@ fn template_and_recipe_rpc_match_python() {
 }
 
 #[test]
-#[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+#[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
 fn card_families_match_python_on_the_same_trees() {
     let golden = golden();
     let cases = golden["cards"]

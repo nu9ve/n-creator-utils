@@ -181,13 +181,13 @@ struct SettingsView: View {
             Text("Build: " + (Bundle.main.object(forInfoDictionaryKey: "Nu9veBuildID") as? String ?? "desde código")).textSelection(.enabled)
             Text(model.enginePath.isEmpty ? String(localized: "Sin el motor de nüün en esta instalación: nada puede responder.")
                  : String(localized: "Motor en Rust: ") + model.enginePath).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-            if !model.packagedBackend && !model.bundledRuntime {
+            if !model.packagedBackend {
                 TextField("Motor", text: $model.enginePath)
                 Button("Aplicar motor") { model.configure() }.disabled(model.busy)
             }
             Text(engineSummary).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             Text("Una ventana · tres modos · miniaturas bajo demanda · sin sondeo periódico en reposo.").font(.caption)
-            Text("Instalación local de desarrollo; el runtime externo y la firma de distribución siguen siendo gates de release.").font(.caption).foregroundStyle(.secondary)
+            Text("Instalación local de desarrollo; la firma de distribución y la notarización siguen siendo gates de release.").font(.caption).foregroundStyle(.secondary)
         }
     }
     /// How each read was answered so far: by the long-lived reader (`rpc-serve`) or in one shot (`rpc`).

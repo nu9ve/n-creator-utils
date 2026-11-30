@@ -4,10 +4,10 @@
 Agrega a un registro NDJSON que sólo crece (por omisión `bench/nuun.ndjson`, ignorado por git) lo que nüün ya
 compara, siempre sobre fixtures y raíces temporales, nunca sobre discos ni la biblioteca de la persona:
 
-  golden   lecturas del dorado (tests/fixtures/engine-golden) con el motor de Python y el de Rust, proceso por
-           petición: tiempo, CPU y memoria, y si la respuesta es igual a la de Python (calidad).
-  walk     recorrido de un árbol de fixture: `storage_scan` (índice de discos, Python) y
-           `storage_accumulations_scan` (acumulados, Rust), en archivos por segundo.
+  golden   lecturas del dorado (tests/fixtures/engine-golden) con el motor de Rust, proceso por petición: tiempo,
+           CPU y memoria. Hasta F5 (g) medía también a Python y comparaba las respuestas; ya no hay Python.
+  walk     recorrido de un árbol de fixture: `storage_add_folder` + `storage_scan` (índice de discos) y
+           `storage_accumulations_scan` (acumulados), en archivos por segundo, los dos en Rust.
   soak     N lecturas del catálogo (projects, library…) a un `nuun-engine rpc-serve` vivo, muestreando su memoria:
            `memory_slope_bytes_per_iter` con su límite, para detectar fugas en el gate.
   copy     «Copiar al otro disco» en discos de fixture (64 × 8 MiB, F6): la copia verificada en GiB/s, y la
@@ -80,10 +80,6 @@ def golden_catalog(root):
     return home
 
 
-def python_argv(home):
-    return [sys.executable, '-S', str(REPO / 'nu9ve.py'), 'media', '--state-dir', str(home), 'rpc']
-
-
 def rust_argv(engine, home):
     return [str(engine), '--state-dir', str(home), 'rpc']
 
@@ -97,26 +93,20 @@ def answer(argv, request, env):
     return value.get('data') if value.get('ok') else {'error': (value.get('error') or {}).get('code')}
 
 
-def golden(log, engine, repeats, subject_py, subject_rs, machine):
+def golden(log, engine, repeats, subject_rs, machine):
     with tempfile.TemporaryDirectory() as root:
         home = golden_catalog(Path(root).resolve())
         inputs = [B.file_input('fixture/engine-golden/recipe.json', GOLDEN)]
         env = isolated_env(home)
         for method in GOLDEN_READS:
             request = json.dumps({'id': 1, 'method': method, 'params': {}}).encode()
-            reference = answer(python_argv(home), request, env)
-            for name, argv, subject in (('python', python_argv(home), subject_py), ('rust', rust_argv(engine, home), subject_rs)):
-                measured = B.measure_command(argv, repeats=repeats, warmup=1, env=env, cwd=str(REPO), stdin=request)
-                quality = None
-                if name == 'rust':
-                    same = answer(argv, request, env) == reference
-                    quality = [{'metric': 'response_equal', 'value': same, 'reference': 'python', 'limit': True,
-                                'op': 'eq', 'pass': same}]
-                run = B.new_run('nuun-engine', 'golden/' + method, 'read', subject, inputs, 'warm', 'public',
-                                measured['repeats'], measured['warmup'], measured['status'], measured.get('metrics'),
-                                quality, {'mode': 'process'}, measured.get('error'), machine_info=machine)
-                B.append(str(log), run)
-                print('golden/%-20s %-6s %s' % (method, name, summary(run)))
+            measured = B.measure_command(rust_argv(engine, home), repeats=repeats, warmup=1, env=env, cwd=str(REPO),
+                                         stdin=request)
+            run = B.new_run('nuun-engine', 'golden/' + method, 'read', subject_rs, inputs, 'warm', 'public',
+                            measured['repeats'], measured['warmup'], measured['status'], measured.get('metrics'),
+                            None, {'mode': 'process'}, measured.get('error'), machine_info=machine)
+            B.append(str(log), run)
+            print('golden/%-20s rust   %s' % (method, summary(run)))
 
 
 def fixture_tree(root, folders=40, files=100):
@@ -141,30 +131,30 @@ def fixture_tree(root, folders=40, files=100):
     return tree, sum(1 for p in tree.rglob('*') if p.is_file())
 
 
-def walk(log, engine, repeats, subject_py, subject_rs, machine):
-    from media.catalog import Catalog
-    from media.service import Service
-    with tempfile.TemporaryDirectory() as root:
+def walk(log, engine, repeats, subject_rs, machine):
+    # The engine refuses the system's temporary folder (/private/var) as a folder of the person's for the disk
+    # index, as Python did; the generated tree lives under bench/, ignored by git, and goes when the case ends.
+    (REPO / 'bench').mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.walk-', dir=REPO / 'bench') as root:
         root = Path(root).resolve()
         tree, count = fixture_tree(root)
         params = {'files': count}
-        # Python: the disk index (storage_scan over a chosen folder), in this process.
+        # The disk index: one `storage_add_folder`, then `storage_scan` measured as a process.
         home = root / 'nuun'
-        catalog = Catalog(home)
-        service = Service(catalog)
-        # The fixture lives in the temporary folder (/private/var on macOS), which nüün refuses as a system
-        # folder for a person; here it is generated, as tests/test_media_storage.py does.
-        from media import storage_index
-        storage_index.SYSTEM_ROOTS = ('/System', '/Library')
-        target = service.call('storage_add_folder', {'root': str(tree)})['id']
-        measured = B.measure(lambda: service.call('storage_scan', {'target': target}), repeats=repeats, warmup=1)
-        catalog.close()
+        home.mkdir()
+        env = isolated_env(home, user_home=root)
+        add = json.dumps({'id': 1, 'method': 'storage_add_folder', 'params': {'root': str(tree)}}).encode()
+        added = answer(rust_argv(engine, home), add, env)
+        target = (added or {}).get('id')
+        request = json.dumps({'id': 1, 'method': 'storage_scan', 'params': {'target': target}}).encode()
+        measured = B.measure_command(rust_argv(engine, home), repeats=repeats, warmup=1, env=env, cwd=str(REPO),
+                                     stdin=request)
         add_throughput(measured, count)
-        run = B.new_run('nuun-engine', 'walk/storage-index', 'read', subject_py, [], 'warm', 'public',
-                        measured['repeats'], measured['warmup'], measured['status'], measured['metrics'],
-                        params=params, machine_info=machine)
+        run = B.new_run('nuun-engine', 'walk/storage-index', 'read', subject_rs, [], 'warm', 'public',
+                        measured['repeats'], measured['warmup'], measured['status'], measured.get('metrics'),
+                        params=params, error=measured.get('error'), machine_info=machine)
         B.append(str(log), run)
-        print('walk/storage-index    python %s' % summary(run))
+        print('walk/storage-index    rust   %s' % summary(run))
         # Rust: the accumulations scan over the same tree, as a process.
         rhome = root / 'nuun-rs'
         rhome.mkdir()
@@ -286,12 +276,11 @@ def main(argv=None):
     args.log.parent.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(REPO))
     machine = B.machine()
-    subject_py = B.subject('nuun', 'python', version(), REPO)
     subject_rs = B.subject('nuun', 'rust', version(), REPO)
     if 'golden' in args.cases:
-        golden(args.log, args.engine, args.repeats, subject_py, subject_rs, machine)
+        golden(args.log, args.engine, args.repeats, subject_rs, machine)
     if 'walk' in args.cases:
-        walk(args.log, args.engine, args.repeats, subject_py, subject_rs, machine)
+        walk(args.log, args.engine, args.repeats, subject_rs, machine)
     if 'copy' in args.cases:
         copy(args.log, min(args.repeats, 3), subject_rs, machine)
     if 'soak' in args.cases:

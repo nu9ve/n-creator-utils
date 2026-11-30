@@ -12,7 +12,7 @@ nu9ve --help
 nu9ve media --help
 ```
 
-Python 3.9+; el nuevo motor no necesita SDK cloud ni FFmpeg para copiar/verificar. FFprobe/FFmpeg siguen siendo herramientas de algunas utilidades/pruebas antiguas. App nativa: macOS 15+ y Swift 6.2+ para compilar.
+Python 3.9+ sólo para `nu9ve.py` y las utilidades de `manager/`; `media` y `save` necesitan `nuun-engine` (la app instalada o `cargo build` en `engine/`). El motor no necesita SDK cloud ni FFmpeg para copiar/verificar. FFprobe/FFmpeg siguen siendo herramientas de algunas utilidades/pruebas antiguas. App nativa: macOS 15+ y Swift 6.2+ para compilar.
 
 macOS guarda estado en `~/Library/Application Support/n-creator-utils/media/`. `NU9VE_MEDIA_HOME` o `media --state-dir` eligen otro catálogo. Es local: no poner una SQLite WAL activa compartida en MEDIA. Usar paths físicos sin symlinks para estado/raíces; en pruebas, `/private/tmp` evita el alias `/tmp`.
 
@@ -101,14 +101,14 @@ Stalker: `save CARPETA --source-kind stalker --keep-source`; sólo sesiones term
 Instalación local y actualización al código actual (no ejecuta backups):
 
 ```sh
-python3 scripts/install_media_app.py --python /usr/bin/python3
+python3 scripts/install_media_app.py
 ```
 
-Reconstruye Swift en release y empaqueta el motor Python actual; instala en `~/Applications/nuun.app` (nombre visible **nüün**) y registra esa ruta en LaunchServices para Spotlight/Raycast. Si existe la instalación anterior `n creator utils.app` o `Nu9ve Media.app`, la migra al respaldo de builds fuera de Applications. Cierra la app desde su menú antes de actualizar: el instalador rechaza cualquier instancia abierta, sin cancelarla ni interrumpir un job. Conserva el bundle anterior fuera de Applications, en `~/Library/Application Support/n-creator-utils/app-backups/`. El catálogo y las preferencias se conservan; el reemplazo del bundle usa staging y restaura el anterior si falla el intercambio. Las copias anteriores no se borran automáticamente.
+Reconstruye Swift en release y empaqueta el motor de Rust (`nuun-engine`) y el agente (`nu9ve`), sin Python desde F5 (g); instala en `~/Applications/nuun.app` (nombre visible **nüün**) y registra esa ruta en LaunchServices para Spotlight/Raycast. Si existe la instalación anterior `n creator utils.app` o `Nu9ve Media.app`, la migra al respaldo de builds fuera de Applications. Cierra la app desde su menú antes de actualizar: el instalador rechaza cualquier instancia abierta, sin cancelarla ni interrumpir un job. Conserva el bundle anterior fuera de Applications, en `~/Library/Application Support/n-creator-utils/app-backups/`. El catálogo y las preferencias se conservan; el reemplazo del bundle usa staging y restaura el anterior si falla el intercambio. Las copias anteriores no se borran automáticamente.
 
 Busca **nuun**; la app se presenta como **nüün**. El nombre de archivo ASCII y los keywords nuun/nun se registran al instalar; la aceptación real de alias/ranking en Spotlight/Raycast sigue pendiente (el índice local no devolvió metadata durante esta sesión). No se crean ejecutables duplicados para los alias. Abrir o reabrir conserva el modo visible; cerrar la ventana deja la menubar. **⌘I** cambia la misma ventana a compacto; expandir abre completo y «Elegir archivos» abre selección intermedia. Completo admite fullscreen. `--background` inicia sólo en menubar. [Estados y límites](features/nuun-window.md).
 
-**Firma estable** (decisión del usuario, 2026-11-26: es la base de la instalación en cada Mac). Una build ad-hoc es otra app para macOS, que vuelve a pedir acceso a discos y carpetas. Con un certificado de tu equipo (Apple Development o Developer ID Application) los permisos se conservan entre builds. El instalador elige, en orden: `--identity`, `NU9VE_SIGN_IDENTITY` y, si en el llavero hay una sola identidad «Apple Development» (`security find-identity -v -p codesigning`), esa, por su SHA-1. Si no hay ninguna o hay varias, firma ad-hoc y lo dice. `--ad-hoc` lo fuerza. Desde el 2026-11-27 esa elección y la firma son las del core ([`nu9ve_sign.py`](../vendor/nu9ve-core/scripts/nu9ve_sign.py), [prácticas §2.1](../vendor/nu9ve-core/docs/practices.md#21-firmar-y-notarizar)): de dentro hacia fuera (runtime de Python, motor, agente y app), con runtime endurecido y `codesign --verify --deep --strict`; el registro sólo muestra el principio del SHA-1. La primera build firmada después de una ad-hoc vuelve a pedir los permisos una vez. Si `~/Applications` no existía cuando abriste Raycast, reinícialo para que vea la app.
+**Firma estable** (decisión del usuario, 2026-11-26: es la base de la instalación en cada Mac). Una build ad-hoc es otra app para macOS, que vuelve a pedir acceso a discos y carpetas. Con un certificado de tu equipo (Apple Development o Developer ID Application) los permisos se conservan entre builds. El instalador elige, en orden: `--identity`, `NU9VE_SIGN_IDENTITY` y, si en el llavero hay una sola identidad «Apple Development» (`security find-identity -v -p codesigning`), esa, por su SHA-1. Si no hay ninguna o hay varias, firma ad-hoc y lo dice. `--ad-hoc` lo fuerza. Desde el 2026-11-27 esa elección y la firma son las del core ([`nu9ve_sign.py`](../vendor/nu9ve-core/scripts/nu9ve_sign.py), [prácticas §2.1](../vendor/nu9ve-core/docs/practices.md#21-firmar-y-notarizar)): de dentro hacia fuera (motor, agente y app), con runtime endurecido y `codesign --verify --deep --strict`; el registro sólo muestra el principio del SHA-1. La primera build firmada después de una ad-hoc vuelve a pedir los permisos una vez. Si `~/Applications` no existía cuando abriste Raycast, reinícialo para que vea la app.
 
 La instalación es un snapshot: para incorporar cambios futuros vuelve a ejecutar el instalador. Ajustes → Diagnóstico muestra el build y la ruta del motor. Firma de desarrollo y ausencia de notarización siguen siendo límites de esta instalación local.
 
@@ -142,13 +142,13 @@ Para construir un artefacto separado sin instalar:
 ```sh
 swift test --package-path native/Nuun
 python3 scripts/build_media_app.py --output dist/Media-dev-NUEVO.app \
-  --configuration debug --skip-build --python /ruta/absoluta/a/python3
+  --configuration debug --skip-build
 open dist/Media-dev-NUEVO.app --args --show
 ```
 
-El builder no sobrescribe outputs existentes. `--skip-build` exige binario ya compilado; omitirlo para compilar. El script del motor se resuelve dentro de Resources al mover la app; las preferencias de runtimes antiguos no sustituyen ese snapshot. El updater/autostart de distribución siguen en [backlog](features/dashboard-launcher.md).
+El builder no sobrescribe outputs existentes. `--skip-build` exige binario ya compilado; omitirlo para compilar. El motor se resuelve dentro de Resources al mover la app; las preferencias de builds antiguas no sustituyen ese snapshot. El updater/autostart de distribución siguen en [backlog](features/dashboard-launcher.md).
 
-Build de distribución: runtime relocatable proporcionado con `--runtime`, licencia y firma explícita; todavía requiere [gates de release](release.md). No distribuir un bundle de desarrollo con Python/ruta del checkout externos.
+Build de distribución: firma Developer ID explícita; todavía requiere [gates de release](release.md). El bundle ya no depende de Python ni del checkout.
 
 ## Debug aislado
 
@@ -166,7 +166,7 @@ Para una sesión de prueba, elegir un `NU9VE_MEDIA_HOME` nuevo bajo `/private/tm
 
 No hay aún un comando que exporte un bundle completo de diagnóstico/redacción ni rotación integral de logs. Jobs/progress/eventos viven en SQLite; el JSON RPC da errores con código. Evitar compartir catálogos/planes crudos sin revisar paths y metadata personal.
 
-MCP local: `nu9ve media mcp`; stdio JSON-RPC, sólo búsqueda/resolución/jobs/volúmenes. No abre un puerto ni expone escritura. [Boundary y herramientas](../media/mcp.py).
+MCP local: `nu9ve media mcp`; stdio JSON-RPC, sólo búsqueda/resolución/jobs/volúmenes. No abre un puerto ni expone escritura. [Boundary y herramientas](../engine/nuun-engine/src/mcp.rs).
 
 ### Mapa de discos
 

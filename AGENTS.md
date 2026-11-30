@@ -4,8 +4,8 @@ Start with [docs/CONTEXT.md](docs/CONTEXT.md) and [docs/STATUS.md](docs/STATUS.m
 
 ## Boundaries
 
-- `media/` is the new ingest/catalog domain; `media/service.py` is the shared JSON boundary. CLI and Swift must use the same planner/transfer logic.
-- `save` now uses `media/save.py`. The old positional importer is explicitly `legacy-save` in `manager/file.py`. Do not reconnect it behind a native “verified backup” action.
+- The ingest/catalog domain is the Rust engine (`engine/`, crate `nuun-media`); `nuun-engine` (`rpc`, `rpc-serve`, `serve`, `media`, `save`) is the shared JSON boundary. CLI and Swift must use the same planner/transfer logic. The Python `media/` was deleted on 2026-11-29 (F5 g); do not bring it back.
+- `save` is `nuun-engine save` (`nu9ve.py save` hands the process to it). The old positional importer is explicitly `legacy-save` in `manager/file.py`. Do not reconnect it behind a native “verified backup” action.
 - Stalker owns capture manifests/time; Clipper owns editorial state/queues; Atlas owns geospatial state. See [contracts](docs/contracts/README.md). Do not edit their JSON projects directly or imply an adapter is adopted because this repo exports a handoff.
 - Keep original paths inside bundles. Country/city, project and creative profile are separate concepts. Never classify all DJI as drone or all media by residual SD directories.
 - Source cleanup follows verified required destinations. Archive-only is explicitly confirmed per operation and records work `pending`/`skipped`; no destinations means no automatic SD popup/deep scan.

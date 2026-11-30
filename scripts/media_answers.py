@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """F5 (f), 2026-11-27: Python's answers to the orders and the MCP conversation other apps send to `nu9ve.py media`,
-frozen in git (tests/fixtures/engine-golden/media-answers.json), so the Rust engine is still checked against them
-when `media/` is gone.
-
-    python3 scripts/media_answers.py           # write the file from Python (only on purpose; review the diff)
-    python3 scripts/media_answers.py --check   # Python still answers what the file says (while media/ exists)
+frozen in git (tests/fixtures/engine-golden/media-answers.json), so the Rust engine is still checked against them.
+Since F5 (g), 2026-11-29, `media/` is gone and the file cannot be written again: this module only builds the
+catalogs and asks an engine. Changing an answer on purpose means editing the file by hand, with the reason.
 
 The catalogs are two of the golden file (`reads` and `projects`, from tests/fixtures/engine-golden/recipe.json),
 built under one fixed folder so paths are the same on every run; `HOME` is a folder inside it, so no answer reads
@@ -103,7 +101,7 @@ def homes():
 
 
 def environment():
-    return dict(os.environ, HOME=str(ROOT / 'user'), NUUN_MEDIA_ENGINE='python')
+    return dict(os.environ, HOME=str(ROOT / 'user'))
 
 
 def steady(value):
@@ -146,21 +144,8 @@ def answers(media, homes):
     return out
 
 
-def python_media():
-    return [sys.executable, '-S', str(REPO / 'nu9ve.py'), 'media']
-
-
 def main():
-    found = answers(python_media(), homes())
-    if '--check' in sys.argv[1:]:
-        saved = json.loads(TARGET.read_text(encoding='utf-8'))
-        if saved == json.loads(json.dumps(found)):
-            print('media answers: up to date')
-            return 0
-        print('media answers: %s differs from Python; run scripts/media_answers.py and review the diff' % TARGET)
-        return 1
-    TARGET.write_text(json.dumps(found, ensure_ascii=False, indent=1, sort_keys=True) + '\n', encoding='utf-8')
-    print(TARGET)
+    print('media answers: frozen since F5 (g); Python is gone, so there is nothing to regenerate. %s' % TARGET)
     return 0
 
 

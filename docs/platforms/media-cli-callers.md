@@ -1,6 +1,6 @@
 # Quién llama a `nu9ve.py media`
 
-Estado: **inventario del 2026-11-27**, paso (a) de F5 en [PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26) («retirar Python de `media/`»). Es sólo lectura: no cambia `nu9ve.py` ni a ningún consumidor. Se leyó en Clipper `f16a8ca3`, Kyū `cd6d1c8`, Stalker `1d38e1b` y en este repo. El paso (c) ya reenvía a Rust; el aviso para la sesión de Clipper está [abajo](#aviso-para-la-sesión-de-clipper).
+Estado: **cerrado el 2026-11-29** con (g): ya no hay `media/` en Python; `nu9ve.py media` y `save` ceden el proceso a `nuun-engine` ([abajo](#paso-g-hecho-el-2026-11-29)). Inventario del 2026-11-27, paso (a) de F5 en [PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26) («retirar Python de `media/`»). Es sólo lectura: no cambia `nu9ve.py` ni a ningún consumidor. Se leyó en Clipper `f16a8ca3`, Kyū `cd6d1c8`, Stalker `1d38e1b` y en este repo. El paso (c) ya reenvía a Rust; el aviso para la sesión de Clipper está [abajo](#aviso-para-la-sesión-de-clipper).
 
 ## Fuera de este repo
 
@@ -88,4 +88,12 @@ Siguen corriendo Python en vivo, y se van con `media/` en (g): las pruebas de re
 
 - **Cómo lo encuentran sin el checkout:** decidido por el usuario el 2026-11-28: por el registro de apps instaladas ([registry §10](../../vendor/nu9ve-core/contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28)). nüün ya escribe `installed/nuun.json` y su motor acepta `serve` (sin instalar todavía). Desde el 29 nov lo usan Clipper (`ebd27293`), Kyū (`bbe1457`) y Stalker (`9fe348a`), en commits locales de cada uno.
 - **(g), primera parte, hecha el 2026-11-29:** el fixture sin Python ([`tests/nuun_fixture.py`](../../tests/nuun_fixture.py), la feature `fixture` del motor) y `serve` con `sources`, `resolve` y `handoff`; aviso arriba. [STATUS](../STATUS.md#el-fixture-sin-python-f5-g--2026-11-29).
-- **(g), lo que sigue:** ~~que Clipper pase `tests/test_media_handoff.py` a `EngineFixture`~~ (29 nov); que pase sus cuatro pruebas del guardián a los métodos del motor (corrección arriba); después, borrar `media/*.py`, el runtime de Python del bundle y las pruebas y herramientas que corren Python en vivo (lista arriba). `engine_golden.py --check` y `media_answers.py --check` salen del gate con ellos ([PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26)). Antes de borrar: revisar qué cubre cada prueba de Python que no tiene par en Rust.
+- ~~**(g), lo que sigue:**~~ hecho el 2026-11-29 ([abajo](#paso-g-hecho-el-2026-11-29)). Era: ~~que Clipper pase `tests/test_media_handoff.py` a `EngineFixture`~~ (29 nov); que pase sus cuatro pruebas del guardián a los métodos del motor (corrección arriba); después, borrar `media/*.py`, el runtime de Python del bundle y las pruebas y herramientas que corren Python en vivo (lista arriba). `engine_golden.py --check` y `media_answers.py --check` salen del gate con ellos ([PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26)). Antes de borrar: revisar qué cubre cada prueba de Python que no tiene par en Rust.
+
+## Paso (g), hecho el 2026-11-29
+
+- **Se borró `media/*.py`** (37 módulos), con las 25 pruebas que sólo probaban el motor de Python y `scripts/engine_golden.py` y `engine_shadow.py`. Lo que cubrían está en Rust ([auditoría](python-retirement-audit.md)). El dorado y las respuestas de la CLI y el MCP quedan congelados en `tests/fixtures/engine-golden/`; `scripts/media_answers.py` sólo los lee.
+- **`nu9ve.py media <orden>`** cede el proceso (`exec`) a `nuun-engine media <orden>`; `media rpc`, `rpc-serve` y `serve` son las órdenes propias del motor. Sin motor, un mensaje y salida 1. Ya no hay `NUUN_MEDIA_ENGINE=python`.
+- **`nu9ve.py save`** es `nuun-engine save` ([save.rs](../../engine/nuun-engine/src/save.rs)): los mismos argumentos y confirmaciones que `media/save.py`. `save all` toma las tarjetas de `source_cards`.
+- **El bundle** lleva sólo la ventana, `nuun-engine` y `nu9ve`: sin `backend/source`, sin `backend-config.json`, sin runtime de Python. `build_media_app.py` ya no acepta `--python`, `--runtime` ni `--no-engine`.
+- **Quién llamaba:** Clipper (`ebd27293`, `9b2774ca`), Kyū (`bbe1457`) y Stalker (`9fe348a`) ya encuentran a nüün por el registro y no usan `nu9ve.py`. Stalker conserva, sólo en desarrollo, la ruta al checkout: ahora responde el motor de Rust.

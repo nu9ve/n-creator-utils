@@ -250,7 +250,6 @@ enum OperationScope { case ingest, library, space, settings, source }
     @ObservationIgnored var sourceReadTask: Task<Void, Never>?
     @ObservationIgnored var changeMode: ((WindowMode) -> Void)?
     var source = "" { didSet { if source != oldValue { sourceReadTask?.cancel(); pendingReadID = nil; discoveryLoading = false; archiveExceptionConfirmed = false; units = []; plan = nil; loadedSourceKey = ""; gridSelection = []; dayFilter = ""; sessionFilter = "" } } }
-    var bundledRuntime = false
     var captureRoot = ""
     var pendingCaptures: [JSONValue] = []
     @ObservationIgnored var captureWatchers: [CaptureWatcher] = []
@@ -328,7 +327,7 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// `project_keys`, by local project id: `{key, chosen, suggested}`.
     var projectKeys: [String: JSONValue] = [:]
     var error = ""
-    var python = ""
+    /// A source checkout's `nu9ve.py`, only to find its `engine/target` in a build from source.
     var script = ""
     /// The test environment folder when scripts/sandbox.py opened this app (NU9VE_SANDBOX and a catalog inside it).
     /// Its catalog is the environment's; the capture folder saved for the real catalog is never used here.
@@ -371,19 +370,11 @@ enum OperationScope { case ingest, library, space, settings, source }
     init() {
         let prefs = UserDefaults.standard
         prefs.register(defaults: ["showQuickImporter": true, "ingestFlow": "quick"])
-        if let configURL = Bundle.main.url(forResource: "backend-config", withExtension: "json"),
-           let data = try? Data(contentsOf: configURL), let config = try? JSONDecoder().decode(BackendConfiguration.self, from: data),
-           let resources = Bundle.main.resourceURL {
-            python = config.python
-            script = config.script.hasPrefix("/") ? config.script : resources.appendingPathComponent(config.script).path
+        // F5 (g): the bundle carries only the engine and the agent (`backend/nuun-engine`, `backend/nu9ve`), no Python.
+        if let resources = Bundle.main.resourceURL,
+           FileManager.default.isExecutableFile(atPath: resources.appendingPathComponent("backend/nuun-engine").path) {
             packagedBackend = true
-        }
-        if let resources = Bundle.main.resourceURL {
-            let bundledPython = resources.appendingPathComponent("backend/runtime/bin/python3").path
-            let bundledScript = resources.appendingPathComponent("backend/source/nu9ve.py").path
-            if FileManager.default.isExecutableFile(atPath: bundledPython) { python = bundledPython; script = bundledScript; bundledRuntime = true }
-        }
-        if !bundledRuntime && !packagedBackend {
+        } else {
             script = prefs.string(forKey: "script") ?? script
             enginePath = prefs.string(forKey: "enginePath") ?? ""
         }
@@ -414,7 +405,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         guard !busy else { return }
         UserDefaults.standard.set(script, forKey: "script")
         if enginePath.isEmpty { enginePath = Self.engine(resources: Bundle.main.resourceURL, script: script) }
-        if !packagedBackend && !bundledRuntime { UserDefaults.standard.set(enginePath, forKey: "enginePath") }
+        if !packagedBackend { UserDefaults.standard.set(enginePath, forKey: "enginePath") }
         let configuration = BackendConfiguration(script: script, engine: enginePath.isEmpty ? nil : enginePath)
         reader?.stop()
         client = BackendClient(configuration: configuration)

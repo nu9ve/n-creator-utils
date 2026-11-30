@@ -2,7 +2,7 @@
 
 **Una multiherramienta para creadores:** organiza archivos, almacenamiento y pequeños flujos que conectan el trabajo creativo con sus herramientas y dispositivos.
 
-nüün es la app de este repositorio, `n-creator-utils`. En macOS está en uso diario. La app nativa usa sólo el motor de Rust, sin Python de respaldo desde el 2026-11-27. El motor se está pasando a **Rust** ([`engine/`](engine/README.md)) para que Mac, Windows y, después, Linux usen el mismo. En Windows hay un cliente nativo ([`native/windows`](native/windows/README.md)) que lee discos con Rust. En Windows la ventana ya planea, respalda, pausa y reanuda con el motor de Rust (probado con carpetas locales en una raíz de QA; falta la corrida con una SD y un disco USB reales). Hoy su área más desarrollada es **media**: ingresar, respaldar y preparar video, audio, fotos y capturas para trabajar. También hay utilidades de línea de comandos para música y audio; a futuro, el proyecto puede crecer hacia dispositivos, iluminación y automatización.
+nüün es la app de este repositorio, `n-creator-utils`. En macOS está en uso diario. La app nativa usa sólo el motor de Rust, sin Python de respaldo desde el 2026-11-27, y desde el 2026-11-29 el repositorio ya no tiene el motor de Python (`media/`). El motor se está pasando a **Rust** ([`engine/`](engine/README.md)) para que Mac, Windows y, después, Linux usen el mismo. En Windows hay un cliente nativo ([`native/windows`](native/windows/README.md)) que lee discos con Rust. En Windows la ventana ya planea, respalda, pausa y reanuda con el motor de Rust (probado con carpetas locales en una raíz de QA; falta la corrida con una SD y un disco USB reales). Hoy su área más desarrollada es **media**: ingresar, respaldar y preparar video, audio, fotos y capturas para trabajar. También hay utilidades de línea de comandos para música y audio; a futuro, el proyecto puede crecer hacia dispositivos, iluminación y automatización.
 
 > **En desarrollo.** El motor de media y la app tienen pruebas y una instalación local de desarrollo, pero aún faltan validación física, endurecimiento y distribución. Consulta el [estado actual](docs/STATUS.md) y los [requisitos para una release](docs/release.md).
 
@@ -41,7 +41,7 @@ Hay código experimental para **controladores MIDI**. Iluminación, IoT, Raspber
 
 ## Empezar
 
-Para explorar la CLI desde el código necesitas Python 3.9 o posterior:
+Para explorar la CLI desde el código necesitas Python 3.9 o posterior; `nu9ve media` y `nu9ve save` ceden el proceso al motor de Rust (la app instalada, o `cargo build -p nuun-engine` en `engine/`):
 
 ```sh
 python3 -m venv .venv

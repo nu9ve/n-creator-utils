@@ -674,7 +674,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn backup_and_receipts_match_python() {
         let (s, path) = fixture();
         let catalog = Catalog::open(&s.home).unwrap();

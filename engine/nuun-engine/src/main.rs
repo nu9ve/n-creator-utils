@@ -1392,14 +1392,15 @@ mod tests {
 
     /// Phase L: every catalog read in the golden file, on Python's own fixture catalog, through `rpc-serve`.
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn catalog_reads_match_python() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/fixtures/engine-golden/recipe.json");
-        let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(&path).expect("run scripts/engine_golden.py"),
-        )
-        .unwrap();
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect(
+                "tests/fixtures/engine-golden is missing: it is frozen in git since F5 (g)",
+            ))
+            .unwrap();
         let reads = &golden["reads"];
         let home = tempfile::tempdir().unwrap();
         rusqlite::Connection::open(home.path().join("catalog.sqlite3"))
@@ -1430,7 +1431,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn handoff_matches_python() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/fixtures/engine-golden/recipe.json");
@@ -1469,14 +1470,15 @@ mod tests {
 
     /// E1: the same base catalog and the same 43 writes as Python's, the same answers and the same catalog after.
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn catalog_writes_match_python() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/fixtures/engine-golden/recipe.json");
-        let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(&path).expect("run scripts/engine_golden.py"),
-        )
-        .unwrap();
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect(
+                "tests/fixtures/engine-golden is missing: it is frozen in git since F5 (g)",
+            ))
+            .unwrap();
         let case = &golden["writes"];
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().canonicalize().unwrap().join("state");

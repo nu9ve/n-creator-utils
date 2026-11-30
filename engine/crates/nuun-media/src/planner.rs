@@ -2704,7 +2704,7 @@ mod tests {
 }
 
 /// Differential test of `plan` against the Python oracle (rust-engine.md §7), on the card trees of
-/// `scripts/engine_golden.py`: same bytes, mtimes, source identity, stamps and host zone (`TZ`). Ignored by default.
+/// the frozen golden (was `scripts/engine_golden.py`): same bytes, mtimes, source identity, stamps and host zone (`TZ`). Ignored by default.
 #[cfg(test)]
 mod golden {
     use super::*;
@@ -2754,14 +2754,15 @@ mod golden {
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python, macOS, TZ set)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g; macOS, TZ set)"]
     fn plans_match_python_on_the_same_card_trees() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../tests/fixtures/engine-golden/recipe.json");
-        let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(&path).expect("run scripts/engine_golden.py"),
-        )
-        .unwrap();
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect(
+                "tests/fixtures/engine-golden is missing: it is frozen in git since F5 (g)",
+            ))
+            .unwrap();
         let cases = golden["plans"].as_array().expect("plan cases");
         assert!(!cases.is_empty());
         let zone = golden["plan_tz"].as_str().unwrap();

@@ -1,6 +1,6 @@
 """nüün's real engine on fake disks, for integration tests here and in other apps (Clipper, Kyū, Stalker).
 
-It replaces `MediaFixture` and `FixtureVolumes` of tests/test_media_engine.py, which need nüün's Python (`media/`).
+It replaced `MediaFixture` and `FixtureVolumes` of tests/test_media_engine.py, gone with nüün's Python (`media/`) in F5 (g).
 Only the standard library: it runs `nuun-engine` built with the `fixture` feature, which reads the fake disks from
 `fixture-volumes.json` in the catalog's folder (engine/crates/nuun-media/src/volumes.rs `fixture_backend`). The app
 never has that feature (scripts/build_media_app.py builds without it).

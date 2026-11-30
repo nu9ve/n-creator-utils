@@ -183,7 +183,7 @@
 "Ingreso" = "Ingest";
 "Inicio" = "Home";
 "Inspeccionar" = "Inspect";
-"Instalación local de desarrollo; el runtime externo y la firma de distribución siguen siendo gates de release." = "Local development install; the external runtime and distribution signing are still release gates.";
+"Instalación local de desarrollo; la firma de distribución y la notarización siguen siendo gates de release." = "Local development install; distribution signing and notarization are still release gates.";
 "Ir a fuente y proyecto" = "Go to source & project";
 "La SD se limpia después de verificar." = "The card is cleaned after verifying.";
 "La bandeja sólo ofrece sesiones terminadas. Los originales, micrófono, eventos y pistas se conservan juntos dentro del bundle archivado." = "Only finished sessions are offered. Originals, microphone, events and tracks stay together inside the archived bundle.";
@@ -998,7 +998,6 @@
 "Instalar el agente" = "Install the agent";
 "Arrancar" = "Start";
 "Volver a consultar" = "Check again";
-"Instalar o actualizar sólo ocurre cuando lo pides aquí. nüün nunca arranca su propia copia del agente." = "Installing or updating only happens when you ask here. nüün never runs its own copy of the agent.";
 "Instalando el agente de la suite" = "Installing the suite agent";
 "Arrancando el agente de la suite" = "Starting the suite agent";
 "El agente instalado ya está al día" = "The installed agent is already up to date";
@@ -1374,3 +1373,5 @@
 "Se detuvo: %@. «Reintentar» vuelve a revisar; lo ya verificado en el disco no se copia otra vez." = "It stopped: %@. “Retry” reviews again; what is already verified on the disk is not copied again.";
 "Respaldo verificado en %@" = "Backup verified on %@";
 "%@: %lld archivos nuevos o cambiados" = "%@: %lld new or changed files";
+"Instalar sólo ocurre cuando lo pides aquí. Un agente más viejo se actualiza solo al abrir nüün firmada desde Aplicaciones. nüün nunca arranca su propia copia del agente." = "Installing only happens when you ask here. An older agent updates itself when you open a signed nüün from Applications. nüün never starts its own copy of the agent.";
+"Se actualizó el agente a %@" = "The agent was updated to %@";

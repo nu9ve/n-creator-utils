@@ -8,22 +8,22 @@ Current verdict: **development implementation, not release ready**. Evidence is 
 
 | Gate | Required evidence |
 | --- | --- |
-| Final source snapshot | Full current Python suite, native tests and focused failure/replay tests pass; known failures documented and resolved. |
-| Packaging | Fresh wheel includes `media`, excludes retired Clipper, works outside checkout. Align package/app/backend versions and record source revision. |
+| Final source snapshot | Full Rust workspace (with the frozen golden, `--ignored`), Python utility suite, native tests and focused failure/replay tests pass; known failures documented and resolved. |
+| Packaging | Fresh app bundle with the engine and the agent; the wheel is only the utilities CLI (no `media` since F5 g) and works outside checkout. Align package/app/backend versions and record source revision. |
 | Protocol | Current exported handoff validates shape and semantics; integer timestamps survive native roundtrip; consumers explicitly report adopted capabilities. |
 | Data-loss boundary | Review required destinations, hashes, receipts, identity, same-device detection, symlinks, membership changes, cleanup interruption and concurrent access assumptions. Verification re-reads come from the device, not the OS cache, on every platform the build supports (`nu9ve-volumes::fs::verify_read`: `F_NOCACHE` on macOS, `FILE_FLAG_NO_BUFFERING` on Windows, `posix_fadvise(DONTNEED)` on Linux); a job or receipt that says `verify_cache: "os"` or `"dropped"` is reviewed before its source is released. No testing of destructive paths on unique personal media. |
 | Camera and filesystem | Small real Sony/H6/DJI trials, external mount/reconnect and ExFAT/HFS+ behavior. Sony action-required is honest but not a completed automated-camera-cleanup release gate. |
 | Catalog durability | Restore/recovery, stable human decisions, project aliases, secondary locations and recovered work ownership survive documented failure/migration scenarios. |
 | Native acceptance | Idle CPU/RSS/IO/wakeups, active copy/capture contention, cancel/quit/update, event loss/wake/remount, Accessibility and first-run flows. |
-| Distribution | Runtime and licenses bundled; native libraries signed correctly; Developer ID, notarization/stapling and Gatekeeper clean-user acceptance. No implicit Homebrew/system-Python/checkout dependency. |
+| Distribution | Licenses bundled; the engine, the agent and the app signed correctly; Developer ID, notarization/stapling and Gatekeeper clean-user acceptance. No implicit Homebrew/system-Python/checkout dependency. |
 
-The builder [script](../scripts/build_media_app.py) creates an ad-hoc development app or takes a supplied relocatable runtime and signing identity. It does not download/provision that runtime, notarize the app, implement an updater or certify camera behavior. Its output correctly reports `release_ready: false`.
+The builder [script](../scripts/build_media_app.py) creates an ad-hoc or identity-signed development app with the Rust engine and the suite agent; since F5 (g) it bundles no Python. It does not notarize the app, implement an updater or certify camera behavior. Its output correctly reports `release_ready: false`.
 
 ## Release record
 
 Create a short dated record only for a real candidate: source revision, package/app versions, runtime/license source, build command, hashes/signing results, test commands/results, physical devices/firmware/filesystems, remaining limitations and recovery instructions. Keep credentials and personal paths out of the public record.
 
-A distributable artifact must be rebuilt after final source changes. The session's development bundles in `dist/` are snapshots; a live external Python pointer can make a smoke test non-reproducible. Do not treat those bundles as the deliverable to install broadly.
+A distributable artifact must be rebuilt after final source changes. The session's development bundles in `dist/` are snapshots; an engine built from a dirty checkout can make a smoke test non-reproducible. Do not treat those bundles as the deliverable to install broadly.
 
 ## Operational limits to make explicit
 

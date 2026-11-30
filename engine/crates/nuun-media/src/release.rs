@@ -1916,7 +1916,7 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn release_plan_review_and_apply_match_python() {
         let s = crate::volumes::test_backend::setup();
         let root = s.archive.parent().unwrap();

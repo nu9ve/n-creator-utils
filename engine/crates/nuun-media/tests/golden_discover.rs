@@ -1,17 +1,17 @@
 //! Differential test of `discover` against the Python oracle (rust-engine.md §7).
-//! `tests/fixtures/engine-golden/recipe.json` comes from `scripts/engine_golden.py` (Python, on the Mac today).
+//! `tests/fixtures/engine-golden/recipe.json` came from `scripts/engine_golden.py` (Python); frozen in git since F5 (g).
 //! Ignored by default so a machine without the file does not pass silently.
 
 use serde_json::Value;
 use std::path::PathBuf;
 
 #[test]
-#[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+#[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
 fn discover_matches_python_on_the_same_card_trees() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../tests/fixtures/engine-golden/recipe.json");
     let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|_| panic!("Missing {}: run scripts/engine_golden.py", path.display()));
+        .unwrap_or_else(|_| panic!("Missing {} (frozen in git since F5 g)", path.display()));
     let golden: Value = serde_json::from_str(&text).unwrap();
     let cases = golden["discover"]
         .as_array()

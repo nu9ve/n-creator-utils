@@ -1117,7 +1117,7 @@ pub mod test_backend {
         s
     }
 
-    /// `setup` without library defaults: the golden catalogs of `scripts/engine_golden.py` have none.
+    /// `setup` without library defaults: the frozen golden catalogs have none.
     pub fn setup_bare() -> Setup {
         let temp = tempfile::tempdir().unwrap();
         // macOS temporary folders sit under /var, a symlink the scan refuses (Python's tests resolve it too).

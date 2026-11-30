@@ -948,7 +948,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn reviewed_plan_and_units_map_match_python() {
         let s = fixture();
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))

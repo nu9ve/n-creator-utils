@@ -3,7 +3,7 @@
 One conversation (initialize, tools/list, every tool, bad calls, notifications, parse errors; scripts/media_answers.py)
 on two catalogs of the golden file, against Python's responses frozen in
 tests/fixtures/engine-golden/media-answers.json. The `text` of a tool result is JSON and is compared parsed, since
-Rust sorts keys. Also: `nu9ve.py media mcp` hands the process to Rust, or keeps Python with an older engine.
+Rust sorts keys. Also: `nu9ve.py media mcp` hands the process to Rust.
 Skipped when the engine is not built (`cargo build -p nuun-engine`).
 """
 import json
@@ -52,21 +52,12 @@ class MediaMcpTest(unittest.TestCase):
 
     def test_nu9ve_py_hands_the_mcp_to_rust(self):
         home = self.homes['reads']
-        with tempfile.TemporaryDirectory() as temp:
-            old = Path(temp) / 'old-engine'
-            old.write_text('#!/bin/sh\necho "usage: nuun-engine rpc-serve | rpc" >&2\nexit 2\n', encoding='utf-8')
-            old.chmod(0o755)
-            nu9ve = [sys.executable, '-S', str(REPO / 'nu9ve.py'), 'media']
-            env = {k: v for k, v in A.environment().items() if k != 'NUUN_MEDIA_ENGINE'}
-            run = lambda engine: subprocess.run([*nu9ve, '--state-dir', str(home), 'mcp'], input=A.LINES, capture_output=True,
-                                                text=True, cwd=REPO, env=dict(env, NUUN_ENGINE=engine), timeout=120)
-            handed, kept = run(rust_engine()).stdout, run(str(old)).stdout
-        # Who answered shows in the key order of the first line: Rust sorts (`error` first), Python does not.
-        self.assertTrue(handed.startswith('{"error"'), handed[:80])
-        self.assertTrue(kept.startswith('{"jsonrpc"'), kept[:80])
+        nu9ve = [sys.executable, '-S', str(REPO / 'nu9ve.py'), 'media']
+        handed = subprocess.run([*nu9ve, '--state-dir', str(home), 'mcp'], input=A.LINES, capture_output=True, text=True,
+                                cwd=REPO, env=dict(A.environment(), NUUN_ENGINE=rust_engine()), timeout=120).stdout
+        self.assertTrue(handed.startswith('{"error"'), handed[:80])  # Rust sorts keys: `error` first
         ids = [response.get('id') for response in self.saved['reads']['responses']]
         self.assertEqual([r.get('id') for r in A.mcp_answers(handed)], ids)
-        self.assertEqual([r.get('id') for r in A.mcp_answers(kept)], ids)
 
 
 if __name__ == '__main__':

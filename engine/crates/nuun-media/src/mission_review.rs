@@ -1178,10 +1178,11 @@ mod tests {
     fn golden(name: &str) -> (tempfile::TempDir, std::path::PathBuf, String, Value) {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../tests/fixtures/engine-golden/recipe.json");
-        let golden: Value = serde_json::from_str(
-            &std::fs::read_to_string(&path).expect("run scripts/engine_golden.py"),
-        )
-        .unwrap();
+        let golden: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect(
+                "tests/fixtures/engine-golden is missing: it is frozen in git since F5 (g)",
+            ))
+            .unwrap();
         let case = golden[name].clone();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
@@ -1254,7 +1255,7 @@ mod tests {
 
     /// Phase L: the same inbox, exports and registry on the archive as Python's, the same reviews.
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn reviews_match_python() {
         let (_temp, state, root, case) = golden("missions");
         let catalog = Catalog::open(&state).unwrap();
@@ -1311,7 +1312,7 @@ mod incorporate_tests {
     use crate::volumes::test_backend::setup;
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn incorporation_matches_python() {
         let s = setup();
         let inbox = s.card.join("inbox");

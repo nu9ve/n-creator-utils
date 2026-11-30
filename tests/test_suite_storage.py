@@ -17,7 +17,6 @@ sys.path.insert(0, str(REPO / 'vendor' / 'nu9ve-core' / 'scripts'))
 import nu9ve_profiles  # noqa: E402
 
 from tests.test_engine_examples import rust_engine  # noqa: E402
-from media.catalog import Catalog  # noqa: E402
 
 ENGINE = rust_engine()
 
@@ -28,16 +27,14 @@ class SuiteStorageTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
         self.home = self.root / 'nuun'
-        catalog = Catalog(self.home)
-        with catalog.writer():
-            catalog.set('creative-profiles', {
-                'canal-a': {'id': 'canal-a', 'name': 'estudio-a', 'raw_dir': 'canal-a_raw'},
-                'canal-b': {'id': 'canal-b', 'name': 'Canal B', 'raw_dir': 'canal-b'}})
-            catalog.set('defaults', {'profile': 'canal-a'})
-        catalog.close()
         self.profiles = self.root / 'qa' / 'nu9ve' / 'profiles.json'
         self.user = self.root / 'user'
         self.user.mkdir()
+        # The two creative profiles and the default, written by the engine (was media/catalog.py until F5 g).
+        for profile in ({'id': 'canal-a', 'name': 'estudio-a', 'raw_dir': 'canal-a_raw'},
+                        {'id': 'canal-b', 'name': 'Canal B', 'raw_dir': 'canal-b'}):
+            self.assertTrue(self.rpc('save_profile', profile)['ok'])
+        self.assertTrue(self.rpc('defaults', {'profile': 'canal-a'})['ok'])
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -86,7 +83,7 @@ class SuiteStorageTest(unittest.TestCase):
         read = self.rpc('suite_profiles')['data']
         self.assertEqual([(a['app'], a['own']) for a in read['profiles'][0]['apps']], [('nove', False), ('nuun', True)])
 
-    def test_two_writers_rust_and_python_at_once(self):
+    def test_two_writers_the_engine_and_the_core_helper_at_once(self):
         nu9ve_profiles.change(str(self.profiles), {'op': 'create_profile', 'profile_id': 'canal-a',
                                                    'display_name': 'Ana', 'kind': 'person'})
         errors = []

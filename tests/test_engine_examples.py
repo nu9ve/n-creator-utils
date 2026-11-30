@@ -128,26 +128,6 @@ class EngineExamples(unittest.TestCase):
             self.assertEqual(reply['id'], identifier)
             self.assertEqual(reply['error']['code'], 'invalid_params')
 
-    def test_python(self):
-        with tempfile.TemporaryDirectory() as temp:
-            argv = [sys.executable, '-S', 'nu9ve.py', 'media', '--state-dir', str(Path(temp).resolve() / 'absent'), 'rpc-serve']
-            self.check(argv)
-            self.check_line_limit(argv)
-            self.check_contract_requests(argv)
-
-    def test_python_one_shot_envelope(self):
-        with tempfile.TemporaryDirectory() as temp:
-            argv = [sys.executable, '-S', 'nu9ve.py', 'media', '--state-dir', str(Path(temp).resolve() / 'absent'), 'rpc']
-            self.check_one_shot_envelope(argv, python=True)
-            # A valid id survives a failure opening the requested state directory.
-            state = Path(temp).resolve() / 'unsafe'
-            argv[-2] = str(state)
-            state.symlink_to(Path(temp).resolve(), target_is_directory=True)
-            done = subprocess.run(argv, input=b'{"id":17,"method":"recipe"}',
-                                  capture_output=True, timeout=30, cwd=REPO)
-            reply = json.loads(done.stdout)
-            self.assertEqual((done.returncode, reply['id'], reply['error']['code']), (1, 17, 'unsafe_state'))
-
     @unittest.skipUnless(rust_engine(), 'Rust engine not built: cd engine && cargo build --offline')
     def test_rust(self):
         with tempfile.TemporaryDirectory() as temp:

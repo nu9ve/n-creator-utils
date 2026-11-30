@@ -6,28 +6,28 @@ Lee [CONTEXT](CONTEXT.md) y [STATUS](STATUS.md) antes de cambiar código. [PLAN]
 
 | Responsabilidad | Archivos | Regla |
 | --- | --- | --- |
-| Invariantes, rutas relativas, hashes y IO | [common](../media/common.py) | Sin dependencias de UI ni globals del importador histórico. |
-| Clasificación, asignaciones, preview y política efectiva | [planner](../media/planner.py) | La misma planificación alimenta CLI y app; no copiar reglas de rutas en Swift. |
-| Montajes, identidad, espacio y capacidades | [volumes](../media/volumes.py) | Adaptadores por plataforma; nombres de disco no son identidad. |
-| Copia, verificación, limpieza y replay | [transfer](../media/transfer.py) | Única ruta nueva de escritura/limpieza de fuentes. Pruebas de fallo obligatorias. |
-| Persistencia y decisiones humanas | [catalog](../media/catalog.py) | IDs estables, migraciones y un writer; catálogo local, recibos portables. |
-| Resolución, restore, pendientes y handoff | [library](../media/library.py), [recovery](../media/recovery.py) | Mantener procedencia y relaciones; no editar proyectos ajenos. |
-| Capturas y publicaciones | [captures](../media/captures.py), [publication](../media/publication.py) | Finalización/publicación explícitas; no inferirlas de un MOV o export existente. |
-| Índice de proyectos y finales | [projects](../media/projects.py), [finals](../media/finals.py) | Etapa calculada, estado declarado. Finales sólo lee nombres y tamaños. Nada aquí toca archivos. |
-| Boundary de operaciones | [service](../media/service.py), [cli](../media/cli.py), [save](../media/save.py), [MCP](../media/mcp.py) | JSON estructurado; stdout no mezcla logs. MCP actual sólo lectura. |
+| Invariantes, rutas relativas, hashes y IO | [tree](../engine/crates/nuun-media/src/tree.rs), `nu9ve-json`, `nu9ve-fs` | Sin dependencias de UI ni globals del importador histórico. |
+| Clasificación, asignaciones, preview y política efectiva | [planner](../engine/crates/nuun-media/src/planner.rs) | La misma planificación alimenta CLI y app; no copiar reglas de rutas en Swift. |
+| Montajes, identidad, espacio y capacidades | [volumes](../engine/crates/nuun-media/src/volumes.rs) | Adaptadores por plataforma; nombres de disco no son identidad. |
+| Copia, verificación, limpieza y replay | [transfer](../engine/crates/nuun-media/src/transfer.rs) | Única ruta nueva de escritura/limpieza de fuentes. Pruebas de fallo obligatorias. |
+| Persistencia y decisiones humanas | [catalog](../engine/crates/nuun-media/src/catalog.rs) | IDs estables, migraciones y un writer; catálogo local, recibos portables. |
+| Resolución, restore, pendientes y handoff | [reads](../engine/crates/nuun-media/src/reads.rs), [handoff](../engine/crates/nuun-media/src/handoff.rs), [recovery](../engine/crates/nuun-media/src/recovery.rs), [restore](../engine/crates/nuun-media/src/restore.rs) | Mantener procedencia y relaciones; no editar proyectos ajenos. |
+| Capturas y publicaciones | [captures](../engine/crates/nuun-media/src/captures.rs), [revisions](../engine/crates/nuun-media/src/revisions.rs) | Finalización/publicación explícitas; no inferirlas de un MOV o export existente. |
+| Índice de proyectos y finales | [projects](../engine/crates/nuun-media/src/projects.rs) | Etapa calculada, estado declarado. Finales sólo lee nombres y tamaños. Nada aquí toca archivos. |
+| Boundary de operaciones | [main](../engine/nuun-engine/src/main.rs), [save](../engine/nuun-engine/src/save.rs), [MCP](../engine/nuun-engine/src/mcp.rs), [nu9ve.py](../nu9ve.py) | JSON estructurado; stdout no mezcla logs. MCP actual sólo lectura. |
 | App nativa | [Application](../native/Nuun/Sources/Nuun/Application.swift), [Presentation](../native/Nuun/Sources/Nuun/Presentation.swift), [ImportViews](../native/Nuun/Sources/Nuun/ImportViews.swift), [Settings](../native/Nuun/Sources/Nuun/SettingsView.swift), [Inbox](../native/Nuun/Sources/Nuun/InboxView.swift), [Appearance](../native/Nuun/Sources/Nuun/Appearance.swift) | Application: modelo/coordinador de una ventana. Presentation: modos, navegación, resumen y revisión común. ImportViews: Quick Look/grid. Settings/Inbox: sus superficies. Appearance: paleta/chrome. No reimplementar copy/delete. |
-| Perfiles creativos | [workspaces](../media/workspaces.py), [planner](../media/planner.py), [layout](../media/layout.py) | Registro local y rutas congeladas por plan. Los discos del perfil son sugerencias, no múltiples SSD por job. |
+| Perfiles creativos | [settings](../engine/crates/nuun-media/src/settings.rs), [planner](../engine/crates/nuun-media/src/planner.rs), [layout](../engine/crates/nuun-media/src/layout.rs) | Registro local y rutas congeladas por plan. Los discos del perfil son sugerencias, no múltiples SSD por job. |
 | Puente/runtime/eventos nativos | [Protocol](../native/Nuun/Sources/NuunCore/Protocol.swift), [CaptureWatcher](../native/Nuun/Sources/NuunCore/CaptureWatcher.swift) | Preservar enteros de 64 bits y errores; cero workers periódicos en idle. |
-| Empaquetado | [builder](../scripts/build_media_app.py), [pyproject](../pyproject.toml) | Artefacto nuevo por build; distinguir runtime externo de bundle distribuible. |
+| Empaquetado | [builder](../scripts/build_media_app.py), [pyproject](../pyproject.toml) | Artefacto nuevo por build: ventana, `nuun-engine` y `nu9ve`, sin Python (F5 g). `pyproject` empaqueta sólo la CLI de utilidades. |
 
 `manager/file.py` conserva legacy-save/download/split. No hace falta reescribirlo para agregar una vista al dashboard. Futuras extracciones de download/stems deben entregar assets/provenance por el servicio, sin acoplarse a Swift.
 
 ## Validación proporcionada al cambio
 
 ```sh
-python3 -m unittest discover -s tests -p test_media_engine.py -v
-python3 -m unittest discover -s tests -v
-python3 -m compileall -q media manager nu9ve.py scripts
+(cd engine && TZ=America/Phoenix TMPDIR="$(cd "$TMPDIR" && pwd -P)" cargo test --workspace)
+TZ=America/Phoenix TMPDIR="$(cd "$TMPDIR" && pwd -P)" python3 -m unittest discover -s tests
+python3 -m compileall -q manager nu9ve.py scripts
 swift test --package-path native/Nuun
 git diff --check
 ```
@@ -36,7 +36,7 @@ No ejecutar todo repetidamente cuando ya pasó y no cambió el comportamiento. D
 
 **Fixture sin Python** ([`tests/nuun_fixture.py`](../tests/nuun_fixture.py)): `EngineFixture` corre el motor de Rust real sobre discos falsos, con el `nuun-engine` de la feature `fixture` (`engine/target/fixture`, compilado la primera vez; o `NUUN_FIXTURE_ENGINE=<ruta>`). Es el reemplazo de `MediaFixture` para las pruebas con Clipper y Stalker reales ([test_engine_closure.py](../tests/test_engine_closure.py)) y para las de otras apps. Las pruebas de Rust necesitan un `TMPDIR` sin enlaces: `TMPDIR="$(cd "$TMPDIR" && pwd -P)" cargo test`. Con `/var/folders`, unas 25 pruebas de `nuun-media` fallan con `unsafe_state`.
 
-`tests/test_media_engine.py` incluye `FixtureVolumes`: simula identidades y fallos sin registrar discos reales. Hay hard exits en subprocess, corrupción del mismo tamaño y recuperación de limpieza. Las pruebas antiguas siguen cubriendo el importador legado y los adaptadores externos simulados. Una prueba de bytes Sony no sustituye la prueba de cámara.
+Las identidades y fallos de disco simulados viven en Rust (`volumes::test_backend`, la feature `fixture`) desde que se borró `tests/test_media_engine.py` con `media/` (F5 g); el dorado de Python quedó congelado en `tests/fixtures/engine-golden/` y sus pruebas corren con `cargo test -- --ignored`. Las pruebas antiguas siguen cubriendo el importador legado y los adaptadores externos simulados. Una prueba de bytes Sony no sustituye la prueba de cámara.
 
 No ejecutar `hardware/test.py` o playground como suite automática. Para fixtures locales con el backend real hay registro explícito `--allow-local`; eso no demuestra redundancia ni convierte carpetas del mismo disco en discos distintos.
 

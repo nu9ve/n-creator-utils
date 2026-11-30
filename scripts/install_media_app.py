@@ -68,7 +68,6 @@ def install(app, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--python', default=sys.executable, help='External Python for this local development install')
     parser.add_argument('--destination', default=str(Path.home() / 'Applications/nuun.app'), help='ASCII filename makes nuun searchable; display name is nüün')
     parser.add_argument('--app', help='Install an already-built signed bundle; otherwise rebuild current source')
     # A stable identity (a certificate name or its SHA-1) keeps macOS privacy permissions across rebuilds;
@@ -87,7 +86,7 @@ def main():
     repo = Path(__file__).resolve().parents[1]
     app = Path(args.app).absolute() if args.app else repo / 'dist' / ('Nuun-local-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6] + '.app')
     if not args.app:
-        build = [sys.executable, str(repo / 'scripts/build_media_app.py'), '--output', str(app), '--python', str(Path(args.python).absolute())]
+        build = [sys.executable, str(repo / 'scripts/build_media_app.py'), '--output', str(app)]
         if args.identity: build += ['--identity', args.identity]
         subprocess.run(build, check=True)
     install(app, args.destination)

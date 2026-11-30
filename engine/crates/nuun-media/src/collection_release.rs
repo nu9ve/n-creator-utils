@@ -646,7 +646,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
+    #[ignore = "needs tests/fixtures/engine-golden (frozen in git since F5 g)"]
     fn music_plans_and_incremental_backup_match_python() {
         let s = crate::volumes::test_backend::setup();
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))

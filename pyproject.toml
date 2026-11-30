@@ -15,4 +15,4 @@ nu9ve = "nu9ve:main"
 
 [tool.setuptools]
 py-modules = ["nu9ve", "constants", "configuration"]
-packages = ["manager", "media", "hardware", "utils"]
+packages = ["manager", "hardware", "utils"]

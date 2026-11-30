@@ -19,11 +19,11 @@ nu9ve.py
   download / split → manager.file → yt-dlp / scdl / demucs
 
 native/Nuun
-  UI/modelo → NuunCore JSON/Process → media.service
+  UI/modelo → NuunCore JSON/Process → nuun-engine (rpc-serve / rpc)
   eventos de volúmenes + FSEvents de captura configurada
 ```
 
-`media/` no importa constantes globales de destinos del legado. Su registro/configuración viven en el catálogo local. `save all` consulta el mapa histórico sólo para ayudar a identificar tarjetas; no hereda automáticamente raíces como destinos registrados.
+El motor no importa constantes globales de destinos del legado. Su registro/configuración viven en el catálogo local. `save all` toma las tarjetas que ve la app (`source_cards`), desde F5 (g) sin el mapa histórico de `config.local.json`; no hereda automáticamente raíces como destinos registrados.
 
 `manager/video.py` y `manager/audio.py` siguen atendiendo metadata de los flujos antiguos. `hardware/` conserva drivers y pruebas manuales MIDI; `utils/` experimentos antiguos incompletos; `playground/` scripts manuales con posibles efectos reales/S3. No cargarlos desde la app idle ni eliminarlos sin confirmar usos. `social/` no tiene una implementación conectada.
 

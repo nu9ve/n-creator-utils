@@ -8,7 +8,7 @@ nüün is the macOS app in n-creator-utils, envisioned as a multitool for creati
 
 Typical video flow: SD → MEDIA archive + EDICION working raw → Clipper → Final Cut → finals → published → MEDIA finals. Audio normally needs MEDIA + SONIDO. Projects/profiles can be mixed on one card; project/country/city/profile are independent fields. Preserve selection order, sidecars and complete Stalker bundles.
 
-Existing disk layout should remain useful: EDICION `001_proyectos/canal-a_raw`, `001_proyectos/canal-a`, `002_finales`; MEDIA9 `001_raw`, `002_finales`, `003_curado`. Do not reorganize old TBs to introduce the catalog. Named layout (plan schema 2, [layout.py](../media/layout.py), decided at plan time and part of the digest) restores the historical names `YYMONDD-HHMMSS_MODEL_MM-SS_COUNTRY-PROJECT[].EXT` and MEDIA type/year/month folders; Sony XML goes to `metadata/sony/`, camera indexes/thumbnails keep their tree under `metadata/sony/support/`. Work copies are flat in `<profile>_raw/<project>/` with only editable media and whole Stalker bundles, so a folder lists in capture order. Copies land as `.name.ncpartial`, are verified, then renamed without replacing anything; identical existing files are adopted, different ones block the plan. Schema-1 plans keep per-job containers. Stalker bundle folders take the same dated name (contents untouched); `media relayout` renames earlier copies in place. Contract: [naming v1](contracts/media-naming-v1.md). Single archive replica accepted by the user; further redundancy is deferred: [replication policy](features/replication-policy.md).
+Existing disk layout should remain useful: EDICION `001_proyectos/canal-a_raw`, `001_proyectos/canal-a`, `002_finales`; MEDIA9 `001_raw`, `002_finales`, `003_curado`. Do not reorganize old TBs to introduce the catalog. Named layout (plan schema 2, [layout.rs](../engine/crates/nuun-media/src/layout.rs), decided at plan time and part of the digest) restores the historical names `YYMONDD-HHMMSS_MODEL_MM-SS_COUNTRY-PROJECT[].EXT` and MEDIA type/year/month folders; Sony XML goes to `metadata/sony/`, camera indexes/thumbnails keep their tree under `metadata/sony/support/`. Work copies are flat in `<profile>_raw/<project>/` with only editable media and whole Stalker bundles, so a folder lists in capture order. Copies land as `.name.ncpartial`, are verified, then renamed without replacing anything; identical existing files are adopted, different ones block the plan. Schema-1 plans keep per-job containers. Stalker bundle folders take the same dated name (contents untouched); `media relayout` renames earlier copies in place. Contract: [naming v1](contracts/media-naming-v1.md). Single archive replica accepted by the user; further redundancy is deferred: [replication policy](features/replication-policy.md).
 
 ## Product decisions to preserve
 
@@ -28,7 +28,7 @@ Ingreso vigente (2026-11-05): Entrada → Flujo → Resultado, proyecto general 
 
 Sony, Stalker, cierre editorial y dron están en uso real; el seguimiento Sony (incluido el `FileNotFoundError` de Baches del 6 nov) quedó cerrado por observación al reconectar. Una SD del Mavic se procesa completa y queda vacía si el export de subaereo ya está incorporado; si no, A14 conserva la tarjeta. Atlas: nüün implementa A11–A16 y responde A77 por su socket local ([estado](contracts/atlas-drone-v1.md#estado-del-lado-nüün--2026-11-08)); no cambiar el estado geoespacial de Atlas.
 
-Motor: la app de Mac usa Rust para el ingreso y las demás operaciones portadas; Python queda en Ajustes → Diagnóstico y es el oráculo de paridad. Lo nuevo entra en Rust (decisión del usuario, 11 nov). Falta la semana de uso diario con la sombra antes de retirar Python ([ruta](../PLAN.md#motor-en-rust--ruta)). La detección de tarjetas ya es dato de receta (`media/recipes.py`, RPC `recipe`); las guardas de limpieza siguen en código y quedan los modelos por serial/EXIF y los bloques de Flujos generados desde la receta.
+Motor: **sólo Rust** desde el 2026-11-29 (F5 g): se borró `media/*.py`, el bundle ya no lleva Python y `nu9ve.py media`/`save` ceden el proceso a `nuun-engine`. El dorado de Python queda congelado en git ([auditoría](platforms/python-retirement-audit.md)). Antes, Python era el oráculo de paridad. Lo nuevo entra en Rust (decisión del usuario, 11 nov). Falta la semana de uso diario con la sombra antes de retirar Python ([ruta](../PLAN.md#motor-en-rust--ruta)). La detección de tarjetas ya es dato de receta (`media/recipes.py`, RPC `recipe`); las guardas de limpieza siguen en código y quedan los modelos por serial/EXIF y los bloques de Flujos generados desde la receta.
 
 Suite: el core se fija como copia en `vendor/nu9ve-core/`. F0 (identidad de discos, índice por proyecto, adopción en sólo lectura) y F1 (agente, `data_catalog`, «Trabajar aquí», copia verificada entre discos de trabajo, conversaciones por dispositivo) están en la M1; la M4 ya copió EDICION → SUBSSD. Faltan F0 en Windows, emparejar M1 y M4 y claves legibles de proyecto ([PLAN](../PLAN.md#suite-de-f0-a-f1)). Música (9 nov): SONIDO al 99 % y casi sin copia en MEDIA9; fases M1–M4 y decisiones del usuario en [music-flows](features/music-flows.md) — liberar grabaciones ya respaldadas en MEDIA7/501 por hash, conservar lo que use un set de Ableton, curado es dueño del estado de la biblioteca. Detalle por área en [STATUS](STATUS.md), orden en [PLAN](../PLAN.md).
 
@@ -37,15 +37,15 @@ Cambios externos (borrados en Clipper, intermedios eliminados a mano) no se infi
 ## Code map
 
 ```text
-nu9ve.py → media/save.py (human save) / media/cli.py (JSON CLI/RPC/MCP)
-media/service.py → planner + volumes + transfer + catalog + library
-media/common.py → safe tree-relative IO, hashes, errors, JSON
+nu9ve.py save|media → nuun-engine save (human save) / nuun-engine media|rpc|rpc-serve|serve (JSON CLI/RPC/MCP)
+engine/nuun-engine/src/main.rs → method dispatch; save.rs the human save flow
+engine/crates/nuun-media → planner + volumes + transfer + catalog + library (tree.rs: safe tree-relative IO)
 native/Nuun → WindowRoot (3 modes) / Model / JSON bridge / FSEvents
-media/workspaces.py → creative profile registry; planner freezes profile_routes
-media/recipes.py → devices, card families, categories, mission flows as data (frozen per plan)
+nuun-media settings.rs → creative profile registry; planner freezes profile_routes
+engine/crates/nuun-recipe → devices, card families, categories, mission flows as data (frozen per plan)
 manager/file.py → legacy-save + existing downloads/stems
 native/windows → Windows maqueta (WinUI 3): Nuun.Core (rpc, fixtures, NuunTheme), Nuun, Nuun.Setup; la base Nu9ve.Core + Nu9ve.WinUI viene de vendor/nu9ve-core/windows
-engine → Rust engine (adopted 2026-11-09): same rpc-serve as media/cli.py, ported method by method; Python stays the oracle
+engine → Rust engine (adopted 2026-11-09, the only one since 2026-11-29): ported method by method from the deleted media/cli.py
 ```
 
 Use [modules](modules.md), [operations](operations.md) and [development](development.md) for details. Contracts are indexed [here](contracts/README.md); avoid new direct writes to an editor's JSON.
