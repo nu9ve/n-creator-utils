@@ -190,6 +190,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     var actionNames: [ActionSlot: String] = [:]
     /// «Poner al día» on the suite's controller (ControllerCatchup.swift); nil in QA.
     @ObservationIgnored var catchupSurface: CatchupSurface?
+    /// Green or red for the sheet in front (ControllerCatchup.swift).
+    var controllerCommand: ControllerCommand?
+    /// Where nüün was when the controller opened a screen.
+    @ObservationIgnored var controllerReturn: ControllerReturn?
     /// The compact panel of the bar's indicator (nu9ve-interaction-v1 §7, size 2).
     var showActionPanel = false
     /// Where each saved delivery stands now (`closure.delivery_states`): the same reading as the Projects row.

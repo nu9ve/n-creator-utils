@@ -5,11 +5,28 @@ import Nu9veSurface
 import Nu9veTheme
 import NuunCore
 
-// «Poner al día» from the Launchpad (core docs/surface-effects-next.md §5, E2). `CatchupSurface` (NuunCore) holds the
-// cycle and the surface client; this file says what nüün's state means for it and what the second press runs.
+// nüün on the Launchpad (core docs/surface-effects-next.md §5, E2). `CatchupSurface` (NuunCore) holds the cycle and the
+// surface client; this file says what nüün's state means for it and what each press does on screen.
+//
+// Decided by the user (2026-11-29): the button opens «Poner al día» in front, like the app's button; green presses the
+// screen's main button, one step at a time; red goes back a step, closes from the first one (back to the view and the
+// background nüün was in) and pauses while it applies.
+
+/// A green or red press for the screen in front. The sheet and the ingest footer read it and press their own button.
+struct ControllerCommand: Equatable {
+    let step: CatchupSurface.Step
+    let id = UUID()
+}
+
+/// Where nüün was when the controller opened a screen, to go back there with red.
+struct ControllerReturn {
+    let route: Route
+    let presentation: WindowMode
+    let wasActive: Bool
+}
 
 extension Model {
-    /// Files «Poner al día» would copy now: the units of the reviewed plans in the batch, plus one per pending item
+    /// Files «Poner al día» would copy now: the units of the reviewed plans in the batch, plus one per selected item
     /// that has no plan yet (a card, a Stalker library), whose files are not known until it is planned.
     var controllerPending: Int {
         let included = saveAllPlans.filter { !excludedSaveAllItems.contains($0.key) }
@@ -21,41 +38,86 @@ extension Model {
         return files + unplanned
     }
 
-    /// The controller's catch-up is running: its progress is `actionMonitors[.action]`.
+    /// The controller's batch is running: its progress is `actionMonitors[.action]`.
     var controllerRunning: Bool { runningAction == "catchup" }
 
-    /// The second press of `catchup.start` (surface §3: no dialog). It applies only the batch the person already
-    /// reviewed in «Poner al día», checked again by the engine (`save_all_review`, its digest and the space) exactly
-    /// as «Aplicar lote» does. With no reviewed plan it starts nothing: nüün comes to the front on «Poner al día».
-    func catchupFromController() -> Bool {
-        guard !busy, !saveAllUpdating, let client else { return false }
-        let plans = saveAllPlans.filter { !excludedSaveAllItems.contains($0.key) }.sorted { $0.key < $1.key }
-        guard !plans.isEmpty else {
-            openWindow?()
-            NSApp.activate()
-            openSaveAll()
-            return false
+    /// A flow that is clear without asking (decided by the user, 2026-11-29): finals to back up, a card the recipe
+    /// recognizes and a Stalker library whose sessions have a project. Everything else is shown, not checked.
+    func saveAllClear(_ item: SaveAllItem) -> Bool {
+        switch item.action {
+        case .finals: return true
+        case .card(let path): return !(card(path)?["hint"]["recommendation"].string.isEmpty ?? true)
+        case .stalker(let root):
+            let captures = pendingCaptures.filter { $0["root"].string == root }
+            return !captures.isEmpty && captures.allSatisfy {
+                !$0["tag"]["name"].string.isEmpty || !$0["project_hint"]["name"].string.isEmpty
+            }
+        case .missions, .work, .closure, .localRelease, .job: return false
         }
-        let payload: [String: JSONValue] = ["plans": .array(plans.map { .string($0.value.document) })]
+    }
+
+    /// The first time an item is seen, one that is not clear starts unchecked; after that, the person's choice stays
+    /// (the engine keeps `excluded`, this keeps which items were already decided).
+    func applyDefaultSelection() {
+        let key = "saveAllDecided"
+        var decided = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+        let items = saveAllItems
+        let fresh = items.filter { !decided.contains($0.id) && saveAllPlans[$0.id] == nil }
+        guard !fresh.isEmpty else { return }
+        let unclear = fresh.filter { !saveAllClear($0) }.map(\.id)
+        decided.formUnion(fresh.map(\.id))
+        // Only the items still pending are remembered.
+        UserDefaults.standard.set(Array(decided.intersection(items.map(\.id) + Array(saveAllPlans.keys))).sorted(), forKey: key)
+        guard !unclear.isEmpty else { return }
+        let excluded = excludedSaveAllItems.union(unclear)
+        updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
+    }
+
+    /// `catchup.start` at Inicio: nüün comes to the front on «Poner al día», as with its button.
+    func openSaveAllFromController() {
+        controllerReturn = ControllerReturn(route: route, presentation: presentation, wasActive: NSApp.isActive)
+        openWindow?()
+        NSApp.activate()
+        openSaveAll()
+    }
+
+    /// Red on the first step: the screen closes and nüün goes back to the view it had, and to the background if it was
+    /// there. Without a remembered view (the person opened it), only the screen closes.
+    func leaveFromController() {
+        showSaveAll = false
+        if let back = controllerReturn {
+            route = back.route
+            if back.presentation != presentation { changeMode?(back.presentation) }
+            if !back.wasActive { NSApp.hide(nil) }
+        }
+        controllerReturn = nil
+    }
+
+    /// «Aplicar lote» from the sheet or from green: the reviewed batch, with a `progress_id` so the controller's glow
+    /// follows its record. `failure` gets what the sheet shows.
+    func applySaveAllBatch(_ request: [String: JSONValue], snapshot: [(key: String, value: ReviewedPlan)],
+                           failure: @escaping @MainActor (String) -> Void) {
+        guard let client, !busy, !saveAllUpdating else { return }
         let progressID = newProgressID()
-        operation(String(localized: "Poniendo al día desde el controlador"), scope: .space) {
+        var request = request
+        request["progress_id"] = .string(progressID)
+        catchupSurface?.started()
+        operation(String(localized: "Aplicando planes revisados"), scope: .space) {
             var success = false
             defer {
                 self.runningAction = ""; self.stopAction(.action)
                 self.catchupSurface?.finished(success: success)
             }
-            let review = try await self.oneShot("save_all_review", payload)
-            guard review["volumes"].array.allSatisfy({ $0["fits"].bool }) else {
-                throw BackendFailure(code: "insufficient_space", message: String(localized: "El lote no cabe en los destinos actuales."))
-            }
-            self.watchAction("catchup", progressID)
-            let result = try await client.call("save_all_apply", payload.merging(["digest": review["digest"], "progress_id": .string(progressID)]) { _, new in new })
-            self.recordSaveAllResult(result, applied: plans)
-            let rows = result["results"].array
-            success = !rows.isEmpty && rows.count == Int(result["total"].double) && rows.allSatisfy { $0["error"] == .null }
+            do {
+                self.watchAction("catchup", progressID)
+                let result = try await client.call("save_all_apply", request)
+                if !result["draft_warning"].string.isEmpty { failure(result["draft_warning"].string) }
+                self.recordSaveAllResult(result, applied: snapshot)
+                let rows = result["results"].array
+                success = !rows.isEmpty && rows.count == Int(result["total"].double) && rows.allSatisfy { $0["error"] == .null }
+            } catch { failure(error.localizedDescription) }
             self.loadSaveAll()
         }
-        return true
     }
 
     /// What «Aplicar lote» keeps after a batch: the result, and the applied plans leave the draft.
@@ -73,6 +135,35 @@ extension Model {
         finals = nil
         finalsCheckedAt = nil
     }
+
+    /// Green and red in the ingest (a pending item of «Poner al día», or the compact window): its footer's buttons.
+    func ingestControllerStep(_ step: CatchupSurface.Step) {
+        switch step {
+        case .primary:
+            guard !busy else { return }
+            switch ingestStep {
+            case .source, .content:
+                if !source.isEmpty { goToStep(.destinations) }
+            case .destinations, .review:
+                if plan != nil {
+                    if ingestFromSaveAll { addToSaveAll() } else { apply() }
+                } else if canPrepareFlow {
+                    reviewPlan()
+                }
+            case .run:
+                break
+            }
+        case .secondary:
+            if busy { cancel(); return }
+            switch ingestStep {
+            case .destinations where !ingestLocked, .review where !ingestLocked:
+                previousStep()
+            default:
+                // From the first step: back to «Poner al día» if it came from there, else to where nüün was.
+                if ingestFromSaveAll { route = .home; showSaveAll = true } else { leaveFromController() }
+            }
+        }
+    }
 }
 
 extension AppDelegate {
@@ -82,28 +173,42 @@ extension AppDelegate {
         let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory(), isDirectory: true)
         let surface = CatchupSurface(agentFolder: SurfaceClient.agentFolder(environment: env, home: home),
                                      controllers: SurfaceMaps.folder(environment: env, home: home))
-        surface.onConfirm = { [weak self] in self?.model.catchupFromController() ?? false }
+        surface.onOpen = { [weak self] in self?.model.openSaveAllFromController() }
+        surface.onStep = { [weak self] step in
+            guard let self else { return }
+            if self.model.showSaveAll { self.model.controllerCommand = ControllerCommand(step: step) }
+            else if self.model.route == .ingest { self.model.ingestControllerStep(step) }
+        }
         model.catchupSurface = surface
         surface.setColor(Self.controllerColor())
         surface.start()
         trackController()
         // Surface §5: the page follows nüün when it comes to the front.
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.model.catchupSurface?.focus() }
+            Task { @MainActor in self?.model.catchupSurface?.focus(); self?.trackController() }
         })
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.model.catchupSurface?.setColor(Self.controllerColor()) }
         })
     }
 
+    /// Which screen is in front, for the controller.
+    private var controllerScreen: CatchupCycle.Screen {
+        guard window?.isVisible == true else { return .other }
+        if model.showSaveAll { return .sheet }
+        if model.route == .ingest { return .panel }
+        return model.route == .home ? .home : .other
+    }
+
     /// Feeds the cycle whenever what it reads changes (Observation, no timer).
     func trackController() {
         guard let surface = model.catchupSurface else { return }
         withObservationTracking {
-            surface.update(onHome: model.route == .home, pending: model.controllerPending, busy: model.busy)
+            surface.update(screen: controllerScreen, pending: model.controllerPending, busy: model.busy)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }
+            _ = model.presentation
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackController() }
         }

@@ -160,6 +160,8 @@ extension Model {
                 if params == nil {
                     saveAllResult = data["last_result"] == .null ? nil : data["last_result"]
                     saveAllCollections = data["collections"].array
+                    // After this update ends: unclear new items start unchecked (ControllerCatchup.swift).
+                    Task { @MainActor in self.applyDefaultSelection() }
                 }
                 then()
             } catch { saveAllError = error.localizedDescription }
@@ -466,6 +468,8 @@ struct SaveAllSheet: View {
             }
         }
         .onAppear { model.loadSaveAll() }
+        // The default selection once the draft is read (only items not decided before).
+        .onChange(of: model.controllerCommand) { _, command in if let command { controllerStep(command.step, items: selected) } }
         .onChange(of: plans.map { $0.1.display["digest"].string }) { _, _ in review = nil }
         .interactiveDismissDisabled(model.busy || inFlight)
         .padding(16)
@@ -611,17 +615,45 @@ struct SaveAllSheet: View {
     }
 
     private func apply(_ reviewed: JSONValue) {
-        guard let client = model.client, !model.saveAllUpdating else { return }
+        guard !model.saveAllUpdating, !model.busy else { return }
         let snapshot = plans
         let request = payload.merging(["digest": reviewed["digest"]]) { _, new in new }
         review = nil; failure = nil
-        model.operation(String(localized: "Aplicando planes revisados"), scope: .space) {
-            do {
-                let result = try await client.call("save_all_apply", request)
-                if !result["draft_warning"].string.isEmpty { failure = result["draft_warning"].string }
-                model.recordSaveAllResult(result, applied: snapshot.map { (key: $0.0, value: $0.1) })
-            } catch { failure = error.localizedDescription }
-            model.loadSaveAll()
+        model.applySaveAllBatch(request, snapshot: snapshot.map { (key: $0.0, value: $0.1) }) { failure = $0 }
+    }
+
+    /// Green and red from the controller (decided by the user, 2026-11-29): the main button of what the sheet shows,
+    /// one step per press; red goes back a step, closes from the first one and pauses while it applies.
+    private func controllerStep(_ step: CatchupSurface.Step, items selected: [SaveAllItem]) {
+        switch step {
+        case .secondary:
+            if model.busy { model.cancel() }
+            else if review != nil { review = nil }
+            else if workPlan != nil { workPlan = nil; workItem = nil }
+            else if folderPlan != nil { folderPlan = nil }
+            else if reviewingExports { reviewingExports = false }
+            else if showSelected { showSelected = false }
+            else { model.leaveFromController() }
+        case .primary:
+            guard !model.busy, !inFlight, !model.saveAllUpdating, djiUpdate == nil else { return }
+            if let review {
+                if review["volumes"].array.allSatisfy({ $0["fits"].bool }) { apply(review) }
+            } else if let workPlan, let workItem {
+                addWork(workPlan, item: workItem)
+            } else if let folderPlan {
+                addFolder(folderPlan)
+            } else if !showSelected {
+                if !selected.isEmpty { showSelected = true } else if !plans.isEmpty { calculate() }
+            } else if let next = selected.first(where: { model.saveAllPlans[$0.id] == nil }) {
+                // A pending item without a plan: its own step, as its button in the list.
+                switch next.action {
+                case .work(let ids): prepareWork(next, ids: ids)
+                case .missions: reviewingExports = true
+                default: model.reviewSaveAllItem(next)
+                }
+            } else if !plans.isEmpty {
+                calculate()
+            }
         }
     }
 }

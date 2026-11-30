@@ -2,20 +2,23 @@ import Foundation
 import Nu9veMIDI
 import Nu9veSurface
 
-// «Poner al día» on the suite's controller (core docs/surface-effects-next.md §5, phase E2): nüün is a client of
-// nu9ve-surface-v1 with one action, `catchup.start`, on `pad-1-8` of the Launchpad Pro, and the effects the agent
-// draws around it. The agent owns the device, its clock, the layers and the recording dimming (surface §4.1); the
-// agent going away, the device leaving or changing mode are the agent's and SurfaceClient's (§4.2, §7). nüün only
-// says what it means now.
+// nüün on the suite's controller (core docs/surface-effects-next.md §5, phase E2). nüün is a client of
+// nu9ve-surface-v1 with three actions on the Launchpad Pro: `catchup.start` («Poner al día», `pad-1-8`) and, while a
+// screen that asks for a decision is open, the green step (`nuun.confirm`, `pad-8-8`) and the red one (`nuun.cancel`,
+// `pad-8-1`), which press the screen's own buttons. The agent owns the device, its clock, the layers and the recording
+// dimming (surface §4.1); the agent going away, the device leaving or changing mode are the agent's and SurfaceClient's
+// (§4.2, §7). nüün only says what it means now.
+//
+// Decided by the user (2026-11-29): the button opens «Poner al día» on screen, as the app's button does; green moves
+// one step per press (Revisar selección → Calcular impacto → Aplicar lote, and the ingest of a pending item with its
+// default flow); red goes back a step, closes from the first one and pauses while it applies. Nothing is applied that
+// the screen did not show.
 
-/// What the button and the effects mean, as a pure function of nüün's state (proposal §5).
+/// What the buttons and the effects mean, as a pure function of nüün's state (proposal §5).
 public struct CatchupCycle: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
-        /// Waiting at Inicio.
         case idle
-        /// The first press: waiting for the second (surface §3).
-        case armed
-        /// Confirmed and running, with the action's progress (0–1, `action_progress`).
+        /// The batch runs, with the record's progress (0–1, `action_progress`).
         case running(Double)
         /// It ended well: the closing animation plays once.
         case finishing
@@ -23,19 +26,30 @@ public struct CatchupCycle: Equatable, Sendable {
         case failed
     }
 
-    public static let action = "catchup.start"
-    /// Decision 1 of the proposal (§6): the button and the top right 4×4 of the grid.
-    public static let anchor = "pad-1-8"
+    /// Which of nüün's screens is in front of the person.
+    public enum Screen: Equatable, Sendable {
+        /// Inicio, with nothing open over it.
+        case home
+        /// The «Poner al día» sheet.
+        case sheet
+        /// Another screen with a step to take on the controller (the ingest).
+        case panel
+        /// Anything else, or the window is not shown.
+        case other
+    }
+
+    public static let action = "catchup.start", confirm = "nuun.confirm", cancel = "nuun.cancel"
+    /// Decision 1 of the proposal (§6): the button and the top right 4×4 of the grid. Green and red: the bottom corners.
+    public static let anchor = "pad-1-8", confirmControl = "pad-8-8", cancelControl = "pad-8-1"
     /// Effect ids. `catchup` goes from particles to converge by replacement, so the agent keeps its phase.
     public static let sparks = "catchup", glow = "catchup.glow", burst = "catchup.burst", done = "catchup.done"
     static let steady: Set<String> = [sparks, glow]
 
     public var phase: Phase = .idle
-    /// Inicio is on screen. Away from it the button is off and no effect is on.
-    public var onHome = false
+    public var screen: Screen = .other
     /// Files «Poner al día» would copy now.
     public var pending = 0
-    /// Another operation runs: the button cannot start one.
+    /// An operation runs: the button cannot open anything and green waits.
     public var busy = false
     /// The theme's color, and the closest of the nine.
     public var color: MIDIColor = .cyan
@@ -53,34 +67,44 @@ public struct CatchupCycle: Equatable, Sendable {
         return (level * 20).rounded() / 20
     }
 
-    /// The light of `catchup.start`.
-    public var state: SurfaceClient.State {
-        guard onHome else { return SurfaceClient.State(Self.action, .off) }
-        let dim = MIDILight(color, dim: true, motion: pending > 0 && !busy ? .pulse : .solid, rgb: rgb)
-        switch phase {
-        case .idle: return busy ? SurfaceClient.State(Self.action, .off) : SurfaceClient.State(Self.action, .available, light: dim)
-        // The default warning light: orange, flashing (surface §3).
-        case .armed, .failed: return SurfaceClient.State(Self.action, .warning)
-        case .running: return SurfaceClient.State(Self.action, .active, light: MIDILight(color, rgb: rgb))
-        case .finishing: return SurfaceClient.State(Self.action, .available, light: MIDILight(color, dim: true, rgb: rgb))
+    var running: Bool { if case .running = phase { true } else { false } }
+    /// Green and red have something to press.
+    public var stepping: Bool { screen == .sheet || screen == .panel }
+
+    /// The lights of the three actions.
+    public var states: [SurfaceClient.State] {
+        let light = MIDILight(color, rgb: rgb)
+        let start: SurfaceClient.State
+        switch (screen, phase) {
+        case (.home, .idle) where busy: start = .init(Self.action, .off)
+        case (.home, .idle): start = .init(Self.action, .available, light: MIDILight(color, dim: true, motion: pending > 0 ? .pulse : .solid, rgb: rgb))
+        case (.home, .finishing): start = .init(Self.action, .available, light: MIDILight(color, dim: true, rgb: rgb))
+        case (.home, .failed), (.sheet, .failed): start = .init(Self.action, .warning)
+        case (.home, .running), (.sheet, _): start = .init(Self.action, .active, light: light)
+        default: start = .init(Self.action, .off)
         }
+        let green = stepping && !busy ? SurfaceClient.State(Self.confirm, .available, light: MIDILight(.green))
+                                      : SurfaceClient.State(Self.confirm, .off)
+        // While it applies, red pauses: it pulses.
+        let red = stepping ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, motion: busy ? .pulse : .solid))
+                           : SurfaceClient.State(Self.cancel, .off)
+        return [start, green, red]
     }
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
     public var effects: [SurfaceClient.Effect] {
-        guard onHome else { return [] }
-        switch phase {
-        case .idle:
-            guard !busy, pending > 0 else { return [] }
-            return [SurfaceClient.Effect(id: Self.sparks, kind: .particles, anchor: Self.anchor, region: .quadrant,
-                                         color: color, rgb: rgb, energy: Self.energy(pending))]
-        case .armed:
-            return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant,
-                                         color: color, rgb: rgb, energy: Self.energy(pending))]
-        case .running(let fraction):
+        switch (screen, phase) {
+        case (.home, .running(let fraction)), (.sheet, .running(let fraction)):
             return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: Self.anchor, region: .all,
                                          color: color, rgb: rgb, level: Self.glowLevel(fraction))]
-        case .finishing, .failed:
+        case (.home, .idle) where !busy && pending > 0:
+            return [SurfaceClient.Effect(id: Self.sparks, kind: .particles, anchor: Self.anchor, region: .quadrant,
+                                         color: color, rgb: rgb, energy: Self.energy(pending))]
+        // The sheet asks for a decision: the sparks gather around the button.
+        case (.sheet, .idle):
+            return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant,
+                                         color: color, rgb: rgb, energy: max(0.25, Self.energy(pending)))]
+        default:
             return []
         }
     }
@@ -108,11 +132,12 @@ public struct CatchupCycle: Equatable, Sendable {
     }
 }
 
-/// nüün on the controller: the factory map, the surface client, the confirmation and the cycle. Without an agent
-/// (direct mode, surface §1) it opens the controller itself and shows only the button: effects are the agent's.
+/// nüün on the controller: the factory map, the surface client and the cycle. Without an agent (direct mode,
+/// surface §1) it opens the controller itself and shows only the buttons: effects are the agent's.
 @MainActor
 public final class CatchupSurface {
     public static let app = "nuun"
+    public enum Step: Sendable { case primary, secondary }
 
     public private(set) var cycle = CatchupCycle()
     public private(set) var mode: SurfaceClient.Mode?
@@ -120,15 +145,16 @@ public final class CatchupSurface {
     /// The map file is on (the person can turn it off in «Controladores»).
     public private(set) var enabled = false
 
-    /// The second press: start «Poner al día» without a dialog. True if it started; then nüün calls `progress`
-    /// and `finished`.
-    public var onConfirm: (() -> Bool)?
+    /// `catchup.start` at Inicio: open «Poner al día» in front, as the app's button does.
+    public var onOpen: (() -> Void)?
+    /// Green or red, on a screen that has steps.
+    public var onStep: ((Step) -> Void)?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
     private let agentFolder: URL?
     private let profiles: [MIDIProfile]
-    private let confirmWindow: Duration, failureHold: Duration, finishHold: Duration
+    private let failureHold: Duration, finishHold: Duration
     /// False in tests: direct mode never opens CoreMIDI, so no real controller is touched.
     private let opensMIDI: Bool
     private var client: SurfaceClient?
@@ -141,21 +167,43 @@ public final class CatchupSurface {
 
     /// `controllers` is surface §6's folder (`SurfaceMaps.folder`); nüün writes only `_/nuun.json` in it.
     public init(agentFolder: URL?, controllers: URL?, profiles: [MIDIProfile] = MIDIProfile.bundled(),
-                confirmWindow: Duration = .seconds(4), failureHold: Duration = .milliseconds(1500),
-                finishHold: Duration = .milliseconds(1800), opensMIDI: Bool = true) {
+                failureHold: Duration = .milliseconds(1500), finishHold: Duration = .milliseconds(1800),
+                opensMIDI: Bool = true) {
         self.agentFolder = agentFolder; self.profiles = profiles; self.opensMIDI = opensMIDI
-        self.confirmWindow = confirmWindow; self.failureHold = failureHold; self.finishHold = finishHold
+        self.failureHold = failureHold; self.finishHold = finishHold
         mapFile = controllers?.appendingPathComponent("_/\(Self.app).json")
     }
 
-    /// The factory map: `catchup.start` on `pad-1-8` of the Launchpad Pro, on.
+    static let factoryMappings: [(control: String, action: String)] = [
+        (CatchupCycle.anchor, CatchupCycle.action), (CatchupCycle.confirmControl, CatchupCycle.confirm),
+        (CatchupCycle.cancelControl, CatchupCycle.cancel),
+    ]
+
+    /// The factory map: the three actions on the Launchpad Pro, on.
     public static func factoryMap() -> MIDIMapFile {
         MIDIMapFile(enabled: true, devices: [MIDIDeviceMap(match: "Launchpad Pro", profile: "novation-launchpad-pro",
-                                                            mappings: [MIDIMapping(.control(CatchupCycle.anchor), action: CatchupCycle.action)])])
+                                                            mappings: factoryMappings.map { MIDIMapping(.control($0.control), action: $0.action) })])
+    }
+
+    /// A map from before green and red gets them, only where the action is unmapped and the control is free: the
+    /// person's own mappings are never moved. True if something was added.
+    public static func addMissing(_ file: inout MIDIMapFile) -> Bool {
+        var changed = false
+        for index in file.devices.indices where file.devices[index].profile == "novation-launchpad-pro" {
+            for (control, action) in factoryMappings {
+                let device = file.devices[index]
+                guard device.mappings(action: action).isEmpty, !device.mappings.contains(where: { $0.control == control }) else { continue }
+                file.devices[index].mappings.append(MIDIMapping(.control(control), action: action))
+                changed = true
+            }
+        }
+        return changed
     }
 
     public static func catalog(_ color: MIDIColor) -> [SurfaceClient.Item] {
-        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día", group: "Inicio", color: color)]
+        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día", group: "Inicio", color: color),
+         SurfaceClient.Item(id: CatchupCycle.confirm, title: "Siguiente paso", group: "Pantalla", color: .green),
+         SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás o pausar", group: "Pantalla", color: .red)]
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -174,12 +222,9 @@ public final class CatchupSurface {
 
     /// Turns nüün's map on or off (its own file only, surface §6).
     public func setEnabled(_ on: Bool) {
-        guard on != enabled, let mapFile, problem == nil else { return }
+        guard on != enabled, mapFile != nil, problem == nil else { return }
         map.enabled = on
-        do {
-            try FileManager.default.createDirectory(at: mapFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try map.encoded().write(to: mapFile, options: .atomic)
-        } catch { problem = error.localizedDescription; return }
+        guard write() else { return }
         enabled = on
         if on { engage() } else { stop() }
         onChange?()
@@ -188,12 +233,10 @@ public final class CatchupSurface {
     /// Call when nüün comes to the front (surface §5).
     public func focus() { client?.focus() }
 
-    /// nüün's state: whether Inicio shows, what is pending and whether another operation runs.
-    public func update(onHome: Bool, pending: Int, busy: Bool) {
+    /// nüün's state: the screen in front, what is pending and whether an operation runs.
+    public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool) {
         var next = cycle
-        next.onHome = onHome; next.pending = pending; next.busy = busy
-        // Leaving Inicio or another operation starting cancels a confirmation that was waiting.
-        if next.phase == .armed, !onHome || busy { next.phase = .idle; timer?.cancel() }
+        next.screen = screen; next.pending = pending; next.busy = busy
         if next != cycle { cycle = next; apply() }
     }
 
@@ -204,21 +247,29 @@ public final class CatchupSurface {
         apply()
     }
 
-    /// The running catch-up's progress (0–1).
+    /// A batch of «Poner al día» started (from the sheet or from green).
+    public func started() {
+        timer?.cancel()
+        cycle.phase = .running(0)
+        apply()
+        if cycle.screen == .home || cycle.screen == .sheet { client?.effect(CatchupCycle.burstEffect(cycle)) }
+    }
+
+    /// The running batch's progress (0–1).
     public func progress(_ fraction: Double) {
-        guard case .running = cycle.phase else { return }
+        guard cycle.running else { return }
         cycle.phase = .running(fraction)
         apply()
     }
 
-    /// The catch-up the controller started ended.
+    /// The batch ended.
     public func finished(success: Bool) {
-        guard case .running = cycle.phase else { return }
+        guard cycle.running else { return }
         timer?.cancel()
         if success {
             cycle.phase = .finishing
             apply()
-            if cycle.onHome { client?.effect(CatchupCycle.finishEffect(cycle)) }
+            if cycle.screen == .home || cycle.screen == .sheet { client?.effect(CatchupCycle.finishEffect(cycle)) }
             hold(finishHold)
         } else {
             cycle.phase = .failed
@@ -228,33 +279,19 @@ public final class CatchupSurface {
         }
     }
 
-    /// A press of `catchup.start`, from the agent or, in direct mode, from the controller.
-    public func press() {
-        switch cycle.phase {
-        case .idle:
-            guard cycle.onHome, !cycle.busy, cycle.pending > 0 else { return }
-            cycle.phase = .armed
-            apply()
-            timer?.cancel()
-            let window = confirmWindow
-            timer = Task { [weak self] in
-                try? await Task.sleep(for: window)
-                guard !Task.isCancelled, let self, self.cycle.phase == .armed else { return }
-                self.cycle.phase = .idle
-                self.apply()
-            }
-        case .armed:
-            timer?.cancel()
-            // Running before the call, so a catch-up that reports back at once finds its phase.
-            cycle.phase = .running(0)
-            guard onConfirm?() == true else {
-                if case .running = cycle.phase { cycle.phase = .idle; apply() }
-                return
-            }
-            guard case .running = cycle.phase else { return }
-            apply()
-            if cycle.onHome { client?.effect(CatchupCycle.burstEffect(cycle)) }
-        case .running, .finishing, .failed:
+    /// A press from the agent or, in direct mode, from the controller.
+    public func press(_ action: String) {
+        switch action {
+        case CatchupCycle.action:
+            guard cycle.screen == .home, !cycle.busy, cycle.phase == .idle else { return }
+            onOpen?()
+        case CatchupCycle.confirm:
+            guard cycle.stepping, !cycle.busy else { return }
+            onStep?(.primary)
+        case CatchupCycle.cancel:
+            guard cycle.stepping else { return }
+            onStep?(.secondary)
+        default:
             break
         }
     }
@@ -275,10 +312,10 @@ public final class CatchupSurface {
         apply()
     }
 
-    /// Sends the button's state and the lasting effects; the client sends only what changed.
+    /// Sends the lights and the lasting effects; the client sends only what changed.
     private func apply() {
         if let client {
-            client.update([cycle.state])
+            client.update(cycle.states)
             let wanted = cycle.effects
             for effect in client.effects where CatchupCycle.steady.contains(effect.id) && !wanted.contains(where: { $0.id == effect.id }) {
                 client.stopEffect(effect.id)
@@ -291,6 +328,16 @@ public final class CatchupSurface {
 
     // MARK: map and client
 
+    @discardableResult
+    private func write() -> Bool {
+        guard let mapFile else { return false }
+        do {
+            try FileManager.default.createDirectory(at: mapFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try map.encoded().write(to: mapFile, options: .atomic)
+            return true
+        } catch { problem = error.localizedDescription; return false }
+    }
+
     private func loadMap() {
         problem = nil
         guard let mapFile else { enabled = false; return }
@@ -300,12 +347,10 @@ public final class CatchupSurface {
                 enabled = false
                 return
             }
+            if Self.addMissing(&map) { write() }
         } else {
             map = Self.factoryMap()
-            do {
-                try FileManager.default.createDirectory(at: mapFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try map.encoded().write(to: mapFile, options: .atomic)
-            } catch { problem = error.localizedDescription }
+            write()
         }
         enabled = map.enabled && !map.devices.isEmpty
     }
@@ -313,12 +358,10 @@ public final class CatchupSurface {
     private func engage() {
         guard client == nil else { return }
         guard let agentFolder else { modeChanged(.direct); return }
-        let client = SurfaceClient(app: Self.app, profileID: nil, catalog: Self.catalog(cycle.color), states: [cycle.state],
+        let client = SurfaceClient(app: Self.app, profileID: nil, catalog: Self.catalog(cycle.color), states: cycle.states,
                                    agentFolder: agentFolder)
         client.onMode = { [weak self] mode in self?.modeChanged(mode) }
-        client.onAction = { [weak self] action in
-            if action.action == CatchupCycle.action { self?.press() }
-        }
+        client.onAction = { [weak self] action in self?.press(action.action) }
         client.onEffectDone = { [weak self] id in
             if id == CatchupCycle.done { self?.backToIdle() }
         }
@@ -337,7 +380,7 @@ public final class CatchupSurface {
         onChange?()
     }
 
-    // MARK: direct mode: the button only
+    // MARK: direct mode: the buttons only
 
     private func openDirect() {
         guard opensMIDI, connection == nil, enabled else { return }
@@ -366,17 +409,19 @@ public final class CatchupSurface {
     private func directMessage(_ message: MIDIMessage, _ ms: UInt64) {
         guard let port = connection?.port, let device = map.device(port: port.name) else { return }
         for reading in reader.read(message, atMS: ms) where reading.gesture == .press {
-            if device.mapping(for: reading.key, profile: reader.profile)?.action == CatchupCycle.action { press() }
+            if let action = device.mapping(for: reading.key, profile: reader.profile)?.action { press(action) }
         }
     }
 
     private func paintDirect() {
         guard var board, let port = connection?.port, let device = map.device(port: port.name) else { return }
-        let state = cycle.state
-        let light = state.light ?? MIDILight.forState(state.state, color: cycle.color)
+        let colors: [String: MIDIColor] = [CatchupCycle.action: cycle.color, CatchupCycle.confirm: .green, CatchupCycle.cancel: .red]
         var lights: [String: MIDILight] = [:]
-        for mapping in device.mappings(action: CatchupCycle.action) {
-            if case .control(let id)? = mapping.target { lights[id] = state.state == .off ? .off : light }
+        for state in cycle.states {
+            let light = state.state == .off ? MIDILight.off : state.light ?? MIDILight.forState(state.state, color: colors[state.action] ?? .white)
+            for mapping in device.mappings(action: state.action) {
+                if case .control(let id)? = mapping.target { lights[id] = light }
+            }
         }
         connection?.send(board.update(lights))
         self.board = board

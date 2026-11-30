@@ -293,7 +293,7 @@ private struct CatchupToggle: View {
             Toggle("«Poner al día» en el Launchpad (Pad 1·8)", isOn: $on)
                 .onChange(of: on) { _, value in surface.setEnabled(value); on = surface.enabled }
                 .disabled(surface.problem != nil)
-            Text("Primera pulsación: pide confirmar; la segunda aplica el lote ya revisado en «Poner al día». Sin lote revisado, abre «Poner al día».")
+            Text("Pad 1·8 abre «Poner al día». Con una pantalla abierta, abajo a la derecha (verde) da el paso siguiente y abajo a la izquierda (rojo) vuelve, cierra o pausa.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem = surface.problem { Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning) }
         }

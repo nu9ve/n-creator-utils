@@ -25,17 +25,21 @@ Inicio completo usa el espacio libre y estado de los destinos del snapshot. Comp
 - `save_all_review {plans: [documento_json_original, ...]}` comprueba digest y registro local de cada plan, identidades de fuentes y destinos, cambios del registro DJI, solapamiento y destinos repetidos. Devuelve IDs en orden, digest del lote y capacidad estimada por volumen. El tamaño total sigue el límite de 16 MiB del RPC one-shot.
 - `save_all_apply {plans, digest}` repite la revisión de destinos y ejecuta en serie los planes exactamente en el orden aprobado, con el mismo transfer que el ingreso individual. Cada hijo revalida los archivos, mantiene su journal y conserva su seguimiento de cámara/Clipper. El resultado indica qué hijos se intentaron y sus estados. Si falla o se pausa un hijo, los siguientes quedan por iniciar. La reanudación de un hijo usa Actividad.
 - Desde el 2026-11-29 `save_all_apply` acepta `progress_id` (opcional): cada plan de tarjeta o de Stalker del lote escribe en ese único registro de `nu9ve-action-v1`, que no retrocede entre planes. Lo usa el Launchpad ([abajo](#desde-el-controlador--2026-11-29)).
+- Los hijos iniciados conservan su estado en el catálogo. La selección y los hijos pendientes se guardan en el borrador local. Misiones, cierres y liberaciones conservan su revisión específica.
 
 ## Desde el controlador · 2026-11-29
 
-Fase E2 de los [efectos del controlador](../../vendor/nu9ve-core/docs/surface-effects-next.md) (§5). nüün es cliente de [`nu9ve-surface-v1`](../../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md) con una sola acción, `catchup.start` («Poner al día»), en `pad-1-8` del Launchpad Pro, escrita en su mapa `controllers/_/nuun.json` (se apaga en Controladores). El ciclo y el cliente viven en [`CatchupSurface`](../../native/Nuun/Sources/NuunCore/CatchupSurface.swift); lo que ejecuta, en [`ControllerCatchup.swift`](../../native/Nuun/Sources/Nuun/ControllerCatchup.swift).
+Fase E2 de los [efectos del controlador](../../vendor/nu9ve-core/docs/surface-effects-next.md) (§5). nüün es cliente de [`nu9ve-surface-v1`](../../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md) en el Launchpad Pro, con su mapa `controllers/_/nuun.json` (se apaga en Controladores): `catchup.start` («Poner al día») en `pad-1-8`, el paso siguiente (`nuun.confirm`, verde) en `pad-8-8` y volver (`nuun.cancel`, rojo) en `pad-8-1`. Un mapa de la primera build gana verde y rojo sólo si esos pads están libres. El ciclo y el cliente viven en [`CatchupSurface`](../../native/Nuun/Sources/NuunCore/CatchupSurface.swift); lo que hace cada pulsación, en [`ControllerCatchup.swift`](../../native/Nuun/Sources/Nuun/ControllerCatchup.swift).
 
-- **Pendientes** (la energía de las partículas, `min(1, n/200)`): las unidades de los planes revisados del lote más uno por cada pendiente sin plan.
-- **Primera pulsación:** `warning` y `converge`; la segunda debe llegar en 4 s.
-- **Segunda pulsación:** sin diálogo (surface §3). Aplica **sólo el lote ya revisado** en la hoja, con `save_all_review` y `save_all_apply` y su digest, y sólo si todo cabe: lo mismo que «Aplicar lote». Sin planes revisados no ejecuta nada: trae nüün al frente con «Poner al día» abierto.
-- Mientras corre: `burst` una vez y `glow` sobre todo el aparato con el avance del registro. Al terminar, `finish`; si falla, un `warning` breve y nada más. Fuera de Inicio, `off` y sin efectos.
-- Sin agente (modo directo) nüün abre el aparato y enciende sólo el botón. Reinicio del agente, aparato que se va o cambia de modo, página y grabación de Stalker: los resuelven el agente y `SurfaceClient` (surface §4.1, §4.2 y §7).
-- Los hijos iniciados conservan su estado en el catálogo. La selección y los hijos pendientes se guardan en el borrador local. Misiones, cierres y liberaciones conservan su revisión específica.
+Decidido por el usuario el 2026-11-29, tras probar la primera build (reemplaza la doble pulsación):
+
+- **El botón** abre «Poner al día» al frente, como el botón de la app, aunque nüün esté al fondo, si el aparato tiene su página.
+- **Verde** pulsa el botón principal de lo que se ve, un paso por pulsación: «Revisar selección» → el plan de cada pendiente sin plan (su ingreso con el flujo por omisión: «Continuar al flujo» → «Preparar plan» → «Agregar al lote») → «Calcular impacto» → «Aplicar lote». Sólo se aplica con el impacto en pantalla, y lo aplicado es sólo lo revisado.
+- **Rojo** vuelve un paso. Desde el primero cierra la hoja y deja la vista y el fondo en que estaba nüün. Mientras aplica, pausa.
+- Verde y rojo se encienden sólo con la hoja o el ingreso abiertos.
+- **Selección por omisión:** se marcan sólo los flujos claros: finales por respaldar, tarjetas que la receta reconoce (con recomendación) y bibliotecas de Stalker cuyas sesiones tienen proyecto. Lo demás se ve desmarcado la primera vez; después vale lo que elija la persona.
+- **Efectos:** partículas en Inicio con `min(1, n/200)` (n son las unidades de los planes revisados más uno por pendiente sin plan); `converge` con la hoja abierta; `burst` y `glow` con el avance del registro mientras aplica; `finish` al terminar; si falla, un `warning` breve y nada más.
+- Sin agente (modo directo), nüün abre el aparato y enciende sólo sus botones. Reinicio del agente, aparato que se va o cambia de modo, página y grabación de Stalker: los resuelven el agente y `SurfaceClient` (surface §4.1, §4.2 y §7).
 
 ## Reapertura y copias sin retiro · 2026-11-15
 
