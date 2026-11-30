@@ -35,17 +35,24 @@ El v2 es el [v1 del crate](../rust/nu9ve-midi/README.md#perfil-físico-v1) con t
 | `on` | No | El valor encendido de un `onOff`; por omisión 0x7F |
 | `flash`, `pulse` | No | Plantillas en hex con `{number}` y `{value}` que el aparato anima solo (Launchpad: SysEx `23` y `28`) |
 | `rgb` | No | Cómo toma una luz quieta un color exacto: `message`, plantilla en hex con `{number}`, `{r}`, `{g}` y `{b}`, y `max`, el valor más alto de cada canal (1–0x7F). Launchpad Pro: `F0 00 20 29 02 10 0B {number} {r} {g} {b} F7` con `max` 63. Versión menor del 2026-11-29 |
+| `rgbBatch`, `paletteBatch` | No | Varias luces quietas en un solo mensaje: `prefix` y `suffix` en hex, `item` (una plantilla por luz: `{number} {r} {g} {b}` con los canales de `rgb`, o `{number} {value}`) y `max`, cuántas caben en uno. Launchpad Pro: `F0 00 20 29 02 10 0B` … `F7` con 78 y `F0 00 20 29 02 10 0A` … `F7` con 97 (manual). Versión menor del 2026-11-29 |
+| `mode` | No | Cómo se sabe que el aparato sigue en el modo que las direcciones suponen ([surface §4.2](nu9ve-surface-v1.md#42-el-aparato-que-se-va-vuelve-o-cambia-de-modo)): `status`, una lista de `{message, expect}` con lo que el aparato dice de su modo (plantilla en hex con `{value}`) y el valor esperado; y `query`, mensajes en hex que lo preguntan. Con `mode`, una nota o un CC que no es de ningún control dice que el aparato salió del modo. Versión menor del 2026-11-29 |
 | `evidence` | No | Qué se vio en el aparato y qué viene del manual |
 
 - **Debe:** una luz quieta es el mismo mensaje que el control manda, con el valor del color: Note On (`0x90 | canal`) o CC (`0xB0 | canal`) en su dirección.
 - **Debe:** un color sin su `.dim` usa el brillante; uno que falta en la paleta usa `white`, y si tampoco está, 0x7F.
 - **Debe:** una luz quieta con un color exacto (§2) y un perfil con `rgb` se dibuja **sólo** con ese mensaje: cada canal pasa de 0–255 a 0–`max` redondeando hacia arriba, y a una cuarta parte si es tenue, sin que un canal encendido llegue a 0. Sin `rgb` en el perfil, o con movimiento, se dibuja el color de la paleta, como siempre.
+- **Conviene:** un dueño que manda muchas luces a la vez (un cuadro de un efecto, todo apagado al conectar) junta las quietas con `rgbBatch` (las de color exacto) y `paletteBatch` (las de paleta y las apagadas), de a `max` por mensaje. Una sola luz va con su mensaje de siempre. Las que se mueven, nunca juntas. El agente lo hace desde 0.5.0; `Nu9veMIDI` no junta.
 - **Debe:** con `flash` o `pulse`, se manda la luz quieta y después la plantilla. Sin plantilla, la app parpadea por software, **sólo** mientras algo parpadea.
 - **Debe al conectar:** `init`, después **todas** las luces apagadas (el aparato puede mostrar restos de otra app) y luego el estado. Desde ahí, sólo lo que cambia. Al soltar el aparato, se apaga lo que se encendió.
 - **Debe:** los controles que son copia (`mirrorOf`) no tienen luz propia.
 - **Conviene:** `grid` dentro de `layout`, y `evidence` que diga qué se comprobó en el aparato y qué viene del manual.
 
-Primer perfil v2: [`novation-launchpad-pro-v2.json`](../data/midi/novation-launchpad-pro-v2.json), el Launchpad Pro original en modo programmer: 96 controles, colores, parpadeo y pulso vistos en el aparato el 2026-11-27. Su `pageControl` es «Session» (`top-5`). El DDJ-SB sigue en v1, sin luces, hasta comprobar su salida; cuando entre, será `onOff`.
+Primer perfil v2: [`novation-launchpad-pro-v2.json`](../data/midi/novation-launchpad-pro-v2.json), el Launchpad Pro original en modo programmer: 96 controles, colores, parpadeo y pulso vistos en el aparato el 2026-11-27. Su `pageControl` es «Session» (`top-5`).
+
+**Launchpad Pro y su manual** (*Programmer's Reference Guide* 1.01 de Novation, leído el 2026-11-29):
+- **Del manual:** `0Ah` (LED y color de paleta, hasta 97 por mensaje) y `0Bh` (LED y RGB de 0 a 3Fh, hasta 78) usan el número de Programmer para cada LED, en cualquier modo; también hay `0Ch` (columna), `0Dh` (fila), `0Eh` (todo) y `0Fh` (rejilla RGB). `2Ch` elige el modo de la rejilla (03h es Programmer) y `21h` elige Ableton (00h) o Standalone (01h). El aparato **devuelve** `2Dh <modo>` y `2Fh <modo de la rejilla>`.
+- **Lo que el manual no dice y falta ver en el aparato:** cómo se piden `2Dh` y `2Fh` (el perfil manda `F0 00 20 29 02 10 2D F7` y `… 2F F7`, como otros Launchpad), si el aparato los manda solo al cambiar de modo desde Setup, y si conserva las luces al volver a Programmer (el agente redibuja igual). Tampoco se vieron todavía `0Ah` ni `0Bh` en el aparato. El DDJ-SB sigue en v1, sin luces, hasta comprobar su salida; cuando entre, será `onOff`.
 
 ## 2. Luces que pide una app
 
@@ -116,6 +123,7 @@ Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warni
 - [`data/midi/controller-map-example-v1.json`](../data/midi/controller-map-example-v1.json): un mapa con un aparato con perfil v2, otro con v1 y una dirección cruda, y uno sin perfil.
 
 - [`data/midi/controller-vectors-v1.json`](../data/midi/controller-vectors-v1.json): luces pedidas, el tablero de luces y la lectura en vivo, con los bytes y los gestos esperados.
+- [`data/midi/effect-vectors-v1.json`](../data/midi/effect-vectors-v1.json): los efectos de [surface §4.1](nu9ve-surface-v1.md#41-efectos) y cómo un punto se vuelve una luz de este perfil. Los escribe [`scripts/effect-vectors.py`](../scripts/effect-vectors.py); `cargo test -p nu9ve-midi` los pasa.
 
 `swift test --filter Nu9veMIDITests` valida los perfiles, comprueba que los embebidos son los mismos bytes que `data/midi/`, lee el mapa de ejemplo contra los perfiles y pasa los casos comunes; `cargo test -p nu9ve-midi` pasa los mismos casos.
 

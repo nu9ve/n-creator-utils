@@ -185,8 +185,45 @@ pub struct Feedback {
     /// How a still light takes an exact color. Without it, the palette's closest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rgb: Option<RgbMessage>,
+    /// Several still lights of an exact color in one message (`{number} {r} {g} {b}` per light).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rgb_batch: Option<Batch>,
+    /// Several still palette lights, off ones too, in one message (`{number} {value}` per light).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub palette_batch: Option<Batch>,
+    /// How to tell that the device is still in the mode its addresses assume (surface §4.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<ModeCheck>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
+}
+
+/// Lights packed in one message: `prefix`, then `item` for each light, then `suffix`, `max` per message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Batch {
+    pub prefix: String,
+    pub item: String,
+    pub suffix: String,
+    pub max: u16,
+}
+
+/// What the device says about its mode, and how to ask.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModeCheck {
+    /// Templates in hex with one `{value}`, and the value of the mode the addresses assume.
+    pub status: Vec<ModeStatus>,
+    /// Messages in hex that ask the device for its mode.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub query: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModeStatus {
+    pub message: String,
+    pub expect: u8,
 }
 
 /// A template in hex with `{number}`, `{r}`, `{g}` and `{b}`, each channel from 0 to `max`.
@@ -237,6 +274,45 @@ impl Feedback {
         if self.palette.values().any(|v| *v > 0x7f) || self.on.is_some_and(|v| v > 0x7f) {
             return Err(format!("{profile}: light values end at 0x7F"));
         }
+        for (batch, places, name) in [
+            (&self.rgb_batch, &RGB_PLACEHOLDERS[..], "rgbBatch"),
+            (
+                &self.palette_batch,
+                &["{number}", "{value}"][..],
+                "paletteBatch",
+            ),
+        ] {
+            let Some(batch) = batch else { continue };
+            let item = places
+                .iter()
+                .fold(batch.item.clone(), |t, p| t.replace(p, "00"));
+            if !places.iter().all(|p| batch.item.contains(p))
+                || hex_bytes(&batch.prefix).is_none()
+                || hex_bytes(&batch.suffix).is_none()
+                || hex_bytes(&item).is_none()
+                || !(1..=1000).contains(&batch.max)
+            {
+                return Err(format!(
+                    "{profile}: {name} needs hex prefix, item and suffix, the item's placeholders and a max from 1 to 1000"
+                ));
+            }
+        }
+        if self.rgb_batch.is_some() && self.rgb.is_none() {
+            return Err(format!("{profile}: rgbBatch needs rgb"));
+        }
+        if let Some(mode) = &self.mode {
+            let statuses_ok = !mode.status.is_empty()
+                && mode.status.iter().all(|s| {
+                    s.message.matches("{value}").count() == 1
+                        && hex_bytes(&s.message.replace("{value}", "00")).is_some()
+                        && s.expect <= 0x7f
+                });
+            if !statuses_ok || mode.query.iter().any(|q| hex_bytes(q).is_none()) {
+                return Err(format!(
+                    "{profile}: mode needs statuses in hex with one {{value}} and an expected value, and queries in hex"
+                ));
+            }
+        }
         if let Some(rgb) = &self.rgb {
             let filled = RGB_PLACEHOLDERS
                 .iter()
@@ -251,6 +327,106 @@ impl Feedback {
             }
         }
         Ok(())
+    }
+
+    /// The messages that ask the device for its mode, if the profile has them.
+    pub fn mode_queries(&self) -> Vec<Vec<u8>> {
+        self.mode
+            .iter()
+            .flat_map(|m| m.query.iter())
+            .filter_map(|q| hex_bytes(q))
+            .collect()
+    }
+
+    /// Whether a SysEx from the device says it is in the expected mode: `None` when it is not a status.
+    pub fn mode_status(&self, bytes: &[u8]) -> Option<bool> {
+        for status in self.mode.iter().flat_map(|m| m.status.iter()) {
+            let parts: Vec<&str> = status.message.split_whitespace().collect();
+            if parts.len() != bytes.len() {
+                continue;
+            }
+            let mut value = None;
+            let same = parts.iter().zip(bytes).all(|(p, b)| {
+                if *p == "{value}" {
+                    value = Some(*b);
+                    true
+                } else {
+                    u8::from_str_radix(p, 16).ok() == Some(*b)
+                }
+            });
+            if same && let Some(v) = value {
+                return Some(v == status.expect);
+            }
+        }
+        None
+    }
+
+    /// The bytes of one light inside a batch: `(rgb batch?, item)`, or `None` if it has to go alone.
+    fn batch_item(&self, control: &Control, light: &Light) -> Option<(bool, Vec<u8>)> {
+        if light.motion != Motion::Solid {
+            return None;
+        }
+        let number = control.key().number;
+        if let (Some(Rgb([r, g, b])), Some(rgb)) = (light.rgb, &self.rgb) {
+            let batch = self.rgb_batch.as_ref()?;
+            let filled = [
+                ("{number}", number),
+                ("{r}", scaled(r, rgb.max, light.dim)),
+                ("{g}", scaled(g, rgb.max, light.dim)),
+                ("{b}", scaled(b, rgb.max, light.dim)),
+            ]
+            .iter()
+            .fold(batch.item.clone(), |text, (p, byte)| {
+                text.replace(p, &format!("{byte:02X}"))
+            });
+            return Some((true, hex_bytes(&filled)?));
+        }
+        let batch = self.palette_batch.as_ref()?;
+        let filled = batch
+            .item
+            .replace("{number}", &format!("{number:02X}"))
+            .replace("{value}", &format!("{:02X}", self.value(light)));
+        Some((false, hex_bytes(&filled)?))
+    }
+
+    /// The messages that draw these lights, packed with the profile's batches when two or more fit one.
+    pub fn messages_batched(&self, lights: &[(&Control, Light)]) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        let mut packs: [Vec<(&Control, Light, Vec<u8>)>; 2] = [Vec::new(), Vec::new()];
+        for (control, light) in lights {
+            match self.batch_item(control, light) {
+                Some((rgb, item)) => packs[usize::from(rgb)].push((control, *light, item)),
+                None => out.extend(self.messages(control, light, true)),
+            }
+        }
+        for (pack, batch) in packs
+            .into_iter()
+            .zip([&self.palette_batch, &self.rgb_batch])
+        {
+            let Some(batch) = batch.as_ref().filter(|_| pack.len() >= 2) else {
+                for (control, light, _) in pack {
+                    out.extend(self.messages(control, &light, true));
+                }
+                continue;
+            };
+            let (Some(prefix), Some(suffix)) = (hex_bytes(&batch.prefix), hex_bytes(&batch.suffix))
+            else {
+                continue;
+            };
+            for chunk in pack.chunks(usize::from(batch.max)) {
+                if chunk.len() == 1 {
+                    out.extend(self.messages(chunk[0].0, &chunk[0].1, true));
+                    continue;
+                }
+                let mut message = prefix.clone();
+                for (_, _, item) in chunk {
+                    message.extend_from_slice(item);
+                }
+                message.extend_from_slice(&suffix);
+                out.push(message);
+            }
+        }
+        out
     }
 
     pub fn init_messages(&self) -> Vec<Vec<u8>> {
@@ -337,6 +513,7 @@ pub struct LightBoard {
     profile: Profile,
     sent: BTreeMap<String, Light>,
     wanted: BTreeMap<String, Light>,
+    batched: bool,
 }
 
 impl LightBoard {
@@ -345,7 +522,25 @@ impl LightBoard {
             profile,
             sent: BTreeMap::new(),
             wanted: BTreeMap::new(),
+            batched: false,
         }
+    }
+
+    /// Packs still lights with the profile's `rgbBatch` and `paletteBatch` when two or more change at
+    /// once (map §1). Off by default: the messages are then exactly one per light.
+    pub fn with_batches(mut self, on: bool) -> Self {
+        self.batched = on;
+        self
+    }
+
+    fn draw(&self, feedback: &Feedback, lights: &[(&Control, Light)]) -> Vec<Vec<u8>> {
+        if self.batched {
+            return feedback.messages_batched(lights);
+        }
+        lights
+            .iter()
+            .flat_map(|(c, l)| feedback.messages(c, l, true))
+            .collect()
     }
 
     pub fn profile(&self) -> &Profile {
@@ -358,7 +553,7 @@ impl LightBoard {
         let Some(feedback) = &self.profile.feedback else {
             return Vec::new();
         };
-        let mut out = Vec::new();
+        let mut changed = Vec::new();
         for control in &self.profile.controls {
             if !self.profile.is_lit(control) {
                 continue;
@@ -371,11 +566,11 @@ impl LightBoard {
             }
             // Off never needs to be sent to a light that was never lit.
             if !(light.is_off() && before.is_none()) {
-                out.extend(feedback.messages(control, &light, true));
+                changed.push((control, light));
             }
             self.sent.insert(control.id.clone(), light);
         }
-        out
+        self.draw(feedback, &changed)
     }
 
     /// After a (re)connect the device may show anything, from another app or from before: `init`,
@@ -386,11 +581,16 @@ impl LightBoard {
         };
         let mut out = feedback.init_messages();
         self.sent.clear();
-        for control in &self.profile.controls {
-            if self.profile.is_lit(control) {
-                out.extend(feedback.messages(control, &Light::OFF, true));
-                self.sent.insert(control.id.clone(), Light::OFF);
-            }
+        let lit: Vec<(&Control, Light)> = self
+            .profile
+            .controls
+            .iter()
+            .filter(|c| self.profile.is_lit(c))
+            .map(|c| (c, Light::OFF))
+            .collect();
+        out.extend(self.draw(feedback, &lit));
+        for (control, _) in &lit {
+            self.sent.insert(control.id.clone(), Light::OFF);
         }
         let wanted = std::mem::take(&mut self.wanted);
         out.extend(self.update(&wanted));

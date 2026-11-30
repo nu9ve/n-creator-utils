@@ -3,14 +3,17 @@
 //! do ([`Out`]); the server does it. Tables are rebuilt when an app, a map, a page or the mode changes,
 //! never per message.
 
+use nu9ve_midi::effect::{self, Effect, Face, Pixel, Read};
 use nu9ve_midi::{
-    ActionState, Color, DeviceMap, Gesture, Key, Light, LightBoard, MapFile, Mapping, Message,
-    Motion, Profile, Reader, Rgb, ZoneWhen,
+    ActionState, Color, DeviceMap, FeedbackKind, Gesture, Key, Kind as KeyKind, Light, LightBoard,
+    MapFile, Mapping, Message, Motion, Profile, Reader, Rgb, ZoneWhen,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const CONTRACT: &str = "nu9ve-surface/1";
+/// §4.2: the device is redrawn at most this often when it leaves its mode.
+pub const REDRAW_EVERY: f64 = 2.0;
 
 /// A connection to an app.
 pub type Conn = u64;
@@ -56,6 +59,43 @@ struct App {
     toggles: BTreeMap<ActionKey, bool>,
     /// The devices whose page it was told it has, and whether that page is pinned.
     pages: BTreeMap<String, bool>,
+    /// §4.1: its live effects, in the order it asked for them.
+    effects: Vec<Live>,
+}
+
+/// An effect the agent draws: its own clock since it was asked for, and the one it replaced while they
+/// fade into each other.
+#[derive(Clone, Debug)]
+struct Live {
+    effect: Effect,
+    start: f64,
+    seed: u32,
+    before: Option<(Effect, f64)>,
+}
+
+impl Live {
+    fn ended(&self, now: f64) -> bool {
+        self.effect.once && now - self.start >= self.effect.period()
+    }
+
+    fn pixels(
+        &self,
+        now: f64,
+        face: &Face,
+        capturing: bool,
+        on_off: bool,
+    ) -> BTreeMap<String, Pixel> {
+        let t = (now - self.start).max(0.0);
+        let new = effect::pixels(&self.effect, self.seed, t, face, capturing, on_off);
+        match &self.before {
+            Some((old, at)) if now - at < effect::FADE => effect::fade(
+                &effect::pixels(old, self.seed, t, face, capturing, on_off),
+                &new,
+                ((now - at) / effect::FADE).clamp(0.0, 1.0),
+            ),
+            _ => new,
+        }
+    }
 }
 
 struct Device {
@@ -66,6 +106,14 @@ struct Device {
     /// The app (by connection) pinned with the page control, if any.
     pinned: Option<Conn>,
     page: Option<Conn>,
+    face: Option<Face>,
+    /// §4.1: the lights of the layers above the effects, and the controls no effect may paint.
+    base: BTreeMap<String, Light>,
+    blocked: BTreeSet<String>,
+    /// §4.2: false while the device is known to be out of the mode its profile assumes.
+    mode_ok: bool,
+    last_redraw: Option<f64>,
+    redraw_at: Option<f64>,
 }
 
 /// `suite.json` of the controllers folder (§6): what belongs to no app.
@@ -113,6 +161,9 @@ pub struct Surface {
     focus: u64,
     serial: BTreeMap<String, u32>,
     last_devices: Value,
+    /// Seconds on the server's monotonic clock, set before each input.
+    now: f64,
+    last_frame: f64,
 }
 
 fn send(conn: Conn, message: Value) -> Out {
@@ -207,7 +258,19 @@ fn hello_app(v: &Value) -> Result<App, &'static str> {
         states: BTreeMap::new(),
         toggles: BTreeMap::new(),
         pages: BTreeMap::new(),
+        effects: Vec::new(),
     })
+}
+
+/// Whether a channel message is one of the profile's controls (or the LSB of one).
+fn known(profile: &Profile, key: Key) -> bool {
+    profile.control_by_key(key).is_some()
+        || profile.controls.iter().any(|c| {
+            key.kind == KeyKind::Cc
+                && c.kind == KeyKind::Cc
+                && c.lsb == Some(key.number)
+                && c.key().channel == key.channel
+        })
 }
 
 impl Surface {
@@ -245,9 +308,219 @@ impl Surface {
         json!(
             self.devices
                 .iter()
-                .map(|(port, d)| json!({"device": d.id, "profile": d.profile.as_ref().map(|p| p.id.clone()), "port": port}))
+                .map(|(port, d)| json!({"device": d.id, "profile": d.profile.as_ref().map(|p| p.id.clone()), "port": port, "mode_ok": d.mode_ok}))
                 .collect::<Vec<_>>()
         )
+    }
+
+    /// The server's clock, in seconds, before each input (§4.1: effects run on it).
+    pub fn set_now(&mut self, now: f64) {
+        self.now = now;
+    }
+
+    /// Whether some effect shows on some device now: only then do frames run (§4.1).
+    fn visible(&self) -> bool {
+        self.devices.values().any(|d| {
+            let (Some(page), Some(face), Some(_)) = (d.page, &d.face, &d.board) else {
+                return false;
+            };
+            self.apps.get(&page).is_some_and(|a| {
+                a.effects.iter().any(|l| {
+                    !l.ended(self.now)
+                        && face
+                            .region_ids(&l.effect)
+                            .is_some_and(|r| r.iter().any(|c| !d.blocked.contains(c)))
+                })
+            })
+        })
+    }
+
+    /// When the server has to call [`Surface::frame`] next, on its clock: the next frame while an effect
+    /// is visible, the end of a `once` effect, a redraw waiting for its 2 s. `None`: nothing runs by time.
+    pub fn next_wake(&self) -> Option<f64> {
+        let mut wake: Option<f64> = None;
+        let mut at = |t: f64| wake = Some(wake.map_or(t, |w| w.min(t)));
+        if self.visible() {
+            at(self.last_frame + 1.0 / f64::from(effect::FPS));
+        }
+        for app in self.apps.values() {
+            for live in app.effects.iter().filter(|l| l.effect.once) {
+                at(live.start + live.effect.period());
+            }
+        }
+        for d in self.devices.values() {
+            if let Some(r) = d.redraw_at {
+                at(r);
+            }
+        }
+        wake
+    }
+
+    /// One frame at the clock's time: `once` effects that ended say `effect_done`, waiting redraws run and
+    /// every device shows its effects as they are now. Frames are drawn from the clock, never queued: a
+    /// late frame skips to now.
+    pub fn frame(&mut self) -> Vec<Out> {
+        let now = self.now;
+        self.last_frame = now;
+        let mut out = Vec::new();
+        for (conn, app) in self.apps.iter_mut() {
+            app.effects.retain(|l| {
+                if l.ended(now) {
+                    out.push(send(*conn, json!({"type":"effect_done","id":l.effect.id})));
+                    return false;
+                }
+                true
+            });
+            for live in &mut app.effects {
+                if live
+                    .before
+                    .as_ref()
+                    .is_some_and(|(_, at)| now - at >= effect::FADE)
+                {
+                    live.before = None;
+                }
+            }
+        }
+        let due: Vec<String> = self
+            .devices
+            .iter()
+            .filter(|(_, d)| d.redraw_at.is_some_and(|r| r <= now))
+            .map(|(p, _)| p.clone())
+            .collect();
+        for port in due {
+            out.extend(self.redraw(&port));
+        }
+        out.extend(self.paint_all());
+        out
+    }
+
+    /// After a frame went out: the next one is a frame away from now, so a slow output leaves room for
+    /// every other event and frames are skipped, never queued (§4.1).
+    pub fn frame_sent(&mut self) {
+        self.last_frame = self.now;
+    }
+
+    fn paint_all(&mut self) -> Vec<Out> {
+        let ports: Vec<String> = self.devices.keys().cloned().collect();
+        ports.iter().filter_map(|p| self.paint(p)).collect()
+    }
+
+    /// The layers of §4.1 on one device: the page app's effects under its lights, the other apps' zones
+    /// and the page control. Sends only what changed.
+    fn paint(&mut self, port: &str) -> Option<Out> {
+        let device = self.devices.get(port)?;
+        let board = device.board.as_ref()?;
+        let feedback = board.profile().feedback.as_ref()?;
+        let mut lights = device.base.clone();
+        if let (Some(page), Some(face)) = (device.page, &device.face)
+            && let Some(app) = self.apps.get(&page)
+        {
+            let on_off = feedback.kind == FeedbackKind::OnOff;
+            let mut drawn: BTreeMap<String, (Pixel, Color)> = BTreeMap::new();
+            for live in app.effects.iter().filter(|l| !l.ended(self.now)) {
+                for (control, px) in live.pixels(self.now, face, self.capturing, on_off) {
+                    let slot = drawn
+                        .entry(control)
+                        .or_insert(([0.0; 3], live.effect.color));
+                    let peak = |p: &Pixel| p.iter().copied().fold(0.0, f64::max);
+                    if peak(&px) > peak(&slot.0) {
+                        slot.1 = live.effect.color;
+                    }
+                    for (have, new) in slot.0.iter_mut().zip(px) {
+                        *have = have.max(new);
+                    }
+                }
+            }
+            for (control, (px, color)) in drawn {
+                if device.blocked.contains(&control) {
+                    continue;
+                }
+                let light = effect::quantize(px, color, feedback);
+                if !light.is_off() {
+                    lights.insert(control, light);
+                }
+            }
+        }
+        let changed = self.devices.get_mut(port)?.board.as_mut()?.update(&lights);
+        (!changed.is_empty()).then(|| Out::Midi(port.to_owned(), changed))
+    }
+
+    /// §4.2: `init`, everything off, the mode queries and the frame of now. It also counts as the mode
+    /// coming back, unless the device says otherwise.
+    fn redraw(&mut self, port: &str) -> Vec<Out> {
+        let now = self.now;
+        let Some(device) = self.devices.get_mut(port) else {
+            return Vec::new();
+        };
+        device.last_redraw = Some(now);
+        device.redraw_at = None;
+        device.mode_ok = true;
+        let mut out = Vec::new();
+        if let Some(board) = &mut device.board {
+            let mut messages = board.forget();
+            if let Some(f) = &board.profile().feedback {
+                messages.extend(f.mode_queries());
+            }
+            if !messages.is_empty() {
+                out.push(Out::Midi(port.to_owned(), messages));
+            }
+        }
+        out.extend(self.paint(port));
+        out.extend(self.announce_devices());
+        out
+    }
+
+    /// A redraw now, or once 2 s have passed since the last one.
+    fn redraw_soon(&mut self, port: &str) -> Vec<Out> {
+        let now = self.now;
+        let Some(device) = self.devices.get_mut(port) else {
+            return Vec::new();
+        };
+        match device.last_redraw {
+            Some(last) if now - last < REDRAW_EVERY => {
+                device.redraw_at = Some(last + REDRAW_EVERY);
+                self.announce_devices()
+            }
+            _ => self.redraw(port),
+        }
+    }
+
+    /// §4.2: the device left the mode its profile assumes.
+    fn mode_lost(&mut self, port: &str) -> Vec<Out> {
+        if let Some(d) = self.devices.get_mut(port) {
+            d.mode_ok = false;
+        }
+        self.redraw_soon(port)
+    }
+
+    /// A SysEx from an open port: what the device says about its mode (§4.2).
+    pub fn sysex(&mut self, port: &str, bytes: &[u8]) -> Vec<Out> {
+        let Some(device) = self.devices.get(port) else {
+            return Vec::new();
+        };
+        let status = device
+            .profile
+            .as_ref()
+            .and_then(|p| p.feedback.as_ref())
+            .and_then(|f| f.mode_status(bytes));
+        match status {
+            Some(true) if !device.mode_ok => self.redraw_soon(port),
+            Some(false) => self.mode_lost(port),
+            _ => Vec::new(),
+        }
+    }
+
+    /// `devices`, to every app, when they changed.
+    fn announce_devices(&mut self) -> Vec<Out> {
+        let devices = self.devices_json();
+        if devices == self.last_devices {
+            return Vec::new();
+        }
+        self.last_devices = devices.clone();
+        self.apps
+            .keys()
+            .map(|conn| send(*conn, json!({"type":"devices","devices":devices})))
+            .collect()
     }
 
     pub fn hello(&mut self, conn: Conn, v: &Value) -> Vec<Out> {
@@ -273,7 +546,8 @@ impl Surface {
         self.apply_states(conn, v.get("states").unwrap_or(&Value::Null));
         out.push(send(
             conn,
-            json!({"type":"welcome","contract":CONTRACT,"agent":super::super::install::VERSION,"devices":self.devices_json()}),
+            json!({"type":"welcome","contract":CONTRACT,"agent":super::super::install::VERSION,"devices":self.devices_json(),
+                "effects":effect::EffectKind::ALL.map(effect::EffectKind::name),"fps":effect::FPS}),
         ));
         out.extend(self.recompute());
         out
@@ -321,6 +595,48 @@ impl Surface {
                     }
                 }
                 self.recompute()
+            }
+            Some("effect") => match Effect::read(v) {
+                Read::Effect(e) => {
+                    let now = self.now;
+                    let Some(app) = self.apps.get_mut(&conn) else {
+                        return Vec::new();
+                    };
+                    match app.effects.iter_mut().find(|l| l.effect.id == e.id) {
+                        // §4.1: a live id is replaced without a cut, on the same clock; a `once` one
+                        // draws its cycle from now.
+                        Some(live) => {
+                            let old = std::mem::replace(&mut live.effect, e);
+                            if live.effect.once {
+                                live.start = now;
+                            }
+                            live.before = Some((old, now));
+                        }
+                        None => app.effects.push(Live {
+                            seed: e.seed(),
+                            effect: e,
+                            start: now,
+                            before: None,
+                        }),
+                    }
+                    self.paint_all()
+                }
+                Read::Unknown(id) => vec![send(conn, json!({"type":"effect_unknown","id":id}))],
+                Read::Invalid(_) => Vec::new(),
+            },
+            Some("effect_stop") => {
+                let Some(id) = v.get("id").and_then(Value::as_str) else {
+                    return Vec::new();
+                };
+                let Some(app) = self.apps.get_mut(&conn) else {
+                    return Vec::new();
+                };
+                let before = app.effects.len();
+                app.effects.retain(|l| l.effect.id != id);
+                if app.effects.len() == before {
+                    return Vec::new();
+                }
+                self.paint_all()
             }
             Some("bye") => {
                 let mut out = self.disconnect(conn);
@@ -552,7 +868,8 @@ impl Surface {
             let board = profile
                 .clone()
                 .filter(|p| p.feedback.is_some())
-                .map(LightBoard::new);
+                .map(|p| LightBoard::new(p).with_batches(true));
+            let face = board.as_ref().map(|b| Face::new(b.profile()));
             out.push(Out::Open(port.clone()));
             self.devices.insert(
                 port.clone(),
@@ -563,11 +880,21 @@ impl Surface {
                     board,
                     pinned: None,
                     page: None,
+                    face,
+                    base: BTreeMap::new(),
+                    blocked: BTreeSet::new(),
+                    mode_ok: true,
+                    last_redraw: Some(self.now),
+                    redraw_at: None,
                 },
             );
-            // Connect (map §1): init and every light off; the lights come below.
+            // Connect (map §1): init and every light off, and the mode queries (§4.2); the lights and the
+            // frame of now come below.
             if let Some(board) = self.devices.get_mut(port).and_then(|d| d.board.as_mut()) {
-                let fresh = board.forget();
+                let mut fresh = board.forget();
+                if let Some(f) = &board.profile().feedback {
+                    fresh.extend(f.mode_queries());
+                }
                 if !fresh.is_empty() {
                     out.push(Out::Midi(port.clone(), fresh));
                 }
@@ -601,7 +928,7 @@ impl Surface {
                 }
             }
         }
-        // Lights: only what changed.
+        // Lights: the layers above the effects, then the effects under them (§4.1), only what changed.
         for port in &ports {
             let Some(profile) = self.devices[port]
                 .board
@@ -610,27 +937,28 @@ impl Surface {
             else {
                 continue;
             };
-            let lights: BTreeMap<String, Light> = profile
-                .controls
-                .iter()
-                .filter(|c| profile.is_lit(c))
-                .map(|c| (c.id.clone(), self.light_for(port, c)))
-                .filter(|(_, l)| !l.is_off())
-                .collect();
-            let board = self.devices.get_mut(port).unwrap().board.as_mut().unwrap();
-            let changed = board.update(&lights);
-            if !changed.is_empty() {
-                out.push(Out::Midi(port.clone(), changed));
+            let page = self.devices[port].page;
+            let page_control = self.page_control(port).map(str::to_owned);
+            let mut base = BTreeMap::new();
+            let mut blocked = BTreeSet::new();
+            for control in profile.controls.iter().filter(|c| profile.is_lit(c)) {
+                let light = self.light_for(port, control);
+                // Another app's zone is never painted by an effect, even dark.
+                let zone = matches!(self.owner(port, Some(&control.id)),
+                    Some((conn, "zone")) if Some(conn) != page);
+                if !light.is_off() || zone || page_control.as_deref() == Some(control.id.as_str()) {
+                    blocked.insert(control.id.clone());
+                }
+                if !light.is_off() {
+                    base.insert(control.id.clone(), light);
+                }
             }
+            let device = self.devices.get_mut(port).unwrap();
+            device.base = base;
+            device.blocked = blocked;
+            out.extend(self.paint(port));
         }
-        // Devices, to every app, when they change.
-        let devices = self.devices_json();
-        if devices != self.last_devices {
-            self.last_devices = devices.clone();
-            for conn in self.apps.keys() {
-                out.push(send(*conn, json!({"type":"devices","devices":devices})));
-            }
-        }
+        out.extend(self.announce_devices());
         out
     }
 
@@ -642,6 +970,19 @@ impl Surface {
         let Some(device) = self.devices.get_mut(port) else {
             return Vec::new();
         };
+        // §4.2: a note or a CC of no control says the device left its mode. No action while it is out.
+        if let Some(profile) = device
+            .profile
+            .as_ref()
+            .filter(|p| p.feedback.as_ref().is_some_and(|f| f.mode.is_some()))
+            && message.key.kind != KeyKind::PitchBend
+            && !known(profile, message.key)
+        {
+            return self.mode_lost(port);
+        }
+        if !device.mode_ok {
+            return Vec::new();
+        }
         let readings = device.reader.read(message, host_ns / 1_000_000);
         let id = device.id.clone();
         let mut out = Vec::new();

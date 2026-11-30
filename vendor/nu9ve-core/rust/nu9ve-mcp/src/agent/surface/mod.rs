@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// §2: frames are at most 64 KiB.
 pub const MAX_FRAME: usize = 64 * 1024;
@@ -128,6 +128,8 @@ enum Event {
     Port(PortEvent),
     Files,
     Blink,
+    /// §4.1 and §4.2: a frame, the end of a `once` effect or a redraw that was waiting.
+    Tick,
     Stop,
 }
 
@@ -413,7 +415,36 @@ fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
     let mut phase = true;
     // Events read ahead while a file change settled, in order.
     let mut pending: VecDeque<Event> = VecDeque::new();
-    while let Some(event) = pending.pop_front().or_else(|| rx.recv().ok()) {
+    // §4.1: one monotonic clock for every effect. Nothing waits on it unless the surface asks.
+    let epoch = Instant::now();
+    let clock = move || epoch.elapsed().as_secs_f64();
+    loop {
+        surface.set_now(clock());
+        // A due frame goes first, even with events waiting, so a busy port never starves the frames;
+        // frames are drawn at the clock's time, so a late one skips ahead instead of queueing.
+        let due = surface.next_wake().filter(|w| *w <= clock());
+        let event = if due.is_some() {
+            Event::Tick
+        } else if let Some(e) = pending.pop_front() {
+            e
+        } else {
+            match surface.next_wake() {
+                None => match rx.recv() {
+                    Ok(e) => e,
+                    Err(_) => break,
+                },
+                Some(wake) => {
+                    let left = Duration::from_secs_f64((wake - clock()).max(0.0));
+                    match rx.recv_timeout(left) {
+                        Ok(e) => e,
+                        Err(mpsc::RecvTimeoutError::Timeout) => Event::Tick,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+            }
+        };
+        surface.set_now(clock());
+        let ticked = matches!(event, Event::Tick);
         let outs = match event {
             Event::Accepted(conn, outbox) => {
                 apps.insert(conn, outbox);
@@ -447,6 +478,7 @@ fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
                 bytes,
                 host_ns,
             }) => surface.midi(&name, bytes, host_ns),
+            Event::Port(PortEvent::SysEx { name, bytes, .. }) => surface.sysex(&name, &bytes),
             Event::Files => {
                 // Let a write settle: a temporary file and its rename come as several events.
                 std::thread::sleep(SETTLE);
@@ -465,6 +497,7 @@ fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
                 phase = !phase;
                 surface.blink(phase)
             }
+            Event::Tick => surface.frame(),
             Event::Stop => {
                 let outs = surface.release();
                 deliver(outs, &mut apps, &mut midi);
@@ -477,6 +510,10 @@ fn central(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>) {
             }
         };
         deliver(outs, &mut apps, &mut midi);
+        if ticked {
+            surface.set_now(clock());
+            surface.frame_sent();
+        }
         // §8: MIDI open only while an app with a map is connected.
         if surface.wants_midi() && midi.is_none() {
             let port_tx = Mutex::new(tx.clone());

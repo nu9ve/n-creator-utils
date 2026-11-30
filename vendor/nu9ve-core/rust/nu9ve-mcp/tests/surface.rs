@@ -25,12 +25,24 @@ fn eventually(mut check: impl FnMut() -> bool) -> bool {
     false
 }
 
+fn hex(m: &[u8]) -> String {
+    let hex: Vec<String> = m.iter().map(|b| format!("{b:02X}")).collect();
+    hex.join(" ")
+}
+
 /// What the fake controller saw, and the sink to play presses with.
 #[derive(Default)]
 struct Wire {
     sink: Option<Sink>,
     open: Vec<String>,
+    /// One message per light, batches unpacked.
     sent: Vec<String>,
+    /// The messages as they went.
+    raw: Vec<String>,
+    /// How many times the agent sent: one per frame while an effect runs.
+    calls: usize,
+    /// A slow output: each send takes this long.
+    delay: Duration,
     systems: usize,
 }
 
@@ -51,10 +63,32 @@ impl MidiSystem for FakeSystem {
         self.0.lock().unwrap().open.retain(|n| n != name);
     }
     fn send(&mut self, _: &str, messages: &[Vec<u8>]) -> io::Result<()> {
+        let delay = self.0.lock().unwrap().delay;
+        std::thread::sleep(delay);
         let mut wire = self.0.lock().unwrap();
+        wire.calls += 1;
         for m in messages {
-            let hex: Vec<String> = m.iter().map(|b| format!("{b:02X}")).collect();
-            wire.sent.push(hex.join(" "));
+            wire.raw.push(hex(m));
+            // The Launchpad's batches (map §1) are read back as one message per light, so the checks
+            // below say what each light shows, packed or not.
+            match m.as_slice() {
+                [0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x0a, items @ .., 0xf7] => {
+                    for pair in items.chunks(2) {
+                        let (n, v) = (pair[0], pair[1]);
+                        let pad = (1..=8).contains(&(n / 10)) && (1..=8).contains(&(n % 10));
+                        wire.sent.push(hex(&[if pad { 0x90 } else { 0xb0 }, n, v]));
+                    }
+                }
+                [0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x0b, items @ .., 0xf7] => {
+                    for item in items.chunks(4) {
+                        let mut one = vec![0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x0b];
+                        one.extend_from_slice(item);
+                        one.push(0xf7);
+                        wire.sent.push(hex(&one));
+                    }
+                }
+                _ => wire.sent.push(hex(m)),
+            }
         }
         Ok(())
     }
@@ -80,11 +114,34 @@ impl FakeMidi {
             host_ns,
         });
     }
+    fn event(&self, event: PortEvent) {
+        let sink = self.0.lock().unwrap().sink.clone().expect("MIDI is open");
+        if let PortEvent::Disconnected { name } = &event {
+            self.0.lock().unwrap().open.retain(|n| n != name);
+        }
+        sink(event);
+    }
+    fn sysex(&self, bytes: &[u8]) {
+        self.event(PortEvent::SysEx {
+            name: PORT.into(),
+            bytes: bytes.to_vec(),
+            host_ns: 1,
+        });
+    }
+    fn take_calls(&self) -> usize {
+        std::mem::take(&mut self.0.lock().unwrap().calls)
+    }
+    fn raw(&self) -> Vec<String> {
+        self.0.lock().unwrap().raw.clone()
+    }
     fn sent(&self) -> Vec<String> {
         self.0.lock().unwrap().sent.clone()
     }
     fn take_sent(&self) -> Vec<String> {
         std::mem::take(&mut self.0.lock().unwrap().sent)
+    }
+    fn take_raw(&self) -> Vec<String> {
+        std::mem::take(&mut self.0.lock().unwrap().raw)
     }
     fn is_open(&self) -> bool {
         self.0.lock().unwrap().open.iter().any(|n| n == PORT)
@@ -258,21 +315,33 @@ fn an_app_gets_its_actions_and_its_lights() {
     assert_eq!(devices["devices"][0]["port"], PORT);
     let device = devices["devices"][0]["device"].as_str().unwrap().to_owned();
 
-    // Connected: init, every light off, then the states: red dim (available), cyan bright (active), the
-    // catalog's purple, dim, for an action with no state yet, and Session (the page control) dim.
+    // Connected: init, every light off, the mode queries (§4.2), then the states: red dim (available),
+    // cyan bright (active), the catalog's purple, dim, for an action with no state yet, and Session (the
+    // page control) dim.
     assert!(eventually(
-        || s.midi.is_open() && s.midi.sent().len() >= 1 + 96 + 4
+        || s.midi.is_open() && s.midi.sent().len() >= 1 + 96 + 2 + 4
     ));
     let sent = s.midi.take_sent();
     assert_eq!(sent[0], "F0 00 20 29 02 10 2C 03 F7");
     assert_eq!(
-        sent[97..],
+        sent[97..99],
+        ["F0 00 20 29 02 10 2D F7", "F0 00 20 29 02 10 2F F7"]
+    );
+    assert_eq!(
+        sent[99..],
         ["B0 5B 25", "B0 5F 01", "90 51 07", "90 47 33"],
         "{sent:?}"
     );
     assert!(
-        !sent[97..].iter().any(|m| m.starts_with("90 3D")),
+        !sent[99..].iter().any(|m| m.starts_with("90 3D")),
         "an unknown action stays dark"
+    );
+    // Map §1: the 96 lights off went as one message, and the four lights as another.
+    let raw = s.midi.take_raw();
+    assert_eq!(raw.len(), 5, "{raw:?}");
+    assert!(
+        raw[1].starts_with("F0 00 20 29 02 10 0A ")
+            && raw[4].starts_with("F0 00 20 29 02 10 0A 5B 25 5F 01")
     );
 
     // A press of any velocity is the action, once, with the host clock of the message.
@@ -554,4 +623,393 @@ fn a_controllers_folder_created_after_the_agent_started_is_seen() {
         "the agent opens the controller without a restart"
     );
     assert_eq!(app.next("page")["pinned"], false);
+}
+
+/// A message of the agent, if one comes within `ms`.
+fn within(app: &mut App, kind: &str, ms: u64) -> Option<Value> {
+    app.stream
+        .set_read_timeout(Some(Duration::from_millis(ms)))
+        .unwrap();
+    let found = loop {
+        match app.read() {
+            Some(m) if m["type"] == kind => break Some(m),
+            Some(_) => continue,
+            None => break None,
+        }
+    };
+    app.stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    found
+}
+
+/// The next `devices` whose first device says `mode_ok` is `ok` (or that has none, for `None`).
+fn devices_until(app: &mut App, ok: Option<bool>) -> Value {
+    loop {
+        let d = app.next("devices");
+        if d["devices"][0]["mode_ok"].as_bool() == ok {
+            return d;
+        }
+    }
+}
+
+/// The RGB lights of a pad (Programmer number `n`) among the messages, unpacked: (r, g, b) 0–63.
+fn rgb_of(sent: &[String], n: u8) -> Vec<[u8; 3]> {
+    let prefix = format!("F0 00 20 29 02 10 0B {n:02X} ");
+    sent.iter()
+        .filter_map(|m| m.strip_prefix(&prefix))
+        .map(|rest| {
+            let b: Vec<u8> = rest
+                .split(' ')
+                .take(3)
+                .map(|x| u8::from_str_radix(x, 16).unwrap())
+                .collect();
+            [b[0], b[1], b[2]]
+        })
+        .collect()
+}
+
+fn effects_catalog() -> Value {
+    json!([{"id":"catchup.start","title":"Poner al día","group":"Inicio","kind":"trigger","color":"cyan"}])
+}
+
+fn effects_map() -> Value {
+    launchpad(json!([{"control":"pad-1-8","action":"catchup.start"}]))
+}
+
+#[test]
+fn an_effect_runs_is_replaced_and_stops() {
+    let mut s = Setup::new();
+    s.map("player", effects_map());
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    let welcome = app.hello(
+        "player",
+        effects_catalog(),
+        json!([{"action":"catchup.start","state":"available","light":{"color":"cyan","motion":"pulse"}}]),
+    );
+    assert_eq!(
+        welcome["effects"],
+        json!([
+            "breathe",
+            "particles",
+            "converge",
+            "glow",
+            "burst",
+            "finish"
+        ])
+    );
+    assert_eq!(welcome["fps"], 30);
+    assert_eq!(app.next("page")["page"], true);
+    assert!(eventually(|| s.midi.sent().iter().any(|m| m == "90 58 25")));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(
+        rgb_of(&s.midi.take_sent(), 0x57).is_empty(),
+        "no frames before an effect"
+    );
+
+    // Particles in the top right quadrant: frames come, never on the action's own pad.
+    app.send(
+        json!({"type":"effect","id":"catchup","kind":"particles","anchor":"pad-1-8",
+        "region":"quadrant","color":"cyan","rgb":"#3fa9f5","energy":0.9}),
+    );
+    s.midi.take_raw();
+    s.midi.take_calls();
+    std::thread::sleep(Duration::from_millis(1000));
+    let raw = s.midi.take_raw();
+    let frames = s.midi.take_calls();
+    let sent = s.midi.take_sent();
+    assert!(
+        (10..=31).contains(&frames),
+        "about 30 frames a second, never more: {frames}"
+    );
+    assert!(
+        raw.len() <= 2 * frames,
+        "a frame is one or two messages (exact colors, lights off): {} in {frames}",
+        raw.len()
+    );
+    assert!(
+        raw.iter()
+            .all(|m| m.starts_with("F0 00 20 29 02 10 0") || m.len() <= 8),
+        "{raw:?}"
+    );
+    assert!(rgb_of(&sent, 0x58).is_empty(), "the action's light wins");
+    let quadrant: Vec<u8> = vec![0x55, 0x56, 0x57, 0x4b, 0x4c, 0x4d, 0x4e, 0x41, 0x42, 0x43];
+    assert!(
+        quadrant.iter().any(|n| !rgb_of(&sent, *n).is_empty()),
+        "{sent:?}"
+    );
+    assert!(
+        sent.iter()
+            .all(|m| !m.starts_with("F0 00 20 29 02 10 0B 51")),
+        "nothing outside the quadrant"
+    );
+
+    // Replaced: no cut, still frames, and the action's light untouched.
+    app.send(
+        json!({"type":"effect","id":"catchup","kind":"converge","anchor":"pad-1-8",
+        "region":"quadrant","color":"cyan","rgb":"#3fa9f5"}),
+    );
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(s.midi.take_raw().len() >= 4);
+
+    // Unknown kinds are answered; invalid ones are not.
+    app.send(json!({"type":"effect","id":"beat","kind":"strobe"}));
+    assert_eq!(app.next("effect_unknown")["id"], "beat");
+    app.send(json!({"type":"effect","id":"bad","kind":"glow","region":"ring"}));
+
+    // A `once` effect ends by itself and says so.
+    app.send(json!({"type":"effect","id":"done","kind":"burst","anchor":"pad-1-8","region":"all","once":true}));
+    let started = Instant::now();
+    assert_eq!(app.next("effect_done")["id"], "done");
+    assert!(started.elapsed() >= Duration::from_millis(600));
+
+    // Stopped: the quadrant goes dark and the timer stops.
+    app.send(json!({"type":"effect_stop","id":"catchup"}));
+    std::thread::sleep(Duration::from_millis(200));
+    s.midi.take_raw();
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(
+        s.midi.take_raw().is_empty(),
+        "no effect: nothing runs by time"
+    );
+    let lit = s.midi.sent();
+    assert!(
+        lit.iter().any(|m| m == "90 57 00" || m == "90 4E 00"),
+        "{lit:?}"
+    );
+
+    // The app goes away: its effects go with it, and MIDI closes.
+    app.send(json!({"type":"effect","id":"glow","kind":"glow","region":"all"}));
+    std::thread::sleep(Duration::from_millis(100));
+    app.send(json!({"type":"bye"}));
+    assert!(eventually(|| !s.midi.is_open()));
+    s.midi.take_raw();
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(s.midi.take_raw().is_empty());
+}
+
+#[test]
+fn effects_stay_under_a_recording_zone_and_dim_while_it_captures() {
+    let mut s = Setup::new();
+    let mut recorder_map =
+        launchpad(json!([{"control":"left-8","action":"recording.toggle","color":"red"}]));
+    recorder_map["devices"][0]["zones"] = json!([{"when":"recording","controls":["left-8"]}]);
+    s.map("recorder", recorder_map);
+    s.map("player", effects_map());
+    let socket = s.start();
+    let mut recorder = App::connect(&socket);
+    recorder.hello("recorder", catalog(), json!([]));
+    let mut player = App::connect(&socket);
+    player.hello("player", effects_catalog(), json!([]));
+    player.send(json!({"type":"focus","active":true}));
+    assert_eq!(player.next("page")["page"], true);
+
+    // A glow on everything, at full level: left-8 (CC 0x0A) is the player's page, so it glows too.
+    player.send(
+        json!({"type":"effect","id":"glow","kind":"glow","region":"all","color":"cyan","level":1}),
+    );
+    assert!(eventually(|| !rgb_of(&s.midi.sent(), 0x0a).is_empty()));
+    std::thread::sleep(Duration::from_millis(300));
+    let before = rgb_of(&s.midi.take_sent(), 0x33);
+    assert!(
+        before.iter().all(|c| c[1] >= 37),
+        "full glow, before: {before:?}"
+    );
+
+    // The recorder records: its zone is its own, red and dim, and no effect paints it.
+    s.recording("recorder", "recording");
+    assert!(
+        eventually(|| s.midi.sent().iter().any(|m| m == "B0 0A 07")),
+        "{:?}",
+        s.midi.sent()
+    );
+    s.midi.take_sent();
+    std::thread::sleep(Duration::from_millis(500));
+    let sent = s.midi.take_sent();
+    assert!(rgb_of(&sent, 0x0a).is_empty(), "the zone wins: {sent:?}");
+    // While it captures, the other effects are at half brightness.
+    let during = rgb_of(&sent, 0x33);
+    assert!(
+        !during.is_empty() && during.iter().all(|c| c[1] <= 32),
+        "dimmed: {during:?}"
+    );
+
+    // Its zone stays dark for effects even when its light is off (the action left the catalog).
+    recorder.send(json!({"type":"catalog","catalog":[]}));
+    assert!(eventually(|| s.midi.sent().iter().any(|m| m == "B0 0A 00")));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(rgb_of(&s.midi.take_sent(), 0x0a).is_empty());
+}
+
+#[test]
+fn the_device_goes_away_and_comes_back_with_the_frame_of_now() {
+    let mut s = Setup::new();
+    s.map("player", effects_map());
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("player", effects_catalog(), json!([]));
+    assert_eq!(app.next("page")["page"], true);
+    app.send(json!({"type":"effect","id":"glow","kind":"glow","region":"all","color":"cyan","level":0.5}));
+    assert!(eventually(|| !rgb_of(&s.midi.sent(), 0x33).is_empty()));
+
+    // Unplugged: nothing is drawn, and nothing runs by time.
+    s.midi.event(PortEvent::Disconnected { name: PORT.into() });
+    devices_until(&mut app, None);
+    s.midi.take_raw();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(s.midi.take_raw().is_empty(), "no device, no frames");
+
+    // Back: init, every light off, the queries and the glow where it is now, without the app doing anything.
+    s.midi.take_sent();
+    s.midi.event(PortEvent::Connected { name: PORT.into() });
+    assert!(eventually(
+        || s.midi.is_open() && !rgb_of(&s.midi.sent(), 0x33).is_empty()
+    ));
+    let sent = s.midi.sent();
+    assert_eq!(sent[0], "F0 00 20 29 02 10 2C 03 F7");
+    assert_eq!(
+        sent[1..97].iter().filter(|m| m.ends_with(" 00")).count(),
+        96
+    );
+    assert_eq!(sent[97], "F0 00 20 29 02 10 2D F7");
+    devices_until(&mut app, Some(true));
+
+    // The agent restarts: the app connects again and sends its effect again; it is drawn again.
+    s.server.take().unwrap().stop();
+    assert_eq!(app.next("released")["type"], "released");
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("player", effects_catalog(), json!([]));
+    app.send(json!({"type":"effect","id":"glow","kind":"glow","region":"all","color":"cyan","level":0.5}));
+    s.midi.take_sent();
+    assert!(eventually(|| !rgb_of(&s.midi.sent(), 0x33).is_empty()));
+}
+
+#[test]
+fn leaving_programmer_redraws_at_most_every_two_seconds() {
+    let mut s = Setup::new();
+    s.map("player", effects_map());
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("player", effects_catalog(), json!([]));
+    assert_eq!(app.next("page")["page"], true);
+    assert!(eventually(|| s.midi.sent().iter().any(|m| m == "90 58 27")));
+    std::thread::sleep(Duration::from_millis(100));
+    let inits = |m: &FakeMidi| {
+        m.raw()
+            .iter()
+            .filter(|r| *r == "F0 00 20 29 02 10 2C 03 F7")
+            .count()
+    };
+    assert_eq!(inits(&s.midi), 1);
+
+    // Someone picks Note layout on the unit: a note of no control (20 is not a Programmer pad). The agent
+    // was just connected, so it waits for its 2 s, says the device is out and sends no action.
+    s.midi.play([0x90, 20, 100], 1_000_000);
+    devices_until(&mut app, Some(false));
+    s.midi.play([0x90, 0x58, 100], 2_000_000);
+    assert!(
+        within(&mut app, "action", 300).is_none(),
+        "no action while out of mode"
+    );
+    assert_eq!(inits(&s.midi), 1, "at most one redraw every 2 s");
+
+    // The 2 s pass: init, everything again, and the mode counts as back.
+    devices_until(&mut app, Some(true));
+    assert_eq!(inits(&s.midi), 2);
+    assert!(
+        s.midi.sent().iter().rev().take(20).any(|m| m == "90 58 27"),
+        "the action light again"
+    );
+    s.midi.play([0x90, 0x58, 100], 3_000_000);
+    assert_eq!(app.next("action")["action"], "catchup.start");
+
+    // The unit says by SysEx it is in Note layout (2Fh 00h): out, and a redraw once 2 s have passed.
+    s.midi
+        .sysex(&[0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x2f, 0x00, 0xf7]);
+    devices_until(&mut app, Some(false));
+    // It says Programmer (03h) before then: back, redrawn when the 2 s are up.
+    s.midi
+        .sysex(&[0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x2f, 0x03, 0xf7]);
+    devices_until(&mut app, Some(true));
+    assert_eq!(inits(&s.midi), 3);
+    // A status that agrees with what the agent knows changes nothing.
+    s.midi
+        .sysex(&[0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x2d, 0x01, 0xf7]);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(inits(&s.midi), 3);
+}
+
+#[test]
+fn the_frame_timer_runs_only_while_an_effect_is_seen() {
+    let mut s = Setup::new();
+    s.map("player", effects_map());
+    s.map(
+        "other",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    let socket = s.start();
+    let mut player = App::connect(&socket);
+    player.hello("player", effects_catalog(), json!([]));
+    let mut other = App::connect(&socket);
+    other.hello("other", catalog(), json!([]));
+    other.send(json!({"type":"focus","active":true}));
+    assert_eq!(other.next("page")["page"], true);
+
+    // The player's effect is not seen without the page: no frames.
+    player.send(
+        json!({"type":"effect","id":"catchup","kind":"particles","anchor":"pad-1-8",
+        "region":"quadrant","color":"cyan","energy":1}),
+    );
+    std::thread::sleep(Duration::from_millis(150));
+    s.midi.take_raw();
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(
+        s.midi.take_raw().is_empty(),
+        "an effect without the page runs nothing"
+    );
+
+    // The player comes to the front: its effect shows in the phase it is in.
+    player.send(json!({"type":"focus","active":true}));
+    assert!(eventually(|| s.midi.raw().len() >= 5));
+    // Back to the other app: the effect is hidden and the timer stops.
+    other.send(json!({"type":"focus","active":true}));
+    std::thread::sleep(Duration::from_millis(150));
+    s.midi.take_raw();
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(s.midi.take_raw().is_empty());
+}
+
+#[test]
+fn a_slow_output_skips_frames_and_an_action_never_waits_for_them() {
+    let mut s = Setup::new();
+    s.map("player", effects_map());
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("player", effects_catalog(), json!([]));
+    assert_eq!(app.next("page")["page"], true);
+    app.send(json!({"type":"effect","id":"glow","kind":"glow","region":"all","color":"cyan"}));
+    assert!(eventually(|| !rgb_of(&s.midi.sent(), 0x33).is_empty()));
+
+    // A press while frames run comes at once, with the clock of its message.
+    let pressed = Instant::now();
+    s.midi.play([0x90, 0x58, 100], 9_000_000);
+    let action = app.next("action");
+    assert_eq!(action["host_ns"], 9_000_000);
+    assert!(pressed.elapsed() < Duration::from_millis(100));
+
+    // Each send takes 100 ms: frames skip, they do not pile up behind the output.
+    s.midi.0.lock().unwrap().delay = Duration::from_millis(100);
+    std::thread::sleep(Duration::from_millis(200));
+    s.midi.take_calls();
+    std::thread::sleep(Duration::from_millis(1000));
+    let frames = s.midi.take_calls();
+    assert!(frames <= 11, "one frame per send at most: {frames}");
+    app.send(json!({"type":"effect_stop","id":"glow"}));
+    std::thread::sleep(Duration::from_millis(400));
+    s.midi.take_calls();
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(s.midi.take_calls(), 0, "nothing was queued");
+    s.midi.0.lock().unwrap().delay = Duration::ZERO;
 }

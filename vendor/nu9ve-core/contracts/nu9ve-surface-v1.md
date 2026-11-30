@@ -103,6 +103,79 @@ Agente → app:
 - **Debe:** una acción de disparo nunca se pierde ni se junta con otra. De una continua, si la app va atrasada, el agente manda sólo el último valor de cada control.
 - **Debe:** `released` dice que el agente soltó el aparato (va a actualizarse o a salir). La app no abre el aparato por su cuenta mientras la conexión siga viva.
 - **Debe al lector:** ignorar campos y tipos que no conoce.
+- Cada aparato de `welcome` y `devices` puede traer `mode_ok`: `false` mientras el agente sabe que el aparato salió del modo que su perfil supone (el Launchpad fuera de Programmer, §4.2), y `true` en otro caso. El configurador lo dice («El Launchpad no está en modo Programmer»). Un agente sin §4.2 no lo manda. Versión menor del 2026-11-29 (agente 0.5.0).
+
+### 4.1 Efectos
+
+Versión menor del 2026-11-29 (agente 0.5.0), de la [propuesta de efectos](../docs/surface-effects-next.md). Una app declara un efecto **una vez** y el agente dibuja los cuadros: una app al fondo se frena, y el agente es el único dueño del aparato y de su reloj. La app cambia el efecto cuando cambia su sentido (más energía, otra fase), nunca a cada cuadro.
+
+App → agente:
+
+```json
+{"type":"effect","id":"catchup","kind":"particles","anchor":"pad-1-8","region":"quadrant","color":"cyan","rgb":"#3fa9f5","energy":0.7}
+{"type":"effect","id":"glow","kind":"glow","region":"all","color":"cyan","rgb":"#3fa9f5","level":0.35}
+{"type":"effect","id":"done","kind":"finish","anchor":"pad-1-8","region":"all","color":"cyan","once":true}
+{"type":"effect_stop","id":"glow"}
+```
+
+Agente → app:
+
+```json
+{"type":"welcome","contract":"nu9ve-surface/1","agent":"0.5.0","devices":[…],
+ "effects":["breathe","particles","converge","glow","burst","finish"],"fps":30}
+{"type":"effect_done","id":"done"}
+{"type":"effect_unknown","id":"beat"}
+```
+
+| Campo | Debe | Qué es |
+| --- | --- | --- |
+| `id` | Sí | De la app: 1 a 64 de `A–Z a–z 0–9 . _ -`. Un `effect` con un `id` vivo lo **reemplaza** |
+| `kind` | Sí | Uno de `effects` del `welcome` (tabla de abajo) |
+| `region` | No | `quadrant`, `ring`, `all` (por omisión) o una lista de 1 a 128 ids de control |
+| `anchor` | Con `quadrant` y `ring` | Un control del perfil, a menudo el de una acción de la app |
+| `color` | No | Uno de los nueve de [mapa §2](nu9ve-controller-map-v1.md#2-luces-que-pide-una-app); por omisión `white` |
+| `rgb` | No | `#rrggbb`, el color exacto, como en una luz (§4). Uno que no es `#rrggbb` se ignora, no el efecto |
+| `energy` | No | 0–1, cuánta vida tiene (`particles`, `converge`); por omisión 0,5. Se recorta a 0–1 |
+| `level` | No | 0–1, cuánto brilla; por omisión 0,6 en `breathe`, 0,35 en `glow` y 1 en los demás |
+| `once` | No | `true`: se dibuja un ciclo y se quita solo, y el agente avisa `effect_done` |
+
+- **Debe:** un `effect` con un `kind` que el agente no conoce se ignora y el agente contesta `effect_unknown` con su `id`. Uno con otro campo inválido (sin `id`, una región que no existe, `quadrant` o `ring` sin `anchor`, un color que no es de los nueve) se ignora sin respuesta. Los casos están en [`effect-vectors-v1.json`](../data/midi/effect-vectors-v1.json) (`reads`).
+- **Debe:** el reemplazo no corta: el agente funde el efecto viejo con el nuevo en 300 ms y **conserva su reloj**, así que las partículas siguen en su fase. El efecto conserva su lugar en el orden. `effect_stop` lo quita en el acto; uno que no está vivo no hace nada.
+- **Debe:** al irse la app (`bye` o cierre del socket), sus efectos se quitan. El agente no los guarda: tras reconectar (el agente se reinició, §7), la app los vuelve a mandar, y su reloj empieza de nuevo.
+- **Debe — una app sin `effects` en el `welcome`** (agente anterior a 0.5.0) no manda efectos y se queda con sus luces de acción.
+- **Regiones**, sobre los controles con luz y con `grid` del perfil (un control sin `grid` no lo dibuja un efecto): `quadrant` es la mitad por columnas y la mitad por filas de la rejilla de `anchor` (los controles de su mismo `kind` y canal: en el Launchpad, los 8×8 pads), la que contiene a `anchor`; `ring`, los controles a una o dos casillas de `anchor` (sin él); `all`, todos. Un `anchor` que el perfil de un aparato no tiene: el efecto no se dibuja en ese aparato.
+- **El efecto es puro:** una función del tiempo desde que se pidió, la semilla (FNV-1a de 32 bits del `id`), los parámetros y la cara del aparato. No hay otro azar. La referencia es [`scripts/effect-vectors.py`](../scripts/effect-vectors.py), con sus casos en `data/midi/effect-vectors-v1.json`; `nu9ve-midi` pasa los mismos.
+
+| `kind` | Qué se ve | Un ciclo |
+| --- | --- | --- |
+| `breathe` | La región sube y baja despacio entre una décima de `level` y `level` | 4 s |
+| `particles` | Chispas que salen de `anchor` hacia los controles de la región y se apagan con estela. Su número (hasta 8) y su velocidad crecen con `energy`; con `energy` 0 no hay ninguna | 1,8 − `energy` s |
+| `converge` | Al menos cuatro partículas que vuelven hacia `anchor`, más lentas y ordenadas | 2,4 s |
+| `glow` | Toda la región a `level`, con una onda lenta que sale de `anchor` (o del centro) | 3 s |
+| `burst` | Un anillo que sale de `anchor` | 0,7 s |
+| `finish` | Un barrido de la región que termina en `anchor`, que se apaga | 1,4 s |
+
+**Capas**, de abajo hacia arriba, en cada control:
+
+1. **Efectos** de la app que tiene la página, en el orden en que los pidió. Dos efectos en un control se juntan tomando el canal más brillante.
+2. **Luces de acción** de esa app (§3).
+3. **Zonas** de otras apps (§5): la grabación de Stalker, siempre arriba.
+4. **El control de página** (blanco, §5).
+
+- **Debe:** un efecto nunca pinta un control que una capa de arriba ocupa con una luz encendida, ni uno de una zona activa de otra app, aunque su luz esté apagada, ni el control de página.
+- **Debe:** un efecto se ve sólo en los aparatos donde su app tiene la página. Si la app la recupera, el efecto vuelve en la fase en que va.
+- **Debe:** mientras la señal de grabación dice `capturing` ([grabación §4](nu9ve-recording-v1.md#4-cómo-lee-un-consumidor)), los efectos bajan a la mitad de brillo y `energy` a un cuarto. La zona de la app que graba no cambia.
+- **Cómo se dibuja un punto:** el color sale de `rgb` o, sin él, del color con nombre como exacto (`cyan` es `#00ffff`). Con un perfil con `feedback.rgb` ([mapa §1](nu9ve-controller-map-v1.md#1-perfil-físico-v2)) se dibuja exacto; con uno de paleta, desde la mitad de brillo es el color y desde 0,15 su `.dim`; en uno `onOff`, desde la mitad es encendido, y `particles`, `converge` y `glow` se reducen a `breathe` y `burst` a `finish`.
+- **Debe — cuadros:** 30 por segundo como máximo (`fps`). Por cuadro se manda sólo lo que cambió, con los mensajes juntos del perfil si los tiene (`feedback.rgbBatch` y `feedback.paletteBatch`, mapa §1). El reloj corre **sólo** mientras haya un efecto visible; si no, se apaga. Si la salida se atrasa, el agente salta cuadros, nunca los encola.
+- **Debe:** una luz de acción que cambia se manda en el acto, sin esperar el cuadro siguiente. Una acción del aparato nunca espera a que se dibuje un cuadro.
+
+### 4.2 El aparato que se va, vuelve o cambia de modo
+
+Versión menor del 2026-11-29 (agente 0.5.0).
+
+- **Debe:** sin aparato, los efectos siguen vivos con su reloj y no se dibuja nada. Cuando el puerto aparece o vuelve, el agente manda `init`, todo apagado y el cuadro de ese momento (mapa §1).
+- **Debe — salir del modo:** con un perfil que declara `feedback.mode` (mapa §1), el agente da por perdido el modo cuando (1) llega una nota o un CC que no es de ningún control del perfil, o (2) el aparato dice por SysEx que está en otro modo. Entonces pone `mode_ok: false`, no manda acciones y vuelve a mandar `init`, la consulta de modo si el perfil la tiene y todo el cuadro: como mucho **una vez cada 2 s**, para no pelear con la persona. Si el aparato contesta el modo esperado, `mode_ok` vuelve a `true` y se redibuja. Si el perfil no tiene respuesta de modo, el redibujo da el modo por recuperado.
+- **Debe:** nada de esto sondea el aparato más de una vez cada 2 s, y sólo con un aparato abierto (es decir, con una app que tiene mapa para él, §8).
 
 ## 5. Páginas, zonas y modos
 
@@ -134,7 +207,7 @@ Agente → app:
 ## 8. Reposo y eficiencia
 
 - **Debe:** el agente abre el sistema MIDI **sólo** si hay al menos una app conectada con un mapa encendido. Sin aparato, sólo espera las notificaciones del sistema.
-- **Debe:** nada corre por tiempo, salvo el parpadeo por software de un perfil `onOff` mientras algo parpadea.
+- **Debe:** nada corre por tiempo, salvo el parpadeo por software de un perfil `onOff` mientras algo parpadea, los cuadros mientras haya un efecto visible (§4.1) y el fin de un efecto `once` o de un redibujo de modo pendiente (§4.2).
 - **Debe:** una app sin mapa para ningún aparato no se conecta.
 - **Conviene:** el agente traduce cada mensaje MIDI a una acción sin reservar memoria nueva: la tabla control → (app, acción) se arma al cambiar un mapa, una página o un modo, no con cada mensaje.
 
@@ -161,6 +234,7 @@ Quién cumple qué está en [adopción por app](../docs/adoption.md#nu9ve-surfac
 
 ## Cambios
 
+- **2026-11-29, `nu9ve agent` 0.5.0:** efectos (§4.1: `effect`, `effect_stop`, `effect_done`, `effect_unknown`, y `effects` y `fps` en `welcome`), sus capas, y el aparato que se va o sale de su modo (§4.2, `mode_ok` en `devices`). Versión menor: una app vieja no los ve, y una nueva sin `effects` en el `welcome` no los manda.
 - **2026-11-28, `nu9ve agent` 0.3.1:** `pinned` en `page`; el socket aparece ya privado; regla de los mapas sin `zones`. Lo encontró Stalker en su QA de C3d.
 - **2026-11-27, con C3c:** `focus` en lugar de `NSWorkspace` (decisión del usuario); `device` en `page`; `port` en `devices`; `color` en el catálogo y el orden de las luces; la ruta del socket en `engine_info`; `suite.json` en la raíz; una conexión por app. Sigue siendo `nu9ve-surface/1`: nadie la usaba.
 

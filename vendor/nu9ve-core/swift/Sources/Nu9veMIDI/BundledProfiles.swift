@@ -1490,7 +1490,16 @@ enum BundledProfiles {
     "flash": "F0 00 20 29 02 10 23 {number} {value} F7",
     "pulse": "F0 00 20 29 02 10 28 {number} {value} F7",
     "rgb": {"message": "F0 00 20 29 02 10 0B {number} {r} {g} {b} F7", "max": 63},
-    "evidence": "Colors 5, 13, 21, 45 and 53, flash and pulse seen on the unit on 2026-11-27. The init message selects Programmer layout (reference manual). The RGB message (0Bh, each channel 0–3Fh) comes from the programmer's reference manual and is not yet seen on the unit (2026-11-29)."
+    "rgbBatch": {"prefix": "F0 00 20 29 02 10 0B", "item": "{number} {r} {g} {b}", "suffix": "F7", "max": 78},
+    "paletteBatch": {"prefix": "F0 00 20 29 02 10 0A", "item": "{number} {value}", "suffix": "F7", "max": 97},
+    "mode": {
+      "status": [
+        {"message": "F0 00 20 29 02 10 2D {value} F7", "expect": 1},
+        {"message": "F0 00 20 29 02 10 2F {value} F7", "expect": 3}
+      ],
+      "query": ["F0 00 20 29 02 10 2D F7", "F0 00 20 29 02 10 2F F7"]
+    },
+    "evidence": "Colors 5, 13, 21, 45 and 53, flash and pulse seen on the unit on 2026-11-27. The init message selects Programmer layout (reference manual). The RGB message (0Bh, each channel 0–3Fh) comes from the programmer's reference manual and is not yet seen on the unit (2026-11-29). From the same manual (Programmer's Reference Guide 1.01, read 2026-11-29): 0Bh takes up to 78 LEDs and 0Ah up to 97 in one message, both with Programmer numbers in any layout; the device returns 2Dh <mode> (01h Standalone) and 2Fh <layout> (03h Programmer). The manual does not say how to ask for them: the queries here (2Dh and 2Fh with no data) follow other Launchpads and are not yet seen on the unit, nor the batches, nor whether the device says its layout by itself when it changes from Setup."
   },
   "controls": [
     {

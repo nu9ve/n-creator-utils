@@ -44,6 +44,42 @@ public final class SurfaceClient {
 
     public struct Device: Equatable, Sendable {
         public var device: String, profile: String?, port: String
+        /// Surface §4.2: false while the agent knows the device left the mode its profile assumes (the
+        /// Launchpad out of Programmer): the configurator says so. An agent before 0.5.0 never says.
+        public var modeOK: Bool = true
+    }
+
+    /// An effect the agent draws on the controller (surface §4.1). The app declares it once and changes
+    /// it only when its meaning changes; the agent draws every frame.
+    public struct Effect: Equatable, Sendable {
+        public enum Kind: String, Sendable, CaseIterable { case breathe, particles, converge, glow, burst, finish }
+        public enum Region: Equatable, Sendable {
+            /// The half by columns and rows of the anchor's grid that holds the anchor (on the Launchpad, a 4×4).
+            case quadrant
+            /// The controls one or two cells from the anchor.
+            case ring
+            case all
+            case controls([String])
+        }
+        /// The app's own: an effect with a live id replaces it, fading in 300 ms and keeping its phase.
+        public var id: String
+        public var kind: Kind
+        public var anchor: String?
+        public var region: Region
+        public var color: MIDIColor
+        /// The exact color; `color` stays the closest of the nine.
+        public var rgb: MIDILight.RGB?
+        /// 0–1: how lively (`particles`, `converge`). nil: the agent's default (0.5).
+        public var energy: Double?
+        /// 0–1: how bright. nil: the agent's default for the kind.
+        public var level: Double?
+        /// Drawn for one cycle, then the agent says `effect_done` (`onEffectDone`).
+        public var once: Bool
+        public init(id: String, kind: Kind, anchor: String? = nil, region: Region = .all, color: MIDIColor = .white,
+                    rgb: MIDILight.RGB? = nil, energy: Double? = nil, level: Double? = nil, once: Bool = false) {
+            self.id = id; self.kind = kind; self.anchor = anchor; self.region = region; self.color = color
+            self.rgb = rgb; self.energy = energy; self.level = level; self.once = once
+        }
     }
 
     /// An action from the controller, to run as if it came from the app's menu. Continuous actions bring
@@ -62,12 +98,24 @@ public final class SurfaceClient {
     public private(set) var pages: Set<String> = []
     /// Of those, the ones pinned with the page control: coming to the front does not move them (§5).
     public private(set) var pinned: Set<String> = []
+    /// The effects the connected agent draws (`effects` of its `welcome`, §4.1). Empty with no agent or one
+    /// before 0.5.0: then `effect` keeps the effect and sends nothing.
+    public private(set) var effectKinds: Set<Effect.Kind> = []
+    /// Frames per second the agent draws at most, or nil.
+    public private(set) var fps: Int?
+    /// The effects the app has on now, in the order it asked for them. They go to the agent again when the
+    /// client connects (an agent that restarted, §7), except `once` ones, which are moments.
+    public private(set) var effects: [Effect] = []
 
     /// Called before the mode changes to `.agent` (let go of the controller) and after any other change.
     public var onMode: ((Mode) -> Void)?
     public var onAction: ((Action) -> Void)?
     public var onPage: ((String, Bool) -> Void)?
     public var onDevices: (([Device]) -> Void)?
+    /// A `once` effect ended (§4.1). It is no longer in `effects`.
+    public var onEffectDone: ((String) -> Void)?
+    /// The agent does not know this effect's kind. It stays in `effects`, so a newer agent gets it.
+    public var onEffectUnknown: ((String) -> Void)?
 
     public static let contract = "nu9ve-surface/1"
     public static let maxFrame = 64 * 1024
@@ -132,6 +180,30 @@ public final class SurfaceClient {
         connection?.send(["type": "catalog", "catalog": items.map(Self.json)])
     }
 
+    /// Puts an effect on, or replaces the one with the same id (§4.1). Sent only to an agent that draws
+    /// that kind; kept either way and sent again on every new connection.
+    public func effect(_ effect: Effect) {
+        if let i = effects.firstIndex(where: { $0.id == effect.id }) {
+            guard effects[i] != effect else { return }
+            effects[i] = effect
+        } else {
+            effects.append(effect)
+        }
+        if effectKinds.contains(effect.kind) { connection?.send(Self.json(effect)) }
+    }
+
+    /// Takes an effect off. One that is not on does nothing.
+    public func stopEffect(_ id: String) {
+        guard let i = effects.firstIndex(where: { $0.id == id }) else { return }
+        let gone = effects.remove(at: i)
+        if effectKinds.contains(gone.kind) { connection?.send(["type": "effect_stop", "id": id]) }
+    }
+
+    /// Takes every effect off, for example when the app leaves the screen its effects belong to.
+    public func stopAllEffects() {
+        for e in effects { stopEffect(e.id) }
+    }
+
     /// Call when the app comes to the front (`applicationDidBecomeActive`): the page follows it (§5).
     public func focus() {
         connection?.send(["type": "focus", "active": true])
@@ -177,6 +249,9 @@ public final class SurfaceClient {
     private func lost() {
         connection = nil
         devices = []; pages = []; pinned = []
+        effectKinds = []; fps = nil
+        // A moment that did not end with this connection is not replayed on the next one.
+        effects.removeAll(where: \.once)
         guard !stopped else { return }
         setMode(.waiting)
         retry?.cancel()
@@ -236,9 +311,22 @@ public final class SurfaceClient {
         case "welcome", "devices":
             devices = (message["devices"] as? [[String: Any]] ?? []).compactMap {
                 guard let d = $0["device"] as? String, let port = $0["port"] as? String else { return nil }
-                return Device(device: d, profile: $0["profile"] as? String, port: port)
+                return Device(device: d, profile: $0["profile"] as? String, port: port, modeOK: $0["mode_ok"] as? Bool ?? true)
+            }
+            if message["type"] as? String == "welcome" {
+                // §4.1: without `effects` (an agent before 0.5.0) no effect is sent.
+                effectKinds = Set((message["effects"] as? [String] ?? []).compactMap(Effect.Kind.init(rawValue:)))
+                fps = (message["fps"] as? NSNumber)?.intValue
+                for e in effects where effectKinds.contains(e.kind) { connection?.send(Self.json(e)) }
             }
             onDevices?(devices)
+        case "effect_done":
+            guard let id = message["id"] as? String else { return }
+            effects.removeAll { $0.id == id && $0.once }
+            onEffectDone?(id)
+        case "effect_unknown":
+            guard let id = message["id"] as? String else { return }
+            onEffectUnknown?(id)
         case "page":
             guard let device = message["device"] as? String, let has = message["page"] as? Bool else { return }
             if has { pages.insert(device) } else { pages.remove(device) }
@@ -264,6 +352,22 @@ public final class SurfaceClient {
         var out: [String: Any] = ["id": item.id, "title": item.title, "group": item.group, "kind": item.kind.rawValue]
         if let color = item.color { out["color"] = color.rawValue }
         if !item.arguments.isEmpty { out["arguments"] = item.arguments.map { ["value": $0.value, "title": $0.title] } }
+        return out
+    }
+
+    static func json(_ effect: Effect) -> [String: Any] {
+        var out: [String: Any] = ["type": "effect", "id": effect.id, "kind": effect.kind.rawValue, "color": effect.color.rawValue]
+        switch effect.region {
+        case .quadrant: out["region"] = "quadrant"
+        case .ring: out["region"] = "ring"
+        case .all: out["region"] = "all"
+        case .controls(let ids): out["region"] = ids
+        }
+        if let anchor = effect.anchor { out["anchor"] = anchor }
+        if let rgb = effect.rgb { out["rgb"] = rgb.hex }
+        if let energy = effect.energy { out["energy"] = min(1, max(0, energy)) }
+        if let level = effect.level { out["level"] = min(1, max(0, level)) }
+        if effect.once { out["once"] = true }
         return out
     }
 

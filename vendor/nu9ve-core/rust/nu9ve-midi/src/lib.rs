@@ -10,6 +10,7 @@
 #[cfg(target_os = "macos")]
 pub mod coremidi;
 pub mod detect;
+pub mod effect;
 pub mod feedback;
 pub mod input;
 pub mod map;
@@ -19,15 +20,18 @@ pub mod profile;
 pub mod reader;
 
 pub use detect::{Detected, Event, Explorer, Seen, Want, classify, parse_log, replay};
+pub use effect::{Effect, EffectKind, Face, Region};
 pub use feedback::{
-    ActionState, Color, Feedback, FeedbackKind, Light, LightBoard, Motion, Rgb, RgbMessage,
-    hex_bytes,
+    ActionState, Batch, Color, Feedback, FeedbackKind, Light, LightBoard, ModeCheck, ModeStatus,
+    Motion, Rgb, RgbMessage, hex_bytes,
 };
 pub use input::{Encoding, Gate, Mode, combine_cc14, normalize};
 pub use map::{
     Address, DeviceMap, MapFile, Mapping, ModeMappings, Modes, Zone, ZoneWhen, bundled_profiles,
 };
 pub use message::{Key, Kind, Message};
-pub use port::{MidiSystem, NoMidi, PortEvent, Sink, split_channel_messages};
+pub use port::{
+    MAX_SYSEX, MidiSystem, NoMidi, Piece, PortEvent, Sink, Splitter, split_channel_messages,
+};
 pub use profile::{Control, Profile};
 pub use reader::{Gesture, Reader, Reading, default_deadband};

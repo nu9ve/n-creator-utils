@@ -74,7 +74,28 @@ public struct MIDIFeedback: Codable, Equatable, Sendable {
     public var pulse: String?
     /// How a still light takes an exact color (map §1). Without it, the palette's closest.
     public var rgb: RGBMessage?
+    /// Several still lights in one message (map §1). Read and checked here; `MIDILightBoard` does not pack.
+    public var rgbBatch: Batch?
+    public var paletteBatch: Batch?
+    /// How the owner tells that the device is still in the mode its addresses assume (surface §4.2).
+    public var mode: ModeCheck?
     public var evidence: String?
+
+    /// `prefix`, then `item` per light, then `suffix`; `max` lights per message.
+    public struct Batch: Codable, Equatable, Sendable {
+        public var prefix: String, item: String, suffix: String
+        public var max: Int
+    }
+
+    /// What the device says about its mode (templates with one `{value}`, and the expected value), and how to ask.
+    public struct ModeCheck: Codable, Equatable, Sendable {
+        public struct Status: Codable, Equatable, Sendable {
+            public var message: String
+            public var expect: UInt8
+        }
+        public var status: [Status]
+        public var query: [String]?
+    }
 
     /// A template in hex with `{number}`, `{r}`, `{g}` and `{b}`, each channel from 0 to `max`.
     public struct RGBMessage: Codable, Equatable, Sendable {
@@ -84,7 +105,7 @@ public struct MIDIFeedback: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, allControls, initialize = "init", palette, on, flash, pulse, rgb, evidence
+        case kind, allControls, initialize = "init", palette, on, flash, pulse, rgb, rgbBatch, paletteBatch, mode, evidence
     }
 
     public func validate(profile: String) throws {
@@ -103,6 +124,24 @@ public struct MIDIFeedback: Codable, Equatable, Sendable {
             let filled = placeholders.reduce(rgb.message) { $0.replacingOccurrences(of: $1, with: "00") }
             guard placeholders.allSatisfy(rgb.message.contains), Self.bytes(filled) != nil, (1...0x7f).contains(rgb.max) else {
                 throw MIDIProfile.Invalid(description: "\(profile): rgb needs a hex message with {number}, {r}, {g} and {b}, and a max from 1 to 0x7F")
+            }
+        }
+        for (batch, places, name) in [(rgbBatch, ["{number}", "{r}", "{g}", "{b}"], "rgbBatch"), (paletteBatch, ["{number}", "{value}"], "paletteBatch")] {
+            guard let batch else { continue }
+            let item = places.reduce(batch.item) { $0.replacingOccurrences(of: $1, with: "00") }
+            guard places.allSatisfy(batch.item.contains), Self.bytes(batch.prefix) != nil, Self.bytes(batch.suffix) != nil,
+                  Self.bytes(item) != nil, (1...1000).contains(batch.max) else {
+                throw MIDIProfile.Invalid(description: "\(profile): \(name) needs hex prefix, item and suffix, the item's placeholders and a max from 1 to 1000")
+            }
+        }
+        if rgbBatch != nil, rgb == nil { throw MIDIProfile.Invalid(description: "\(profile): rgbBatch needs rgb") }
+        if let mode {
+            let ok = !mode.status.isEmpty && mode.status.allSatisfy {
+                $0.message.components(separatedBy: "{value}").count == 2
+                    && Self.bytes($0.message.replacingOccurrences(of: "{value}", with: "00")) != nil && $0.expect <= 0x7f
+            }
+            guard ok, (mode.query ?? []).allSatisfy({ Self.bytes($0) != nil }) else {
+                throw MIDIProfile.Invalid(description: "\(profile): mode needs statuses in hex with one {value} and an expected value, and queries in hex")
             }
         }
     }

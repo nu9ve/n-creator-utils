@@ -53,6 +53,18 @@ fn a_virtual_controller_comes_plays_lights_and_goes() {
     };
     assert_eq!(bytes, [0x90, 0x0c, 0x01]);
 
+    // A SysEx reply comes whole, as its own event, even split over two packets.
+    pad.play(&[0xf0, 0x00, 0x20, 0x29]);
+    pad.play(&[0x02, 0x10, 0x2f, 0x03, 0xf7]);
+    let sysex = |e: &PortEvent| matches!(e, PortEvent::SysEx { .. });
+    let PortEvent::SysEx { bytes, .. } = next(&rx, sysex) else {
+        unreachable!()
+    };
+    assert_eq!(
+        bytes,
+        [0xf0, 0x00, 0x20, 0x29, 0x02, 0x10, 0x2f, 0x03, 0xf7]
+    );
+
     // Lights go to the destination of the same name; a SysEx stays whole.
     let lights = vec![
         vec![0x90, 0x51, 0x15],

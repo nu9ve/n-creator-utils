@@ -274,6 +274,12 @@ private var capture: [MIDIEvent] { MIDIDetect.parseLog(String(decoding: fixture(
         #expect(pad.control(key: key(.cc, 0, 19))?.id == "right-8")
         #expect(pad.controls.allSatisfy { pad.isLit($0) })
         #expect(!ddj().controls.contains { ddj().isLit($0) }, "v1 has no output")
+        // Map §1, 2026-11-29: batches and the mode check of the manual, read and kept.
+        #expect(pad.feedback?.rgbBatch?.max == 78 && pad.feedback?.paletteBatch?.max == 97)
+        #expect(pad.feedback?.mode?.status.map(\.expect) == [1, 3])
+        var broken = pad
+        broken.feedback?.rgb = nil
+        #expect(throws: (any Error).self) { try broken.validate() }
     }
 }
 

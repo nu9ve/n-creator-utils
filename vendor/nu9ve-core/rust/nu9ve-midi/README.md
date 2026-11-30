@@ -65,13 +65,25 @@ Desde el 2026-11-27 el crate lee también el **perfil v2** de [`nu9ve-controller
 - `LightBoard` es lo que el aparato muestra: `update` manda sólo lo que cambió, `forget` manda `init`, todo apagado y lo que se quiere (al conectar), `blink` es un paso del parpadeo por software, `needs_blink` dice si hace falta el temporizador y `darken` apaga lo encendido al soltar el aparato.
 - `Reader` es la lectura en vivo (§4 del contrato): disparo al bajar y una vez, 14 bits con el último MSB por control (un LSB sin MSB se ignora), banda muerta con la precedencia de abajo, relativos en pasos y copias leídas como su principal.
 
+- `LightBoard::with_batches(true)` junta las luces quietas que cambian a la vez con `feedback.rgbBatch` y `feedback.paletteBatch` (mapa §1, desde 0.2.0): un cuadro, o todo apagado al conectar, en uno o dos mensajes. Una sola luz va con su mensaje de siempre, y las que se mueven nunca se juntan. Sin `with_batches`, nada cambia. `Feedback::mode_status` lee lo que el aparato dice de su modo (`Some(true)` si es el esperado) y `mode_queries` da cómo preguntarlo ([surface §4.2](../../contracts/nu9ve-surface-v1.md#42-el-aparato-que-se-va-vuelve-o-cambia-de-modo)).
+
+## Efectos
+
+`effect` es lo que el agente dibuja ([surface §4.1](../../contracts/nu9ve-surface-v1.md#41-efectos)): funciones puras, sin estado ni reloj propio.
+
+- `Effect::read` lee un mensaje `effect`: `Read::Effect` con los valores por omisión puestos, `Read::Unknown(id)` (un `kind` que no conoce: se contesta `effect_unknown`) o `Read::Invalid`. `period` es un ciclo; `seed`, FNV-1a de 32 bits del `id`.
+- `Face::new(&profile)` son los controles con luz y `grid`; `region_ids` dice dónde dibuja un efecto.
+- `intensities` y `pixels` dan cada control a `t` segundos del inicio, con la atenuación mientras se graba y la reducción de un perfil `onOff`; `blend` junta dos efectos (el canal más brillante) y `fade`, un reemplazo. `quantize` vuelve un punto una `Light` del perfil, de modo que dos cuadros que el aparato muestra igual comparan iguales.
+
+[`data/midi/effect-vectors-v1.json`](../../data/midi/effect-vectors-v1.json) lo escribe la referencia, [`scripts/effect-vectors.py`](../../scripts/effect-vectors.py), y lo pasa `tests/effect_vectors.rs`, con ±1 por canal.
+
 [`data/midi/controller-vectors-v1.json`](../../data/midi/controller-vectors-v1.json) son los casos comunes con `Nu9veMIDI`: se escriben con Swift como referencia (`NU9VE_WRITE_MIDI_VECTORS=1 swift test --filter ControllerVectors`) y los pasan los dos (`tests/controller_vectors.rs`).
 
 ## Abrir el aparato
 
 - `MidiSystem` es el trait con que el dueño de un aparato lo abre, por nombre de puerto: `sources`, `open`, `close` y `send` (mensajes cortos y SysEx, en orden, al destino del mismo nombre). Las pruebas del dueño usan uno falso; `NoMidi` sirve donde no hay MIDI.
-- Todo llega por eventos a un `Sink` (`PortEvent::Connected`, `Disconnected` y `Message` con `host_ns`, el reloj de host en nanosegundos), nunca por sondeo.
-- `split_channel_messages` separa los bytes de un paquete nativo en mensajes de canal: expande el running status y descarta SysEx, tiempo real y lo de dos bytes.
+- Todo llega por eventos a un `Sink` (`PortEvent::Connected`, `Disconnected`, `Message` y `SysEx`, los dos con `host_ns`, el reloj de host en nanosegundos), nunca por sondeo. `SysEx` trae el mensaje entero, de `F0` a `F7`, aunque llegue en varios paquetes, hasta 4 KiB (`MAX_SYSEX`): la respuesta del aparato a una consulta de modo (mapa §1 `feedback.mode`).
+- `Splitter` separa los bytes de cada fuente en mensajes de canal y SysEx enteros (`Piece`): expande el running status, guarda un SysEx a medias entre paquetes y descarta tiempo real y lo de dos bytes. `split_channel_messages` sigue para quien sólo quiere los de canal.
 - `coremidi::CoreMidi` (sólo macOS) es el adaptador, por **FFI directo** a CoreMIDI y CoreFoundation, sin crates: no suma dependencias ni licencias (`cargo deny` sigue igual). Un hilo propio crea el cliente y corre un `CFRunLoop`, donde CoreMIDI deja sus avisos; duerme en el kernel hasta que llega uno. Reintenta durante unos 3 s si el servidor MIDI está arrancando (`kMIDIServerStartErr`, -10839, y -304). `coremidi::VirtualPort` es un aparato virtual (fuente y destino con el mismo nombre) para las pruebas.
 - Prueba de punta a punta: `tests/coremidi.rs`, con un aparato virtual que aparece, toca dos notas en un paquete, recibe luces con un SysEx y se desconecta.
 

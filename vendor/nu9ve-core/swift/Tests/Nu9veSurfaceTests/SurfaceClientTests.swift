@@ -223,3 +223,63 @@ extension SurfaceClientTests {
         surface.stop()
     }
 }
+
+extension SurfaceClientTests {
+    /// Surface §4.1 against a fake agent: nothing to an old agent, everything live again on a new connection.
+    @Test func effectsGoOnlyToAnAgentThatDrawsThemAndAgainAfterARestart() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var agent = try FakeAgent(folder: dir)
+        let surface = client(dir)
+        var done: [String] = [], unknown: [String] = []
+        surface.onEffectDone = { done.append($0) }
+        surface.onEffectUnknown = { unknown.append($0) }
+        surface.start()
+        #expect(await eventually { agent.types() == ["hello"] })
+
+        // An agent before 0.5.0: no `effects` in its welcome, so the effect is kept but not sent.
+        agent.send(["type": "welcome", "contract": "nu9ve-surface/1", "agent": "0.4.1", "devices": []])
+        #expect(await eventually { surface.devices.isEmpty && surface.fps == nil })
+        let catchup = SurfaceClient.Effect(id: "catchup", kind: .particles, anchor: "pad-1-8", region: .quadrant,
+                                           color: .cyan, rgb: MIDILight.RGB(hex: "#3FA9F5"), energy: 0.7)
+        surface.effect(catchup)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(agent.types() == ["hello"] && surface.effects == [catchup])
+
+        // The agent restarts as 0.5.0: the live effect goes after its welcome, a `once` one too while live.
+        agent.stop()
+        agent = try FakeAgent(folder: dir)
+        #expect(await eventually { agent.types() == ["hello"] })
+        agent.send(["type": "welcome", "contract": "nu9ve-surface/1", "agent": "0.5.0", "fps": 30,
+                    "effects": ["breathe", "particles", "converge", "glow", "burst", "finish"],
+                    "devices": [["device": "pad-1", "profile": "novation-launchpad-pro", "port": "Launchpad Pro Standalone Port", "mode_ok": false]]])
+        #expect(await eventually { agent.types() == ["hello", "effect"] })
+        #expect(surface.fps == 30 && surface.effectKinds.count == 6 && surface.devices.first?.modeOK == false)
+        let sent = agent.received[1]
+        #expect(sent["id"] as? String == "catchup" && sent["kind"] as? String == "particles" && sent["region"] as? String == "quadrant")
+        #expect(sent["anchor"] as? String == "pad-1-8" && sent["rgb"] as? String == "#3fa9f5" && sent["energy"] as? Double == 0.7)
+        #expect(sent["color"] as? String == "cyan" && sent["once"] == nil)
+
+        // The same effect again is not sent; a change replaces it by id; a list region goes as a list.
+        surface.effect(catchup)
+        var converge = catchup
+        converge.kind = .converge
+        converge.energy = nil
+        surface.effect(converge)
+        surface.effect(.init(id: "done", kind: .finish, anchor: "pad-1-8", region: .controls(["pad-1-7", "pad-2-8"]), once: true))
+        surface.stopEffect("nothing")
+        surface.stopEffect("catchup")
+        #expect(await eventually { agent.types() == ["hello", "effect", "effect", "effect", "effect_stop"] })
+        #expect(agent.received[2]["kind"] as? String == "converge" && agent.received[2]["energy"] == nil)
+        #expect(agent.received[3]["region"] as? [String] == ["pad-1-7", "pad-2-8"] && agent.received[3]["once"] as? Bool == true)
+        #expect(surface.effects.map(\.id) == ["done"])
+
+        agent.send(["type": "effect_done", "id": "done"])
+        agent.send(["type": "effect_unknown", "id": "beat"])
+        agent.send(["type": "devices", "devices": [["device": "pad-1", "profile": "novation-launchpad-pro", "port": "Launchpad Pro Standalone Port", "mode_ok": true]]])
+        #expect(await eventually { done == ["done"] && unknown == ["beat"] && surface.devices.first?.modeOK == true })
+        #expect(surface.effects.isEmpty)
+        surface.stop()
+        agent.stop()
+    }
+}

@@ -4,7 +4,7 @@
 //! notifications (a source appears or goes away). It sleeps in the kernel until one comes: nothing polls.
 //! Messages arrive on CoreMIDI's own receive thread. Both call the [`Sink`] directly.
 
-use crate::port::{MidiSystem, PortEvent, Sink, split_channel_messages};
+use crate::port::{MidiSystem, Piece, PortEvent, Sink, Splitter};
 use std::collections::BTreeMap;
 use std::ffi::{CString, c_char, c_void};
 use std::io;
@@ -258,7 +258,7 @@ fn send_to(
 struct Open {
     source: MIDIEndpointRef,
     destination: Option<MIDIEndpointRef>,
-    running: Option<u8>,
+    splitter: Splitter,
 }
 
 /// Shared with CoreMIDI's callbacks.
@@ -303,11 +303,18 @@ impl Shared {
                 } else {
                     stamp
                 };
-                for message in split_channel_messages(&bytes, &mut port.running) {
-                    events.push(PortEvent::Message {
-                        name: name.clone(),
-                        bytes: message,
-                        host_ns: host_ns(ticks),
+                for piece in port.splitter.split(&bytes) {
+                    events.push(match piece {
+                        Piece::Channel(message) => PortEvent::Message {
+                            name: name.clone(),
+                            bytes: message,
+                            host_ns: host_ns(ticks),
+                        },
+                        Piece::SysEx(bytes) => PortEvent::SysEx {
+                            name: name.clone(),
+                            bytes,
+                            host_ns: host_ns(ticks),
+                        },
                     });
                 }
             }
@@ -467,7 +474,7 @@ impl MidiSystem for CoreMidi {
             Open {
                 source,
                 destination: destination(name),
-                running: None,
+                splitter: Splitter::default(),
             },
         );
         Ok(())
