@@ -328,6 +328,14 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Nota para la sesión del core: el llavero y la firma del agente · 2026-11-29
+
+Al pasar del 0.3.2 al 0.4.0, el agente se detuvo en `SecItemCopyMatching` hasta que el usuario aprobó el llavero. Los dos están firmados con la misma Apple Development (equipo `CL6T53DD56`), pero cambió el **identificador** de la firma: `build.rs` de `nu9ve-mcp` 0.4.0 incrusta un Info.plist con `CFBundleIdentifier` `xyz.nu9ve.agent`, y `codesign` lo toma como identificador. El requisito designado pasó de `identifier nu9ve and …` a `identifier "xyz.nu9ve.agent" and …`, y el llavero (el de archivo, el de inicio de sesión) lo trata como otra app.
+
+- **Una sola vez:** con el mismo identificador y el mismo certificado, las siguientes versiones no deberían preguntar, siempre que se haya elegido «Permitir siempre».
+- **Lo que sigue frágil:** `nu9ve_sign.py` deja el requisito por omisión, que fija el **CN del certificado** (`certificate leaf[subject.CN] = "Apple Development: …"`). Vuelve a preguntar al renovar el certificado o al firmar en otra Mac con otro Apple Development (la M4).
+- **Propuesta:** firmar el agente con un requisito explícito por equipo, como el que ya usa §3.1 para comprobar: `-r='designated => identifier "xyz.nu9ve.agent" and anchor apple generic and certificate leaf[subject.OU] = "CL6T53DD56"'`. Haría falta una última aprobación al cambiar el requisito, y después ninguna por versión, renovación ni Mac. Es del core (`nu9ve_sign.py`, prácticas §2.1); nüün no lo cambia en su copia.
+
 ### Los dos íconos de nu9ve-icon-v1 · 2026-11-29
 
 Encargo del core ([adopción](../vendor/nu9ve-core/docs/adoption.md#nu9ve-icon-v1)), pedido por el usuario.
