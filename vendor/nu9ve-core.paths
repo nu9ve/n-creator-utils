@@ -46,6 +46,10 @@ rust/nu9ve-profiles
 scripts/nu9ve_profiles.py
 scripts/profile-examples.py
 
+# El núcleo del registro de acción (nu9ve-action-v1): open, apply, finish, close_abandoned, Throttle, Heartbeat y
+# el trait Store, que nüün implementa sobre su catálogo (engine/crates/nuun-media/src/action.rs).
+rust/nu9ve-progress
+
 # Registro de benchmarks (nu9ve-bench-v1, con resources y soak): bench/nuun.ndjson se escribe con su ayudante.
 rust/nu9ve-bench
 scripts/nu9ve_bench.py

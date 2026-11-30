@@ -30,6 +30,9 @@ nu9ve-mcp = { path = "../vendor/nu9ve-core/rust/nu9ve-mcp" }
 # Escritura atómica de los escaneos de acumulados (nu9ve-fs-v1); ya llega con nu9ve-volumes.
 nu9ve-fs = { path = "../vendor/nu9ve-core/rust/nu9ve-fs" }
 nu9ve-profiles = { path = "../vendor/nu9ve-core/rust/nu9ve-profiles" }
+# El núcleo del registro de acción (nu9ve-action-v1): reglas, throttle, latido y el trait Store que action.rs
+# implementa sobre el catálogo. Encargo del core del 2026-11-28.
+nu9ve-progress = { path = "../vendor/nu9ve-core/rust/nu9ve-progress" }
 # Registro de benchmarks (nu9ve-bench-v1): `nuun-engine bench` agrega corridas a bench/nuun.ndjson.
 nu9ve-bench = { path = "../vendor/nu9ve-core/rust/nu9ve-bench" }
 # Las mismas versiones que nove/core y curado (ya en la caché local; ninguna descarga nueva).

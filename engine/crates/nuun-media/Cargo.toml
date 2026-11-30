@@ -18,6 +18,8 @@ nu9ve-profiles.workspace = true
 nu9ve-fs.workspace = true
 nuun-recipe = { path = "../nuun-recipe" }
 nu9ve-time.workspace = true
+# The record of a long action (nu9ve-action-v1): action.rs keeps it in the catalog through its Store.
+nu9ve-progress.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
 # The catalog is SQLite (media/catalog.py). `bundled`: the same version on every OS, as nove does.

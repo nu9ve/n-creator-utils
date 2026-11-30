@@ -1,0 +1,15 @@
+[package]
+name = "nu9ve-progress"
+description = "The core of a long action's record (nu9ve-action-v1): ids and stages, open, apply, finish, may_start, expired, a throttle and a heartbeat over the app's own store"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+# Records are JSON objects; unknown fields of the app ride along untouched.
+serde_json = "=1.0.154"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

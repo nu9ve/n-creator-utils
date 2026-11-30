@@ -21,6 +21,7 @@ path=rust/nu9ve-lights
 path=rust/nu9ve-mcp
 path=rust/nu9ve-midi
 path=rust/nu9ve-profiles
+path=rust/nu9ve-progress
 path=rust/nu9ve-recording
 path=rust/nu9ve-time
 path=rust/nu9ve-volumes
