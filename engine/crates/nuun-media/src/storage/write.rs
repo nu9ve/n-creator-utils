@@ -591,9 +591,18 @@ pub(super) fn scan_with(
     )
 }
 
+/// Replaced and abandoned rows give their pages back. `PRAGMA incremental_vacuum` frees one page per row it
+/// steps, so every row is read, as Python's `.fetchall()` does; `execute_batch` stepped it only once.
 fn reclaim(db: &Connection) -> Result<()> {
-    db.execute_batch("PRAGMA incremental_vacuum; PRAGMA wal_checkpoint(TRUNCATE)")
-        .map_err(index_error)
+    for pragma in [
+        "PRAGMA incremental_vacuum",
+        "PRAGMA wal_checkpoint(TRUNCATE)",
+    ] {
+        let mut statement = db.prepare(pragma).map_err(index_error)?;
+        let mut rows = statement.query([]).map_err(index_error)?;
+        while rows.next().map_err(index_error)?.is_some() {}
+    }
+    Ok(())
 }
 
 fn receipts(catalog: &Catalog, id: &str) -> Result<Vec<Value>> {
@@ -1449,11 +1458,9 @@ mod tests {
         assert_eq!(overview_target(&s, "EDICION")["indexed"], true);
     }
 
-    /// test_replaced_rows_give_their_space_back. Observed: 414 of 428 pages stay on the free list, the file keeps
-    /// its size. `reclaim` runs `PRAGMA incremental_vacuum` through `execute_batch`, which seems to step it once
-    /// (one page) where Python's `executescript` runs it to completion.
+    /// test_replaced_rows_give_their_space_back. Before the fix 414 of 428 pages stayed on the free list: `reclaim`
+    /// stepped `incremental_vacuum` once (one page) where Python reads all its rows.
     #[test]
-    #[ignore = "BUG: reclaim's incremental_vacuum frees one page, so the index never shrinks after rows are replaced"]
     fn replaced_rows_give_their_space_back() {
         let s = setup();
         let long = "x".repeat(150);
