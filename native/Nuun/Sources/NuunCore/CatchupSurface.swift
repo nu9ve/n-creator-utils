@@ -12,7 +12,9 @@ import Nu9veSurface
 // Decided by the user (2026-11-29): the button opens «Poner al día» on screen, as the app's button does; green moves
 // one step per press (Revisar selección → Calcular impacto → Aplicar lote, and the ingest of a pending item with its
 // default flow); red goes back a step, closes from the first one and pauses while it applies. Nothing is applied that
-// the screen did not show.
+// the screen did not show. In the compact window (the ingest), the same button is «Transferir», in the suite's green:
+// the same step as green, with `converge` while a plan waits and `glow` while it copies (decided by the user, same day;
+// a lines effect is asked of the core for the next minor version).
 
 /// What the buttons and the effects mean, as a pure function of nüün's state (proposal §5).
 public struct CatchupCycle: Equatable, Sendable {
@@ -54,8 +56,17 @@ public struct CatchupCycle: Equatable, Sendable {
     /// The theme's color, and the closest of the nine.
     public var color: MIDIColor = .cyan
     public var rgb: MIDILight.RGB?
+    /// The compact window is in front, on the ingest: the button is «Transferir».
+    public var compact = false
+    /// A plan waits on screen for the next step.
+    public var awaiting = false
+    /// The ingest copies, with its progress (0–1); nil when it does not.
+    public var transfer: Double?
 
     public init() {}
+
+    /// «Transferir»: the compact ingest in front.
+    public var transferring: Bool { screen == .panel && compact }
 
     /// Decision 4 (§6): `min(1, pending / 200)`; nothing pending, no particles.
     public static func energy(_ pending: Int) -> Double { min(1, Double(max(0, pending)) / 200) }
@@ -81,6 +92,9 @@ public struct CatchupCycle: Equatable, Sendable {
         case (.home, .finishing): start = .init(Self.action, .available, light: MIDILight(color, dim: true, rgb: rgb))
         case (.home, .failed), (.sheet, .failed): start = .init(Self.action, .warning)
         case (.home, .running), (.sheet, _): start = .init(Self.action, .active, light: light)
+        case (.panel, _) where transferring && transfer != nil: start = .init(Self.action, .active, light: MIDILight(.green))
+        case (.panel, _) where transferring && !busy:
+            start = .init(Self.action, .available, light: MIDILight(.green, motion: awaiting ? .pulse : .solid))
         default: start = .init(Self.action, .off)
         }
         let green = stepping && !busy ? SurfaceClient.State(Self.confirm, .available, light: MIDILight(.green))
@@ -104,6 +118,13 @@ public struct CatchupCycle: Equatable, Sendable {
         case (.sheet, .idle):
             return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant,
                                          color: color, rgb: rgb, energy: max(0.25, Self.energy(pending)))]
+        case (.panel, _) where transferring:
+            if let transfer {
+                return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: Self.anchor, region: .all, color: .green,
+                                             level: Self.glowLevel(transfer))]
+            }
+            guard awaiting, !busy else { return [] }
+            return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant, color: .green, energy: 0.5)]
         default:
             return []
         }
@@ -201,7 +222,7 @@ public final class CatchupSurface {
     }
 
     public static func catalog(_ color: MIDIColor) -> [SurfaceClient.Item] {
-        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día", group: "Inicio", color: color),
+        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día o transferir", group: "Inicio", color: color),
          SurfaceClient.Item(id: CatchupCycle.confirm, title: "Siguiente paso", group: "Pantalla", color: .green),
          SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás o pausar", group: "Pantalla", color: .red)]
     }
@@ -234,9 +255,12 @@ public final class CatchupSurface {
     public func focus() { client?.focus() }
 
     /// nüün's state: the screen in front, what is pending and whether an operation runs.
-    public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool) {
+    /// `compact`, `awaiting` and `transfer` say what the compact ingest shows («Transferir»).
+    public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool,
+                       compact: Bool = false, awaiting: Bool = false, transfer: Double? = nil) {
         var next = cycle
         next.screen = screen; next.pending = pending; next.busy = busy
+        next.compact = compact; next.awaiting = awaiting; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
         if next != cycle { cycle = next; apply() }
     }
 
@@ -283,6 +307,8 @@ public final class CatchupSurface {
     public func press(_ action: String) {
         switch action {
         case CatchupCycle.action:
+            // «Transferir» in the compact ingest: the same step as green.
+            if cycle.transferring { if !cycle.busy { onStep?(.primary) }; return }
             guard cycle.screen == .home, !cycle.busy, cycle.phase == .idle else { return }
             onOpen?()
         case CatchupCycle.confirm:

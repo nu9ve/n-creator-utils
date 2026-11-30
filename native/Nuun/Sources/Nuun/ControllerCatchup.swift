@@ -204,7 +204,13 @@ extension AppDelegate {
     func trackController() {
         guard let surface = model.catchupSurface else { return }
         withObservationTracking {
-            surface.update(screen: controllerScreen, pending: model.controllerPending, busy: model.busy)
+            let screen = controllerScreen
+            // The compact ingest: «Transferir», with the plan waiting and the copy's progress.
+            let compact = screen == .panel && model.presentation == .compact
+            let awaiting = model.plan != nil && [.destinations, .review].contains(model.ingestStep)
+            let copying = model.busy && model.ingestStep == .run
+            surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact, awaiting: awaiting,
+                           transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }

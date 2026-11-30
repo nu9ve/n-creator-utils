@@ -343,4 +343,47 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(await eventually { agent.effects().last?["kind"] as? String == "particles" })
         #expect(surface.mode == .agent)
     }
+
+    // MARK: «Transferir» in the compact window
+
+    @Test func compactIngestIsTransfer() {
+        var cycle = CatchupCycle()
+        cycle.color = .cyan; cycle.screen = .panel
+        let start = { (c: CatchupCycle) in c.states.first { $0.action == CatchupCycle.action }! }
+        // The full window's ingest: no «Transferir».
+        #expect(start(cycle).state == .off && cycle.effects.isEmpty)
+        cycle.compact = true
+        #expect(start(cycle).state == .available && start(cycle).light?.color == .green && start(cycle).light?.motion == .solid)
+        cycle.awaiting = true
+        #expect(start(cycle).light?.motion == .pulse)
+        #expect(cycle.effects.first?.kind == .converge && cycle.effects.first?.color == .green && cycle.effects.first?.rgb == nil)
+        cycle.busy = true; cycle.transfer = 0.5
+        #expect(start(cycle).state == .active && cycle.effects.first?.kind == .glow && cycle.effects.first?.level == 0.35)
+        #expect(cycle.effects.first?.color == .green)
+    }
+
+    @Test func transferPressIsTheNextStep() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { surface.stop(); agent.stop() }
+        agent.send(welcome05)
+        var opened = 0, steps: [CatchupSurface.Step] = []
+        surface.onOpen = { opened += 1 }
+        surface.onStep = { steps.append($0) }
+        surface.update(screen: .panel, pending: 100, busy: false, compact: true, awaiting: true)
+        #expect(await eventually { agent.effects().last?["kind"] as? String == "converge" && agent.effects().last?["color"] as? String == "green" })
+        press(agent)
+        #expect(await eventually { steps == [.primary] })
+        #expect(opened == 0)
+        // Copying: glow with the progress; the button waits.
+        surface.update(screen: .panel, pending: 100, busy: true, compact: true, awaiting: false, transfer: 0.2)
+        #expect(await eventually { agent.effects().last?["kind"] as? String == "glow" && agent.effects().last?["level"] as? Double == 0.2 })
+        press(agent)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(steps == [.primary])
+        // Done and back to Inicio: the glow goes, the catch-up sparks come back.
+        surface.update(screen: .home, pending: 100, busy: false)
+        #expect(await eventually { agent.stops().contains("catchup.glow") && agent.effects().last?["kind"] as? String == "particles" })
+    }
 }
