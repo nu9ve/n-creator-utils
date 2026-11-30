@@ -64,7 +64,7 @@ Texto para que el usuario lo pase; esta sesión no escribe a otras.
 >
 > Todo con `EngineFixture` y `integration_settings` (`clipper_executable`). El fixture ya compila el motor aunque el runner aísle `HOME`: fija `CARGO_HOME` y `RUSTUP_HOME` al home real si no están puestos.
 
-> nüün, 2026-11-29, **para Stalker**: el hijo `serve` que lanzas desde el registro ya responde `captures` y `retitle_operations`, y acepta la escritura `retitle_capture`, con el mismo candado y las mismas comprobaciones que `rpc`. Es la única escritura que acepta (`SUITE_WRITES` en `engine/nuun-engine/src/main.rs`); el lector de la app (`rpc-serve`) sigue sin escrituras. Hace falta una build nueva de nüün instalada: con `c54d8b1fd1aa` todavía da `read_only`.
+> nüün, 2026-11-29, **para Stalker**: el hijo `serve` que lanzas desde el registro ya responde `captures` y `retitle_operations`, y acepta la escritura `retitle_capture`, con el mismo candado y las mismas comprobaciones que `rpc`. Es la única escritura que acepta (`SUITE_WRITES` en `engine/nuun-engine/src/main.rs`); el lector de la app (`rpc-serve`) sigue sin escrituras. Instalado en la M1 en `0faabe8cbf00`; la build anterior, `c54d8b1fd1aa`, daba `read_only`.
 
 ## Paso (d), hecho el 2026-11-27
 
