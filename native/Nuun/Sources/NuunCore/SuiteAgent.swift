@@ -2,9 +2,10 @@ import Foundation
 
 /// The suite agent as an app sees it (nu9ve-agent-v1 §5), from the `nu9ve` binary nüün carries in its bundle.
 ///
-/// nüün only runs two orders of that binary: `agent state`, a query, at launch and whenever Settings opens, and
-/// `agent install --by nuun`, only after the person chose «Instalar el agente» or «Actualizar». It never runs
-/// `serve`: without an installed agent there is no agent (§5).
+/// nüün only runs three orders of that binary: `agent install --by nuun --auto` once at launch, where the binary
+/// itself decides whether an older installed agent is updated (§3.1); `agent state`, a query, at launch and whenever
+/// Settings opens; and `agent install --by nuun`, only after the person chose «Instalar el agente» or «Actualizar».
+/// It never runs `serve`: without an installed agent there is no agent (§5).
 public struct SuiteAgentStatus: Equatable, Sendable {
     /// `absent`, `installed`, `running` or `outdated`; `unavailable` when the bundle has no binary or it failed.
     public var state: String
@@ -54,6 +55,17 @@ public enum SuiteAgent {
     /// `nu9ve agent install --by nuun`. Only after the person asked for it in Settings.
     public static func install(binary: String, environment: [String: String] = EngineEnvironment.values) async throws -> JSONValue {
         try await run(binary, ["agent", "install", "--by", "nuun"], environment: environment)
+    }
+
+    /// `nu9ve agent install --by nuun --auto` (§3.1): run once at launch, before `state`, without asking. The binary
+    /// decides; any `auto` other than `update` leaves the agent as it was and is not an error. Returns the version
+    /// it updated to, or nil. Never run in QA (`NU9VE_AGENT_DIR`): the binary would answer `qa` anyway.
+    public static func autoUpdate(binary: String, environment: [String: String] = EngineEnvironment.values) async -> String? {
+        guard !binary.isEmpty, environment["NU9VE_AGENT_DIR"] == nil,
+              let result = try? await run(binary, ["agent", "install", "--by", "nuun", "--auto"], environment: environment),
+              result["auto"].string == "update" else { return nil }
+        let version = result["version"].string
+        return version.isEmpty ? result["bundled"]["version"].string : version
     }
 
     /// One order of the binary: its JSON on stdout (at most 64 KiB), a bounded wait, stderr only for the message.

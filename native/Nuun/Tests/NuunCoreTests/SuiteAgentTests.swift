@@ -56,3 +56,17 @@ func installOnlyWhenAskedThenItIsKept() async throws {
     #expect(after.state == "installed" && after.action == "keep" && !after.offersUpdate)
     #expect(try await SuiteAgent.install(binary: agentBinary, environment: env)["action"].string == "keep")
 }
+
+@Test(.enabled(if: FileManager.default.isExecutableFile(atPath: agentBinary)))
+func autoAtLaunchNeverUpdatesInQA() async throws {
+    let root = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("nuun-agent-auto-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let env = qaEnvironment(root)
+    // nüün does not even launch it in QA; the binary, asked directly, answers `qa` and keeps (§3.1, row 1).
+    #expect(await SuiteAgent.autoUpdate(binary: agentBinary, environment: env) == nil)
+    let direct = try await SuiteAgent.run(agentBinary, ["agent", "install", "--by", "nuun", "--auto"], environment: env)
+    #expect(direct["auto"].string == "qa" && direct["action"].string == "keep")
+    #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("agent/agent.json").path))
+    #expect(await SuiteAgent.autoUpdate(binary: "") == nil)
+}

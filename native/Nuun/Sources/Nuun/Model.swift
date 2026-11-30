@@ -321,6 +321,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var suiteDeviceName = ""
     /// The suite agent (nu9ve-agent-v1 §5), as `nu9ve agent state` sees it.
     var suiteAgent = SuiteAgentStatus.unavailable
+    /// The version §3.1 updated the agent to at launch; Settings says it once, then clears it.
+    var agentUpdatedTo: String?
     /// The nüün projects some machine works on, by project key (exchange §7.1), as the agent last said.
     var projectLeases: [String: JSONValue] = [:]
     /// `project_keys`, by local project id: `{key, chosen, suggested}`.
@@ -388,8 +390,12 @@ enum OperationScope { case ingest, library, space, settings, source }
         if !FileManager.default.isExecutableFile(atPath: enginePath) { enginePath = Self.engine(resources: Bundle.main.resourceURL, script: script) }
         captureRoot = sandbox == nil ? prefs.string(forKey: "captureRoot") ?? "" : ""
         configure()
-        // nu9ve-agent-v1 §5: the agent's state at launch, a query that never installs nor starts anything.
-        Task { await self.loadSuiteAgent() }
+        // nu9ve-agent-v1 §3.1 then §5: once at launch the bundled binary may update an older installed agent by itself
+        // (only a signed suite app in ~/Applications or /Applications); then the state, a query.
+        Task {
+            if let version = await SuiteAgent.autoUpdate(binary: self.agentBinary) { self.agentUpdatedTo = version }
+            await self.loadSuiteAgent()
+        }
     }
 
     // MARK: Backend
