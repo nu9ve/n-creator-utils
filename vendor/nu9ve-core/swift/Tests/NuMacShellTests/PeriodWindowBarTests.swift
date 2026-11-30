@@ -128,6 +128,29 @@ struct PeriodWindowBarTests {
         #expect(manual.rule == .black)
     }
 
+    /// nu9ve-theme-v1 §5: the bevel's highlight and light shadow are the roles' `raised` and `line`. White and gray 128
+    /// in the original era; with «Con tu color» they carry the user's color, in both modes, and keep the bevel's order.
+    @Test func win9xBevelFollowsTheEra() {
+        let seed = ThemeColor(0.2, 0.4, 0.9)
+        let originalRoles = ThemeRoles(skin: .win9x, dark: false, base: seed)
+        #expect(originalRoles.raised == .white)
+        #expect(originalRoles.line == .gray(128 / 255))
+        for dark in [false, true] {
+            let roles = ThemeRoles(skin: .win9x, dark: dark, base: seed, era: .tinted)
+            let bevel = Win9xBevel.Palette(roles)
+            #expect(bevel.face == PeriodBarColors.color(roles.canvas))
+            #expect(bevel.highlight == PeriodBarColors.color(roles.raised))
+            #expect(bevel.lightShadow == PeriodBarColors.color(roles.line))
+            #expect(bevel.highlight != Win9xBevel.highlight)
+            #expect(roles.raised.luminance > roles.canvas.luminance && roles.line.luminance < roles.canvas.luminance)
+            #expect(PeriodBarColors(roles).bevel == bevel, "The bar's controls and panels use the same bevel")
+        }
+        // Built by hand, or with no palette in the environment, the bevel is the classic silver one.
+        let manual = PeriodBarColors(canvas: .white, surface: .white, ink: .black, accent: .blue, caption: [.blue, .blue])
+        #expect(manual.bevel == .original)
+        #expect(EnvironmentValues().win9xBevel == .original)
+    }
+
     /// Macintosh's lines are the roles' `line`: black in the original era, the user's color with «Con tu color».
     @Test func macintoshLinesCarryTheColor() {
         let seed = ThemeColor(0.85, 0.35, 0.2)

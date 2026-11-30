@@ -1,0 +1,29 @@
+[package]
+name = "nu9ve-hue"
+description = "Philips Hue for the suite's lights (nu9ve-lights-v1): mDNS discovery, pairing with the link button, CLIP v2 reads and writes and the SSE event stream, with the bridge's certificate pinned"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+# The domain: states, the Protocol trait and its errors.
+nu9ve-lights = { path = "../nu9ve-lights", version = "=0.1.0" }
+# CLIP v2 is JSON. MIT or Apache-2.0.
+serde_json = "=1.0.154"
+# TLS to the bridge, with ring as the only crypto provider (no aws-lc, no C toolchain beyond ring's) and a
+# verifier that pins the bridge's certificate. Apache-2.0, ISC or MIT. No DTLS: Entertainment is L3.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+# The pin is the SHA-256 of the bridge's certificate. RustCrypto, MIT or Apache-2.0.
+sha2 = "=0.10.9"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[dev-dependencies]
+# The fake bridge serves TLS with the test certificates of tests/fixtures (not secret: made for the tests).
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }

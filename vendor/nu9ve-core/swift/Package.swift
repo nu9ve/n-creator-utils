@@ -30,6 +30,7 @@ let package = Package(
         .library(name: "Nu9veMIDI", targets: ["Nu9veMIDI"]),
         .library(name: "Nu9veRecording", targets: ["Nu9veRecording"]),
         .library(name: "Nu9veSurface", targets: ["Nu9veSurface"]),
+        .library(name: "Nu9veLights", targets: ["Nu9veLights"]),
         .library(name: "Nu9veRegistry", targets: ["Nu9veRegistry"]),
         .library(name: "Nu9veProfiles", targets: ["Nu9veProfiles"])
     ],
@@ -65,6 +66,8 @@ let package = Package(
         .target(name: "Nu9veRecording", swiftSettings: strictSettings),
         // nu9ve-surface-v1, the app side: the client of the agent's controller socket and the maps of every app.
         .target(name: "Nu9veSurface", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
+        // nu9ve-lights-v1, the app side: the client of the agent's suite engine for the suite's lights. Foundation, Darwin.
+        .target(name: "Nu9veLights", swiftSettings: strictSettings),
         // nu9ve-registry-v1 §10: installed apps and the fixed command line of their engine. Foundation, Darwin, Security.
         .target(name: "Nu9veRegistry", dependencies: ["Nu9veEngine"], swiftSettings: strictSettings),
         // nu9ve-profile-v1, the native version of the crate nu9ve-profiles: the same rules, examples and lock.
@@ -95,6 +98,7 @@ let package = Package(
         .testTarget(name: "Nu9veProfilesTests", dependencies: ["Nu9veProfiles", "Nu9veEngine"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veRegistryTests", dependencies: ["Nu9veRegistry", "Nu9veEngine"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veSurfaceTests", dependencies: ["Nu9veSurface", "Nu9veMIDI"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veLightsTests", dependencies: ["Nu9veLights"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veVisionTests", dependencies: ["Nu9veVision"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veScoreTests", dependencies: ["Nu9veScore"], exclude: ["Fixtures"], swiftSettings: strictSettings),
         .testTarget(

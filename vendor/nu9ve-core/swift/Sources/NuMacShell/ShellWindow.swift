@@ -49,6 +49,9 @@ public final class ShellWindow: NSWindow {
         frameAutosaveName.isEmpty ? nil : "NuShellWindow Frame Before Zoom \(frameAutosaveName)"
     }
 
+    /// Whether the zoom jumps instead of animating. The system's Reduce Motion by default; tests replace it.
+    var reducesMotion: @MainActor () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
     /// Receives what the window did. `ShellWindowHost` sets it for its windows.
     public var onEvent: (@MainActor (ShellWindowEvent) -> Void)?
 
@@ -145,8 +148,10 @@ public final class ShellWindow: NSWindow {
         }
         let step = ShellWindowGeometry.zoom(current: frame, visible: visible, previous: frameBeforeZoom, minimum: smallestFrameSize)
         frameBeforeZoom = step.previous
-        onEvent?(.zoomed(filling: step.previous != nil, duration: animationResizeTime(step.frame)))
-        setFrame(step.frame, display: true, animate: true)
+        // Reduce Motion: the window jumps to its new size, and the event says it took no time.
+        let animates = !reducesMotion()
+        onEvent?(.zoomed(filling: step.previous != nil, duration: animates ? animationResizeTime(step.frame) : 0))
+        setFrame(step.frame, display: true, animate: animates)
     }
 
     override public func miniaturize(_ sender: Any?) {

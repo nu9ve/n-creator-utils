@@ -500,8 +500,10 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     // nu9ve-surface-v1: dropped on every way out, which darkens the controller and tells the apps (§7).
     let surface = start_surface(&agent.dir);
     let socket = surface_socket(&surface);
+    // nu9ve-lights-v1: its threads stop when it is dropped, after the engine stops serving.
+    let lights = super::lights::Service::start(&agent.dir);
     let agent = Arc::new(Mutex::new(agent));
-    let _engine = super::suite::start(agent.clone(), watcher.stopper(), socket)?;
+    let _engine = super::suite::start(agent.clone(), watcher.stopper(), socket, lights)?;
     let every = every();
     cycle(&agent, true);
     let mut next_read = Instant::now() + every;

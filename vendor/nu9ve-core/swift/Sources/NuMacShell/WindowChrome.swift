@@ -6,12 +6,42 @@ import SwiftUI
 /// Window state the content reacts to. In fullscreen a toolbar moves to a system
 /// window that ignores the theme, so the content draws the bar itself while this
 /// is true.
+///
+/// `WindowChromeBridge` gives it its window. An app that creates its own `NSWindow` (a `ShellWindowHost`, its own
+/// bar) assigns it here; `isFullScreen` then follows that window too.
 @MainActor
 public final class WindowShellState: ObservableObject {
     @Published public internal(set) var isFullScreen = false
-    weak var window: NSWindow?
+    /// The window its controls act on.
+    public weak var window: NSWindow? {
+        didSet {
+            if window !== oldValue { follow(window) }
+        }
+    }
+    private var fullScreenWatch: Set<AnyCancellable> = []
 
     public init() {}
+
+    /// The same as assigning `window` after `init()`.
+    public convenience init(window: NSWindow?) {
+        self.init()
+        self.window = window
+        // Observers do not run while an initializer of the class itself assigns.
+        follow(window)
+    }
+
+    private func follow(_ window: NSWindow?) {
+        fullScreenWatch = []
+        guard let window else { return }
+        isFullScreen = window.styleMask.contains(.fullScreen)
+        let center = NotificationCenter.default
+        center.publisher(for: NSWindow.willEnterFullScreenNotification, object: window)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.isFullScreen = true } }
+            .store(in: &fullScreenWatch)
+        center.publisher(for: NSWindow.willExitFullScreenNotification, object: window)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.isFullScreen = false } }
+            .store(in: &fullScreenWatch)
+    }
 
     // For apps that draw their own window controls.
     public func close() { window?.performClose(nil) }
@@ -40,6 +70,7 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
     private let usesSystemTitleBar: Bool
     private let usesSquareCorners: Bool
     private let showsToolbar: Bool
+    private let keepsWindowToolbar: Bool
     private let shell: WindowShellState
 
     /// With `usesSystemTitleBar` false the toolbar and the system window buttons are
@@ -50,6 +81,11 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
     /// `isDark` sets the window's appearance to Dark Aqua or Aqua; `nil` leaves it unset, so the
     /// window inherits the app's (`NSApp.appearance`) or the system's. `minimumBarWidth` is the
     /// narrowest the toolbar may make the bar before it moves the bar to its overflow menu.
+    ///
+    /// `keepsWindowToolbar` is for a window whose toolbar belongs to SwiftUI, like the tabs of a `Settings`
+    /// scene: the bridge leaves that toolbar, its style, the window's title and its title bar as SwiftUI made
+    /// them, and applies only the background, the appearance, the corners and the window buttons. Its own bar
+    /// is not installed, so such a window passes `EmptyView()`.
     public init(
         title: String,
         background: Color,
@@ -57,6 +93,7 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
         usesSystemTitleBar: Bool = true,
         usesSquareCorners: Bool = false,
         showsToolbar: Bool = true,
+        keepsWindowToolbar: Bool = false,
         shell: WindowShellState,
         barHeight: CGFloat = 30,
         minimumBarWidth: CGFloat = 260,
@@ -68,6 +105,7 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
         self.usesSystemTitleBar = usesSystemTitleBar
         self.usesSquareCorners = usesSquareCorners
         self.showsToolbar = showsToolbar
+        self.keepsWindowToolbar = keepsWindowToolbar
         self.shell = shell
         self.barHeight = barHeight
         self.minimumBarWidth = minimumBarWidth
@@ -75,19 +113,27 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
     }
 
     public func makeNSView(context: Context) -> WindowChromeView<Bar> {
-        WindowChromeView(bar: bar, barHeight: barHeight, minimumBarWidth: minimumBarWidth, shell: shell)
+        let view = WindowChromeView(bar: bar, barHeight: barHeight, minimumBarWidth: minimumBarWidth, shell: shell)
+        // Known before the view reaches its window, so a window that keeps its toolbar is never touched.
+        view.chrome = chrome
+        return view
     }
 
     public func updateNSView(_ view: WindowChromeView<Bar>, context: Context) {
         view.update(bar: bar)
         view.minimumBarWidth = minimumBarWidth
-        view.chrome = WindowChromeView<Bar>.Chrome(
+        view.chrome = chrome
+    }
+
+    private var chrome: WindowChromeView<Bar>.Chrome {
+        WindowChromeView<Bar>.Chrome(
             title: title,
             background: background,
             isDark: isDark,
             usesSystemTitleBar: usesSystemTitleBar,
             usesSquareCorners: usesSquareCorners,
-            showsToolbar: showsToolbar
+            showsToolbar: showsToolbar,
+            keepsWindowToolbar: keepsWindowToolbar
         )
     }
 }
@@ -100,6 +146,7 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
         var usesSystemTitleBar: Bool
         var usesSquareCorners: Bool
         var showsToolbar: Bool
+        var keepsWindowToolbar = false
     }
 
     private static var barItem: NSToolbarItem.Identifier { NSToolbarItem.Identifier("xyz.nu9ve.shell.bar") }
@@ -154,14 +201,20 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
         guard let window, window !== installed else { return }
         installed = window
         shell.window = window
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.titlebarSeparatorStyle = .none
         window.tabbingMode = .disallowed
-        window.collectionBehavior.insert(.fullScreenPrimary)
+        // The chrome arrives with the first update, after this; until then the window is a main one.
+        if chrome?.keepsWindowToolbar != true { prepareTitleBar(of: window) }
 
         observeFullScreen(of: window)
         scheduleChrome()
+    }
+
+    /// A main window: its title is drawn by the bar, and it may fill the screen.
+    private func prepareTitleBar(of window: NSWindow) {
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.collectionBehavior.insert(.fullScreenPrimary)
     }
 
     /// `window.delegate` belongs to SwiftUI here, so this listens to notifications.
@@ -219,7 +272,7 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
 
     private func applyChrome() {
         guard let window, let chrome else { return }
-        window.title = chrome.title
+        if !chrome.keepsWindowToolbar { window.title = chrome.title }
         window.backgroundColor = NSColor(chrome.background)
         // nil inherits NSApp.appearance or the system's, and follows it when it changes.
         window.appearance = chrome.isDark.flatMap { NSAppearance(named: $0 ? .darkAqua : .aqua) }
@@ -230,9 +283,11 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
         // A hidden toolbar would still take the clicks of the row, so it comes out. A toolbar
         // only sticks on a titled window: it leaves before the title bar and comes back after it.
         let toolbarForChrome = wantsToolbar ? toolbar : nil
-        if toolbarForChrome == nil, window.toolbar != nil { window.toolbar = nil }
+        // A toolbar SwiftUI owns (the tabs of Settings) stays where it is.
+        let ownsToolbar = !chrome.keepsWindowToolbar
+        if ownsToolbar, toolbarForChrome == nil, window.toolbar != nil { window.toolbar = nil }
         (window as? ShellWindow)?.usesSquareCorners = chrome.usesSquareCorners
-        if window.toolbar !== toolbarForChrome { window.toolbar = toolbarForChrome }
+        if ownsToolbar, window.toolbar !== toolbarForChrome { window.toolbar = toolbarForChrome }
         if wantsToolbar {
             window.toolbarStyle = .unifiedCompact
             toolbar.isVisible = true
@@ -245,7 +300,7 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
 
     private var wantsToolbar: Bool {
         guard let chrome else { return false }
-        return chrome.usesSystemTitleBar && chrome.showsToolbar
+        return chrome.usesSystemTitleBar && chrome.showsToolbar && !chrome.keepsWindowToolbar
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

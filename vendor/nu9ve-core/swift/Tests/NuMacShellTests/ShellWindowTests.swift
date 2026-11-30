@@ -102,6 +102,29 @@ struct ShellWindowTests {
         return window
     }
 
+    /// With Reduce Motion the zoom jumps: the frame is already the new one when `zoom` returns, and the event
+    /// says it took no time. Without it the frame animates, so it has not arrived yet.
+    @Test func zoomRespectsReduceMotion() throws {
+        for reduces in [true, false] {
+            let window = squareWindow()
+            window.zoomDefaults = nil
+            window.reducesMotion = { reduces }
+            window.orderFront(nil)
+            defer { window.close() }
+            let visible = try #require(window.screen?.visibleFrame, "Zoom needs a screen")
+            var durations: [TimeInterval] = []
+            window.onEvent = { if case let .zoomed(_, duration) = $0 { durations.append(duration) } }
+            window.zoom(nil)
+            #expect(durations.count == 1)
+            if reduces {
+                #expect(durations == [0])
+                #expect(ShellWindowGeometry.fills(window.frame, visible: visible))
+            } else {
+                #expect(durations.allSatisfy { $0 > 0 })
+            }
+        }
+    }
+
     /// `NSWindow.performClose` needs a title bar button: without this, ⌘W only beeps.
     @Test func closingWorksWithoutATitleBar() {
         let window = squareWindow()

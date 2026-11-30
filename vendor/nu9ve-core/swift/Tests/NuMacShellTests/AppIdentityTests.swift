@@ -29,6 +29,29 @@ struct AppIdentityTests {
         #expect(identity.diagnostics().hasPrefix("Demo 0.1.0 (42) 83fcace+dirty.1a2b3c · macOS"))
     }
 
+    /// The build date reads in the app's language, not the system's: no «Nov … at …» in a Spanish app.
+    @Test func theBuildDateReadsInTheAppsLanguage() throws {
+        let info: [String: Any] = [
+            AppIdentity.InfoKey.buildID: "83fcace",
+            AppIdentity.InfoKey.buildDate: "2026-11-05T20:14:00Z"
+        ]
+        let spanish = AppIdentity(name: "Demo", tagline: "x", info: info, locale: Locale(identifier: "es_MX"))
+        let line = try #require(spanish.revisionLine)
+        #expect(line.contains("nov"), "\(line)")
+        #expect(!line.contains("Nov") && !line.contains(" at "), "\(line)")
+    }
+
+    /// The app's first language, with the person's region; the system's locale only when the app declares none.
+    @Test func theInterfaceLocaleIsTheAppsLanguageInThePersonsRegion() {
+        let english = Locale(identifier: "en_MX")
+        let locale = AppIdentity.interfaceLocale(languages: ["es", "en"], current: english)
+        #expect(locale.language.languageCode == .spanish)
+        #expect(locale.region == .mexico)
+        #expect(AppIdentity.interfaceLocale(languages: ["Base", "es-ES"], current: english).region == .spain)
+        #expect(AppIdentity.interfaceLocale(languages: ["Base"], current: english) == english)
+        #expect(AppIdentity.interfaceLocale(languages: [], current: english) == english)
+    }
+
     @Test func anUnstampedBuildHasNoRevision() {
         let identity = AppIdentity(name: "Demo", tagline: "x", info: [
             AppIdentity.InfoKey.buildID: "$(NU9VE_BUILD_ID)",

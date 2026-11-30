@@ -1,0 +1,1643 @@
+{
+  "contract": "contracts/nu9ve-lights-v1.md",
+  "regenerate": "python3 -I scripts/lights-examples.py",
+  "note": "ids: kind null means not an id (§1); states: problem null means valid (§3); diffs: what the agent sends for a wanted state (§3); files: library files, problem null means valid (§5); layers: what an app shows in a profile (§5); holds: steps and, per step, what is sent and the reads after it (§6); queues: what a bridge queue sends and when (§7).",
+  "builtin_transitions": [
+    {
+      "id": "cut",
+      "title": "Corte",
+      "ms": 0
+    },
+    {
+      "id": "fast",
+      "title": "Rápida",
+      "ms": 300
+    },
+    {
+      "id": "slow",
+      "title": "Lenta",
+      "ms": 3000
+    }
+  ],
+  "tolerance": {
+    "brightness": 0.5,
+    "xy": 0.001
+  },
+  "ids": [
+    {
+      "id": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+      "kind": "fixture"
+    },
+    {
+      "id": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+      "kind": "fixture"
+    },
+    {
+      "id": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      "kind": "room"
+    },
+    {
+      "id": "hue:zone:a1b2",
+      "kind": "zone"
+    },
+    {
+      "id": "hue:scene:9e8d7c6b-5a49-4382-a716-152433425160",
+      "kind": "scene"
+    },
+    {
+      "id": "hue:bridge:001788fffe123456",
+      "kind": "bridge"
+    },
+    {
+      "id": "suite:group:desk",
+      "kind": "group"
+    },
+    {
+      "id": "dmx:universe1.12",
+      "kind": "fixture"
+    },
+    {
+      "id": "kasa:192.168.1.40",
+      "kind": null
+    },
+    {
+      "id": "hue:group:x",
+      "kind": null
+    },
+    {
+      "id": "suite:desk",
+      "kind": null
+    },
+    {
+      "id": "Hue:abc",
+      "kind": null
+    },
+    {
+      "id": "hue:",
+      "kind": null
+    },
+    {
+      "id": "hue:room:a b",
+      "kind": null
+    },
+    {
+      "id": "h:abc",
+      "kind": null
+    },
+    {
+      "id": "hue:light:abc",
+      "kind": null
+    }
+  ],
+  "states": [
+    {
+      "state": {
+        "on": true,
+        "brightness": 50
+      },
+      "problem": null
+    },
+    {
+      "state": {
+        "on": false
+      },
+      "problem": null
+    },
+    {
+      "state": {
+        "xy": [
+          0.3127,
+          0.329
+        ]
+      },
+      "problem": null
+    },
+    {
+      "state": {
+        "mirek": 153
+      },
+      "problem": null
+    },
+    {
+      "state": {},
+      "problem": "empty_state"
+    },
+    {
+      "state": {
+        "on": 1
+      },
+      "problem": "bad_on"
+    },
+    {
+      "state": {
+        "brightness": 101
+      },
+      "problem": "bad_brightness"
+    },
+    {
+      "state": {
+        "xy": [
+          0.3,
+          1.2
+        ]
+      },
+      "problem": "bad_xy"
+    },
+    {
+      "state": {
+        "mirek": 600
+      },
+      "problem": "bad_mirek"
+    },
+    {
+      "state": {
+        "mirek": 300.5
+      },
+      "problem": "bad_mirek"
+    },
+    {
+      "state": {
+        "xy": [
+          0.3,
+          0.3
+        ],
+        "mirek": 300
+      },
+      "problem": "color_and_temperature"
+    },
+    {
+      "state": {
+        "hue": 3
+      },
+      "problem": "unknown_field"
+    }
+  ],
+  "diffs": [
+    {
+      "name": "already there",
+      "wanted": {
+        "on": true,
+        "brightness": 50
+      },
+      "read": {
+        "on": true,
+        "brightness": 50.2
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {}
+    },
+    {
+      "name": "turn on and dim",
+      "wanted": {
+        "on": true,
+        "brightness": 50
+      },
+      "read": {
+        "on": false,
+        "brightness": 80
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": true,
+        "brightness": 50
+      }
+    },
+    {
+      "name": "off is only off",
+      "wanted": {
+        "on": false,
+        "brightness": 10
+      },
+      "read": {
+        "on": true,
+        "brightness": 80
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": false
+      }
+    },
+    {
+      "name": "off when off sends nothing",
+      "wanted": {
+        "on": false
+      },
+      "read": {
+        "on": false,
+        "brightness": 80
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {}
+    },
+    {
+      "name": "color while in temperature mode",
+      "wanted": {
+        "xy": [
+          0.3127,
+          0.329
+        ]
+      },
+      "read": {
+        "on": true,
+        "mirek": 300
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "xy": [
+          0.3127,
+          0.329
+        ]
+      }
+    },
+    {
+      "name": "color within tolerance",
+      "wanted": {
+        "xy": [
+          0.3127,
+          0.329
+        ]
+      },
+      "read": {
+        "on": true,
+        "xy": [
+          0.3131,
+          0.3285
+        ]
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {}
+    },
+    {
+      "name": "a plug only switches",
+      "wanted": {
+        "on": true,
+        "brightness": 100,
+        "mirek": 233
+      },
+      "read": {
+        "on": false
+      },
+      "capabilities": [
+        "switch"
+      ],
+      "send": {
+        "on": true
+      }
+    },
+    {
+      "name": "white light ignores color",
+      "wanted": {
+        "on": true,
+        "xy": [
+          0.6,
+          0.3
+        ],
+        "brightness": 70
+      },
+      "read": {
+        "on": true,
+        "brightness": 70
+      },
+      "capabilities": [
+        "on",
+        "brightness"
+      ],
+      "send": {}
+    },
+    {
+      "name": "brightness alone does not turn on",
+      "wanted": {
+        "brightness": 30
+      },
+      "read": {
+        "on": false,
+        "brightness": 80
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "brightness": 30
+      }
+    }
+  ],
+  "files": [
+    {
+      "name": "the suite layer",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": null
+    },
+    {
+      "name": "an app layer",
+      "layer": "app",
+      "app": "demo",
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"show\":[\"relax\",\"off\",\"gone\"],\"favorites\":[\"recording\",\"interview\"]}}",
+      "problem": null
+    },
+    {
+      "name": "a profile layer",
+      "layer": "profile",
+      "app": "demo",
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"profile\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista (estudio)\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":100}}]},{\"id\":\"night\",\"title\":\"Noche\",\"states\":[{\"target\":\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"state\":{\"on\":true,\"brightness\":5}}]}],\"selection\":{\"favorites\":[\"night\",\"relax\"]}}",
+      "problem": null
+    },
+    {
+      "name": "not JSON",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":",
+      "problem": "not_json"
+    },
+    {
+      "name": "another contract",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/2\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "unknown_contract"
+    },
+    {
+      "name": "an app file read as the suite",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"show\":[\"relax\",\"off\",\"gone\"],\"favorites\":[\"recording\",\"interview\"]}}",
+      "problem": "bad_layer"
+    },
+    {
+      "name": "another app's file",
+      "layer": "app",
+      "app": "other",
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"show\":[\"relax\",\"off\",\"gone\"],\"favorites\":[\"recording\",\"interview\"]}}",
+      "problem": "bad_app"
+    },
+    {
+      "name": "groups only in the suite",
+      "layer": "app",
+      "app": "demo",
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"show\":[\"relax\",\"off\",\"gone\"],\"favorites\":[\"recording\",\"interview\"]},\"groups\":[]}",
+      "problem": "unknown_field"
+    },
+    {
+      "name": "color and temperature in one state",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"xy\":[0.3,0.3],\"mirek\":300}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "color_and_temperature"
+    },
+    {
+      "name": "the same look twice",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]},{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "duplicate_look"
+    },
+    {
+      "name": "a look with scene and states",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}],\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "scene_or_states"
+    },
+    {
+      "name": "a look aimed at a scene",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"x\",\"title\":\"X\",\"states\":[{\"target\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\",\"state\":{\"on\":true}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "bad_target"
+    },
+    {
+      "name": "an IP is never an id",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"x\",\"title\":\"X\",\"states\":[{\"target\":\"kasa:10.0.0.7\",\"state\":{\"on\":true}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "bad_target"
+    },
+    {
+      "name": "a builtin transition redefined",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"slow\",\"title\":\"Lenta\",\"ms\":5000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "builtin_transition"
+    },
+    {
+      "name": "a group of groups",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:a\",\"title\":\"A\",\"members\":[\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\"]}]}",
+      "problem": "bad_members"
+    },
+    {
+      "name": "a selection with a bad id",
+      "layer": "app",
+      "app": "demo",
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"favorites\":[\"Relax\"]}}",
+      "problem": "bad_selection"
+    }
+  ],
+  "layers": [
+    {
+      "name": "the suite alone",
+      "suite": {
+        "contract": "nu9ve-lights/1",
+        "layer": "suite",
+        "looks": [
+          {
+            "id": "recording",
+            "title": "Grabación",
+            "color": "#ff2020",
+            "transition": "fast",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 100,
+                  "mirek": 233
+                }
+              },
+              {
+                "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+                "state": {
+                  "on": true
+                }
+              }
+            ]
+          },
+          {
+            "id": "relax",
+            "title": "Relax",
+            "color": "#ffb060",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 40,
+                  "mirek": 454
+                }
+              }
+            ]
+          },
+          {
+            "id": "reading",
+            "title": "Lectura",
+            "scene": "hue:scene:9e8d7c6b-5a49-4382-a716-152433425160"
+          },
+          {
+            "id": "off",
+            "title": "Apagar",
+            "transition": "slow",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": false
+                }
+              },
+              {
+                "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+                "state": {
+                  "on": false
+                }
+              }
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "id": "dawn",
+            "title": "Amanecer",
+            "ms": 60000
+          }
+        ],
+        "groups": [
+          {
+            "id": "suite:group:desk",
+            "title": "Escritorio",
+            "members": [
+              "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+              "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234"
+            ]
+          }
+        ]
+      },
+      "app": null,
+      "profile": null,
+      "view": {
+        "favorites": [],
+        "own": [],
+        "chosen": [],
+        "suite": [
+          "recording",
+          "relax",
+          "reading",
+          "off"
+        ],
+        "missing": [],
+        "layers": {
+          "off": "suite",
+          "reading": "suite",
+          "recording": "suite",
+          "relax": "suite"
+        },
+        "transitions": [
+          "cut",
+          "fast",
+          "slow",
+          "dawn"
+        ]
+      }
+    },
+    {
+      "name": "an app with its selection",
+      "suite": {
+        "contract": "nu9ve-lights/1",
+        "layer": "suite",
+        "looks": [
+          {
+            "id": "recording",
+            "title": "Grabación",
+            "color": "#ff2020",
+            "transition": "fast",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 100,
+                  "mirek": 233
+                }
+              },
+              {
+                "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+                "state": {
+                  "on": true
+                }
+              }
+            ]
+          },
+          {
+            "id": "relax",
+            "title": "Relax",
+            "color": "#ffb060",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 40,
+                  "mirek": 454
+                }
+              }
+            ]
+          },
+          {
+            "id": "reading",
+            "title": "Lectura",
+            "scene": "hue:scene:9e8d7c6b-5a49-4382-a716-152433425160"
+          },
+          {
+            "id": "off",
+            "title": "Apagar",
+            "transition": "slow",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": false
+                }
+              },
+              {
+                "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+                "state": {
+                  "on": false
+                }
+              }
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "id": "dawn",
+            "title": "Amanecer",
+            "ms": 60000
+          }
+        ],
+        "groups": [
+          {
+            "id": "suite:group:desk",
+            "title": "Escritorio",
+            "members": [
+              "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+              "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234"
+            ]
+          }
+        ]
+      },
+      "app": {
+        "contract": "nu9ve-lights/1",
+        "layer": "app",
+        "app": "demo",
+        "looks": [
+          {
+            "id": "interview",
+            "title": "Entrevista",
+            "color": "#a0c0ff",
+            "states": [
+              {
+                "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+                "state": {
+                  "on": true,
+                  "brightness": 80,
+                  "xy": [
+                    0.3127,
+                    0.329
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "relax-warm",
+            "title": "Relax cálido",
+            "origin": "suite:relax",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 30,
+                  "mirek": 500
+                }
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "show": [
+            "relax",
+            "off",
+            "gone"
+          ],
+          "favorites": [
+            "recording",
+            "interview"
+          ]
+        }
+      },
+      "profile": null,
+      "view": {
+        "favorites": [
+          "recording",
+          "interview"
+        ],
+        "own": [
+          "relax-warm"
+        ],
+        "chosen": [
+          "relax",
+          "off"
+        ],
+        "suite": [
+          "reading"
+        ],
+        "missing": [
+          "gone"
+        ],
+        "layers": {
+          "interview": "app",
+          "off": "suite",
+          "reading": "suite",
+          "recording": "suite",
+          "relax": "suite",
+          "relax-warm": "app"
+        },
+        "transitions": [
+          "cut",
+          "fast",
+          "slow",
+          "dawn"
+        ]
+      }
+    },
+    {
+      "name": "a profile over the app",
+      "suite": {
+        "contract": "nu9ve-lights/1",
+        "layer": "suite",
+        "looks": [
+          {
+            "id": "recording",
+            "title": "Grabación",
+            "color": "#ff2020",
+            "transition": "fast",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 100,
+                  "mirek": 233
+                }
+              },
+              {
+                "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+                "state": {
+                  "on": true
+                }
+              }
+            ]
+          },
+          {
+            "id": "relax",
+            "title": "Relax",
+            "color": "#ffb060",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 40,
+                  "mirek": 454
+                }
+              }
+            ]
+          },
+          {
+            "id": "reading",
+            "title": "Lectura",
+            "scene": "hue:scene:9e8d7c6b-5a49-4382-a716-152433425160"
+          },
+          {
+            "id": "off",
+            "title": "Apagar",
+            "transition": "slow",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": false
+                }
+              },
+              {
+                "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+                "state": {
+                  "on": false
+                }
+              }
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "id": "dawn",
+            "title": "Amanecer",
+            "ms": 60000
+          }
+        ],
+        "groups": [
+          {
+            "id": "suite:group:desk",
+            "title": "Escritorio",
+            "members": [
+              "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+              "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234"
+            ]
+          }
+        ]
+      },
+      "app": {
+        "contract": "nu9ve-lights/1",
+        "layer": "app",
+        "app": "demo",
+        "looks": [
+          {
+            "id": "interview",
+            "title": "Entrevista",
+            "color": "#a0c0ff",
+            "states": [
+              {
+                "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+                "state": {
+                  "on": true,
+                  "brightness": 80,
+                  "xy": [
+                    0.3127,
+                    0.329
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "relax-warm",
+            "title": "Relax cálido",
+            "origin": "suite:relax",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 30,
+                  "mirek": 500
+                }
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "show": [
+            "relax",
+            "off",
+            "gone"
+          ],
+          "favorites": [
+            "recording",
+            "interview"
+          ]
+        }
+      },
+      "profile": {
+        "contract": "nu9ve-lights/1",
+        "layer": "profile",
+        "app": "demo",
+        "looks": [
+          {
+            "id": "interview",
+            "title": "Entrevista (estudio)",
+            "states": [
+              {
+                "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+                "state": {
+                  "on": true,
+                  "brightness": 100
+                }
+              }
+            ]
+          },
+          {
+            "id": "night",
+            "title": "Noche",
+            "states": [
+              {
+                "target": "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+                "state": {
+                  "on": true,
+                  "brightness": 5
+                }
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "favorites": [
+            "night",
+            "relax"
+          ]
+        }
+      },
+      "view": {
+        "favorites": [
+          "night",
+          "relax"
+        ],
+        "own": [
+          "interview",
+          "relax-warm"
+        ],
+        "chosen": [],
+        "suite": [
+          "recording",
+          "reading",
+          "off"
+        ],
+        "missing": [],
+        "layers": {
+          "interview": "app",
+          "night": "app",
+          "off": "suite",
+          "reading": "suite",
+          "recording": "suite",
+          "relax": "suite",
+          "relax-warm": "app"
+        },
+        "transitions": [
+          "cut",
+          "fast",
+          "slow",
+          "dawn"
+        ]
+      }
+    },
+    {
+      "name": "no suite file yet",
+      "suite": null,
+      "app": {
+        "contract": "nu9ve-lights/1",
+        "layer": "app",
+        "app": "demo",
+        "looks": [
+          {
+            "id": "interview",
+            "title": "Entrevista",
+            "color": "#a0c0ff",
+            "states": [
+              {
+                "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+                "state": {
+                  "on": true,
+                  "brightness": 80,
+                  "xy": [
+                    0.3127,
+                    0.329
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "relax-warm",
+            "title": "Relax cálido",
+            "origin": "suite:relax",
+            "states": [
+              {
+                "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+                "state": {
+                  "on": true,
+                  "brightness": 30,
+                  "mirek": 500
+                }
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "show": [
+            "relax",
+            "off",
+            "gone"
+          ],
+          "favorites": [
+            "recording",
+            "interview"
+          ]
+        }
+      },
+      "profile": null,
+      "view": {
+        "favorites": [
+          "interview"
+        ],
+        "own": [
+          "relax-warm"
+        ],
+        "chosen": [],
+        "suite": [],
+        "missing": [
+          "gone",
+          "off",
+          "recording",
+          "relax"
+        ],
+        "layers": {
+          "interview": "app",
+          "relax-warm": "app"
+        },
+        "transitions": [
+          "cut",
+          "fast",
+          "slow"
+        ]
+      }
+    }
+  ],
+  "holds": [
+    {
+      "name": "restore after a temporary look",
+      "fixtures": {
+        "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+          "on": false,
+          "brightness": 60,
+          "mirek": 366
+        },
+        "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+          "on": true,
+          "brightness": 40,
+          "xy": [
+            0.5,
+            0.41
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "set",
+          "hold": "recording",
+          "states": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 233
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 233
+            }
+          }
+        },
+        {
+          "do": "release",
+          "hold": "recording"
+        }
+      ],
+      "results": [
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 233
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "brightness": 100,
+              "mirek": 233
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 233
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 233
+            }
+          }
+        },
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false,
+              "brightness": 100,
+              "mirek": 233
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the person wins",
+      "fixtures": {
+        "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+          "on": false,
+          "brightness": 60,
+          "mirek": 366
+        },
+        "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+          "on": true,
+          "brightness": 40,
+          "xy": [
+            0.5,
+            0.41
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "set",
+          "hold": "recording",
+          "states": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 100
+            }
+          }
+        },
+        {
+          "do": "by_hand",
+          "states": {
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "brightness": 20
+            }
+          }
+        },
+        {
+          "do": "release",
+          "hold": "recording"
+        }
+      ],
+      "results": [
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "brightness": 100
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 366
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 100,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        },
+        {
+          "sent": {},
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 366
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 20,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        },
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false,
+              "brightness": 100,
+              "mirek": 366
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 20,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a hold under another one",
+      "fixtures": {
+        "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+          "on": false,
+          "brightness": 60,
+          "mirek": 366
+        },
+        "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+          "on": true,
+          "brightness": 40,
+          "xy": [
+            0.5,
+            0.41
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "set",
+          "hold": "recording",
+          "states": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100
+            }
+          }
+        },
+        {
+          "do": "set",
+          "hold": "flash",
+          "states": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "xy": [
+                0.6,
+                0.3
+              ]
+            }
+          }
+        },
+        {
+          "do": "release",
+          "hold": "recording"
+        },
+        {
+          "do": "release",
+          "hold": "flash"
+        }
+      ],
+      "results": [
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "mirek": 366
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        },
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "xy": [
+                0.6,
+                0.3
+              ]
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "xy": [
+                0.6,
+                0.3
+              ]
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        },
+        {
+          "sent": {},
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": true,
+              "brightness": 100,
+              "xy": [
+                0.6,
+                0.3
+              ]
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        },
+        {
+          "sent": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false,
+              "brightness": 100,
+              "xy": [
+                0.6,
+                0.3
+              ]
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "turned off while held",
+      "fixtures": {
+        "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+          "on": false,
+          "brightness": 60,
+          "mirek": 366
+        },
+        "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+          "on": true,
+          "brightness": 40,
+          "xy": [
+            0.5,
+            0.41
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "set",
+          "hold": "recording",
+          "states": {
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": false
+            }
+          }
+        },
+        {
+          "do": "release",
+          "hold": "recording"
+        }
+      ],
+      "results": [
+        {
+          "sent": {
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": false
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false,
+              "brightness": 60,
+              "mirek": 366
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": false,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        },
+        {
+          "sent": {
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true
+            }
+          },
+          "reads": {
+            "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f": {
+              "on": false,
+              "brightness": 60,
+              "mirek": 366
+            },
+            "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
+              "on": true,
+              "brightness": 40,
+              "xy": [
+                0.5,
+                0.41
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "queues": [
+    {
+      "name": "one command per interval",
+      "interval_ms": 100,
+      "events": [
+        {
+          "t": 0,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "on": true
+          }
+        },
+        {
+          "t": 10,
+          "target": "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+          "state": {
+            "on": true
+          }
+        },
+        {
+          "t": 20,
+          "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+          "state": {
+            "on": true
+          }
+        }
+      ],
+      "sent": [
+        {
+          "t": 0,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "on": true
+          }
+        },
+        {
+          "t": 100,
+          "target": "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+          "state": {
+            "on": true
+          }
+        },
+        {
+          "t": 200,
+          "target": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234",
+          "state": {
+            "on": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "the latest value wins",
+      "interval_ms": 100,
+      "events": [
+        {
+          "t": 0,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "brightness": 10
+          }
+        },
+        {
+          "t": 5,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "brightness": 20
+          }
+        },
+        {
+          "t": 30,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "brightness": 30
+          }
+        },
+        {
+          "t": 60,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "brightness": 40,
+            "on": true
+          }
+        }
+      ],
+      "sent": [
+        {
+          "t": 0,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "brightness": 10
+          }
+        },
+        {
+          "t": 100,
+          "target": "hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "state": {
+            "brightness": 40,
+            "on": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a group once a second",
+      "interval_ms": 1000,
+      "events": [
+        {
+          "t": 0,
+          "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "state": {
+            "on": true
+          }
+        },
+        {
+          "t": 100,
+          "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "state": {
+            "brightness": 50
+          }
+        },
+        {
+          "t": 1500,
+          "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "state": {
+            "brightness": 60
+          }
+        }
+      ],
+      "sent": [
+        {
+          "t": 0,
+          "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "state": {
+            "on": true
+          }
+        },
+        {
+          "t": 1000,
+          "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "state": {
+            "brightness": 50
+          }
+        },
+        {
+          "t": 2000,
+          "target": "hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "state": {
+            "brightness": 60
+          }
+        }
+      ]
+    }
+  ]
+}

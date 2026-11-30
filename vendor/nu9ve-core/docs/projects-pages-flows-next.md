@@ -69,7 +69,7 @@ Agregar a `suite-ui` dos patrones con su regla: **barra lateral de modos** (acor
 | --- | --- | --- | --- |
 | 1 | `schedule_upcoming` y aviso previo | nove | Con la segunda app que programe (Clipper o nüün) |
 | 2 | Perfil de seguimiento en el navegador (B) | Sesión del navegador | Fase 5 de la versión 2 |
-| 3 | `nu9ve-project-v1` mínimo | Core, con nove y Clipper | Cuando el usuario conteste 3.1 |
+| 3 | `nu9ve-project-v1` mínimo | Core, con nove y Clipper | **Ya:** 3.1 contestada y rumbo aprobado (§5.4) |
 | 4 | `Nu9veNodeCanvas` | nove | Cuando nüün lo pida |
 | 5 | Patrones de ventana en `suite-ui` | nove | Tras el diseño H1–H2 de nove |
 
@@ -78,3 +78,6 @@ Agregar a `suite-ui` dos patrones con su regla: **barra lateral de modos** (acor
 1. **3.1, proyectos:** un proyecto es **de un perfil**. Pero un análisis de otro perfil puede **incluir datos** de ese proyecto si la persona lo pide (por ejemplo, datos del trabajo en un análisis personal): se refiere, no se copia ni se mueve. Falta decir cómo se pide y qué ve el otro perfil (sólo lectura).
 2. **3.2, páginas embebidas:** **A ahora y B después.** Y desde ya, diseñar cómo se obtiene y se guarda la sesión para usarla y mantenerla segura entre apps y por perfil, sin tener que reconfigurarla en cada app.
 3. **3.3.3, despertar:** **sí**, el agente puede lanzar el host de fondo de una app para una tarea programada, sólo si la persona lo autorizó para esa app y ese perfil.
+4. **Visto bueno al rumbo (2026-11-29):** `nu9ve-project-v1`, `schedule_upcoming` y el editor de nodos le parecen bien al usuario porque pueden crecer y escalar. Con eso:
+   - **`nu9ve-project-v1` puede empezar en el core** como propuesta: la pregunta de 3.1 ya está contestada (§5.1). Falta escribir cómo un perfil refiere datos de otro y qué ve (sólo lectura), y lo hace la sesión del core con nove y Clipper como primeros usuarios.
+   - **`schedule_upcoming` y `Nu9veNodeCanvas` nacen genéricos en nove**, con nombre `nu9ve-` y sin tipos de nove (como `nu9ve-algo`), para subir al core sin reescribirse cuando llegue la segunda app (Clipper o nüün para lo programado, nüün para los nodos).

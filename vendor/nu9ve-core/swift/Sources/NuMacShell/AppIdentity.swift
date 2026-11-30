@@ -16,6 +16,10 @@ public struct AppIdentity: Sendable {
     public let website: URL
     public let source: URL
     public let copyright: String
+    /// The language and region of the dates it shows: the app's language, from the localizations the bundle
+    /// declares (macos-app-v1 §1), with the person's region. `Locale.current` alone takes the system's
+    /// language, so a Spanish app on an English Mac would read «16 Nov 2026 at 6:52 p.m.».
+    public let locale: Locale
 
     /// Info.plist keys shared by every nu9ve app, so one script can stamp them all.
     public enum InfoKey {
@@ -30,7 +34,8 @@ public struct AppIdentity: Sendable {
         info: [String: Any]? = nil,
         website: URL = URL(string: "https://nu9ve.xyz")!,
         source: URL = URL(string: "https://github.com/nu9ve")!,
-        copyright: String? = nil
+        copyright: String? = nil,
+        locale: Locale? = nil
     ) {
         let info = info ?? bundle.infoDictionary
         self.name = name
@@ -44,6 +49,17 @@ public struct AppIdentity: Sendable {
         self.copyright = copyright
             ?? info?["NSHumanReadableCopyright"] as? String
             ?? "© nu9ve"
+        self.locale = locale ?? Self.interfaceLocale(languages: bundle.preferredLocalizations)
+    }
+
+    /// The first of the app's `languages` with the region of `current`; `current` when the app declares none.
+    public static func interfaceLocale(languages: [String], current: Locale = .current) -> Locale {
+        guard let first = languages.first(where: { $0 != "Base" }) else { return current }
+        var components = Locale.Components(identifier: first)
+        if components.languageComponents.region == nil, let region = current.region {
+            components.languageComponents.region = region
+        }
+        return Locale(components: components)
     }
 
     public var versionLine: String {
@@ -55,7 +71,9 @@ public struct AppIdentity: Sendable {
     public var revisionLine: String? {
         guard let buildID else { return nil }
         guard let buildDate else { return buildID }
-        return "\(buildID) · \(buildDate.formatted(date: .abbreviated, time: .shortened))"
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        style.locale = locale
+        return "\(buildID) · \(buildDate.formatted(style))"
     }
 
     /// One line to paste into a bug report.

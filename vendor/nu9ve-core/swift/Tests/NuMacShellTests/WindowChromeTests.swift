@@ -56,6 +56,59 @@ struct WindowChromeTests {
         #expect(window.appearance == nil)
     }
 
+    /// An app that creates its own window gives it to the state: the controls act on it and `isFullScreen`
+    /// follows it, without a `WindowChromeBridge`.
+    @Test func anAppCanGiveTheStateItsWindow() {
+        let window = window(with: NSView())
+        let shell = WindowShellState(window: window)
+        #expect(shell.window === window)
+        #expect(!shell.isFullScreen)
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+        #expect(shell.isFullScreen)
+        NotificationCenter.default.post(name: NSWindow.willExitFullScreenNotification, object: window)
+        #expect(!shell.isFullScreen)
+
+        // Another window replaces the first: the first one's notifications no longer count.
+        let other = self.window(with: NSView())
+        shell.window = other
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+        #expect(!shell.isFullScreen)
+
+        other.orderFront(nil)
+        shell.close()
+        #expect(!other.isVisible)
+    }
+
+    /// The tabs of a `Settings` window are a toolbar SwiftUI installs: with `keepsWindowToolbar` the bridge leaves
+    /// it, its style and the window's title alone, and still applies the theme. Without it, a window with no
+    /// toolbar of its own loses whatever toolbar it had, as before.
+    @Test func aSettingsWindowKeepsItsTabs() async {
+        for keeps in [true, false] {
+            let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: WindowShellState())
+            view.chrome = .init(title: "QA", background: .gray, isDark: true, usesSystemTitleBar: true,
+                                usesSquareCorners: false, showsToolbar: false, keepsWindowToolbar: keeps)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            let tabs = NSToolbar(identifier: "qa.settings.tabs")
+            window.toolbar = tabs
+            window.toolbarStyle = .preference
+            window.title = "General"
+            window.contentView = view
+            await settle()
+            #expect(window.appearance?.name == .darkAqua, "The theme applies either way")
+            if keeps {
+                #expect(window.toolbar === tabs)
+                #expect(window.toolbarStyle == .preference)
+                #expect(window.title == "General")
+                #expect(window.titleVisibility == .visible)
+            } else {
+                #expect(window.toolbar == nil)
+                #expect(window.title == "QA")
+            }
+        }
+    }
+
     @Test func theBarKeepsItsDefaultMinimumWidth() {
         let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: WindowShellState())
         let item = view.toolbar(NSToolbar(identifier: "qa"), itemForItemIdentifier: Self.barItem,

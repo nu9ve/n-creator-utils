@@ -26,6 +26,10 @@ rust/nu9ve-exchange
 # Desde nu9ve-mcp 0.3.0 (core 1ea3234, 2026-11-27): el control de la suite (nu9ve-surface-v1) y la señal de grabación.
 rust/nu9ve-midi
 rust/nu9ve-recording
+# Desde el agente 0.4.0 (core efa4e86, 2026-11-29): las luces por el motor suite (nu9ve-lights-v1).
+rust/nu9ve-lights
+rust/nu9ve-hue
+rust/nu9ve-kasa
 
 # Los roles de tema de la app de macOS.
 swift
@@ -58,3 +62,9 @@ scripts/check-boundary.sh
 # Firma y notarización de las apps de Mac (prácticas §2.1): build_media_app.py e install_media_app.py lo importan.
 scripts/nu9ve_sign.py
 scripts/test-nu9ve-sign.py
+
+# Los dos íconos de la app (nu9ve-icon-v1): el generador corre al empaquetar (build_media_app.py) hacia una carpeta
+# fuera de git; nada de lo generado se guarda aquí.
+brand/scripts
+brand/sources
+brand/fonts.json

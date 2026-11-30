@@ -63,9 +63,20 @@ public struct PeriodBarColors: Equatable, Sendable {
     /// Macintosh's pinstripes, rules and the borders of × − +: the ink in the original era, the user's color with
     /// «Con tu color» (the roles' `line`). Nil: the ink, for colors built by hand.
     public var line: Color?
+    /// The highlight and light shadow of Windows 9x's bevels: white and gray 128 in the original era, the roles'
+    /// `raised` and `line` with «Con tu color». Its face is `face`.
+    public var bevelHighlight: Color
+    public var bevelShadow: Color
+
+    /// Windows 9x's bevel with these colors.
+    public var bevel: Win9xBevel.Palette {
+        Win9xBevel.Palette(face: face, highlight: bevelHighlight, lightShadow: bevelShadow)
+    }
 
     public init(canvas: Color, surface: Color, ink: Color, accent: Color, caption: [Color],
-                face: Color = PeriodBarColors.silver, faceInk: Color = .black, line: Color? = nil) {
+                face: Color = PeriodBarColors.silver, faceInk: Color = .black, line: Color? = nil,
+                bevelHighlight: Color = Win9xBevel.Palette.original.highlight,
+                bevelShadow: Color = Win9xBevel.Palette.original.lightShadow) {
         self.canvas = canvas
         self.surface = surface
         self.ink = ink
@@ -74,6 +85,8 @@ public struct PeriodBarColors: Equatable, Sendable {
         self.face = face
         self.faceInk = faceInk
         self.line = line
+        self.bevelHighlight = bevelHighlight
+        self.bevelShadow = bevelShadow
     }
 
     /// The color of Macintosh's lines.
@@ -90,7 +103,9 @@ public struct PeriodBarColors: Equatable, Sendable {
             caption: Self.win9xCaption(seed: roles.seed),
             face: Self.color(roles.canvas),
             faceInk: Self.color(roles.ink),
-            line: Self.color(roles.line)
+            line: Self.color(roles.line),
+            bevelHighlight: Self.color(roles.raised),
+            bevelShadow: Self.color(roles.line)
         )
     }
 
@@ -246,7 +261,7 @@ public struct PeriodWindowControls: View {
             image.foregroundStyle(colors.faceInk)
                 .frame(width: 17, height: 15)
                 .background(colors.face)
-                .overlay(Win9xBevel())
+                .overlay(Win9xBevel(palette: colors.bevel))
         case .classicMac:
             // Paper and ink from the palette: white and black in the original era (nu9ve-theme-v1 §4 «Época»).
             image.foregroundStyle(colors.ink)
@@ -304,7 +319,7 @@ public struct PeriodRowBackground: View {
             case .terminal:
                 PeriodBarBackground(era: era, colors: colors)
             case .win9x:
-                colors.canvas.overlay(alignment: .bottom) { Win9xBevel(isRaised: false).frame(height: 2) }
+                colors.canvas.overlay(alignment: .bottom) { Win9xBevel(isRaised: false, palette: colors.bevel).frame(height: 2) }
             case .classicMac:
                 colors.canvas.overlay(alignment: .bottom) { Rectangle().fill(colors.rule).frame(height: 1) }
             }
@@ -485,6 +500,8 @@ public struct PeriodBarPlacement: Equatable, Sendable {
 extension EnvironmentValues {
     /// Nil outside a `PeriodWindowBar`'s row.
     @Entry public var periodBarPlacement: PeriodBarPlacement?
+    /// The colors of every `Win9xBevel()` below, unless it is given its own. The original silver by default.
+    @Entry public var win9xBevel: Win9xBevel.Palette = .original
 }
 
 /// Macintosh: a margin of paper around what sits on the pinstripes, as the title box had in System 7, so the
@@ -510,7 +527,7 @@ struct PeriodPlate: ViewModifier {
     func body(content: Content) -> some View {
         if let placement, placement.onCaption, placement.era == .win9x {
             content.padding(.horizontal, 6).frame(height: 22)
-                .background(placement.colors.face).overlay(Win9xBevel())
+                .background(placement.colors.face).overlay(Win9xBevel(palette: placement.colors.bevel))
         } else {
             content.modifier(PeriodClearing())
         }
@@ -525,33 +542,76 @@ extension View {
 }
 
 /// Windows 9x: a raised or sunken two-pixel bevel. Only a drawing.
+///
+/// Its colors come from `palette`, or else from the environment's `win9xBevel`, set once at the root with
+/// `.environment(\.win9xBevel, Win9xBevel.Palette(roles))`; without either it draws the original silver bevel.
 public struct Win9xBevel: View {
     var isRaised: Bool
-    /// The silver of a button's face.
+    private let palette: Palette?
+    @Environment(\.win9xBevel) private var environmentPalette
+
+    /// The silver of a button's face in the original era. With «Con tu color» the face is the roles' `canvas`
+    /// (`Palette.face`, `PeriodBarColors.face`).
     public static let face = Color(.sRGB, red: 192 / 255, green: 192 / 255, blue: 192 / 255)
     public static let highlight = Color.white
     public static let lightShadow = Color(.sRGB, red: 128 / 255, green: 128 / 255, blue: 128 / 255)
     public static let darkShadow = Color(.sRGB, red: 10 / 255, green: 10 / 255, blue: 10 / 255)
 
+    /// The face and the three edges of a bevel (nu9ve-theme-v1 §5 «Época»): the face is `canvas`, the highlight
+    /// `raised` and the light shadow `line`. In the original era these are silver, white and gray 128; with
+    /// «Con tu color» they carry the user's color and mode. The dark shadow stays the era's near-black.
+    public struct Palette: Equatable, Sendable {
+        public var face: Color
+        public var highlight: Color
+        public var lightShadow: Color
+        public var darkShadow: Color
+
+        public init(face: Color = PeriodBarColors.silver, highlight: Color = .white,
+                    lightShadow: Color = Color(.sRGB, red: 128 / 255, green: 128 / 255, blue: 128 / 255),
+                    darkShadow: Color = Color(.sRGB, red: 10 / 255, green: 10 / 255, blue: 10 / 255)) {
+            self.face = face
+            self.highlight = highlight
+            self.lightShadow = lightShadow
+            self.darkShadow = darkShadow
+        }
+
+        /// From the common roles of Windows 9x, in either era.
+        public init(_ roles: ThemeRoles) {
+            self.init(face: PeriodBarColors.color(roles.canvas), highlight: PeriodBarColors.color(roles.raised),
+                      lightShadow: PeriodBarColors.color(roles.line))
+        }
+
+        /// The classic silver bevel: the same colors as `Win9xBevel.face`, `highlight`, `lightShadow` and `darkShadow`.
+        public static let original = Palette()
+    }
+
     public init(isRaised: Bool = true) {
         self.isRaised = isRaised
+        palette = nil
+    }
+
+    /// A bevel with these colors, whatever the environment says.
+    public init(isRaised: Bool = true, palette: Palette) {
+        self.isRaised = isRaised
+        self.palette = palette
     }
 
     public var body: some View {
+        let colors = palette ?? environmentPalette
         GeometryReader { geometry in
             let size = geometry.size
             Path { path in
                 path.addRect(CGRect(x: 0, y: 0, width: size.width, height: 1))
                 path.addRect(CGRect(x: 0, y: 0, width: 1, height: size.height))
-            }.fill(isRaised ? Self.highlight : Self.darkShadow)
+            }.fill(isRaised ? colors.highlight : colors.darkShadow)
             Path { path in
                 path.addRect(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1))
                 path.addRect(CGRect(x: size.width - 1, y: 0, width: 1, height: size.height))
-            }.fill(isRaised ? Self.darkShadow : Self.highlight)
+            }.fill(isRaised ? colors.darkShadow : colors.highlight)
             Path { path in
                 path.addRect(CGRect(x: 1, y: size.height - 2, width: max(0, size.width - 2), height: 1))
                 path.addRect(CGRect(x: size.width - 2, y: 1, width: 1, height: max(0, size.height - 2)))
-            }.fill(Self.lightShadow)
+            }.fill(colors.lightShadow)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

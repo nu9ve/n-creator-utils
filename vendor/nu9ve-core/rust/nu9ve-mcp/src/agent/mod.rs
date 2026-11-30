@@ -3,6 +3,9 @@
 //! and reads the folders of paired machines. `serve` runs it in the background (serve.rs).
 
 pub mod install;
+// nu9ve-lights-v1: the suite's lights, served by the suite engine.
+#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
+mod lights;
 mod serve;
 // nu9ve-surface-v1: the controller of the whole suite. CoreMIDI, so macOS only for now (§10.4).
 #[cfg(target_os = "macos")]

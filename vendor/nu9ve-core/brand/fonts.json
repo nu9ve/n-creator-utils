@@ -1,0 +1,15 @@
+{
+  "comment": "Fuentes OFL de los íconos (nu9ve-icon-v1 §7), fijadas a un commit de google/fonts y a su sha256. make-icons.py las baja a brand/.fonts/ (fuera de git) y convierte el texto en trazados: los SVG no dependen de ellas.",
+  "source": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/",
+  "license": "OFL-1.1",
+  "fonts": {
+    "instrument-sans": {"path": "ofl/instrumentsans/InstrumentSans[wdth,wght].ttf", "sha256": "b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1", "use": "nüün original"},
+    "oswald": {"path": "ofl/oswald/Oswald[wght].ttf", "sha256": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817", "use": "devyat original"},
+    "libre-baskerville-italic": {"path": "ofl/librebaskerville/LibreBaskerville-Italic[wght].ttf", "sha256": "223959683dc73ec4437bd61fabaa4b3f22209e22855ffd3aee36ba61a5116e97", "use": "nove original"},
+    "bodoni-moda-italic": {"path": "ofl/bodonimoda/BodoniModa-Italic[opsz,wght].ttf", "sha256": "dfff1619f8f6871c6372f8855b67211f9a73b4e93d45aca868cd8f46a48622de", "use": "neuf original"},
+    "bodoni-moda": {"path": "ofl/bodonimoda/BodoniModa[opsz,wght].ttf", "sha256": "550f5e34ee0a828d7941b1fe9bc58b34e5260d3f33a61532e6d0a0114e79a5cf", "use": "neuf original"},
+    "shippori-mincho-bold": {"path": "ofl/shipporimincho/ShipporiMincho-Bold.ttf", "sha256": "63bc4eddc74793f671c3ab827c5175e773ffbe569d0bf50ee65375ea9e3bc286", "use": "kyū original"},
+    "zen-kaku-gothic-new-light": {"path": "ofl/zenkakugothicnew/ZenKakuGothicNew-Light.ttf", "sha256": "ad4e9733f96397ed0c99c295d9b3b56e39a0e0bc02b0ac56ce3ade7793a1eef1", "use": "kyū Bender"},
+    "vt323": {"path": "ofl/vt323/VT323-Regular.ttf", "sha256": "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d", "use": "clipper y nu9ve originales"}
+  }
+}

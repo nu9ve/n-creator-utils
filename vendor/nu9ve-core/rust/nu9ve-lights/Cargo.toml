@@ -1,0 +1,22 @@
+[package]
+name = "nu9ve-lights"
+description = "Lights of the suite (nu9ve-lights-v1): fixtures, states and what to send, looks in layers, holds that restore, the bridge queue, and the trait every protocol implements"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+# Library files, states and snapshots are JSON. MIT or Apache-2.0.
+serde_json = "=1.0.154"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[dev-dependencies]
+# A folder for the fake protocol's QA files. MIT or Apache-2.0.
+tempfile = "=3.27.0"

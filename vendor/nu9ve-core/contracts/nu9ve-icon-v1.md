@@ -1,6 +1,6 @@
 # Ícono de las apps de nu9ve v1
 
-Estado: propuesta (2026-11-29). El generador está en el core; ninguna app usa los íconos todavía.
+Estado: propuesta (2026-11-29). El generador está en el core y cada app lo corre al empaquetar; ninguna app usa los íconos todavía.
 
 Cada app tiene **dos íconos**: el **Bender**, por omisión, que es el de la línea futurista y lleva el nombre Bender, y el **original**, su throwback con el material de su país y su época. La persona elige cuál ve en Ajustes → Apariencia → Ícono. Los dos salen de un solo generador en [`brand/`](../brand/README.md), así que cambiar el chasis cambia todas las apps a la vez.
 
@@ -60,8 +60,11 @@ El generador escribe en `<salida>/<clave>/<variante>/`, con `<variante>` `bender
 | `template.svg`, `template-18.png`, `template-36.png` | Plantilla monocroma de la barra de menús (18 pt, @1x y @2x) | Bender |
 | `mark.svg`, `mark.pdf`, `mark-20.png`, `mark-20@2x.png`, `mark-20@3x.png` | La marca de la barra de título: el glifo solo, sin loseta, recortado a su borde, monocromo y con el mismo trazo del ícono, el peso de las líneas del cristal de Fractos. El PDF es vectorial, para el catálogo de Xcode | Bender |
 
-- **Debe:** el core guarda el generador, sus fuentes y una vista previa, no lo generado (`brand/icons/` está fuera de git). Cada app genera sólo su carpeta y la sube a su propio repo: `python3 -I <core>/brand/scripts/make-icons.py <clave> --out <carpeta de la app>`. Así nada se guarda dos veces.
-- **Debe:** los archivos no se editan en la app. Un cambio de diseño va al generador del core, con su entrada en el CHANGELOG, y cada app vuelve a generar lo suyo en un cambio propio.
+- **Debe:** **ningún repo guarda lo generado**, ni el core ni las apps (decisión del usuario, 2026-11-29). El core guarda el generador, la lista de fuentes y una vista previa.
+- **Debe:** cada app fija el generador en su `vendor/nu9ve-core.paths` (`brand/scripts`, `brand/sources`, `brand/fonts.json` y este contrato) y lo corre **en su paso de empaquetado**, hacia una carpeta fuera de git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py <clave> --out <carpeta de build>`. Así, al volver a fijar el core, su siguiente build sale con los íconos al día, sin un commit de íconos.
+- **Debe:** desde una copia fijada el generador no escribe nada dentro de ella: `--out` va fuera de `vendor/nu9ve-core/` (si no, se niega), no deja `__pycache__` y baja las fuentes a la caché del usuario (§7). Así `sync-core.sh --check` sigue en verde.
+- **Debe:** generar es determinista: sin cambios de diseño da los mismos bytes (la fecha del PDF va fija con `SOURCE_DATE_EPOCH`).
+- **Debe:** los archivos no se editan en la app. Un cambio de diseño va al generador del core, con su entrada en el CHANGELOG, y llega a cada app con su siguiente fijado.
 - **Debe:** los SVG no usan `<text>`: todo texto va como trazado (§7), así que se ven igual en cualquier máquina.
 
 ## 5. La preferencia
@@ -108,14 +111,14 @@ Sólo fuentes OFL (decisión del usuario, 2026-11-29): la licencia de macOS deja
 | kyū Bender (el 九 de neón) | Zen Kaku Gothic New Light | Hiragino Kaku Gothic |
 | clipper y nu9ve originales (la terminal, la etiqueta) | VT323 | Menlo |
 
-- **Debe:** las fuentes se fijan en [`brand/fonts.json`](../brand/fonts.json) a un commit de `google/fonts` y a su sha256. El generador las baja a `brand/.fonts/` (fuera de git), las comprueba y dibuja el texto como trazados: ni el core ni las apps distribuyen el archivo de la fuente.
+- **Debe:** las fuentes se fijan en [`brand/fonts.json`](../brand/fonts.json) a un commit de `google/fonts` y a su sha256. El generador las baja una vez a la caché del usuario (`~/Library/Caches/nu9ve/brand-fonts`, o `NU9VE_BRAND_FONTS`), nunca dentro de un repo, las comprueba y dibuja el texto como trazados: ni el core ni las apps distribuyen el archivo de la fuente.
 - **Debe:** una fuente nueva entra sólo si es OFL, con su línea en `fonts.json`.
 
 ## 8. Regenerar
 
 ```bash
 python3 -I brand/scripts/make-icons.py                       # todas, en brand/icons/ (local) y la vista previa
-python3 -I brand/scripts/make-icons.py kyu --out ../kyu/Icons  # la de una app, en su repo
+python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py kyu --out build/icons  # en kyu, al empaquetar
 ```
 
 Corre en macOS con `rsvg-convert` y `magick` (Homebrew), `iconutil`, Pillow y fontTools. Las fuentes del §7 se bajan solas la primera vez. Detalles en [`brand/`](../brand/README.md).
@@ -128,3 +131,4 @@ Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-icon-
 
 - **2026-11-29:** primera versión: dos íconos por app, nombres, archivos en `brand/icons/`, la preferencia `icon` y cómo se aplica en cada plataforma.
 - **2026-11-29:** fuentes OFL fijadas por hash y texto como trazados (§7, decidido); la marca de la barra de título (§4 y §6).
+- **2026-11-29:** cada app genera sus íconos al empaquetar desde su copia fijada del generador; ningún repo guarda lo generado (§4, decisión del usuario). Generar es determinista y no escribe dentro de la copia fijada; las fuentes van a la caché del usuario (§7). Los nombres Bender son del ícono y de la marca: renombrar un bundle es aparte y no frena adoptarlos.
