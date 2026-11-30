@@ -1526,4 +1526,330 @@ esac
         assert_eq!(run(&s, &args).unwrap_err().code, "plan_changed");
         assert!(s.work.join(PUBLISHED).exists());
     }
+
+    /// Edits the fake Clipper of `editorial_fixture` in place (it is a shell script in the state folder).
+    fn patch_clipper(s: &Setup, from: &str, to: &str) {
+        let path = s.home.join("clipper");
+        let script = std::fs::read_to_string(&path).unwrap();
+        assert!(script.contains(from), "fake Clipper has no {from:?}");
+        std::fs::write(path, script.replacen(from, to, 1)).unwrap();
+    }
+
+    /// Makes one fake Clipper subcommand fail, as an offline or unknown Clipper would.
+    fn fail_clipper(s: &Setup, command: &str) {
+        patch_clipper(
+            s,
+            "set -eu\n",
+            &format!("set -eu\n[ \"$2\" != {command} ] || exit 3\n"),
+        );
+    }
+
+    /// Records every fake Clipper subcommand in `<state>/calls`.
+    fn log_clipper(s: &Setup) {
+        let log = s.home.join("calls");
+        patch_clipper(
+            s,
+            "set -eu\n",
+            &format!("set -eu\nprintf '%s\\n' \"$2\" >> '{}'\n", log.display()),
+        );
+    }
+
+    fn clipper_calls(s: &Setup) -> Vec<String> {
+        std::fs::read_to_string(s.home.join("calls"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn editorial_work_kept(s: &Setup) {
+        assert!(s.work.join(RAW).exists(), "raw kept");
+        assert!(s.work.join(RENDER).exists(), "intermediate kept");
+        assert!(s.work.join(PUBLISHED).exists(), "published final kept");
+        assert!(s.work.join(UNPUBLISHED).exists(), "unpublished final kept");
+        assert!(
+            s.work
+                .join("001_proyectos/general/intro/renders/Keep.fcpbundle/project.json")
+                .exists()
+        );
+        assert_eq!(std::fs::read(s.archive.join(ARCHIVE_RAW)).unwrap(), b"raw");
+    }
+
+    #[test]
+    fn closeout_keeps_all_work_when_clipper_dependencies_are_unknown_or_a_volume_is_offline() {
+        // test_unknown_dependencies_and_offline_volumes_retain_work
+        let mut s = editorial_fixture();
+        std::fs::remove_dir_all(s.work.join(CLIPPER)).unwrap();
+        let plan = full_review(&s);
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        fail_clipper(&s, "deps");
+        let error = run(&s, &args).unwrap_err();
+        assert_eq!(error.code, "clipper_failed", "{}", error.message);
+        editorial_work_kept(&s);
+        patch_clipper(&s, "[ \"$2\" != deps ] || exit 3\n", "");
+        s.backend
+            .offline
+            .insert(crate::volumes::normalize(&s.archive));
+        assert_eq!(run(&s, &args).unwrap_err().code, "volume_offline");
+        editorial_work_kept(&s);
+        assert!(
+            Catalog::open(&s.home)
+                .unwrap()
+                .get("project-released:p1")
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn closeout_corruption_of_a_backup_during_release_blocks_every_discard() {
+        // test_corruption_during_release_blocks_intermediate_discard
+        let s = editorial_fixture();
+        std::fs::remove_dir_all(s.work.join(CLIPPER)).unwrap();
+        let plan = full_review(&s);
+        let id = text(&plan, "id");
+        let args = json!({"plan_id": id, "digest": plan["digest"], "confirm_discard": true});
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .set(
+                &format!("closure-consent:{id}"),
+                &json!({"digest": plan["digest"]}),
+            )
+            .unwrap();
+        let fired = std::cell::Cell::new(false);
+        let archived_final = s.archive.join(PUBLISHED);
+        let error = release::apply_reviewed(
+            &s.home,
+            &s.backend,
+            &args,
+            |_| Ok(json!({"blockers": [], "relinks": []})),
+            &|stage, _| {
+                if stage == "before_unlink" && !fired.replace(true) {
+                    // Same size, different bytes: only a fresh hash can tell.
+                    std::fs::write(&archived_final, b"xxxxxxxxx").unwrap();
+                }
+                Ok(())
+            },
+            true,
+        )
+        .unwrap_err();
+        assert!(fired.get(), "the release reached its first unlink");
+        assert_eq!(error.code, "checksum_mismatch", "{}", error.message);
+        editorial_work_kept(&s);
+        let stored = Catalog::open(&s.home)
+            .unwrap()
+            .get(&format!("release:{id}"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored["cleaned"], json!({}), "nothing journaled as deleted");
+    }
+
+    #[test]
+    fn closeout_stops_when_an_unpublished_work_copy_changed_after_review() {
+        // test_changed_unpublished_work_copy_blocks_other_removals
+        let s = editorial_fixture();
+        let plan = full_review(&s);
+        assert!(
+            plan["closure_finals"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["keep_work"] == true && f["original"]["path"] == UNPUBLISHED)
+        );
+        assert!(plan["closure_copies"].as_array().unwrap().is_empty());
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        std::fs::write(s.work.join(UNPUBLISHED), b"new version").unwrap();
+        let error = run(&s, &args).unwrap_err();
+        assert_eq!(error.code, "source_changed");
+        assert!(
+            error.message.contains("conservada cambió"),
+            "{}",
+            error.message
+        );
+        editorial_work_kept(&s);
+        assert_eq!(
+            std::fs::read(s.work.join(UNPUBLISHED)).unwrap(),
+            b"new version"
+        );
+    }
+
+    #[test]
+    fn closeout_link_change_after_review_invalidates_the_plan() {
+        // test_link_change_after_review_invalidates_the_plan
+        let s = editorial_fixture();
+        std::fs::remove_dir_all(s.work.join(CLIPPER)).unwrap();
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .db()
+            .execute("INSERT INTO projects VALUES('p2','general','linked')", [])
+            .unwrap();
+        crate::settings::closure_link(&s.home, &json!({"project_id":"p1","other_id":"p2"}))
+            .unwrap();
+        let render = "001_proyectos/general/linked/renders/linked.mov";
+        put(&s.work, render, b"linked render");
+        let plan = full_review(&s);
+        assert_eq!(plan["closure_group"], json!(["p1", "p2"]));
+        crate::settings::closure_link(
+            &s.home,
+            &json!({"project_id":"p1","other_id":"p2","linked":false}),
+        )
+        .unwrap();
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        assert_eq!(run(&s, &args).unwrap_err().code, "plan_changed");
+        assert!(s.work.join(render).exists());
+        editorial_work_kept(&s);
+    }
+
+    #[test]
+    fn closeout_discards_clipper_regenerables_only_with_a_complete_matching_answer() {
+        // test_clipper_regenerables_need_a_complete_matching_answer
+        type Break = fn(&Setup);
+        let cases: [(&str, Break); 5] = [
+            ("not preselected", |s| {
+                patch_clipper(
+                    s,
+                    r#""default_selected":true"#,
+                    r#""default_selected":false"#,
+                )
+            }),
+            ("incomplete", |s| {
+                patch_clipper(
+                    s,
+                    r#""inventory_complete":true"#,
+                    r#""inventory_complete":false"#,
+                )
+            }),
+            ("other folder", |s| {
+                // The cleanup-plan answer is the script's first document with a project_root.
+                patch_clipper(s, r#""project_root":""#, r#""project_root":"/elsewhere"#)
+            }),
+            ("bad schema", |s| {
+                patch_clipper(
+                    s,
+                    "clipper-regenerable-files/1",
+                    "clipper-regenerable-files/2",
+                )
+            }),
+            ("unknown Clipper", |s| fail_clipper(s, "cleanup-plan")),
+        ];
+        let cache = format!("{CLIPPER}/cache/stalker/abc.wav");
+        for (name, break_answer) in cases {
+            let s = editorial_fixture();
+            put(&s.work, &cache, b"extracted audio");
+            break_answer(&s);
+            log_clipper(&s);
+            let plan = full_review(&s);
+            assert_eq!(plan["clipper_regenerable"], json!([]), "{name}");
+            assert!(
+                plan["retained_editors"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|note| note.starts_with(&format!("{CLIPPER}:"))),
+                "{name}: {}",
+                plan["retained_editors"]
+            );
+            let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+            let done = run(&s, &args).unwrap();
+            assert_eq!(done["state"], "completed", "{name}");
+            assert_eq!(done["clipper_cleaned"], json!({}), "{name}");
+            assert!(
+                !clipper_calls(&s).iter().any(|call| call == "cleanup"),
+                "{name}: Clipper was never asked to delete"
+            );
+            for kept in [
+                cache.clone(),
+                format!("{CLIPPER}/clipper-project.json"),
+                format!("{CLIPPER}/transcripts/clip.srt"),
+            ] {
+                assert!(s.work.join(&kept).exists(), "{name}: {kept}");
+            }
+        }
+    }
+
+    #[test]
+    fn closeout_after_raws_were_already_released_discards_the_rest_without_error() {
+        // test_already_released_raws_do_not_block_remaining_intermediates
+        let s = editorial_fixture();
+        std::fs::remove_dir_all(s.work.join(CLIPPER)).unwrap();
+        let raw = release::plan_release(
+            &s.home,
+            &s.backend,
+            &json!({"archive":"MEDIA","work":"EDICION","path":"001_proyectos/general_raw/intro","project":"intro"}),
+        )
+        .unwrap();
+        let raw_args = json!({"plan_id": raw["id"], "digest": raw["digest"]});
+        let released = release::apply_reviewed(
+            &s.home,
+            &s.backend,
+            &raw_args,
+            |_| Ok(json!({"blockers": [], "relinks": []})),
+            &|_, _| Ok(()),
+            false,
+        )
+        .unwrap();
+        assert_eq!(released["state"], "completed");
+        assert!(!s.work.join(RAW).exists());
+        let plan = full_review(&s);
+        assert!(
+            plan["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|entry| entry["category"] != "raw")
+        );
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        assert_eq!(run(&s, &args).unwrap()["state"], "completed");
+        assert!(!s.work.join(RENDER).exists());
+        assert!(s.work.join(UNPUBLISHED).exists());
+        assert!(
+            s.work
+                .join("001_proyectos/general/intro/renders/Keep.fcpbundle/project.json")
+                .exists()
+        );
+        assert_eq!(std::fs::read(s.archive.join(ARCHIVE_RAW)).unwrap(), b"raw");
+        assert_eq!(
+            std::fs::read(s.archive.join(PUBLISHED)).unwrap(),
+            b"published"
+        );
+    }
+
+    #[test]
+    fn closeout_without_release_keeps_stamped_backups_and_stops_when_one_changes() {
+        // test_apply_without_release_watches_reviewed_stamps_instead_of_rehashing, observable outcome only:
+        // Rust's verify_finals hashes every backup again on apply (slower, not less safe).
+        let s = editorial_fixture();
+        std::fs::remove_dir_all(s.work.join(CLIPPER)).unwrap();
+        let first = full_review(&s);
+        let args = json!({"plan_id":first["id"],"digest":first["digest"],"confirm_discard":true});
+        assert_eq!(run(&s, &args).unwrap()["state"], "completed");
+        let plan = full_review(&s);
+        assert_eq!(
+            (&plan["entries"], &plan["closure_copies"]),
+            (&json!([]), &json!([]))
+        );
+        assert!(
+            plan["closure_finals"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|f| f["archive_stamp"].is_object()),
+            "the review stamped every backup copy"
+        );
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        assert_eq!(run(&s, &args).unwrap()["state"], "completed");
+        assert!(s.work.join(UNPUBLISHED).exists());
+        let plan = full_review(&s);
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        std::fs::write(s.archive.join(PUBLISHED), b"tampered!").unwrap();
+        let error = run(&s, &args).unwrap_err();
+        assert_eq!(error.code, "checksum_mismatch");
+        assert!(error.message.contains("íntegro"), "{}", error.message);
+        assert!(s.work.join(UNPUBLISHED).exists());
+        assert_eq!(
+            std::fs::read(s.archive.join(UNPUBLISHED)).unwrap(),
+            b"preview"
+        );
+    }
 }

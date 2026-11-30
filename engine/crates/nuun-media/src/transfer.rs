@@ -127,6 +127,13 @@ impl Meter {
     }
 }
 
+// Tests only: the next copy read of this source path comes back corrupted, as one bad read from a card would feed
+// every replica the same wrong bytes (tests/test_media_engine.py `test_transient_bad_source_read_never_cleans_card`).
+#[cfg(test)]
+thread_local! {
+    static CORRUPT_NEXT_COPY_READ: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
 /// SHA-256 of a whole open file from its start (Python `hash_fd`), counting bytes for progress.
 pub(crate) fn hash_file(
     file: &mut (impl Read + Seek),
@@ -587,6 +594,13 @@ impl<'a> Transfer<'a> {
             if filled == 0 {
                 break;
             }
+            #[cfg(test)]
+            CORRUPT_NEXT_COPY_READ.with(|wanted| {
+                if wanted.borrow().as_deref() == Some(source_rel) {
+                    wanted.borrow_mut().take();
+                    block[..filled].fill(b'X');
+                }
+            });
             hasher.update(&block[..filled]);
             // Every destination is written in parallel while the next block is read (two disks, two writers).
             let (data, size) = (&block[..filled], filled);
@@ -1856,6 +1870,75 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
         );
     }
 
+    /// finals.py `test_one_physical_disk_or_clipper_use_refuses_to_free` (apply half): Clipper starts using a final
+    /// after review, before apply or during the copy; the move stops and the source stays.
+    #[cfg(unix)]
+    #[test]
+    fn finals_clipper_starts_using_after_review_and_nothing_is_freed() {
+        use std::os::unix::fs::PermissionsExt;
+        for stage in ["before_apply", "before_cleanup"] {
+            let s = crate::volumes::test_backend::setup();
+            let folder = s.work.join("002_finales/canal-a/03_subidos");
+            std::fs::create_dir_all(&folder).unwrap();
+            let source = folder.join("26-11-12-final.mov");
+            std::fs::write(&source, b"final").unwrap();
+            let answer = s.home.join("clipper-report.json");
+            let report = |assets: Value| {
+                json!({"schema": "clipper-library-deps/1", "capabilities": ["media-release-lock/1"],
+                       "projects": [{"clipper_root": "/fixture/project", "relinks": [], "assets": assets}],
+                       "offline_projects": []})
+                .to_string()
+            };
+            let queued = report(json!([{"asset_id": "a1", "path": source, "in_use": false,
+                                        "queued_exports": ["q1"], "items": []}]));
+            std::fs::write(&answer, report(json!([]))).unwrap();
+            let clipper = s.home.join("clipper-fixture");
+            std::fs::write(&clipper, format!("#!/bin/sh\ncat '{}'\n", answer.display())).unwrap();
+            std::fs::set_permissions(&clipper, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let catalog = WritableCatalog::open(&s.home).unwrap();
+            catalog.set("clipper-executable", &json!(clipper)).unwrap();
+            let plan = crate::planner::build_plan(&s.home, &s.backend, &json!({
+                "source": folder, "archive": "MEDIA", "project": "finales", "profile": "canal-a",
+                "archive_only": true, "confirm_archive_only": true, "work_decision": "skipped",
+                "cleanup": true, "source_kind": "delivery", "finals_route": true, "camera": "generic",
+            }))
+            .unwrap();
+            if stage == "before_apply" {
+                std::fs::write(&answer, &queued).unwrap();
+            }
+            let guard = crate::clipper_release::Guard::acquire_at(
+                &s.home,
+                s.home.with_file_name("clipper-home"),
+            )
+            .unwrap();
+            let _lock = crate::catalog::writer_lock(&s.home).unwrap();
+            let hook = |at: &str, _: &Value| {
+                if at == stage {
+                    std::fs::write(&answer, &queued).unwrap();
+                }
+                Ok(())
+            };
+            let mut transfer = Transfer::new(&s.home, &catalog, &s.backend, &hook);
+            transfer.clipper_guard = Some(&guard);
+            let error = transfer.apply(&plan, text(&plan, "digest")).unwrap_err();
+            assert_eq!(error.code, "source_in_use", "{stage}");
+            assert!(
+                error.message.contains("Exportación en cola"),
+                "{stage}: {}",
+                error.message
+            );
+            assert_eq!(std::fs::read(&source).unwrap(), b"final", "{stage}");
+            let archived = s
+                .archive
+                .join("002_finales/canal-a/2026/26-11-12-final.mov");
+            if stage == "before_apply" {
+                assert!(!archived.exists(), "nothing is copied before the check");
+            } else {
+                assert_eq!(std::fs::read(&archived).unwrap(), b"final");
+            }
+        }
+    }
+
     #[test]
     fn verified_both_destinations_then_cleanup_and_idempotent_retry() {
         let s = fixture();
@@ -2241,6 +2324,72 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
                 .contains("changed during cleanup")
         );
         assert!(s.card.join("DCIM/photo.JPG").exists() && s.card.join("DCIM/photo.DNG").exists());
+    }
+
+    /// A disk with the right name but another identity, and too little space, are refused at planning: nothing copied.
+    #[test]
+    fn a_wrong_disk_with_the_same_name_or_low_space_blocks_before_copy() {
+        let mut s = fixture();
+        let params = json!({"source": s.card.display().to_string(), "archive": "MEDIA", "work": "EDICION",
+                            "project": "intro", "profile": "canal-a", "cleanup": true});
+        s.backend
+            .replaced
+            .insert(crate::volumes::normalize(&s.archive));
+        assert!(crate::planner::build_plan(&s.home, &s.backend, &params).is_err());
+        s.backend.replaced.clear();
+        s.backend
+            .low_space
+            .insert(crate::volumes::normalize(&s.work));
+        let error = crate::planner::build_plan(&s.home, &s.backend, &params).unwrap_err();
+        assert!(error.message.contains("space"), "{}", error.message);
+        assert_eq!(std::fs::read_dir(&s.archive).unwrap().count(), 0);
+    }
+
+    /// Links are never followed: one in the source refuses the plan, one in a destination fails the copy, and the
+    /// card keeps its files.
+    #[cfg(unix)]
+    #[test]
+    fn links_in_the_source_or_a_destination_are_never_followed() {
+        let s = fixture();
+        let params = json!({"source": s.card.display().to_string(), "archive": "MEDIA", "work": "EDICION",
+                            "project": "intro", "profile": "canal-a", "cleanup": true});
+        std::os::unix::fs::symlink(&s.archive, s.card.join("linked")).unwrap();
+        assert!(crate::planner::build_plan(&s.home, &s.backend, &params).is_err());
+        std::fs::remove_file(s.card.join("linked")).unwrap();
+        let plan = plan(&s, json!({}));
+        std::os::unix::fs::symlink(&s.work, s.archive.join("001_raw")).unwrap();
+        assert!(run(&s, &plan, &ok()).is_err());
+        assert!(s.card.join("DCIM/photo.JPG").exists() && s.card.join("DCIM/photo.DNG").exists());
+        assert_eq!(
+            count(&s.work, ".JPG"),
+            0,
+            "nothing written through the link"
+        );
+    }
+
+    /// One corrupted card read feeds both replicas the same wrong bytes: they verify against each other, so only the
+    /// fresh re-read before unlink can catch it, and the card keeps its file.
+    #[test]
+    fn a_transient_bad_source_read_never_cleans_the_card() {
+        let s = fixture();
+        let plan = plan(&s, json!({}));
+        CORRUPT_NEXT_COPY_READ.with(|wanted| *wanted.borrow_mut() = Some("DCIM/photo.JPG".into()));
+        let error = run(&s, &plan, &ok()).unwrap_err();
+        assert_eq!(error.code, "checksum_mismatch");
+        assert!(
+            error.message.contains("Source re-read differs"),
+            "{}",
+            error.message
+        );
+        assert_eq!(
+            std::fs::read(s.card.join("DCIM/photo.JPG")).unwrap(),
+            b"photo-data"
+        );
+        // The DNG read well and re-read the same, so it may leave the card (Python checks only the JPG too).
+        assert!(
+            CORRUPT_NEXT_COPY_READ.with(|wanted| wanted.borrow().is_none()),
+            "the copy read the file"
+        );
     }
 
     #[test]

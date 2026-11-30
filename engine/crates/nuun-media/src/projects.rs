@@ -1611,6 +1611,193 @@ mod tests {
         );
     }
 
+    /// A published final below `002_finales/canal-a/<folder>` on the editing disk.
+    fn published_final(
+        s: &crate::volumes::test_backend::Setup,
+        folder: &str,
+        name: &str,
+    ) -> PathBuf {
+        let path = s.work.join("002_finales/canal-a").join(folder).join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"final").unwrap();
+        path
+    }
+
+    /// Nothing of this profile reached the archive's finals.
+    fn no_finals_on_archive(s: &crate::volumes::test_backend::Setup) {
+        assert!(!s.archive.join("002_finales/canal-a").exists());
+    }
+
+    /// A fixture Clipper that answers whatever `clipper-report.json` holds, so a test can change it between calls.
+    #[cfg(unix)]
+    fn fixture_clipper(s: &crate::volumes::test_backend::Setup, report: &Value) {
+        use std::os::unix::fs::PermissionsExt;
+        let answer = s.home.join("clipper-report.json");
+        std::fs::write(&answer, report.to_string()).unwrap();
+        let clipper = s.home.join("clipper-fixture");
+        std::fs::write(&clipper, format!("#!/bin/sh\ncat '{}'\n", answer.display())).unwrap();
+        std::fs::set_permissions(&clipper, std::fs::Permissions::from_mode(0o700)).unwrap();
+        crate::catalog::WritableCatalog::open(&s.home)
+            .unwrap()
+            .set("clipper-executable", &json!(clipper))
+            .unwrap();
+    }
+
+    #[cfg(unix)]
+    fn clipper_report(projects: Value, offline: Value) -> Value {
+        json!({"schema": "clipper-library-deps/1", "capabilities": ["media-release-lock/1"],
+               "projects": projects, "offline_projects": offline})
+    }
+
+    /// finals.py `test_one_physical_disk_or_clipper_use_refuses_to_free` (planning half): a final Clipper uses is
+    /// never planned for release; keeping the source is still offered.
+    #[cfg(unix)]
+    #[test]
+    fn finals_clipper_uses_refuse_release_and_keep_the_source() {
+        let s = crate::volumes::test_backend::setup();
+        let source = published_final(&s, "03_subidos", "a.mov");
+        fixture_clipper(
+            &s,
+            &clipper_report(
+                json!([{"clipper_root": "/fixture/project", "relinks": [], "assets": [{
+                    "asset_id": "a1", "path": source, "in_use": true, "queued_exports": [], "items": []}]}]),
+                json!([]),
+            ),
+        );
+        let error = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a"})).unwrap_err();
+        assert_eq!(error.code, "source_in_use");
+        assert!(error.message.contains("a.mov"), "{}", error.message);
+        let kept = plan_finals(
+            &s.home,
+            &s.backend,
+            &json!({"profile": "canal-a", "release": false}),
+        )
+        .unwrap();
+        assert_eq!(kept["cleanup"], false);
+        assert_eq!(std::fs::read(&source).unwrap(), b"final");
+        no_finals_on_archive(&s);
+    }
+
+    /// finals.py `test_one_physical_disk_or_clipper_use_refuses_to_free` (last half): backup and editing disk on one
+    /// physical disk never free the finals.
+    #[test]
+    fn finals_on_one_physical_disk_refuse_release() {
+        let mut s = crate::volumes::test_backend::setup();
+        let source = published_final(&s, "03_subidos", "a.mov");
+        for root in [s.work.clone(), s.archive.clone()] {
+            s.backend
+                .physical
+                .insert(volumes::normalize(&root), "same".into());
+        }
+        let error = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a"})).unwrap_err();
+        assert_eq!(error.code, "same_physical_disk");
+        assert_eq!(std::fs::read(&source).unwrap(), b"final");
+        no_finals_on_archive(&s);
+    }
+
+    /// finals.py `test_unknown_or_offline_clipper_retains_published_finals`: a known Clipper that cannot be run, or
+    /// one with disconnected projects, refuses the release; keeping the source is still offered.
+    #[cfg(unix)]
+    #[test]
+    fn unknown_or_offline_clipper_retains_published_finals() {
+        let s = crate::volumes::test_backend::setup();
+        let source = published_final(&s, "03_subidos", "a.mov");
+        // Configured (so known) but missing: never treated as "never configured".
+        crate::catalog::WritableCatalog::open(&s.home)
+            .unwrap()
+            .set("clipper-executable", &json!(s.home.join("missing-clipper")))
+            .unwrap();
+        let error = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a"})).unwrap_err();
+        assert_eq!(error.code, "clipper_unavailable");
+        let kept = plan_finals(
+            &s.home,
+            &s.backend,
+            &json!({"profile": "canal-a", "release": false}),
+        )
+        .unwrap();
+        assert_eq!(kept["cleanup"], false);
+        fixture_clipper(
+            &s,
+            &clipper_report(json!([]), json!([{"clipper_root": "/fixture/offline"}])),
+        );
+        let error = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a"})).unwrap_err();
+        assert_eq!(error.code, "source_in_use");
+        assert!(
+            error.message.contains(crate::clipper::OFFLINE_PROJECTS),
+            "{}",
+            error.message
+        );
+        assert_eq!(std::fs::read(&source).unwrap(), b"final");
+        no_finals_on_archive(&s);
+    }
+
+    /// finals.py `test_a_different_file_at_the_destination_blocks_and_nothing_is_written`.
+    #[test]
+    fn a_different_final_at_the_destination_blocks_and_nothing_is_written() {
+        let s = crate::volumes::test_backend::setup();
+        let source = published_final(&s, "03_subidos", "26-10-27-terra.mov");
+        let occupied = s
+            .archive
+            .join("002_finales/canal-a/2026/26-10-27-terra.mov");
+        std::fs::create_dir_all(occupied.parent().unwrap()).unwrap();
+        std::fs::write(&occupied, b"another final").unwrap();
+        let error = plan_finals(
+            &s.home,
+            &s.backend,
+            &json!({"profile": "canal-a", "release": false}),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "destination_conflict");
+        assert_eq!(std::fs::read(&occupied).unwrap(), b"another final");
+        assert_eq!(std::fs::read(&source).unwrap(), b"final");
+        let left: Vec<_> = std::fs::read_dir(occupied.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(left, ["26-10-27-terra.mov"]);
+    }
+
+    /// finals.py `test_needs_a_published_folder_and_both_disks`.
+    #[test]
+    fn finals_need_a_published_folder_and_both_disks() {
+        let mut s = crate::volumes::test_backend::setup();
+        let source = published_final(&s, "02_shorts", "a.mov");
+        let error = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a"})).unwrap_err();
+        assert_eq!(error.code, "no_published_folder");
+        let archive = volumes::normalize(&s.archive);
+        s.backend.offline.insert(archive);
+        let error = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a"})).unwrap_err();
+        assert_eq!(error.code, "archive_offline");
+        assert_eq!(std::fs::read(&source).unwrap(), b"final");
+        no_finals_on_archive(&s);
+    }
+
+    /// finals.py `test_a_tampered_finals_plan_is_rejected`: a layout changed after review copies nothing.
+    #[test]
+    fn a_tampered_finals_plan_is_rejected() {
+        let s = crate::volumes::test_backend::setup();
+        let source = published_final(&s, "03_subidos", "26-10-27-terra.mov");
+        let mut plan = plan_finals(
+            &s.home,
+            &s.backend,
+            &json!({"profile": "canal-a", "release": false}),
+        )
+        .unwrap();
+        plan["layout"]["26-10-27-terra.mov"]["archive"] = json!("canal-a/otro/lugar.mov");
+        let error = crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &plan,
+            plan["digest"].as_str().unwrap(),
+            &|_, _| Ok(()),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "plan_changed");
+        assert_eq!(std::fs::read(&source).unwrap(), b"final");
+        no_finals_on_archive(&s);
+    }
+
     #[test]
     fn published_folder_names_follow_finals_py() {
         for name in ["subidos", "Publicados", "01_subidos", "2-PUBLICADOS"] {

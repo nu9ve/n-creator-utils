@@ -806,4 +806,309 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
         assert!(s.card.join("2019/set.wav").exists());
         assert!(s.card.join("2019/analysis.wav").exists());
     }
+
+    /// A fixture Clipper that answers `deps` on every call, registered as this catalog's Clipper.
+    fn fake_clipper(home: &Path, deps: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let clipper = home.join("clipper");
+        std::fs::write(&clipper, format!("#!/bin/sh\necho '{deps}'\n")).unwrap();
+        std::fs::set_permissions(&clipper, std::fs::Permissions::from_mode(0o700)).unwrap();
+        WritableCatalog::open(home)
+            .unwrap()
+            .set("clipper-executable", &json!(clipper))
+            .unwrap();
+    }
+
+    const NO_DEPS: &str = r#"{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"],"offline_projects":[],"projects":[]}"#;
+
+    fn no_consumers(_: &Catalog, _: &[(String, Option<String>)]) -> Result<Value> {
+        Ok(json!({"blockers":[],"relinks":[]}))
+    }
+
+    /// Every regular file under `root` with its bytes, to prove a refusal left the tree untouched.
+    fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
+        let mut found = BTreeMap::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let rel = path
+                        .strip_prefix(root)
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned();
+                    found.insert(rel, std::fs::read(&path).unwrap());
+                }
+            }
+        }
+        found
+    }
+
+    /// One covered file (`2019/free.wav`, copy renamed on MEDIA), reviewed with no Clipper consumers.
+    fn covered(s: &crate::volumes::test_backend::Setup) -> Value {
+        Root::open(&s.card)
+            .unwrap()
+            .write_bytes("2019/free.wav", b"free", false)
+            .unwrap();
+        Root::open(&s.archive)
+            .unwrap()
+            .write_bytes("audio/renamed.wav", b"free", false)
+            .unwrap();
+        fake_clipper(&s.home, NO_DEPS);
+        plan_with(
+            &s.home,
+            &s.backend,
+            &json!({"source":s.card,"archives":["MEDIA"]}),
+            no_consumers,
+        )
+        .unwrap()
+    }
+
+    fn run(s: &crate::volumes::test_backend::Setup, args: &Value) -> Result<Value> {
+        apply_with(
+            &s.home,
+            &s.backend,
+            args,
+            || Guard::acquire_at(&s.home, s.home.join("home")),
+            &|_, _| Ok(()),
+        )
+    }
+
+    fn args(review: &Value) -> Value {
+        json!({"plan_id":review["id"],"digest":review["digest"]})
+    }
+
+    /// test_plan_classifies_without_moving_anything: every uncovered reason, and the plan touches no file.
+    #[test]
+    fn plan_classifies_uncovered_reasons_and_moves_nothing() {
+        let s = crate::volumes::test_backend::setup();
+        let source = Root::open(&s.card).unwrap();
+        let target = Root::open(&s.archive).unwrap();
+        source.write_bytes("2019/free.wav", b"free", false).unwrap();
+        target
+            .write_bytes("audio/renamed.wav", b"free", false)
+            .unwrap();
+        // Same size on the archive, different bytes: no copy.
+        source.write_bytes("2021/qro.wav", b"qro-a", false).unwrap();
+        target
+            .write_bytes("audio/qro.wav", b"qro-b", false)
+            .unwrap();
+        // No archive file of that size: never hashed.
+        source
+            .write_bytes("2022/lonely.wav", b"only-here-x", false)
+            .unwrap();
+        source
+            .write_bytes("2024/pinned.wav", b"pinned!", false)
+            .unwrap();
+        target
+            .write_bytes("audio/pinned.wav", b"pinned!", false)
+            .unwrap();
+        source.write_bytes("notes.txt", b"free", false).unwrap();
+        let (card, archive) = (files(&s.card), files(&s.archive));
+        let review = plan_with(
+            &s.home,
+            &s.backend,
+            &json!({"source":s.card,"archives":["MEDIA"],"keep":{"paths":["2024"]}}),
+            no_consumers,
+        )
+        .unwrap();
+        let entries: Vec<_> = review["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (text(e, "path"), text(e, "archive_path")))
+            .collect();
+        assert_eq!(entries, [("2019/free.wav", "audio/renamed.wav")]);
+        let reasons = |key: &str| -> BTreeMap<String, String> {
+            review[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| (text(e, "path").to_owned(), text(e, "reason").to_owned()))
+                .collect()
+        };
+        assert_eq!(
+            reasons("uncovered"),
+            BTreeMap::from([
+                ("2021/qro.wav".to_owned(), "no_identical_copy".to_owned()),
+                ("2022/lonely.wav".to_owned(), "no_same_size".to_owned()),
+            ])
+        );
+        assert_eq!(
+            reasons("kept"),
+            BTreeMap::from([("2024/pinned.wav".to_owned(), "explicit".to_owned())])
+        );
+        let lonely = review["uncovered"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["reason"] == "no_same_size")
+            .unwrap();
+        assert!(lonely.get("sha256").is_none());
+        assert_eq!(review["preserved"], json!(["notes.txt"]));
+        assert_eq!(review["state"], "review");
+        assert_eq!(files(&s.card), card);
+        assert_eq!(files(&s.archive), archive);
+    }
+
+    /// test_source_changed_after_review_is_not_moved.
+    #[test]
+    fn source_changed_after_review_is_not_moved() {
+        let s = crate::volumes::test_backend::setup();
+        let review = covered(&s);
+        std::fs::write(s.card.join("2019/free.wav"), b"FREE").unwrap();
+        assert_eq!(run(&s, &args(&review)).unwrap_err().code, "source_changed");
+        assert_eq!(
+            std::fs::read(s.card.join("2019/free.wav")).unwrap(),
+            b"FREE"
+        );
+        assert!(!s.card.join(".Trashes").exists());
+    }
+
+    /// test_wrong_digest_and_offline_archive_refuse.
+    #[test]
+    fn wrong_digest_and_offline_archive_refuse_without_moving() {
+        let mut s = crate::volumes::test_backend::setup();
+        let review = covered(&s);
+        let wrong = json!({"plan_id":review["id"],"digest":"x".repeat(64)});
+        assert_eq!(run(&s, &wrong).unwrap_err().code, "plan_changed");
+        s.backend
+            .offline
+            .insert(crate::volumes::normalize(&s.archive));
+        assert_eq!(run(&s, &args(&review)).unwrap_err().code, "volume_offline");
+        assert_eq!(
+            std::fs::read(s.card.join("2019/free.wav")).unwrap(),
+            b"free"
+        );
+        assert!(!s.card.join(".Trashes").exists());
+        s.backend.offline.clear();
+        assert_eq!(run(&s, &args(&review)).unwrap()["state"], "completed");
+    }
+
+    /// The journal says `intent` but the rename never happened: resume verifies again and moves once.
+    #[test]
+    fn intent_before_the_rename_resumes_with_full_checks() {
+        let s = crate::volumes::test_backend::setup();
+        let review = covered(&s);
+        let key = format!("collection-release:{}", text(&review, "id"));
+        let writer = WritableCatalog::open(&s.home).unwrap();
+        let mut stored = review.clone();
+        stored["moved"]["2019/free.wav"] = json!("intent");
+        writer.set(&key, &stored).unwrap();
+        // Still re-verified: a changed archive copy refuses although the journal holds `intent`.
+        std::fs::write(s.archive.join("audio/renamed.wav"), b"bad!").unwrap();
+        assert_eq!(
+            run(&s, &args(&review)).unwrap_err().code,
+            "checksum_mismatch"
+        );
+        assert_eq!(
+            std::fs::read(s.card.join("2019/free.wav")).unwrap(),
+            b"free"
+        );
+        std::fs::write(s.archive.join("audio/renamed.wav"), b"free").unwrap();
+        let done = run(&s, &args(&review)).unwrap();
+        assert_eq!(done["state"], "completed");
+        assert_eq!(done["moved"], json!({"2019/free.wav":"done"}));
+        assert!(!s.card.join("2019/free.wav").exists());
+        let trash = Path::new(text(&done, "trash"));
+        assert_eq!(std::fs::read(trash.join("2019/free.wav")).unwrap(), b"free");
+        assert_eq!(files(trash).len(), 1);
+    }
+
+    /// test_source_overlapping_an_archive_or_same_disk_is_refused.
+    #[test]
+    fn source_overlapping_an_archive_or_on_the_same_disk_is_refused() {
+        let mut s = crate::volumes::test_backend::setup();
+        let target = Root::open(&s.archive).unwrap();
+        target.write_bytes("audio/a.wav", b"free", false).unwrap();
+        let inside = json!({"source":s.archive.join("audio"),"archives":["MEDIA"]});
+        assert_eq!(
+            plan_with(&s.home, &s.backend, &inside, no_consumers)
+                .unwrap_err()
+                .code,
+            "overlapping_roots"
+        );
+        Root::open(&s.card)
+            .unwrap()
+            .write_bytes("a.wav", b"free", false)
+            .unwrap();
+        for root in [&s.card, &s.archive] {
+            s.backend
+                .physical
+                .insert(crate::volumes::normalize(root), "disk-x".into());
+        }
+        let same = json!({"source":s.card,"archives":["MEDIA"]});
+        assert_eq!(
+            plan_with(&s.home, &s.backend, &same, no_consumers)
+                .unwrap_err()
+                .code,
+            "same_physical_disk"
+        );
+        assert!(s.card.join("a.wav").exists());
+        assert!(s.archive.join("audio/a.wav").exists());
+    }
+
+    /// test_clipper_dependency_keeps_the_file: an asset in use, not an Ableton .asd, keeps the source.
+    #[test]
+    fn clipper_dependency_keeps_the_file() {
+        let s = crate::volumes::test_backend::setup();
+        Root::open(&s.card)
+            .unwrap()
+            .write_bytes("2023/shink.wav", b"shink", false)
+            .unwrap();
+        Root::open(&s.archive)
+            .unwrap()
+            .write_bytes("001_raw/shink.wav", b"shink", false)
+            .unwrap();
+        let used = s.card.join("2023/shink.wav");
+        let deps = json!({"schema":"clipper-library-deps/1","capabilities":[],"offline_projects":[],
+            "projects":[{"clipper_root":"/p","relinks":[],"assets":[{"asset_id":"a1","path":used,"items":[],
+            "in_use":true,"queued_exports":[],"revision":1,"kind":"audio"}]}]});
+        let home = s.home.join("home");
+        let review = plan_with(
+            &s.home,
+            &s.backend,
+            &json!({"source":s.card,"archives":["MEDIA"]}),
+            |_, paths| {
+                crate::clipper::inspect_dependencies(
+                    &crate::integrations::Integrations::isolated(),
+                    paths,
+                    &home,
+                    deps,
+                )
+            },
+        )
+        .unwrap();
+        assert_eq!(review["entries"], json!([]));
+        assert_eq!(
+            review["kept"],
+            json!([{"path":"2023/shink.wav","bytes":5,"reason":"clipper"}])
+        );
+        assert!(used.exists());
+    }
+
+    /// test_offline_clipper_project_blocks_apply_but_not_the_plan.
+    #[test]
+    fn offline_clipper_project_blocks_apply_but_not_the_plan() {
+        let s = crate::volumes::test_backend::setup();
+        let review = covered(&s);
+        fake_clipper(
+            &s.home,
+            r#"{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"],"offline_projects":["/x"],"projects":[]}"#,
+        );
+        assert_eq!(
+            run(&s, &args(&review)).unwrap_err().code,
+            "dependencies_blocked"
+        );
+        assert_eq!(
+            std::fs::read(s.card.join("2019/free.wav")).unwrap(),
+            b"free"
+        );
+        assert!(!s.card.join(".Trashes").exists());
+        fake_clipper(&s.home, NO_DEPS);
+        assert_eq!(run(&s, &args(&review)).unwrap()["state"], "completed");
+    }
 }

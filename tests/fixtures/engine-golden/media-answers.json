@@ -1692,8 +1692,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-09-28"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1704,8 +1703,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-05"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1716,8 +1714,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-12"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1728,8 +1725,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-19"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1740,8 +1736,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-26"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1752,8 +1747,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-11-02"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1764,8 +1758,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-11-09"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1776,8 +1769,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-11-16"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -1788,8 +1780,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": false,
-               "start": "2026-11-23"
+               "complete": false
               }
              ]
             },
@@ -1976,8 +1967,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-09-28"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -1988,8 +1978,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-05"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2000,8 +1989,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-12"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2012,8 +2000,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-19"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2024,8 +2011,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-26"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2036,8 +2022,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-11-02"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2048,8 +2033,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-11-09"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2060,8 +2044,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-11-16"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -2072,8 +2055,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": false,
-             "start": "2026-11-23"
+             "complete": false
             }
            ]
           },
@@ -3040,8 +3022,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-09-28"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3052,8 +3033,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-05"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3064,8 +3044,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-12"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3076,8 +3055,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-19"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3088,8 +3066,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-10-26"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3100,8 +3077,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-11-02"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3112,8 +3088,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-11-09"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3124,8 +3099,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": true,
-               "start": "2026-11-16"
+               "complete": true
               },
               {
                "allocated": 0,
@@ -3136,8 +3110,7 @@
                 "other": 0,
                 "state": 0
                },
-               "complete": false,
-               "start": "2026-11-23"
+               "complete": false
               }
              ]
             },
@@ -3324,8 +3297,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-09-28"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3336,8 +3308,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-05"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3348,8 +3319,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-12"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3360,8 +3330,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-19"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3372,8 +3341,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-10-26"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3384,8 +3352,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-11-02"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3396,8 +3363,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-11-09"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3408,8 +3374,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": true,
-             "start": "2026-11-16"
+             "complete": true
             },
             {
              "allocated": 0,
@@ -3420,8 +3385,7 @@
               "other": 0,
               "state": 0
              },
-             "complete": false,
-             "start": "2026-11-23"
+             "complete": false
             }
            ]
           },

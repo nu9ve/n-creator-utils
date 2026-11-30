@@ -1399,6 +1399,239 @@ mod tests {
         );
     }
 
+    fn no_hook(_: &str, _: &Value) -> Result<()> {
+        Ok(())
+    }
+
+    fn fixture_params() -> Value {
+        json!({"archive": "MEDIA", "work": "EDICION", "path": "001_proyectos/intro", "project": "intro"})
+    }
+
+    /// Every reviewed original is still on the source with its reviewed bytes, and none was journaled for unlink.
+    fn assert_sources_intact(s: &crate::volumes::test_backend::Setup, plan: &Value, args: &Value) {
+        assert_eq!(
+            std::fs::read(s.work.join("001_proyectos/intro/a.mov")).unwrap(),
+            b"original"
+        );
+        assert_eq!(
+            std::fs::read(s.work.join("001_proyectos/intro/b.mov")).unwrap(),
+            b"second"
+        );
+        for entry in plan["entries"].as_array().unwrap() {
+            assert!(s.work.join(text(entry, "path")).is_file());
+        }
+        let persisted = stored_plan(&Catalog::open(&s.home).unwrap(), args).unwrap();
+        assert_ne!(persisted["state"], "completed");
+        assert!(
+            persisted["cleaned"]
+                .as_object()
+                .unwrap()
+                .values()
+                .all(|state| state != "intent" && state != "done")
+        );
+    }
+
+    /// test_archive_disconnected_before_apply_retains_everything
+    #[test]
+    fn archive_disconnected_before_apply_retains_everything() {
+        let (mut s, plan, args) = release_fixture();
+        s.backend
+            .offline
+            .insert(crate::volumes::normalize(&s.archive));
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "volume_offline");
+        assert_sources_intact(&s, &plan, &args);
+    }
+
+    /// test_source_modified_after_review_blocks_deletion
+    #[test]
+    fn source_modified_after_review_blocks_deletion() {
+        let (s, _plan, args) = release_fixture();
+        let mutated = s.work.join("001_proyectos/intro/a.mov");
+        std::fs::write(&mutated, b"mutated").unwrap();
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "source_changed");
+        assert_eq!(std::fs::read(&mutated).unwrap(), b"mutated");
+        assert_eq!(
+            std::fs::read(s.work.join("001_proyectos/intro/b.mov")).unwrap(),
+            b"second"
+        );
+        let persisted = stored_plan(&Catalog::open(&s.home).unwrap(), &args).unwrap();
+        assert_ne!(persisted["state"], "applying");
+        assert!(persisted["cleaned"].as_object().unwrap().is_empty());
+    }
+
+    /// test_new_material_after_review_blocks_deletion
+    #[test]
+    fn new_material_after_review_blocks_deletion() {
+        let (s, plan, args) = release_fixture();
+        let new = s.work.join("001_proyectos/intro/new.JPG");
+        std::fs::write(&new, b"new").unwrap();
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "source_changed");
+        assert!(error.message.contains("New material"));
+        assert_eq!(std::fs::read(new).unwrap(), b"new");
+        assert_sources_intact(&s, &plan, &args);
+    }
+
+    /// test_same_physical_archive_blocks_plan, plus the same disk appearing between review and apply.
+    #[test]
+    fn same_physical_archive_blocks_plan_and_apply() {
+        let (mut s, plan, args) = release_fixture();
+        let archive_disk = crate::volumes::normalize(&s.archive);
+        s.backend
+            .physical
+            .insert(crate::volumes::normalize(&s.work), archive_disk);
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "same_physical_disk");
+        assert!(error.message.contains("independent"));
+        assert_sources_intact(&s, &plan, &args);
+        let error = plan_with(&s.home, &s.backend, &fixture_params(), |_, paths| {
+            empty_consumers(paths)
+        })
+        .unwrap_err();
+        assert_eq!(error.code, "same_physical_disk");
+        assert_sources_intact(&s, &plan, &args);
+    }
+
+    /// test_missing_source_without_intent_is_not_adopted
+    #[test]
+    fn missing_source_without_intent_is_not_adopted() {
+        let (s, _plan, args) = release_fixture();
+        std::fs::remove_file(s.work.join("001_proyectos/intro/a.mov")).unwrap();
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "source_changed");
+        assert!(error.message.contains("missing"));
+        assert_eq!(
+            std::fs::read(s.work.join("001_proyectos/intro/b.mov")).unwrap(),
+            b"second"
+        );
+        let persisted = stored_plan(&Catalog::open(&s.home).unwrap(), &args).unwrap();
+        assert_ne!(persisted["state"], "completed");
+        assert!(persisted["cleaned"].as_object().unwrap().is_empty());
+    }
+
+    /// test_symlink_never_followed: a link in the source refuses the plan and, appearing after review, the apply.
+    #[cfg(unix)]
+    #[test]
+    fn symlink_in_source_is_never_followed() {
+        let (s, plan, args) = release_fixture();
+        let outside = s.card.join("photo.JPG");
+        std::fs::write(&outside, b"outside").unwrap();
+        let link = s.work.join("001_proyectos/intro/link.JPG");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "unsafe_file");
+        assert!(error.message.contains("Links"));
+        assert_sources_intact(&s, &plan, &args);
+        assert_eq!(std::fs::read(&outside).unwrap(), b"outside");
+        assert!(link.symlink_metadata().unwrap().file_type().is_symlink());
+        let error = plan_with(&s.home, &s.backend, &fixture_params(), |_, paths| {
+            empty_consumers(paths)
+        })
+        .unwrap_err();
+        assert_eq!(error.code, "unsafe_file");
+        assert_sources_intact(&s, &plan, &args);
+        assert_eq!(std::fs::read(&outside).unwrap(), b"outside");
+    }
+
+    /// An archive copy replaced by a link to identical bytes elsewhere is not a verified archive copy.
+    #[cfg(unix)]
+    #[test]
+    fn symlink_in_archive_is_never_followed() {
+        let (s, plan, args) = release_fixture();
+        let archived = s.archive.join(text(&plan["entries"][0], "archive_path"));
+        let elsewhere = s.card.join("copy.mov");
+        std::fs::write(&elsewhere, std::fs::read(&archived).unwrap()).unwrap();
+        std::fs::remove_file(&archived).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &archived).unwrap();
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "unsafe_file");
+        assert_sources_intact(&s, &plan, &args);
+        assert!(
+            archived
+                .symlink_metadata()
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+    }
+
+    /// test_crash_before_journal_commit_after_unlink_can_resume: the process dies right after an unlink, before
+    /// the entry is journaled `done`; the retry adopts only that journaled intent and completes.
+    #[test]
+    fn crash_before_journal_commit_after_unlink_can_resume() {
+        let (s, plan, args) = release_fixture();
+        let folder = s.work.join(text(&plan, "scope"));
+        let crash = |stage: &str, entry: &Value| {
+            require(
+                !(stage == "after_unlink" && text(entry, "path").ends_with("b.mov")),
+                "fixture_interrupted",
+                "power loss after unlink",
+            )
+        };
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &crash).unwrap_err();
+        assert_eq!(error.code, "fixture_interrupted");
+        assert!(!folder.join("b.mov").exists());
+        let persisted = stored_plan(&Catalog::open(&s.home).unwrap(), &args).unwrap();
+        assert_eq!(persisted["state"], "applying");
+        assert_eq!(persisted["cleaned"]["001_proyectos/intro/b.mov"], "intent");
+        let done = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap();
+        assert_eq!(done["state"], "completed");
+        assert!(!folder.join("a.mov").exists() && !folder.join("b.mov").exists());
+        assert_eq!(std::fs::read(s.archive.join("a.mov")).unwrap(), b"original");
+        assert_eq!(std::fs::read(s.archive.join("b.mov")).unwrap(), b"second");
+        assert_eq!(
+            std::fs::read(folder.join("notes.txt")).unwrap(),
+            b"preserved"
+        );
+    }
+
+    /// test_crash_after_empty_directory_pruning_can_resume
+    #[test]
+    fn crash_after_empty_directory_pruning_can_resume() {
+        let (s, plan, args) = release_fixture();
+        let folder = s.work.join(text(&plan, "scope"));
+        let crash = |stage: &str, _: &Value| {
+            require(
+                stage != "before_complete",
+                "fixture_interrupted",
+                "crash after pruning",
+            )
+        };
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &crash).unwrap_err();
+        assert_eq!(error.code, "fixture_interrupted");
+        let persisted = stored_plan(&Catalog::open(&s.home).unwrap(), &args).unwrap();
+        assert_ne!(persisted["state"], "completed");
+        let done = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap();
+        assert_eq!(done["state"], "completed");
+        assert_eq!(std::fs::read(s.archive.join("a.mov")).unwrap(), b"original");
+        assert_eq!(std::fs::read(s.archive.join("b.mov")).unwrap(), b"second");
+        assert_eq!(
+            std::fs::read(folder.join("notes.txt")).unwrap(),
+            b"preserved"
+        );
+    }
+
+    /// test_metadata_snapshot_failure_before_cleanup_keeps_sources: the archive cannot take the catalog snapshot.
+    #[test]
+    fn metadata_snapshot_failure_before_cleanup_keeps_sources() {
+        let (s, plan, args) = release_fixture();
+        let backups = s.archive.join(".ncreator");
+        if backups.exists() {
+            std::fs::remove_dir_all(&backups).unwrap();
+        }
+        std::fs::write(&backups, b"not a folder").unwrap();
+        let error = apply_with(&s.home, &s.backend, &args, empty_consumers, &no_hook).unwrap_err();
+        assert_eq!(error.code, "internal_error");
+        assert!(
+            error.message.contains("NotADirectoryError") && error.message.contains(".ncreator")
+        );
+        assert_sources_intact(&s, &plan, &args);
+        let persisted = stored_plan(&Catalog::open(&s.home).unwrap(), &args).unwrap();
+        assert_ne!(persisted["state"], "applying");
+    }
+
     #[test]
     fn release_rechecks_consumers_and_preserves_pending_relinks() {
         let (s, plan, args) = release_fixture();

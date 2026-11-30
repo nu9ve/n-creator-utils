@@ -328,6 +328,17 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Pruebas de seguridad en Rust antes de borrar Python · 2026-11-29
+
+Una [revisión](platforms/python-retirement-audit.md) cruzó cada prueba de Python con Rust antes de F5 (g). Los seis huecos que tocan datos ya tienen prueba en Rust: 37 pruebas nuevas en `transfer.rs`, `release.rs`, `projects.rs`, `closeout.rs`, `collection_release.rs` y `dng.rs`. Sólo son pruebas; el único código nuevo es un punto de inyección `#[cfg(test)]` en el bucle de copia, para simular una lectura mala de la tarjeta. En ningún caso Rust resultó menos seguro que Python.
+
+- **De paso, la causa de un fallo semanal:** `media_answers.py --check`, `test_media_mcp_rust` y `test_media_cli_rust` fallaban cada lunes (UTC). El crecimiento semanal de la colección de agentes cuenta sus lunes desde hoy. `start` pasa a `MOVING`, como `measured_at`, y `media-answers.json` se reescribió: sólo perdió esas líneas.
+- **Gate:**
+  - Rust: fmt; clippy con y sin `fixture`; `cargo test` con `TMPDIR` resuelto, todo verde (227 en `nuun-media`).
+  - Ignoradas: el dorado pasa entero. Fallan, igual que antes, `real_export_copy_ingests_once` (pide `NUUN_MISSIONS_EXPORT`) y `cancel_file_child` (es el hijo que lanza `a_cancel_file_pauses_the_copy`).
+  - Python: 448 de 448. Dorado y respuestas al día.
+- **Sigue:** los huecos 7 a 11 de la revisión, de menor riesgo. Después, quitar Python del bundle y la vuelta a Python de `nu9ve.py`, y borrar `media/*.py`.
+
 ### El fixture sin Python (F5 g) · 2026-11-29
 
 Primera parte de (g): las pruebas que cruzan apps ya no necesitan el Python de nüün. [Aviso para Clipper](platforms/media-cli-callers.md#aviso-para-la-sesión-de-clipper).
@@ -344,7 +355,10 @@ Primera parte de (g): las pruebas que cruzan apps ya no necesitan el Python de n
   - `sync-core --check`: avisa de dos commits de docs locales del core, de Kyū y Clipper, sin subir; no se volvió a fijar.
 - **Clipper, 29 nov (sin commit de su lado):** `tests/test_media_handoff.py` ya usa `EngineFixture` y pasan sus 21 pruebas. Pasa también la del ciclo de Stalker, que fallaba siempre porque el fixture viejo llamaba ESSD al disco de trabajo. Con la build instalada, `sources` devolvió 4 382 fuentes y `resolve` respondió. Cuatro pruebas suyas sí usaban `media/clipper.py` (el aviso decía que no; [corrección](platforms/media-cli-callers.md#aviso-para-la-sesión-de-clipper)), y ahora se saltan sin él. El motor ya da ese guardián por `integration_capabilities`, `plan_release` y `apply_release`.
 - **Fixture:** compila el motor aunque el runner aísle `HOME`, porque fija `CARGO_HOME` y `RUSTUP_HOME` al home real. Probado con un `HOME` falso.
-- **Sigue:** Clipper pasa sus cuatro pruebas del guardián a esos métodos; aquí, revisar qué cubre cada prueba de Python sin par en Rust y borrar `media/*.py`.
+- **Clipper, segunda entrega (29 nov):** sus cuatro pruebas del guardián ya corren contra el motor real y la CLI real de Clipper, con `EngineFixture`, y ninguna prueba de Clipper usa ya el Python de nüün. Pasan 74 en los cinco archivos tocados; la única que se salta ya se saltaba antes.
+  - Para compartir el lock, la prueba fija `CLIPPER_MEDIA_LOCK` dentro de la carpeta del fixture.
+  - El motor no lee esa variable: toma el lock en `$HOME/.cache/clipper/.media-access.lock`, y coinciden porque el fixture pone `HOME` en esa misma carpeta. Si Clipper mueve su lock con `CLIPPER_MEDIA_LOCK` fuera de prueba, nüün no lo vería; hay que decidirlo antes de usar esa variable fuera de QA.
+- **Sigue:** aquí, revisar qué cubre cada prueba de Python sin par en Rust y borrar `media/*.py`; también el runtime de Python y `media/` del bundle (`build_media_app.py` todavía los copia, aunque la app ya no los ejecuta).
 
 ### Clipper encuentra a nüün por el registro · 2026-11-29
 

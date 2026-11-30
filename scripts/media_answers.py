@@ -9,7 +9,7 @@ when `media/` is gone.
 The catalogs are two of the golden file (`reads` and `projects`, from tests/fixtures/engine-golden/recipe.json),
 built under one fixed folder so paths are the same on every run; `HOME` is a folder inside it, so no answer reads
 this Mac's agent folders. What depends on the Mac or moves between runs (its disk's size and use, the second a
-collection was measured in) is left out, and so is `integration-capabilities`, which says what this Mac has
+collection was measured in, the Mondays of the weekly growth) is left out, and so is `integration-capabilities`, which says what this Mac has
 installed. tests/test_media_cli_rust.py and tests/test_media_mcp_rust.py compare
 `nuun-engine media` against this file.
 """
@@ -26,8 +26,9 @@ GOLDEN = REPO / 'tests' / 'fixtures' / 'engine-golden' / 'recipe.json'
 TARGET = REPO / 'tests' / 'fixtures' / 'engine-golden' / 'media-answers.json'
 # Resolved, as the scan refuses /tmp → /private/tmp; only this script and the tests write there.
 ROOT = Path('/private/tmp/nuun-media-answers')
-# What depends on this Mac or moves between runs: the size and use of its disk, and when a collection was measured.
-MOVING = {'fs_total', 'fs_free', 'fs_used', 'measured_at'}
+# What depends on this Mac or moves between runs: the size and use of its disk, when a collection was measured, and
+# the Mondays of the agents' weekly growth, which move every week (`growth.weeks[].start`, counted back from today).
+MOVING = {'fs_total', 'fs_free', 'fs_used', 'measured_at', 'start'}
 
 # docs/platforms/media-cli-callers.md: Clipper, Kyū and Stalker's development fallback.
 ORDERS = {'reads': [

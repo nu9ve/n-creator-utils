@@ -837,6 +837,116 @@ mod tests {
         assert_eq!(repeated["trashed_unbacked"], 0);
     }
 
+    fn trash(s: &Setup) -> Vec<String> {
+        // SAFETY: getuid has no arguments or memory effects.
+        let folder = s
+            .work
+            .join(format!(".Trashes/{}", unsafe { libc::getuid() }));
+        let mut names: Vec<_> = std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// test_only_listed_unbacked_files_inside_the_root_can_go_to_the_trash, plus the same limits at apply.
+    #[test]
+    fn only_listed_unbacked_files_inside_the_root_can_go_to_the_trash() {
+        let s = fixture();
+        let work = Root::open(&s.work).unwrap();
+        work.write_bytes("outside.DNG", b"outside", false).unwrap();
+        work.write_bytes(&format!("{BASE}/photos/a.jpg"), b"jpeg", false)
+            .unwrap();
+        for bad in [
+            "../outside.DNG".to_owned(),
+            format!("{BASE}/../outside.DNG"),
+            "outside.DNG".to_owned(),
+            format!("{BASE}/photos/a.DNG"),
+            format!("{BASE}/photos/a.jpg"),
+        ] {
+            let options =
+                json!({"archive":"MEDIA","work":"EDICION","keep":[],"trash_unbacked":[bad]});
+            assert_eq!(
+                plan(&s.home, &s.backend, &options).unwrap_err().code,
+                "invalid_request",
+                "{bad}"
+            );
+        }
+        // A plan edited to list a backed-up still, even with a matching digest, is refused before moving.
+        let mut forged = plan(
+            &s.home,
+            &s.backend,
+            &json!({"archive":"MEDIA","work":"EDICION","keep":[]}),
+        )
+        .unwrap();
+        forged.as_object_mut().unwrap().remove("digest");
+        let jpg = format!("{BASE}/photos/a.jpg");
+        let stamp = stamp_json(&work.stat(&jpg).unwrap().unwrap());
+        forged["trash_unbacked"] = json!([{"work":jpg,"stamp":stamp,"bytes":4}]);
+        let args = json!({"plan":forged,"digest":digest(&forged)});
+        assert_eq!(
+            apply(&s.home, &s.backend, &args).unwrap_err().code,
+            "invalid_plan"
+        );
+        for kept in [
+            "outside.DNG".to_owned(),
+            jpg,
+            format!("{BASE}/photos/a.DNG"),
+            format!("{BASE}/photos/orphan.DNG"),
+        ] {
+            assert!(s.work.join(&kept).exists(), "{kept}");
+        }
+        assert!(trash(&s).is_empty());
+    }
+
+    /// test_only_listed_unbacked_files_inside_the_root_can_go_to_the_trash: `review_changed`.
+    #[test]
+    fn a_changed_review_is_refused_before_moving() {
+        let s = fixture();
+        let options = json!({"archive":"MEDIA","work":"EDICION","keep":[],
+            "trash_unbacked":[format!("{BASE}/photos/orphan.DNG")]});
+        let reviewed = plan(&s.home, &s.backend, &options).unwrap();
+        let wrong = json!({"plan":reviewed,"digest":"other"});
+        assert_eq!(
+            apply(&s.home, &s.backend, &wrong).unwrap_err().code,
+            "review_changed"
+        );
+        let mut edited = reviewed.clone();
+        edited["trash_unbacked"] = json!([]);
+        let edited = json!({"plan":edited,"digest":reviewed["digest"]});
+        assert_eq!(
+            apply(&s.home, &s.backend, &edited).unwrap_err().code,
+            "review_changed"
+        );
+        assert!(s.work.join(format!("{BASE}/photos/a.DNG")).exists());
+        assert!(s.work.join(format!("{BASE}/photos/orphan.DNG")).exists());
+        assert!(trash(&s).is_empty());
+    }
+
+    /// test_a_work_dng_that_differs_from_the_archive_is_never_released.
+    #[test]
+    fn a_work_dng_that_differs_from_the_archive_is_never_released() {
+        let s = fixture();
+        let reviewed = plan(
+            &s.home,
+            &s.backend,
+            &json!({"archive":"MEDIA","work":"EDICION","keep":[]}),
+        )
+        .unwrap();
+        assert_eq!(reviewed["totals"]["release_files"], 1);
+        let path = s.work.join(format!("{BASE}/photos/a.DNG"));
+        std::fs::write(&path, b"edited in work").unwrap();
+        let args = json!({"plan":reviewed,"digest":reviewed["digest"]});
+        assert_eq!(
+            apply(&s.home, &s.backend, &args).unwrap_err().code,
+            "checksum_mismatch"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"edited in work");
+        assert!(trash(&s).is_empty());
+    }
+
     #[test]
     #[ignore = "needs tests/fixtures/engine-golden from scripts/engine_golden.py (Python)"]
     fn reviewed_plan_and_units_map_match_python() {
