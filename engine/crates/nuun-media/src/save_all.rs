@@ -538,7 +538,15 @@ pub fn review(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Valu
     )
 }
 
+/// With `progress_id`, each card or Stalker plan of the batch reports into that one `nu9ve-action-v1` record
+/// (the controller's glow follows it, surface-effects §5); the record never moves back between plans.
 pub fn apply(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value> {
+    crate::action::with_ingest(params["progress_id"].as_str(), || {
+        apply_batch(home, backend, params)
+    })
+}
+
+fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value> {
     #[cfg(target_os = "macos")]
     let _cancel = crate::interrupt::Cancel::install()?;
     let _batch = draft_lock(home)?;
@@ -705,6 +713,28 @@ mod tests {
         assert_eq!(result["results"][1]["state"], "completed");
         assert!(s.card.join("clip.mp4").is_file());
         assert!(!second.join("clip.mp4").exists());
+    }
+
+    /// The controller starts a batch with a `progress_id`: its plans report into that one action record.
+    #[test]
+    fn batch_reports_into_its_action_record() {
+        let s = setup();
+        std::fs::write(s.card.join("clip.mp4"), b"media").unwrap();
+        let plan = planner::build_plan(&s.home, &s.backend, &json!({
+            "source": s.card, "archive": "MEDIA", "work": "EDICION", "project": "p", "cleanup": false
+        })).unwrap();
+        let document = String::from_utf8(canonical(&plan)).unwrap();
+        let reviewed = review(&s.home, &s.backend, &json!({"plans":[document]})).unwrap();
+        let request =
+            json!({"plans":[document], "digest":reviewed["digest"], "progress_id":"catchup-1"});
+        let result = crate::action::within(|| apply(&s.home, &s.backend, &request)).unwrap();
+        assert!(result["results"][0]["error"].is_null(), "{result}");
+        let catalog = crate::catalog::Catalog::open(&s.home).unwrap();
+        let record =
+            crate::action::progress_method(&catalog, &json!({"progress_id":"catchup-1"}), None)
+                .unwrap();
+        assert_eq!(record["state"], "complete", "{record}");
+        assert_eq!(record["action"], "ingest", "{record}");
     }
 
     #[test]
