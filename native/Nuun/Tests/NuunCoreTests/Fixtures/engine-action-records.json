@@ -81,8 +81,6 @@
           "code": "checksum_mismatch",
           "message": "The copy did not verify"
         },
-        "files_done": 0,
-        "files_total": 0,
         "log": [],
         "overall_done": 5,
         "overall_total": 10,
@@ -102,9 +100,6 @@
         "action": "copy",
         "cancellable": false,
         "contract": "nu9ve-action/1",
-        "files_done": 0,
-        "files_total": 0,
-        "log": [],
         "outcome": {
           "receipt": null,
           "summary": "Cancelled before any file was done.",

@@ -1,35 +1,35 @@
 //! The record of a long action (`nu9ve-action-v1`, vendor/nu9ve-core/contracts/nu9ve-action-v1.md) in the catalog's
 //! `metadata`, under `action-progress:<id>` (closeout, `closure-progress:<id>`).
 //!
+//! The rules come from the core's `nu9ve-progress` (open, apply, finish, may_start, close_abandoned, expired, the
+//! throttle and the heartbeat); [`CatalogStore`] is its `Store` over the catalog. Stay here: [`within`], the
+//! `closure-progress:` alias, [`common_stage`] and this engine's texts.
+//!
 //! An engine call is one action per `progress_id`. Its first [`ActionProgress`] opens the record (`running`), and
 //! later ones in the same call, such as each collection of a conversations backup or the release after a closeout,
 //! continue it without moving the bar back. [`within`] wraps the engine call and closes every action it opened with
 //! the call's result: `complete` (with its warnings), `failed` or `cancelled`. While the action runs, a thread with its
 //! own connection moves `updated_at` every few seconds (the heartbeat, §3.3), also during steps that report nothing.
-//! The closed record stays (§2) until the same id runs again or [`prune`] retires it a day later.
+//! A `running` record without a beat for more than a minute lost its process: it is closed as `failed` (decision of
+//! the user, 2026-11-27), never replaced in silence. The closed record stays (§2) until the same id runs again or
+//! [`prune`] retires it a day later.
 
 use crate::catalog::WritableCatalog;
 use crate::transfer::Meter;
 use nu9ve_json::{Error, Result, require};
+use nu9ve_progress::{End, Heartbeat, Measure, Start, Store, Throttle};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-use std::thread::JoinHandle;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const CONTRACT: &str = "nu9ve-action/1";
+pub use nu9ve_progress::{CONTRACT, valid_id};
 pub(crate) const PREFIX: &str = "action-progress:";
 pub(crate) const CLOSURE_PREFIX: &str = "closure-progress:";
-/// §3.3: at least every 10 s while running.
-const HEARTBEAT: Duration = Duration::from_secs(5);
-/// §3.3: no more than 4 writes a second, always on a new stage or a finished file.
-const THROTTLE: Duration = Duration::from_millis(250);
-/// A running record whose heartbeat is older than this belongs to a process that is gone (§3.5, §4).
-const STALE_SECONDS: i64 = 60;
-/// Closed records outlive the 10 minutes of §2 by a day, then go.
-const KEEP_SECONDS: i64 = 24 * 3600;
+/// The message of a record closed because its process is gone; this engine's texts are English.
+const ABANDONED: &str = "The action stopped: its process is gone.";
 
 /// The verb, whether it can be cancelled and whether a failure resumes where it stopped (a journaled apply) or
 /// starts again (a plan), given by the step that opens the action.
@@ -67,21 +67,12 @@ impl Action {
     }
 }
 
-/// §1: `^[a-z0-9][a-z0-9._:-]{0,127}$`.
-pub fn valid_id(id: &str) -> bool {
-    let mut chars = id.chars();
-    id.len() <= 128
-        && chars
-            .next()
-            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._:-".contains(c))
-}
-
 /// §2 `action_progress`: the record of `progress_id`, or `state: unknown` when there is none.
 ///
 /// `legacy` is the parameter of the method this one replaces (`plan_id` for the `closure_progress` alias, §2),
 /// accepted alone in place of `progress_id`. Closures keep their record under `closure-progress:`, read after
-/// `action-progress:`.
+/// `action-progress:`. A `running` record whose process is gone reads as the `failed` record it will be stored
+/// as when the next action prunes.
 pub fn progress_method(
     catalog: &crate::catalog::Catalog,
     params: &Value,
@@ -101,31 +92,44 @@ pub fn progress_method(
     )?;
     for prefix in [PREFIX, CLOSURE_PREFIX] {
         if let Some(record) = catalog.get(&format!("{prefix}{id}"))? {
-            return Ok(record);
+            let now = nu9ve_progress::now_utc();
+            return Ok(
+                nu9ve_progress::close_abandoned(&record, &now, None, Some(ABANDONED))
+                    .unwrap_or(record),
+            );
         }
     }
-    Ok(json!({"contract": CONTRACT, "progress_id": id, "state": "unknown"}))
+    Ok(nu9ve_progress::unknown(id))
 }
 
 /// §3.2: this engine's step names in the common vocabulary, or under `nuun.`.
 pub(crate) fn common_stage(stage: &str) -> String {
-    match stage {
+    let stage = match stage {
         "preparing" | "listing" | "scanning" | "reviewing" | "copying" | "verifying"
-        | "rendering" | "analyzing" | "releasing" | "writing" | "finishing" => stage,
-        "listing_source" => "listing",
-        "indexing_archive" => "scanning",
-        "review_inventory" | "review_final" => "reviewing",
-        "delivering_work" | "copying_finals" | "copying_transcripts" => "copying",
-        "hashing_source" | "verifying_archive" => "verifying",
-        "releasing_originals" | "cleaning" => "releasing",
-        "complete" | "completed" | "release_complete" => "finishing",
-        other => return format!("nuun.{other}"),
+        | "rendering" | "analyzing" | "releasing" | "writing" | "finishing" => stage.to_owned(),
+        "listing_source" => "listing".to_owned(),
+        "indexing_archive" => "scanning".to_owned(),
+        "review_inventory" | "review_final" => "reviewing".to_owned(),
+        "delivering_work" | "copying_finals" | "copying_transcripts" => "copying".to_owned(),
+        "hashing_source" | "verifying_archive" => "verifying".to_owned(),
+        "releasing_originals" | "cleaning" => "releasing".to_owned(),
+        "complete" | "completed" | "release_complete" => "finishing".to_owned(),
+        other => format!("nuun.{other}"),
+    };
+    // A step name outside the pattern never stops an action: it reads as a step of nüün's own.
+    if nu9ve_progress::valid_stage(&stage) {
+        stage
+    } else {
+        "nuun.step".to_owned()
     }
-    .to_owned()
 }
 
 fn sql(error: rusqlite::Error) -> Error {
     Error::new("catalog_unavailable", error.to_string())
+}
+
+fn refused(code: &str) -> Error {
+    Error::new("internal_error", format!("action record: {code}"))
 }
 
 fn read(db: &Connection, key: &str) -> Result<Option<(String, Value)>> {
@@ -141,33 +145,94 @@ fn read(db: &Connection, key: &str) -> Result<Option<(String, Value)>> {
     }))
 }
 
+fn canonical(value: &Value) -> String {
+    String::from_utf8(nu9ve_json::canonical(value)).unwrap_or_default()
+}
+
 fn write(db: &Connection, key: &str, value: &Value) -> Result<()> {
-    let text = String::from_utf8(nu9ve_json::canonical(value)).unwrap_or_default();
-    db.execute("INSERT OR REPLACE INTO metadata VALUES(?,?)", (key, text))
-        .map_err(sql)?;
+    db.execute(
+        "INSERT OR REPLACE INTO metadata VALUES(?,?)",
+        (key, canonical(value)),
+    )
+    .map_err(sql)?;
     Ok(())
 }
 
-fn seconds_since(instant: &Value) -> Option<i64> {
-    let text = instant.as_str()?.replace('Z', "+00:00");
-    let then = nu9ve_time::DateTime::fromisoformat(&text)?.timestamp()?;
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_secs() as i64;
-    Some(now - then)
+fn io(error: Error) -> std::io::Error {
+    std::io::Error::other(format!("{}: {}", error.code, error.message))
 }
 
-fn running(record: &Value) -> bool {
-    record["contract"] == CONTRACT && record["state"] == "running"
+/// `nu9ve-progress`'s `Store` over the catalog: one row of `metadata` per record, under `prefix<id>`, with its own
+/// connection so the heartbeat's thread can use it while a step writes through the catalog's.
+pub(crate) struct CatalogStore {
+    db: Mutex<Connection>,
+    prefix: &'static str,
 }
 
-fn fraction(record: &Value) -> Option<f64> {
-    let total = record["overall_total"].as_u64().filter(|t| *t > 0)?;
-    Some(record["overall_done"].as_u64().unwrap_or(0) as f64 / total as f64)
+impl CatalogStore {
+    pub(crate) fn open(path: &Path, prefix: &'static str, busy: Duration) -> Result<Self> {
+        let db = Connection::open(path).map_err(sql)?;
+        db.busy_timeout(busy).map_err(sql)?;
+        Ok(Self {
+            db: Mutex::new(db),
+            prefix,
+        })
+    }
+
+    fn with<T>(&self, run: impl FnOnce(&Connection) -> Result<T>) -> std::io::Result<T> {
+        let db = self
+            .db
+            .lock()
+            .map_err(|_| std::io::Error::other("catalog store poisoned"))?;
+        run(&db).map_err(io)
+    }
 }
 
-/// Retire closed records a day old (and running ones whose process left them a day ago).
+impl Store for CatalogStore {
+    fn load(&self, progress_id: &str) -> std::io::Result<Option<Value>> {
+        let key = format!("{}{progress_id}", self.prefix);
+        self.with(|db| Ok(read(db, &key)?.map(|(_, record)| record)))
+    }
+
+    fn save(&self, progress_id: &str, record: &Value) -> std::io::Result<()> {
+        let key = format!("{}{progress_id}", self.prefix);
+        self.with(|db| write(db, &key, record))
+    }
+
+    /// The beat as a conditional `UPDATE`: it moves `updated_at` only if the row is still the one it read, so a
+    /// step that wrote in between wins and the beat tries again at the next one.
+    fn touch(&self, progress_id: &str, now: &str) -> std::io::Result<bool> {
+        let key = format!("{}{progress_id}", self.prefix);
+        self.with(|db| {
+            let Some((before, mut record)) = read(db, &key)? else {
+                return Ok(false);
+            };
+            if !nu9ve_progress::is_running(&record) {
+                return Ok(false);
+            }
+            let newer = match (
+                record["updated_at"]
+                    .as_str()
+                    .and_then(nu9ve_progress::instant_seconds),
+                nu9ve_progress::instant_seconds(now),
+            ) {
+                (Some(then), Some(at)) => at > then,
+                _ => true,
+            };
+            if newer {
+                record["updated_at"] = json!(now);
+                // Losing to a step's write (or a busy catalog) is fine: the step's write is newer.
+                let _ = db.execute(
+                    "UPDATE metadata SET value=? WHERE key=? AND value=?",
+                    (canonical(&record), key.as_str(), before),
+                );
+            }
+            Ok(true)
+        })
+    }
+}
+
+/// Close the `running` records whose process is gone as `failed`, and retire closed records a day old.
 pub(crate) fn prune(db: &Connection) -> Result<()> {
     let mut statement = db
         .prepare(
@@ -175,23 +240,24 @@ pub(crate) fn prune(db: &Connection) -> Result<()> {
              OR substr(key, 1, 17)='closure-progress:'",
         )
         .map_err(sql)?;
-    let old: Vec<String> = statement
+    let rows: Vec<(String, Value)> = statement
         .query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })
         .map_err(sql)?
         .filter_map(|row| row.ok())
-        .filter(|(_, text)| {
-            serde_json::from_str::<Value>(text).is_ok_and(|record| {
-                record["contract"] == CONTRACT
-                    && seconds_since(&record["updated_at"]).is_some_and(|age| age > KEEP_SECONDS)
-            })
-        })
-        .map(|(key, _)| key)
+        .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
         .collect();
-    for key in old {
-        db.execute("DELETE FROM metadata WHERE key=?", [key])
-            .map_err(sql)?;
+    let now = nu9ve_progress::now_utc();
+    for (key, record) in rows {
+        if nu9ve_progress::expired(&record, &now, nu9ve_progress::KEEP_SECONDS) {
+            db.execute("DELETE FROM metadata WHERE key=?", [key])
+                .map_err(sql)?;
+        } else if let Some(closed) =
+            nu9ve_progress::close_abandoned(&record, &now, None, Some(ABANDONED))
+        {
+            write(db, &key, &closed)?;
+        }
     }
     Ok(())
 }
@@ -200,16 +266,16 @@ pub(crate) fn prune(db: &Connection) -> Result<()> {
 struct Open {
     path: PathBuf,
     key: String,
+    prefix: &'static str,
+    id: String,
     resumable: bool,
-    stop: Option<mpsc::Sender<()>>,
-    beat: Option<JoinHandle<()>>,
+    beat: Option<Heartbeat>,
 }
 
 impl Open {
     fn stop(&mut self) {
-        self.stop.take();
         if let Some(beat) = self.beat.take() {
-            let _ = beat.join();
+            beat.stop();
         }
     }
 }
@@ -246,37 +312,6 @@ fn is_open(path: &Path, key: &str) -> bool {
     })
 }
 
-/// Move `updated_at` of a running record without touching anything else; skip when the step just wrote it.
-fn touch(db: &Connection, key: &str) {
-    let Ok(Some((before, mut record))) = read(db, key) else {
-        return;
-    };
-    if !running(&record) {
-        return;
-    }
-    record["updated_at"] = json!(nu9ve_time::now_utc());
-    let after = String::from_utf8(nu9ve_json::canonical(&record)).unwrap_or_default();
-    let _ = db.execute(
-        "UPDATE metadata SET value=? WHERE key=? AND value=?",
-        (after, key, before),
-    );
-}
-
-fn heartbeat(path: PathBuf, key: String) -> (mpsc::Sender<()>, JoinHandle<()>) {
-    let (stop, wait) = mpsc::channel::<()>();
-    let beat = std::thread::spawn(move || {
-        let Ok(db) = Connection::open(&path) else {
-            return;
-        };
-        // A step holding a write transaction wins: this beat waits a little and tries at the next one.
-        let _ = db.busy_timeout(Duration::from_secs(1));
-        while let Err(mpsc::RecvTimeoutError::Timeout) = wait.recv_timeout(HEARTBEAT) {
-            touch(&db, &key);
-        }
-    });
-    (stop, beat)
-}
-
 /// Run one engine call; every action it opened is closed with its result. A failure to write the closing record
 /// never hides the call's own answer.
 pub fn within(call: impl FnOnce() -> Result<Value>) -> Result<Value> {
@@ -285,7 +320,7 @@ pub fn within(call: impl FnOnce() -> Result<Value>) -> Result<Value> {
     let opened: Vec<Open> = OPEN.with(|open| open.borrow_mut().drain(start..).collect());
     for mut item in opened {
         item.stop();
-        let _ = close(&item.path, &item.key, item.resumable, &result);
+        let _ = close(&item, &result);
     }
     result
 }
@@ -361,50 +396,99 @@ pub(crate) fn warnings(answer: &Value) -> Vec<Value> {
     found
 }
 
-fn close(path: &Path, key: &str, resumable: bool, result: &Result<Value>) -> Result<()> {
-    let db = Connection::open(path).map_err(sql)?;
-    db.busy_timeout(Duration::from_secs(15)).map_err(sql)?;
-    let Some((_, mut record)) = read(&db, key)? else {
+fn close(item: &Open, result: &Result<Value>) -> Result<()> {
+    let store = CatalogStore::open(&item.path, item.prefix, Duration::from_secs(15))?;
+    let Some(record) = store.load(&item.id).map_err(|e| refused(&e.to_string()))? else {
         return Ok(());
     };
-    if !running(&record) {
+    if !nu9ve_progress::is_running(&record) {
         return Ok(());
     }
-    match result {
+    let did = record["files_done"].as_u64().unwrap_or(0) > 0;
+    let now = nu9ve_progress::now_utc();
+    let closed = match result {
         Ok(answer) => {
+            // The summary counts what the close reaches: the whole action.
+            let mut whole = record.clone();
             if let Some(total) = record["overall_total"].as_u64().filter(|t| *t > 0) {
-                record["overall_done"] = json!(total);
+                whole["overall_done"] = json!(total);
             }
-            record["state"] = json!("complete");
-            record["stage"] = json!("finishing");
-            record["outcome"] = json!({"summary": format!("Done: {}.", amount(&record)),
-                "warnings": warnings(answer), "receipt": null});
+            let summary = format!("Done: {}.", amount(&whole));
+            nu9ve_progress::finish(
+                &record,
+                &End::Complete {
+                    summary: &summary,
+                    warnings: warnings(answer),
+                    receipt: None,
+                },
+                &now,
+            )
+        }
+        Err(error) if error.code == "cancelled" => {
+            let summary = if did {
+                format!("Cancelled after {}.", amount(&record))
+            } else {
+                "Cancelled before any file was done.".to_owned()
+            };
+            nu9ve_progress::finish(
+                &record,
+                &End::Cancelled {
+                    summary: Some(&summary),
+                    resumable: item.resumable,
+                },
+                &now,
+            )
         }
         Err(error) => {
-            let did = record["files_done"].as_u64().unwrap_or(0) > 0;
-            if error.code == "cancelled" {
-                record["state"] = json!("cancelled");
-                record["outcome"] = json!({"summary": if did {
-                    format!("Cancelled after {}.", amount(&record))
-                } else {
-                    "Cancelled before any file was done.".to_owned()
-                }, "warnings": [], "receipt": null});
-            } else {
-                record["state"] = json!("failed");
-                record["error"] = json!({"code": error.code, "message": cut(&error.message, 500)});
-                if did {
-                    record["outcome"] = json!({"summary": format!("Done before the error: {}.", amount(&record)),
-                        "warnings": [], "receipt": null});
-                }
-            }
-            record["resumable"] = json!(resumable);
+            let summary = did.then(|| format!("Done before the error: {}.", amount(&record)));
+            let failed = |code: &str| {
+                nu9ve_progress::finish(
+                    &record,
+                    &End::Failed {
+                        code,
+                        message: if error.message.is_empty() {
+                            "The action failed."
+                        } else {
+                            &error.message
+                        },
+                        resumable: item.resumable,
+                        summary: summary.as_deref(),
+                    },
+                    &now,
+                )
+            };
+            // A code outside the contract's pattern still closes the record.
+            failed(&error.code).or_else(|_| failed("internal_error"))
         }
     }
-    let object = record.as_object_mut().expect("a record is an object");
-    object.remove("current");
-    object.insert("cancellable".into(), json!(false));
-    object.insert("updated_at".into(), json!(nu9ve_time::now_utc()));
-    write(&db, key, &record)
+    .map_err(refused)?;
+    store
+        .save(&item.id, &closed)
+        .map_err(|e| refused(&e.to_string()))
+}
+
+impl Meter {
+    /// This step's measure for `nu9ve-progress`: the counts it knows, its file and its log. An unknown file count
+    /// is left out, never written as 0.
+    pub(crate) fn measure(&self, stage: &str) -> Measure {
+        let files_total = (self.files_total > 0).then_some(self.files_total as u64);
+        Measure {
+            done: self.done(),
+            total: (self.total > 0).then_some(self.total),
+            stage: Some(common_stage(stage)),
+            files_done: (files_total.is_some() || self.files_done > 0)
+                .then_some(self.files_done as u64),
+            files_total,
+            current: Some(if self.current.is_empty() {
+                Value::Null
+            } else {
+                Value::Object(self.current.clone())
+            }),
+            phase: None,
+            step: None,
+            log: Some(self.log.clone()),
+        }
+    }
 }
 
 /// One step's view of an action: it opens the record when this call has not, otherwise it continues it.
@@ -414,9 +498,9 @@ pub(crate) struct ActionProgress<'a> {
     pub(crate) meter: Meter,
     pub(crate) stage: &'static str,
     closure: bool,
-    written: Option<(Instant, &'static str)>,
-    /// A measure the throttle held back; written when the step ends, so the closing counts it.
-    held: bool,
+    throttle: Throttle,
+    /// The files finished at the last write: a newly finished one always goes in (`Throttle::force`).
+    files_written: usize,
 }
 
 impl<'a> ActionProgress<'a> {
@@ -454,16 +538,16 @@ impl<'a> ActionProgress<'a> {
             meter: Meter::default(),
             stage,
             closure,
-            written: None,
-            held: false,
+            throttle: Throttle::default(),
+            files_written: 0,
         };
         if let (Some(id), Some(key)) = (id, progress.key.clone()) {
-            progress.open(id, &key, action)?;
+            progress.open(id, &key, prefix, action)?;
         }
         Ok(progress)
     }
 
-    fn open(&mut self, id: &str, key: &str, action: Action) -> Result<()> {
+    fn open(&mut self, id: &str, key: &str, prefix: &'static str, action: Action) -> Result<()> {
         let db = self.catalog.db();
         let path = PathBuf::from(db.path().unwrap_or_default());
         if is_open(&path, key) {
@@ -478,85 +562,70 @@ impl<'a> ActionProgress<'a> {
             "invalid_params",
             "'progress_id' must match ^[a-z0-9][a-z0-9._:-]{0,127}$",
         )?;
-        if let Some((_, record)) = read(db, key)? {
-            require(
-                !running(&record)
-                    || seconds_since(&record["updated_at"]).is_none_or(|age| age > STALE_SECONDS),
+        let now = nu9ve_progress::now_utc();
+        let existing = read(db, key)?.map(|(_, record)| record);
+        if nu9ve_progress::may_start(existing.as_ref(), &now, None).is_err() {
+            return Err(Error::new(
                 "action_running",
                 format!("An action with progress_id {id} is still running"),
-            )?;
+            ));
         }
+        // An abandoned record is closed as failed (prune) before this action takes its id.
         prune(db)?;
-        let now = nu9ve_time::now_utc();
-        let mut record = json!({"contract": CONTRACT, "progress_id": id, "action": action.verb,
-            "state": "running", "stage": common_stage(self.stage), "overall_done": 0, "overall_total": null,
-            "unit": "bytes", "files_done": 0, "files_total": 0, "log": [], "cancellable": action.cancellable,
-            "started_at": now, "progressed_at": now, "updated_at": now});
+        let stage = common_stage(self.stage);
+        let mut start = Start::new(id, action.verb, &stage, "bytes");
+        start.cancellable = action.cancellable;
+        let mut record = nu9ve_progress::open(&start, &now).map_err(refused)?;
         if self.closure {
             record["nuun_released_files"] = json!(0);
         }
         write(db, key, &record)?;
-        let (stop, beat) = heartbeat(path.clone(), key.to_owned());
+        let store = CatalogStore::open(&path, prefix, Duration::from_secs(1))?;
+        let beat = Heartbeat::start(Arc::new(store), id.to_owned(), nu9ve_progress::HEARTBEAT);
         OPEN.with(|open| {
             open.borrow_mut().push(Open {
                 path,
                 key: key.to_owned(),
+                prefix,
+                id: id.to_owned(),
                 resumable: action.resumable,
-                stop: Some(stop),
                 beat: Some(beat),
             })
         });
-        // The first report of a step always goes in.
-        self.written = None;
         Ok(())
     }
 
     /// Write this step's measure into the action's record: at most 4 times a second (§3.3), always on a new
-    /// stage, and what was held back when the step ends. The fraction never goes back, and 100 % waits for the
-    /// close.
+    /// stage or a finished file, and what was held back when the step ends. The fraction never goes back, and
+    /// 100 % waits for the close.
     pub(crate) fn report(&mut self) -> Result<()> {
+        if self.key.is_none() {
+            return Ok(());
+        }
+        if self.meter.files_done > self.files_written {
+            self.throttle.force();
+        }
+        let stage = common_stage(self.stage);
+        if !self.throttle.admit(&stage, Instant::now()) {
+            return Ok(());
+        }
+        self.write()
+    }
+
+    fn write(&mut self) -> Result<()> {
         let Some(key) = &self.key else {
             return Ok(());
         };
-        if let Some((at, stage)) = self.written
-            && stage == self.stage
-            && at.elapsed() < THROTTLE
-        {
-            self.held = true;
-            return Ok(());
-        }
-        self.held = false;
         let db = self.catalog.db();
-        let Some((_, mut record)) = read(db, key)? else {
+        let Some((_, record)) = read(db, key)? else {
             return Ok(());
         };
-        if !running(&record) {
-            return Ok(());
-        }
-        let now = nu9ve_time::now_utc();
-        let before = fraction(&record);
-        let (done, total) = (self.meter.done(), self.meter.total);
-        if total > 0 {
-            let floor = before.map_or(0, |f| (f * total as f64).ceil() as u64);
-            record["overall_total"] = json!(total);
-            record["overall_done"] = json!(done.max(floor).min(total - 1));
-        } else if before.is_none() {
-            record["overall_total"] = Value::Null;
-            record["overall_done"] = json!(0);
-        }
-        if fraction(&record).unwrap_or(0.0) > before.unwrap_or(0.0) {
-            record["progressed_at"] = json!(now);
-        }
-        record["stage"] = json!(common_stage(self.stage));
-        record["files_done"] = json!(self.meter.files_done);
-        record["files_total"] = json!(self.meter.files_total);
-        record["log"] = json!(self.meter.log);
-        let object = record.as_object_mut().expect("a record is an object");
-        if self.meter.current.is_empty() {
-            object.remove("current");
-        } else {
-            object.insert("current".into(), Value::Object(self.meter.current.clone()));
-        }
+        let now = nu9ve_progress::now_utc();
+        let mut next = match nu9ve_progress::apply(&record, &self.meter.measure(self.stage), &now) {
+            Ok(next) => next,
+            Err("not_running") => return Ok(()),
+            Err(code) => return Err(refused(code)),
+        };
         if self.closure {
             let released = if matches!(
                 self.stage,
@@ -566,11 +635,10 @@ impl<'a> ActionProgress<'a> {
             } else {
                 0
             };
-            object.insert("nuun_released_files".into(), json!(released));
+            next["nuun_released_files"] = json!(released);
         }
-        object.insert("updated_at".into(), json!(now));
-        write(db, key, &record)?;
-        self.written = Some((Instant::now(), self.stage));
+        write(db, key, &next)?;
+        self.files_written = self.meter.files_done;
         Ok(())
     }
 }
@@ -578,9 +646,8 @@ impl<'a> ActionProgress<'a> {
 impl Drop for ActionProgress<'_> {
     /// The step ends before the close: the measure the throttle held back goes in now.
     fn drop(&mut self) {
-        if self.held {
-            self.written = None;
-            let _ = self.report();
+        if self.throttle.flush() {
+            let _ = self.write();
         }
     }
 }
@@ -808,6 +875,86 @@ mod tests {
     }
 
     #[test]
+    fn a_running_record_without_a_beat_closes_as_failed() {
+        let (dir, catalog) = catalog();
+        let lost = json!({"contract": CONTRACT, "progress_id": "lost", "action": "copy", "state": "running",
+            "stage": "copying", "overall_done": 4, "overall_total": 10, "unit": "bytes", "cancellable": true,
+            "current": {"name": "C0001.MP4"}, "started_at": "2026-11-29T10:00:00Z",
+            "progressed_at": "2026-11-29T10:00:00Z", "updated_at": "2026-11-29T10:00:00Z"});
+        catalog.set("action-progress:lost", &lost).unwrap();
+        // The reader already says what it is: failed, not resumable, nothing working.
+        let reader = crate::catalog::Catalog::open(dir.path()).unwrap();
+        let read = progress_method(&reader, &json!({"progress_id": "lost"}), None).unwrap();
+        assert_eq!(read["state"], "failed");
+        assert_eq!(read["error"]["code"], "internal_error");
+        assert_eq!(read["error"]["message"], ABANDONED);
+        assert_eq!(read["resumable"], false);
+        assert_eq!(read["cancellable"], false);
+        assert!(read.get("current").is_none());
+        assert_eq!(nu9ve_progress::problem(&read, "lost"), None);
+        // The next action's prune stores it so, instead of replacing it in silence or retiring it a day later.
+        prune(catalog.db()).unwrap();
+        assert_eq!(record(&catalog, "action-progress:lost")["state"], "failed");
+        // A record with a fresh beat is not touched.
+        let mut alive = lost.clone();
+        alive["progress_id"] = json!("alive");
+        alive["updated_at"] = json!(nu9ve_progress::now_utc());
+        catalog.set("action-progress:alive", &alive).unwrap();
+        prune(catalog.db()).unwrap();
+        assert_eq!(
+            record(&catalog, "action-progress:alive")["state"],
+            "running"
+        );
+    }
+
+    #[test]
+    fn open_leaves_out_counts_it_does_not_know_and_complete_moves_progressed_at() {
+        let (_dir, catalog) = catalog();
+        within(|| {
+            ActionProgress::new(&catalog, Some("n"), Action::new("copy"), "listing_source")?;
+            let opened = record(&catalog, "action-progress:n");
+            assert!(opened.get("files_total").is_none(), "{opened}");
+            assert!(opened.get("files_done").is_none(), "{opened}");
+            let mut early = opened.clone();
+            for key in ["started_at", "progressed_at", "updated_at"] {
+                early[key] = json!("2026-11-29T10:00:00Z");
+            }
+            catalog.set("action-progress:n", &early).unwrap();
+            Ok(json!({}))
+        })
+        .unwrap();
+        let closed = record(&catalog, "action-progress:n");
+        assert_eq!(closed["state"], "complete");
+        assert_ne!(closed["progressed_at"], "2026-11-29T10:00:00Z");
+        assert_eq!(nu9ve_progress::problem(&closed, "n"), None);
+    }
+
+    #[test]
+    fn a_finished_file_is_written_past_the_throttle() {
+        let (_dir, catalog) = catalog();
+        within(|| {
+            let mut progress =
+                ActionProgress::new(&catalog, Some("t"), Action::new("copy"), "copying")?;
+            progress.meter.total = 100;
+            progress.meter.files_total = 3;
+            progress.meter.reach(10);
+            progress.report()?;
+            // Same stage, within 250 ms: held back.
+            progress.meter.reach(20);
+            progress.report()?;
+            assert_eq!(record(&catalog, "action-progress:t")["overall_done"], 10);
+            // A file finished: it goes in now.
+            progress.meter.finished("copied", "a/one.mp4", "MEDIA");
+            progress.report()?;
+            let written = record(&catalog, "action-progress:t");
+            assert_eq!(written["overall_done"], 20);
+            assert_eq!(written["files_done"], 1);
+            Ok(json!({}))
+        })
+        .unwrap();
+    }
+
+    #[test]
     fn the_heartbeat_moves_updated_at_while_a_step_says_nothing() {
         let (_dir, catalog) = catalog();
         within(|| {
@@ -815,7 +962,7 @@ mod tests {
             let mut stale = record(&catalog, "action-progress:h");
             stale["updated_at"] = json!("2026-01-01T00:00:00Z");
             catalog.set("action-progress:h", &stale).unwrap();
-            std::thread::sleep(HEARTBEAT + Duration::from_millis(600));
+            std::thread::sleep(nu9ve_progress::HEARTBEAT + Duration::from_millis(600));
             let beaten = record(&catalog, "action-progress:h");
             assert_ne!(beaten["updated_at"], "2026-01-01T00:00:00Z");
             assert_eq!(beaten["progressed_at"], beaten["started_at"]);
@@ -955,7 +1102,8 @@ mod tests {
             assert!(instant(&record[key]), "{key}: {}", record[key]);
             record[key] = json!(value);
         }
-        if let Some(log) = record["log"].as_array_mut() {
+        // `get_mut`: indexing a missing key would add `"log": null` to a record that has no log.
+        if let Some(log) = record.get_mut("log").and_then(Value::as_array_mut) {
             for line in log {
                 assert!(instant(&line["at"]), "log: {line}");
                 line["at"] = json!("2026-11-27T10:00:01Z");
