@@ -34,6 +34,8 @@ git diff --check
 
 No ejecutar todo repetidamente cuando ya pasó y no cambió el comportamiento. Docs: consistencia y enlaces. UI: compilar y revisar el flujo afectado con estado aislado. Cambios de integridad: primero fixture/fallo dirigido, luego suite completa de límites. El estado exacto del último pase está en [STATUS](STATUS.md), no en un conteo duplicado aquí.
 
+**Fixture sin Python** ([`tests/nuun_fixture.py`](../tests/nuun_fixture.py)): `EngineFixture` corre el motor de Rust real sobre discos falsos, con el `nuun-engine` de la feature `fixture` (`engine/target/fixture`, compilado la primera vez; o `NUUN_FIXTURE_ENGINE=<ruta>`). Es el reemplazo de `MediaFixture` para las pruebas con Clipper y Stalker reales ([test_engine_closure.py](../tests/test_engine_closure.py)) y para las de otras apps. Las pruebas de Rust necesitan un `TMPDIR` sin enlaces: `TMPDIR="$(cd "$TMPDIR" && pwd -P)" cargo test`. Con `/var/folders`, unas 25 pruebas de `nuun-media` fallan con `unsafe_state`.
+
 `tests/test_media_engine.py` incluye `FixtureVolumes`: simula identidades y fallos sin registrar discos reales. Hay hard exits en subprocess, corrupción del mismo tamaño y recuperación de limpieza. Las pruebas antiguas siguen cubriendo el importador legado y los adaptadores externos simulados. Una prueba de bytes Sony no sustituye la prueba de cámara.
 
 No ejecutar `hardware/test.py` o playground como suite automática. Para fixtures locales con el backend real hay registro explícito `--allow-local`; eso no demuestra redundancia ni convierte carpetas del mismo disco en discos distintos.

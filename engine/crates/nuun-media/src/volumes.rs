@@ -69,6 +69,17 @@ pub fn normalize(root: &Path) -> String {
 ///
 /// The effective catalog determines whether macOS may recognize the sandbox's disk images.
 pub fn platform_backend(_home: &Path) -> Option<Box<dyn Backend>> {
+    // A build with the `fixture` feature (never the app's): fake disks when the catalog's folder has a manifest.
+    #[cfg(feature = "fixture")]
+    {
+        let manifest = _home.join(fixture_backend::MANIFEST);
+        if manifest.is_file() {
+            return Some(match fixture_backend::Fixture::from_manifest(&manifest) {
+                Ok(fixture) => Box::new(fixture),
+                Err(error) => Box::new(fixture_backend::Broken(error.message)),
+            });
+        }
+    }
     #[cfg(windows)]
     {
         Some(Box::new(WindowsBackend {
@@ -957,20 +968,92 @@ pub fn explain(error: &Error) -> String {
     format!("{}: {}", error.code, error.message)
 }
 
-#[cfg(test)]
-pub mod test_backend {
+/// Temporary folders that behave like mounted volumes: the port of tests/test_media_engine.py `FixtureVolumes`.
+///
+/// Only in the engine's own tests and in a build with the `fixture` feature, which the app never ships
+/// (scripts/build_media_app.py builds without features). In that build, a `fixture-volumes.json` inside the
+/// catalog's folder replaces this platform's backend ([`platform_backend`]); other apps' integration tests use it
+/// to run the real engine on fake disks (tests/nuun_fixture.py).
+#[cfg(any(test, feature = "fixture"))]
+pub mod fixture_backend {
     use super::*;
-    use crate::catalog::fixture;
     use std::collections::HashSet;
 
-    /// Port of tests/test_media_engine.py `FixtureVolumes`: temporary folders that behave like mounted volumes.
+    /// The manifest's name, inside the catalog's folder (`--state-dir`).
+    pub const MANIFEST: &str = "fixture-volumes.json";
+
     #[derive(Default)]
     pub struct Fixture {
         pub roots: Vec<PathBuf>,
         pub offline: HashSet<String>,
         pub physical: HashMap<String, String>,
         pub replaced: HashSet<String>,
+        /// `free: 0`, as `FixtureVolumes.low_space`.
+        pub low_space: HashSet<String>,
         pub overrides: HashMap<String, Value>,
+    }
+
+    impl Fixture {
+        /// `{roots, offline, replaced, low_space: [path], physical: {path: disk}, overrides: {path: {key: value}}}`;
+        /// every key optional. Read again on each request, so a test can unplug a disk between two calls.
+        pub fn from_manifest(path: &Path) -> Result<Fixture> {
+            let bytes = std::fs::read(path)
+                .map_err(|e| Error::new("internal_error", format!("{}: {e}", path.display())))?;
+            let doc: Value = serde_json::from_slice(&bytes)
+                .map_err(|e| Error::new("internal_error", format!("{}: {e}", path.display())))?;
+            let paths = |key: &str| -> HashSet<String> {
+                doc[key]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(|p| normalize(Path::new(p)))
+                    .collect()
+            };
+            let map = |key: &str| -> HashMap<String, Value> {
+                doc[key]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, v)| (normalize(Path::new(k)), v.clone()))
+                    .collect()
+            };
+            Ok(Fixture {
+                roots: doc["roots"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(PathBuf::from)
+                    .collect(),
+                offline: paths("offline"),
+                replaced: paths("replaced"),
+                low_space: paths("low_space"),
+                physical: map("physical")
+                    .into_iter()
+                    .filter_map(|(k, v)| v.as_str().map(|v| (k, v.to_owned())))
+                    .collect(),
+                overrides: map("overrides"),
+            })
+        }
+    }
+
+    /// A manifest that cannot be read: every disk answers why, so a broken test never falls back to real disks.
+    pub struct Broken(pub String);
+
+    impl Backend for Broken {
+        fn mounted_roots(&self) -> Vec<PathBuf> {
+            Vec::new()
+        }
+        fn describe(&self, _: &Path, _: bool) -> Result<Value> {
+            Err(Error::new(
+                "internal_error",
+                format!("Fixture manifest: {}", self.0),
+            ))
+        }
+        fn usage(&self, _: &Path) -> Option<(u64, u64)> {
+            None
+        }
     }
 
     impl Backend for Fixture {
@@ -982,11 +1065,16 @@ pub mod test_backend {
             if self.offline.contains(&key) || !root.is_dir() {
                 return Err(Error::new("volume_offline", "Fixture disk disconnected"));
             }
+            let free = if self.low_space.contains(&key) {
+                0
+            } else {
+                1_000_000_000_000u64
+            };
             let mut info = json!({"mode": "fixture",
                 "volume_uuid": format!("{key}{}", if self.replaced.contains(&key) { "-replaced" } else { "" }),
                 "disk_uuid": "fixture", "mount": key, "external": true,
                 "physical": self.physical.get(&key).cloned().unwrap_or_else(|| key.clone()),
-                "filesystem": "fixture", "block_size": 4096, "root_inode": 1, "device": 1, "free": 1_000_000_000_000u64,
+                "filesystem": "fixture", "block_size": 4096, "root_inode": 1, "device": 1, "free": free,
                 "removable": true});
             if let Some(Value::Object(changes)) = self.overrides.get(&key) {
                 for (k, v) in changes {
@@ -999,6 +1087,13 @@ pub mod test_backend {
             Some((21_400_000_000, 64_000_000_000))
         }
     }
+}
+
+#[cfg(test)]
+pub mod test_backend {
+    pub use super::fixture_backend::Fixture;
+    use super::*;
+    use crate::catalog::fixture;
 
     pub struct Setup {
         pub _temp: tempfile::TempDir,

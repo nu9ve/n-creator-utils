@@ -25,6 +25,11 @@ nu9ve-ipc = { path = "../../vendor/nu9ve-core/rust/nu9ve-ipc", version = "=0.1.0
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+[features]
+# Fake disks from a manifest in the catalog's folder, for other apps' integration tests (tests/nuun_fixture.py).
+# Never in the app: scripts/build_media_app.py builds without features.
+fixture = ["nuun-media/fixture"]
+
 [lints]
 workspace = true
 

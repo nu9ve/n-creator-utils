@@ -454,6 +454,11 @@ const ONCE_READS: [&str; 24] = [
     "handoff",
 ];
 
+/// One-shot reads that `serve` answers too: what another app asks nüün's engine when it finds it by the registry
+/// (nu9ve-registry-v1 §10; Clipper's `nuun.rs`: `projects`, `volumes`, `sources`, `resolve`; Kyū: `sources`).
+/// Python's `serve_reads` never had them, so `READ_METHODS` (its mirror) stays as it is.
+const SERVE_ONCE_READS: [&str; 3] = ["sources", "resolve", "handoff"];
+
 /// How a request arrived: a line of `rpc-serve` (reads only, 1 MiB) or the one-shot `rpc` (16 MiB, writes allowed).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -981,7 +986,7 @@ impl Engine {
             READ_METHODS.contains(&method) || (READ_WHEN_EMPTY.contains(&method) && empty);
         if mode == Mode::Serve {
             require(
-                readable,
+                readable || SERVE_ONCE_READS.contains(&method),
                 "read_only",
                 format!("rpc-serve only answers reads: {method}"),
             )?;
@@ -1614,13 +1619,38 @@ mod tests {
         assert_eq!(reply["data"]["bytes"], 5);
     }
 
+    /// Registry §10: Clipper and Kyū launch `serve` and ask `sources`, `resolve` (and `handoff`) through it.
     #[test]
-    fn writes_go_only_through_the_one_shot_rpc() {
+    fn serve_answers_the_reads_other_apps_ask() {
         let temp = tempfile::tempdir().unwrap();
         let e = Engine {
             state_dir: Some(temp.path().join("state")),
         };
-        let target = temp.path().join("destino");
+        for (method, params) in [
+            ("sources", json!({"project": "intro"})),
+            ("resolve", json!({"asset_id": "missing"})),
+            ("handoff", json!({"asset_ids": ["missing"]})),
+        ] {
+            let request = json!({"id": 1, "method": method, "params": params}).to_string();
+            let serve = e.answer(&request, Mode::Serve);
+            assert_ne!(serve["error"]["code"], "read_only", "{method}: {serve}");
+            assert_eq!(serve, e.answer(&request, Mode::Once), "{method}");
+        }
+        assert!(
+            !temp.path().join("state/catalog.sqlite3").exists(),
+            "reads never create a catalog"
+        );
+    }
+
+    #[test]
+    fn writes_go_only_through_the_one_shot_rpc() {
+        let temp = tempfile::tempdir().unwrap();
+        // macOS temporary folders sit under /var, a symlink the writable catalog refuses (`unsafe_state`).
+        let temp_path = temp.path().canonicalize().unwrap();
+        let e = Engine {
+            state_dir: Some(temp_path.join("state")),
+        };
+        let target = temp_path.join("destino");
         std::fs::create_dir_all(&target).unwrap();
         let request = json!({"id": 9, "method": "register_volume",
             "params": {"name": "LOCAL", "role": "work", "root": target.display().to_string(), "allow_local": true}})
@@ -1630,7 +1660,7 @@ mod tests {
             "read_only"
         );
         assert!(
-            !temp.path().join("state").exists(),
+            !temp_path.join("state").exists(),
             "a refused write leaves nothing behind"
         );
         assert_eq!(
@@ -1657,7 +1687,7 @@ mod tests {
             // Without a volume backend that writes, the write is refused before anything is created.
             None => {
                 assert_eq!(reply["error"]["code"], "not_ported");
-                assert!(!temp.path().join("state").exists());
+                assert!(!temp_path.join("state").exists());
             }
         }
     }

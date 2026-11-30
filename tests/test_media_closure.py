@@ -46,6 +46,7 @@ class StandaloneTests(MediaFixture):
 
 @unittest.skipUnless(PYTHON.is_file() and BINARY.is_file() and shutil.which('ffmpeg'), 'requires local Clipper/Stalker CLIs and ffmpeg')
 class RealClosureTests(MediaFixture):
+    """What reaches into Python's internals; the flows through the engine are in tests/test_engine_closure.py."""
     def setUp(self):
         super().setUp()
         self.stack = contextlib.ExitStack(); self.addCleanup(self.stack.close)
@@ -116,80 +117,6 @@ for line in sys.stdin:
         self.run_plan(plan)
         return self.catalog.search()[0]
 
-    def test_project_closeout_uses_real_clipper_relink_and_preserves_editable(self):
-        from media import closure
-        self.video(self.source / 'raw.mp4')
-        self.run_plan(self.plan(cleanup=False))
-        asset = self.catalog.search()[0]
-        with mock.patch.dict(os.environ, {'CLIPPER_LIBRARY_PROJECTS_ROOT': str(self.work / '001_proyectos/{profile}')}):
-            imported = self.command('library', 'import', 'intro', '--json')
-        deps = self.command('library', 'deps', '--json')
-        editor = Path(deps['projects'][0]['clipper_root'])
-        renders = editor.parent / 'renders'; renders.mkdir(exist_ok=True)
-        (renders / 'intermediate.mov').write_bytes(b'regenerable')
-        final = self.archive / '002_finales/canal-a/2026/intro.mov'
-        final.parent.mkdir(parents=True); final.write_bytes(b'published')
-        closure.save(self.catalog, self.backend, asset['project_id'], ['horizontal'], True, True,
-                     [{'volume_id': self.a['id'], 'path': str(final.relative_to(self.archive)), 'role': 'horizontal'}])
-        plan = closure.plan_close(self.catalog, self.backend, asset['project_id'], 'MEDIA', 'EDICION')
-        self.assertTrue(plan['consumers']['relinks'])
-        result = closure.apply_close(self.catalog, self.backend, plan['id'], plan['digest'], confirm_discard=True)
-        self.assertEqual(result['state'], 'completed')
-        self.assertFalse((renders / 'intermediate.mov').exists())
-        self.assertTrue((editor / 'clipper-project.json').exists())
-        self.assertFalse(clipper.inspect(self.catalog, plan['replacements'])['relinks'])
-
-    def test_delivery_complete_queue_relink_ack_release_and_retry(self):
-        from media.release import plan_release, relink_release, apply_release
-        asset = self.delivery()
-        # Explicitly differing member names/folders in the archive, persisted in real receipts.
-        for row in list(self.catalog.db.execute('SELECT payload FROM copies WHERE job_id=? AND volume_id=?', (asset['job_id'],self.a['id']))):
-            c = json.loads(row[0]); old = self.archive/c['destination']
-            c['destination'] = '002_finales/renamed/' + str(uuid.uuid4()) + old.suffix
-            dest = self.archive/c['destination']; dest.parent.mkdir(parents=True,exist_ok=True); old.rename(dest)
-            with self.catalog.db:
-                self.catalog.db.execute('UPDATE copies SET payload=? WHERE job_id=? AND volume_id=? AND relative_path=?',(canonical(c).decode(),asset['job_id'],self.a['id'],c['path']))
-        receipt = self.archive/'.ncreator/receipts'/f"{asset['job_id']}.json"
-        data = json.loads(receipt.read_bytes())
-        data['files'] = [json.loads(r[0]) for r in self.catalog.db.execute('SELECT payload FROM copies WHERE job_id=? AND volume_id=?',(asset['job_id'],self.a['id']))]
-        receipt.write_bytes(canonical(data))
-        entry = sources(self.catalog,self.backend,'intro')['sources'][0]
-        self.assertEqual(len(entry['media_members']),3)
-        path, doc = self.exported(asset)
-        self.assertEqual(len(doc['assets'][0]['members']),3)
-        imported = self.command('library','import','intro','--json')
-        self.assertEqual(len(imported['added']),1)
-        report = self.command('library','handoff',path,'--json')
-        project = report['project_root']
-        self.assertTrue(self.command('library','handoff',path,'--json')['idempotent'])
-        for member in entry['media_members']:
-            if member['original_path'].endswith('.mp4'):
-                self.command('app-service','analyze-item','--project',project,'--item',member['path'],'--json')
-        self.command('export-queue','--enqueue',project)
-        # Release only media according to the existing raw-folder policy; auxiliary stays on work.
-        folder = str(Path(entry['path']).parent.parent.relative_to(self.work))
-        plan = plan_release(self.catalog,self.backend,'MEDIA',work='EDICION',path=folder,project='intro')
-        self.assertTrue(plan['consumers']['blockers'])
-        with self.assertRaises(MediaError): apply_release(self.catalog,self.backend,plan['id'],plan['digest'])
-        self.command('export-queue','--clear')
-        result = relink_release(self.catalog,self.backend,plan['id'],plan['digest'])
-        ack = result['acks'][0]
-        self.assertEqual(len(ack['member_targets']),3)
-        self.assertTrue(all(Path(p).is_relative_to(self.archive) for p in ack['member_targets'].values()))
-        request = dict(project=project,asset_id=asset['id'],revision=asset['revision'],
-                       **{'from':ack['from'],'to':ack['to']},kind='delivery')
-        real_invoke = clipper.invoke
-        def incomplete_ack(catalog, args, **kwargs):
-            response = real_invoke(catalog,args,**kwargs)
-            return dict(response,member_targets={}) if args[0]=='relink' else response
-        with mock.patch('media.clipper.invoke',side_effect=incomplete_ack):
-            with self.assertRaises(MediaError):clipper.relink(self.catalog,request,ack['operation_id'])
-        self.assertTrue(all((self.work/e['path']).exists() for e in plan['entries']))
-        self.assertEqual(clipper.relink(self.catalog,request,ack['operation_id']),ack)
-        self.assertFalse(clipper.inspect(self.catalog,plan['replacements'])['relinks'])
-        self.assertEqual(apply_release(self.catalog,self.backend,plan['id'],plan['digest'])['state'],'completed')
-        self.assertTrue((self.source/'notes.txt').exists())
-
     def session(self):
         root = self.source/'original.stalker'; root.mkdir()
         self.video(root/'screen.mov')
@@ -207,38 +134,6 @@ for line in sys.stdin:
         plan = self.plan(source_kind='stalker',cleanup=False)
         self.run_plan(plan)
         return self.catalog.search()[0]
-
-    def test_real_publication_adoption_preserves_old_queue_and_history(self):
-        asset = self.session()
-        path, _ = self.exported(asset)
-        project = self.command('library','handoff',path,'--json')['project_root']
-        work_location = next(l for l in resolve(self.catalog,self.backend,asset['id'])['locations'] if l['role']=='work')
-        screen = next(f['local_path'] for f in work_location['files'] if f['path'].endswith('/screen.mov'))
-        self.command('app-service','analyze-item','--project',project,'--item',screen,'--json')
-        self.command('export-queue','--enqueue',project)
-        old_locations = resolve(self.catalog,self.backend,asset['id'])
-        before = {f['local_path']:Path(f['local_path']).read_bytes() for l in old_locations['locations'] for f in l['files']}
-        req = dict(operation_id=str(uuid.uuid4()),asset_id=asset['id'],expected_revision=asset['revision'],
-                   project={'version':1,'name':'corrected','country':'mx'},archive='MEDIA')
-        result = publish_revision(self.catalog,self.backend,**req)
-        self.assertEqual(result['state'],'published')
-        self.assertEqual(publish_revision(self.catalog,self.backend,**req),result)
-        new = result['asset']; self.assertNotEqual(new['revision'],asset['revision'])
-        self.assertEqual(len(Service(self.catalog,self.backend).call('asset_revisions',{'asset_id':asset['id']})),2)
-        for path, data in before.items(): self.assertEqual(Path(path).read_bytes(),data)
-        path, _ = self.exported(new, self.a['id'], 'revision.json')
-        plan = self.command('library','adopt-revision',project,asset['id'],path,'--from-revision',asset['revision'])
-        self.assertEqual(plan['status'],'planned')
-        ack = self.command('library','adopt-revision',project,asset['id'],path,'--from-revision',asset['revision'],'--apply','--operation-id',plan['operation_id'])
-        self.assertEqual(ack['status'],'applied'); self.assertTrue(ack['still_pinned'])
-        inspection = clipper.inspect(self.catalog,{ack['from']:None})
-        self.assertTrue(inspection['blockers'])
-        self.command('export-queue','--clear')
-        self.assertFalse(clipper.inspect(self.catalog,{ack['from']:None})['blockers'])
-        self.assertTrue(resolve(self.catalog,self.backend,asset['id'],asset['revision'])['locations'])
-        delivered = Service(self.catalog,self.backend).call('deliver_work',{'asset_ids':[asset['id']],'work':'EDICION'})
-        self.assertEqual(delivered['delivered'],[asset['id']])
-        self.assertEqual(len(resolve(self.catalog,self.backend,asset['id'])['locations']),2)
 
     def test_publication_crash_retries_real_producer_and_coordinator(self):
         asset = self.session()
@@ -281,26 +176,6 @@ publish_revision(catalog,FixtureVolumes(),**{req!r},hook=crash)
         recover_catalog(recovered,self.backend,'MEDIA')
         self.assertEqual(recovered.search()[0]['revision'],published['asset']['revision'])
         self.assertEqual(recovered.db.execute('SELECT count(*) FROM asset_revisions').fetchone()[0],6)
-
-    def test_delivery_partial_hash_offline_and_retry(self):
-        asset = self.delivery()
-        path, doc = self.exported(asset,self.w['id'])
-        partial = copy.deepcopy(doc)
-        partial['assets'][0]['members'] = partial['assets'][0]['members'][:1]
-        partial['assets'][0]['locations'][0]['members'] = partial['assets'][0]['members']
-        path.write_bytes(canonical(partial))
-        self.command('library','handoff',path,'--json',ok=False)
-        path.write_bytes(canonical(doc))
-        member = self.work/doc['assets'][0]['locations'][0]['members'][-1]['volume_relative_path']
-        before = member.read_bytes(); member.write_bytes(b'x'*len(before))
-        self.command('library','handoff',path,'--json',ok=False)
-        member.write_bytes(before)
-        missing = member.with_suffix('.offline'); member.rename(missing)
-        self.command('library','handoff',path,'--json',ok=False)
-        missing.rename(member)
-        self.assertEqual(len(self.command('library','handoff',path,'--json')['added']),1)
-        bad = copy.deepcopy(doc); bad['schema']='creator-media-handoff/99'
-        path.write_bytes(canonical(bad));self.command('library','handoff',path,'--json',ok=False)
 
     def test_publication_capability_and_offline_failures_keep_old(self):
         asset = self.session()

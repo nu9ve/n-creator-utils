@@ -39,5 +39,10 @@ windows-sys.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[features]
+# Fake disks from a manifest in the catalog's folder, for other apps' integration tests (tests/nuun_fixture.py).
+# Never in the app: scripts/build_media_app.py builds without features.
+fixture = []
+
 [lints]
 workspace = true

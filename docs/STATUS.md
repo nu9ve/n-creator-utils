@@ -328,6 +328,22 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### El fixture sin Python (F5 g) · 2026-11-29
+
+Primera parte de (g): las pruebas que cruzan apps ya no necesitan el Python de nüün. [Aviso para Clipper](platforms/media-cli-callers.md#aviso-para-la-sesión-de-clipper).
+
+- **Motor:** la feature `fixture` de `nuun-media` y `nuun-engine` expone el `Fixture` que antes era sólo de las pruebas de Rust. Con ella, un `fixture-volumes.json` en la carpeta del catálogo reemplaza el backend de la plataforma: raíces, discos desconectados, reemplazados, con poco espacio, el mismo disco físico y cambios de identidad. Se lee en cada pedido. Un manifiesto ilegible hace fallar todo disco, nunca cae a los reales. `build_media_app.py` compila sin features, y una prueba lo comprueba.
+- **`serve` responde `sources`, `resolve` y `handoff`.** Antes daba `read_only`, porque sólo los daba el `rpc` de una vez. Clipper (`ebd27293`) los pide por `serve` desde el registro. Con la build instalada, `f9b28d0e27d2`, eso falla hasta instalar una nueva. Prueba: `serve_answers_the_reads_other_apps_ask`.
+- **[`tests/nuun_fixture.py`](../tests/nuun_fixture.py):** `EngineFixture`, sólo con la biblioteca estándar. El motor corre con `HOME` en la carpeta temporal. Una primera corrida, sin ese aislamiento, reescribió el `~/.cache/clipper/.media-access.lock` real con un pid y un token de prueba. Se dejó así: es el archivo de Clipper y el lock ya se había soltado. Pruebas propias en [test_nuun_fixture.py](../tests/test_nuun_fixture.py) (7).
+- **[`tests/test_engine_closure.py`](../tests/test_engine_closure.py):** las cuatro pruebas de `RealClosureTests` que recorren flujos, y la de publicación sin disco, contra Clipper y Stalker reales, por métodos del motor. Pasan 5 de 5. En `test_media_closure.py` quedan las tres que tocan el interior de Python: el gancho de caída de `publish_revision`, la respuesta de capacidades simulada de Stalker y `clipper.invoke` simulado. Se van con `media/`.
+- **Gate:**
+  - Rust: fmt; clippy con y sin `fixture`; `cargo test` con `TMPDIR` resuelto, todo verde.
+  - Con `TMPDIR=/var/folders`, 25 pruebas de `nuun-media` y una del motor fallan con `unsafe_state` también sin estos cambios. La del motor se arregló con `canonicalize`.
+  - Ignoradas del motor (dorado): 3 de 3.
+  - Python: 448 de 448. `engine_golden.py --check` y `media_answers.py --check`: al día.
+  - `sync-core --check`: avisa de dos commits de docs locales del core, de Kyū y Clipper, sin subir; no se volvió a fijar.
+- **Sigue:** Clipper pasa `tests/test_media_handoff.py` a `EngineFixture`; instalar una build con `serve` nuevo; después, borrar `media/*.py`.
+
 ### Clipper encuentra a nüün por el registro · 2026-11-29
 
 Clipper (`ebd27293`, fijado en `cfc3b7f` con `8ac5385f`) busca el motor de nüün con `nu9ve_ipc::installed::find` y le habla por `serve`, un hijo por operación. Ya no llama a `nu9ve media` ni a `nu9ve.py`. `CLIPPER_NU9VE` y `CLIPPER_NU9VE_STATE_DIR` siguen para QA (`[--state-dir DIR] serve`). Su sesión arregló de paso la fecha del handoff: el motor sólo aceptaba los días 1 a 28 del mes.
