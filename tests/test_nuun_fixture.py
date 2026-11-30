@@ -109,6 +109,12 @@ class ReleaseBuildTests(unittest.TestCase):
         tracked = subprocess.run(['git', 'ls-files', '*.icns'], cwd=repo, capture_output=True, text=True).stdout
         self.assertEqual(tracked, '')
 
+    def test_the_agent_is_signed_by_team(self):
+        # Practices §2.1 --team-requirement: the keychain trusts the agent by team, so a renewed certificate or
+        # another Mac's Apple Development never asks for the device key again.
+        build = (Path(__file__).resolve().parents[1] / 'scripts/build_media_app.py').read_text()
+        self.assertIn("team_requirement_paths=[str(agent.relative_to(output))]", build)
+
 
 if __name__ == '__main__':
     unittest.main()

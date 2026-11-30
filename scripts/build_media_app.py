@@ -95,7 +95,11 @@ def main():
     # Inside out, as the core signs: the engine and the agent, then the app; hardened runtime, then
     # `codesign --verify --deep --strict`.
     inner = [str(path.relative_to(output)) for path in (engine, agent)]
-    nu9ve_sign.sign(output, identity, inner=inner, nested=[])
+    # The agent (xyz.nu9ve.agent) keeps the device key in the keychain, which trusts code by its designated
+    # requirement: by team, not by certificate name, so a renewed certificate, another Mac's Apple Development or
+    # Developer ID never ask again (practices §2.1, --team-requirement). Ad hoc has no team and keeps the default.
+    nu9ve_sign.sign(output, identity, inner=inner, nested=[],
+                    team_requirement_paths=[str(agent.relative_to(output))])
     print(json.dumps({'app': str(output), 'python': False, 'rust_engine': True, 'suite_agent': True,
                       # A stable identity may be Apple Development, which is not Developer ID: only a name says so.
                       'signed_with_identity': bool(args.identity),
