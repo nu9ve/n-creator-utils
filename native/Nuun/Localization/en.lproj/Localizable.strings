@@ -1379,3 +1379,6 @@
 "Se ve en el Dock y al cambiar de app mientras nüün está abierta; Finder muestra siempre MediaBender." = "Shows in the Dock and the app switcher while nüün is open; Finder always shows MediaBender.";
 "«Poner al día» en el Launchpad (Pad 1·8)" = "“Catch up” on the Launchpad (Pad 1·8)";
 "Pad 1·8 abre «Poner al día». Con una pantalla abierta, abajo a la derecha (verde) da el paso siguiente y abajo a la izquierda (rojo) vuelve, cierra o pausa." = "Pad 1·8 opens “Catch up”. With a screen open, bottom right (green) takes the next step and bottom left (red) goes back, closes or pauses.";
+"Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Flujos" = "No published folder: create one (e.g. 03_subidos) and choose it in Flows";
+"Sin carpeta de publicados: elígela en Flujos" = "No published folder: choose it in Flows";
+"Abrir Flujos" = "Open Flows";

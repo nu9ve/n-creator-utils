@@ -36,6 +36,8 @@ struct SaveAllItem: Identifiable {
     let title: String
     let detail: String
     let action: Action
+    /// Why it cannot be planned from here yet (finals without a published folder): shown, never checked or visited.
+    var blocked: String? = nil
 }
 
 extension Model {
@@ -56,9 +58,15 @@ extension Model {
                                      action: .stalker(root)))
         }
         for group in finals?["groups"].array ?? [] where group["pending"].double > 0 {
+            // Without a published folder the engine refuses the plan (`no_published_folder`): the item says what to
+            // do instead of failing on green (2026-11-30, nu9vexyz with one loose master and no subfolder).
+            let blocked: String? = !group["published_folder"].string.isEmpty ? nil
+                : group["subfolders"].array.isEmpty
+                    ? String(localized: "Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Flujos")
+                    : String(localized: "Sin carpeta de publicados: elígela en Flujos")
             items.append(SaveAllItem(id: "finals:" + group["folder"].string,
                                      title: String(localized: "Finales publicados · \(profileName(group["profile"].string))"),
-                                     detail: bytesLabel(group["pending_bytes"].double), action: .finals(group)))
+                                     detail: bytesLabel(group["pending_bytes"].double), action: .finals(group), blocked: blocked))
         }
         let pending = assets.filter { $0["work_delivery_status"].string == "pending" }
         for (project, assets) in Dictionary(grouping: pending, by: { $0["project_id"].string }).sorted(by: { $0.key < $1.key }) {
@@ -86,8 +94,22 @@ extension Model {
         return items
     }
 
+    /// Checked in the batch and plannable now: what «Revisar selección», green and the controller's count act on.
+    func saveAllSelectable(_ item: SaveAllItem) -> Bool {
+        item.blocked == nil && !excludedSaveAllItems.contains(item.id)
+    }
+
+    /// A blocked item opens where it is fixed: the finals folders in Flujos.
+    func openSaveAllFix(_ item: SaveAllItem) {
+        showSaveAll = false
+        changeMode?(.full)
+        flowSelection = "finals"
+        route = .flows
+    }
+
     func reviewSaveAllItem(_ item: SaveAllItem) {
         guard !busy, !saveAllUpdating else { return }
+        if item.blocked != nil { openSaveAllFix(item); return }
         if saveAllPlans[item.id] != nil {
             updateSaveAll(["key": .string(item.id)]) { self.openSaveAllItem(item) }
         } else {
@@ -281,7 +303,7 @@ struct SaveAllSheet: View {
 
     var body: some View {
         let items = displayedItems
-        let selected = items.filter { !model.excludedSaveAllItems.contains($0.id) }
+        let selected = items.filter(model.saveAllSelectable)
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Poner al día", subtitle: "Elige los pendientes que quieres revisar.")
             Button("Histórico Handycam…", systemImage: "film.stack") { model.chooseHandycamHistory(fromSaveAll: true) }
@@ -385,7 +407,7 @@ struct SaveAllSheet: View {
                             HStack(spacing: 8) {
                                 if !showSelected && review == nil {
                                     Toggle(isOn: Binding(
-                                        get: { !model.excludedSaveAllItems.contains(item.id) },
+                                        get: { model.saveAllSelectable(item) },
                                         set: { included in
                                             var excluded = model.excludedSaveAllItems
                                             if included { excluded.remove(item.id) }
@@ -393,15 +415,20 @@ struct SaveAllSheet: View {
                                             model.updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
                                         })) {
                                             Text(item.title)
-                                        }.toggleStyle(.checkbox).labelsHidden().disabled(inFlight || model.busy || model.saveAllUpdating)
+                                        }.toggleStyle(.checkbox).labelsHidden().disabled(item.blocked != nil || inFlight || model.busy || model.saveAllUpdating)
                                 }
                                 Image(systemName: item.action.symbol).foregroundStyle(.secondary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.title).lineLimit(2)
                                     Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    if let blocked = item.blocked { Text(blocked).font(.caption).foregroundStyle(palette.warning).lineLimit(2) }
                                     if model.saveAllPlans[item.id] != nil { Text("Plan agregado").font(.caption) }
                                 }
                                 Spacer(minLength: 4)
+                                if item.blocked != nil && !showSelected && review == nil {
+                                    Button("Abrir Flujos") { model.openSaveAllFix(item) }.buttonStyle(.link).font(.caption)
+                                        .disabled(model.busy || inFlight)
+                                }
                                 if showSelected && review == nil {
                                     Button(item.action.label) {
                                         if case .work(let ids) = item.action {

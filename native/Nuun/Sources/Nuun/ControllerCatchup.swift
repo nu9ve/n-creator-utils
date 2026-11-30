@@ -35,7 +35,7 @@ extension Model {
             let units = plan.display["units"].array.filter { !$0["support"].bool }.count
             return total + max(1, units)
         }
-        let unplanned = saveAllItems.filter { saveAllPlans[$0.id] == nil && !excludedSaveAllItems.contains($0.id) }.count
+        let unplanned = saveAllItems.filter { saveAllPlans[$0.id] == nil && saveAllSelectable($0) }.count
         return files + unplanned
     }
 
@@ -46,7 +46,7 @@ extension Model {
     /// recognizes and a Stalker library whose sessions have a project. Everything else is shown, not checked.
     func saveAllClear(_ item: SaveAllItem) -> Bool {
         switch item.action {
-        case .finals: return true
+        case .finals(let group): return !group["published_folder"].string.isEmpty
         case .card(let path): return !(card(path)?["hint"]["recommendation"].string.isEmpty ?? true)
         case .stalker(let root):
             let captures = pendingCaptures.filter { $0["root"].string == root }
@@ -160,8 +160,14 @@ extension Model {
     func ingestControllerStep(_ step: CatchupSurface.Step) {
         switch step {
         case .primary:
-            // After a failed step the screen may still show the previous plan: green does not add it; red goes back.
-            guard !busy, error.isEmpty else { return }
+            // After a failed step the screen may still show the previous plan: green does not add it. A pending item
+            // of «Poner al día» that could not be planned goes back to the sheet, where green moves on to the next one
+            // (it was visited) instead of stopping here.
+            guard !busy else { return }
+            guard error.isEmpty else {
+                if ingestFromSaveAll && reviewedPlan == nil { route = .home; showSaveAll = true }
+                return
+            }
             switch ingestStep {
             case .source, .content:
                 if !source.isEmpty { goToStep(.destinations) }
