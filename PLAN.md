@@ -10,7 +10,7 @@ Actualizado: 2026-11-29. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 
 ## Siguiente, en orden (2026-11-27)
 
-La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada la build `0faabe8cbf00` (29 nov, desde `5eb2dee`), con todo lo hecho hasta hoy (Controladores, U2, U3 y `serve` para Clipper y Stalker) y el core en `cfc3b7f`. El usuario la está usando y avisa si algo falla.
+La lista corta: lo de abajo da el detalle y la evidencia. La M1 tiene instalada la build `e216f96c478a` (29 nov, desde `a73570a`), con todo lo hecho hasta hoy (Controladores, U2, U3, `serve` para Clipper y Stalker y el agente que se actualiza solo) y el core en `81abd2b`. El usuario la está usando y avisa si algo falla.
 
 1. **Usar la build instalada** y arreglar lo que salga ([P0](#p0--uso-diario-sin-sorpresas), fila 1). Hasta ahora, sin quejas.
 2. **Terminar de retirar Python de `media/`** ([F5](#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26)), en este orden:
