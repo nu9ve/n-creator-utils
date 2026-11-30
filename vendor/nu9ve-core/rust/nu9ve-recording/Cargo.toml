@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # Pid liveness with start time (nu9ve-registry-v1 §4).
-nu9ve-ipc = { path = "../nu9ve-ipc", version = "=0.1.0" }
+nu9ve-ipc = { path = "../nu9ve-ipc", version = "=0.1.1" }
 # State files are small JSON objects.
 serde_json = "=1.0.154"
 

@@ -7,6 +7,7 @@ Reglas que toda la suite sigue. Cada contrato dice la regla; qué cumple cada ap
 | [Apps de macOS v1](macos-app-v1.md) | Barra de título, menús, Acerca de, documentos, distribución | En adopción |
 | [Apps de Windows v1](windows-app-v1.md) | Su par en Windows: motor compartido con la app de Mac, ventana, instalador | Propuesta |
 | [Tema visual v1](nu9ve-theme-v1.md) | Roles de color, opciones de Apariencia, skins, identidad de cada app; vectores en [data/](../data/theme-vectors-v1.json) | Propuesta |
+| [Ícono de las apps v1](nu9ve-icon-v1.md) | Dos íconos por app (Bender por omisión y original), nombres Bender y originales, archivos en [brand/](../brand/README.md), la preferencia `icon` y cómo se aplica en cada plataforma | Propuesta (2026-11-29) |
 | [Teclado e interacción v1](nu9ve-interaction-v1.md) | Catálogo de atajos, badges con capas por modificador, ayuda contextual, panel ⌘/ | Propuesta |
 | [Controles por tipo de dato v1](nu9ve-controls-v1.md) | Números con `ParamSpec`, fechas y tiempo, textos largos, listas, mapas e imágenes, voz y seguimiento, estados (también «disco no conectado») y accesibilidad de los controles | Propuesta (2026-11-22) |
 | [Servidores MCP v1](nu9ve-mcp-v1.md) | Cuatro niveles (leer, mostrar, editar, actuar), permiso por sesión, datos que no son instrucciones | Propuesta |

@@ -358,6 +358,24 @@ pub fn find(
     }))
 }
 
+/// The code at `path` (a bundle or an executable) has a valid signature, strict and with its resources,
+/// from `team`: `Ok`, or `team_mismatch` (signed by another team), `signature_invalid` (no team signature,
+/// ad hoc included, or a broken one) or, outside macOS, `unsupported`. Registry §10.4 and agent §3.1.
+pub fn verify_signature(path: &Path, team: &str) -> Result<(), &'static str> {
+    if !valid_team_id(team) {
+        return Err("bad_team_id");
+    }
+    #[cfg(target_os = "macos")]
+    {
+        signature::check(path, team)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        Err("unsupported")
+    }
+}
+
 /// §10.4: the real path of the engine, or the first reason not to run it.
 pub fn check(record: &Installed) -> Result<PathBuf, &'static str> {
     #[cfg(unix)]

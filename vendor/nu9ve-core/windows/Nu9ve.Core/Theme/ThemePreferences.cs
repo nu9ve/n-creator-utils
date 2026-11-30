@@ -7,7 +7,7 @@ public enum ThemeMode { System, Light, Dark }
 public enum ThemeContrast { Neutral, Tonal, High }
 
 // nu9ve-theme-v1 §4 · validación campo por campo, como la del tema de la web.
-// Formato guardado común: {version, skin, base, mode, contrast, texture, typography, app}.
+// Formato guardado común: {version, skin, base, mode, contrast, texture, typography, era, icon, app}.
 // Una app que todavía no aplica una opción la oculta en Apariencia (§4) y aun así la lee y la conserva,
 // para no perder la elección al migrar. El color y el skin por omisión son de cada app (§7).
 /// <summary>The user's appearance choice. Unknown values fall back per field to the app's defaults, never the whole record.</summary>
@@ -30,6 +30,9 @@ public sealed record ThemePreferences(
 
     /// <summary>nu9ve-theme-v1 §4 «Época»: the period skins' palette. Saved as `era`; only Macintosh and Windows 9x use it.</summary>
     public ThemeEra Era { get; init; } = ThemeEra.Original;
+
+    /// <summary>nu9ve-icon-v1 §5: the app's icon, Bender (the default) or Original. Saved as `icon`.</summary>
+    public AppIconStyle Icon { get; init; } = AppIconStyle.Bender;
 
     /// <summary>The saved `skin` id: the app's own, or the catalog skin's.</summary>
     public string SkinId => AppSkin ?? Skin.Id();
@@ -72,7 +75,8 @@ public sealed record ThemePreferences(
         var sounds = obj["app"]?["interfaceSounds"] is JsonValue sv && sv.TryGetValue<bool>(out var b) ? b : defaults.InterfaceSounds;
         var skinId = Text("skin");
         var era = ThemeEraInfo.FromId(Text("era")) ?? defaults.Era;
-        var parsed = new ThemePreferences(defaults.Skin, baseHex, mode, contrast, texture, typography, sounds) { AppSkin = defaults.AppSkin, Era = era };
+        var icon = AppIconStyleInfo.FromId(Text("icon")) ?? defaults.Icon;
+        var parsed = new ThemePreferences(defaults.Skin, baseHex, mode, contrast, texture, typography, sounds) { AppSkin = defaults.AppSkin, Era = era, Icon = icon };
         if (skinId is not null && appSkins is not null && appSkins.Contains(skinId))
             return parsed with { AppSkin = skinId };
         return ThemeSkinInfo.FromId(skinId) is { } catalog ? parsed.WithSkin(catalog) : parsed;
@@ -90,6 +94,7 @@ public sealed record ThemePreferences(
             ["texture"] = Texture,
             ["typography"] = Typography,
             ["era"] = Era.Id(),
+            ["icon"] = Icon.Id(),
             ["app"] = new JsonObject { ["interfaceSounds"] = InterfaceSounds },
         };
         return obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

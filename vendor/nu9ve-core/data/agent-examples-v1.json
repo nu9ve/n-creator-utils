@@ -1,7 +1,7 @@
 {
   "contract": "contracts/nu9ve-agent-v1.md",
   "regenerate": "python3 -I scripts/agent-examples.py",
-  "note": "folders: §1; files: agent.json, problem null means valid (§2); version_order: oldest first (§3); actions: what an installer carrying bundled does over installed (§3); states: what an app sees (§5).",
+  "note": "folders: §1; files: agent.json, problem null means valid (§2); version_order: oldest first (§3); actions: what an installer carrying bundled does over installed (§3); auto: what install --auto does (§3.1), with suite_teams; states: what an app sees (§5).",
   "folders": [
     {
       "platform": "macos",
@@ -203,6 +203,232 @@
         "public"
       ],
       "action": "keep"
+    }
+  ],
+  "suite_teams": [
+    "CL6T53DD56"
+  ],
+  "auto": [
+    {
+      "name": "signed app in ~/Applications carries a newer agent",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "update"
+    },
+    {
+      "name": "signed app in /Applications",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "update"
+    },
+    {
+      "name": "ad hoc agent installed, signed app carries a newer one",
+      "qa": false,
+      "installed": [
+        "0.2.2",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "update"
+    },
+    {
+      "name": "QA never updates by itself",
+      "qa": true,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "qa"
+    },
+    {
+      "name": "no agent: installing is the person's choice",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "ask_install"
+    },
+    {
+      "name": "same version",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.1",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "keep"
+    },
+    {
+      "name": "never downgrade",
+      "qa": false,
+      "installed": [
+        "0.4.0",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "keep"
+    },
+    {
+      "name": "never public over cloud",
+      "qa": false,
+      "installed": [
+        "0.3.0",
+        "cloud"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "keep"
+    },
+    {
+      "name": "a binary outside any app",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": null,
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "not_in_app"
+    },
+    {
+      "name": "a development build in its checkout",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "elsewhere",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "app_elsewhere"
+    },
+    {
+      "name": "an ad hoc app",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": null,
+      "agent_team": null,
+      "auto": "unsigned"
+    },
+    {
+      "name": "an app of another team",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "applications",
+      "app_team": "ABCDE12345",
+      "agent_team": "ABCDE12345",
+      "auto": "team_not_suite"
+    },
+    {
+      "name": "the agent signed by another team",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "ABCDE12345",
+      "auto": "team_mismatch"
+    },
+    {
+      "name": "the agent ad hoc inside a signed app",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": null,
+      "auto": "team_mismatch"
     }
   ],
   "states": [

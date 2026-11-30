@@ -470,6 +470,173 @@ fn reported_version(binary: &Path) -> Option<String> {
         .flatten()
 }
 
+/// §3.1: the Team IDs of the suite. A new one comes only with a minor version of the contract.
+pub const SUITE_TEAMS: [&str; 1] = ["CL6T53DD56"];
+
+/// §3.1: where the outermost `.app` that carries this binary is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Location {
+    /// `/Applications`.
+    Applications,
+    /// `~/Applications`.
+    UserApplications,
+    /// Anywhere else: a checkout, a QA folder, a mounted disk image.
+    Elsewhere,
+}
+
+impl Location {
+    pub fn id(self) -> &'static str {
+        match self {
+            Location::Applications => "applications",
+            Location::UserApplications => "user_applications",
+            Location::Elsewhere => "elsewhere",
+        }
+    }
+}
+
+/// §3.1 from its inputs, in the contract's order: `update`, or the first reason not to. `location` is
+/// `None` outside an app; `app_team` and `agent_team` are the Team ID of a valid signature, or `None`
+/// (ad hoc, unsigned or broken).
+pub fn auto(
+    qa: bool,
+    installed: Option<(&str, &str)>,
+    bundled: (&str, &str),
+    location: Option<Location>,
+    app_team: Option<&str>,
+    agent_team: Option<&str>,
+) -> &'static str {
+    if qa {
+        return "qa";
+    }
+    if installed.is_none() {
+        return "ask_install";
+    }
+    if action(bundled, installed) != Action::OfferUpdate {
+        return "keep";
+    }
+    let Some(location) = location else {
+        return "not_in_app";
+    };
+    if location == Location::Elsewhere {
+        return "app_elsewhere";
+    }
+    let Some(app_team) = app_team else {
+        return "unsigned";
+    };
+    if !SUITE_TEAMS.contains(&app_team) {
+        return "team_not_suite";
+    }
+    if agent_team != Some(app_team) {
+        return "team_mismatch";
+    }
+    "update"
+}
+
+/// The outermost `.app` among the ancestors of `binary` (both already canonical).
+fn outer_app(binary: &Path) -> Option<&Path> {
+    binary
+        .ancestors()
+        .skip(1)
+        .filter(|p| p.extension().is_some_and(|e| e == "app"))
+        .last()
+}
+
+fn location_of(bundle: &Path) -> Location {
+    let parent = bundle.parent();
+    let home = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .and_then(|h| fs::canonicalize(h.join("Applications")).ok());
+    if parent == Some(Path::new("/Applications")) {
+        Location::Applications
+    } else if home.is_some() && parent == home.as_deref() {
+        Location::UserApplications
+    } else {
+        Location::Elsewhere
+    }
+}
+
+/// The suite team whose valid signature `path` carries: `Ok(Some(team))`, `Ok(None)` when it has no
+/// team signature (ad hoc or broken), or `Err(team_not_suite)` when another team signed it.
+fn suite_team_of(path: &Path) -> Result<Option<&'static str>, &'static str> {
+    let mut other_team = false;
+    for team in SUITE_TEAMS {
+        match nu9ve_ipc::installed::verify_signature(path, team) {
+            Ok(()) => return Ok(Some(team)),
+            Err("team_mismatch") => other_team = true,
+            Err(_) => {}
+        }
+    }
+    if other_team {
+        Err("team_not_suite")
+    } else {
+        Ok(None)
+    }
+}
+
+/// §3.1: `nu9ve agent install --by <app> --auto`, run by an app at launch without asking. Updates only
+/// as §3.1 says; any other answer is not an error, and the agent is left as it was.
+pub fn install_auto(installed_by: &str) -> io::Result<Value> {
+    if !app_name(installed_by) {
+        return Err(other(
+            "--auto is run by an app: --by <APP> (^[a-z][a-z0-9-]{0,31}$)",
+        ));
+    }
+    let found = agent_dir().and_then(|dir| installed(&dir));
+    let installed_pair = found.as_ref().map(|v| {
+        (
+            v["version"].as_str().unwrap_or_default(),
+            v["build"].as_str().unwrap_or_default(),
+        )
+    });
+    let refuse = |reason: &str| -> io::Result<Value> {
+        Ok(json!({"auto": reason, "action": "keep",
+            "installed": installed_pair.map(|(version, build)| json!({"version": version, "build": build})),
+            "bundled": {"version": VERSION, "build": BUILD}}))
+    };
+    // The order of §3.1: what needs no signature first, so a QA run or an up-to-date agent costs nothing.
+    let early = auto(
+        qa(),
+        installed_pair,
+        (VERSION, BUILD),
+        Some(Location::Applications),
+        Some(SUITE_TEAMS[0]),
+        Some(SUITE_TEAMS[0]),
+    );
+    if early != "update" {
+        return refuse(early);
+    }
+    if !cfg!(target_os = "macos") {
+        return refuse("unsupported");
+    }
+    let binary = fs::canonicalize(std::env::current_exe()?)?;
+    let bundle = outer_app(&binary);
+    let location = bundle.map(location_of);
+    let app_team = match bundle.map(suite_team_of) {
+        None | Some(Ok(None)) => None,
+        Some(Ok(Some(team))) => Some(team),
+        Some(Err(reason)) => return refuse(reason),
+    };
+    let agent_team = app_team.and_then(|team| {
+        nu9ve_ipc::installed::verify_signature(&binary, team)
+            .ok()
+            .map(|()| team)
+    });
+    let verdict = auto(
+        false,
+        installed_pair,
+        (VERSION, BUILD),
+        location,
+        app_team,
+        agent_team,
+    );
+    if verdict != "update" {
+        return refuse(verdict);
+    }
+    let mut done = install(installed_by)?;
+    done["auto"] = json!("update");
+    Ok(done)
+}
+
 /// §3 and §4: installs or updates the agent from this binary, if §3 says so. Run by the agent's own
 /// installer, or by an app after the person chose «Instalar el agente» or «Actualizar» in its settings.
 pub fn install(installed_by: &str) -> io::Result<Value> {
@@ -623,6 +790,88 @@ mod tests {
             );
             assert_eq!(got.id(), case["state"], "{}", case["name"]);
         }
+    }
+
+    #[test]
+    fn auto_of_the_examples() {
+        let examples = examples();
+        let teams: Vec<&str> = examples["suite_teams"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_str().unwrap())
+            .collect();
+        assert_eq!(teams, SUITE_TEAMS);
+        for case in examples["auto"].as_array().unwrap() {
+            let location = case["location"].as_str().map(|l| match l {
+                "applications" => Location::Applications,
+                "user_applications" => Location::UserApplications,
+                _ => Location::Elsewhere,
+            });
+            if let Some(l) = location {
+                assert_eq!(case["location"], l.id());
+            }
+            let got = auto(
+                case["qa"].as_bool().unwrap(),
+                pair(&case["installed"]),
+                pair(&case["bundled"]).unwrap(),
+                location,
+                case["app_team"].as_str(),
+                case["agent_team"].as_str(),
+            );
+            assert_eq!(got, case["auto"], "{}", case["name"]);
+        }
+    }
+
+    #[test]
+    fn the_outermost_app_carries_the_binary() {
+        let binary = Path::new("/Applications/Media.app/Contents/Resources/backend/nu9ve");
+        assert_eq!(
+            outer_app(binary),
+            Some(Path::new("/Applications/Media.app"))
+        );
+        let nested = Path::new("/Applications/A.app/Contents/Helpers/B.app/Contents/MacOS/nu9ve");
+        assert_eq!(outer_app(nested), Some(Path::new("/Applications/A.app")));
+        assert_eq!(outer_app(Path::new("/usr/local/bin/nu9ve")), None);
+        assert_eq!(
+            location_of(Path::new("/Applications/A.app")),
+            Location::Applications
+        );
+        assert_eq!(
+            location_of(Path::new("/Users/x/code/A.app")),
+            Location::Elsewhere
+        );
+    }
+
+    /// With a real app of the suite installed: `NU9VE_SIGNED_APP=<bundle> NU9VE_SIGNED_BINARY=<inside it>
+    /// cargo test -p nu9ve-mcp -- --ignored signatures_of_an_installed_app`.
+    #[test]
+    #[ignore]
+    fn signatures_of_an_installed_app() {
+        let app = std::path::PathBuf::from(std::env::var_os("NU9VE_SIGNED_APP").unwrap());
+        let binary = std::path::PathBuf::from(std::env::var_os("NU9VE_SIGNED_BINARY").unwrap());
+        let binary = fs::canonicalize(binary).unwrap();
+        assert_eq!(
+            outer_app(&binary),
+            Some(fs::canonicalize(&app).unwrap().as_path())
+        );
+        assert_ne!(location_of(&app), Location::Elsewhere);
+        let team = suite_team_of(&app)
+            .unwrap()
+            .expect("signed by a suite team");
+        assert_eq!(
+            nu9ve_ipc::installed::verify_signature(&binary, team),
+            Ok(())
+        );
+        // An unsigned file of this checkout has no team.
+        assert_eq!(
+            suite_team_of(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("Cargo.toml")
+                    .as_path()
+            ),
+            Ok(None)
+        );
     }
 
     #[test]

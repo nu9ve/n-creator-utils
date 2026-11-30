@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.3.1"
+version = "0.3.2"
 license = "UNLICENSED"
 publish = false
 
@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 # Registry, liveness and the framed socket client.
-nu9ve-ipc = { path = "../nu9ve-ipc", version = "=0.1.0" }
+nu9ve-ipc = { path = "../nu9ve-ipc", version = "=0.1.1" }
 # Error type and random idempotency keys.
 nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
 # JSON-RPC messages and engine replies.

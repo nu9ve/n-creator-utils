@@ -91,6 +91,7 @@ Una sola implementación por plataforma, pura y probada:
 | Contraste | Neutro, Tonal, Alto | Neutro |
 | Textura | Automática, Dither, Suave, Plana | Automática: la del skin |
 | Tipografía | Automática, Display, Pixel, Mono, Sistema | Automática: la del skin |
+| Ícono | Bender, Original ([nu9ve-icon-v1 §5](nu9ve-icon-v1.md#5-la-preferencia)) | Bender |
 | *Opciones de dominio* | Waveform, rampa del lienzo… | Las de la app |
 | Restablecer | Vuelve exactamente a los valores por defecto | — |
 
@@ -110,6 +111,7 @@ Una sola implementación por plataforma, pura y probada:
   "texture": "auto",
   "typography": "auto",
   "era": "original",
+  "icon": "bender",
   "app": { "waveform": "bands" }
 }
 ```
@@ -299,4 +301,5 @@ Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-theme
 Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](../docs/adoption.md#nu9ve-theme-v1) y avisar en cada app afectada. Cambiar la medida de un skin la cambia en todas las apps que lo soportan.
 
 - **2026-11-22:** opción **Época** (§4 y [§5](#época-de-los-skins-de-época)) para Macintosh y Windows 9x: `original`, por omisión e igual que antes, o `tinted`, con el color y el modo de la persona. Campo `era` en el formato guardado; un valor desconocido toma el de la app. No rompe nada: sin `era`, todo se ve como antes.
+- **2026-11-29:** opción **Ícono** (§4), campo `icon` en el formato guardado: `bender` (por omisión) u `original`, según [nu9ve-icon-v1](nu9ve-icon-v1.md). Un valor desconocido es `bender`. No rompe nada: sin `icon`, la app muestra el Bender.
 - **2026-11-26** (decisiones del usuario): `tinted` pasa a ser la época por omisión de la preferencia; Macintosh con `tinted` empieza en claro; sus líneas llevan el color (`line` al 65 % y 3:1 como mínimo, antes 22 %), lo que cambia `line` de Macintosh en [`theme-era-vectors-v1.json`](../data/theme-era-vectors-v1.json). Una sola fila en la ventana principal ([§8](#8-barras-del-sistema-menús-y-controles)). Cambia el aspecto por omisión de las apps al volver a fijar; la receta original no cambia.

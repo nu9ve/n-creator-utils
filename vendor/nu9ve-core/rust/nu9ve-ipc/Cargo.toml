@@ -3,7 +3,7 @@ name = "nu9ve-ipc"
 description = "Engine registry (nu9ve-registry-v1) and a local framed client for nu9ve-engine-v1 sockets"
 edition = "2024"
 rust-version = "1.89"
-version = "0.1.0"
+version = "0.1.1"
 license = "UNLICENSED"
 publish = false
 

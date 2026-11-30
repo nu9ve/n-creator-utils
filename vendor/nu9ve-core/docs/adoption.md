@@ -163,11 +163,11 @@ Leído en el código el 2026-11-16: nüün `4f6b07c`, Clipper `41084ccb`, nove `
 
 ## nu9ve-jobs
 
-[`rust/nu9ve-jobs`](../rust/nu9ve-jobs/) y `Engine/OneShotWorker` de [`Nu9ve.Core`](../windows/README.md), desde el 2026-11-26. Sin contrato propio: siguen [motor §6.2](../contracts/nu9ve-engine-v1.md#62-progreso-y-cancelación). Nadie los usa todavía.
+[`rust/nu9ve-jobs`](../rust/nu9ve-jobs/) y `Engine/OneShotWorker` de [`Nu9ve.Core`](../windows/README.md), desde el 2026-11-26. Sin contrato propio: siguen [motor §6.2](../contracts/nu9ve-engine-v1.md#62-progreso-y-cancelación). Al 2026-11-29 los usan curado y Clipper en macOS; `OneShotWorker`, nadie todavía.
 
 | App | Qué usaría | Estado |
 | --- | --- | --- |
-| Clipper | Todo `nu9ve-jobs`: es la app de origen (`core/src/rpc_jobs/jobkit/`) | Sin empezar: fijar el crate y borrar `jobkit`. Sus tres ganchos del export (escala del progreso de R7e, relevo de R7h y `sink` de R7j) se rehacen sobre `Transform` y `Sink`; su `supervise` no cambia de forma |
+| Clipper | Todo `nu9ve-jobs`: es la app de origen (`core/src/rpc_jobs/jobkit/`) | **Hecho el 2026-11-29** (`7b750e89`, core fijado en `99e8752` con `219a51a3`): se borró `core/src/rpc_jobs/jobkit/` (unas 890 líneas) y el motor usa el crate tal cual, sin pedirle cambios. La escala de R7e y el relevo de R7h viven en `rpc_jobs/relay.rs` sobre `Transform` (`with_scale` no hace nada si ya hay un relevo, como hacía `jobkit`); el `Sink` de R7j no cambió. De paso, la publicación del export sincroniza la carpeta después del rename ([fs §3](../contracts/nu9ve-fs-v1.md)). Verificado con la toolchain 1.89.0 (fmt, clippy, 279 pruebas), `sync-core --check` y el dorado entero (60 dominios). Abierta: si también sincroniza el archivo antes del rename |
 | nüün | `OneShotWorker` en su cliente de Windows, con `NUUN_CANCEL_FILE` | Sin empezar. Antes de su paso 4 de Windows: cambiar `RunAsync`/`CallCancellableAsync` de `RpcConnection.cs` por `OneShotWorker` y probarlo en el PC |
 | curado | `nu9ve-jobs` para Demucs (`stems.rs`) | **Hecho en macOS y Linux** (`e286e93`, core `6d1d85a`): `spawn` y `supervise` con un `Monitor` que lee sus eventos; el watchdog es el propio ejecutable con `--curado-job-watchdog`, atendido en `main` antes de Tauri, y en sus pruebas el binario de test elige una prueba como watchdog porque libtest rechaza opciones desconocidas. El worker recibe `--group` y deja de vigilar stdin. Probado con sus pruebas de stems (cancelar incluido); falta una separación real cancelada (`real_cancel`). Windows conserva su runner |
 
@@ -221,14 +221,14 @@ nove es el primero que se registra (2026-11-20). Las demás necesitan antes:
 | nüün | Socket Unix en marcos, mientras corre `rpc-serve`, con las reglas de [motor §9](../contracts/nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario) | **En Mac, hecho** (`n-creator-utils` `0c21510`, 2026-11-23): se registra como `nuun` (`nuun-suite/1`) y sirve `data_catalog` y `data_export`; bajo QA sólo con `NU9VE_ENGINES_DIR`, y el registro se borra al cerrar. Desde `f088343` (core `f267022`) el registro lleva `library` y `profile_id`. Aceptado en ventana en un sandbox (`45b47fd`). En Windows falta el named pipe |
 | Clipper | Ninguno: `serve` es stdio | Igual que nüün |
 
-**Apps instaladas ([§10](../contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28), versión menor del 2026-11-28).** Nadie la adoptó todavía. Encargos en [cada app](suite-adoption.md#el-motor-de-otra-app-por-el-registro).
+**Apps instaladas ([§10](../contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28), versión menor del 2026-11-28).** Clipper es el primer cliente (29 nov). Encargos en [cada app](suite-adoption.md#el-motor-de-otra-app-por-el-registro).
 
 | App | Papel | Estado |
 | --- | --- | --- |
-| nüün | Publica `installed/nuun.json` al arrancar (`Nu9veRegistry`); su motor acepta `serve` (hoy `rpc-serve`) y `--profile` | Pendiente |
-| Clipper | Cliente en Rust (`nu9ve_ipc::installed::find`) para el worker de nüün, en lugar de `nu9ve` en el `PATH` o `nu9ve.py` | Pendiente |
-| Kyū | Cliente en Swift (`InstalledApps.find`), su N2 y K3 | Pendiente |
-| Stalker | Cliente en Swift, en lugar de `NuunBackend.locate` | Pendiente |
+| nüün | Publica `installed/nuun.json` al arrancar (`Nu9veRegistry`); su motor acepta `serve` (hoy `rpc-serve`) y `--profile` | **Hecho el 2026-11-28** (`n-creator-utils` `6430bad`, core fijado en `cfc3b7f` con `54d71fb`): la app anota su instalación y el motor acepta `serve`; comprobado en vivo con la build `38d6aada1f5e` (`146918b`). El 29 nov, `serve` suma `sources`, `resolve` y el handoff para Clipper (`e83a892`) y `captures` y el retitulado para Stalker (`5eb2dee`). El motor vivo de la app abierta sigue sirviendo sólo los métodos de la suite (`nuun-suite/1`), así que las demás lanzan el instalado. Abierta, con Clipper: con qué capacidad anuncia las lecturas de biblioteca si un día las sirve el vivo |
+| Clipper | Cliente en Rust (`nu9ve_ipc::installed::find`) para el worker de nüün, en lugar de `nu9ve` en el `PATH` o `nu9ve.py` | **Hecho en Mac** (`clipper` `ebd27293`, core fijado en `cfc3b7f` con `8ac5385f`): `core/src/rpc_writes/nuun.rs` usa el motor vivo sólo si su `engine_info` lista `projects`, `sources`, `volumes` y `resolve` (el de la app abierta hoy no: sirve los métodos de la suite), y si no lanza el instalado como hijo con `serve` por líneas, uno por operación. `sources` va con `purpose: "edit"`. `CLIPPER_NU9VE` gana para QA; `CLIPPER_NU9VE_STATE_DIR` lanza `--state-dir DIR serve` y nunca usa el vivo. Sin nüün, `not_installed`; un motor que no pasa §10.4, `engine_rejected` con el motivo y sin la ruta. Probado con un motor falso y `nuun.json` en carpetas temporales (6 pruebas de Rust) y con la nüün instalada (`volumes`, `projects`, sólo lectura). La CLI y el TUI preguntan al motor (`library_media`): Clipper ya no llama a `nu9ve media`. Del lado de nüün, sus pruebas de cierre ya hablan `serve` (`5c91f7c`), y desde el 29 nov las de handoff y del guardián de Clipper corren con el `EngineFixture` de nüün (Rust), sin su Python: nüün puede borrar `media/*.py` |
+| Kyū | Cliente de nüün (su N2 y K3) | **Hecho el 2026-11-29** (`kyu` `bbe1457`, core fijado en `cfc3b7f`): en Rust (`nu9ve_ipc::installed::find` en `kyu-core/src/nuun.rs`), porque la llamada a nüün vive en su motor y no en Swift. Lanza `serve` como hijo, exige `nu9ve-engine/1` y `nuun-media/1`, y pide `projects` y `sources`; no usa el motor vivo, que no sirve esas lecturas. `KYU_NUUN_COMMAND` sólo para QA, una ruta sin partir. `kyu nuun.status` vio la nüün instalada (0.2.0, firmada); el motor real no se lanzó contra la biblioteca |
+| Stalker | Cliente en Swift, en lugar de `NuunBackend.locate` | **Hecho el 2026-11-29** (`stalker` `9fe348a`, core fijado en `cfc3b7f` con `46e3baa`): busca nüün con `InstalledApps.find(app: "nuun")`. Con un desvío: `captures` y el retitulado siguen por `rpc` sobre el mismo motor, porque el `serve` de nüün los respondía `read_only`. nüün los atiende por `serve` desde `5eb2dee` (29 nov): falta que Stalker cambie y borre `runOnce` y `request(for:)` |
 | nove, Clipper, neuf | Publican si otra app necesita su motor | Sin pedido |
 
 ## nu9ve-data-v1
@@ -259,13 +259,13 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 
 ## nu9ve-agent-v1
 
-[Agente de la suite v1](../contracts/nu9ve-agent-v1.md), propuesta del 2026-11-22 (F1). El agente está completo en el core desde U7c; nüün lo trae en su bundle desde el 2026-11-23.
+[Agente de la suite v1](../contracts/nu9ve-agent-v1.md), propuesta del 2026-11-22 (F1). El agente está completo en el core desde U7c; nüün lo trae en su bundle desde el 2026-11-23. **Actualizar solo** ([§3.1](../contracts/nu9ve-agent-v1.md#31-actualizar-solo-versión-menor-del-2026-11-29), 2026-11-29): `nu9ve agent install --by <app> --auto` desde el agente 0.3.2. Al 29 nov, la M1 sigue con el 0.2.2 ad hoc: se pone al día cuando una app con el 0.3.2 lo corra al arrancar, o antes con «Actualizar» en Ajustes de nüün, que trae el 0.3.1.
 
 | App | Papel | Estado |
 | --- | --- | --- |
 | core | El agente: `nu9ve agent` en el binario `nu9ve` (U7b y U7c) | **Hecho en QA** (2026-11-22, [órdenes](../rust/nu9ve-mcp/README.md#nu9ve-agent)): identidad y clave en el llavero, carpeta, publicar, leer y emparejar (U7b); `serve` con un solo agente por máquina, kqueue y cierre ordenado; `install`, `uninstall` y `state` con la tabla de §3 y el LaunchAgent `xyz.nu9ve.agent`; el motor `suite` con sus seis herramientas (U7c). Probado con dos máquinas de QA y con `nu9ve mcp`. **Instalado en la M1** (2026-11-22, por decisión del usuario): `nu9ve agent install` desde `61e8c49`, con el LaunchAgent `xyz.nu9ve.agent` cargado, la clave en el llavero y el `device.json` «M1» que ya había creado nüün (mismo `device_id`, huella `87e6 7b6a 0478 68e2 …`). Comprobado: `state` da `running`, el motor `suite` está en `engines/` y `nu9ve mcp` lista sus cuatro herramientas de lectura; launchd lo reinicia tras un `kill -9` y no tras un `SIGTERM` (salida 0, registro borrado). Carpeta de intercambio `~/nu9ve`. **Simulado con una M4 de QA** contra ese agente real: todos los flujos de F1, y después se deshizo todo (CHANGELOG, 0.2.1). **Cada actualización pide permiso del llavero** mientras el binario no esté firmado. **Sin verificar:** Windows entero (la tarea programada, el llavero, el pipe del motor y el cierre sin `SIGTERM`), y la etiqueta `xyz.nu9ve.agent` contra el identificador de firma (§8.3) |
-| nüün | Primera app que lo trae y lo ofrece en Ajustes (decisión del usuario) | **Hecho en Mac** (`n-creator-utils` `9930fd5` y `680554f`, 2026-11-23, core `1d11d30`): el bundle lleva `Resources/backend/nu9ve`; al arrancar y al abrir Ajustes llama `nu9ve agent state`, y Ajustes → Suite ofrece «Instalar el agente», «Actualizar» (`install --by nuun`, sólo al pulsarlo) o «Arrancar»; nunca `serve`. Con el agente instalado ya no crea `device.json`. Aceptado en ventana en un sandbox con un agente de QA (`45b47fd`), sin tocar el agente de la M1. Falta Windows |
-| nove, Clipper y las demás | Comprobar al arrancar y ofrecerlo; usar sus capacidades | Sin empezar. Con `nu9ve agent state` (o `nu9ve_mcp::agent::install::state_of` en Rust) y los métodos del motor `suite` (`devices`, `where`…) |
+| nüün | Primera app que lo trae y lo ofrece en Ajustes (decisión del usuario) | **Hecho en Mac** (`n-creator-utils` `9930fd5` y `680554f`, 2026-11-23, core `1d11d30`): el bundle lleva `Resources/backend/nu9ve`; al arrancar y al abrir Ajustes llama `nu9ve agent state`, y Ajustes → Suite ofrece «Instalar el agente», «Actualizar» (`install --by nuun`, sólo al pulsarlo) o «Arrancar»; nunca `serve`. Con el agente instalado ya no crea `device.json`. Aceptado en ventana en un sandbox con un agente de QA (`45b47fd`), sin tocar el agente de la M1. Falta Windows. **§3.1, sin empezar:** volver a fijar el core (agente 0.3.2) y, en `SuiteAgent.swift`, llamar al arrancar `nu9ve agent install --by nuun --auto` antes de `state`; con `auto: update`, Ajustes dice una vez «Se actualizó el agente a …». Su propuesta del 29 nov quedó escrita así ([encargo](suite-adoption.md#el-agente-se-actualiza-solo)) |
+| nove, Clipper y las demás | Comprobar al arrancar y ofrecerlo; usar sus capacidades. Si traen el agente en su bundle, también `--auto` al arrancar (§3.1) | Sin empezar. Con `nu9ve agent state` (o `nu9ve_mcp::agent::install::state_of` en Rust) y los métodos del motor `suite` (`devices`, `where`…) |
 
 ## nu9ve-exchange-v1
 
@@ -290,13 +290,13 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 
 ## nu9ve-action-v1
 
-[Acciones largas y su progreso v1](../contracts/nu9ve-action-v1.md), propuesta del 2026-11-26, desde la [propuesta de nüün](actions-next.md). **Al 2026-11-28 lo cumplen nüün (productor y vista), nove (productor), curado (productor y vista) y Clipper (productor); neuf lo lee con un adaptador.** nove, al adoptar `Nu9veActionProgress`, pasa al monitor las claves del wire (`snake_case`), no las de su cliente (`camelCase`); es de su integración, no del contrato. Clipper, el otro productor previsto, sigue sin empezar. Leído en los commits de cada app, sin probar a mano en ninguna.
+[Acciones largas y su progreso v1](../contracts/nu9ve-action-v1.md), propuesta del 2026-11-26, desde la [propuesta de nüün](actions-next.md). **Al 2026-11-29 lo cumplen nüün (productor y vista), nove (productor), curado (productor y vista) y Clipper (productor, con el contrato fijado y `phase` y `step` en curso); neuf lo lee con un adaptador que ya puede dejar para el export.** nove, al adoptar `Nu9veActionProgress`, pasa al monitor las claves del wire (`snake_case`), no las de su cliente (`camelCase`); es de su integración, no del contrato. Leído en los commits de cada app, sin probar a mano en ninguna.
 
 | App | Qué aporta o usa | Estado |
 | --- | --- | --- |
 | core | La vista común: `Nu9veAction` y `Nu9veActionProgress` en `swift/` (2026-11-26) | Hecho: el modelo pasa los ejemplos del contrato; las vistas, en los cinco skins, sin probar a mano en una app |
 | nüün | Productor (`ActionMeter` en Python, `Meter`/`ActionProgress` en Rust) y la vista de origen (`ActionProgress.swift`), que cambia por `Nu9veActionProgress` | **Adoptado el 2026-11-27** (core `6718418`). F4a (`50dda32`): registro en Rust en `action-progress:<id>` y `closure-progress:<id>` con `contract`, `progress_id`, `action`, `state`, `unit`, `cancellable` y los tres instantes; latido cada 5 s, como mucho 4 escrituras por segundo, etapas comunes o `nuun.*`, y el registro se conserva al terminar (se retira al día siguiente). F4b (`89eb694`): `action_progress {progress_id}` con `unknown` sin registro e `invalid_params`; `engine_info` declara `action_progress_v1`; pasa las peticiones de `action-examples-v1.json`. F4c (`6ed70ac`): las siete pantallas usan `ActionProgressScreen` con `ActionMonitor`, y se borró `ActionProgress.swift`. U3 (`9af83ea`): indicador en la barra y el Dock y panel compacto. U1.3 (`b982d02`): la revisión de «Copiar al otro disco» con la vista de acción. Quedan los alias `closure_progress {plan_id}` mientras haya lectores viejos. Sin aceptar en ventana |
-| Clipper | Productor: `ProgressPlan` con pesos (`unit` `work`), Stage y Step (`phase` y `step`) | **Productor desde el 2026-11-28** (`9b8bf9c5`, prioridad c): `clipper-core serve` responde `action_progress`, con `limits` en `engine_info`. Falta fijar el contrato en su `vendor/nu9ve-core.paths` y que neuf deje su adaptador de `clipper-job-events/1` |
+| Clipper | Productor: `ProgressPlan` con pesos (`unit` `work`), Stage y Step (`phase` y `step`) | **Productor desde el 2026-11-28** (`9b8bf9c5`, prioridad c): `clipper-core serve` responde `action_progress`, con `limits` en `engine_info`. El 29 nov fijó el contrato, sus ejemplos y su referencia (`906e0377`, core `99e8752`, sin subir). **En curso, sin commit:** `phase` es la etapa del proyecto (el «Stage 2/7» del TUI), `step` lleva la fracción local de la etapa y no la global, y un `progress_id` ocupado da `code: "action_running"` en el resultado del trabajo; su informe pasa los 7 casos del contrato contra `serve` y una exportación grabada sin problemas. Falta la cola (`job worker`), sin `progress_id`, y que neuf deje su adaptador. **Para el core:** `scripts/action-examples.py --server` sólo habla marcos; Clipper y nüün hablan líneas, y pide un `--lines` como el de `engine-examples.py` |
 | curado | Productor y vista, en TypeScript | **Desde el 2026-11-27** (`aa90a28` y `65a083d`, core `bb3a16e`, su ADR-039): importar, reanalizar y separar escriben su registro y se leen con `action_progress`; el panel muestra barra, etapa y cierre, e importar se cancela. Un chip en la barra de título y el Dock muestran el avance; Demucs manda su fracción y tiene ETA. Leído en sus commits, sin verlo corriendo desde el core |
 | neuf | Lector: `Nu9veAction` y `Nu9veActionProgress` en el export y la cola de Clipper | **Desde el 2026-11-27** (`64d5b51`, core `912f0e9`): un [adaptador único](../../neuf/apps/Neuf/Neuf/ClipperJobAction.swift) traduce `clipper-job-events/1` al registro hasta que `clipper-core` responda `action_progress`; la fracción es la de Clipper y no baja |
 | nove | Productor para sus trabajos largos | **Productor desde la build 36** (2026-11-27, `a3a38be`, core `f267022`): Atlas (cobertura y faltantes) y la publicación de Salidas responden `action_progress`; pasa 7/7 ejemplos del contrato por stdio, también contra el motor instalado con raíces de QA. El render de Salidas conserva su indicador local y la vista sigue siendo propia: adoptar `Nu9veActionProgress` es opcional y está pendiente. `events` sigue para su historial. Recorrido en pantalla pendiente |
@@ -338,14 +338,14 @@ Uso de agentes por cuenta: [decidido el 2026-11-26](agent-usage-next.md#decisió
 
 ## nu9ve-surface-v1
 
-[Un controlador para toda la suite v1](../contracts/nu9ve-surface-v1.md), propuesta del 2026-11-27, con el transporte decidido: socket local con marcos (§2). El agente lo sirve desde 0.3.0; ninguna app es cliente todavía.
+[Un controlador para toda la suite v1](../contracts/nu9ve-surface-v1.md), propuesta del 2026-11-27, con el transporte decidido: socket local con marcos (§2). El agente lo sirve desde 0.3.0; Stalker y SoundBender son clientes y nüün muestra los mapas. En la M1 sigue instalado el agente **0.2.2**, que no sirve `surface_v1`: las dos apps caen a modo directo hasta instalar el 0.3.1.
 
 | Quién | Papel | Estado |
 | --- | --- | --- |
 | Agente `nu9ve` | Dueño del aparato: abre, pinta, reparte acciones, sigue la página y la señal de grabación (C3) | **Hecho en el core el 2026-11-27** (0.3.0, C3a a C3c), con pruebas de apps falsas y de CoreMIDI con un aparato virtual. Sin probar con el Launchpad Pro real ni instalado en la M1 |
 | Stalker | Primer cliente, con su modo directo de M0 cuando no hay agente | **Cliente desde el 2026-11-27** (`a8403bc`, build 13, core `de89b01`): `SurfaceClient`, mapa migrado a `controllers/_/stalker.json` con zonas `recording` de fábrica, «Aprender» abriendo sólo la entrada y `Nu9veRecording` en lugar de su copia. QA con el agente 0.3.0, el Launchpad Pro y una segunda app: páginas, «Session», zona al grabar y caída a directo. Sus cuatro avisos los arregla el agente 0.3.1 (2026-11-28). Falta «Aprender» con el aparato y con el agente instalado |
 | SoundBender | Segunda app (C4), elegida por el usuario | **Cliente desde el 2026-11-27** (`24e5503`, core `c86a157`). Sin probar con el aparato |
-| nüün | Vista de conjunto: aparatos, apps, perfiles y conflictos (C4) | Sin empezar. Las piezas están en el core desde el 2026-11-27: `SurfaceMaps` (mapas y conflictos) y `SurfaceClient.agentFolder` en `Nu9veSurface`. Encargo en [nüün: controladores](suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos) |
+| nüün | Vista de conjunto: aparatos, apps, perfiles y conflictos (C4) | **Hecho el 2026-11-29** (`n-creator-utils` `adba620`, core `cfc3b7f`): vista «Controladores» de sólo lectura en `native/Nuun`, con los mapas de la suite por perfil y aparato, los conflictos y quién gana, releídos por eventos con `SurfaceMaps` y `RecordingSignalWatcher`. Instalada en la M1 (build `f9b28d0e27d2` y siguientes), sin mirar en ventana. Encargo en [nüün: controladores](suite-adoption.md#nüün-los-controladores-de-la-suite-y-sus-conflictos) |
 
 ## nu9ve-device-v1
 
@@ -483,6 +483,28 @@ Una app adopta el contrato añadiéndose aquí con lo que le falta. Primeros pas
 
 - **curado (2026-11-27, `bcb5ca6`, core `6d1d85a`):** `src/lib/suite-theme.ts` porta `ThemeColor`, `ThemeRoles` y `ThemeSurfaces` y da los 15 roles exactos de los 110 vectores y de los 44 de época (2 473 comprobaciones). Ningún estilo lo usa todavía: falta llevar los roles comunes a sus tokens CSS. No ofrece Macintosh ni Windows 9x, así que la época no le aplica.
 - **curado (revisado el 2026-11-22, core `2d45333`):** `bun test src/lib/theme.test.ts` comprueba `accent` y `onAccent` en los 110 casos y añade sus 11 bases a la matriz de los cinco estilos propios. La ruta propuesta es portar los roles a TypeScript con los mismos vectores, mantener la barra nativa de Tauri y aplicar la apariencia a la ventana y el acento al auxiliar Metal. Faltan los demás roles, los skins comunes y su verificación por sistema. La preferencia sigue en Theme v2 de curado. [Detalle](../../curado/docs/SUITE.md)
+
+## nu9ve-icon-v1
+
+[Ícono de las apps de nu9ve v1](../contracts/nu9ve-icon-v1.md)
+
+Generador en [`brand/`](../brand/README.md) desde el 2026-11-29 (lo generado no se guarda en el core: cada app sube lo suyo), con `AppIconStyle` en `Nu9veTheme` y `Nu9ve.Core`, `ThemePreferences.Icon` en C# y `AppIconSwitcher` en `NuMacShell`. Ninguna app los usa todavía.
+
+| Regla | nüün | nove | Stalker | SoundBender | Fractos | Clipper | curado | neuf | kyu |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 Generó lo suyo en su repo | No | No | No | No | No | No | No | No | No |
+| 5 Apariencia → Ícono, `icon` guardado | No | No | No | No | No aplica (íconos por tema) | No | No | No | No |
+| 6 Bender en el paquete, original en la ventana | No | No | No | No | No | No | No | No | No |
+| 6 Plantilla de la barra de menús | No | No aplica | No (tiene la suya con estados) | No aplica | No aplica | No aplica | No aplica | No aplica | No aplica |
+
+Primeros pasos sugeridos para cada app, en un cambio propio:
+
+1. Generar lo suyo en su repo (`make-icons.py <clave> --out <carpeta>`) y fijar el contrato en `vendor/nu9ve-core.paths`.
+2. Poner el `AppIcon.icns` (o `app.ico`) del Bender como ícono del paquete; copiar el original a los recursos.
+3. Ofrecer Apariencia → Ícono con los dos íconos y aplicarlo al arrancar (`AppIconSwitcher.apply` en Mac, `AppWindow.SetIcon(style.IcoPath(…))` en Windows).
+4. Fractos: nada que adoptar salvo, si quiere, el Bender como su ícono por omisión.
+
+Las fuentes de los íconos son OFL y van como trazados desde el 2026-11-29 ([§7](../contracts/nu9ve-icon-v1.md#7-fuentes)): nada que decidir al publicar. La marca de la barra de título (`mark.*`) reemplaza, cuando la app quiera, a su marca propia (SoundBender tiene `BrandMark`).
 
 ## windows-app-v1
 

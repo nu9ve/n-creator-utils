@@ -1,6 +1,6 @@
 # Agente de la suite v1
 
-Estado: **propuesta** (2026-11-22). Es la primera pieza de F1 en [varias máquinas, discos y nube](../docs/suite-devices.md#66-agente-de-la-suite--nu9ve-agent), con la decisión del usuario del mismo día (pregunta 9). Define cómo se instala, se actualiza y se encuentra el agente `nu9ve`: un proceso por usuario y máquina que guarda la identidad del dispositivo y su clave, escribe y lee la [carpeta de intercambio](nu9ve-exchange-v1.md) y, desde F2, la sesión de la cuenta. Ejemplos: [`data/agent-examples-v1.json`](../data/agent-examples-v1.json).
+Estado: **propuesta** (2026-11-22), con la versión menor del 2026-11-29 ([§3.1](#31-actualizar-solo-versión-menor-del-2026-11-29), actualizar solo). Es la primera pieza de F1 en [varias máquinas, discos y nube](../docs/suite-devices.md#66-agente-de-la-suite--nu9ve-agent), con la decisión del usuario del mismo día (pregunta 9). Define cómo se instala, se actualiza y se encuentra el agente `nu9ve`: un proceso por usuario y máquina que guarda la identidad del dispositivo y su clave, escribe y lee la [carpeta de intercambio](nu9ve-exchange-v1.md) y, desde F2, la sesión de la cuenta. Ejemplos: [`data/agent-examples-v1.json`](../data/agent-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Agente» es el binario `nu9ve` corriendo como servicio de inicio de sesión. «Instalador» es quien lo pone en la máquina: su propio instalador o una app que lo trae dentro.
 
@@ -53,7 +53,33 @@ Un instalador trae una versión `(v, build)` y encuentra la instalada `(i, build
 | `build` `public` sobre un `cloud` instalado, de cualquier versión | `keep`: la nube se actualiza con su propio instalador |
 
 - **Debe:** las versiones se comparan por sus tres números, en ese orden.
-- **Debe:** una app **nunca** actualiza en silencio. Instala sin preguntar sólo si la persona ya pidió en Ajustes «Instalar el agente» o «Actualizar».
+- **Debe:** una app **nunca** instala en silencio un agente que no está: «Instalar el agente» lo pide la persona en Ajustes. **Actualiza** sin preguntar sólo como dice §3.1; fuera de eso, ofrece «Actualizar» en Ajustes.
+
+### 3.1 Actualizar solo (versión menor del 2026-11-29)
+
+Decisión del usuario del 2026-11-29: el agente se pone al día solo cuando una app oficial de la suite trae uno más nuevo. No hay red ni servidor de versiones: el agente nuevo llega con la build de una app, y la primera que se abra lo instala.
+
+Una app corre, al arrancar y sin preguntar, `nu9ve agent install --by <app> --auto` con el binario que trae. Es ese binario el que decide, con todas estas condiciones, en este orden. La primera que falla da el motivo y deja el agente como estaba:
+
+| # | Condición | Si no, `auto` |
+| --- | --- | --- |
+| 1 | No es QA: `NU9VE_AGENT_DIR` no está puesta | `qa` |
+| 2 | Hay un agente instalado (`agent.json` válido). Si no, se ofrece «Instalar el agente», como siempre | `ask_install` |
+| 3 | §3 resuelve `offer_update` (más nueva, y nunca `public` sobre `cloud`) | `keep` |
+| 4 | El binario está dentro del paquete de una app (`<Nombre>.app`, el de más afuera) | `not_in_app` |
+| 5 | Ese paquete está en `/Applications` o en `~/Applications`: no vale una build de desarrollo, ni una carpeta de QA, ni un DMG montado | `app_elsewhere` |
+| 6 | El paquete está firmado, válido (estricto y con sus recursos), por un **Team ID de la suite** | `unsigned` si no tiene firma de equipo (ad hoc) o es inválida; `team_not_suite` si es de otro equipo |
+| 7 | El binario del agente está firmado por **el mismo** Team ID que la app que lo trae | `team_mismatch` |
+
+Si pasan las siete, `auto` es `update` y se instala exactamente como en §4: copia, `nu9ve --version`, parar el agente, rename y arrancarlo de nuevo; si algo falla, queda el anterior y el resultado lo dice. `agent.json` guarda `installed_by` con el nombre de la app.
+
+- **Team IDs de la suite:** `CL6T53DD56`. Uno nuevo entra sólo por una versión menor de este contrato.
+- **Debe:** la firma se lee del sistema, como en el [registro §10.4](nu9ve-registry-v1.md#104-comprobaciones-antes-de-lanzar), con el requisito `anchor apple generic and certificate leaf[subject.OU] = "<Team ID>"`. Cuenta la firma de desarrollo (Apple Development) y la de distribución (Developer ID).
+- **Debe:** un agente ad hoc instalado se reemplaza por uno firmado: la confianza sube. Lo contrario no pasa nunca, porque el que llega siempre está firmado por la suite.
+- **Debe:** la app no repite estas reglas: llama al binario que trae y lee su respuesta (§5). La respuesta es un objeto con `auto` y, si se actualizó, lo mismo que `install`. Un motivo distinto de `update` **no** es un error: la app sigue con lo de §5 («Actualizar» en Ajustes si el estado es `outdated`).
+- **Debe:** después de `update`, Ajustes lo dice una vez y sin interrumpir: «Se actualizó el agente a 0.3.2».
+- **En Windows**, `auto` es `unsupported` hasta que la suite tenga certificado de firma ([Windows §6](../docs/windows-shared-next.md#6-decisión-abierta-un-certificado-de-desarrollo-para-la-suite)): sigue «Actualizar» en Ajustes.
+- **El instalador propio** (§8, punto 2) no usa `--auto`: lo corre la persona, que ya eligió.
 
 ## 4. Instalar, actualizar, quitar
 
@@ -92,3 +118,4 @@ Al arrancar, y cada vez que abre Ajustes, una app calcula uno de estos estados:
 1. **Decidido (el usuario, 2026-11-22):** un solo agente por máquina, suyo. Lo instala su instalador o cualquier app que lo traiga, empezando por nüün. Gana la versión más nueva, y las apps comprueban y ofrecen en Ajustes.
 2. **Abierta:** si el instalador propio es un paquete (`.pkg`) firmado y notarizado, o un ejecutable que se copia a sí mismo. Se decide con la firma de las apps.
 3. **Abierta:** el nombre de la etiqueta del LaunchAgent usa el dominio `xyz.nu9ve`. Si las apps se firman con otro identificador de equipo, se cambia antes de la primera instalación real.
+4. **Decidido (el usuario, 2026-11-29):** el agente se actualiza solo desde las apps, sin red, cuando una app instalada y firmada con un Team ID de la suite trae uno más nuevo (§3.1). Cuenta como oficial la firma de ese equipo, también la de desarrollo. Que las apps se actualicen solas, o que el agente busque versiones por internet, queda fuera.
