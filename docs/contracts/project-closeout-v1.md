@@ -233,8 +233,8 @@ Inicio. Si el proyecto no necesita un vertical, los tipos elegidos pueden
 usarse como excepción para ese proyecto. «Revisar sólo raws» abre el flujo
 independiente de retiro verificado; se revisan sus propios hashes y dependencias.
 
-Owner: [closure.py](../../media/closure.py), boundary [service.py](../../media/service.py),
-retiro compartido [release.py](../../media/release.py).
+Owner: [closeout.rs](../../engine/crates/nuun-media/src/closeout.rs), boundary [nuun-engine](../../engine/nuun-engine/src/main.rs),
+retiro compartido [release.rs](../../engine/crates/nuun-media/src/release.rs).
 
 1. Resolver carpetas raw desde recibos, rutas congeladas, aliases y perfil.
    Verificar SHA-256 de las fuentes en archivo, aunque su copia de trabajo ya

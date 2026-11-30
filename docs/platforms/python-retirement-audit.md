@@ -41,7 +41,7 @@ Revisión de sólo lectura de F5 (g) ([PLAN](../../PLAN.md#tras-la-semana-de-uso
 
 ## Portado el 2026-11-29: huecos 1 a 6
 
-Sólo se añadieron pruebas de Rust; ningún cambio de comportamiento. En ningún caso Rust resultó menos seguro que Python. Las diferencias que siguen son seguras y se dicen en cada prueba. [STATUS](../STATUS.md#pruebas-de-seguridad-en-rust-antes-de-borrar-python--2026-11-29).
+Sólo se añadieron pruebas de Rust; ningún cambio de comportamiento. En ningún caso Rust resultó menos seguro que Python. Las diferencias que siguen son seguras y se dicen en cada prueba. [STATUS](../releases/status-log-2026-11-09_2026-11-29.md#pruebas-de-seguridad-en-rust-antes-de-borrar-python--2026-11-29).
 
 | Hueco | Archivo | Pruebas nuevas |
 | --- | --- | --- |

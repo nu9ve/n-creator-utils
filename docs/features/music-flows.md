@@ -1,6 +1,6 @@
 # Música: liberar, analizar, respaldar y organizar
 
-Flujos definidos a partir del [inventario de SONIDO](music-sonido-inventory-2026-11-09.md). M1 y M2 están implementados por CLI/RPC. M3 y M4 siguen en diseño. Prioridad en [PLAN](../../PLAN.md) y evidencia de corridas en [STATUS](../STATUS.md#diagnóstico-de-edicion-y-música--2026-11-13).
+Flujos definidos a partir del [inventario de SONIDO](music-sonido-inventory-2026-11-09.md). M1 y M2 están implementados por CLI/RPC. M3 y M4 siguen en diseño. Prioridad en [PLAN](../../PLAN.md) y evidencia de corridas en [STATUS](../releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13).
 
 ## Quién es dueño de qué
 
@@ -101,7 +101,7 @@ Cada fase cierra con pruebas en fixtures, docs al día (esta página, [STATUS](.
 | Fase | Entrega | Criterio de cierre | Estado |
 | --- | --- | --- | --- |
 | M1 · Liberar grabaciones | Liberación de una carpeta de un disco de colección (SONIDO) contra archivos registrados (MEDIA7/501/502) por hash, con lista de conservación (`.asd`, referencias `.als`, rutas elegidas) congelada en el digest; CLI/RPC | Pruebas: renombrado en el archivo, sin copia → no se libera, conservados intactos, cambio tras revisar → rechazo, Papelera + journal. Corrida real: el usuario conecta MEDIA7/501 y revisa el plan | **Código hecho 9 nov** ([detalle](#m1--liberar-una-colección-implementado-2026-11-09)); falta la corrida real |
-| M2 · Carpeta viva | Copia incremental verificada SONIDO/`~/Music` → MEDIA9 sin renombrar ni limpiar; bundles de Ableton completos; informe de referencias externas | Segunda corrida sólo copia lo nuevo; borrar en origen no borra en archivo | Piloto real `~/Music/03_final` completado con Rust, segundo plan sin cambios. [Evidencia](../STATUS.md#diagnóstico-de-edicion-y-música--2026-11-13) |
+| M2 · Carpeta viva | Copia incremental verificada SONIDO/`~/Music` → MEDIA9 sin renombrar ni limpiar; bundles de Ableton completos; informe de referencias externas | Segunda corrida sólo copia lo nuevo; borrar en origen no borra en archivo | Piloto real `~/Music/03_final` completado con Rust, segundo plan sin cambios. [Evidencia](../releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13) |
 | M3 · Triage de audio | Contrato `audio-triage-v1` con Clipper (niveles 0–1 primero); filtros en la revisión | Fixture de silencio, ruido, voz y música clasificado; nunca borra | Pendiente |
 | M4 · Biblioteca | Deduplicar por hash y huella; reorganizar con curado mediante `music-library-v1` (mapa de rutas + ACK, `rekordbox.xml`) | Un lote movido sin perder cues ni playlists en curado/rekordbox | Pendiente |
 
@@ -109,7 +109,7 @@ En el sandbox de macOS, los cuatro RPC de M1 y M2 se ejecutan en Rust. M1 vuelve
 
 ## M1 · Liberar una colección (implementado 2026-11-09)
 
-Código: [collection_release.py](../../media/collection_release.py), pruebas en [test_collection_release.py](../../tests/test_collection_release.py) (12, sólo fixtures). Servicio: `collection_release_plan`, `collection_release_apply`, `collection_release_plans`.
+Código: [collection_release.rs](../../engine/crates/nuun-media/src/collection_release.rs), con sus pruebas en el mismo módulo (sólo fixtures; las 12 de Python se borraron el 2026-11-29). Servicio: `collection_release_plan`, `collection_release_apply`, `collection_release_plans`.
 
 **Garantías:**
 - **Planear no mueve nada.** Indexa los archivos por tamaño (sólo metadatos), hashea en la fuente sólo lo que tiene un candidato del mismo tamaño y confirma por SHA-256 contra el archivo, aunque la copia tenga otro nombre.
@@ -138,7 +138,7 @@ Sin interfaz en la app todavía: por ahora es CLI/servicio. Pendiente de M1: la 
 
 ## M2 · Carpeta viva (implementado 2026-11-09)
 
-Código: [living.py](../../media/living.py), pruebas en [test_living.py](../../tests/test_living.py) (11, sólo fixtures). Servicio: `living_plan`, `living_apply`, `living_collections`. Tabla aditiva `living_files` en el catálogo (esquema sigue en 1).
+Código: [living.rs](../../engine/crates/nuun-media/src/living.rs), con sus pruebas en el mismo módulo (sólo fixtures; las 11 de Python se borraron el 2026-11-29). Servicio: `living_plan`, `living_apply`, `living_collections`. Tabla aditiva `living_files` en el catálogo (esquema sigue en 1).
 
 **Garantías:**
 - **Una colección** = una carpeta de origen ↔ una carpeta de un archivo registrado, con las mismas rutas relativas. Dos colecciones no pueden compartir ni anidar carpeta en el mismo archivo.
@@ -173,7 +173,7 @@ Repetir `living-plan` + `living-apply` cuando se quiera: la segunda vez sólo co
 
 ## Para retomar
 
-Leer esta página → [inventario](music-sonido-inventory-2026-11-09.md) → la fila de la fase en curso. El código dueño de M1 es [release.py](../../media/release.py). Los números del inventario salieron de listados de sólo nombre y tamaño; repetirlos no requiere abrir archivos (`find … -print0 | xargs -0 stat -f '%z\t%m\t%N'`). Las referencias de Ableton se leen descomprimiendo cada `.als` (gzip XML) y buscando rutas `.wav`.
+Leer esta página → [inventario](music-sonido-inventory-2026-11-09.md) → la fila de la fase en curso. El código dueño de M1 es [release.rs](../../engine/crates/nuun-media/src/release.rs). Los números del inventario salieron de listados de sólo nombre y tamaño; repetirlos no requiere abrir archivos (`find … -print0 | xargs -0 stat -f '%z\t%m\t%N'`). Las referencias de Ableton se leen descomprimiendo cada `.als` (gzip XML) y buscando rutas `.wav`.
 
 ## Orden propuesto (resumen)
 

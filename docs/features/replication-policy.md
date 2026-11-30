@@ -13,7 +13,7 @@
 
 ## Auditoría de cobertura
 
-`nu9ve media coverage --work EDICION --archive MEDIA9 [--path CARPETA] [--no-hash]` ([coverage.py](../../media/coverage.py)). Es de sólo lectura en ambos discos.
+`nu9ve media coverage --work EDICION --archive MEDIA9 [--path CARPETA] [--no-hash]` ([coverage.rs](../../engine/crates/nuun-media/src/coverage.rs)). Es de sólo lectura en ambos discos.
 
 - Indexa MEDIA por tamaño y recorre EDICION (o una subcarpeta).
 - La auditoría con hash comprueba los bytes actuales, también para archivos con recibos previos; el recibo solo no prueba presencia/integridad actual.

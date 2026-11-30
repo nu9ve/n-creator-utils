@@ -29,7 +29,7 @@ En GiB, como `df -h`; la app muestra GB decimales (449 GiB son 482 GB).
 
 ## Índice
 
-Swift y la CLI piden el recorrido al servicio JSON. [Python](../../media/storage_index.py) y [Rust en el sandbox de macOS](../../engine/crates/nuun-media/src/storage/write.rs) comparten el esquema del índice y el bloqueo `storage.lock`.
+Swift y la CLI piden el recorrido al servicio JSON. [Rust](../../engine/crates/nuun-media/src/storage/write.rs) define el esquema del índice y el bloqueo `storage.lock` (antes lo compartía con Python, borrado el 2026-11-29).
 
 Base **separada** del catálogo (`storage-index.sqlite3`): es derivada y reconstruible, no bloquea al escritor del catálogo y no infla sus instantáneas. Las decisiones humanas, como reglas de carpeta o adopciones, sí viven en el catálogo.
 
@@ -98,7 +98,7 @@ El uso real del sistema de archivos menos lo recorrido se muestra como **«Sin c
 
 Carpetas que no son media pero ocupan disco. La primera es **Agentes**: `~/.claude`, `~/.codex` y `~/Library/Application Support/Claude` (nove: A49 en `docs/decisions.md` y §3 de `docs/data-hub.md`). nüün sólo mide su espacio. Leer el contenido de las sesiones es trabajo de nove.
 
-`storage_collections` (lectura, sin parámetros) lo calcula en el momento con [Python](../../media/agent_storage.py) y con [Rust](../../engine/crates/nuun-media/src/agent_storage.rs), y ambos dan el mismo JSON. No usa el índice de discos y no guarda nada. Por MCP es `media_storage_collections`.
+`storage_collections` (lectura, sin parámetros) lo calcula en el momento [Rust](../../engine/crates/nuun-media/src/agent_storage.rs), con el mismo JSON que daba Python antes del 2026-11-29. No usa el índice de discos y no guarda nada. Por MCP es `media_storage_collections`.
 
 - **Sólo metadatos.** Lista carpetas y hace `lstat` para obtener tamaño, bloques y fechas. No abre ningún archivo, no sigue enlaces, no sale del dispositivo de la raíz y cuenta una sola vez cada hard link.
 - **Sólo nombres de primer nivel**, como `projects`, `sessions` o `Cache`. Los nombres más profundos llevan rutas de repos e ids de sesión, así que se suman a su parte. Los nombres que casan con un patrón se agrupan bajo el patrón: los `*.tmp-*` con id son una sola línea.
@@ -187,9 +187,9 @@ MCP expone `media_storage_overview`, `media_storage_tree` y `media_storage_colle
 
 ## Pruebas y aceptación
 
-[`tests/test_media_storage.py`](../../tests/test_media_storage.py) usa directorios temporales e identidades de fixture; nunca discos personales. Cubre, entre otros: el escaneo no abre archivos; enlaces sin seguir y hard links contados una vez; cancelar o perder el disco conserva el índice anterior; hashes reutilizados hasta que cambia tamaño o fecha; copias renombradas reconocidas e impostores del mismo tamaño rechazados; un archivo cambiado no se da por bueno; mismo disco físico no cuenta; recibos con nombres descompuestos; índice dañado reconstruido; sin espacio se detiene; y un respaldo alterado después de comparar hace fallar la liberación.
+`tests/test_media_storage.py` (Python, borrado el 2026-11-29; su cobertura en Rust, en la [auditoría](../platforms/python-retirement-audit.md)) usaba directorios temporales e identidades de fixture; nunca discos personales. Cubre, entre otros: el escaneo no abre archivos; enlaces sin seguir y hard links contados una vez; cancelar o perder el disco conserva el índice anterior; hashes reutilizados hasta que cambia tamaño o fecha; copias renombradas reconocidas e impostores del mismo tamaño rechazados; un archivo cambiado no se da por bueno; mismo disco físico no cuenta; recibos con nombres descompuestos; índice dañado reconstruido; sin espacio se detiene; y un respaldo alterado después de comparar hace fallar la liberación.
 
-[`tests/test_agent_storage.py`](../../tests/test_agent_storage.py) cubre las colecciones con un `HOME` de fixture: clases y bytes, hard link contado una vez, enlace sin seguir, ningún archivo abierto (`open` prohibido durante la lectura), ningún nombre profundo ni contenido en la respuesta, raíz ausente o carpeta ilegible, temporales agrupados, semanas, y Rust igual a Python.
+`tests/test_agent_storage.py` (Python, borrado el 2026-11-29; [auditoría](../platforms/python-retirement-audit.md)) cubría las colecciones con un `HOME` de fixture: clases y bytes, hard link contado una vez, enlace sin seguir, ningún archivo abierto (`open` prohibido durante la lectura), ningún nombre profundo ni contenido en la respuesta, raíz ausente o carpeta ilegible, temporales agrupados, semanas, y Rust igual a Python.
 
 **Aceptación física:** una corrida explícita en EDICION debe cuadrar con `df`, y lo no explicado debe aparecer en «Sin contar». Pendiente medir el HDD MEDIA9, que fija el presupuesto de rendimiento.
 

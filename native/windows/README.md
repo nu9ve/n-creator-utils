@@ -4,7 +4,7 @@ Cliente WinUI 3 de nüün. Con el motor de Rust junto a la app, lee los discos d
 
 | Proyecto | Contenido | Depende de |
 | --- | --- | --- |
-| `Nu9ve.Core`, `Nu9ve.WinUI` | La base de Windows de la suite, desde la copia fijada en [`vendor/nu9ve-core/windows`](../../vendor/nu9ve-core/windows/README.md). No se edita aquí: el cambio va a `nu9ve/core` y se sincroniza. Compila en `vendor/.nu9ve-core-build/` | Windows App SDK |
+| `Nu9ve.Core`, `Nu9ve.WinUI` | La base de Windows de la suite, desde la copia fijada en [`vendor/nu9ve-core/windows`](../../vendor/nu9ve-core/windows). No se edita aquí: el cambio va a `nu9ve/core` y se sincroniza. Compila en `vendor/.nu9ve-core-build/` | Windows App SDK |
 | `Nuun.Core` | Lo propio de nüün: su identidad de tema (`Theme/NuunTheme.cs`: ámbar, presets suizos, Cristal y Gótico, textos de Apariencia), transporte JSON con `rpc-serve` y trabajadores `rpc`, DTOs (plan revisado, progreso desde `job`), maqueta (`Fixtures/*.json` con la forma real de `snapshot` y `recipe`), catálogo de atajos, modos de ventana | `Nu9ve.Core` |
 | `Nuun` | La ventana: Inicio, Ingreso (Entrada → Flujo → Resultado), Flujos, Biblioteca, Ajustes, Acerca de | todo lo anterior |
 | `Nuun.Setup` | `NuunSetup.exe`: instalador con identidad (forma de SD, skins, `PackageManager`, `--quiet`) | `Nu9ve.WinUI`, `Nuun.Core` |
@@ -34,7 +34,7 @@ Motor de Rust: si `engine\target\debug\nuun-engine.exe` existe al compilar, se c
 - **Pausar:** la ventana crea un evento con nombre (`Local\nuun-cancel-…`), se lo pasa al trabajador en `NUUN_CANCEL_EVENT` y lo señala. El motor se detiene en el siguiente punto recuperable, anota el job `paused` y responde `cancelled`. El proceso nunca se mata, así que el job no queda como activo. **Por cambiar (decisión del 2026-11-26):** el motor ya acepta el archivo de cancelación del contrato (`NUUN_CANCEL_FILE`, ruta absoluta que la ventana crea para cancelar). La ventana debe pasarse a ese archivo, arrancar el trabajador en un Job Object y cortarlo con `TerminateJobObject` tras el plazo de gracia ([PLAN](../../PLAN.md#motor-en-rust--ruta)). El evento sigue aceptado mientras tanto.
 - **Reanudar:** en Resultado tras una pausa o un error, y en Biblioteca → Actividad para los jobs `paused` o `failed` y los cortados a media copia, también después de cerrar la app o de que muera el trabajador. Lo ya verificado no se vuelve a leer.
 
-Los vectores de tema compartidos se regeneran en `nu9ve/core` ([windows/README](../../vendor/nu9ve-core/windows/README.md)), no aquí.
+Los vectores de tema compartidos se regeneran en `nu9ve/core` ([windows/README](../../vendor/nu9ve-core/windows)), no aquí.
 
 ## QA visual
 
