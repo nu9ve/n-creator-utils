@@ -2,84 +2,14 @@ import Darwin
 import Foundation
 import Nu9veMIDI
 import Nu9veSurface
+import Nu9veSurfaceTesting
 import Testing
 @testable import NuunCore
 
-/// A fake agent: a Unix socket in `<folder>/runtime/surface` that records the frames it gets and sends what the
-/// test asks. Copied from nu9ve/core `swift/Tests/Nu9veSurfaceTests/SurfaceClientTests.swift` (core 28c69f6):
-/// test helpers are not part of the pinned library.
-final class CatchupFakeAgent: @unchecked Sendable {
-    let path: String
-    private let listener: Int32
-    private let lock = NSLock()
-    private var client: Int32 = -1
-    private var frames: [[String: Any]] = []
-    private var stopped = false
+/// The core's fake agent (Nu9veSurfaceTesting, core 946bd30), with what nüün asked for, by kind of frame.
+typealias CatchupFakeAgent = FakeAgent
 
-    init(folder: URL) throws {
-        let runtime = folder.appendingPathComponent("runtime")
-        try FileManager.default.createDirectory(at: runtime, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        path = runtime.appendingPathComponent("surface").path
-        unlink(path)
-        listener = socket(AF_UNIX, SOCK_STREAM, 0)
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes); $0[bytes.count] = 0 }
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        precondition(bound == 0 && listen(listener, 4) == 0)
-        chmod(path, 0o600)
-        Thread.detachNewThread { [self] in accept() }
-    }
-
-    private func accept() {
-        while true {
-            let fd = Darwin.accept(listener, nil, nil)
-            if fd < 0 || lock.withLock({ stopped }) { if fd >= 0 { close(fd) }; return }
-            lock.withLock { client = fd }
-            var header = [UInt8](repeating: 0, count: 4)
-            while recv(fd, &header, 4, MSG_WAITALL) == 4 {
-                let size = header.reduce(0) { $0 << 8 | Int($1) }
-                var payload = [UInt8](repeating: 0, count: size)
-                guard recv(fd, &payload, size, MSG_WAITALL) == size else { break }
-                if let m = try? JSONSerialization.jsonObject(with: Data(payload)) as? [String: Any] { lock.withLock { frames.append(m) } }
-            }
-        }
-    }
-
-    func send(_ message: [String: Any]) {
-        let payload = try! JSONSerialization.data(withJSONObject: message)
-        let n = payload.count
-        let frame = [UInt8(n >> 24), UInt8(n >> 16 & 0xff), UInt8(n >> 8 & 0xff), UInt8(n & 0xff)] + [UInt8](payload)
-        let fd = lock.withLock { client }
-        _ = frame.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
-    }
-
-    var received: [[String: Any]] { lock.withLock { frames } }
-    func types() -> [String] { received.compactMap { $0["type"] as? String } }
-    func clear() { lock.withLock { frames = [] } }
-
-    /// The agent goes away: its socket closes and its file is removed. On macOS closing a listening socket does not
-    /// wake a thread blocked in accept(), and a test process left that way never exits (2026-11-30): a connection of
-    /// its own wakes it first, and the thread ends.
-    func stop() {
-        let fd = lock.withLock { stopped = true; return client }
-        if fd >= 0 { shutdown(fd, SHUT_RDWR); close(fd) }
-        let wake = socket(AF_UNIX, SOCK_STREAM, 0)
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes); $0[bytes.count] = 0 }
-        _ = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(wake, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        close(wake)
-        shutdown(listener, SHUT_RDWR); close(listener)
-        unlink(path)
-    }
-
+extension FakeAgent {
     // What nüün asked for, by kind of frame.
     func effects() -> [[String: Any]] { received.filter { $0["type"] as? String == "effect" } }
     func stops() -> [String] { received.filter { $0["type"] as? String == "effect_stop" }.compactMap { $0["id"] as? String } }
@@ -160,11 +90,11 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
     }
 
     @Test func nearestNamedColor() {
-        #expect([.blue, .cyan].contains(CatchupCycle.nearest(MIDILight.RGB(0x3f, 0xa9, 0xf5))))
-        #expect(CatchupCycle.nearest(MIDILight.RGB(255, 0, 0)) == .red)
-        #expect(CatchupCycle.nearest(MIDILight.RGB(0, 255, 255)) == .cyan)
-        #expect(CatchupCycle.nearest(MIDILight.RGB(200, 200, 200)) == .white)
-        #expect(CatchupCycle.nearest(MIDILight.RGB(255, 140, 0)) == .orange)
+        #expect([.blue, .cyan].contains(MIDIColor.nearest(MIDILight.RGB(0x3f, 0xa9, 0xf5))))
+        #expect(MIDIColor.nearest(MIDILight.RGB(255, 0, 0)) == .red)
+        #expect(MIDIColor.nearest(MIDILight.RGB(0, 255, 255)) == .cyan)
+        #expect(MIDIColor.nearest(MIDILight.RGB(200, 200, 200)) == .white)
+        #expect(MIDIColor.nearest(MIDILight.RGB(255, 140, 0)) == .orange)
     }
 
     // MARK: map
@@ -376,6 +306,26 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         cycle.busy = true; cycle.transfer = 0.5
         #expect(start(cycle).state == .active && cycle.effects.first?.kind == .glow && cycle.effects.first?.level == 0.35)
         #expect(cycle.effects.first?.color == .green)
+        // An agent with `sweep` (0.5.1): bars across the rows, never dimmer than 0.35.
+        cycle.lines = true
+        #expect(cycle.effects.first?.kind == .sweep && cycle.effects.first?.level == 0.35 && cycle.effects.first?.color == .green)
+        cycle.transfer = 1
+        #expect(cycle.effects.first?.level == 0.6)
+    }
+
+    @Test func sweepOnlyWithAnAgentThatDrawsIt() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { surface.stop(); agent.stop() }
+        var welcome = welcome05
+        welcome["agent"] = "0.5.1"
+        welcome["effects"] = ["breathe", "particles", "converge", "glow", "burst", "finish", "sweep"]
+        agent.send(welcome)
+        surface.update(screen: .panel, pending: 0, busy: true, compact: true, transfer: 0.5)
+        // The welcome resends what the client keeps; nüün then replaces it with the bars, under the same id.
+        #expect(await eventually { agent.effects().last { $0["id"] as? String == CatchupCycle.glow }?["kind"] as? String == "sweep" })
+        #expect(agent.effects().last?["color"] as? String == "green")
     }
 
     @Test func transferPressIsTheNextStep() async throws {

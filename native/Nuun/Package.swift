@@ -26,7 +26,9 @@ let package = Package(
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift"),
                                                           .product(name: "Nu9veSurface", package: "swift"),
-                                                          .product(name: "Nu9veMIDI", package: "swift")],
+                                                          .product(name: "Nu9veMIDI", package: "swift"),
+                                                          // The fake agent of the controller tests (core 946bd30).
+                                                          .product(name: "Nu9veSurfaceTesting", package: "swift")],
                     exclude: ["Fixtures"])
     ]
 )

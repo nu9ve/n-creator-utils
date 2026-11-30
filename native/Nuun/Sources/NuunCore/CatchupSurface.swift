@@ -66,6 +66,8 @@ public struct CatchupCycle: Equatable, Sendable {
     public var awaiting = false
     /// The ingest copies, with its progress (0–1); nil when it does not.
     public var transfer: Double?
+    /// The agent draws `sweep` (0.5.1): «Transferir» copies with bars across the rows instead of the glow.
+    public var lines = false
 
     public init() {}
 
@@ -135,8 +137,9 @@ public struct CatchupCycle: Equatable, Sendable {
                                          color: color, rgb: rgb, energy: max(0.25, Self.energy(pending)))]
         case (.panel, _) where transferring:
             if let transfer {
-                return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: Self.anchor, region: .all, color: .green,
-                                             level: Self.glowLevel(transfer))]
+                // The bars brighten with the progress; an agent before 0.5.1 gets the glow.
+                return [SurfaceClient.Effect(id: Self.glow, kind: lines ? .sweep : .glow, anchor: Self.anchor, region: .all, color: .green,
+                                             level: lines ? max(0.35, Self.glowLevel(transfer)) : Self.glowLevel(transfer))]
             }
             guard awaiting, !busy else { return [] }
             return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant, color: .green, energy: 0.5)]
@@ -151,20 +154,6 @@ public struct CatchupCycle: Equatable, Sendable {
 
     public static func finishEffect(_ cycle: CatchupCycle) -> SurfaceClient.Effect {
         SurfaceClient.Effect(id: done, kind: .finish, anchor: anchor, region: .all, color: cycle.color, rgb: cycle.rgb, once: true)
-    }
-
-    /// The closest of the nine named colors (map §2) to an exact one, by hue; grays are white.
-    public static func nearest(_ rgb: MIDILight.RGB) -> MIDIColor {
-        let r = Double(rgb.red) / 255, g = Double(rgb.green) / 255, b = Double(rgb.blue) / 255
-        let high = max(r, g, b), low = min(r, g, b), chroma = high - low
-        guard high > 0, chroma / high >= 0.25 else { return .white }
-        var hue: Double
-        if high == r { hue = (g - b) / chroma } else if high == g { hue = (b - r) / chroma + 2 } else { hue = (r - g) / chroma + 4 }
-        hue = (hue * 60).truncatingRemainder(dividingBy: 360)
-        if hue < 0 { hue += 360 }
-        let named: [(Double, MIDIColor)] = [(0, .red), (30, .orange), (60, .yellow), (120, .green), (180, .cyan),
-                                            (230, .blue), (275, .purple), (320, .pink), (360, .red)]
-        return named.min { abs($0.0 - hue) < abs($1.0 - hue) }!.1
     }
 }
 
@@ -258,17 +247,14 @@ public final class CatchupSurface {
         mode = nil
     }
 
-    /// On quit: everything off and every effect stopped first, a moment for the agent to draw that (its frames end
-    /// when the last effect goes), then `bye`. An agent 0.5.0 that loses its last app closes the device at once and
-    /// would leave the last frame lit (reported to the core, 2026-11-30). `then` runs when it is safe to quit.
-    public func leave(after delay: Duration = .milliseconds(350), then: @escaping @MainActor () -> Void) {
+    /// On quit: `SurfaceClient.leave` (core, prácticas §7): everything off, effects stopped, a moment for the agent
+    /// to draw that, then `bye`. In direct mode the buttons go dark. `then` runs when it is safe to quit.
+    public func leave(after delay: Duration = SurfaceClient.leaveDelay, then: @escaping @MainActor () -> Void) {
         timer?.cancel(); timer = nil
-        guard let client, mode == .agent else { stop(); then(); return }
-        log.info("se despide: luces apagadas y efectos fuera antes del bye")
-        client.update(cycle.states.map { SurfaceClient.State($0.action, argument: $0.argument, .off) })
-        client.stopAllEffects()
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: delay)
+        guard let client else { stop(); then(); return }
+        log.info("se despide: SurfaceClient.leave")
+        client.leave(after: delay) { [weak self] in
+            self?.client = nil
             self?.stop()
             then()
         }
@@ -302,7 +288,7 @@ public final class CatchupSurface {
 
     public func setColor(_ rgb: MIDILight.RGB) {
         guard rgb != cycle.rgb else { return }
-        cycle.rgb = rgb; cycle.color = CatchupCycle.nearest(rgb)
+        cycle.rgb = rgb; cycle.color = MIDIColor.nearest(rgb)
         client?.setCatalog(Self.catalog(cycle.color))
         apply()
     }
@@ -431,6 +417,10 @@ public final class CatchupSurface {
         client.onAction = { [weak self] action in self?.press(action.action) }
         client.onPage = { [weak self] device, has in self?.log.info("página \(device, privacy: .public): \(has)") }
         client.onDevices = { [weak self] devices in
+            if let self, let client = self.client, self.cycle.lines != client.effectKinds.contains(.sweep) {
+                self.cycle.lines = client.effectKinds.contains(.sweep)
+                self.apply()
+            }
             self?.log.info("aparatos: \(devices.map { "\($0.port) modo \($0.modeOK)" }.joined(separator: ", "), privacy: .public)")
         }
         client.onEffectDone = { [weak self] id in
