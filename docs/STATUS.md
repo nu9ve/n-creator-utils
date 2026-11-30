@@ -342,7 +342,9 @@ Primera parte de (g): las pruebas que cruzan apps ya no necesitan el Python de n
   - Ignoradas del motor (dorado): 3 de 3.
   - Python: 448 de 448. `engine_golden.py --check` y `media_answers.py --check`: al día.
   - `sync-core --check`: avisa de dos commits de docs locales del core, de Kyū y Clipper, sin subir; no se volvió a fijar.
-- **Sigue:** Clipper pasa `tests/test_media_handoff.py` a `EngineFixture`; después, borrar `media/*.py`.
+- **Clipper, 29 nov (sin commit de su lado):** `tests/test_media_handoff.py` ya usa `EngineFixture` y pasan sus 21 pruebas. Pasa también la del ciclo de Stalker, que fallaba siempre porque el fixture viejo llamaba ESSD al disco de trabajo. Con la build instalada, `sources` devolvió 4 382 fuentes y `resolve` respondió. Cuatro pruebas suyas sí usaban `media/clipper.py` (el aviso decía que no; [corrección](platforms/media-cli-callers.md#aviso-para-la-sesión-de-clipper)), y ahora se saltan sin él. El motor ya da ese guardián por `integration_capabilities`, `plan_release` y `apply_release`.
+- **Fixture:** compila el motor aunque el runner aísle `HOME`, porque fija `CARGO_HOME` y `RUSTUP_HOME` al home real. Probado con un `HOME` falso.
+- **Sigue:** Clipper pasa sus cuatro pruebas del guardián a esos métodos; aquí, revisar qué cubre cada prueba de Python sin par en Rust y borrar `media/*.py`.
 
 ### Clipper encuentra a nüün por el registro · 2026-11-29
 

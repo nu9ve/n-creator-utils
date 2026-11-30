@@ -42,6 +42,17 @@ class EngineError(Exception):
         self.code, self.message = code, message
 
 
+def _toolchain_environment():
+    """cargo and rustup find their toolchain under the person's real home, also when a test runner isolates HOME
+    (Clipper's conftest.py does): CARGO_HOME and RUSTUP_HOME point there unless they are set already."""
+    import pwd
+    real = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    env = dict(os.environ)
+    env.setdefault('CARGO_HOME', str(real / '.cargo'))
+    env.setdefault('RUSTUP_HOME', str(real / '.rustup'))
+    return env
+
+
 def engine_path(build=True):
     """The fixture engine, built once per process when `NUUN_FIXTURE_ENGINE` does not name one."""
     global _built
@@ -51,7 +62,7 @@ def engine_path(build=True):
     if _built is None and build and shutil.which('cargo'):
         subprocess.run(['cargo', 'build', '-q', '--offline', '-p', 'nuun-engine', '--features', 'fixture',
                         '--manifest-path', str(REPO / 'engine/Cargo.toml'), '--target-dir', str(TARGET)],
-                       check=True, capture_output=True)
+                       check=True, capture_output=True, env=_toolchain_environment())
         _built = binary
     return binary
 
