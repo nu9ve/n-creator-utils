@@ -45,6 +45,20 @@ public struct CatchupCycle: Equatable, Sendable {
     public static let anchor = "pad-1-8", confirmControl = "pad-8-8", cancelControl = "pad-8-1"
     public static let resize = "nuun.window.resize", previousSources = "nuun.sources.previous", nextSources = "nuun.sources.next"
     public static let previewUp = "nuun.previews.up", previewDown = "nuun.previews.down"
+    static let scrollActions: Set<String> = [previousSources, nextSources, previewUp, previewDown]
+    public enum ResultAction: String, CaseIterable, Sendable {
+        case eject = "nuun.result.eject", library = "nuun.result.library", activity = "nuun.result.activity"
+        case home = "nuun.result.home", newIngest = "nuun.result.new"
+        var color: MIDIColor {
+            switch self {
+            case .eject: .red
+            case .library, .activity: .blue
+            case .home, .newIngest: .green
+            }
+        }
+    }
+    public var resultVisible = false
+    public var canEject = false
     public static let sourceSlots = (1...6).map { "nuun.source.\($0)" }
     public var sources: [String] = []
     public var selectedSource = ""
@@ -81,6 +95,7 @@ public struct CatchupCycle: Equatable, Sendable {
     public var advance: Advance = .ready
     /// The ingest copies, with its progress (0–1); nil when it does not.
     public var transfer: Double?
+    public var transferUpward = false
     /// The agent draws `sweep` (0.5.1): «Transferir» copies with bars across the rows instead of the glow.
     public var lines = false
 
@@ -105,7 +120,18 @@ public struct CatchupCycle: Equatable, Sendable {
     private var stepAdvance: Advance { screen == .panel ? advance : .ready }
     public var canPressPrimary: Bool { stepping && !busy && !running && stepAdvance != .off }
 
-    /// The lights of the three actions.
+    func canScroll(_ action: String) -> Bool {
+        guard screen == .panel, compact, !busy else { return false }
+        switch action {
+        case Self.previousSources: return sourcePage > 0 || scrollEdges.contains(-1)
+        case Self.nextSources: return hasNextSources || scrollEdges.contains(1)
+        case Self.previewUp: return previewsVisible && previewEdges.contains(-1)
+        case Self.previewDown: return previewsVisible && previewEdges.contains(1)
+        default: return false
+        }
+    }
+
+    /// The lights of the available actions.
     public var states: [SurfaceClient.State] {
         let light = MIDILight(color, rgb: rgb)
         let start: SurfaceClient.State
@@ -116,6 +142,7 @@ public struct CatchupCycle: Equatable, Sendable {
         case (.home, .failed): start = .init(Self.action, .warning)
         case (.home, .running): start = .init(Self.action, .active, light: light)
         case (.panel, _) where transferring && transfer != nil: start = .init(Self.action, .active, light: MIDILight(.green))
+        case (.panel, _) where resultVisible && !busy: start = .init(Self.action, .available, light: MIDILight(.green))
         default: start = .init(Self.action, .off)
         }
         let green: SurfaceClient.State
@@ -123,7 +150,7 @@ public struct CatchupCycle: Equatable, Sendable {
         else if canPressPrimary { green = .init(Self.confirm, .available, light: MIDILight(.green, dim: stepAdvance == .blocked)) }
         else { green = .init(Self.confirm, .off) }
         // While it applies, red pauses: it pulses.
-        let red = stepping ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, motion: busy ? .pulse : .solid))
+        let red = stepping && !(resultVisible && busy) ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, motion: busy ? .pulse : .solid))
                            : SurfaceClient.State(Self.cancel, .off)
         let resize = canResize && !busy
             ? SurfaceClient.State(Self.resize, .available, light: MIDILight(color, dim: true, rgb: rgb))
@@ -141,7 +168,11 @@ public struct CatchupCycle: Equatable, Sendable {
             guard previewsVisible && !busy else { return SurfaceClient.State(action, .off) }
             return SurfaceClient.State(action, .available, light: MIDILight(color, dim: !previewEdges.contains(direction), rgb: rgb))
         }
-        return [start, green, red, resize] + navigation + cards + previewNavigation
+        let result = ResultAction.allCases.filter { $0 != .newIngest }.map { action in
+            let available = resultVisible && !busy && (action != .eject || canEject)
+            return SurfaceClient.State(action.rawValue, available ? .available : .off, light: MIDILight(action.color))
+        }
+        return [start, green, red, resize] + navigation + cards + previewNavigation + result
     }
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
@@ -168,7 +199,7 @@ public struct CatchupCycle: Equatable, Sendable {
         case (.panel, _) where transferring:
             guard let transfer else { return [] }
             // The bars brighten with progress; an agent before 0.5.1 gets the glow.
-            return [SurfaceClient.Effect(id: Self.glow, kind: lines ? .sweep : .glow, anchor: Self.anchor, region: .all, color: .green,
+            return [SurfaceClient.Effect(id: Self.glow, kind: lines ? .sweep : .glow, anchor: transferUpward && lines ? Self.confirmControl : Self.anchor, region: .all, color: .green,
                                          level: lines ? max(0.35, Self.glowLevel(transfer)) : Self.glowLevel(transfer))]
         default:
             return []
@@ -205,6 +236,7 @@ public final class CatchupSurface {
     public var onResize: (() -> Void)?
     public var onScrollSources: ((Int) -> Void)?
     public var onScrollPreviews: ((Int) -> Void)?
+    public var onResult: ((CatchupCycle.ResultAction) -> Void)?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
@@ -217,6 +249,11 @@ public final class CatchupSurface {
     private let opensMIDI: Bool
     private var client: SurfaceClient?
     private var timer: Task<Void, Never>?
+    private struct HeldScroll: Equatable {
+        let action: String, device: String, control: String
+    }
+    private var heldScroll: HeldScroll?
+    private var scrollTimer: Task<Void, Never>?
     // Direct mode.
     private var connection: MIDIConnection?
     private var board: MIDILightBoard?
@@ -237,7 +274,9 @@ public final class CatchupSurface {
         (CatchupCycle.cancelControl, CatchupCycle.cancel), ("pad-1-1", CatchupCycle.resize),
         ("pad-2-7", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
     ] + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 1)", $0.element) }
-      + [("pad-3-8", CatchupCycle.previewUp), ("pad-4-8", CatchupCycle.previewDown)]
+      + [("pad-3-8", CatchupCycle.previewUp), ("pad-4-8", CatchupCycle.previewDown),
+         ("pad-3-1", CatchupCycle.ResultAction.eject.rawValue), ("pad-3-2", CatchupCycle.ResultAction.library.rawValue),
+         ("pad-3-3", CatchupCycle.ResultAction.activity.rawValue), ("pad-3-7", CatchupCycle.ResultAction.home.rawValue)]
 
     /// The factory map: the three actions on the Launchpad Pro, on.
     public static func factoryMap() -> MIDIMapFile {
@@ -303,17 +342,21 @@ public final class CatchupSurface {
     }
 
     public static func catalog(_ color: MIDIColor) -> [SurfaceClient.Item] {
-        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día", group: "Inicio", color: color),
-         SurfaceClient.Item(id: CatchupCycle.confirm, title: "Siguiente paso", group: "Pantalla", color: .green),
-         SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás o pausar", group: "Pantalla", color: .red),
+        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día / Nueva ingesta", group: "Inicio", color: color),
+         SurfaceClient.Item(id: CatchupCycle.confirm, title: "Siguiente paso / Terminar", group: "Pantalla", color: .green),
+         SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás, cerrar o pausar", group: "Pantalla", color: .red),
          SurfaceClient.Item(id: CatchupCycle.resize, title: "Cambiar tamaño de ventana", group: "Pantalla", color: .cyan),
-         SurfaceClient.Item(id: CatchupCycle.previousSources, title: "Desplazar fuentes a la izquierda", group: "Ingreso", color: .cyan),
-         SurfaceClient.Item(id: CatchupCycle.nextSources, title: "Desplazar fuentes a la derecha", group: "Ingreso", color: .cyan)]
+         SurfaceClient.Item(id: CatchupCycle.previousSources, title: "Desplazar fuentes a la izquierda", group: "Ingreso", color: .cyan, momentary: true),
+         SurfaceClient.Item(id: CatchupCycle.nextSources, title: "Desplazar fuentes a la derecha", group: "Ingreso", color: .cyan, momentary: true)]
         + CatchupCycle.sourceSlots.enumerated().map {
             SurfaceClient.Item(id: $0.element, title: "Fuente \($0.offset + 1)", group: "Ingreso", color: .blue)
         }
-        + [SurfaceClient.Item(id: CatchupCycle.previewUp, title: "Subir miniaturas", group: "Ingreso", color: color),
-           SurfaceClient.Item(id: CatchupCycle.previewDown, title: "Bajar miniaturas", group: "Ingreso", color: color)]
+        + [SurfaceClient.Item(id: CatchupCycle.previewUp, title: "Subir miniaturas", group: "Ingreso", color: color, momentary: true),
+           SurfaceClient.Item(id: CatchupCycle.previewDown, title: "Bajar miniaturas", group: "Ingreso", color: color, momentary: true),
+           SurfaceClient.Item(id: CatchupCycle.ResultAction.eject.rawValue, title: "Expulsar SD", group: "Resultado", color: .red),
+           SurfaceClient.Item(id: CatchupCycle.ResultAction.library.rawValue, title: "Abrir biblioteca", group: "Resultado", color: .blue),
+           SurfaceClient.Item(id: CatchupCycle.ResultAction.activity.rawValue, title: "Abrir actividad", group: "Resultado", color: .blue),
+           SurfaceClient.Item(id: CatchupCycle.ResultAction.home.rawValue, title: "Ir a Inicio", group: "Resultado", color: .green)]
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -324,6 +367,7 @@ public final class CatchupSurface {
     }
 
     public func stop() {
+        stopScroll()
         timer?.cancel(); timer = nil
         client?.stop(); client = nil
         closeDirect()
@@ -333,6 +377,7 @@ public final class CatchupSurface {
     /// On quit: `SurfaceClient.leave` (core, prácticas §7): everything off, effects stopped, a moment for the agent
     /// to draw that, then `bye`. In direct mode the buttons go dark. `then` runs when it is safe to quit.
     public func leave(after delay: Duration = SurfaceClient.leaveDelay, then: @escaping @MainActor () -> Void) {
+        stopScroll()
         timer?.cancel(); timer = nil
         guard let client else { stop(); then(); return }
         log.info("se despide: SurfaceClient.leave")
@@ -361,10 +406,13 @@ public final class CatchupSurface {
     public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool,
                        compact: Bool = false, advance: CatchupCycle.Advance = .ready, transfer: Double? = nil,
                        sources: [String] = [], selectedSource: String = "", canResize: Bool = false, scrollEdges: Set<Int> = [],
-                       previewsVisible: Bool = false, previewEdges: Set<Int> = []) {
+                       previewsVisible: Bool = false, previewEdges: Set<Int> = [],
+                       resultVisible: Bool = false, canEject: Bool = false, transferUpward: Bool = false) {
         var next = cycle
         next.screen = screen; next.pending = pending; next.busy = busy
         next.compact = compact; next.advance = advance; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
+        next.resultVisible = screen == .panel && resultVisible; next.canEject = canEject
+        next.transferUpward = transferUpward
         next.sources = compact && screen == .panel ? sources : []
         next.selectedSource = selectedSource; next.canResize = canResize
         next.scrollEdges = next.sources.isEmpty ? [] : scrollEdges
@@ -424,8 +472,8 @@ public final class CatchupSurface {
         log.info("pulsación \(action, privacy: .public) · pantalla \(String(describing: self.cycle.screen), privacy: .public) · fase \(String(describing: self.cycle.phase), privacy: .public) · ocupado \(self.cycle.busy)")
         switch action {
         case CatchupCycle.action:
-            guard cycle.screen == .home, !cycle.busy, cycle.phase == .idle else { return }
-            onOpen?()
+            if cycle.resultVisible && !cycle.busy { onResult?(.newIngest) }
+            else if cycle.screen == .home, !cycle.busy, cycle.phase == .idle { onOpen?() }
         case CatchupCycle.confirm:
             guard cycle.canPressPrimary else { return }
             if cycle.screen != .panel || cycle.advance == .ready {
@@ -434,7 +482,7 @@ public final class CatchupSurface {
             }
             onStep?(.primary)
         case CatchupCycle.cancel:
-            guard cycle.stepping else { return }
+            guard cycle.stepping, !(cycle.resultVisible && cycle.busy) else { return }
             client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.cancelControl,
                                                 region: .all, color: .red, once: true))
             onStep?(.secondary)
@@ -456,10 +504,46 @@ public final class CatchupSurface {
             }
             apply()
         default:
+            if let result = CatchupCycle.ResultAction(rawValue: action), result != .newIngest {
+                if cycle.resultVisible && !cycle.busy && (result != .eject || cycle.canEject) { onResult?(result) }
+                return
+            }
             guard !cycle.busy, let slot = CatchupCycle.sourceSlots.firstIndex(of: action),
                   cycle.shownSources.indices.contains(slot) else { return }
             onSource?(cycle.shownSources[slot])
         }
+    }
+
+    /// Older agents send no value, so the same pad still works as a single press.
+    func control(_ action: String, value: Double?, device: String, control: String) {
+        guard CatchupCycle.scrollActions.contains(action), let value else { press(action); return }
+        let input = HeldScroll(action: action, device: device, control: control)
+        if value == 0 {
+            if heldScroll == input { stopScroll() }
+            return
+        }
+        guard value == 1, heldScroll != input else { return }
+        stopScroll()
+        guard cycle.canScroll(action) else { return }
+        heldScroll = input
+        press(action)
+        guard heldScroll == input else { return }
+        scrollTimer = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                while !Task.isCancelled {
+                    guard self?.heldScroll == input, self?.cycle.canScroll(action) == true else { return }
+                    self?.press(action)
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+            } catch { return }
+        }
+    }
+
+    private func stopScroll() {
+        scrollTimer?.cancel()
+        scrollTimer = nil
+        heldScroll = nil
     }
 
     private func hold(_ duration: Duration) {
@@ -480,6 +564,7 @@ public final class CatchupSurface {
 
     /// Sends the lights and the lasting effects; the client sends only what changed.
     private func apply() {
+        if let heldScroll, !cycle.canScroll(heldScroll.action) { stopScroll() }
         if let client {
             client.update(cycle.states)
             let wanted = cycle.effects
@@ -529,9 +614,17 @@ public final class CatchupSurface {
         let client = SurfaceClient(app: Self.app, profileID: nil, catalog: Self.catalog(cycle.color), states: cycle.states,
                                    agentFolder: agentFolder)
         client.onMode = { [weak self] mode in self?.modeChanged(mode) }
-        client.onAction = { [weak self] action in self?.press(action.action) }
-        client.onPage = { [weak self] device, has in self?.log.info("página \(device, privacy: .public): \(has)") }
+        client.onAction = { [weak self] action in
+            self?.control(action.action, value: action.value, device: action.device, control: action.control)
+        }
+        client.onPage = { [weak self] device, has in
+            if !has, self?.heldScroll?.device == device { self?.stopScroll() }
+            self?.log.info("página \(device, privacy: .public): \(has)")
+        }
         client.onDevices = { [weak self] devices in
+            if let held = self?.heldScroll, !devices.contains(where: { $0.device == held.device && $0.modeOK }) {
+                self?.stopScroll()
+            }
             if let self, let client = self.client, self.cycle.lines != client.effectKinds.contains(.sweep) {
                 self.cycle.lines = client.effectKinds.contains(.sweep)
                 self.apply()
@@ -548,6 +641,7 @@ public final class CatchupSurface {
 
     private func modeChanged(_ next: SurfaceClient.Mode) {
         log.info("superficie: \(String(describing: next), privacy: .public)")
+        if mode != next { stopScroll() }
         mode = next
         switch next {
         case .agent: closeDirect()       // let go before the agent opens it (surface §1)
@@ -575,6 +669,7 @@ public final class CatchupSurface {
     }
 
     private func directPort(_ port: MIDIConnection.Port?) {
+        stopScroll()
         guard let port, let device = map.device(port: port.name) else { board = nil; reader = MIDIReader(profile: nil); return }
         let profile = device.profile.flatMap { id in profiles.first { $0.id == id } } ?? profiles.first { $0.matches(port: port.name) }
         reader = MIDIReader(profile: profile)
@@ -585,8 +680,13 @@ public final class CatchupSurface {
 
     private func directMessage(_ message: MIDIMessage, _ ms: UInt64) {
         guard let port = connection?.port, let device = map.device(port: port.name) else { return }
-        for reading in reader.read(message, atMS: ms) where reading.gesture == .press {
-            if let action = device.mapping(for: reading.key, profile: reader.profile)?.action { press(action) }
+        for reading in reader.read(message, atMS: ms) {
+            guard let action = device.mapping(for: reading.key, profile: reader.profile)?.action else { continue }
+            let scroll = CatchupCycle.scrollActions.contains(action)
+            if reading.gesture == .press || (scroll && reading.gesture == .release) {
+                control(action, value: scroll ? (reading.gesture == .press ? 1 : 0) : nil,
+                        device: port.name, control: reading.key.label)
+            }
         }
     }
 

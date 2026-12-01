@@ -128,48 +128,84 @@ struct IngestFooter: View {
     @Bindable var model: Model
     var body: some View {
         ActionFooter {
-            if model.busy { ProgressView().controlSize(.small) }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.message).font(.caption).lineLimit(1)
-                if !model.busy, !model.ingestPrimaryImportsMissions, let blocker = model.planBlockers.first, [.source, .content, .destinations].contains(model.ingestStep) {
-                    Text(blocker).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    status(lines: 1).fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    actionRow
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    status(lines: 2)
+                    ViewThatFits(in: .horizontal) {
+                        actionRow
+                        VStack(alignment: .trailing, spacing: 8) { actions }.multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
-            Spacer(minLength: 0)
-            if [.destinations, .review].contains(model.ingestStep) {
-                Button("Atrás") { model.ingestControllerStep(.secondary) }.disabled(model.ingestLocked)
-            } else if [.source, .content].contains(model.ingestStep) {
-                Button("Cerrar") { model.ingestControllerStep(.secondary) }.disabled(model.busy)
+        }
+    }
+
+    private func status(lines: Int) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            if model.busy { ProgressView().controlSize(.small) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.message).font(.caption).lineLimit(lines)
+                if !model.busy, !model.ingestPrimaryImportsMissions, let blocker = model.planBlockers.first,
+                   [.source, .content, .destinations].contains(model.ingestStep) {
+                    Text(blocker).font(.caption2).foregroundStyle(.secondary).lineLimit(lines)
+                }
             }
-            switch model.ingestStep {
-            case .source, .content:
-                Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Continuar al flujo",
-                       systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "arrow.right") { model.nextStep() }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 8) { actions }
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if [.destinations, .review].contains(model.ingestStep) {
+            Button("Atrás") { model.ingestControllerStep(.secondary) }.disabled(model.ingestLocked)
+        } else if [.source, .content].contains(model.ingestStep) {
+            Button("Cerrar") { model.ingestControllerStep(.secondary) }.disabled(model.busy)
+        }
+        switch model.ingestStep {
+        case .source, .content:
+            Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Continuar al flujo",
+                   systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "arrow.right") { model.nextStep() }
+                .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
+                .disabled(model.busy || model.discoveryLoading)
+                .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
+        case .destinations, .review:
+            if let plan = model.plan {
+                if model.ingestFromSaveAll {
+                    Button("Agregar al lote", systemImage: "tray.and.arrow.down") { model.nextStep() }
+                        .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
+                } else {
+                    if model.presentation == .full {
+                        Button("Agregar al lote") { model.addToSaveAll() }.disabled(model.busy || model.saveAllUpdating)
+                    }
+                    Button(plan["cleanup"].bool || plan["release_stalker_source"].bool ? "Respaldar y liberar origen" : "Respaldar y conservar origen", systemImage: "arrow.right.circle.fill") { model.nextStep() }
+                        .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
+                }
+            } else {
+                Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Preparar plan",
+                       systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "checklist") { model.nextStep() }
                     .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
                     .disabled(model.busy || model.discoveryLoading)
                     .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
-            case .destinations, .review:
-                if let plan = model.plan {
-                    if model.ingestFromSaveAll {
-                        Button("Agregar al lote", systemImage: "tray.and.arrow.down") { model.nextStep() }
-                            .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
-                    } else {
-                        if model.presentation == .full {
-                            Button("Agregar al lote") { model.addToSaveAll() }.disabled(model.busy || model.saveAllUpdating)
-                        }
-                        Button(plan["cleanup"].bool || plan["release_stalker_source"].bool ? "Respaldar y liberar origen" : "Respaldar y conservar origen", systemImage: "arrow.right.circle.fill") { model.nextStep() }
-                            .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
-                    }
-                } else {
-                    Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Preparar plan",
-                           systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "checklist") { model.nextStep() }
-                        .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
-                        .disabled(model.busy || model.discoveryLoading)
-                        .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
-                }
-            case .run:
-                if model.busy { Button("Cancelar") { model.ingestControllerStep(.secondary) } }
-                else { Button("Nueva ingesta") { model.newIngest() }.buttonStyle(CreatorButtonStyle(prominent: true)) }
+            }
+        case .run:
+            if model.lastResult != nil {
+                Button("Cerrar") { model.ingestControllerStep(.secondary) }.disabled(model.busy)
+                Button("Terminar", systemImage: "checkmark") { model.ingestControllerStep(.primary) }
+                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy)
+            } else if model.busy {
+                Button("Cancelar") { model.ingestControllerStep(.secondary) }
+            } else {
+                Button("Nueva ingesta") { model.newIngest() }.buttonStyle(CreatorButtonStyle(prominent: true))
             }
         }
     }
@@ -216,46 +252,39 @@ struct SourceTiles: View {
     @State private var offset: CGFloat = 0
     @State private var scrollLimit: CGFloat = 0
     var body: some View {
-        Group {
-            if compact {
-                // One row that scrolls sideways: more sources never push the footer out of the window.
-                ScrollViewReader { scroll in
-                    ScrollView(.horizontal) {
-                        HStack(alignment: .top, spacing: 10) { tiles(width: 210) }.padding(.vertical, 1)
-                    }
-                    .scrollPosition($position)
-                    .onScrollGeometryChange(for: [CGFloat].self) { geometry in
-                        let offset = geometry.contentOffset.x + geometry.contentInsets.leading
-                        let limit = geometry.contentSize.width + geometry.contentInsets.leading
-                            + geometry.contentInsets.trailing - geometry.containerSize.width
-                        return [offset, max(0, limit)]
-                    } action: { _, values in
-                        offset = values[0]; scrollLimit = values[1]
-                        var edges: Set<Int> = []
-                        if offset > 2 { edges.insert(-1) }
-                        if offset < scrollLimit - 2 { edges.insert(1) }
-                        if model.sourceScrollEdges != edges { model.sourceScrollEdges = edges }
-                    }
-                    .scrollIndicators(.hidden).horizontalScrollHints()
-                    .onChange(of: model.sourceScrollRequest) { _, _ in
-                        let next = min(scrollLimit, max(0, offset + CGFloat(model.sourceScrollDirection) * 220))
-                        withAnimation(.easeInOut(duration: 0.18)) { position.scrollTo(x: next) }
-                    }
-                    .onChange(of: model.source) { _, path in
-                        if !path.isEmpty { scroll.scrollTo(model.sourceKind == "stalker" ? "stalker" : path) }
-                    }
-                    .onAppear {
-                        if !model.source.isEmpty { scroll.scrollTo(model.sourceKind == "stalker" ? "stalker" : model.source) }
-                    }
-                    .onDisappear { model.sourceScrollEdges = [] }
-                    .onChange(of: model.controllerPageFirstSource) { _, path in
-                        if !path.isEmpty { scroll.scrollTo(path, anchor: .leading) }
-                    }
-                }
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
-                    tiles(width: nil)
-                }
+        // One row that scrolls sideways: more sources never push the footer out of the window.
+        ScrollViewReader { scroll in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 10) { tiles(width: compact ? 210 : 230) }.padding(.vertical, 1)
+            }
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                let offset = geometry.contentOffset.x + geometry.contentInsets.leading
+                let limit = geometry.contentSize.width + geometry.contentInsets.leading
+                    + geometry.contentInsets.trailing - geometry.containerSize.width
+                return [offset, max(0, limit)]
+            } action: { _, values in
+                offset = values[0]; scrollLimit = values[1]
+                var edges: Set<Int> = []
+                if offset > 2 { edges.insert(-1) }
+                if offset < scrollLimit - 2 { edges.insert(1) }
+                if compact && model.sourceScrollEdges != edges { model.sourceScrollEdges = edges }
+            }
+            .scrollIndicators(.hidden).horizontalScrollHints()
+            .onChange(of: model.sourceScrollRequest) { _, _ in
+                guard compact else { return }
+                let next = min(scrollLimit, max(0, offset + CGFloat(model.sourceScrollDirection) * 220))
+                withAnimation(.easeInOut(duration: 0.18)) { position.scrollTo(x: next) }
+            }
+            .onChange(of: model.source) { _, path in
+                if !path.isEmpty { scroll.scrollTo(model.sourceKind == "stalker" ? "stalker" : path) }
+            }
+            .onAppear {
+                if !model.source.isEmpty { scroll.scrollTo(model.sourceKind == "stalker" ? "stalker" : model.source) }
+            }
+            .onDisappear { if compact { model.sourceScrollEdges = [] } }
+            .onChange(of: model.controllerPageFirstSource) { _, path in
+                if compact && !path.isEmpty { scroll.scrollTo(path, anchor: .leading) }
             }
         }
         if model.sourceCards.isEmpty && !model.volumes.contains(where: { $0["online"].bool }) {
@@ -263,7 +292,7 @@ struct SourceTiles: View {
         }
     }
 
-    @ViewBuilder private func tiles(width: CGFloat?) -> some View {
+    @ViewBuilder private func tiles(width: CGFloat) -> some View {
         ForEach(model.ingestCards, id: \.["path"].string) { card in
             cardTile(card).frame(width: width).id(card["path"].string)
         }
@@ -990,7 +1019,7 @@ struct RunStep: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if model.busy {
+            if model.busy && model.lastResult == nil {
                 // The core's view of the record; its time left replaces the job's `eta_seconds`.
                 ActionProgressScreen(model.actionSnapshot(.ingest),
                                      title: model.plan?["source_kind"].string == "delivery" ? "Respaldando publicados" : "Copiando y verificando",
@@ -1001,11 +1030,17 @@ struct RunStep: View {
                 if result["state"].string == "camera_action_required", model.cleanupProfile(result) == "sony_clips_then_format" {
                     Text("Formatea la tarjeta en la cámara. Nüün la comprobará cuando la vuelvas a conectar.").foregroundStyle(.secondary)
                 }
-                HStack {
-                    if model.selectedCard != nil { Button("Expulsar SD", systemImage: "eject") { model.ejectSource() } }
-                    Button("Abrir biblioteca") { model.open(.files); model.changeMode?(.full) }
-                    Button("Abrir actividad") { model.open(.activity); model.changeMode?(.full) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        resultMediaActions
+                        resultNavigation
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) { resultMediaActions }
+                        HStack(spacing: 8) { resultNavigation }
+                    }
                 }
+                .disabled(model.busy)
             } else {
                 Text("La operación se detuvo. Revisa el mensaje y el estado en Actividad.").foregroundStyle(.secondary)
                 HStack {
@@ -1018,6 +1053,19 @@ struct RunStep: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var resultMediaActions: some View {
+        if model.selectedCard != nil {
+            Button("Expulsar SD", systemImage: "eject") { model.ingestResultAction(.eject) }
+        }
+        Button("Abrir biblioteca") { model.ingestResultAction(.library) }
+        Button("Abrir actividad") { model.ingestResultAction(.activity) }
+    }
+
+    @ViewBuilder private var resultNavigation: some View {
+        Button("Ir a Inicio", systemImage: "house") { model.ingestResultAction(.home) }
+        Button("Nueva ingesta", systemImage: "plus") { model.ingestResultAction(.newIngest) }
     }
 }
 

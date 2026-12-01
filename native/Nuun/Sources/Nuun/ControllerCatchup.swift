@@ -156,8 +156,30 @@ extension Model {
         finalsCheckedAt = nil
     }
 
+    func ingestResultAction(_ action: CatchupCycle.ResultAction) {
+        guard route == .ingest, ingestStep == .run, lastResult != nil, !busy else { return }
+        switch action {
+        case .eject: ejectSource()
+        case .library: open(.files); changeMode?(.full)
+        case .activity: open(.activity); changeMode?(.full)
+        case .home: route = .home; changeMode?(.full)
+        case .newIngest: newIngest()
+        }
+    }
+
+    private func leaveIngestResult() {
+        if presentation == .compact { dismissCompact?() }
+        else { route = .home }
+    }
+
     /// Green and red in the ingest (a pending item of «Poner al día», or the compact window): its footer's buttons.
     func ingestControllerStep(_ step: CatchupSurface.Step) {
+        if ingestStep == .run, lastResult != nil {
+            guard !busy else { return }
+            if step == .primary { newIngest() }
+            leaveIngestResult()
+            return
+        }
         switch step {
         case .primary:
             guard ingestStep != .run else { return }
@@ -186,6 +208,7 @@ extension AppDelegate {
         let surface = CatchupSurface(agentFolder: SurfaceClient.agentFolder(environment: env, home: home),
                                      controllers: SurfaceMaps.folder(environment: env, home: home))
         surface.onOpen = { [weak self] in self?.model.openSaveAllFromController() }
+        surface.onResult = { [weak self] action in self?.model.ingestResultAction(action) }
         surface.onStep = { [weak self] step in
             guard let self else { return }
             if self.model.showSaveAll { self.model.controllerCommand = ControllerCommand(step: step) }
@@ -252,16 +275,18 @@ extension AppDelegate {
             let screen = controllerScreen
             // The compact ingest: «Transferir», with the plan waiting and the copy's progress.
             let compact = screen == .panel && model.presentation == .compact
-            let copying = model.busy && model.ingestStep == .run
+            let result = model.ingestStep == .run && model.lastResult != nil
+            let copying = model.busy && model.ingestStep == .run && !result
             let sources = compact && [.source, .content].contains(model.ingestStep)
                 ? model.controllerIngestSources : []
             surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact,
-                           advance: model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
+                           advance: result ? .ready : model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
                            transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil,
                            sources: sources, selectedSource: model.sourceKind == "stalker" ? "stalker" : model.source,
                            canResize: [.home, .panel].contains(screen), scrollEdges: model.sourceScrollEdges,
                            previewsVisible: compact && [.source, .content].contains(model.ingestStep) && !model.visibleUnits.isEmpty,
-                           previewEdges: model.previewScrollEdges)
+                           previewEdges: model.previewScrollEdges, resultVisible: result, canEject: model.selectedCard != nil,
+                           transferUpward: model.plan?["source_kind"].string == "card")
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }

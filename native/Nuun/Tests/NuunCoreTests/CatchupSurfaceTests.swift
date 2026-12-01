@@ -201,6 +201,53 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(surface.cycle.states.first { $0.action == CatchupCycle.previewDown }?.state == .off)
     }
 
+    @Test func holdingScrollRepeatsUntilReleaseOrEdge() async throws {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var previewSteps = 0, sourceSteps = 0
+        surface.onScrollPreviews = { _ in previewSteps += 1 }
+        surface.onScrollSources = { _ in sourceSteps += 1 }
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true, sources: ["card"], scrollEdges: [1],
+                       previewsVisible: true, previewEdges: [1])
+        surface.control(CatchupCycle.previewDown, value: 1, device: "lp-1", control: "pad-4-8")
+        #expect(previewSteps == 1)
+        #expect(await eventually { previewSteps >= 2 })
+        surface.control(CatchupCycle.previewDown, value: 0, device: "lp-1", control: "pad-4-8")
+        let released = previewSteps
+        surface.control(CatchupCycle.nextSources, value: 1, device: "lp-1", control: "pad-2-8")
+        #expect(await eventually { sourceSteps >= 2 })
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true, sources: ["card"])
+        let atEdge = sourceSteps
+        try await Task.sleep(for: .milliseconds(340))
+        #expect(previewSteps == released && sourceSteps == atEdge)
+        surface.stop()
+    }
+
+    @Test func resultLightsAndRoutesOnlyAvailableActions() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var actions: [CatchupCycle.ResultAction] = []
+        var steps: [CatchupSurface.Step] = []
+        surface.onResult = { actions.append($0) }
+        surface.onStep = { steps.append($0) }
+        let resultActions: [CatchupCycle.ResultAction] = [.eject, .library, .activity, .home]
+        let light = { (action: String) in surface.cycle.states.first { $0.action == action } }
+        surface.update(screen: .panel, pending: 0, busy: true, compact: true, advance: .off, transfer: 0.5)
+        for action in resultActions { surface.press(action.rawValue) }
+        surface.press(CatchupCycle.action)
+        #expect(actions.isEmpty)
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true, resultVisible: true, canEject: true)
+        #expect(resultActions.map { light($0.rawValue)?.light?.color } == [.red, .blue, .blue, .green])
+        #expect(light(CatchupCycle.action)?.light?.color == .green)
+        for action in resultActions { surface.press(action.rawValue) }
+        surface.press(CatchupCycle.action)
+        surface.press(CatchupCycle.confirm)
+        surface.press(CatchupCycle.cancel)
+        #expect(actions == resultActions + [.newIngest] && steps == [.primary, .secondary])
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true, resultVisible: true)
+        #expect(light(CatchupCycle.ResultAction.eject.rawValue)?.state == .off)
+        surface.press(CatchupCycle.ResultAction.eject.rawValue)
+        #expect(actions.count == 5)
+    }
+
     // MARK: with a fake agent
 
     private func connected(_ dir: URL) async throws -> (CatchupFakeAgent, CatchupSurface) {
@@ -378,8 +425,10 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         // An agent with `sweep` (0.5.1): bars across the rows, never dimmer than 0.35.
         cycle.lines = true
         #expect(cycle.effects.first?.kind == .sweep && cycle.effects.first?.level == 0.35 && cycle.effects.first?.color == .green)
+        #expect(cycle.effects.first?.anchor == CatchupCycle.anchor)
+        cycle.transferUpward = true
         cycle.transfer = 1
-        #expect(cycle.effects.first?.level == 0.6)
+        #expect(cycle.effects.first?.level == 0.6 && cycle.effects.first?.anchor == CatchupCycle.confirmControl)
     }
 
     @Test func sweepOnlyWithAnAgentThatDrawsIt() async throws {
