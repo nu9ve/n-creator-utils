@@ -169,8 +169,8 @@ public struct CatchupCycle: Equatable, Sendable {
             return SurfaceClient.State(action, .available, light: MIDILight(color, dim: !previewEdges.contains(direction), rgb: rgb))
         }
         let result = ResultAction.allCases.filter { $0 != .newIngest }.map { action in
-            let available = resultVisible && !busy && (action != .eject || canEject)
-            return SurfaceClient.State(action.rawValue, available ? .available : .off, light: MIDILight(action.color))
+            guard resultVisible, !busy, action != .eject || canEject else { return SurfaceClient.State(action.rawValue, .off) }
+            return SurfaceClient.State(action.rawValue, .available, light: MIDILight(action.color))
         }
         return [start, green, red, resize] + navigation + cards + previewNavigation + result
     }

@@ -57,6 +57,8 @@ La idea es ordenar la revisión, no decidir sola: el análisis nunca borra.
 
 ## 4 · Organizar la biblioteca de música
 
+El recorrido DJ empieza en [Enlaces y tandas en Descargas](product-flows.md#enlaces-y-tandas-en-descargas). La tanda de trabajo va al SSD elegido para ese flujo. El respaldo de tandas y el de producción Ableton se configuran por separado.
+
 Hoy `mix/` tiene 90 carpetas, una por tanda de descargas, con unos 60 GB duplicados. Además hay música en `selec/` y `~/Music`, y descargas de YouTube con poca metadata.
 
 **Principio:** las carpetas responden a *de dónde vino y dónde está*, que no cambia. Los tags y las colecciones responden a *qué es y para qué la uso* (género, energía, set), que cambia y admite varias respuestas a la vez. Si se ordena por género en carpetas, cada pista acaba en un solo lugar y hay que mover archivos cada vez que cambia de criterio.

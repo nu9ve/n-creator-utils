@@ -1392,3 +1392,15 @@
 
 "Terminar" = "Finish";
 "Ir a Inicio" = "Go to Home";
+"%@ · %@ · %@" = "%@ · %@ · %@";
+"%lld archivos en el manifiesto" = "%lld files in the manifest";
+"%lld archivos reconocidos por recibo previo" = "%lld files matched a previous receipt";
+"Aquí se creará la copia de esta Mac." = "This Mac’s copy will be created here.";
+"Con el disco de respaldo conectado, Sugerir avisa en Inicio cuando toca. Automático ejecuta el respaldo." = "With the backup disk connected, Suggest shows a reminder in Home when due. Automatic runs the backup.";
+"Copia en %@: %lld archivos copiados" = "Working copy on %@: %lld files copied";
+"El recibo anterior cubre %lld archivos. Mantén conectados ambos discos." = "The previous receipt covers %lld files. Keep both disks connected.";
+"Respaldar y actualizar copia" = "Back up and update working copy";
+"Revisar copia de trabajo" = "Review working copy";
+"Se conservan los historiales de otras Macs. Los archivos en conflicto se conservan para revisión." = "Other Macs’ histories stay in place. Conflicting files are kept for review.";
+"Usar como copia de trabajo" = "Use for working copy";
+"carpeta existente" = "existing folder";

@@ -39,7 +39,7 @@ Es una colección viva de nüün: incremental, verificada por SHA-256 y sin borr
 
 ## Copia de trabajo (en un disco `work`/`other` o una carpeta)
 
-Opcional y decidida aparte. Es un espejo del historial con la **misma forma** (`<base>/<colección>/<device_id>/…`), para leer en sitio. Cada archivo se copia a un parcial, se lee de vuelta y se compara su SHA-256, y sólo entonces reemplaza al anterior; conserva la fecha. Lo que ya no está en el origen se queda. Nunca va a un disco `archive`.
+Opcional y decidida aparte. Es un espejo del historial con la **misma forma** (`<base>/<colección>/<device_id>/…`), para leer en sitio. Cada archivo nuevo se escribe en un parcial, se lee de vuelta y se compara su SHA-256. Se adopta un archivo existente de bytes iguales. Para reemplazar uno distinto, el manifiesto del mismo dispositivo y origen debe reconocer por SHA-256 la versión que hay en el SSD. Si no coincide o falta esa evidencia, se devuelve el conflicto y se conserva el archivo. Lo que ya no está en el origen se queda. La copia conserva la fecha y excluye discos `archive`.
 
 `_nuun/working.json` (`nuun-conversations-working/1`):
 
@@ -51,8 +51,9 @@ Opcional y decidida aparte. Es un espejo del historial con la **misma forma** (`
 
 Inicio propone actualizar un SSD portable `work` u `other` si ya tiene un manifiesto de esta colección
 y dispositivo, o si la colección y ese destino se eligieron en Ajustes. Compara rutas, tamaños y fechas
-del origen con el manifiesto. Las entradas nuevas también conservan `ctime_ns` e `inode` del origen;
-las anteriores siguen siendo válidas. El conteo de Inicio usa metadatos del origen y del manifiesto.
+del origen con el manifiesto. Las entradas nuevas también conservan `ctime_ns` e `inode` del origen
+y `destination_stamp` con tamaño, mtime, ctime e inode del archivo verificado en el SSD.
+Las entradas anteriores siguen siendo válidas y se vuelven a verificar para registrar ese sello. El conteo de Inicio usa metadatos del origen y del manifiesto.
 La actualización comprueba el destino y verifica por SHA-256 los archivos que copia. Si todo sigue igual,
 el export directo conserva también el manifiesto. Los archivos que cambian durante la copia quedan pendientes.
 
@@ -70,8 +71,8 @@ Todo esto es `personal` ([data §6](../../vendor/nu9ve-core/contracts/nu9ve-data
 
 | Método | Qué hace |
 | --- | --- |
-| `conversations_settings` | Sin parámetros, los ajustes. Con `archive` (nombre de un destino `archive`), `base`, `schedule` (`{mode: manual\|suggest\|auto, every_days}`), `collections` (`{id: true\|false}`), `working` (`{root}` o `null`) y `confirm_personal`. Sólo el catálogo |
-| `conversations_status` | Ajustes, y por colección: raíz, si está, su historial (entradas, archivos y bytes, sólo `lstat`), `decided_at`, último respaldo y `due` |
+| `conversations_settings` | Sin parámetros, los ajustes. Con `archive` (nombre de un destino `archive`), `base`, `schedule` (`{mode: manual\|suggest\|auto, every_days}`), `collections` (`{id: true\|false}`), `working` (`{root, volume_id?}` o `null`) y `confirm_personal`. Sólo el catálogo |
+| `conversations_status` | Ajustes, y por colección: raíz, si está, su historial (entradas, archivos y bytes, sólo `lstat`), `decided_at`, último respaldo y `due`. Incluye los discos portables disponibles. Con `working_preview: {root, volume_id?}`, muestra la ruta normalizada y las carpetas y manifiestos por dispositivo disponibles en esa ruta |
 | `conversations_backup_plan` | Un plan revisado de colección viva por colección decidida (u opcional `collections`) |
 | `conversations_backup_apply` | `plans: [{plan_id, digest}]`: copia, recibo y, si está decidida, copia de trabajo (`working: false` la omite) |
 | `conversations_run` | `when: "now"` (el clic de la persona) o `"due"` (sólo con `mode: auto` y lo que toca): planea y aplica |

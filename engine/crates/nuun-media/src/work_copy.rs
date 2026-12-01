@@ -449,6 +449,9 @@ struct Known {
     size: Value,
     mtime_ns: Value,
     receipt: Value,
+    sha256: Value,
+    source_stamp: Value,
+    target_stamp: Value,
 }
 
 /// U1.3: the files a published receipt between `source_id` and `dest_id` verified, in either direction, keyed by
@@ -470,6 +473,11 @@ fn verified(dest: &Root, source_id: &str, dest_id: &str) -> BTreeMap<String, Kno
             } else {
                 (there, here)
             };
+            let (source_stamp, target_stamp) = if forward {
+                (&file["source_stamp"], &file["target_stamp"])
+            } else {
+                (&file["target_stamp"], &file["source_stamp"])
+            };
             known.insert(
                 there.to_owned(),
                 Known {
@@ -477,6 +485,9 @@ fn verified(dest: &Root, source_id: &str, dest_id: &str) -> BTreeMap<String, Kno
                     size: file["size"].clone(),
                     mtime_ns: file["mtime_ns"].clone(),
                     receipt: receipt["id"].clone(),
+                    sha256: file["sha256"].clone(),
+                    source_stamp: source_stamp.clone(),
+                    target_stamp: target_stamp.clone(),
                 },
             );
         }
@@ -488,7 +499,8 @@ fn verified(dest: &Root, source_id: &str, dest_id: &str) -> BTreeMap<String, Kno
 ///
 /// A file already on the destination is compared by its hash on both disks, unless a receipt between these two
 /// disks verified it and both ends still have that size and modification time (U1.3): then it is identical
-/// without reading it again. The copy itself still reads it back before adopting it.
+/// without reading it again. Apply can reuse the hash when the receipt carries both full stamps and they still
+/// match; older receipts require a readback to record those stamps.
 pub fn plan(home: &Path, backend: &dyn Backend, isolated: bool, params: &Value) -> Result<Value> {
     let (paths, into) = check_paths(params)?;
     let source = side(home, backend, &absolute(params, "source")?, "source")?;
@@ -541,6 +553,8 @@ pub fn plan(home: &Path, backend: &dyn Backend, isolated: bool, params: &Value) 
                         && [stamp.mtime_ns, existing.mtime_ns]
                             .iter()
                             .all(|t| k.mtime_ns == json!(t))
+                        && (k.source_stamp.is_null() || k.source_stamp == stamp_json(&stamp))
+                        && (k.target_stamp.is_null() || k.target_stamp == stamp_json(existing))
                 })
             });
             listed.push((path, target, stamp, existing, receipt));
@@ -595,6 +609,13 @@ pub fn plan(home: &Path, backend: &dyn Backend, isolated: bool, params: &Value) 
                 item["existing"] = json!("identical");
                 if let Some(known) = receipt {
                     item["verified_by"] = known.receipt.clone();
+                    if known.source_stamp == item["stamp"]
+                        && known.target_stamp == stamp_json(&existing)
+                        && known.sha256.as_str().is_some_and(|sha| sha.len() == 64)
+                    {
+                        item["reuse"] =
+                            json!({"sha256":known.sha256,"target_stamp":known.target_stamp});
+                    }
                 }
                 adopt += 1;
                 adopt_bytes += stamp.size;
@@ -691,13 +712,17 @@ pub fn plan(home: &Path, backend: &dyn Backend, isolated: bool, params: &Value) 
     }
     let device = crate::suite_device::current(isolated, &json!({"peek":true}))?;
     let id = uid()?;
+    let reusable = items
+        .iter()
+        .filter(|item| item["reuse"].is_object())
+        .count();
     let mut value = json!({"schema":SCHEMA,"id":id,"created_at":nu9ve_time::now_utc(),
         "source":{"volume_id":source_id,"label":source.volume["label"],"root":volumes::normalize(&source.root.path),
             "identity":identity(&source.info),"paths":paths},
         "destination":{"volume_id":dest.volume["volume_id"],"label":dest.volume["label"],
             "root":volumes::normalize(&dest.root.path),"identity":identity(&dest.info),"into":into},
         "copied_by":{"device_id":device["device"]["device_id"],"app":"nuun"},
-        "files":items,"file_count":items.len(),"bytes":bytes,"adopt":{"files":adopt,"bytes":adopt_bytes},
+        "files":items,"file_count":items.len(),"bytes":bytes,"adopt":{"files":adopt,"bytes":adopt_bytes,"reused":reusable},
         "update":update,"replace":{"files":replace,"bytes":replace_bytes},
         "free":dest.info["free"],"context":{"projects":projects,"apps":context,
             "titles":titles.into_iter().filter(|(k, _)| projects.contains(k)).collect::<Map<_, _>>()},
@@ -762,10 +787,13 @@ pub(crate) fn apply_with(
     progress.meter.total = files
         .iter()
         .chain(&carried)
+        .filter(|item| !item["reuse"].is_object())
         .filter_map(|item| item["stamp"]["size"].as_u64())
         .sum();
-    progress.meter.files_total = files.len() + carried.len();
+    let reused = files.iter().filter(|f| f["reuse"].is_object()).count();
+    progress.meter.files_total = files.len() + carried.len() - reused;
     let mut transfer = Transfer::new(home, &writer, backend, &|_, _| Ok(()));
+    let mut adopted_from_receipt = BTreeMap::new();
     let mut done_bytes = 0u64;
     let label = text(&value["destination"], "label").to_owned();
     let source_label = text(&value["source"], "label").to_owned();
@@ -779,6 +807,7 @@ pub(crate) fn apply_with(
                 f["stamp"].clone(),
                 None,
                 f.get("previous").cloned(),
+                f.get("reuse"),
             )
         })
         .chain(carried.iter().map(|c| {
@@ -788,12 +817,34 @@ pub(crate) fn apply_with(
                 c["stamp"].clone(),
                 Some(text(c, "sha256").to_owned()),
                 None,
+                None,
             )
         }));
-    for (path, dest, stamp, expected, previous) in jobs {
+    for (path, dest, stamp, expected, previous, reuse) in jobs {
         relative(&path)?;
         relative(&dest)?;
         let size = stamp["size"].as_u64().unwrap_or_default();
+        if let Some(reuse) = reuse {
+            origin.check()?;
+            target.check()?;
+            require(
+                origin.stat(&path)?.as_ref().map(stamp_json).as_ref() == Some(&stamp),
+                "source_changed",
+                format!("Source changed since the copy was reviewed: {path}"),
+            )?;
+            require(
+                target.stat(&dest)?.as_ref().map(stamp_json).as_ref()
+                    == Some(&reuse["target_stamp"]),
+                "destination_changed",
+                format!("Destination changed since the copy was reviewed: {dest}"),
+            )?;
+            adopted_from_receipt.insert(
+                dest,
+                json!({"sha256":reuse["sha256"],"state":"adopted",
+                "target_stamp":reuse["target_stamp"]}),
+            );
+            continue;
+        }
         if value["done"][&dest].is_object() {
             done_bytes += size;
             progress.meter.reach(done_bytes);
@@ -832,13 +883,13 @@ pub(crate) fn apply_with(
             expected.as_deref(),
             Some(&stamp),
         )?;
-        let (sha, _) = &result[0];
+        let (sha, target_stamp) = &result[0];
         let state = match (&kept, existed) {
             (_, true) => "adopted",
             (Some(_), false) => "replaced",
             (None, false) => "copied",
         };
-        value["done"][&dest] = json!({"sha256":sha,"state":state});
+        value["done"][&dest] = json!({"sha256":sha,"state":state,"target_stamp":target_stamp});
         if let Some(kept) = kept {
             value["done"][&dest]["previous"] = kept;
         }
@@ -850,13 +901,15 @@ pub(crate) fn apply_with(
             .meter
             .finished(if existed { "adopted" } else { "copied" }, &path, &label);
     }
-    // The receipt: every destination file with the hash its verification read, and a manifest hash as the index's.
+    // The receipt carries new and previously verified hashes, and a manifest hash as the index does.
     let mut listed = Vec::new();
     let mut manifest: Vec<(String, String)> = Vec::new();
     let (mut copied, mut adopted, mut replaced) = (0usize, 0usize, 0usize);
     for file in &files {
         let dest = text(file, "target");
-        let done = &value["done"][dest];
+        let done = adopted_from_receipt
+            .get(dest)
+            .unwrap_or(&value["done"][dest]);
         let sha = text(done, "sha256").to_owned();
         match done["state"].as_str() {
             Some("adopted") => adopted += 1,
@@ -866,6 +919,10 @@ pub(crate) fn apply_with(
         manifest.push((dest.to_owned(), sha.clone()));
         let mut entry = json!({"source_path":file["path"],"path":dest,"size":file["stamp"]["size"],
             "mtime_ns":file["stamp"]["mtime_ns"],"sha256":sha});
+        if done["target_stamp"].is_object() {
+            entry["source_stamp"] = file["stamp"].clone();
+            entry["target_stamp"] = done["target_stamp"].clone();
+        }
         if done["previous"].is_object() {
             entry["previous"] = done["previous"].clone();
         }
@@ -891,7 +948,7 @@ pub(crate) fn apply_with(
         "destination":{"volume_id":value["destination"]["volume_id"],"label":value["destination"]["label"],
             "into":value["destination"]["into"]},
         "file_count":files.len(),"bytes":files.iter().map(|f| f["stamp"]["size"].as_u64().unwrap_or_default()).sum::<u64>(),
-        "copied":copied,"adopted":adopted,"replaced":replaced,
+        "copied":copied,"adopted":adopted,"replaced":replaced,"reused":reused,
         "manifest":{"algorithm":"sha256","of":"manifest","value":sha256_hex(lines.as_bytes()),"verified_at":completed},
         "files":listed,"source_indexes":carried_out,"context":value["context"]});
     let bytes = nu9ve_json::canonical(&receipt);
@@ -915,7 +972,7 @@ pub(crate) fn apply_with(
     value["state"] = json!("completed");
     value["completed_at"] = json!(completed);
     value["receipt"] = json!({"path":rel,"sha256":sha256_hex(&bytes),"copied":copied,"adopted":adopted,
-        "replaced":replaced,
+        "replaced":replaced,"reused":reused,
         "manifest":receipt["manifest"]});
     let tx = writer
         .db()
@@ -1354,9 +1411,20 @@ mod tests {
             &json!({"plan_id":first["id"],"digest":first["digest"]}),
         )
         .unwrap();
+        Root::open(&d.viaje)
+            .unwrap()
+            .write_bytes("atlas-derived/potholes/day/new.jpg", b"new image", false)
+            .unwrap();
         let again = plan(&d.home, &d.backend, true, &ask(&d, paths.clone())).unwrap();
+        assert_eq!(again["file_count"], 3);
         assert_eq!(again["adopt"]["files"], 2);
-        for file in again["files"].as_array().unwrap() {
+        assert_eq!(again["adopt"]["reused"], 2);
+        for file in again["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["reuse"].is_object())
+        {
             assert_eq!(file["verified_by"], first["id"], "{file}");
         }
         let back =
@@ -1369,7 +1437,15 @@ mod tests {
                 .iter()
                 .all(|f| f["verified_by"] == first["id"])
         );
-        // The same size and time is trusted without reading: that is the rule (and the apply reads it back).
+        let done = apply(
+            &d.home,
+            &d.backend,
+            &json!({"plan_id":again["id"],"digest":again["digest"]}),
+        )
+        .unwrap();
+        assert_eq!(done["receipt"]["reused"], 2);
+        assert_eq!(done["receipt"]["copied"], 1);
+        // Even an edit that preserves size and mtime invalidates the full recorded stamp.
         let rel = "atlas-derived/potholes/day/severity.json";
         let old = std::fs::metadata(d.edicion.join(rel))
             .unwrap()
@@ -1382,16 +1458,13 @@ mod tests {
             .unwrap();
         file.set_modified(old).unwrap();
         drop(file);
-        let trusted = plan(&d.home, &d.backend, true, &ask(&d, paths.clone())).unwrap();
-        assert_eq!(trusted["adopt"]["files"], 2);
-        // Another time: read again, and the different content blocks the plan.
-        let file = std::fs::File::options()
-            .write(true)
-            .open(d.edicion.join(rel))
-            .unwrap();
-        file.set_modified(old + std::time::Duration::from_secs(60))
-            .unwrap();
-        drop(file);
+        let error = apply(
+            &d.home,
+            &d.backend,
+            &json!({"plan_id":reverse["id"],"digest":reverse["digest"]}),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "source_changed");
         let error = plan(&d.home, &d.backend, true, &ask(&d, paths)).unwrap_err();
         assert_eq!(error.code, "destination_conflict");
     }

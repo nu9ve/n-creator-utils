@@ -56,6 +56,10 @@ Decidido por el usuario el 2026-11-29, tras probar la primera build (reemplaza l
 | `pad-8-1` · rojo | Cerrar compacta o volver a Inicio |
 | `pad-8-8` · verde | Terminar y cerrar compacta o volver a Inicio |
 
+Los cuatro pads de la fila 3 sólo se iluminan cuando su acción de Resultado
+está disponible. Al volver a Inicio se apagan. Allí los pads superiores
+conservan sus acciones de «Poner al día» y cambiar el tamaño de la ventana.
+
 Los cuatro pads de scroll repiten al mantenerlos desde el agente 0.5.2 y en
 modo directo. Suelta el pad para parar. También se detienen al llegar al borde,
 salir de Entrada, perder la página, cambiar el modo del aparato o desconectarlo.

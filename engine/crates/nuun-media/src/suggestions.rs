@@ -63,6 +63,12 @@ fn work_disks(home: &Path, backend: &dyn Backend) -> Vec<Disk> {
         .collect()
 }
 
+pub fn conversation_disks(home: &Path, backend: &dyn Backend) -> Value {
+    json!(work_disks(home, backend).into_iter().map(|disk| {
+        json!({"root":disk.path,"name":disk.marker["label"],"volume_id":disk.marker["volume_id"]})
+    }).collect::<Vec<_>>())
+}
+
 /// The receipts on `to` of copies that came from `from`, as the source paths they carried.
 fn copied_from(to: &Disk, from: &str) -> Vec<String> {
     let Some(value) = work_copy::volume_apps_copies(&to.root).ok() else {
@@ -334,8 +340,8 @@ pub fn suggestions(
     if !conversations_only {
         all.extend(work_copies(&disks)?);
         all.extend(changed_since_copy(&disks));
-        all.extend(conversations_due(home, backend, user_home, portable)?);
     }
+    all.extend(conversations_due(home, backend, user_home, portable)?);
     if let Some(id) = device["device_id"].as_str() {
         let targets = portable.iter().filter(|disk| {
             silenced
@@ -474,6 +480,8 @@ mod tests {
         .unwrap();
         let due = suggestions(&s.home, &s.backend, &user).unwrap();
         assert_eq!(due["suggestions"][0]["flow"], "conversations_backup");
+        let on_home = super::suggestions(&s.home, &s.backend, &user, &Value::Null, true).unwrap();
+        assert_eq!(on_home["suggestions"], due["suggestions"]);
         conversations::run(
             &s.home,
             &s.backend,

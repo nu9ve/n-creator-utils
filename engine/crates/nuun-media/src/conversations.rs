@@ -211,7 +211,8 @@ pub fn settings(home: &Path, params: &Value) -> Result<Value> {
                 "invalid_params",
                 "The working copy goes to an existing absolute folder",
             )?;
-            let changed = value["working"]["root"] != json!(root);
+            let changed = value["working"]["root"] != json!(root)
+                || value["working"]["volume_id"] != working["volume_id"];
             require(
                 confirmed || !changed,
                 "confirmation_required",
@@ -223,6 +224,9 @@ pub fn settings(home: &Path, params: &Value) -> Result<Value> {
                 value["working"]["decided_at"].clone()
             };
             value["working"] = json!({"root":root,"decided_at":decided});
+            if let Some(id) = working["volume_id"].as_str() {
+                value["working"]["volume_id"] = json!(id);
+            }
         }
     }
     value["updated_at"] = json!(now);
@@ -400,6 +404,86 @@ pub fn backup_plan(
     Ok(json!({"plans":plans,"skipped":skipped}))
 }
 
+/// Inspect the existing per-device layout before a working destination is confirmed.
+pub fn preview_working(
+    home: &Path,
+    backend: &dyn Backend,
+    user_home: &Path,
+    device: &Value,
+    params: &Value,
+) -> Result<Value> {
+    let settings = settings_of(&Catalog::open(home)?)?;
+    let base = Path::new(text(&settings, "base"));
+    let chosen = Path::new(text(params, "root"));
+    let target = if chosen.ends_with(base) {
+        chosen
+            .ancestors()
+            .nth(base.components().count())
+            .unwrap_or(chosen)
+    } else {
+        chosen
+    };
+    require(
+        target.is_absolute(),
+        "invalid_params",
+        "Choose an absolute working folder",
+    )?;
+    let root = Root::open(target)?;
+    let volume_id = if let Some(id) = params["volume_id"].as_str() {
+        check_working_volume(home, backend, target, id)?;
+        json!(id)
+    } else {
+        crate::suite_volume::usable(home, backend, target)
+            .ok()
+            .map(|(_, _, marker, _)| marker["volume_id"].clone())
+            .unwrap_or(Value::Null)
+    };
+    let mut existing = Vec::new();
+    for k in &KNOWN {
+        working_target(backend, target, &source_of(user_home, k))?;
+        let path = format!("{}/{}/_listing", base.display(), k.id);
+        let (folder, _) = match root.parent(&path, false) {
+            Ok(dir) => dir,
+            Err(error) if crate::tree::absent(&error) => continue,
+            Err(error) => return Err(error),
+        };
+        for entry in
+            std::fs::read_dir(&folder).map_err(|e| nu9ve_volumes::fs::io_error(e, &folder))?
+        {
+            let entry = entry.map_err(|e| nu9ve_volumes::fs::io_error(e, &folder))?;
+            if !entry
+                .file_type()
+                .map_err(|e| nu9ve_volumes::fs::io_error(e, &entry.path()))?
+                .is_dir()
+            {
+                continue;
+            }
+            let Ok(id) = entry.file_name().into_string() else {
+                continue;
+            };
+            let rel = format!("{}/{}/{id}/_nuun/working.json", base.display(), k.id);
+            let manifest = working_manifest(target, &rel)?;
+            let known = manifest.as_ref().filter(|m| {
+                m["contract"] == WORKING
+                    && m["collection"] == k.id
+                    && m["device"]["device_id"] == id
+            });
+            existing.push(json!({"collection":k.title,"device_id":id,"current":device["device_id"] == id,
+                "device":known.map(|m| &m["device"]["name"]),"files":known.and_then(|m| m["files"].as_object()).map(Map::len)}));
+        }
+    }
+    Ok(json!({"root":target,"base":base,"existing":existing,"volume_id":volume_id}))
+}
+
+fn check_working_volume(home: &Path, backend: &dyn Backend, target: &Path, id: &str) -> Result<()> {
+    let (_, _, marker, _) = crate::suite_volume::usable(home, backend, target)?;
+    require(
+        marker["volume_id"] == id && matches!(text(&marker, "role"), "work" | "other"),
+        "volume_replaced",
+        "The selected working disk is unavailable or has changed",
+    )
+}
+
 /// The caller's `progress_id`, when it gave one.
 fn params_progress(value: &Value) -> Option<&str> {
     value.as_str().filter(|id| !id.is_empty())
@@ -557,7 +641,12 @@ pub fn export_decided_check(home: &Path, params: &Value) -> Result<Value> {
         "confirmation_required",
         "Only collections decided in nüün",
     )?;
-    Ok(json!({"destination": root, "collections": collections, "confirm_personal": true}))
+    let mut export =
+        json!({"destination": root, "collections": collections, "confirm_personal": true});
+    if settings["working"]["volume_id"].is_string() {
+        export["volume_id"] = settings["working"]["volume_id"].clone();
+    }
+    Ok(export)
 }
 
 /// `conversations_backup_apply`: each reviewed plan copied and verified (`living_apply`), its receipt published
@@ -638,6 +727,9 @@ pub fn backup_apply(
                 .unwrap_or(&folder)
                 .to_owned();
             entry["working"] = match writer_lock(home).and_then(|_lock| {
+                if let Some(id) = settings["working"]["volume_id"].as_str() {
+                    check_working_volume(home, backend, &target, id)?;
+                }
                 working_copy(
                     backend,
                     &source_of(user_home, collection),
@@ -746,7 +838,13 @@ fn working_target(backend: &dyn Backend, target: &Path, source: &Path) -> Result
 /// Copy one file to `rel` on `target`: a partial, flushed with the source's times, read back and hashed, then
 /// renamed over the previous working copy only once it is verified. Returns its SHA-256, or `None` when the
 /// source changed while it was read (the next run takes it).
-fn mirror_file(source: &Root, rel_src: &str, target: &Root, rel: &str) -> Result<Option<Value>> {
+fn mirror_file(
+    source: &Root,
+    rel_src: &str,
+    target: &Root,
+    rel: &str,
+    previous_hash: Option<&str>,
+) -> Result<Option<(Value, bool)>> {
     let Some(before) = source.stat(rel_src)? else {
         return Ok(None);
     };
@@ -804,10 +902,39 @@ fn mirror_file(source: &Root, rel_src: &str, target: &Root, rel: &str) -> Result
         "checksum_mismatch",
         format!("Working copy verification failed: {rel}"),
     )?;
-    nu9ve_volumes::fs::replace(&partial, &dir.join(&name))?;
-    target.sync_parent(rel)?;
-    Ok(Some(json!({"size":before.size,"mtime_ns":before.mtime_ns,
-        "ctime_ns":before.ctime_ns,"inode":before.inode,"sha256":sha})))
+    let destination_before = target.stat(rel)?.as_ref().map(stamp_json);
+    let existing = hash_at(target, rel)?;
+    let changed = existing.as_deref() != Some(&sha);
+    if target.stat(rel)?.as_ref().map(stamp_json) != destination_before {
+        std::fs::remove_file(&partial).map_err(|e| nu9ve_volumes::fs::io_error(e, &partial))?;
+        return Err(Error::new(
+            "destination_changed",
+            format!("Working copy changed while checking: {rel}"),
+        ));
+    }
+    if !changed || (existing.is_some() && existing.as_deref() != previous_hash) {
+        std::fs::remove_file(&partial).map_err(|e| nu9ve_volumes::fs::io_error(e, &partial))?;
+        require(
+            !changed,
+            "destination_conflict",
+            format!("Working copy has a different version: {rel}"),
+        )?;
+    } else if existing.is_some() {
+        nu9ve_volumes::fs::replace(&partial, &dir.join(&name))?;
+        target.sync_parent(rel)?;
+    } else {
+        let partial_rel = rel.rsplit_once('/').map_or_else(
+            || format!(".{name}.ncpartial"),
+            |(parent, _)| format!("{parent}/.{name}.ncpartial"),
+        );
+        target.rename_new(&partial_rel, rel)?;
+    }
+    Ok(Some((
+        json!({"size":before.size,"mtime_ns":before.mtime_ns,
+        "ctime_ns":before.ctime_ns,"inode":before.inode,"sha256":sha,
+        "destination_stamp":target.stat(rel)?.as_ref().map(stamp_json)}),
+        changed,
+    )))
 }
 
 fn history_files(
@@ -944,7 +1071,15 @@ fn working_copy(
     let origin = Root::open(source)?;
     let manifest_rel = format!("{folder}/_nuun/working.json");
     let manifest = working_manifest(target, &manifest_rel)?;
-    let previous = manifest.as_ref().and_then(|m| m["files"].as_object());
+    let previous = manifest
+        .as_ref()
+        .filter(|m| {
+            m["contract"] == WORKING
+                && m["collection"] == k.id
+                && m["device"]["device_id"] == device["device_id"]
+                && m["source"] == json!(source)
+        })
+        .and_then(|m| m["files"].as_object());
     let mut files = Map::new();
     let (mut copied, mut same, mut changed_during, mut links) = (0usize, 0usize, 0usize, 0usize);
     let mut bytes = 0u64;
@@ -954,23 +1089,31 @@ fn working_copy(
             return Ok(());
         };
         let rel = format!("{folder}/{path}");
-        let kept = previous.and_then(|p| p.get(&path)).filter(|p| {
+        let saved = previous.and_then(|p| p.get(&path));
+        let target_stamp = root.stat(&rel)?.as_ref().map(stamp_json);
+        if let Some(kept) = saved.filter(|p| {
             same_source(p, &stamp)
-                && root
-                    .stat(&rel)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|s| json!(s.size) == p["size"])
-        });
-        if let Some(kept) = kept {
+                && target_stamp.as_ref() == p.get("destination_stamp")
+                && target_stamp.is_some()
+        }) {
             same += 1;
             files.insert(path, kept.clone());
             return Ok(());
         }
-        match mirror_file(&origin, &path, &root, &rel)? {
-            Some(verified) => {
+        match mirror_file(
+            &origin,
+            &path,
+            &root,
+            &rel,
+            saved.and_then(|p| p["sha256"].as_str()),
+        )? {
+            Some((verified, true)) => {
                 copied += 1;
                 bytes += verified["size"].as_u64().unwrap_or_default();
+                files.insert(path, verified);
+            }
+            Some((verified, false)) => {
+                same += 1;
                 files.insert(path, verified);
             }
             None => changed_during += 1,
@@ -1231,6 +1374,70 @@ mod tests {
         assert_eq!(ran["results"][0]["working"]["code"], "invalid_role");
         assert_eq!(seconds("1970-01-02T00:00:01Z"), Some(DAY + 1));
         assert_eq!(seconds("2026-11-23T00:00:00.123Z"), Some(1_795_392_000));
+    }
+
+    #[test]
+    fn previews_existing_devices_and_preserves_unknown_divergent_history() {
+        let s = crate::volumes::test_backend::setup();
+        let user = &s.card;
+        agent_home(user);
+        let source = user.join(".claude");
+        let collection = known("claude-code").unwrap();
+        let device = json!({"device_id":M1,"name":"M1"});
+        let folder = format!("{BASE}/claude-code/{M1}");
+        let other =
+            format!("{BASE}/claude-code/b56b874c-f743-493f-9b12-75a509c68829/history.jsonl");
+        let target = Root::open(&s.work).unwrap();
+        let existing = format!("{folder}/history.jsonl");
+
+        let preview = |path: &Path| {
+            preview_working(&s.home, &s.backend, user, &device, &json!({"root":path})).unwrap()
+        };
+        assert_eq!(preview(&s.work)["existing"], json!([]));
+        target
+            .write_bytes(&existing, b"newer on the SSD", false)
+            .unwrap();
+        target.write_bytes(&other, b"other Mac", false).unwrap();
+        let found = preview(&s.work.join(BASE));
+        assert_eq!(found["root"], json!(s.work));
+        assert_eq!(found["existing"].as_array().unwrap().len(), 2);
+        assert!(
+            found["existing"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| d["current"] == true)
+        );
+        let copy = || {
+            working_copy(
+                &s.backend, &source, collection, &s.work, &folder, &device, false,
+            )
+        };
+        assert_eq!(copy().unwrap_err().code, "destination_conflict");
+        assert_eq!(
+            std::fs::read(s.work.join(&existing)).unwrap(),
+            b"newer on the SSD"
+        );
+        assert_eq!(std::fs::read(s.work.join(&other)).unwrap(), b"other Mac");
+        target
+            .write_bytes(
+                &existing,
+                &std::fs::read(source.join("history.jsonl")).unwrap(),
+                true,
+            )
+            .unwrap();
+        let result = copy().unwrap();
+        assert_eq!(result["unchanged"], 1);
+        assert_eq!(
+            preview(&s.work)["existing"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["current"] == true)
+                .unwrap()["files"],
+            2
+        );
+        assert_eq!(std::fs::read(s.work.join(other)).unwrap(), b"other Mac");
     }
 
     #[test]

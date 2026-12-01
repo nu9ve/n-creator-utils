@@ -47,8 +47,13 @@ extension Model {
             return
         }
         guard lastConversationSuggestionCheck == started else { return }
-        suiteSuggestions.removeAll { $0["flow"].string == "conversations_update" }
+        suiteSuggestions.removeAll { $0["flow"].string.hasPrefix("conversations_") }
         suiteSuggestions.append(contentsOf: found["suggestions"].array)
+        if conversations == nil { await loadConversations() }
+        if conversations?["settings"]["schedule"]["mode"].string == "auto",
+           found["suggestions"].array.contains(where: { $0["flow"].string == "conversations_backup" }) {
+            await runConversations(when: "due")
+        }
     }
     var visibleSuiteSuggestions: [JSONValue] {
         suiteSuggestions.filter { !hiddenSuggestions.contains($0["key"].string) }
@@ -87,6 +92,14 @@ extension Model {
     func loadConversations() async {
         conversations = try? await oneShot("conversations_status", [:])
     }
+    var canRunConversations: Bool {
+        let archive = conversations?["archive"]["id"].string ?? ""
+        return !archive.isEmpty && volumes.contains { $0["id"].string == archive && $0["online"].bool }
+            && (conversations?["collections"].array.contains {
+                $0["present"].bool && !$0["decided_at"].string.isEmpty
+            } ?? false)
+    }
+
     func conversationSettings(_ params: [String: JSONValue]) {
         Task {
             do {
@@ -111,7 +124,8 @@ extension Model {
                 // U3: what was backed up now and each collection's receipt, next to its manifest on the backup disk.
                 conversationsOutcome = ConversationsOutcome(archive: archive, failure: nil, receipts: result["results"].array.map {
                     .init(title: titles[$0["collection"].string] ?? $0["collection"].string, path: $0["receipt"]["path"].string,
-                          copied: Int($0["result"]["copied"].double) + Int($0["result"]["versioned"].double))
+                          copied: Int($0["result"]["copied"].double) + Int($0["result"]["versioned"].double),
+                          working: $0["working"])
                 })
             }
             let copied = result["results"].array.reduce(0) { $0 + Int($1["result"]["copied"].double) + Int($1["result"]["versioned"].double) }
@@ -162,6 +176,23 @@ struct SuiteSuggestionsSection: View {
                 if members.count == 1 { SuiteSuggestionCard(model: model, suggestion: members[0]) }
                 else { SuiteSuggestionGroupCard(model: model, members: members) }
             }
+        }
+        if model.canRunConversations || model.conversationsRunning || model.conversationsOutcome != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Label("Conversaciones", systemImage: "bubble.left.and.text.bubble.right").font(.headline)
+                    Spacer()
+                    if model.conversationsRunning {
+                        ActionLine(snapshot: model.actionSnapshot(.conversations), idle: conversationPhase(model.actionStage(.conversations)))
+                    } else if model.canRunConversations {
+                        Button(model.conversations?["working"]["root"].string.isEmpty == false
+                               ? "Respaldar y actualizar copia" : "Respaldar ahora") {
+                            Task { await model.runConversations(when: "now") }
+                        }.disabled(model.busy)
+                    }
+                }
+                if let outcome = model.conversationsOutcome { ConversationsOutcomeView(model: model, outcome: outcome) }
+            }.modifier(Panel())
         }
         if !model.conversationUpdateResult.isEmpty {
             Label(model.conversationUpdateResult, systemImage: "externaldrive")
@@ -373,8 +404,11 @@ struct WorkCopySheet: View {
                 ActionProgressScreen(model.actionSnapshot(.action), title: "Revisando la copia",
                                      note: "nüün compara lo que ya está en el destino. Lo que un recibo verificó y conserva su tamaño y fecha no se vuelve a leer.")
             } else if copying {
+                let reused = Int(plan?["adopt"]["reused"].double ?? 0)
                 ActionProgressScreen(model.actionSnapshot(.action), title: "Copiando y verificando",
-                                     note: "Mantén conectados ambos discos hasta que aparezca el recibo.")
+                                     note: reused > 0
+                                         ? "El recibo anterior cubre \(reused) archivos. Mantén conectados ambos discos."
+                                         : "Mantén conectados ambos discos hasta que aparezca el recibo.")
             } else {
                 selection
             }
@@ -558,6 +592,10 @@ struct WorkCopySheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Copia verificada", systemImage: "checkmark.seal.fill").foregroundStyle(palette.success).font(.headline)
             Text("\(Int(done["receipt"]["copied"].double)) copiados · \(Int(done["receipt"]["replaced"].double)) actualizados · \(Int(done["receipt"]["adopted"].double)) ya estaban iguales")
+            let reused = Int(done["receipt"]["reused"].double)
+            if reused > 0 {
+                Text("\(reused) archivos reconocidos por recibo previo").font(.caption).foregroundStyle(.secondary)
+            }
             Text("Recibo en los dos discos: \(done["receipt"]["path"].string)").font(.caption).textSelection(.enabled)
             // U3: the receipt itself, on the destination.
             let receipt = URL(fileURLWithPath: request.destination).appendingPathComponent(done["receipt"]["path"].string)
@@ -605,6 +643,9 @@ struct WorkCopySheet: View {
             do {
                 done = try await model.oneShot("work_copy_apply", ["plan_id": plan["id"], "digest": plan["digest"]])
                 await model.loadSuiteSuggestions(arrival: false)
+            } catch let changed as BackendFailure where ["source_changed", "destination_changed", "destination_conflict"].contains(changed.code) {
+                self.plan = nil
+                failure = changed.localizedDescription
             } catch { failure = error.localizedDescription; copyFailed = true }
         }
     }
@@ -627,7 +668,9 @@ struct ConversationsSettings: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     @State private var confirming: (id: String, title: String)?
-    @State private var confirmWorking: URL?
+    @State private var workingPreview: JSONValue?
+    @State private var checkingWorking = false
+    @State private var workingError = ""
     @State private var exportCollections: Set<String> = []
     @State private var exportDisk: URL?
     @State private var exporting = false
@@ -665,7 +708,7 @@ struct ConversationsSettings: View {
                     set: { days in model.conversationSettings(["schedule": .object(["mode": settings["schedule"]["mode"], "every_days": .integer(Int64(days))])]) }),
                     in: 1...365).disabled(settings["schedule"]["mode"].string == "manual")
             }
-            Text("Automático respalda cuando toca, con nüün abierto y el disco conectado. Sugerir lo propone en Inicio al conectar el disco.")
+            Text("Con el disco de respaldo conectado, Sugerir avisa en Inicio cuando toca. Automático ejecuta el respaldo.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
             Text("Copia de trabajo").font(.headline)
@@ -677,12 +720,29 @@ struct ConversationsSettings: View {
                 Label("\(working["root"].string) · decidido el \(working["decided_at"].string.prefix(10))", systemImage: "checkmark.circle")
                     .font(.callout).textSelection(.enabled)
             }
+            let portable = status?["working_disks"].array ?? []
+            let portableRoots = Set(portable.map(\.["root"].string))
+            let workDisks = portable + model.volumes.filter {
+                ["work", "other"].contains($0["role"].string) && $0["online"].bool && !portableRoots.contains($0["root"].string)
+            }
             HStack {
-                Button(working["decided_at"].string.isEmpty ? "Elegir carpeta…" : "Cambiar…") {
-                    pickURL(message: String(localized: "Elige el disco o la carpeta de la copia de trabajo")) { confirmWorking = $0 }
+                if !workDisks.isEmpty {
+                    Menu("Elegir SSD…") {
+                        ForEach(workDisks, id: \.["root"].string) { disk in
+                            Button(disk["name"].string) { previewWorking(disk["root"], volume: disk["volume_id"]) }
+                        }
+                    }
+                }
+                Button("Elegir carpeta…") {
+                    pickURL(message: String(localized: "Elige el disco o la carpeta de la copia de trabajo")) { url in
+                        previewWorking(.string(url.path))
+                    }
                 }
                 if !working["decided_at"].string.isEmpty { Button("Dejar de copiar") { model.conversationSettings(["working": .null]) } }
-            }
+                if checkingWorking { ProgressView().controlSize(.small) }
+            }.disabled(checkingWorking)
+            if !workingError.isEmpty { Text(workingError).font(.caption).foregroundStyle(palette.warning) }
+            if let preview = workingPreview { workingReview(preview) }
             HStack {
                 Spacer()
                 if model.conversationsRunning { ProgressView().controlSize(.small) }
@@ -720,15 +780,6 @@ struct ConversationsSettings: View {
         } message: {
             Text("Tus conversaciones son personales. Su historial saldrá de esta Mac hacia ese disco, en la carpeta de este dispositivo, cada vez que respaldes. Puedes quitarlo cuando quieras; lo ya copiado se queda en el disco.")
         }
-        .confirmationDialog(String(localized: "¿Dejar una copia de trabajo en \(confirmWorking?.path ?? "")?"),
-                            isPresented: Binding(get: { confirmWorking != nil }, set: { if !$0 { confirmWorking = nil } })) {
-            Button("Sí, copiar ahí") {
-                if let url = confirmWorking { model.conversationSettings(["working": .object(["root": .string(url.path)]), "confirm_personal": .bool(true)]) }
-                confirmWorking = nil
-            }
-        } message: {
-            Text("Una copia de tus conversaciones respaldadas quedará también ahí, para analizarlas. No va a un disco de respaldo.")
-        }
         .confirmationDialog(String(localized: "¿Exportar el historial a \(exportDisk?.lastPathComponent ?? "")?"),
                             isPresented: Binding(get: { exportDisk != nil }, set: { if !$0 { exportDisk = nil } })) {
             Button("Sí, exportar") {
@@ -739,6 +790,50 @@ struct ConversationsSettings: View {
             Text("Los historiales elegidos son personales. Se copiarán en una carpeta de este dispositivo. Puedes actualizar la copia cuando lo decidas.")
         }
     }
+    private func previewWorking(_ root: JSONValue, volume: JSONValue = .null) {
+        workingPreview = nil
+        workingError = ""
+        checkingWorking = true
+        Task {
+            defer { checkingWorking = false }
+            do {
+                workingPreview = try await model.oneShot("conversations_status", [
+                    "working_preview": .object(["root": root, "volume_id": volume])
+                ])
+            } catch { workingError = error.localizedDescription }
+        }
+    }
+
+    private func workingReview(_ preview: JSONValue) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Revisar copia de trabajo").font(.headline)
+            Text(preview["root"].string + "/" + preview["base"].string).font(.caption).textSelection(.enabled)
+            let histories = preview["existing"].array
+            if histories.isEmpty {
+                Text("Aquí se creará la copia de esta Mac.").font(.caption)
+            }
+            ForEach(Array(histories.enumerated()), id: \.offset) { _, item in
+                let name = item["device"].string.isEmpty ? item["device_id"].string : item["device"].string
+                let files = item["files"] == .null
+                    ? String(localized: "carpeta existente")
+                    : String(localized: "\(Int(item["files"].double)) archivos en el manifiesto")
+                Text("\(item["collection"].string) · \(name) · \(files)").font(.caption)
+            }
+            if !histories.isEmpty {
+                Text("Se conservan los historiales de otras Macs. Los archivos en conflicto se conservan para revisión.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Cancelar") { workingPreview = nil }
+                Button("Usar como copia de trabajo") {
+                    model.conversationSettings(["working": .object(["root": preview["root"], "volume_id": preview["volume_id"]]),
+                                                "confirm_personal": .bool(true)])
+                    workingPreview = nil
+                }.buttonStyle(CreatorButtonStyle(prominent: true))
+            }
+        }.modifier(Panel(padding: 10))
+    }
+
     private func export(to disk: URL) {
         exporting = true
         exportResult = ""
@@ -786,7 +881,10 @@ struct ConversationsSettings: View {
 
 /// U3: the last «Respaldar ahora» of this session.
 struct ConversationsOutcome: Equatable {
-    struct Receipt: Equatable { var title: String, path: String, copied: Int }
+    struct Receipt: Equatable {
+        var title: String, path: String, copied: Int
+        var working: JSONValue = .null
+    }
     /// The backup disk's name, where the receipts are.
     var archive: String
     var failure: String?
@@ -808,6 +906,14 @@ struct ConversationsOutcomeView: View {
                     HStack(spacing: 8) {
                         Text("\(receipt.title): \(receipt.copied) archivos nuevos o cambiados").font(.caption)
                         ReceiptLink(model: model, volume: outcome.archive, path: receipt.path)
+                    }
+                    if receipt.working["state"].string == "completed" {
+                        let disk = URL(fileURLWithPath: receipt.working["root"].string).lastPathComponent
+                        Text("Copia en \(disk): \(Int(receipt.working["copied"].double)) archivos copiados")
+                            .font(.caption)
+                    } else if receipt.working["state"].string == "failed" {
+                        Label(receipt.working["message"].string, systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(palette.warning)
                     }
                 }
             }

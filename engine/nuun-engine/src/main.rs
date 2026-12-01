@@ -842,8 +842,20 @@ impl Engine {
                 params["conversations_only"] == true,
             ),
             "suggestions_dismiss" => nuun_media::suggestions::dismiss(&self.home(), params),
+            "conversations_status" if params["working_preview"].is_object() => {
+                nuun_media::conversations::preview_working(
+                    &self.home(),
+                    backend(platform)?,
+                    &user_home()?,
+                    &nuun_media::conversations::device_of(isolated),
+                    &params["working_preview"],
+                )
+            }
             "conversations_status" => {
-                nuun_media::conversations::status(&self.home(), &user_home()?)
+                let mut status = nuun_media::conversations::status(&self.home(), &user_home()?)?;
+                status["working_disks"] =
+                    nuun_media::suggestions::conversation_disks(&self.home(), backend(platform)?);
+                Ok(status)
             }
             #[cfg(target_os = "macos")]
             "conversations_backup_plan" => nuun_media::conversations::backup_plan(

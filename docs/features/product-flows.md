@@ -202,6 +202,16 @@ Una carpeta viva es otra cosa: música, samples o bibliotecas que cambian y se r
 
 También sirve para respaldar bibliotecas FCP o proyectos Clipper, que el planner de hoy rechaza. Una biblioteca se trata como unidad y no se copia mientras su app la tenga abierta.
 
+### Enlaces y tandas en Descargas
+
+Propuesta del 2026-12-01. Descargas es una carpeta de entrada que nüün puede revisar con permiso. El flujo de misiones ya reconoce sus exports y conserva su revisión propia. Para música, Inicio puede sugerir carpetas inmediatas con pistas terminadas, o tandas identificadas por el descargador. La sugerencia muestra carpeta, conteo y destino previsto. Una carpeta mixta o todavía en descarga queda para revisión manual. También se puede elegir una carpeta directamente.
+
+1. **Enlaces.** Pegar una URL o una lista, guardar título, etiquetas, notas y favoritos, y buscar o abrir cada enlace. Un mismo dominio puede servir para una referencia o para una descarga. Si la persona lo configura, el enlace se abre en un perfil específico de Brave. La asociación al perfil es local a esa Mac. Como primera entrada basta pegar enlaces. El botón «Guardar en nüün» desde Brave puede usar más adelante el [puente de la suite](../../vendor/nu9ve-core/docs/suite-browser.md#5-pieza-a--puente-con-brave).
+2. **Preparar una tanda.** Seleccionar enlaces y confirmar por fila «Sólo guardar», «Descargar audio» o «Descargar video» según corresponda. SoundCloud propone `scdl` y YouTube `yt-dlp`. En Ajustes, «Descargadores» muestra si cada herramienta está disponible y permite elegir su ejecutable. El primer corte usa esos dos adaptadores. Cada descarga confirmada produce archivos en la carpeta de la tanda, con el enlace de origen y el resultado por URL. Las fallidas se pueden reintentar por separado. Un video de referencia sigue en Enlaces aunque quede fuera de la tanda.
+3. **Pasar y respaldar.** Desde Inicio, revisar qué falta en la carpeta de trabajo y en el respaldo activo, con los [destinos elegidos por flujo](suite-disks-flows.md#destinos-por-flujo--propuesta-del-2026-12-01). Comparar por contenido cuando cambien los nombres. La tanda conserva su procedencia y se entrega por ruta a curado para la selección editorial. Una vez acreditadas las copias requeridas, «Liberar Descargas» muestra qué puede ir a la Papelera. Si sólo está disponible el SSD de trabajo, se puede preparar el material para trabajar y queda pendiente el respaldo requerido para liberar la copia local.
+
+Primer corte: sugerencia y vista previa de `vergalia`, una tanda existente en Descargas y SSD1 con los mismos 45 contenidos y cinco nombres diferentes. Comparar el resultado con una tanda que tenga archivos nuevos usando fixtures. Después, bandeja de Enlaces con pegado múltiple, revisión y dos descargadores. Favoritos y apertura por perfil de Brave se pueden validar por separado del botón de captura en el navegador.
+
 ### Por acomodar
 
 `0000_acomodar` es un cajón de cosas que aún no tienen lugar. No se reorganiza ni se respalda por defecto. Se revisa desde [Discos](storage-map.md#por-acomodar), carpeta por carpeta, con tres salidas:
@@ -280,7 +290,7 @@ Para evidencia y puertas vigentes, consultar [STATUS](../STATUS.md#por-área) y 
 #### Configuración y personalización
 
 - **Plantillas y variantes.** Partir de una sugerencia de la app, duplicarla, ponerle nombre, guardar un borrador, activar y restaurar una revisión anterior. Mostrar cuál coincide y por qué cuando varias variantes aplican.
-- **Controles básicos.** Elegir origen, tipo y selección, destinos por rol, copia de trabajo, acción posterior y modo manual o de preparación. Las carpetas del perfil se resuelven aparte. Mostrar la ruta efectiva y las excepciones antes de planear.
+- **Controles básicos.** Elegir origen, tipo y selección, destinos por rol, copia de trabajo, acción posterior y modo manual o de preparación. Las carpetas del perfil se resuelven aparte. Mostrar la ruta efectiva y las excepciones antes de planear. Ver la propuesta de [destinos por flujo](suite-disks-flows.md#destinos-por-flujo--propuesta-del-2026-12-01) para asociar los destinos de la receta a carpetas locales o discos de esta Mac.
 - **Bloques e inspector.** La frase y el diagrama editan la misma definición. Cada bloque muestra parámetros, entradas y salidas válidas, requisitos y qué pasa si faltan. Orden, conexiones y condiciones pasan por validación en Rust. Guardar los ajustes visuales del lienzo por separado de lo que cambia el plan.
 - **Previsualización.** Probar con una muestra, comparar con el recorrido manual y mostrar destinos resueltos, omisiones, conflictos y acciones que requieren confirmación. Conservar la revisión aplicada junto al plan y sus recibos para poder explicar el resultado después.
 - **Portabilidad.** Añadir importación y exportación versionadas después de estabilizar el formato. Al importar, volver a asociar roles y carpetas en cada máquina y revisar la receta antes de activarla.

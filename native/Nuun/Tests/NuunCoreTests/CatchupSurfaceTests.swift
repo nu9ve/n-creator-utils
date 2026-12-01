@@ -231,6 +231,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         let resultActions: [CatchupCycle.ResultAction] = [.eject, .library, .activity, .home]
         let light = { (action: String) in surface.cycle.states.first { $0.action == action } }
         surface.update(screen: .panel, pending: 0, busy: true, compact: true, advance: .off, transfer: 0.5)
+        #expect(resultActions.allSatisfy { light($0.rawValue)?.state == .off && light($0.rawValue)?.light == nil })
         for action in resultActions { surface.press(action.rawValue) }
         surface.press(CatchupCycle.action)
         #expect(actions.isEmpty)
@@ -244,8 +245,18 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(actions == resultActions + [.newIngest] && steps == [.primary, .secondary])
         surface.update(screen: .panel, pending: 0, busy: false, compact: true, resultVisible: true)
         #expect(light(CatchupCycle.ResultAction.eject.rawValue)?.state == .off)
+        #expect(light(CatchupCycle.ResultAction.eject.rawValue)?.light == nil)
         surface.press(CatchupCycle.ResultAction.eject.rawValue)
         #expect(actions.count == 5)
+        var opened = false
+        surface.onOpen = { opened = true }
+        surface.update(screen: .home, pending: 1, busy: false, canResize: true, resultVisible: true, canEject: true)
+        #expect(resultActions.allSatisfy { light($0.rawValue)?.state == .off && light($0.rawValue)?.light == nil })
+        #expect(light(CatchupCycle.action)?.state == .available)
+        #expect(light(CatchupCycle.resize)?.state == .available)
+        for action in resultActions { surface.press(action.rawValue) }
+        surface.press(CatchupCycle.action)
+        #expect(actions.count == 5 && opened)
     }
 
     // MARK: with a fake agent
