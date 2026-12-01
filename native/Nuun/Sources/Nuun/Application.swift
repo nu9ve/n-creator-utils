@@ -296,9 +296,12 @@ private extension NSToolbarItem.Identifier {
             value.title = String(localized: "Ajustes de nüün"); value.isReleasedWhenClosed = false
             value.minSize = NSSize(width: 620, height: 440)
             let title = String(localized: "Ajustes de nüün")
-            let host = NSHostingView(rootView: SkinnedWindow(title: title, barRow: { $0.captionHeight == 0 }, bar: { Text(verbatim: title).font(.callout.weight(.semibold)).allowsHitTesting(false); Spacer() }) {
+            let host = NSHostingView(rootView: SkinnedWindow(title: title, barRow: { $0.captionHeight == 0 }, bar: {
+                BrandMark().frame(width: 14, height: 14).allowsHitTesting(false)
+                Text(verbatim: title).font(.callout.weight(.semibold)).allowsHitTesting(false); Spacer()
+            }) {
                 SettingsView(model: model)
-            }.modifier(CreatorAppearance()))
+            }.windowMark { BrandMark() }.modifier(CreatorAppearance()))
             host.sizingOptions = []
             value.contentView = host
             value.setFrameAutosaveName("nuun.settings")
@@ -324,7 +327,7 @@ private extension NSToolbarItem.Identifier {
             value.isUserResizable = false
             let host = NSHostingView(rootView: SkinnedWindow(title: title, barRow: { $0.captionHeight == 0 }, resizable: false, bar: { Spacer() }) {
                 NuunAboutView()
-            }.modifier(CreatorAppearance()))
+            }.windowMark { BrandMark() }.modifier(CreatorAppearance()))
             host.sizingOptions = [.preferredContentSize]
             value.contentView = host
             value.center()

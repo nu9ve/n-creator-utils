@@ -28,7 +28,7 @@ extension Model {
     var musicWork: String { UserDefaults.standard.string(forKey: "nuun.dj.work.id") ?? "" }
     var musicWorkFolder: String { UserDefaults.standard.string(forKey: "nuun.dj.work.folder") ?? "mix" }
     var musicArchive: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.id") ?? "" }
-    var musicArchiveFolder: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.folder") ?? "musica/tandas" }
+    var musicArchiveFolder: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.folder") ?? "003_curado/mix" }
 
     func volumeOnline(_ id: String) -> Bool {
         !id.isEmpty && volumes.contains { $0["id"].string == id && $0["online"].bool }
@@ -145,7 +145,22 @@ extension Model {
         do {
             switch step {
             case .transfer:
-                _ = try await client.call("download_batch_apply", ["plan_id": plan["id"], "digest": plan["digest"]])
+                let params: [String: JSONValue] = ["plan_id": plan["id"], "digest": plan["digest"]]
+                let verified = try await client.call("download_batch_apply", params)
+                if verified["state"].string == "releasing" {
+                    // The engine verified the SSD copy and names the tracks it checked just now. macOS only lets the
+                    // system move them to the Trash (the engine cannot write `~/.Trash`), so the app does it here.
+                    var failed: [String] = []
+                    for track in verified["release"].array {
+                        do { try FileManager.default.trashItem(at: URL(fileURLWithPath: track["path"].string), resultingItemURL: nil) }
+                        catch { failed.append(URL(fileURLWithPath: track["path"].string).lastPathComponent) }
+                    }
+                    guard failed.isEmpty else {
+                        throw BackendFailure(code: "release_incomplete",
+                                             message: String(localized: "Copia verificada en el SSD, pero no se pudieron mover a la Papelera: \(failed.joined(separator: ", ")). Vuelve a aplicar la tanda."))
+                    }
+                    _ = try await client.call("download_batch_released", params)
+                }
                 musicStatus = String(localized: "Tanda verificada en el SSD. Las pistas locales están en la Papelera.")
             case .archive(let batch):
                 _ = try await client.call("download_batch_archive_apply", ["id": batch["id"], "plan_id": plan["id"], "digest": plan["digest"]])
@@ -489,19 +504,13 @@ struct MusicDestinationsForm: View {
     @AppStorage("nuun.dj.work.id") private var work = ""
     @AppStorage("nuun.dj.work.folder") private var workFolder = "mix"
     @AppStorage("nuun.dj.archive.id") private var archive = ""
-    @AppStorage("nuun.dj.archive.folder") private var archiveFolder = "musica/tandas"
+    @AppStorage("nuun.dj.archive.folder") private var archiveFolder = "003_curado/mix"
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Destinos de música").font(.headline)
-            Picker("Disco de trabajo", selection: $work) {
-                Text("Elegir disco").tag("")
-                ForEach(model.volumes.filter { $0["role"].string == "work" }, id: \.["id"].string) { Text(label($0)).tag($0["id"].string) }
-            }
+            SkinSelect(title: "Disco de trabajo", selection: $work, options: choices("work"))
             TextField("Carpeta de trabajo", text: $workFolder).textFieldStyle(.roundedBorder)
-            Picker("Respaldo activo", selection: $archive) {
-                Text("Elegir disco").tag("")
-                ForEach(model.volumes.filter { $0["role"].string == "archive" }, id: \.["id"].string) { Text(label($0)).tag($0["id"].string) }
-            }
+            SkinSelect(title: "Respaldo activo", selection: $archive, options: choices("archive"))
             TextField("Carpeta en respaldo", text: $archiveFolder).textFieldStyle(.roundedBorder)
             HStack {
                 Button("Añadir SSD para editar…") { model.registerVolume(role: "work") }
@@ -512,6 +521,9 @@ struct MusicDestinationsForm: View {
         // A plan read for other destinations is not the one to apply.
         .onChange(of: [work, workFolder, archive, archiveFolder]) { model.musicPlans = [:] }
         .padding(16).frame(width: 380)
+    }
+    private func choices(_ role: String) -> [(id: String, label: String)] {
+        [("", String(localized: "Elegir disco"))] + model.volumes.filter { $0["role"].string == role }.map { ($0["id"].string, label($0)) }
     }
     private func label(_ disk: JSONValue) -> String {
         disk["online"].bool ? disk["name"].string : String(localized: "\(disk["name"].string) · desconectado")

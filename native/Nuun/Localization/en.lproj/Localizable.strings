@@ -1458,3 +1458,4 @@
 "en Descargas" = "in Downloads";
 "¿Actualizar la copia de conversaciones?" = "Update the conversations copy?";
 "el SSD de música" = "the music SSD";
+"Copia verificada en el SSD, pero no se pudieron mover a la Papelera: %@. Vuelve a aplicar la tanda." = "Copy verified on the SSD, but these could not go to the Trash: %@. Apply the batch again.";

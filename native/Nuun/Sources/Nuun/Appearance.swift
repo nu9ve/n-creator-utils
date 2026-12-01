@@ -267,7 +267,7 @@ struct AppearanceSettings: View {
     @AppStorage(AppIcons.key) private var iconID = AppIconStyle.default.rawValue
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Apariencia", systemImage: "paintpalette").font(.title3.weight(.semibold))
+            Label("Apariencia", systemImage: "paintpalette").font(palette.heading(.title3))
             iconPicker
             Divider()
             Picker("Tema", selection: $appearance) { Text("Claro").tag("light"); Text("Oscuro").tag("dark"); Text("Sistema").tag("system") }
@@ -325,7 +325,7 @@ struct AppearanceSettings: View {
     private var iconPicker: some View {
         let chosen = AppIconStyle(id: iconID)
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Ícono").font(.headline)
+            Text("Ícono").font(palette.heading(.headline))
             HStack(spacing: 12) {
                 ForEach(AppIconStyle.allCases, id: \.self) { style in
                     let image = style == .original ? AppIcons.original : AppIcons.bender
@@ -366,7 +366,7 @@ private struct SkinPicker: View {
     var era: ThemeEra = .original
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Skin").font(.headline)
+            Text("Skin").font(palette.heading(.headline))
             Text("Cristal es el de todos los días. Los demás cambian la ventana completa: barra, controles, botones y letra de títulos.")
                 .font(.caption).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
@@ -410,5 +410,58 @@ private struct SkinCard: View {
         .clipShape(palette.panel)
         .overlay(palette.panel.stroke(selected ? current.accentText : current.line, lineWidth: selected ? 2.5 : 1))
         .contentShape(Rectangle())
+    }
+}
+
+/// A choice among a few named options, drawn by the skin. The system's pop-up button is an AppKit control: it keeps
+/// the system font and its own colors, and on the period skins its title could not be read (reported by the user,
+/// 2026-12-01). This one is a skin button that opens a list in a popover.
+struct SkinSelect: View {
+    @Environment(\.creatorPalette) private var palette
+    let title: LocalizedStringKey
+    @Binding var selection: String
+    let options: [(id: String, label: String)]
+    var minWidth: CGFloat = 150
+    @State private var open = false
+    private var current: String { options.first { $0.id == selection }?.label ?? selection }
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Button { open.toggle() } label: {
+                HStack(spacing: 6) {
+                    Text(verbatim: current).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 6)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+                }
+                .frame(minWidth: minWidth, alignment: .leading)
+            }
+            .fixedSize()
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(verbatim: current))
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(options, id: \.id) { option in
+                        Button {
+                            selection = option.id
+                            open = false
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark").font(.caption.weight(.bold)).opacity(option.id == selection ? 1 : 0)
+                                Text(verbatim: option.label).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(option.id == selection ? palette.accentSoft : .clear, in: palette.control)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(option.id == selection ? .isSelected : [])
+                    }
+                }
+                .padding(6).frame(minWidth: minWidth + 40)
+                .foregroundStyle(palette.ink)
+                .background(palette.surface)
+            }
+        }
     }
 }

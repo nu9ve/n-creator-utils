@@ -470,25 +470,19 @@ struct ConversationsSettings: View {
                                  note: "Puedes seguir usando nüün. Mantén conectado \(settings["archive"].string) hasta que aparezca el resultado.")
                 .frame(height: 460)
           } else {
-            Label("Conversaciones", systemImage: "bubble.left.and.text.bubble.right").font(.title3.weight(.semibold))
+            Label("Conversaciones", systemImage: "bubble.left.and.text.bubble.right").font(palette.heading(.title3))
             Text("Respalda el historial de tus agentes (Claude Code, Codex, Claude) en un disco de respaldo, en una carpeta por dispositivo. Nunca credenciales, ajustes ni cachés. Nada sale de esta Mac sin que lo decidas aquí.")
                 .foregroundStyle(.secondary)
-            Picker("Disco de respaldo", selection: Binding(get: { settings["archive"].string }, set: { name in
+            SkinSelect(title: "Disco de respaldo", selection: Binding(get: { settings["archive"].string }, set: { name in
                 model.conversationSettings(["archive": name.isEmpty ? .null : .string(name), "confirm_personal": .bool(true)])
-            })) {
-                Text("Sin elegir").tag("")
-                ForEach(model.volumes.filter { $0["role"].string == "archive" }, id: \.["name"].string) { Text($0["name"].string).tag($0["name"].string) }
-            }.frame(maxWidth: 360)
+            }), options: [("", String(localized: "Sin elegir"))] + model.volumes.filter { $0["role"].string == "archive" }.map { ($0["name"].string, $0["name"].string) })
             Text("En \(settings["base"].string)/<colección>/<dispositivo>/. Cambiar de disco cuenta como una decisión nueva.").font(.caption).foregroundStyle(.secondary)
             ForEach(status?["collections"].array ?? [], id: \.["id"].string) { collection in row(collection) }
             HStack {
-                Picker("Cuándo", selection: Binding(get: { settings["schedule"]["mode"].string }, set: { mode in
+                SkinSelect(title: "Cuándo", selection: Binding(get: { settings["schedule"]["mode"].string }, set: { mode in
                     model.conversationSettings(["schedule": .object(["mode": .string(mode), "every_days": settings["schedule"]["every_days"]])])
-                })) {
-                    Text("A pedido").tag("manual")
-                    Text("Sugerir").tag("suggest")
-                    Text("Automático").tag("auto")
-                }.frame(maxWidth: 260)
+                }), options: [("manual", String(localized: "A pedido")), ("suggest", String(localized: "Sugerir")), ("auto", String(localized: "Automático"))],
+                   minWidth: 110)
                 Stepper("cada \(Int(settings["schedule"]["every_days"].double)) días", value: Binding(
                     get: { Int(settings["schedule"]["every_days"].double) },
                     set: { days in model.conversationSettings(["schedule": .object(["mode": settings["schedule"]["mode"], "every_days": .integer(Int64(days))])]) }),

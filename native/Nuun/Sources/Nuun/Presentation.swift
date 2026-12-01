@@ -30,6 +30,8 @@ struct WindowRoot: View {
             .skinSheet(isPresented: $model.showAccumulations) { AccumulationsSheet(model: model) }
             .skinSheet(item: $model.workCopyRequest) { WorkCopySheet(model: model, request: $0) }
         }
+        // nu9ve-icon-v1 §6: the core's period bars draw it before the name; nüün's own bar draws it itself.
+        .windowMark { BrandMark() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(CreatorAppearance())
     }
@@ -78,8 +80,11 @@ struct WindowTopBar: View {
             HStack(spacing: 8) {
                 // Macintosh and Windows 9x write the name on their caption: the row does not repeat it.
                 if palette.skin != .win9x && palette.skin != .classicMac {
-                    Text(verbatim: palette.skin == .terminal ? "~$ nüün" : "nüün").font(palette.display(14))
-                        .padding(.leading, 8).help(model.message)
+                    HStack(spacing: 6) {
+                        BrandMark().frame(width: 14, height: 14).foregroundStyle(palette.accentText)
+                        Text(verbatim: palette.skin == .terminal ? "~$ nüün" : "nüün").font(palette.display(14))
+                    }
+                    .padding(.leading, 8).help(model.message)
                 }
                 if model.presentation == .full {
                     Spacer(minLength: 4)

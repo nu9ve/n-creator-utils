@@ -31,7 +31,9 @@ struct MusicQuickPanel: View {
     @State private var refreshing = false
     var body: some View {
         let pendingArchive = model.downloadBatchHistory.filter { $0["state"].string == "completed" && !$0["archived"].bool }
-        let unfinished = model.downloadBatchHistory.filter { $0["state"].string != "completed" }
+        // An unfinished transfer that a later one of the same batch completed (planned again) is no longer pending.
+        let finished = Set(model.downloadBatchHistory.filter { $0["state"].string == "completed" }.map(\.["batch"].string))
+        let unfinished = model.downloadBatchHistory.filter { $0["state"].string != "completed" && !finished.contains($0["batch"].string) }
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 SectionTitle("Tandas")

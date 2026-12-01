@@ -48,6 +48,8 @@ def main():
         shutil.copy2(icons / 'original/AppIcon.icns', resources / 'AppIconOriginal.icns')
         shutil.copy2(icons / 'bender/template-18.png', resources / 'MenuBarTemplate.png')
         shutil.copy2(icons / 'bender/template-36.png', resources / 'MenuBarTemplate@2x.png')
+        # §6: the title bar's mark, a vector template the bar tints (BrandMark in AppIcons.swift).
+        shutil.copy2(icons / 'bender/mark.pdf', resources / 'WindowMark.pdf')
     shutil.copy2(binary, executable_dir / 'Nuun')
     # Spanish is the development language (keys); other languages ship as .lproj tables.
     for table in sorted((repo / 'native/Nuun/Localization').glob('*.lproj')):

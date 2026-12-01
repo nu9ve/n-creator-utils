@@ -60,14 +60,14 @@ struct SettingsView: View {
     }
     var profiles: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Perfiles y espacios de trabajo", systemImage: "person.crop.square").font(.title3.weight(.semibold))
+            Label("Perfiles y espacios de trabajo", systemImage: "person.crop.square").font(palette.heading(.title3))
             Text("Un perfil es un canal o contexto creativo (por ejemplo, tu canal o una marca). El proyecto y país/ciudad siguen siendo independientes.").foregroundStyle(.secondary)
             ForEach(model.profiles, id: \.["id"].string) { value in
                 HStack { Image(systemName: "folder"); Text(value["name"].string).fontWeight(.medium); Text(value["id"].string).foregroundStyle(.secondary); Spacer(); Text(value["raw_dir"].string).font(.caption); Button("Editar") { load(value) }; Button("Usar") { model.selectProfile(value["id"].string) } }
                 Divider()
             }
             if model.profiles.isEmpty { Text("Aún no hay perfiles guardados. Crea uno: sus raws van a ID_raw hasta que elijas otra carpeta.").font(.caption) }
-            HStack { Text("Configurar perfil").font(.headline); Spacer(); Button("Nuevo") { id = ""; name = ""; raw = ""; clipperProfile = ""; work = model.work; archive = model.archive } }
+            HStack { Text("Configurar perfil").font(palette.heading(.headline)); Spacer(); Button("Nuevo") { id = ""; name = ""; raw = ""; clipperProfile = ""; work = model.work; archive = model.archive } }
             HStack { TextField("ID: mi-canal", text: $id); TextField("Nombre: Mi canal", text: $name) }
             TextField("Carpeta de raws: mi-canal_raw", text: $raw)
             Text("Ruta relativa dentro del espacio de trabajo del SSD. Se añade /PROYECTO. Cambiarla no mueve copias anteriores ni cambia planes ya revisados.").font(.caption).foregroundStyle(.secondary)
@@ -83,7 +83,7 @@ struct SettingsView: View {
     }
     var disks: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Discos registrados", systemImage: "externaldrive").font(.title3.weight(.semibold))
+            Label("Discos registrados", systemImage: "externaldrive").font(palette.heading(.title3))
             HStack { Button("Añadir disco de respaldo…") { model.registerVolume(role: "archive") }; Button("Añadir SSD para editar…") { model.registerVolume(role: "work") }; Button("Actualizar estado") { Task { await model.refresh() } } }
             Button("Adoptar este disco…") { model.adoptSuiteVolume() }.disabled(model.busy)
             HStack {
@@ -116,7 +116,7 @@ struct SettingsView: View {
     /// The suite agent (nu9ve-agent-v1 §5). nüün works complete without it; with it, the suite sees this machine.
     var suite: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Agente de la suite", systemImage: "point.3.connected.trianglepath.dotted").font(.title3.weight(.semibold))
+            Label("Agente de la suite", systemImage: "point.3.connected.trianglepath.dotted").font(palette.heading(.title3))
             Text("Un solo agente por máquina guarda la identidad de este dispositivo y la comparte con tus otras máquinas. nüün funciona igual sin él.")
                 .foregroundStyle(.secondary)
             let agent = model.suiteAgent
@@ -154,7 +154,7 @@ struct SettingsView: View {
     }
     var captures: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Biblioteca de Stalker", systemImage: "record.circle").font(.title3.weight(.semibold))
+            Label("Biblioteca de Stalker", systemImage: "record.circle").font(palette.heading(.title3))
             TextField("Carpeta de capturas Stalker", text: $model.captureRoot)
             Button("Elegir biblioteca…") {
                 pickURL(message: String(localized: "Elige la biblioteca de Stalker")) { url in model.captureRoot = url.path; model.watchCaptures() }
@@ -177,7 +177,7 @@ struct SettingsView: View {
     }
     var runtime: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Diagnóstico", systemImage: "stethoscope").font(.title3.weight(.semibold))
+            Label("Diagnóstico", systemImage: "stethoscope").font(palette.heading(.title3))
             Text("Build: " + (Bundle.main.object(forInfoDictionaryKey: "Nu9veBuildID") as? String ?? "desde código")).textSelection(.enabled)
             Text(model.enginePath.isEmpty ? String(localized: "Sin el motor de nüün en esta instalación: nada puede responder.")
                  : String(localized: "Motor en Rust: ") + model.enginePath).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -198,7 +198,8 @@ struct SettingsView: View {
         return "rpc-serve: " + (served.isEmpty ? "—" : served.joined(separator: ", ")) + "\nrpc: " + (once.isEmpty ? "—" : once.joined(separator: ", "))
     }
     func volume(_ title: String, role: String, value: Binding<String>) -> some View {
-        Picker(title, selection: value) { Text("Sin sugerencia").tag(""); ForEach(model.volumes.filter { $0["role"].string == role }, id: \.["id"].string) { item in Text(item["name"].string).tag(item["id"].string) } }
+        SkinSelect(title: LocalizedStringKey(title), selection: value,
+                   options: [("", String(localized: "Sin sugerencia"))] + model.volumes.filter { $0["role"].string == role }.map { ($0["id"].string, $0["name"].string) })
     }
     func load(_ value: JSONValue) { id = value["id"].string; name = value["name"].string; raw = value["raw_dir"].string; work = value["work"].string; archive = value["archive"].string; clipperProfile = value["clipper_profile"].string }
     func save() {
@@ -209,12 +210,13 @@ struct SettingsView: View {
 }
 
 struct IngestSettings: View {
+    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     @AppStorage("autoInspect") private var autoInspect = false
     @AppStorage("showQuickImporter") private var showQuickImporter = true
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Ingreso", systemImage: "sdcard").font(.title3.weight(.semibold))
+            Label("Ingreso", systemImage: "sdcard").font(palette.heading(.title3))
             Text("Entrada → Flujo → Resultado. El botón final autoriza el plan mostrado, incluida la limpieza verificada que hayas elegido. Las excepciones se resuelven en la misma pantalla.").font(.caption).foregroundStyle(.secondary)
             Toggle("Inspeccionar automáticamente la SD al abrir Ingreso", isOn: $autoInspect)
             Text("Desactivado: elegir una fuente no recorre sus archivos hasta que abres Contenido o revisas el plan.").font(.caption).foregroundStyle(.secondary)
@@ -227,11 +229,12 @@ struct IngestSettings: View {
 }
 
 struct LanguageSettings: View {
+    @Environment(\.creatorPalette) private var palette
     @State private var language = (UserDefaults.standard.array(forKey: "AppleLanguages") as? [String])?.first.flatMap { ["es", "en"].contains(String($0.prefix(2))) ? String($0.prefix(2)) : nil } ?? ""
     @State private var changed = false
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Idioma", systemImage: "globe").font(.title3.weight(.semibold))
+            Label("Idioma", systemImage: "globe").font(palette.heading(.title3))
             Picker("Idioma de la app", selection: $language) {
                 Text("Igual que el sistema").tag("")
                 Text("Español").tag("es")

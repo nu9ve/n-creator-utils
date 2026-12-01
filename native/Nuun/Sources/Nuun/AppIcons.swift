@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import NuMacShell
 import Nu9veTheme
 
@@ -33,5 +34,26 @@ enum AppIcons {
             return template
         }
         return NSImage(systemSymbolName: "externaldrive.badge.checkmark", accessibilityDescription: "nüün")
+    }
+}
+
+/// nu9ve-icon-v1 §6: nüün's mark in the title bar of every skin, before the name. A template the bar tints
+/// through `foregroundStyle`; the core's period bars size it (`windowMark`), nüün's own bars ask for 14 pt.
+struct BrandMark: View {
+    /// `mark.pdf` from the core's generator, packaged as WindowMark.pdf; nil in a build from source.
+    private static let mark: NSImage? = {
+        guard let image = Bundle.main.image(forResource: "WindowMark") else { return nil }
+        image.isTemplate = true
+        return image
+    }()
+    var body: some View {
+        Group {
+            if let mark = Self.mark {
+                Image(nsImage: mark).renderingMode(.template).resizable().aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "externaldrive.badge.checkmark").resizable().aspectRatio(contentMode: .fit)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

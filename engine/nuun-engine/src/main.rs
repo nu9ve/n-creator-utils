@@ -149,8 +149,9 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 47] = [
+const NATIVE: [&str; 48] = [
     "download_batches",
+    "download_batch_released",
     "download_batch_history",
     "download_batch_archive_plan",
     "download_batch_archive_apply",
@@ -334,6 +335,7 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
         writes.extend([
             "download_batch_plan",
             "download_batch_apply",
+            "download_batch_released",
             "bookmark_download",
             "download_batch_archive_plan",
             "download_batch_archive_apply",
@@ -555,6 +557,9 @@ impl Engine {
                 write_backend(platform)?,
                 params,
             ),
+            "download_batch_released" => {
+                nuun_media::download_batches::released(&self.home(), &user_home()?, params)
+            }
             "bookmarks" => nuun_media::links::bookmarks(&self.home()),
             "bookmark_save" => nuun_media::links::save_bookmark(&self.home(), params),
             "bookmark_download" => nuun_media::links::download(&self.home(), &user_home()?, params),

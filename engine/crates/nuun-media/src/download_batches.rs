@@ -219,6 +219,9 @@ pub fn apply(
     )?;
     let mut transfer = Transfer::new(home, &catalog, backend, &|_, _| Ok(()));
     let files = plan["files"].as_array().cloned().unwrap_or_default();
+    // Builds before 2026-12-01 moved tracks into `~/.Trash/nuun-<id>` themselves; macOS refuses that without full disk
+    // access, so the app now trashes them through the system and `released` closes the batch. A track already in
+    // that old folder still counts as released.
     let trash_base = format!(".Trash/nuun-{id}");
     plan["state"] = json!("applying");
     catalog.set(&key, &plan)?;
@@ -237,11 +240,11 @@ pub fn apply(
             )?;
             ready.push((from, to, expected, stamp, trash));
         } else {
-            require(
-                fingerprint(&source, &trash)?.is_some_and(|(hash, _)| hash == expected),
-                "source_changed",
-                from,
-            )?;
+            // Gone from Downloads: fine only once its verified copy is on the work disk (released earlier, by the
+            // system Trash or the old folder); otherwise the track would be lost.
+            let released = fingerprint(&target, to)?.is_some_and(|(hash, _)| hash == expected)
+                || fingerprint(&source, &trash).ok().flatten().is_some_and(|(hash, _)| hash == expected);
+            require(released, "source_changed", from)?;
         }
         if let Some((hash, _)) = fingerprint(&target, to)? {
             require(hash == expected, "destination_conflict", to)?;
@@ -261,7 +264,8 @@ pub fn apply(
     }
     plan["state"] = json!("verified");
     catalog.set(&key, &plan)?;
-    for (from, to, expected, expected_stamp, trash) in ready {
+    let mut release = Vec::new();
+    for (from, to, expected, expected_stamp, _) in ready {
         volumes::check(backend, &record)?;
         require(
             fingerprint(&target, to)?.is_some_and(|(hash, _)| hash == expected),
@@ -273,12 +277,50 @@ pub fn apply(
             "source_changed",
             from,
         )?;
-        // Leave a newly arrived or edited source at its original path.
-        source.parent(&trash, true)?;
-        source.rename_new(from, &trash)?;
-        source.sync_parent(&trash)?;
-        source.sync_parent(from)?;
+        // Only tracks checked right now are handed to the Trash; a newly arrived or edited one stays in Downloads.
+        release.push(json!({"source": from, "path": source.path.join(from), "sha256": expected}));
     }
+    plan["state"] = json!("releasing");
+    plan["release"] = json!(release);
+    catalog.set(&key, &plan)?;
+    if release.is_empty() {
+        return finish(&catalog, &key, plan, &source);
+    }
+    Ok(plan)
+}
+
+/// After the app moved the released tracks to the Trash: every one must be gone from Downloads, then the empty batch
+/// folder leaves too and the batch is complete. A track still there keeps the batch `releasing`, to apply again.
+pub fn released(home: &Path, user_home: &Path, params: &Value) -> Result<Value> {
+    let id = text(params, "plan_id")?;
+    let key = format!("download-batch:{id}");
+    let _lock = writer_lock(home)?;
+    let catalog = WritableCatalog::open(home)?;
+    let plan = catalog
+        .get(&key)?
+        .filter(|p| p["digest"] == params["digest"])
+        .ok_or_else(|| Error::new("plan_changed", "Use the recorded reviewed plan"))?;
+    if plan["state"] == "completed" {
+        return Ok(plan);
+    }
+    require(plan["state"] == "releasing", "invalid_plan", "Apply the reviewed batch first")?;
+    let source = Root::open(user_home)?;
+    let remaining: Vec<&str> = plan["release"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item["source"].as_str())
+        .filter(|from| source.stat(from).ok().flatten().is_some())
+        .collect();
+    require(
+        remaining.is_empty(),
+        "release_incomplete",
+        format!("Still in Downloads: {}", remaining.join(", ")),
+    )?;
+    finish(&catalog, &key, plan, &source)
+}
+
+fn finish(catalog: &WritableCatalog, key: &str, mut plan: Value, source: &Root) -> Result<Value> {
     // An empty batch can disappear from Downloads. Concurrent arrivals make remove_dir fail safely.
     let download = format!("Downloads/{}", text(&plan, "batch")?);
     if let Ok((parent, name)) = source.parent(&download, false)
@@ -287,8 +329,8 @@ pub fn apply(
         source.sync_parent(&download)?;
     }
     plan["state"] = json!("completed");
-    plan["trash"] = json!(source.path.join(trash_base));
-    catalog.set(&key, &plan)?;
+    plan["released_to"] = json!("system_trash");
+    catalog.set(key, &plan)?;
     Ok(plan)
 }
 
@@ -398,6 +440,19 @@ mod tests {
     use super::*;
     use crate::volumes::test_backend::setup;
 
+    /// What the app does with the system Trash: the released tracks leave Downloads.
+    fn to_trash(s: &crate::volumes::test_backend::Setup, applied: &Value) -> Vec<Vec<u8>> {
+        let bin = s.card.join("Trash");
+        std::fs::create_dir_all(&bin).unwrap();
+        let mut moved = Vec::new();
+        for item in applied["release"].as_array().unwrap() {
+            let path = Path::new(item["path"].as_str().unwrap());
+            moved.push(std::fs::read(path).unwrap());
+            std::fs::rename(path, bin.join(path.file_name().unwrap())).unwrap();
+        }
+        moved
+    }
+
     fn review(s: &crate::volumes::test_backend::Setup) -> Value {
         plan(
             &s.home,
@@ -429,19 +484,23 @@ mod tests {
         assert_eq!(reviewed["existing"], 1);
         assert_eq!(reviewed["copy_bytes"], 6);
         let params = json!({"plan_id":reviewed["id"],"digest":reviewed["digest"]});
-        let applied = apply(&s.home, &s.card, &s.backend, &params).unwrap();
-        assert_eq!(applied["state"], "completed");
-        assert!(!s.card.join("Downloads/set").exists());
+        let verified = apply(&s.home, &s.card, &s.backend, &params).unwrap();
+        assert_eq!(verified["state"], "releasing");
         assert!(!s.work.join("mix/set/original.mp3").exists());
         assert_eq!(
             std::fs::read(s.work.join("mix/set/new.flac")).unwrap(),
             b"second"
         );
-        let trash = Path::new(applied["trash"].as_str().unwrap());
         assert_eq!(
-            std::fs::read(trash.join("Downloads/set/original.mp3")).unwrap(),
-            b"first"
+            released(&s.home, &s.card, &params).unwrap_err().code,
+            "release_incomplete"
         );
+        let mut moved = to_trash(&s, &verified);
+        moved.sort();
+        assert_eq!(moved, vec![b"first".to_vec(), b"second".to_vec()]);
+        let applied = released(&s.home, &s.card, &params).unwrap();
+        assert_eq!(applied["state"], "completed");
+        assert!(!s.card.join("Downloads/set").exists());
         assert_eq!(
             apply(&s.home, &s.card, &s.backend, &params).unwrap(),
             applied
@@ -512,15 +571,39 @@ mod tests {
         downloads.rename_new("Downloads/set/a.mp3", &trash).unwrap();
         let params = json!({"plan_id":id,"digest":reviewed["digest"]});
 
-        assert_eq!(
-            apply(&s.home, &s.card, &s.backend, &params).unwrap()["state"],
-            "completed"
-        );
+        let verified = apply(&s.home, &s.card, &s.backend, &params).unwrap();
+        assert_eq!(verified["state"], "releasing");
+        // Only the track still in Downloads is handed over; the one in the old folder stays where it is.
+        assert_eq!(to_trash(&s, &verified), vec![b"two".to_vec()]);
         assert_eq!(std::fs::read(s.card.join(&trash)).unwrap(), b"one");
         assert_eq!(
-            std::fs::read(s.card.join(trash).with_file_name("b.mp3")).unwrap(),
-            b"two"
+            released(&s.home, &s.card, &params).unwrap()["state"],
+            "completed"
         );
         assert!(!s.card.join("Downloads/set").exists());
+    }
+
+    #[test]
+    fn a_track_already_in_the_system_trash_resumes_from_its_verified_copy() {
+        let s = setup();
+        let downloads = Root::open(&s.card).unwrap();
+        for (name, bytes) in [("a.mp3", b"one"), ("b.mp3", b"two")] {
+            downloads
+                .write_bytes(&format!("Downloads/set/{name}"), bytes, false)
+                .unwrap();
+        }
+        let reviewed = review(&s);
+        let params = json!({"plan_id":reviewed["id"],"digest":reviewed["digest"]});
+        let verified = apply(&s.home, &s.card, &s.backend, &params).unwrap();
+        // The app trashed one track and stopped before reporting it.
+        let first = Path::new(verified["release"][0]["path"].as_str().unwrap()).to_path_buf();
+        std::fs::remove_file(&first).unwrap();
+        let again = apply(&s.home, &s.card, &s.backend, &params).unwrap();
+        assert_eq!(again["release"].as_array().unwrap().len(), 1);
+        to_trash(&s, &again);
+        assert_eq!(
+            released(&s.home, &s.card, &params).unwrap()["state"],
+            "completed"
+        );
     }
 }
