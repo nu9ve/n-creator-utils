@@ -107,40 +107,6 @@ extension Model {
     }
 }
 
-struct ProjectClosureReminders: View {
-    @Bindable var model: Model
-    private var pending: [JSONValue] { model.projectClosures.filter { $0["needs_release"].bool } }
-    var body: some View {
-        if !pending.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionTitle("Falta liberar trabajo")
-                Text("Entregas declaradas completas. Revisa el respaldo actual y lo que queda en el disco de edición.").font(.caption).foregroundStyle(.secondary)
-                ForEach(pending, id: \.["id"].string) { item in
-                    HStack {
-                        Label(item["title"].string, systemImage: "folder.badge.checkmark")
-                        Text(model.profileName(item["profile"].string)).font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Revisar cierre…") { model.openProjectClosure(item) }.disabled(model.busy)
-                    }
-                }
-            }
-        }
-        if !model.suggestedProjectClosures.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionTitle("Sugerencias de cierre")
-                ForEach(model.suggestedProjectClosures, id: \.["id"].string) { value in
-                    HStack {
-                        Label(value["title"].string, systemImage: "film")
-                        Text("Vertical publicado").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Revisar entregas…") { model.openProjectClosure(value) }.disabled(model.busy)
-                    }
-                }
-            }
-        }
-    }
-}
-
 struct ProjectClosureSheet: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model

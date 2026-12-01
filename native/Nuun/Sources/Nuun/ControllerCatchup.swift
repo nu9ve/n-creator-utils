@@ -53,6 +53,8 @@ extension Model {
             return !captures.isEmpty && captures.allSatisfy {
                 !$0["tag"]["name"].string.isEmpty || !$0["project_hint"]["name"].string.isEmpty
             }
+        case .music: return item.blocked == nil
+        case .suite: return catchupQuick(item)
         case .missions, .work, .closure, .localRelease, .job: return false
         }
     }
@@ -78,6 +80,8 @@ extension Model {
     /// a finals plan saved as `delivery:` when its group was not known).
     func saveAllPlanned(_ item: SaveAllItem) -> Bool {
         if saveAllPlans[item.id] != nil { return true }
+        // A quick step is planned once there is nothing left to show: a music batch with its plan read, conversations.
+        if catchupQuick(item) { return catchupQuickReady(item) }
         let source: String
         switch item.action {
         case .card(let path): source = path

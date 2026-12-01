@@ -68,36 +68,6 @@ extension Model {
     }
 }
 
-/// Home: exports waiting in the inbox.
-struct MissionsSection: View {
-    @Bindable var model: Model
-    @Environment(\.creatorPalette) private var palette
-    var body: some View {
-        let review = model.missionInbox ?? .null
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                // The flow's own name from the recipe (data, not a UI string).
-                Text(verbatim: review["label"].string).font(palette.heading(.headline))
-                Text("\(model.pendingMissionExports.count) exports en Descargas").foregroundStyle(.secondary)
-                Spacer()
-                Button("Incorporar") { model.incorporateMissions() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true))
-                    .disabled(model.busy || !model.missionArchiveOnline)
-            }
-            if !model.missionArchiveOnline {
-                Text("Conecta el disco de respaldo para incorporarlos al registro.").font(.callout).foregroundStyle(palette.warning)
-            } else if model.missionRecordsToAdd > 0 {
-                Text("Traen \(model.missionRecordsToAdd) registros nuevos o actualizados. Se guardan en el respaldo, se unen al registro y salen de Descargas.").font(.callout)
-            } else {
-                Text("Ya están en el registro; al incorporarlos sólo salen de Descargas.").font(.callout)
-            }
-            let last = review["coverage_after"]["last_media_created_at"].string
-            if !last.isEmpty { Text("El registro cubre hasta \(String(last.prefix(16)))").font(.caption).foregroundStyle(.secondary) }
-        }
-        .modifier(Panel(padding: 14))
-    }
-}
-
 /// A compact mission status. The primary action in the footer is also the MIDI green.
 struct ContentMissionBanner: View {
     @Bindable var model: Model

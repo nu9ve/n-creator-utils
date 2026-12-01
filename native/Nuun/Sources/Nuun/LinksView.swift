@@ -3,6 +3,7 @@ import SwiftUI
 import NuunCore
 
 struct LinksView: View {
+    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     @Binding var expanded: Bool
     @State private var input = ""
@@ -20,42 +21,78 @@ struct LinksView: View {
     @AppStorage("nuun.scdl.path") private var soundcloud = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
             HStack {
                 SectionTitle("Enlaces")
+                if !links.isEmpty { Text("\(links.count)").foregroundStyle(.secondary) }
                 Spacer()
-                Button(expanded ? "Volver a Inicio" : "Ver enlaces", systemImage: expanded ? "arrow.left" : "arrow.up.left.and.arrow.down.right") {
-                    expanded.toggle()
+                if expanded {
+                    Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
+                } else {
+                    SquareIconButton("Ver enlaces", systemImage: "arrow.up.left.and.arrow.down.right") { expanded = true }
                 }
             }
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 6) {
                 TextField("Pega una URL o una lista de enlaces", text: $input, axis: .vertical)
-                    .textFieldStyle(.roundedBorder).lineLimit(1...4)
-                Button("Guardar", systemImage: "plus") { saveInput() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true))
-                    .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .textFieldStyle(.roundedBorder).lineLimit(expanded ? 1...4 : 1...2)
+                    .onSubmit(saveInput)
+                if expanded {
+                    Button("Guardar", systemImage: "plus") { saveInput() }
+                        .buttonStyle(CreatorButtonStyle(prominent: true))
+                        .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else {
+                    SquareIconButton("Guardar", systemImage: "plus") { saveInput() }
+                        .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
             }
             if expanded {
                 controls
-                if reviewing { review }
+                if reviewing { ScrollView { review } }
                 else {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .top, spacing: 16) {
-                            linkList.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
-                            if editor != nil { inspector.frame(width: 280) }
+                            ScrollView { linkList }.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
+                            if editor != nil { ScrollView { inspector }.frame(width: 280) }
                         }
-                        VStack(alignment: .leading, spacing: 12) {
-                            linkList
-                            if editor != nil { inspector }
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                linkList
+                                if editor != nil { inspector }
+                            }
                         }
                     }
                 }
+            } else {
+                quickList
             }
-            if !status.isEmpty { Text(status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
+            if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3) }
         }
+        .frame(maxHeight: expanded ? .infinity : nil, alignment: .top)
         .modifier(Panel())
-        .task(id: expanded) {
-            if expanded { await fetch() }
+        .task(id: expanded) { await fetch() }
+    }
+
+    /// Quick access: favorites first, a click opens them (with their Brave profile); the rest live in «Ver enlaces».
+    private var quickList: some View {
+        let shown = Array(links.prefix(5))
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(shown) { link in
+                Button { open(link) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: link.favorite ? "star.fill" : "link").font(.caption)
+                            .foregroundStyle(link.favorite ? palette.accentText : Color.secondary)
+                        Text(link.label).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 4)
+                        if !link.profile.isEmpty { Text(link.profile).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    .padding(.vertical, 3).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).font(.callout)
+                .help(link.url)
+            }
+            if links.count > shown.count {
+                Button("Ver los \(links.count)") { expanded = true }.buttonStyle(.link).font(.caption)
+            }
         }
     }
 

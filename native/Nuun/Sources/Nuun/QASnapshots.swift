@@ -194,11 +194,17 @@ import Nu9veTheme
                      "link_suggestions": .array(index == 4 ? [.string("p5")] : []),
                      "deliveries": index == 5 ? .object(["awaiting": .integer(6), "published": .integer(1), "missing": .integer(0), "offline": .bool(false),
                          "awaiting_names": .array((1...6).map { .string("podcast-07_vertical_\($0).mov") })]) : .object([:])]) }
-        model.pendingCaptures = (0..<3).map { index in
+        model.pendingCaptures = (0..<8).map { index in
             .object(["path": .string("/Users/demo/Stalker/Stalker_2026-11-01_1\(index)-20-08.stalker"), "root": .string("/Users/demo/Stalker"), "session_id": .string("00000000-0000-4000-8000-00000000000\(index)"), "status": .string("completed"), "archived": .bool(false),
                      "created_at_local": .string("2026-11-01T1\(index):20-07:00"), "duration_seconds": .number(125), "track_count": .integer(3), "preview_path": .string("screen.mov"),
                      "tag": index == 0 ? .object(["name": .string("mercado-norte"), "country": .string("mx")]) : .object([:]), "project_hint": .object([:])]) }
         model.lastTagged = "mercado-norte"
+        // Inicio with a real day's load (2026-12-01): a music batch in Downloads and the suite's suggestions.
+        model.downloadBatches = [.object(["name": .string("vergalia"), "tracks": .integer(45)])]
+        model.downloadBatchHistory = [.object(["id": .string("b1"), "batch": .string("set-octubre"), "state": .string("completed"), "archived": .bool(false)])]
+        model.suiteSuggestions = [
+            .object(["key": .string("conv"), "flow": .string("conversations_backup"), "archive": .object(["name": .string("MEDIA9")])]),
+            .object(["key": .string("wc"), "flow": .string("work_copy_changed"), "source": .object(["label": .string("EDICION"), "volume_id": .string("w")]), "destination": .object(["label": .string("SUBSSD"), "volume_id": .string("x")])])]
         model.finals = .object(["archive": .string("MEDIA9"), "groups": .array([.object(["work": .string("EDICION"), "profile": .string("canal-a"), "folder": .string("/Volumes/EDICION/002_finales/canal-a"), "destination": .string("MEDIA9/002_finales/canal-a"), "published_folder": .string("03_subidos"), "subfolders": .array([.string("02_shorts"), .string("02_thumbnails"), .string("03_subidos")]), "total": .integer(74), "published_total": .integer(3), "pending": .integer(3), "pending_bytes": .number(2.4e9), "waiting": .integer(42), "waiting_bytes": .number(1.09e10), "in_archive": .integer(29), "in_archive_bytes": .number(8e9), "files": .array([.object(["path": .string("/Volumes/EDICION/002_finales/canal-a/02_shorts/corto_1.mov"), "name": .string("02_shorts/corto_1.mov"), "bytes": .number(8e8)])])])])])
         model.finalsCheckedAt = Date()
         model.profiles = [.object(["id": .string("canal-a"), "name": .string("estudio-a"), "clipper_profile": .string("estudio-a"), "raw_dir": .string("canal-a_raw")]), .object(["id": .string("blog"), "name": .string("blog"), "raw_dir": .string("blog_raw")])]
@@ -458,6 +464,7 @@ import Nu9veTheme
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("route-home.png"))
         await render(SaveAllSheet(model: model), size: NSSize(width: 550, height: 440), to: folder.appendingPathComponent("save-all.png"))
         await render(InboxView(model: model), size: NSSize(width: 1180, height: 1500), to: folder.appendingPathComponent("route-home-full.png"))
+        await render(InboxView(model: model), size: NSSize(width: 820, height: 720), to: folder.appendingPathComponent("route-home-narrow.png"))
         await render(VStack { ForEach(model.projectIndex.prefix(4), id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 500), to: folder.appendingPathComponent("project-details.png"))
         await render(VStack { ForEach(model.projectIndex.filter { $0["stage"].string == "finished" || !$0["link_suggestions"].array.isEmpty }, id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 480), to: folder.appendingPathComponent("projects-awaiting.png"))
         model.route = .flows

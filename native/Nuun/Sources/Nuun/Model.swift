@@ -180,6 +180,15 @@ enum OperationScope { case ingest, library, space, settings, source }
     var showAccumulations = false
     var suiteProfiles: JSONValue?
     var conversationsRunning = false
+    /// Tandas en Descargas (HomeCatchup.swift): audio folders found, past transfers, and the plans already shown.
+    var downloadBatches: [JSONValue] = []
+    var downloadBatchHistory: [JSONValue] = []
+    var musicPlans: [String: JSONValue] = [:]
+    var musicReview: MusicReviewRequest?
+    var showMusicDestinations = false
+    var musicStatus = ""
+    /// What each quick step of «Poner al día» ended with, by item id: empty when it went well.
+    var catchupOutcomes: [String: String] = [:]
     var librarySection: LibrarySection = .projects
     var presentation: WindowMode = .full
     var profiles: [JSONValue] = []

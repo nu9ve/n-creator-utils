@@ -5,6 +5,8 @@ struct SaveAllItem: Identifiable {
     enum Action {
         case card(String), stalker(String), missions, finals(JSONValue)
         case work(Set<String>), closure(JSONValue), localRelease(JSONValue), job(String)
+        /// Quick steps (HomeCatchup.swift): they run from the batch itself, without an ingest plan.
+        case music(MusicStep), suite(JSONValue)
 
         var symbol: String {
             switch self {
@@ -16,6 +18,9 @@ struct SaveAllItem: Identifiable {
             case .closure: "checkmark.seal"
             case .localRelease: "externaldrive"
             case .job: "clock.arrow.circlepath"
+            case .music(.transfer): "music.note.list"
+            case .music(.archive): "externaldrive.badge.checkmark"
+            case .suite(let suggestion): suggestion["flow"].string.hasPrefix("work_copy") ? "arrow.triangle.2.circlepath" : "bubble.left.and.text.bubble.right"
             }
         }
 
@@ -28,6 +33,14 @@ struct SaveAllItem: Identifiable {
             case .closure: "Revisar cierre"
             case .localRelease: "Revisar liberación"
             case .job: "Ver actividad"
+            case .music(.transfer): "Revisar tanda"
+            case .music(.archive): "Revisar respaldo"
+            case .suite(let suggestion):
+                switch suggestion["flow"].string {
+                case "conversations_backup": "Respaldar ahora"
+                case "conversations_update": "Actualizar copia"
+                default: "Revisar copia"
+                }
             }
         }
     }
@@ -54,7 +67,7 @@ extension Model {
         }
         for (root, captures) in Dictionary(grouping: pendingCaptures, by: { $0["root"].string }).sorted(by: { $0.key < $1.key }) where !root.isEmpty {
             items.append(SaveAllItem(id: "stalker:" + root, title: "Stalker",
-                                     detail: String(localized: "\(captures.count) sesiones · \(URL(fileURLWithPath: root).lastPathComponent)"),
+                                     detail: String(localized: "\(captures.count) sesiones · \(captures.filter { !$0["tag"]["name"].string.isEmpty }.count) con proyecto · \(URL(fileURLWithPath: root).lastPathComponent)"),
                                      action: .stalker(root)))
         }
         for group in finals?["groups"].array ?? [] where group["pending"].double > 0 {
@@ -85,6 +98,7 @@ extension Model {
             items.append(SaveAllItem(id: "local:" + path, title: URL(fileURLWithPath: path).lastPathComponent,
                                      detail: String(localized: "Stalker · original local archivado"), action: .localRelease(capture)))
         }
+        items += musicCatchupItems + suiteCatchupItems
         let attentionIDs = Set(attentionJobs.map(\.["id"].string))
         for job in jobs where attentionIDs.contains(job["id"].string) || (resumable(job) && !job["dismissed"].bool) {
             let id = job["id"].string
@@ -103,6 +117,11 @@ extension Model {
     func openSaveAllFix(_ item: SaveAllItem) {
         showSaveAll = false
         changeMode?(.full)
+        if case .music = item.action {
+            route = .home
+            showMusicDestinations = true
+            return
+        }
         flowSelection = "finals"
         route = .flows
     }
@@ -148,6 +167,13 @@ extension Model {
             prepareLocalRelease(capture)
         case .job:
             open(.activity)
+        case .music, .suite:
+            // After the sheet has closed: two sheets never present at once.
+            route = .home
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                self.openCatchupItem(item)
+            }
         }
     }
 
@@ -211,43 +237,6 @@ extension Model {
         case "stalker": return "stalker:" + source
         default: return "card:" + source
         }
-    }
-}
-
-struct HomeSaveAllHeader: View {
-    @Bindable var model: Model
-    @Environment(\.creatorPalette) private var palette
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            VStack(alignment: .leading, spacing: 7) {
-                SectionTitle("Espacio disponible")
-                if model.volumes.isEmpty {
-                    Text("Sin discos registrados").font(.callout).foregroundStyle(.secondary)
-                }
-                ForEach(model.volumes, id: \.["id"].string) { disk in
-                    HStack(spacing: 8) {
-                        Image(systemName: disk["online"].bool ? "externaldrive" : "externaldrive.badge.xmark")
-                            .foregroundStyle(disk["online"].bool ? palette.success : Color.secondary)
-                        Text(disk["name"].string).fontWeight(.medium)
-                        Spacer(minLength: 12)
-                        if !disk["online"].bool {
-                            Text("Desconectado").foregroundStyle(.secondary)
-                        } else if disk["free"] != .null {
-                            Text(verbatim: bytesLabel(disk["free"].double)).monospacedDigit()
-                        } else {
-                            Text("Conectado").foregroundStyle(.secondary)
-                        }
-                    }.font(.callout)
-                }
-            }
-            .frame(maxWidth: 340, alignment: .leading)
-            Spacer(minLength: 0)
-            Button(model.saveAllPlans.isEmpty ? "Poner al día…" : "Retomar lote…", systemImage: "tray.full") { model.openSaveAll() }
-                .buttonStyle(CreatorButtonStyle(prominent: true))
-                .disabled(model.busy)
-        }
-        .modifier(Panel(padding: 14))
     }
 }
 
@@ -423,6 +412,13 @@ struct SaveAllSheet: View {
                                     Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                     if let blocked = item.blocked { Text(blocked).font(.caption).foregroundStyle(palette.warning).lineLimit(2) }
                                     if model.saveAllPlans[item.id] != nil { Text("Plan agregado").font(.caption) }
+                                    if case .music(let step) = item.action, let plan = model.musicPlans[item.id] {
+                                        musicLine(plan, step: step)
+                                    }
+                                    if let outcome = model.catchupOutcomes[item.id] {
+                                        Text(outcome.isEmpty ? String(localized: "Hecho") : outcome).font(.caption)
+                                            .foregroundStyle(outcome.isEmpty ? palette.success : palette.warning).lineLimit(2)
+                                    }
                                 }
                                 Spacer(minLength: 4)
                                 if item.blocked != nil && !showSelected && review == nil {
@@ -430,15 +426,17 @@ struct SaveAllSheet: View {
                                         .disabled(model.busy || inFlight)
                                 }
                                 if showSelected && review == nil {
-                                    Button(item.action.label) {
+                                    Button(quickLabel(item) ?? item.action.label) {
                                         if case .work(let ids) = item.action {
                                             prepareWork(item, ids: ids)
                                         } else if case .missions = item.action {
                                             reviewingExports = true
+                                        } else if model.catchupQuick(item) {
+                                            runQuick(item)
                                         } else {
                                             model.reviewSaveAllItem(item)
                                         }
-                                    }.disabled(model.busy || inFlight || model.saveAllUpdating)
+                                    }.disabled(model.busy || inFlight || model.saveAllUpdating || model.conversationsRunning)
                                 }
                             }
                             .padding(.vertical, 6)
@@ -474,6 +472,10 @@ struct SaveAllSheet: View {
                     if plans.contains(where: { $0.1.display["cleanup"].bool || $0.1.display["release_stalker_source"].bool }) {
                         Text("El lote incluye retirar originales según los planes revisados.").font(.caption)
                     }
+                    let quick = selected.filter(model.catchupQuickReady)
+                    if !quick.isEmpty {
+                        Text("Antes, sin plan de ingreso: \(quick.map(\.title).joined(separator: ", "))").font(.caption).lineLimit(2)
+                    }
                 }
             }
             HStack {
@@ -490,7 +492,14 @@ struct SaveAllSheet: View {
                         .disabled(inFlight || !review["volumes"].array.allSatisfy { $0["fits"].bool })
                 } else if showSelected {
                     Button("Cambiar selección") { showSelected = false }
-                    if !plans.isEmpty { Button("Calcular impacto") { calculate() }.disabled(inFlight || djiUpdate != nil) }
+                    let quick = selected.filter(model.catchupQuickReady)
+                    if !plans.isEmpty {
+                        Button("Calcular impacto") { calculate() }.disabled(inFlight || djiUpdate != nil)
+                    } else if !quick.isEmpty {
+                        Button("Aplicar (\(quick.count))") { runQuick(quick) }
+                            .buttonStyle(CreatorButtonStyle(prominent: true))
+                            .disabled(inFlight || model.conversationsRunning)
+                    }
                 } else if !items.isEmpty && plans.isEmpty {
                     Button("Revisar selección (\(selected.count))") { showSelected = true }
                         .buttonStyle(CreatorButtonStyle(prominent: true))
@@ -506,7 +515,9 @@ struct SaveAllSheet: View {
                 }
             }
         }
-        .onAppear { model.loadSaveAll() }
+        .onAppear { model.loadSaveAll(); model.catchupOutcomes = [:] }
+        // Entering the review of the selection reads the music plans: they are shown before anything moves.
+        .onChange(of: showSelected) { _, shown in if shown { planMusic(selected) } }
         // The default selection once the draft is read (only items not decided before).
         .onChange(of: model.controllerCommand) { _, command in if let command { controllerStep(command.step, items: selected) } }
         .onChange(of: plans.map { $0.1.display["digest"].string }) { _, _ in review = nil }
@@ -657,8 +668,55 @@ struct SaveAllSheet: View {
         guard !model.saveAllUpdating, !model.busy else { return }
         let snapshot = plans
         let request = payload.merging(["digest": reviewed["digest"]]) { _, new in new }
+        let quick = displayedItems.filter(model.saveAllSelectable).filter(model.catchupQuickReady)
         review = nil; failure = nil
-        model.applySaveAllBatch(request, snapshot: snapshot.map { (key: $0.0, value: $0.1) }) { failure = $0 }
+        Task {
+            if !quick.isEmpty { inFlight = true; await model.runCatchupQuick(quick); inFlight = false }
+            model.applySaveAllBatch(request, snapshot: snapshot.map { (key: $0.0, value: $0.1) }) { failure = $0 }
+        }
+    }
+
+    /// The quick steps (music batches, conversations) of the selection: a music batch reads its plan first.
+    private func runQuick(_ items: [SaveAllItem]) {
+        guard !inFlight, !model.busy else { return }
+        inFlight = true
+        // Only what was already shown runs; a music batch without its plan only reads it this time.
+        let ready = items.filter(model.catchupQuickReady)
+        let unread = items.filter { item in
+            if case .music = item.action { return item.blocked == nil && model.musicPlans[item.id] == nil }
+            return false
+        }
+        Task {
+            defer { inFlight = false }
+            for item in unread { await model.planMusic(item) }
+            if !ready.isEmpty { await model.runCatchupQuick(ready) }
+        }
+    }
+
+    private func runQuick(_ item: SaveAllItem) { runQuick([item]) }
+
+    private func planMusic(_ items: [SaveAllItem]) {
+        let pending = items.filter { if case .music = $0.action { return $0.blocked == nil && model.musicPlans[$0.id] == nil } else { return false } }
+        guard !pending.isEmpty else { return }
+        Task { for item in pending { await model.planMusic(item) } }
+    }
+
+    private func quickLabel(_ item: SaveAllItem) -> LocalizedStringKey? {
+        guard case .music(let step) = item.action, model.musicPlans[item.id] != nil else { return nil }
+        if case .archive = step { return "Respaldar" }
+        return "Copiar y liberar"
+    }
+
+    private func musicLine(_ plan: JSONValue, step: MusicStep) -> some View {
+        Group {
+            switch step {
+            case .transfer:
+                let count = plan["files"].array.count, present = Int(plan["existing"].double)
+                Text("\(present) ya presentes · \(count - present) por copiar · después, Descargas a la Papelera")
+            case .archive:
+                Text("\(plan["new"].array.count + plan["changed"].array.count) archivos por verificar")
+            }
+        }.font(.caption).foregroundStyle(.secondary).lineLimit(2)
     }
 
     /// Green and red from the controller (decided by the user, 2026-11-29): the main button of what the sheet shows,
@@ -690,10 +748,13 @@ struct SaveAllSheet: View {
                 switch next.action {
                 case .work(let ids): prepareWork(next, ids: ids)
                 case .missions: reviewingExports = true
+                case .music: if next.blocked == nil { Task { await model.planMusic(next) } }
                 default: model.reviewSaveAllItem(next)
                 }
             } else if !plans.isEmpty {
                 calculate()
+            } else if !selected.filter(model.catchupQuickReady).isEmpty {
+                runQuick(selected.filter(model.catchupQuickReady))
             }
         }
     }

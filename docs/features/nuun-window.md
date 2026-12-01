@@ -54,7 +54,7 @@ La app lee el estado en reposo con una sola llamada `snapshot` a un lector persi
 
 Biblioteca → **Proyectos** es el subtab por defecto: referencias y conteos, no archivos. La etapa sale de recibos y sesiones; pausar o terminar es una decisión de la persona y no borra nada. Filtros: en progreso (borradores y lo pendiente, sin pausados), respaldados, terminados y todos. Renombrar actualiza catálogo, sesiones y valores por defecto; las carpetas copiadas conservan su nombre y el nombre anterior sigue resolviendo como alias. «Subir a recientes» ordena los proyectos rápidos de toda la app, que excluyen los terminados.
 
-Cada aviso de **Requiere atención** se descarta en Inicio o Actividad. Descartar sólo apaga el recordatorio: el job conserva estado y acciones, y se puede volver a avisar.
+Cada aviso de **Requiere atención** es una fila de «Poner al día» en Inicio ([layout desde el 2026-12-01](product-flows.md#inicio-alrededor-de-poner-al-día--2026-12-01)) y se descarta ahí o en Actividad. Descartar sólo apaga el recordatorio: el job conserva estado y acciones, y se puede volver a avisar.
 
 **Finales sin respaldar** es de sólo lectura: compara nombre y tamaño contra el mismo perfil en el respaldo porque ambos discos ordenan distinto, en un proceso propio, al abrir Inicio y como mucho cada 15 minutos. Requiere ambos discos conectados. No infiere proyecto y todavía no copia; ver [PLAN](../../PLAN.md).
 
