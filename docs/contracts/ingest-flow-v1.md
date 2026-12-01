@@ -93,6 +93,16 @@ son locales a la sesión de la app, no una persistencia prometida tras salir.
 Sin destinos online no hay popup ni lectura profunda. Notificación del sistema
 y apertura del importador son independientes. Los eventos son pistas y el
 motor siempre revalida identidad/contenido antes de aplicar.
+Con el importador rápido habilitado, un montaje nuevo reconocido como DJI
+inicia la inspección de la tarjeta cuando hay destino registrado en línea y el
+ingreso actual puede cambiar de fuente. Al seleccionar el nuevo origen se
+limpia del pie el resultado anterior; el historial y sus recibos se conservan.
+La familia de la tarjeta sólo activa la inspección. El motor clasifica cada
+unidad y consulta las misiones del respaldo elegido durante esa lectura.
+
+En Entrada, el aviso de export pendiente queda fijo encima del scroll de
+miniaturas. Si falta un export requerido, conserva la regla de limpieza del
+[contrato de dron](atlas-drone-v1.md#liberación-de-la-sd).
 
 ## Seguimiento Sony · 2026-11-07
 

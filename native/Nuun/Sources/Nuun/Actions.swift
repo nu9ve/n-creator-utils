@@ -62,11 +62,15 @@ extension Model {
     /// «Limpiar»: the finished actions leave the panel; those that run stay.
     func clearFinishedActions() {
         for (slot, monitor) in actionMonitors where monitor.snapshot.display.isFinished || !monitor.isReading {
-            actionMonitors[slot] = nil
-            actionStarted[slot] = nil
-            actionNames[slot] = nil
+            forgetAction(slot)
         }
         ActionDockBadge.show(actionsInView.map(\.snapshot))
+    }
+
+    func forgetAction(_ slot: ActionSlot) {
+        actionMonitors.removeValue(forKey: slot)?.stop()
+        actionStarted.removeValue(forKey: slot)
+        actionNames.removeValue(forKey: slot)
     }
 
     /// A row of the compact panel was clicked: the action's own screen, in the full window (size 1). Leaving

@@ -202,6 +202,11 @@ extension AppDelegate {
             self.model.sourceScrollDirection = direction
             self.model.sourceScrollRequest += 1
         }
+        surface.onScrollPreviews = { [weak self] direction in
+            guard let self, self.controllerScreen == .panel, self.model.presentation == .compact else { return }
+            self.model.previewScrollDirection = direction
+            self.model.previewScrollRequest += 1
+        }
         surface.onResize = { [weak self] in
             guard let self, [.home, .panel].contains(self.controllerScreen), !self.model.busy else { return }
             self.model.toggleWindowMode()
@@ -254,7 +259,9 @@ extension AppDelegate {
                            advance: model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
                            transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil,
                            sources: sources, selectedSource: model.sourceKind == "stalker" ? "stalker" : model.source,
-                           canResize: [.home, .panel].contains(screen), scrollEdges: model.sourceScrollEdges)
+                           canResize: [.home, .panel].contains(screen), scrollEdges: model.sourceScrollEdges,
+                           previewsVisible: compact && [.source, .content].contains(model.ingestStep) && !model.visibleUnits.isEmpty,
+                           previewEdges: model.previewScrollEdges)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }

@@ -351,6 +351,12 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
 - MIDI incluye Stalker en el orden de las fuentes, ilumina en la segunda fila desde la primera columna, usa 7 y 8 para desplazar y atenúa esas luces en el límite. El pad de tamaño usa el color del tema atenuado. Se migra el mapa de fábrica previo y se conserva una fila personalizada. [Mapa](features/save-all.md#desde-el-controlador--2026-11-29)
 - Gate: 61 casos Swift, con pruebas nuevas para la selección de Stalker, las luces de desplazamiento y la migración de un mapa de fábrica. Localización inglesa sin faltantes. La fila en disco coincide con el mapa antiguo de fábrica. Build instalada con la app cerrada; pendiente comprobar la galería y el Launchpad físico al abrir.
 
+### Cambio de tarjeta y miniaturas por MIDI · 2026-11-30
+
+- El usuario completó el ingreso 360 y exportó. El catálogo registra `7d2f54a7` como `completed`, con 77 unidades Insta360, 233 copias registradas y limpieza incluida en el plan.
+- La compacta elige la tarjeta recién montada, conserva el ingreso en curso cuando corresponde y descarta del pie el mensaje y el progreso del resultado anterior. Con el importador rápido activo y destino en línea, una tarjeta reconocida como DJI inicia inspección. El aviso de export pendiente queda fijo sobre la galería. La MAVIC200 ya no estaba montada durante la lectura de esta sesión; sin cotejo de sus fotos. `missions_review` en MEDIA502 devolvió cero exports en Descargas.
+- Scroll vertical de miniaturas por MIDI en `pad-6-1` y `pad-7-1`; luces atenuadas al llegar a cada extremo. Pasaron 63 casos Swift, incluidos la política de inspección y los límites de scroll. Queda la aceptación en ventana y con el Launchpad físico. [Controles](features/save-all.md#desde-el-controlador--2026-11-29)
+
 ### El registro de acción sobre `nu9ve-progress` · 2026-11-30
 
 Encargo del core ([el núcleo del registro de acción](../vendor/nu9ve-core/docs/suite-adoption.md#el-núcleo-del-registro-de-acción)), en dos commits:

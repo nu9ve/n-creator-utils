@@ -3,6 +3,14 @@ import Foundation
 import Testing
 @testable import NuunCore
 
+@Test func newDJICardInspectsOnlyWithCurrentDetectionAndOnlineDestination() {
+    #expect(IngestPolicy.inspectDetectedCard(family: "dji", hintIsCurrent: true, hasOnlineDestination: true, autoInspect: false))
+    #expect(!IngestPolicy.inspectDetectedCard(family: "dji", hintIsCurrent: false, hasOnlineDestination: true, autoInspect: true))
+    #expect(!IngestPolicy.inspectDetectedCard(family: "dji", hintIsCurrent: true, hasOnlineDestination: false, autoInspect: true))
+    #expect(!IngestPolicy.inspectDetectedCard(family: "generic", hintIsCurrent: true, hasOnlineDestination: true, autoInspect: false))
+    #expect(IngestPolicy.inspectDetectedCard(family: "generic", hintIsCurrent: true, hasOnlineDestination: true, autoInspect: true))
+}
+
 @Test func noDestinationNoPopup() {
     #expect(!ProtocolBoundary.shouldOfferCard(destinationsOnline: false, sourceIsDestination: false, removableExternal: true))
     #expect(!ProtocolBoundary.shouldOfferCard(destinationsOnline: true, sourceIsDestination: true, removableExternal: true))

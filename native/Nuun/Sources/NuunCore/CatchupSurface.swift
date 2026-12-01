@@ -44,12 +44,15 @@ public struct CatchupCycle: Equatable, Sendable {
     /// Decision 1 of the proposal (§6): the button and the top right 4×4 of the grid. Green and red: the bottom corners.
     public static let anchor = "pad-1-8", confirmControl = "pad-8-8", cancelControl = "pad-8-1"
     public static let resize = "nuun.window.resize", previousSources = "nuun.sources.previous", nextSources = "nuun.sources.next"
+    public static let previewUp = "nuun.previews.up", previewDown = "nuun.previews.down"
     public static let sourceSlots = (1...6).map { "nuun.source.\($0)" }
     public var sources: [String] = []
     public var selectedSource = ""
     public var sourcePage = 0
     public var canResize = false
     public var scrollEdges: Set<Int> = []
+    public var previewEdges: Set<Int> = []
+    public var previewsVisible = false
     public var shownSources: [String] {
         Array(sources.dropFirst(sourcePage * Self.sourceSlots.count).prefix(Self.sourceSlots.count))
     }
@@ -134,7 +137,11 @@ public struct CatchupCycle: Equatable, Sendable {
             let selected = shownSources[index] == selectedSource
             return SurfaceClient.State(action, selected ? .active : .available, light: MIDILight(selected ? .white : .blue))
         }
-        return [start, green, red, resize] + navigation + cards
+        let previewNavigation = zip([Self.previewUp, Self.previewDown], [-1, 1]).map { action, direction in
+            guard previewsVisible && !busy else { return SurfaceClient.State(action, .off) }
+            return SurfaceClient.State(action, .available, light: MIDILight(color, dim: !previewEdges.contains(direction), rgb: rgb))
+        }
+        return [start, green, red, resize] + navigation + cards + previewNavigation
     }
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
@@ -197,6 +204,7 @@ public final class CatchupSurface {
     public var onSource: ((String) -> Void)?
     public var onResize: (() -> Void)?
     public var onScrollSources: ((Int) -> Void)?
+    public var onScrollPreviews: ((Int) -> Void)?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
@@ -229,6 +237,7 @@ public final class CatchupSurface {
         (CatchupCycle.cancelControl, CatchupCycle.cancel), ("pad-1-1", CatchupCycle.resize),
         ("pad-2-7", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
     ] + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 1)", $0.element) }
+      + [("pad-6-1", CatchupCycle.previewUp), ("pad-7-1", CatchupCycle.previewDown)]
 
     /// The factory map: the three actions on the Launchpad Pro, on.
     public static func factoryMap() -> MIDIMapFile {
@@ -283,6 +292,8 @@ public final class CatchupSurface {
         + CatchupCycle.sourceSlots.enumerated().map {
             SurfaceClient.Item(id: $0.element, title: "Fuente \($0.offset + 1)", group: "Ingreso", color: .blue)
         }
+        + [SurfaceClient.Item(id: CatchupCycle.previewUp, title: "Subir miniaturas", group: "Ingreso", color: color),
+           SurfaceClient.Item(id: CatchupCycle.previewDown, title: "Bajar miniaturas", group: "Ingreso", color: color)]
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -329,13 +340,16 @@ public final class CatchupSurface {
     /// `advance` and `transfer` describe the ingest footer and the copy progress.
     public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool,
                        compact: Bool = false, advance: CatchupCycle.Advance = .ready, transfer: Double? = nil,
-                       sources: [String] = [], selectedSource: String = "", canResize: Bool = false, scrollEdges: Set<Int> = []) {
+                       sources: [String] = [], selectedSource: String = "", canResize: Bool = false, scrollEdges: Set<Int> = [],
+                       previewsVisible: Bool = false, previewEdges: Set<Int> = []) {
         var next = cycle
         next.screen = screen; next.pending = pending; next.busy = busy
         next.compact = compact; next.advance = advance; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
         next.sources = compact && screen == .panel ? sources : []
         next.selectedSource = selectedSource; next.canResize = canResize
         next.scrollEdges = next.sources.isEmpty ? [] : scrollEdges
+        next.previewsVisible = screen == .panel && compact && previewsVisible
+        next.previewEdges = next.previewsVisible ? previewEdges : []
         next.sourcePage = min(next.sourcePage, max(0, next.sources.count - 1) / CatchupCycle.sourceSlots.count)
         if selectedSource != cycle.selectedSource, let index = next.sources.firstIndex(of: selectedSource) {
             next.sourcePage = index / CatchupCycle.sourceSlots.count
@@ -406,6 +420,11 @@ public final class CatchupSurface {
             onStep?(.secondary)
         case CatchupCycle.resize:
             if cycle.canResize && !cycle.busy { onResize?() }
+        case CatchupCycle.previewUp, CatchupCycle.previewDown:
+            let direction = action == CatchupCycle.previewUp ? -1 : 1
+            if !cycle.busy && cycle.previewsVisible && cycle.previewEdges.contains(direction) {
+                onScrollPreviews?(direction)
+            }
         case CatchupCycle.previousSources, CatchupCycle.nextSources:
             guard !cycle.busy else { return }
             if action == CatchupCycle.previousSources && cycle.sourcePage > 0 { cycle.sourcePage -= 1 }

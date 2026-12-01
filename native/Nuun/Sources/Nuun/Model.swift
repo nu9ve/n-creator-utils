@@ -3,6 +3,7 @@ import SwiftUI
 import UserNotifications
 import NuunCore
 import Nu9veAction
+import Nu9veActionProgress
 import os
 
 /// Card arrival timing, to measure the popup: `log stream --predicate 'subsystem == "app.nu9ve.media"'`.
@@ -373,6 +374,9 @@ enum OperationScope { case ingest, library, space, settings, source }
     var controllerPageFirstSource = ""
     var sourceScrollEdges: Set<Int> = []
     var sourceScrollRequest = 0
+    var previewScrollEdges: Set<Int> = []
+    var previewScrollRequest = 0
+    @ObservationIgnored var previewScrollDirection = 0
     @ObservationIgnored var sourceScrollDirection = 0
     @ObservationIgnored private var focusProjectAfterInspection = ""
     var activeJobID = ""
@@ -1147,15 +1151,16 @@ enum OperationScope { case ingest, library, space, settings, source }
         useCard(path)
         changeMode?(.full)
     }
-    func useCard(_ path: String) {
+    func useCard(_ path: String, inspectAutomatically: Bool = true) {
         if source != path || sourceKind != "card" { parkIngestDraft(); ingestFromSaveAll = false }
         ingestDrafts.removeValue(forKey: path)
         sourceReadTask?.cancel(); pendingReadID = nil; discoveryLoading = false; loadedSourceKey = ""
-        sourceKind = "card"; source = path; units = []; plan = nil; project = ""; lastResult = nil
+        sourceKind = "card"; source = path; units = []; plan = nil; project = ""
+        resetIngestOutcome()
         cleanup = !isHandycamArchiveOnly
         copyChoiceOverride = isHandycamArchiveOnly ? "none" : nil
         route = .ingest; ingestStep = .source
-        if UserDefaults.standard.bool(forKey: "autoInspect") { discover() }
+        if inspectAutomatically && UserDefaults.standard.bool(forKey: "autoInspect") { discover() }
     }
     /// The same order for the source row and the MIDI pads. Previously mounted camera cards precede generic media.
     var ingestCards: [JSONValue] {
@@ -1219,8 +1224,19 @@ enum OperationScope { case ingest, library, space, settings, source }
     func newIngest() {
         ingestFromSaveAll = false
         copyChoiceOverride = nil
-        source = ""; project = ""; lastResult = nil; activeJobID = ""; jobProgress = nil; error = ""; typeFilter = ""; dayFilter = ""; sessionFilter = ""
-        ingestStep = .source; message = String(localized: "Listo")
+        source = ""; project = ""
+        resetIngestOutcome()
+        ingestStep = .source
+    }
+
+    private func resetIngestOutcome() {
+        lastResult = nil; activeJobID = ""; jobProgress = nil; error = ""; discoveryError = ""
+        typeFilter = ""; dayFilter = ""; sessionFilter = ""; gridSelection = []; selectionAnchor = nil
+        if actionMonitors[.ingest] != nil {
+            forgetAction(.ingest)
+            ActionDockBadge.show(actionsInView.map(\.snapshot))
+        }
+        message = String(localized: "Listo")
     }
 
     // MARK: Ingest flow
@@ -1596,18 +1612,30 @@ enum OperationScope { case ingest, library, space, settings, source }
             try? await center.add(UNNotificationRequest(identifier: "card:" + path, content: content, trigger: nil))
         }
     }
+    @ObservationIgnored private var pendingCardArrival: String?
+
+    private var canSwitchQuickImporter: Bool {
+        !busy && !showSaveAll && (source.isEmpty || lastResult != nil
+            || (plan == nil && units.isEmpty && !discoveryLoading && project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+    }
     func mountChanged(arrival: String? = nil) {
-        if let arrival { notifiedCards.remove(arrival); cardArrivals[arrival] = Date() }
+        if let arrival {
+            notifiedCards.remove(arrival); cardArrivals[arrival] = Date()
+            if pendingCardArrival == nil || removableUnregistered(arrival) { pendingCardArrival = arrival }
+        }
         let started = ContinuousClock.now
         if arrival != nil { cardLog.notice("mount notification") }
         // Reading every disk can take seconds on a card that was just mounted: show the popup now, with the card
         // as «reading», and let the snapshot fill it in. Only a removable volume that is not a registered disk.
-        if let arrival, removableUnregistered(arrival), !busy, !sourceCards.contains(where: { $0["path"].string == arrival }),
+        var openedEarly = false
+        if let arrival, pendingCardArrival == arrival, removableUnregistered(arrival), canSwitchQuickImporter,
+           !sourceCards.contains(where: { $0["path"].string == arrival }),
            volumes.contains(where: { $0["online"].bool }), UserDefaults.standard.bool(forKey: "showQuickImporter") {
             sourceCards.insert(.object(["path": .string(arrival), "name": .string(URL(fileURLWithPath: arrival).lastPathComponent),
                                         "hint": .null, "reading": .bool(true)]), at: 0)
-            if source.isEmpty || lastResult != nil || (units.isEmpty && plan == nil) { route = .ingest; ingestStep = .source }
+            if lastResult != nil || source.isEmpty { newIngest() }
             openImporter?()
+            openedEarly = true
             cardLog.notice("importer opened early after \(elapsedMilliseconds(since: started), privacy: .public) ms")
         }
         eventTask?.cancel()
@@ -1616,7 +1644,9 @@ enum OperationScope { case ingest, library, space, settings, source }
             guard !Task.isCancelled, let reader, reader.configuration.usable else { return }
             await refresh()
             guard !Task.isCancelled else { return }
-            if arrival != nil { cardLog.notice("snapshot ready after \(elapsedMilliseconds(since: started), privacy: .public) ms") }
+            let inserted = pendingCardArrival
+            pendingCardArrival = nil
+            if inserted != nil { cardLog.notice("snapshot ready after \(elapsedMilliseconds(since: started), privacy: .public) ms") }
             if route == .library && librarySection == .disks { await loadStorage() }
             // No registered destination online: mounts stay silent (no popup, no content hints).
             guard volumes.contains(where: { $0["online"].bool }) else {
@@ -1625,19 +1655,20 @@ enum OperationScope { case ingest, library, space, settings, source }
                 return
             }
             let shown = sourceCards.map { $0["path"].string }
-            // A mount event notifies once per insertion; it never replaces work in progress.
             cardSuggestions = shown
             notifiedCards.formIntersection(shown)
-            var opened = false
-            for path in shown where !notifiedCards.contains(path) {
-                notifiedCards.insert(path)
-                // Only an insertion while nüün runs announces the card. Cards already there at launch (or after a wake)
-                // show in Inicio, and opening the app keeps the normal window.
-                guard arrival != nil else { continue }
-                notifyCard(path)
-                if !busy && !opened && UserDefaults.standard.bool(forKey: "showQuickImporter") {
-                    if source != path || lastResult != nil || (units.isEmpty && plan == nil) { useCard(path) }
-                    openImporter?()
+            var opened = openedEarly
+            if let inserted, let card = card(inserted), !card["reading"].bool, notifiedCards.insert(inserted).inserted {
+                notifyCard(inserted)
+                if canSwitchQuickImporter && UserDefaults.standard.bool(forKey: "showQuickImporter") {
+                    useCard(inserted, inspectAutomatically: false)
+                    if IngestPolicy.inspectDetectedCard(family: card["hint"]["family"].string,
+                                                       hintIsCurrent: !card["reading"].bool,
+                                                       hasOnlineDestination: true,
+                                                       autoInspect: UserDefaults.standard.bool(forKey: "autoInspect")) {
+                        goToStep(.content)
+                    }
+                    if !opened { openImporter?() }
                     opened = true
                     cardLog.notice("importer opened after \(elapsedMilliseconds(since: started), privacy: .public) ms")
                 }
@@ -1646,7 +1677,7 @@ enum OperationScope { case ingest, library, space, settings, source }
             sonyCheckPending = true
             await reconcileMountedSonyCards()
             // A card that opened the importer comes first; otherwise a work disk may open the compact (U1.7).
-            await loadSuiteSuggestions(arrival: arrival != nil, arrived: opened ? nil : arrival)
+            await loadSuiteSuggestions(arrival: inserted != nil || arrival != nil, arrived: opened ? nil : (inserted ?? arrival))
         }
     }
 }

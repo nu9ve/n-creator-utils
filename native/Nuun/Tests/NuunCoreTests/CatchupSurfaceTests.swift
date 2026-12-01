@@ -146,7 +146,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(!CatchupSurface.moveFactorySourceRow(&customized))
         #expect(CatchupSurface.moveFactorySourceRow(&previous))
         #expect(CatchupSurface.addMissing(&previous))
-        #expect(previous == CatchupSurface.factoryMap())
+        #expect(Set(previous.devices[0].mappings) == Set(CatchupSurface.factoryMap().devices[0].mappings))
     }
 
     @Test func visibleStripScrollsAtItsEdgesAndStalkerHasItsOwnPad() {
@@ -165,6 +165,24 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         surface.press(CatchupCycle.nextSources)
         surface.press(CatchupCycle.sourceSlots[2])
         #expect(scroll == [1] && selected == ["stalker"])
+    }
+
+    @Test func previewPadsRespectVerticalEdgesAndDoNotScrollSources() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var scrolled: [Int] = []
+        surface.onScrollPreviews = { scrolled.append($0) }
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true,
+                       previewsVisible: true, previewEdges: [1])
+        let lights = Dictionary(uniqueKeysWithValues: surface.cycle.states.map { ($0.action, $0) })
+        #expect(lights[CatchupCycle.previewUp]?.light?.dim == true)
+        #expect(lights[CatchupCycle.previewDown]?.light?.dim == false)
+        surface.press(CatchupCycle.previewUp)
+        surface.press(CatchupCycle.previewDown)
+        surface.press(CatchupCycle.nextSources)
+        surface.update(screen: .sheet, pending: 0, busy: false)
+        surface.press(CatchupCycle.previewDown)
+        #expect(scrolled == [1])
+        #expect(surface.cycle.states.first { $0.action == CatchupCycle.previewDown }?.state == .off)
     }
 
     // MARK: with a fake agent

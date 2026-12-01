@@ -188,6 +188,9 @@ struct ImportGrid: View {
     @Bindable var model: Model
     var dense = false
     @FocusState private var focused: Bool
+    @State private var position = ScrollPosition()
+    @State private var offset: CGFloat = 0
+    @State private var scrollLimit: CGFloat = 0
     var body: some View {
         GeometryReader { geometry in
             let minimum: CGFloat = dense ? 150 : 180
@@ -205,6 +208,27 @@ struct ImportGrid: View {
                     }
                 }.padding(4)
             }
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                let limit = geometry.contentSize.height + geometry.contentInsets.top
+                    + geometry.contentInsets.bottom - geometry.containerSize.height
+                return [offset, max(0, limit)]
+            } action: { _, values in
+                guard dense else { return }
+                offset = values[0]; scrollLimit = values[1]
+                var edges: Set<Int> = []
+                if offset > 2 { edges.insert(-1) }
+                if offset < scrollLimit - 2 { edges.insert(1) }
+                if model.previewScrollEdges != edges { model.previewScrollEdges = edges }
+            }
+            .onChange(of: model.previewScrollRequest) { _, _ in
+                guard dense else { return }
+                let next = min(scrollLimit, max(0, offset + CGFloat(model.previewScrollDirection) * geometry.size.height * 0.8))
+                withAnimation(.easeInOut(duration: 0.18)) { position.scrollTo(y: next) }
+            }
+            .onChange(of: model.sourceKey) { _, _ in position.scrollTo(edge: .top) }
+            .onDisappear { if dense { model.previewScrollEdges = [] } }
             .focusable()
             .focusEffectDisabled()
             .focused($focused)
