@@ -1096,7 +1096,16 @@ impl Engine {
     fn serve(&self, input: impl BufRead, output: impl Write, mode: Mode) -> io::Result<()> {
         let platform = platform_backend(&self.home());
         let platform = platform.as_deref();
-        let ported = ported();
+        let mut ported = ported();
+        if mode == Mode::Suite {
+            ported.extend(SERVE_ONCE_READS);
+            let writes = ported_writes(platform);
+            ported.extend(
+                SUITE_WRITES
+                    .into_iter()
+                    .filter(|method| writes.contains(method)),
+            );
+        }
         let native = native(platform);
         serve_lines(
             input,
@@ -1917,6 +1926,21 @@ mod tests {
         assert_eq!(info["protocol"], "nuun-media/1");
         assert_eq!(info["capabilities"], json!(["action_progress_v1"]));
         let ported = info["ported"].as_array().unwrap();
+        for method in SERVE_ONCE_READS {
+            assert!(!ported.contains(&json!(method)), "{method}");
+        }
+        assert!(!ported.contains(&json!("retitle_capture")));
+        let suite_info =
+            engine().answer(r#"{"id": 1, "method": "engine_info"}"#, Mode::Suite)["data"].clone();
+        let suite_ported = suite_info["ported"].as_array().unwrap();
+        for method in SERVE_ONCE_READS {
+            assert!(suite_ported.contains(&json!(method)), "{method}");
+        }
+        let suite_writes = suite_info["writes"].as_array().unwrap();
+        assert_eq!(
+            suite_ported.contains(&json!("retitle_capture")),
+            suite_writes.contains(&json!("retitle_capture")),
+        );
         for method in info["native"].as_array().unwrap() {
             assert!(!ported.contains(method), "{method} is ported and native");
             assert!(

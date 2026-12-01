@@ -180,6 +180,10 @@ Adición compatible a `clipper-library-deps/1`:
 sobre `3a156f5` y por este repo sobre `d634e71` (cambios locales).
 
 `~/.cache/clipper/.media-access.lock` es una ruta fija por usuario/host.
+`CLIPPER_MEDIA_LOCK` es una variable de Clipper reservada para pruebas aisladas.
+Para las pruebas conjuntas, usa un `HOME` temporal y, si se define la variable,
+apúntala a `.cache/clipper/.media-access.lock` dentro de ese mismo `HOME`.
+El motor de nüün resuelve la ruta a partir de `HOME`.
 Clipper adquiere flock compartido para trabajo, escrituras de proyecto y
 encolar/reintentar/ejecutar variantes. `relink_release` y `apply_release` de
 nüün conservan exclusivo desde las comprobaciones hasta terminar su operación.

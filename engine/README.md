@@ -174,7 +174,7 @@ aprobada con el UUID del volumen. El motor exige la coincidencia exacta de
 ambos y que el volumen sea externo. Registra como destino sólo la carpeta
 de la corrida, con su propio catálogo dentro del sandbox.
 
-El script monta imágenes ExFAT, HFS+ y FAT32, crea un catálogo aislado y carga contenido sintético. En ambos motores, una imagen cuenta como tarjeta o destino del sandbox cuando su archivo pertenece al entorno marcado con `.nuun-sandbox` y el catálogo efectivo está dentro de ese entorno. La app indica «Entorno de prueba» y apunta las integraciones a un `HOME` de prueba.
+El script monta imágenes ExFAT, HFS+ y FAT32, crea un catálogo aislado y carga contenido sintético. Para el motor, una imagen cuenta como tarjeta o destino del sandbox cuando su archivo pertenece al entorno marcado con `.nuun-sandbox` y el catálogo efectivo está dentro de ese entorno. La app indica «Entorno de prueba» y apunta las integraciones a un `HOME` de prueba.
 
 ```sh
 python3 scripts/sandbox.py status
@@ -186,7 +186,7 @@ python3 scripts/sandbox.py ingest drone --with-mission
 python3 scripts/sandbox.py open --app /ruta/a/nuun-de-prueba.app
 ```
 
-`compare` vacía las imágenes de destino y reinicia el catálogo del sandbox seleccionado. Para conservar otro entorno de prueba, crea uno aparte con `create --root /ruta/al/sandbox` y pasa el mismo `--root` a cada comando. También puedes usar `compare gopro`, `compare h6` y `compare canon`. Se comprueba el mismo documento de plan y su digest contra la misma tarjeta y el mismo catálogo antes de aplicar. Se comparan estado de `apply` y `resume`, rutas y SHA-256 de media, y el contenido de `units.ndjson` tras verificar sus referencias al job y a las unidades. El caso DJI con misión carga un registro sintético de Atlas. Estas imágenes comprueban el comportamiento del sistema de archivos y del motor. Las pruebas de extracción, lector físico y formato en cámara quedan en [release](../docs/release.md).
+`ingest` vacía las imágenes de destino y reinicia el catálogo del sandbox seleccionado. Puedes usar `create --root /ruta/al/sandbox` para aislar una corrida y pasar el mismo `--root` a cada comando. También puedes correr `ingest gopro`, `ingest h6` e `ingest canon`. El script aplica el documento y digest aprobados y comprueba los estados de `apply`, `job` y `resume`, y la retención de la fuente cuando corresponde. El caso DJI con misión usa un registro sintético de Atlas y coteja `units.ndjson`. Las pruebas con cámara, lector físico y formato se registran en [release](../docs/release.md).
 
 ## Desde la ventana de Windows
 

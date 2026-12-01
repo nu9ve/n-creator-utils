@@ -41,6 +41,8 @@ DISKS = {
     'SD-DRONE': ('MS-DOS', '1g', 'card'),
 }
 CARDS = {'sony': 'SD-SONY', 'drone': 'SD-DRONE', 'gopro': 'SD-SONY', 'h6': 'SD-SONY', 'canon': 'SD-DRONE'}
+DEFAULTS = {'archive': 'MEDIA-TEST', 'work': 'EDICION-TEST', 'project': 'prueba',
+            'profile': 'prueba', 'country': 'mx', 'city': 'prueba'}
 
 
 def run(*args, **kwargs):
@@ -112,7 +114,7 @@ def check_root(root):
 
 def fill_card(root, kind):
     """A card's content as a camera leaves it; the card is emptied first (it is a test image)."""
-    from tests.test_devices import dng, jpeg
+    from tests.sandbox_photos import dng, jpeg
     mount = Path(attach(root, CARDS[kind]))
     for entry in mount.iterdir():
         if entry.name.startswith('.'):
@@ -182,7 +184,7 @@ def create(root):
         if role != 'card':
             mount = attach(root, name)
             rpc(root, 'register_volume', {'root': mount, 'name': name, 'role': role})
-    rpc(root, 'defaults', {'archive': 'MEDIA-TEST', 'work': 'EDICION-TEST', 'project': 'prueba'})
+    rpc(root, 'defaults', DEFAULTS)
     for kind in ('sony', 'drone'):
         mount, count = fill_card(root, kind)
         print('card', kind, '→', mount, count, 'files')
@@ -227,7 +229,7 @@ def reset(root, engine):
     for name, (_, _, role) in DISKS.items():
         if role != 'card':
             rpc(root, 'register_volume', {'root': attach(root, name), 'name': name, 'role': role}, engine)
-    rpc(root, 'defaults', {'archive': 'MEDIA-TEST', 'work': 'EDICION-TEST', 'project': 'prueba'}, engine)
+    rpc(root, 'defaults', DEFAULTS, engine)
 
 
 def pcm_wav(seconds, rate=48000, channels=2, width=3):
@@ -264,7 +266,7 @@ def ingest(root, kind, engine, cleanup=True, with_mission=False):
     planned = rpc(root, 'plan_document', params, engine, check=False)
     if not planned.get('ok'):
         # A refused plan is a result too.
-        return {'plan_error': planned.get('error', {}).get('code'), 'card_after': files_under(card),
+        return {'plan_error': planned.get('error', {}), 'card_after': files_under(card),
                 'card_retained': files_under(card) == card_before,
                 'archive': files_under(attach(root, 'MEDIA-TEST')), 'work': files_under(attach(root, 'EDICION-TEST'))}
     document = planned['data']
@@ -290,7 +292,7 @@ def check_ingest(root, kind, cleanup=True, with_mission=False):
     result = ingest(root, kind, 'rust', cleanup, with_mission)
     if 'plan_error' in result:
         print('%s card: plan refused: %s | left on card: %d' % (kind, result['plan_error'], len(result['card_after'])))
-        accepted = (kind == 'drone' and cleanup and not with_mission and result['plan_error'] == 'mission_export_missing'
+        accepted = (kind == 'drone' and cleanup and not with_mission and result['plan_error'].get('code') == 'mission_export_missing'
                     and result['card_retained'] and not result['archive'] and not result['work'])
     else:
         print('%s card%s: apply: %s | archive files: %d | work files: %d | left on card: %d' % (
