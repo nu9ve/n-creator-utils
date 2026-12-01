@@ -34,6 +34,7 @@ struct DraftUnit: Identifiable, Equatable {
     /// Device decided from the file's own EXIF (recipe or confirmed registry); empty when it still needs a choice.
     var deviceCategory = ""
     var deviceLabel = ""
+    var deviceNeedsConfirmation = false
     /// Mission or not from the archive's registry while inspecting (matched / none / pending_export); the plan decides again.
     var missionState = ""
     var missionPlan = ""
@@ -54,10 +55,15 @@ struct DraftUnit: Identifiable, Equatable {
     var canCopyForEditing: Bool { !isSupport && !isOther && !discard && !convertsHandycamMovie }
     var previewPath: String? {
         if !manifestPreviewPath.isEmpty { return manifestPreviewPath }
-        return paths.first { path in
-            let lower = path.lowercased()
-            return !lower.contains("/thmbnl/") && ["jpg", "jpeg", "png", "heic", "dng", "cr2", "cr3", "arw", "mov", "mp4", "mpg", "mts", "wav", "insv", "insp"].contains(URL(fileURLWithPath: path).pathExtension.lowercased())
+        let candidates = paths.filter { !$0.lowercased().contains("/thmbnl/") }
+        // A playable proxy or a companion JPEG can represent the whole unit.
+        let preferred = isInsta360 ? ["lrv", "jpg", "jpeg", "insp"] : ["jpg", "jpeg", "insp"]
+        for extensions in [preferred, ["png", "heic", "mov", "mp4", "mpg", "mts", "wav", "insv", "dng", "cr2", "cr3", "arw"]] {
+            if let path = candidates.first(where: { extensions.contains(URL(fileURLWithPath: $0).pathExtension.lowercased()) }) {
+                return path
+            }
         }
+        return nil
     }
     /// Drone/360 only when explicitly classified; never inferred from the DJI brand.
     var displayCategory: String {
@@ -65,7 +71,10 @@ struct DraftUnit: Identifiable, Equatable {
         return effective == "dji-drone" ? "drone" : ["dji-360", "insta360"].contains(effective) ? "360" : category
     }
     var isInsta360: Bool { detectedFamily == "insta360" }
-    var needsCameraReview: Bool { !isSupport && !discard && camera == "auto" && deviceCategory.isEmpty && detectedCamera.lowercased().hasPrefix("dji") }
+    var needsCameraReview: Bool {
+        !isSupport && !isOther && !discard && camera == "auto" && deviceCategory.isEmpty
+            && (deviceNeedsConfirmation || detectedFamily == "dji" || detectedCamera.lowercased().hasPrefix("dji"))
+    }
     var isSupport: Bool { category == "support" }
 }
 
@@ -360,6 +369,9 @@ enum OperationScope { case ingest, library, space, settings, source }
     }
     var noWork: Bool { isHandycamArchiveOnly || copyChoice == "none" || (copyChoice == "some" && !units.contains(where: \.copyForEditing)) }
     var ingestStep: IngestStep = .source
+    var ingestInputRequest = 0
+    var controllerPageFirstSource = ""
+    @ObservationIgnored private var focusProjectAfterInspection = ""
     var activeJobID = ""
     var jobProgress: JSONValue?
     var lastResult: JSONValue?
@@ -370,6 +382,7 @@ enum OperationScope { case ingest, library, space, settings, source }
     @ObservationIgnored var openImporter: (() -> Void)?
     /// The compact window on the current route (U1.7).
     @ObservationIgnored var openCompact: (() -> Void)?
+    @ObservationIgnored var dismissCompact: (() -> Void)?
     @ObservationIgnored var openSettings: ((String) -> Void)?
     @ObservationIgnored var statusChanged: (() -> Void)?
     @ObservationIgnored var eventTask: Task<Void, Never>?
@@ -1065,7 +1078,8 @@ enum OperationScope { case ingest, library, space, settings, source }
                 }
                 unit.detectedCamera = unit.detectedFamily
                 let device = value["device"]
-                unit.deviceCategory = device["requires_confirmation"].bool ? "" : device["category"].string
+                unit.deviceNeedsConfirmation = device["requires_confirmation"].bool
+                unit.deviceCategory = unit.deviceNeedsConfirmation ? "" : device["category"].string
                 unit.deviceLabel = device["label"].string.isEmpty ? device["source"].string : device["label"].string
                 if !unit.deviceLabel.isEmpty { unit.detectedCamera = unit.deviceLabel }
                 if unit.convertsHandycamMovie {
@@ -1086,6 +1100,10 @@ enum OperationScope { case ingest, library, space, settings, source }
             }
             gridSelection = gridSelection.intersection(units.map(\.id))
             loadedSourceKey = key; plan = nil
+            if focusProjectAfterInspection == path {
+                focusProjectAfterInspection = ""
+                if !projectIsReady { ingestInputRequest += 1 }
+            }
             message = String(localized: "\(units.count) unidades · \(data["skipped"].array.count) capturas activas omitidas")
         } catch {
             if !Task.isCancelled, sourceKey == key, pendingReadID == readID { discoveryError = error.localizedDescription }
@@ -1136,6 +1154,34 @@ enum OperationScope { case ingest, library, space, settings, source }
         route = .ingest; ingestStep = .source
         if UserDefaults.standard.bool(forKey: "autoInspect") { discover() }
     }
+    /// The same order for the source row and the MIDI pads. Previously mounted camera cards precede generic media.
+    var ingestCards: [JSONValue] {
+        sourceCards.enumerated().sorted { lhs, rhs in
+            let left = cardArrivals[lhs.element["path"].string], right = cardArrivals[rhs.element["path"].string]
+            if left != right { return (left ?? .distantPast) > (right ?? .distantPast) }
+            let leftCamera = lhs.element["hint"]["family"].string
+            let rightCamera = rhs.element["hint"]["family"].string
+            let leftKnown = !leftCamera.isEmpty && leftCamera != "generic"
+            let rightKnown = !rightCamera.isEmpty && rightCamera != "generic"
+            if leftKnown != rightKnown { return leftKnown }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+    func selectIngestCard(_ path: String) {
+        guard !busy, let card = card(path), !card["reading"].bool else { return }
+        previewCard(path)
+        if contentLoaded {
+            focusProjectAfterInspection = ""
+            if !projectIsReady { ingestInputRequest += 1 }
+        } else {
+            focusProjectAfterInspection = path
+        }
+    }
+    func toggleWindowMode() {
+        if presentation == .full { route = .ingest; changeMode?(.compact) }
+        else { changeMode?(.full) }
+    }
+
     /// Show a card's content (read only). Keeps the current window mode; the grid fills as files are read.
     func previewCard(_ path: String) {
         if source != path || sourceKind != "card" || (!contentLoaded && !discoveryLoading) {
@@ -1144,10 +1190,9 @@ enum OperationScope { case ingest, library, space, settings, source }
         route = .ingest
         goToStep(.content)
     }
-    /// Start the backup flow for a card: its content is read and the flow step opens; the plan is still reviewed.
+    /// Start the backup from its source. Inspection may find a project on every unit.
     func prepareCardBackup(_ path: String) {
         previewCard(path)
-        goToStep(.destinations)
     }
     func newIngest() {
         ingestFromSaveAll = false
@@ -1176,21 +1221,39 @@ enum OperationScope { case ingest, library, space, settings, source }
          String(cleanup), String(deferWork), String(archiveExceptionConfirmed),
          units.map { [$0.id, $0.project, $0.profile, $0.country, $0.camera, String($0.copyForEditing), String($0.includeOther), String($0.workRaw)].joined(separator: "|") }.joined(separator: ";")].joined(separator: "\n")
     }
+    var canEnterIngestFlow: Bool {
+        !source.isEmpty && contentLoaded && projectIsReady && !units.contains(where: \.needsCameraReview)
+    }
+    var waitsForMissionExport: Bool {
+        cleanup && contentLoaded && units.contains { !$0.discard && $0.missionState == "pending_export" }
+    }
     var canPrepareFlow: Bool {
         if sourceKind == "delivery" { return !source.isEmpty && !archive.isEmpty }
         let offlineWork = !noWork && !volumes.contains { $0["id"].string == work && $0["online"].bool }
-        return !source.isEmpty && !archive.isEmpty
-            && (!contentLoaded || (planBlockers.isEmpty && (!offlineWork || archiveExceptionConfirmed)))
+        return canEnterIngestFlow && planBlockers.isEmpty && (!offlineWork || archiveExceptionConfirmed)
     }
-    /// Only what the planner truly needs; everything else has a default or is reviewed in the plan.
+    /// The same availability drives the window, its keyboard shortcut and the controller light.
+    var canAdvanceIngest: Bool {
+        guard !busy, !discoveryLoading else { return false }
+        switch ingestStep {
+        case .source, .content: return canEnterIngestFlow
+        case .destinations, .review:
+            if plan == nil { return canPrepareFlow && (!ingestFromSaveAll || error.isEmpty) }
+            return error.isEmpty && (!ingestFromSaveAll || !saveAllUpdating)
+        case .run: return false
+        }
+    }
     var planBlockers: [String] {
         var reasons: [String] = []
-        if source.isEmpty { reasons.append(String(localized: "Elige una fuente")) }
-        // Stalker sessions carry their own projects: inspect first, then decide.
-        if !projectIsReady && !(sourceKind == "stalker" && !contentLoaded) { reasons.append(sourceKind == "stalker" ? String(localized: "Nombra el proyecto del lote o de cada sesión") : String(localized: "Nombra el proyecto")) }
+        if source.isEmpty { return [String(localized: "Elige una fuente")] }
+        if !contentLoaded && sourceKind != "delivery" {
+            return [String(localized: "Inspeccionar")]
+        }
+        if !projectIsReady { reasons.append(sourceKind == "stalker" ? String(localized: "Nombra el proyecto del lote o de cada sesión") : String(localized: "Nombra el proyecto")) }
         if archive.isEmpty { reasons.append(String(localized: "Elige un disco de respaldo")) }
         if copyChoice == "some" && !units.contains(where: \.copyForEditing) && contentLoaded { reasons.append(String(localized: "Marca qué copiar al SSD o elige «Ninguno»")) }
         if units.contains(where: \.needsCameraReview) { reasons.append(String(localized: "Clasifica los archivos DJI")) }
+        if waitsForMissionExport { reasons.append(String(localized: "Hay fotos que esperan el export de misión")) }
         return reasons
     }
     func goToStep(_ step: IngestStep) {
@@ -1201,13 +1264,29 @@ enum OperationScope { case ingest, library, space, settings, source }
         }
     }
     func nextStep() {
+        guard !busy, !discoveryLoading else { return }
+        if ingestStep == .run { newIngest(); return }
+        guard canAdvanceIngest else {
+            if ingestFromSaveAll && !error.isEmpty && reviewedPlan == nil {
+                route = .home; showSaveAll = true
+                return
+            }
+            if !source.isEmpty && !contentLoaded && sourceKind != "delivery" { discover(); return }
+            if source.isEmpty || !projectIsReady || units.contains(where: \.needsCameraReview) {
+                if [.destinations, .review].contains(ingestStep) && sourceKind != "delivery" { goToStep(.content) }
+                ingestInputRequest += 1
+            } else if waitsForMissionExport {
+                ingestInputRequest += 1
+            }
+            return
+        }
         switch ingestStep {
         case .source, .content: goToStep(.destinations)
         case .destinations, .review:
             if plan == nil { reviewPlan() }
             else if ingestFromSaveAll { addToSaveAll() }
             else { apply() }
-        case .run: newIngest()
+        case .run: break
         }
     }
     func previousStep() {
@@ -1225,7 +1304,13 @@ enum OperationScope { case ingest, library, space, settings, source }
         Task {
             if !contentLoaded { await discoverAndWait() }
             guard sourceKey == expectedSource else { return }
-            if !planBlockers.isEmpty { ingestStep = units.contains(where: \.needsCameraReview) ? .content : ingestStep; return }
+            if !planBlockers.isEmpty {
+                if !projectIsReady || units.contains(where: \.needsCameraReview) {
+                    goToStep(.content)
+                    ingestInputRequest += 1
+                }
+                return
+            }
             requestPlan()
         }
     }

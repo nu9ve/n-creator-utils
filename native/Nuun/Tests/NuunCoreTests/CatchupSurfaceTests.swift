@@ -65,10 +65,10 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(byAction(cycle)["catchup.start"]?.light?.motion == .pulse)
         let sparks = cycle.effects.first
         #expect(sparks?.kind == .particles && sparks?.region == .quadrant && sparks?.anchor == "pad-1-8" && sparks?.energy == 0.25)
-        // The sheet: the button bright, sparks gather, green and red lit.
+        // The sheet lights only the controls for the current step.
         cycle.screen = .sheet
         states = byAction(cycle)
-        #expect(states["catchup.start"]?.state == .active && cycle.effects.first?.kind == .converge && cycle.effects.first?.id == sparks?.id)
+        #expect(states["catchup.start"]?.state == .off && cycle.effects.allSatisfy { $0.anchor != CatchupCycle.anchor })
         #expect(states["nuun.confirm"]?.light?.color == .green && states["nuun.cancel"]?.light?.color == .red)
         // Applying: glow; green waits, red pauses (pulse).
         cycle.phase = .running(0.5); cycle.busy = true
@@ -109,17 +109,18 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         let file = try MIDIMapFile.decode(Data(contentsOf: surface.mapFile!))
         #expect(surface.mapFile!.path.hasSuffix("controllers/_/nuun.json"))
         #expect(file.enabled && file.devices.first?.profile == "novation-launchpad-pro")
-        #expect(file.devices.first?.mappings.map(\.control) == ["pad-1-8", "pad-8-8", "pad-8-1"])
+        #expect(file.devices.first?.mappings.compactMap(\.control) == CatchupSurface.factoryMappings.map(\.control))
         // A map from before green and red (the first E2 build) gets them; one the person moved keeps its place.
         var old = MIDIMapFile(enabled: true, devices: [MIDIDeviceMap(match: "Launchpad Pro", profile: "novation-launchpad-pro",
                                                                      mappings: [MIDIMapping(.control("pad-1-8"), action: "catchup.start"),
                                                                                 MIDIMapping(.control("pad-8-8"), action: "nuun.cancel")])])
+        #expect(CatchupSurface.addMissing(&old))
         #expect(!CatchupSurface.addMissing(&old))
-        #expect(old.devices[0].mappings.map { "\($0.control!)=\($0.action)" } == ["pad-1-8=catchup.start", "pad-8-8=nuun.cancel"])
+        #expect(old.devices[0].mappings.prefix(2).map { "\($0.control!)=\($0.action)" } == ["pad-1-8=catchup.start", "pad-8-8=nuun.cancel"])
         var first = MIDIMapFile(enabled: true, devices: [MIDIDeviceMap(match: "Launchpad Pro", profile: "novation-launchpad-pro",
                                                                        mappings: [MIDIMapping(.control("pad-1-8"), action: "catchup.start")])])
         #expect(CatchupSurface.addMissing(&first))
-        #expect(first.devices[0].mappings.map(\.control) == ["pad-1-8", "pad-8-8", "pad-8-1"])
+        #expect(first.devices[0].mappings.compactMap(\.control) == CatchupSurface.factoryMappings.map(\.control))
         #expect(!CatchupSurface.addMissing(&first))
         // Off stays off.
         surface.setEnabled(false)
@@ -154,7 +155,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         let hello = agent.received[0]
         #expect(hello["app"] as? String == "nuun")
         let ids = (hello["catalog"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
-        #expect(ids == ["catchup.start", "nuun.confirm", "nuun.cancel"])
+        #expect(ids == CatchupSurface.catalog(.cyan).map(\.id))
         agent.send(welcome05)
         try await Task.sleep(for: .milliseconds(100))
         surface.focus()
@@ -176,8 +177,8 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(await eventually { opened == 1 })
         #expect(steps.isEmpty)
         surface.update(screen: .sheet, pending: 100, busy: false)
-        #expect(await eventually { agent.effects().contains { $0["kind"] as? String == "converge" } })
-        #expect(agent.state() == "active" && agent.state(CatchupCycle.confirm) == "available" && agent.state(CatchupCycle.cancel) == "available")
+        #expect(await eventually { agent.stops().contains("catchup") && agent.state(CatchupCycle.confirm) == "available" })
+        #expect(agent.state() == "off" && agent.state(CatchupCycle.confirm) == "available" && agent.state(CatchupCycle.cancel) == "available")
         press(agent)                                   // the button again on the sheet: nothing
         press(agent, CatchupCycle.confirm); press(agent, CatchupCycle.cancel)
         #expect(await eventually { steps == [.primary, .secondary] })
@@ -227,12 +228,12 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
 
         surface.update(screen: .sheet, pending: 10, busy: false)
         surface.started()
-        #expect(await eventually { agent.state() == "active" })
+        #expect(await eventually { agent.state() == "off" && agent.state(CatchupCycle.confirm) == "off" })
         agent.clear()
         surface.finished(success: false)
-        #expect(await eventually { agent.state() == "warning" && agent.stops().contains("catchup.glow") })
+        #expect(await eventually { agent.state(CatchupCycle.confirm) == "warning" && agent.stops().contains("catchup.glow") })
         #expect(!agent.effects().contains { $0["kind"] as? String == "finish" })
-        #expect(await eventually { surface.cycle.phase == .idle && agent.effects().contains { $0["kind"] as? String == "converge" } })
+        #expect(await eventually { surface.cycle.phase == .idle && agent.state(CatchupCycle.confirm) == "available" })
     }
 
     @Test func agentWithoutEffectsGetsOnlyTheLights() async throws {
@@ -264,7 +265,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         let back = try CatchupFakeAgent(folder: dir)
         defer { back.stop() }
         #expect(await eventually { back.types().first == "hello" })
-        #expect(back.state() == "active" && back.state(CatchupCycle.cancel) == "available")
+        #expect(back.state() == "off" && back.state(CatchupCycle.cancel) == "available")
         back.send(welcome05)
         #expect(await eventually { back.effects().contains { $0["kind"] as? String == "glow" } })
         #expect(!back.effects().contains { $0["kind"] as? String == "burst" })
@@ -299,10 +300,12 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         // The full window's ingest: no «Transferir».
         #expect(start(cycle).state == .off && cycle.effects.allSatisfy { $0.anchor != CatchupCycle.anchor })
         cycle.compact = true
-        #expect(start(cycle).state == .available && start(cycle).light?.color == .green && start(cycle).light?.motion == .solid)
-        cycle.awaiting = true
-        #expect(start(cycle).light?.motion == .pulse)
-        #expect(cycle.effects.first?.kind == .converge && cycle.effects.first?.color == .green && cycle.effects.first?.rgb == nil)
+        #expect(start(cycle).state == .off)
+        let confirm = { (c: CatchupCycle) in c.states.first { $0.action == CatchupCycle.confirm }! }
+        #expect(confirm(cycle).light == MIDILight(.green))
+        cycle.advance = .blocked
+        #expect(confirm(cycle).light == MIDILight(.green, dim: true))
+        #expect(cycle.effects.allSatisfy { $0.color != .green })
         cycle.busy = true; cycle.transfer = 0.5
         #expect(start(cycle).state == .active && cycle.effects.first?.kind == .glow && cycle.effects.first?.level == 0.35)
         #expect(cycle.effects.first?.color == .green)
@@ -328,7 +331,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(agent.effects().last?["color"] as? String == "green")
     }
 
-    @Test func transferPressIsTheNextStep() async throws {
+    @Test func onlyTheLowerGreenStepsInCompactIngest() async throws {
         let dir = shortFolder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let (agent, surface) = try await connected(dir)
@@ -337,17 +340,20 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         var opened = 0, steps: [CatchupSurface.Step] = []
         surface.onOpen = { opened += 1 }
         surface.onStep = { steps.append($0) }
-        surface.update(screen: .panel, pending: 100, busy: false, compact: true, awaiting: true)
-        #expect(await eventually { agent.effects().contains { $0["kind"] as? String == "converge" && $0["color"] as? String == "green" } })
-        #expect(agent.effects().contains { $0["id"] as? String == "confirm.sparks" })
+        surface.update(screen: .panel, pending: 100, busy: false, compact: true, advance: .blocked)
+        #expect(await eventually { agent.effects().contains { $0["id"] as? String == "cancel.sparks" } })
         press(agent)
+        press(agent, CatchupCycle.confirm)
         #expect(await eventually { steps == [.primary] })
         #expect(opened == 0)
+        #expect(agent.effects().allSatisfy { $0["id"] as? String != "step.burst" })
+        surface.update(screen: .panel, pending: 100, busy: false, compact: true, advance: .ready)
+        #expect(await eventually { agent.effects().contains { $0["id"] as? String == "confirm.sparks" } })
         press(agent, CatchupCycle.confirm)
         #expect(await eventually { steps == [.primary, .primary] })
         #expect(await eventually { agent.effects().contains { $0["id"] as? String == "step.burst" && $0["anchor"] as? String == "pad-8-8" && $0["once"] as? Bool == true } })
         // Copying: glow with the progress; the button waits.
-        surface.update(screen: .panel, pending: 100, busy: true, compact: true, awaiting: false, transfer: 0.2)
+        surface.update(screen: .panel, pending: 100, busy: true, compact: true, advance: .off, transfer: 0.2)
         #expect(await eventually { agent.effects().last?["kind"] as? String == "glow" && agent.effects().last?["level"] as? Double == 0.2 })
         press(agent)
         try await Task.sleep(for: .milliseconds(100))
@@ -357,6 +363,29 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         // Done and back to Inicio: the glow goes, the catch-up sparks come back.
         surface.update(screen: .home, pending: 100, busy: false)
         #expect(await eventually { agent.stops().contains("catchup.glow") && agent.effects().last?["kind"] as? String == "particles" })
+    }
+
+    @Test func cardPadsPageAndSelectOnlyInCompactInput() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        let cards = (1...8).map { "card-\($0)" }
+        var selected: [String] = []
+        var resized = 0
+        surface.onSource = { selected.append($0) }
+        surface.onResize = { resized += 1 }
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true, sources: cards, canResize: true)
+        #expect(surface.cycle.shownSources == Array(cards.prefix(6)))
+        surface.press(CatchupCycle.sourceSlots[0])
+        surface.press(CatchupCycle.nextSources)
+        #expect(surface.cycle.shownSources == Array(cards.suffix(2)))
+        surface.press(CatchupCycle.sourceSlots[2])
+        surface.press(CatchupCycle.sourceSlots[1])
+        surface.press(CatchupCycle.resize)
+        #expect(selected == ["card-1", "card-8"] && resized == 1)
+        surface.update(screen: .sheet, pending: 0, busy: false, compact: true, sources: cards)
+        #expect(surface.cycle.shownSources.isEmpty && surface.cycle.sourcePage == 0)
+        surface.press(CatchupCycle.sourceSlots[0])
+        surface.press(CatchupCycle.resize)
+        #expect(selected.count == 2 && resized == 1)
     }
 
     @Test func quittingTurnsEverythingOffBeforeBye() async throws {

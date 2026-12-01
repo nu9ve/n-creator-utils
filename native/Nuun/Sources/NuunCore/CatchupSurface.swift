@@ -13,9 +13,8 @@ import OSLog
 // Decided by the user (2026-11-29): the button opens «Poner al día» on screen, as the app's button does; green moves
 // one step per press (Revisar selección → Calcular impacto → Aplicar lote, and the ingest of a pending item with its
 // default flow); red goes back a step, closes from the first one and pauses while it applies. Nothing is applied that
-// the screen did not show. In the compact window (the ingest), the same button is «Transferir», in the suite's green:
-// the same step as green, with `converge` while a plan waits and `glow` while it copies (decided by the user, same day;
-// a lines effect is asked of the core for the next minor version).
+// the screen did not show. In compact ingest the upper pad shows transfer progress while copying; the lower
+// green pad is the only advance control and dims when it can only draw attention to a missing input.
 
 /// What the buttons and the effects mean, as a pure function of nüün's state (proposal §5).
 public struct CatchupCycle: Equatable, Sendable {
@@ -44,6 +43,17 @@ public struct CatchupCycle: Equatable, Sendable {
     public static let action = "catchup.start", confirm = "nuun.confirm", cancel = "nuun.cancel"
     /// Decision 1 of the proposal (§6): the button and the top right 4×4 of the grid. Green and red: the bottom corners.
     public static let anchor = "pad-1-8", confirmControl = "pad-8-8", cancelControl = "pad-8-1"
+    public static let resize = "nuun.window.resize", previousSources = "nuun.sources.previous", nextSources = "nuun.sources.next"
+    public static let sourceSlots = (1...6).map { "nuun.source.\($0)" }
+    public var sources: [String] = []
+    public var selectedSource = ""
+    public var sourcePage = 0
+    public var canResize = false
+    public var shownSources: [String] {
+        Array(sources.dropFirst(sourcePage * Self.sourceSlots.count).prefix(Self.sourceSlots.count))
+    }
+    public var hasNextSources: Bool { (sourcePage + 1) * Self.sourceSlots.count < sources.count }
+
     /// Effect ids. `catchup` goes from particles to converge by replacement, so the agent keeps its phase.
     public static let sparks = "catchup", glow = "catchup.glow", burst = "catchup.burst", done = "catchup.done"
     /// Green and red: medium sparks around each while they can be pressed, and a big burst from the one pressed
@@ -60,10 +70,11 @@ public struct CatchupCycle: Equatable, Sendable {
     /// The theme's color, and the closest of the nine.
     public var color: MIDIColor = .cyan
     public var rgb: MIDILight.RGB?
-    /// The compact window is in front, on the ingest: the button is «Transferir».
+    /// Compact ingest reserves the upper pad for copy progress.
     public var compact = false
-    /// A plan waits on screen for the next step.
-    public var awaiting = false
+    /// The lower green follows the ingest footer.
+    public enum Advance: Equatable, Sendable { case off, blocked, ready }
+    public var advance: Advance = .ready
     /// The ingest copies, with its progress (0–1); nil when it does not.
     public var transfer: Double?
     /// The agent draws `sweep` (0.5.1): «Transferir» copies with bars across the rows instead of the glow.
@@ -71,7 +82,7 @@ public struct CatchupCycle: Equatable, Sendable {
 
     public init() {}
 
-    /// «Transferir»: the compact ingest in front.
+    /// The compact ingest can show copy progress.
     public var transferring: Bool { screen == .panel && compact }
 
     /// Decision 4 (§6): `min(1, pending / 200)`; nothing pending, no particles.
@@ -87,6 +98,8 @@ public struct CatchupCycle: Equatable, Sendable {
     var running: Bool { if case .running = phase { true } else { false } }
     /// Green and red have something to press.
     public var stepping: Bool { screen == .sheet || screen == .panel }
+    private var stepAdvance: Advance { screen == .panel ? advance : .ready }
+    public var canPressPrimary: Bool { stepping && !busy && !running && stepAdvance != .off }
 
     /// The lights of the three actions.
     public var states: [SurfaceClient.State] {
@@ -96,19 +109,31 @@ public struct CatchupCycle: Equatable, Sendable {
         case (.home, .idle) where busy: start = .init(Self.action, .off)
         case (.home, .idle): start = .init(Self.action, .available, light: MIDILight(color, dim: true, motion: pending > 0 ? .pulse : .solid, rgb: rgb))
         case (.home, .finishing): start = .init(Self.action, .available, light: MIDILight(color, dim: true, rgb: rgb))
-        case (.home, .failed), (.sheet, .failed): start = .init(Self.action, .warning)
-        case (.home, .running), (.sheet, _): start = .init(Self.action, .active, light: light)
+        case (.home, .failed): start = .init(Self.action, .warning)
+        case (.home, .running): start = .init(Self.action, .active, light: light)
         case (.panel, _) where transferring && transfer != nil: start = .init(Self.action, .active, light: MIDILight(.green))
-        case (.panel, _) where transferring && !busy:
-            start = .init(Self.action, .available, light: MIDILight(.green, motion: awaiting ? .pulse : .solid))
         default: start = .init(Self.action, .off)
         }
-        let green = stepping && !busy ? SurfaceClient.State(Self.confirm, .available, light: MIDILight(.green))
-                                      : SurfaceClient.State(Self.confirm, .off)
+        let green: SurfaceClient.State
+        if screen == .sheet && phase == .failed { green = .init(Self.confirm, .warning) }
+        else if canPressPrimary { green = .init(Self.confirm, .available, light: MIDILight(.green, dim: stepAdvance == .blocked)) }
+        else { green = .init(Self.confirm, .off) }
         // While it applies, red pauses: it pulses.
         let red = stepping ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, motion: busy ? .pulse : .solid))
                            : SurfaceClient.State(Self.cancel, .off)
-        return [start, green, red]
+        func navigationLight(_ action: String, available: Bool) -> SurfaceClient.State {
+            guard available, !busy else { return .init(action, .off) }
+            return .init(action, .available, light: MIDILight(.cyan, dim: true))
+        }
+        let resize = navigationLight(Self.resize, available: canResize)
+        let navigation = [navigationLight(Self.previousSources, available: sourcePage > 0),
+                          navigationLight(Self.nextSources, available: hasNextSources)]
+        let cards = Self.sourceSlots.enumerated().map { index, action in
+            guard !busy, shownSources.indices.contains(index) else { return SurfaceClient.State(action, .off) }
+            let selected = shownSources[index] == selectedSource
+            return SurfaceClient.State(action, selected ? .active : .available, light: MIDILight(selected ? .white : .blue))
+        }
+        return [start, green, red, resize] + navigation + cards
     }
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
@@ -119,41 +144,35 @@ public struct CatchupCycle: Equatable, Sendable {
     /// Medium sparks around green and red while a screen waits for them; nothing while it applies or copies.
     var steps: [SurfaceClient.Effect] {
         guard stepping, !busy, !running else { return [] }
-        return [SurfaceClient.Effect(id: Self.confirmSparks, kind: .particles, anchor: Self.confirmControl, region: .ring, color: .green, energy: 0.35),
-                SurfaceClient.Effect(id: Self.cancelSparks, kind: .particles, anchor: Self.cancelControl, region: .ring, color: .red, energy: 0.2)]
+        let cancel = SurfaceClient.Effect(id: Self.cancelSparks, kind: .particles, anchor: Self.cancelControl, region: .ring, color: .red, energy: 0.2)
+        guard stepAdvance == .ready else { return [cancel] }
+        return [SurfaceClient.Effect(id: Self.confirmSparks, kind: .particles, anchor: Self.confirmControl, region: .ring, color: .green, energy: 0.35), cancel]
     }
 
     var main: [SurfaceClient.Effect] {
         switch (screen, phase) {
         case (.home, .running(let fraction)), (.sheet, .running(let fraction)):
-            return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: Self.anchor, region: .all,
+            return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: screen == .sheet ? Self.confirmControl : Self.anchor, region: .all,
                                          color: color, rgb: rgb, level: Self.glowLevel(fraction))]
         case (.home, .idle) where !busy && pending > 0:
             return [SurfaceClient.Effect(id: Self.sparks, kind: .particles, anchor: Self.anchor, region: .quadrant,
                                          color: color, rgb: rgb, energy: Self.energy(pending))]
-        // The sheet asks for a decision: the sparks gather around the button.
-        case (.sheet, .idle):
-            return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant,
-                                         color: color, rgb: rgb, energy: max(0.25, Self.energy(pending)))]
         case (.panel, _) where transferring:
-            if let transfer {
-                // The bars brighten with the progress; an agent before 0.5.1 gets the glow.
-                return [SurfaceClient.Effect(id: Self.glow, kind: lines ? .sweep : .glow, anchor: Self.anchor, region: .all, color: .green,
-                                             level: lines ? max(0.35, Self.glowLevel(transfer)) : Self.glowLevel(transfer))]
-            }
-            guard awaiting, !busy else { return [] }
-            return [SurfaceClient.Effect(id: Self.sparks, kind: .converge, anchor: Self.anchor, region: .quadrant, color: .green, energy: 0.5)]
+            guard let transfer else { return [] }
+            // The bars brighten with progress; an agent before 0.5.1 gets the glow.
+            return [SurfaceClient.Effect(id: Self.glow, kind: lines ? .sweep : .glow, anchor: Self.anchor, region: .all, color: .green,
+                                         level: lines ? max(0.35, Self.glowLevel(transfer)) : Self.glowLevel(transfer))]
         default:
             return []
         }
     }
 
     public static func burstEffect(_ cycle: CatchupCycle) -> SurfaceClient.Effect {
-        SurfaceClient.Effect(id: burst, kind: .burst, anchor: anchor, region: .all, color: cycle.color, rgb: cycle.rgb, once: true)
+        SurfaceClient.Effect(id: burst, kind: .burst, anchor: cycle.screen == .sheet ? confirmControl : anchor, region: .all, color: cycle.color, rgb: cycle.rgb, once: true)
     }
 
     public static func finishEffect(_ cycle: CatchupCycle) -> SurfaceClient.Effect {
-        SurfaceClient.Effect(id: done, kind: .finish, anchor: anchor, region: .all, color: cycle.color, rgb: cycle.rgb, once: true)
+        SurfaceClient.Effect(id: done, kind: .finish, anchor: cycle.screen == .sheet ? confirmControl : anchor, region: .all, color: cycle.color, rgb: cycle.rgb, once: true)
     }
 }
 
@@ -174,6 +193,8 @@ public final class CatchupSurface {
     public var onOpen: (() -> Void)?
     /// Green or red, on a screen that has steps.
     public var onStep: ((Step) -> Void)?
+    public var onSource: ((String) -> Void)?
+    public var onResize: (() -> Void)?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
@@ -203,8 +224,9 @@ public final class CatchupSurface {
 
     static let factoryMappings: [(control: String, action: String)] = [
         (CatchupCycle.anchor, CatchupCycle.action), (CatchupCycle.confirmControl, CatchupCycle.confirm),
-        (CatchupCycle.cancelControl, CatchupCycle.cancel),
-    ]
+        (CatchupCycle.cancelControl, CatchupCycle.cancel), ("pad-1-1", CatchupCycle.resize),
+        ("pad-2-1", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
+    ] + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 2)", $0.element) }
 
     /// The factory map: the three actions on the Launchpad Pro, on.
     public static func factoryMap() -> MIDIMapFile {
@@ -216,10 +238,15 @@ public final class CatchupSurface {
     /// person's own mappings are never moved. True if something was added.
     public static func addMissing(_ file: inout MIDIMapFile) -> Bool {
         var changed = false
+        let profile = MIDIProfile.bundled().first { $0.id == "novation-launchpad-pro" }
         for index in file.devices.indices where file.devices[index].profile == "novation-launchpad-pro" {
             for (control, action) in factoryMappings {
                 let device = file.devices[index]
-                guard device.mappings(action: action).isEmpty, !device.mappings.contains(where: { $0.control == control }) else { continue }
+                let assignedByAddress = profile?.control(control).map {
+                    device.mapping(for: $0.key, profile: profile) != nil
+                } ?? false
+                guard device.mappings(action: action).isEmpty, !assignedByAddress,
+                      !device.mappings.contains(where: { $0.control == control }) else { continue }
                 file.devices[index].mappings.append(MIDIMapping(.control(control), action: action))
                 changed = true
             }
@@ -228,9 +255,15 @@ public final class CatchupSurface {
     }
 
     public static func catalog(_ color: MIDIColor) -> [SurfaceClient.Item] {
-        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día o transferir", group: "Inicio", color: color),
+        [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día", group: "Inicio", color: color),
          SurfaceClient.Item(id: CatchupCycle.confirm, title: "Siguiente paso", group: "Pantalla", color: .green),
-         SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás o pausar", group: "Pantalla", color: .red)]
+         SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás o pausar", group: "Pantalla", color: .red),
+         SurfaceClient.Item(id: CatchupCycle.resize, title: "Cambiar tamaño de ventana", group: "Pantalla", color: .cyan),
+         SurfaceClient.Item(id: CatchupCycle.previousSources, title: "Tarjetas anteriores", group: "Ingreso", color: .cyan),
+         SurfaceClient.Item(id: CatchupCycle.nextSources, title: "Más tarjetas", group: "Ingreso", color: .cyan)]
+        + CatchupCycle.sourceSlots.enumerated().map {
+            SurfaceClient.Item(id: $0.element, title: "Tarjeta \($0.offset + 1)", group: "Ingreso", color: .blue)
+        }
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -274,12 +307,19 @@ public final class CatchupSurface {
     public func focus() { client?.focus() }
 
     /// nüün's state: the screen in front, what is pending and whether an operation runs.
-    /// `compact`, `awaiting` and `transfer` say what the compact ingest shows («Transferir»).
+    /// `advance` and `transfer` describe the ingest footer and the copy progress.
     public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool,
-                       compact: Bool = false, awaiting: Bool = false, transfer: Double? = nil) {
+                       compact: Bool = false, advance: CatchupCycle.Advance = .ready, transfer: Double? = nil,
+                       sources: [String] = [], selectedSource: String = "", canResize: Bool = false) {
         var next = cycle
         next.screen = screen; next.pending = pending; next.busy = busy
-        next.compact = compact; next.awaiting = awaiting; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
+        next.compact = compact; next.advance = advance; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
+        next.sources = compact && screen == .panel ? sources : []
+        next.selectedSource = selectedSource; next.canResize = canResize
+        next.sourcePage = min(next.sourcePage, max(0, next.sources.count - 1) / CatchupCycle.sourceSlots.count)
+        if selectedSource != cycle.selectedSource, let index = next.sources.firstIndex(of: selectedSource) {
+            next.sourcePage = index / CatchupCycle.sourceSlots.count
+        }
         if next.screen != cycle.screen || next.busy != cycle.busy {
             log.info("pantalla \(String(describing: screen), privacy: .public) · ocupado \(busy) · pendientes \(pending)")
         }
@@ -330,22 +370,32 @@ public final class CatchupSurface {
         log.info("pulsación \(action, privacy: .public) · pantalla \(String(describing: self.cycle.screen), privacy: .public) · fase \(String(describing: self.cycle.phase), privacy: .public) · ocupado \(self.cycle.busy)")
         switch action {
         case CatchupCycle.action:
-            // «Transferir» in the compact ingest: the same step as green.
-            if cycle.transferring { if !cycle.busy { onStep?(.primary) }; return }
             guard cycle.screen == .home, !cycle.busy, cycle.phase == .idle else { return }
             onOpen?()
         case CatchupCycle.confirm:
-            guard cycle.stepping, !cycle.busy else { return }
-            client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.confirmControl,
-                                                region: .all, color: .green, once: true))
+            guard cycle.canPressPrimary else { return }
+            if cycle.screen != .panel || cycle.advance == .ready {
+                client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.confirmControl,
+                                                    region: .all, color: .green, once: true))
+            }
             onStep?(.primary)
         case CatchupCycle.cancel:
             guard cycle.stepping else { return }
             client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.cancelControl,
                                                 region: .all, color: .red, once: true))
             onStep?(.secondary)
+        case CatchupCycle.resize:
+            if cycle.canResize && !cycle.busy { onResize?() }
+        case CatchupCycle.previousSources, CatchupCycle.nextSources:
+            guard !cycle.busy else { return }
+            if action == CatchupCycle.previousSources && cycle.sourcePage > 0 { cycle.sourcePage -= 1 }
+            else if action == CatchupCycle.nextSources && cycle.hasNextSources { cycle.sourcePage += 1 }
+            else { return }
+            apply()
         default:
-            break
+            guard !cycle.busy, let slot = CatchupCycle.sourceSlots.firstIndex(of: action),
+                  cycle.shownSources.indices.contains(slot) else { return }
+            onSource?(cycle.shownSources[slot])
         }
     }
 

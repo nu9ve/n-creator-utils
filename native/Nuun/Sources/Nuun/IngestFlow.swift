@@ -10,6 +10,7 @@ func bytesLabel(_ value: Double) -> String { ByteCountFormatter.string(fromByteC
 struct IngestFlow: View {
     @Bindable var model: Model
     @State private var inputOptionsExpanded = true
+    @FocusState private var projectFocused: Bool
     var compact: Bool { model.presentation != .full }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -19,40 +20,55 @@ struct IngestFlow: View {
                     ErrorBanner(model: model)
                     if compact {
                         DisclosureGroup("Fuente y asignación", isExpanded: $inputOptionsExpanded) {
-                            SourceStep(model: model, compact: compact)
+                            SourceStep(model: model, compact: compact, projectFocused: $projectFocused)
                         }.fixedSize(horizontal: false, vertical: true)
-                    } else { SourceStep(model: model, compact: compact).fixedSize(horizontal: false, vertical: true) }
+                    } else { SourceStep(model: model, compact: compact, projectFocused: $projectFocused).fixedSize(horizontal: false, vertical: true) }
                     Divider()
                     ContentStep(model: model, compact: compact)
                 }
                 .padding(.horizontal, compact ? 14 : 20).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        ErrorBanner(model: model)
-                        if model.ingestStep == .run { RunStep(model: model) }
-                        else {
-                            if model.sourceKind != "delivery" {
-                                DestinationsStep(model: model, compact: compact)
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            ErrorBanner(model: model)
+                            if model.ingestStep == .run { RunStep(model: model) }
+                            else {
+                                if model.sourceKind != "delivery" {
+                                    DestinationsStep(model: model, compact: compact)
+                                }
+                                ReviewStep(model: model)
                             }
-                            ReviewStep(model: model)
+                        }
+                        .padding(.horizontal, compact ? 14 : 20).padding(.vertical, 14)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    .onChange(of: model.ingestInputRequest) { _, _ in
+                        if model.waitsForMissionExport {
+                            scroll.scrollTo("mission-requirement", anchor: .center)
                         }
                     }
-                    .padding(.horizontal, compact ? 14 : 20).padding(.vertical, 14)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .task(id: model.flowReviewKey) {
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled, [.destinations, .review].contains(model.ingestStep), model.plan == nil,
-                          !model.busy, model.sourceKind != "delivery", model.canPrepareFlow else { return }
-                    model.reviewPlan()
+                          !model.busy, model.sourceKind != "delivery" else { return }
+                    if !model.contentLoaded && !model.source.isEmpty && !model.discoveryLoading {
+                        model.discover()
+                    } else if model.canAdvanceIngest {
+                        model.reviewPlan()
+                    }
                 }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { IngestFooter(model: model) }
-        .onChange(of: model.contentLoaded) { _, loaded in if compact { inputOptionsExpanded = !loaded } }
-        .onAppear { if compact && model.contentLoaded { inputOptionsExpanded = false } }
+        .onChange(of: model.contentLoaded) { _, loaded in if compact { inputOptionsExpanded = !loaded || !model.projectIsReady } }
+        .onChange(of: model.ingestInputRequest) { _, _ in
+            inputOptionsExpanded = true
+            if !model.source.isEmpty && !model.projectIsReady { projectFocused = true }
+        }
+        .onAppear { if compact && model.contentLoaded { inputOptionsExpanded = !model.projectIsReady } }
     }
 }
 
@@ -85,7 +101,7 @@ struct StepBar: View {
                     .contentShape(palette.pill)
                 }
                 .buttonStyle(.plain)
-                .disabled(model.ingestLocked || (step == .destinations && model.source.isEmpty)
+                .disabled(model.ingestLocked || (step == .destinations && (model.busy || (!model.canEnterIngestFlow && model.sourceKind != "delivery")))
                           || (step == .run && model.lastResult == nil && !model.busy))
                 if step != .run { Image(systemName: "chevron.compact.right").foregroundStyle(palette.muted.opacity(0.6)) }
             }
@@ -109,30 +125,36 @@ struct IngestFooter: View {
             }
             Spacer(minLength: 0)
             if [.destinations, .review].contains(model.ingestStep) {
-                Button("Atrás") { model.previousStep() }.disabled(model.ingestLocked)
+                Button("Atrás") { model.ingestControllerStep(.secondary) }.disabled(model.ingestLocked)
+            } else if [.source, .content].contains(model.ingestStep) {
+                Button("Cerrar") { model.ingestControllerStep(.secondary) }.disabled(model.busy)
             }
             switch model.ingestStep {
             case .source, .content:
-                Button("Continuar al flujo", systemImage: "arrow.right") { model.goToStep(.destinations) }
-                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy || model.source.isEmpty)
+                Button("Continuar al flujo", systemImage: "arrow.right") { model.nextStep() }
+                    .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
+                    .disabled(model.busy || model.discoveryLoading)
+                    .help(model.planBlockers.first ?? "")
             case .destinations, .review:
                 if let plan = model.plan {
                     if model.ingestFromSaveAll {
-                        Button("Agregar al lote", systemImage: "tray.and.arrow.down") { model.addToSaveAll() }
-                            .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy || model.saveAllUpdating)
+                        Button("Agregar al lote", systemImage: "tray.and.arrow.down") { model.nextStep() }
+                            .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
                     } else {
                         if model.presentation == .full {
                             Button("Agregar al lote") { model.addToSaveAll() }.disabled(model.busy || model.saveAllUpdating)
                         }
-                        Button(plan["cleanup"].bool || plan["release_stalker_source"].bool ? "Respaldar y liberar origen" : "Respaldar y conservar origen", systemImage: "arrow.right.circle.fill") { model.apply() }
-                            .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy)
+                        Button(plan["cleanup"].bool || plan["release_stalker_source"].bool ? "Respaldar y liberar origen" : "Respaldar y conservar origen", systemImage: "arrow.right.circle.fill") { model.nextStep() }
+                            .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
                     }
                 } else {
-                    Button("Preparar plan", systemImage: "checklist") { model.reviewPlan() }
-                        .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy || !model.canPrepareFlow)
+                    Button("Preparar plan", systemImage: "checklist") { model.nextStep() }
+                        .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
+                        .disabled(model.busy || model.discoveryLoading)
+                        .help(model.planBlockers.first ?? "")
                 }
             case .run:
-                if model.busy { Button("Cancelar") { model.cancel() } }
+                if model.busy { Button("Cancelar") { model.ingestControllerStep(.secondary) } }
                 else { Button("Nueva ingesta") { model.newIngest() }.buttonStyle(CreatorButtonStyle(prominent: true)) }
             }
         }
@@ -144,6 +166,7 @@ struct IngestFooter: View {
 struct SourceStep: View {
     @Bindable var model: Model
     let compact: Bool
+    let projectFocused: FocusState<Bool>.Binding
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Fuente")
@@ -157,7 +180,7 @@ struct SourceStep: View {
             SourceTiles(model: model, compact: compact)
             StalkerFolderChoice(model: model)
             SectionTitle("Proyecto")
-            ProjectField(model: model, compact: compact)
+            ProjectField(model: model, compact: compact, projectFocused: projectFocused)
             DetailsRow(model: model, compact: compact)
         }.disabled(model.ingestLocked)
     }
@@ -173,19 +196,21 @@ struct SectionTitle: View {
 struct SourceTiles: View {
     @Bindable var model: Model
     let compact: Bool
-    /// Cards inserted while nüün runs, newest first; the rest keep the snapshot's order.
-    private var cards: (recent: [JSONValue], rest: [JSONValue]) {
-        let arrived = { (card: JSONValue) in model.cardArrivals[card["path"].string] }
-        let recent = model.sourceCards.filter { arrived($0) != nil }.sorted { arrived($0)! > arrived($1)! }
-        return (recent, model.sourceCards.filter { arrived($0) == nil })
-    }
     var body: some View {
         Group {
             if compact {
                 // One row that scrolls sideways: more sources never push the footer out of the window.
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: 10) { tiles(width: 210) }.padding(.vertical, 1)
-                }.scrollIndicators(.hidden).horizontalScrollHints()
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal) {
+                        HStack(alignment: .top, spacing: 10) { tiles(width: 210) }.padding(.vertical, 1)
+                    }.scrollIndicators(.hidden).horizontalScrollHints()
+                    .onChange(of: model.source) { _, path in
+                        if !path.isEmpty { scroll.scrollTo(path) }
+                    }
+                    .onChange(of: model.controllerPageFirstSource) { _, path in
+                        if !path.isEmpty { scroll.scrollTo(path, anchor: .leading) }
+                    }
+                }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
                     tiles(width: nil)
@@ -198,8 +223,9 @@ struct SourceTiles: View {
     }
 
     @ViewBuilder private func tiles(width: CGFloat?) -> some View {
-        let (recent, rest) = cards
-        ForEach(recent, id: \.["path"].string) { card in cardTile(card).frame(width: width) }
+        ForEach(model.ingestCards, id: \.["path"].string) { card in
+            cardTile(card).frame(width: width).id(card["path"].string)
+        }
         // Stalker only with something to back up (or while it is the source).
         let stalkerSelected = !model.source.isEmpty && model.sourceKind == "stalker" && model.captureRoots.contains(model.source)
         if !model.captureRoots.isEmpty && (!model.pendingCaptures.isEmpty || stalkerSelected) {
@@ -208,7 +234,6 @@ struct SourceTiles: View {
                 model.useStalker()
             }.frame(width: width)
         }
-        ForEach(rest, id: \.["path"].string) { card in cardTile(card).frame(width: width) }
         let known = model.sourceCards.contains { $0["path"].string == model.source } || model.captureRoots.contains(model.source)
         if !model.source.isEmpty && !known {
             SourceTile(selected: true, symbol: model.sourceKind == "stalker" ? "record.circle" : "folder.fill", title: URL(fileURLWithPath: model.source).lastPathComponent,
@@ -231,13 +256,13 @@ struct SourceTiles: View {
         let subtitle = card["reading"].bool ? String(localized: "Leyendo la tarjeta…")
             : hint == .null ? String(localized: "SD conectada")
             : model.cardKindLabel(hint) + (hint["capacity_bytes"].double > 0 ? " · " + bytesLabel(hint["used_bytes"].double) + " / " + bytesLabel(hint["capacity_bytes"].double) : "")
-        // Highlighted only once chosen and read (or being read): a card parked as source is not a choice yet.
-        return SourceTile(selected: model.source == card["path"].string && model.sourceKind == "card" && (model.contentLoaded || model.discoveryLoading),
+        // Selection is visible while inspection is pending or has failed.
+        return SourceTile(selected: model.source == card["path"].string && model.sourceKind == "card",
                           symbol: "sdcard.fill", title: card["name"].string, subtitle: subtitle,
                           detail: hint == .null ? nil : model.cardRecommendation(hint), compact: compact,
                           eject: card["reading"].bool ? nil : { model.eject(card["path"].string) }) {
             guard !card["reading"].bool else { return }
-            model.useCard(card["path"].string); model.discover()
+            model.selectIngestCard(card["path"].string)
         }
     }
 }
@@ -313,12 +338,14 @@ struct SourceTileContent: View {
 struct ProjectField: View {
     @Bindable var model: Model
     let compact: Bool
+    let projectFocused: FocusState<Bool>.Binding
     private var hint: JSONValue { model.selectedCard?["hint"] ?? .null }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(model.sourceKind == "stalker" ? "Proyecto para sesiones sin asignar (opcional)" : "Nombre del proyecto", text: $model.project)
                 .font(.title3).textFieldStyle(CreatorTextFieldStyle())
-                .onSubmit { if model.planBlockers.isEmpty { model.nextStep() } }
+                .focused(projectFocused)
+                .onSubmit { model.nextStep() }
             ProjectNamePreview(model: model, name: model.project)
             HStack(spacing: 6) {
                 RecentProjectChips(projects: model.ingestProjects, selection: $model.project, limit: compact ? 3 : 6)
@@ -420,7 +447,7 @@ struct DestinationSummary: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionTitle("Destinos")
                 Spacer()
-                Button("Cambiar") { model.goToStep(.destinations) }.buttonStyle(.link)
+                Button("Cambiar") { model.nextStep() }.buttonStyle(.link)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Label("Respaldo: \(name(model.archive))", systemImage: "externaldrive.fill")
@@ -674,7 +701,7 @@ struct DestinationsStep: View {
                               text: $model.project)
                         .textFieldStyle(CreatorTextFieldStyle())
                         .accessibilityLabel("Nombre del proyecto")
-                        .onSubmit { if model.canPrepareFlow { model.reviewPlan() } }
+                        .onSubmit { if model.plan == nil { model.nextStep() } }
                     ProjectNamePreview(model: model, name: model.project)
                 }
             }
@@ -699,6 +726,7 @@ struct DestinationsStep: View {
                 Toggle("Esta vez, continuar sin el SSD y respaldar primero", isOn: $model.archiveExceptionConfirmed).toggleStyle(.checkbox)
             }
             SectionTitle("Después de verificar")
+            if model.waitsForMissionExport { ContentMissionBanner(model: model).id("mission-requirement") }
             if model.sourceKind == "stalker" {
                 Text(model.retainStalkerSource ? "El original Stalker se conserva según Ajustes." : "Después de verificar se revisa Clipper y se libera el original Stalker; si algo falla, se conserva.")
                     .font(.caption).foregroundStyle(.secondary)

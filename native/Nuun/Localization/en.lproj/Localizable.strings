@@ -183,6 +183,7 @@
 "Ingreso" = "Ingest";
 "Inicio" = "Home";
 "Inspeccionar" = "Inspect";
+"Hay fotos que esperan el export de misión" = "Some photos are waiting for the mission export.";
 "Instalación local de desarrollo; la firma de distribución y la notarización siguen siendo gates de release." = "Local development install; distribution signing and notarization are still release gates.";
 "Ir a fuente y proyecto" = "Go to source & project";
 "La SD se limpia después de verificar." = "The card is cleaned after verifying.";

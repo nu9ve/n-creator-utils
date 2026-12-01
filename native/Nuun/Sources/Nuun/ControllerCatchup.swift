@@ -160,26 +160,8 @@ extension Model {
     func ingestControllerStep(_ step: CatchupSurface.Step) {
         switch step {
         case .primary:
-            // After a failed step the screen may still show the previous plan: green does not add it. A pending item
-            // of «Poner al día» that could not be planned goes back to the sheet, where green moves on to the next one
-            // (it was visited) instead of stopping here.
-            guard !busy else { return }
-            guard error.isEmpty else {
-                if ingestFromSaveAll && reviewedPlan == nil { route = .home; showSaveAll = true }
-                return
-            }
-            switch ingestStep {
-            case .source, .content:
-                if !source.isEmpty { goToStep(.destinations) }
-            case .destinations, .review:
-                if plan != nil {
-                    if ingestFromSaveAll { addToSaveAll() } else { apply() }
-                } else if canPrepareFlow {
-                    reviewPlan()
-                }
-            case .run:
-                break
-            }
+            guard ingestStep != .run else { return }
+            nextStep()
         case .secondary:
             if busy { cancel(); return }
             switch ingestStep {
@@ -187,7 +169,10 @@ extension Model {
                 previousStep()
             default:
                 // From the first step: back to «Poner al día» if it came from there, else to where nüün was.
-                if ingestFromSaveAll { route = .home; showSaveAll = true } else { leaveFromController() }
+                if ingestFromSaveAll { route = .home; showSaveAll = true }
+                else if presentation == .compact { dismissCompact?() }
+                else if controllerReturn != nil { leaveFromController() }
+                else { route = .home }
             }
         }
     }
@@ -205,6 +190,20 @@ extension AppDelegate {
             guard let self else { return }
             if self.model.showSaveAll { self.model.controllerCommand = ControllerCommand(step: step) }
             else if self.model.route == .ingest { self.model.ingestControllerStep(step) }
+        }
+        surface.onSource = { [weak self] path in
+            guard let self, self.controllerScreen == .panel, self.model.presentation == .compact,
+                  [.source, .content].contains(self.model.ingestStep) else { return }
+            self.model.selectIngestCard(path)
+        }
+        surface.onResize = { [weak self] in
+            guard let self, [.home, .panel].contains(self.controllerScreen), !self.model.busy else { return }
+            self.model.toggleWindowMode()
+        }
+        surface.onChange = { [weak self, weak surface] in
+            guard let self else { return }
+            let first = surface?.cycle.shownSources.first ?? ""
+            if self.model.controllerPageFirstSource != first { self.model.controllerPageFirstSource = first }
         }
         model.catchupSurface = surface
         surface.setColor(Self.controllerColor())
@@ -242,10 +241,13 @@ extension AppDelegate {
             let screen = controllerScreen
             // The compact ingest: «Transferir», with the plan waiting and the copy's progress.
             let compact = screen == .panel && model.presentation == .compact
-            let awaiting = model.plan != nil && [.destinations, .review].contains(model.ingestStep)
             let copying = model.busy && model.ingestStep == .run
-            surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact, awaiting: awaiting,
-                           transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil)
+            let sources = compact && [.source, .content].contains(model.ingestStep)
+                ? model.ingestCards.filter { !$0["reading"].bool }.map { $0["path"].string } : []
+            surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact,
+                           advance: model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
+                           transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil,
+                           sources: sources, selectedSource: model.source, canResize: [.home, .panel].contains(screen))
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }

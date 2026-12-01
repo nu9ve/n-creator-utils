@@ -90,7 +90,7 @@ struct WindowTopBar: View {
                 }
                 HStack(spacing: 8) {
                 if model.presentation == .full { TitleBarDisks(model: model, width: geometry.size.width) }
-                if model.presentation != .full {
+                if model.presentation != .full && !model.showSaveAll {
                     Button("Poner al día…", systemImage: "tray.full") { model.openSaveAll() }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                         .help("Poner al día…").accessibilityLabel("Poner al día…")
@@ -111,8 +111,7 @@ struct WindowTopBar: View {
                 Button { model.openSettings?("") } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.borderless).help("Ajustes (⌘,)").accessibilityLabel("Ajustes")
                 Button {
-                    if model.presentation == .full { model.route = .ingest; model.changeMode?(.compact) }
-                    else { model.changeMode?(.full) }
+                    model.toggleWindowMode()
                 } label: {
                     Image(systemName: model.presentation == .full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 }

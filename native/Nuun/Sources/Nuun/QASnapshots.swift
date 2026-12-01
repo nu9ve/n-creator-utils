@@ -138,11 +138,26 @@ import Nu9veTheme
         model.project = "prueba-handycam"
         model.archive = "a"
         passed = passed && model.canPrepareFlow
+        model.ingestStep = .content
+        model.project = ""
+        let oldInputRequest = model.ingestInputRequest
+        model.nextStep()
+        passed = passed && model.ingestStep == .content && !model.canAdvanceIngest
+            && model.ingestInputRequest == oldInputRequest + 1
+        model.project = "prueba-handycam"
+        model.nextStep()
+        passed = passed && model.ingestStep == .destinations
         // Drone stills that wait for the flight app's export: first with an empty inbox, then once one lands.
         model.ingestFromSaveAll = false
         model.units = (1...2).map { DraftUnit(id: "DJI_000\($0)", paths: ["DCIM/100MEDIA/DJI_000\($0).JPG"], category: "image",
                                               detectedCamera: "DJI Mavic Air 2", deviceCategory: "dji-drone",
                                               missionState: "pending_export", missionLikely: true) }
+        model.cleanup = true
+        model.copyChoice = "none"
+        passed = passed && model.waitsForMissionExport && !model.canPrepareFlow
+        model.cleanup = false
+        passed = passed && model.canPrepareFlow
+        model.cleanup = true
         model.missionInbox = .object(["archive": .string("a"), "files": .array([])])
         model.ingestStep = .content
         await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("drone-waiting-export.png"))

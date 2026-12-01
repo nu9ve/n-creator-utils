@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import AVFoundation
+import ImageIO
 import QuickLook
 import QuickLookThumbnailing
 import NuunCore
@@ -44,6 +45,8 @@ actor ThumbnailLoader {
         if isVideo {
             if let frame = await loadVideoFrame(url, position: videoPosition) { image = frame }
             else { image = await loadQuickLook(url) }
+        } else if let thumbnail = Self.loadImageThumbnail(url) {
+            image = thumbnail
         } else {
             image = await loadQuickLook(url)
         }
@@ -54,11 +57,23 @@ actor ThumbnailLoader {
     }
 
     static func isVideo(_ url: URL) -> Bool {
-        ["mov", "mp4", "m4v", "mts", "m2ts", "avi", "mkv", "webm", "insv"].contains(url.pathExtension.lowercased())
+        ["mov", "mp4", "m4v", "mts", "m2ts", "avi", "mkv", "webm", "insv", "lrv"].contains(url.pathExtension.lowercased())
+    }
+
+    private static func loadImageThumbnail(_ url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 640
+        ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
     private func loadVideoFrame(_ url: URL, position: Double) async -> CGImage? {
-        let asset = AVURLAsset(url: url)
+        // Insta360 proxies contain MP4 video under an extension AVFoundation would otherwise refuse.
+        let options = url.pathExtension.lowercased() == "lrv" ? [AVURLAssetOverrideMIMETypeKey: "video/mp4"] : nil
+        let asset = AVURLAsset(url: url, options: options)
         guard let duration = try? await asset.load(.duration) else { return nil }
         let seconds = CMTimeGetSeconds(duration)
         guard seconds.isFinite, seconds > 0 else { return nil }
@@ -83,21 +98,25 @@ actor ThumbnailLoader {
 struct AssetThumbnail: View {
     let url: URL
     var height: CGFloat = 110
+    var canLoad = true
     @State private var image: CGImage?
     @State private var loading = true
     @State private var displayedURL: URL?
     @State private var hoverBucket: Int?
     @Environment(\.creatorPalette) private var palette
-    private var isVideo: Bool { ThumbnailLoader.isVideo(url) }
+    private var isVideo: Bool { canLoad && ThumbnailLoader.isVideo(url) }
     private var thumbnailTaskID: String { url.absoluteString + "#" + String(hoverBucket ?? -1) }
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack {
                 RoundedRectangle(cornerRadius: 6).fill(palette.raised.opacity(0.35))
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
-                else if loading { ProgressView().controlSize(.small) }
-                else { Image(systemName: "doc.richtext").font(.title2).foregroundStyle(.secondary) }
-                if isVideo, let hoverBucket {
+                else if canLoad && loading { ProgressView().controlSize(.small) }
+                else { Image(systemName: isVideo ? "film" : canLoad ? "photo" : "doc").font(.title2).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottom) {
+                if isVideo, image != nil, let hoverBucket {
                     HStack(spacing: 3) {
                         ForEach(0..<6, id: \.self) { index in
                             Capsule().fill(index == hoverBucket ? .white : .white.opacity(0.4)).frame(height: 3)
@@ -105,7 +124,6 @@ struct AssetThumbnail: View {
                     }.padding(7).background(.black.opacity(0.65))
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .onContinuousHover { phase in
                 guard isVideo, geometry.size.width > 0 else { return }
@@ -121,6 +139,7 @@ struct AssetThumbnail: View {
         }
         .frame(height: height)
         .task(id: thumbnailTaskID) {
+            guard canLoad else { return }
             if displayedURL != url { image = nil; loading = true; displayedURL = url }
             if image == nil { loading = true }
             if hoverBucket != nil { try? await Task.sleep(for: .milliseconds(120)) }
@@ -237,7 +256,7 @@ struct UnitPreview: View {
     private var thumbnail: some View {
         ZStack(alignment: .topTrailing) {
             GeometryReader { geometry in
-                AssetThumbnail(url: model.previewURL(unit), height: geometry.size.height)
+                AssetThumbnail(url: model.previewURL(unit), height: geometry.size.height, canLoad: unit.previewPath != nil)
             }
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
             .frame(height: singlePreviewHeight)

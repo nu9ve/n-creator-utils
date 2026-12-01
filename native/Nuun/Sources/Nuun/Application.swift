@@ -46,6 +46,7 @@ private extension NSToolbarItem.Identifier {
         model.openWindow = { [weak self] in self?.show() }
         model.openImporter = { [weak self] in self?.showImporter() }
         model.openCompact = { [weak self] in self?.present(.compact) }
+        model.dismissCompact = { [weak self] in self?.window?.performClose(nil) }
         model.openSettings = { [weak self] section in self?.openSettings(section) }
         model.statusChanged = { [weak self] in
             guard let self else { return }
