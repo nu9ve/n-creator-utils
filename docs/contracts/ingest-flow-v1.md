@@ -101,7 +101,11 @@ La familia de la tarjeta sólo activa la inspección. El motor clasifica cada
 unidad y consulta las misiones del respaldo elegido durante esa lectura.
 
 En Entrada, el aviso de export pendiente queda fijo encima del scroll de
-miniaturas. Si falta un export requerido, conserva la regla de limpieza del
+miniaturas. Cuando Descargas tiene un export listo para incorporar, la acción
+principal (también en MIDI) incorpora el export revisado, espera la nueva lectura
+de la tarjeta y se queda en Entrada. La próxima pulsación avanza si los
+proyectos quedaron resueltos o enfoca el campo de proyecto. Si falta un export
+requerido, conserva la regla de limpieza del
 [contrato de dron](atlas-drone-v1.md#liberación-de-la-sd).
 
 ## Seguimiento Sony · 2026-11-07

@@ -68,7 +68,7 @@ struct IngestFlow: View {
                           !model.busy, model.sourceKind != "delivery" else { return }
                     if !model.contentLoaded && !model.source.isEmpty && !model.discoveryLoading {
                         model.discover()
-                    } else if model.canAdvanceIngest {
+                    } else if model.canAdvanceIngest && !model.ingestPrimaryImportsMissions {
                         model.reviewPlan()
                     }
                 }
@@ -113,7 +113,7 @@ struct StepBar: View {
                     .contentShape(palette.pill)
                 }
                 .buttonStyle(.plain)
-                .disabled(model.ingestLocked || (step == .destinations && (model.busy || (!model.canEnterIngestFlow && model.sourceKind != "delivery")))
+                .disabled(model.ingestLocked || (step == .destinations && (model.busy || model.ingestPrimaryImportsMissions || (!model.canEnterIngestFlow && model.sourceKind != "delivery")))
                           || (step == .run && model.lastResult == nil && !model.busy))
                 if step != .run { Image(systemName: "chevron.compact.right").foregroundStyle(palette.muted.opacity(0.6)) }
             }
@@ -131,7 +131,7 @@ struct IngestFooter: View {
             if model.busy { ProgressView().controlSize(.small) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.message).font(.caption).lineLimit(1)
-                if !model.busy, let blocker = model.planBlockers.first, [.source, .content, .destinations].contains(model.ingestStep) {
+                if !model.busy, !model.ingestPrimaryImportsMissions, let blocker = model.planBlockers.first, [.source, .content, .destinations].contains(model.ingestStep) {
                     Text(blocker).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -143,10 +143,11 @@ struct IngestFooter: View {
             }
             switch model.ingestStep {
             case .source, .content:
-                Button("Continuar al flujo", systemImage: "arrow.right") { model.nextStep() }
+                Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Continuar al flujo",
+                       systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "arrow.right") { model.nextStep() }
                     .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
                     .disabled(model.busy || model.discoveryLoading)
-                    .help(model.planBlockers.first ?? "")
+                    .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
             case .destinations, .review:
                 if let plan = model.plan {
                     if model.ingestFromSaveAll {
@@ -160,10 +161,11 @@ struct IngestFooter: View {
                             .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
                     }
                 } else {
-                    Button("Preparar plan", systemImage: "checklist") { model.nextStep() }
+                    Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Preparar plan",
+                           systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "checklist") { model.nextStep() }
                         .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
                         .disabled(model.busy || model.discoveryLoading)
-                        .help(model.planBlockers.first ?? "")
+                        .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
                 }
             case .run:
                 if model.busy { Button("Cancelar") { model.ingestControllerStep(.secondary) } }
@@ -809,7 +811,9 @@ struct DestinationsStep: View {
                 Toggle("Esta vez, continuar sin el SSD y respaldar primero", isOn: $model.archiveExceptionConfirmed).toggleStyle(.checkbox)
             }
             SectionTitle("Después de verificar")
-            if model.waitsForMissionExport { ContentMissionBanner(model: model).id("mission-requirement") }
+            if model.waitsForMissionExport || model.ingestPrimaryImportsMissions {
+                ContentMissionBanner(model: model).id("mission-requirement")
+            }
             if model.sourceKind == "stalker" {
                 Text(model.retainStalkerSource ? "El original Stalker se conserva según Ajustes." : "Después de verificar se revisa Clipper y se libera el original Stalker; si algo falla, se conserva.")
                     .font(.caption).foregroundStyle(.secondary)

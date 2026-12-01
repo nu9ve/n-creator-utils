@@ -657,12 +657,18 @@ import Nu9veTheme
         check(model.plan?["missions"]["subaereo"]["units"]["pending_export"].double == 2, "initial plan counts")
         model.parkIngestDraft()
         let path = model.source
-        model.incorporateMissions()
+        model.ingestStep = .content
+        model.project = ""
+        check(model.ingestPrimaryImportsMissions && model.canAdvanceIngest, "mission import before project")
+        model.nextStep()
         check(await wait { !model.busy && model.contentLoaded && model.units.allSatisfy { $0.missionState == "matched" } }, "refresh after import")
+        check(model.ingestStep == .content && model.projectIsReady && !model.ingestPrimaryImportsMissions, "first step only imports")
         check(model.plan == nil && model.reviewedPlan == nil, "old plan invalidated")
         check(model.ingestDrafts[path]?.loadedKey == "" && model.ingestDrafts[path]?.reviewed == nil, "parked plan invalidated")
         check(Set(model.units.map(\.project)) == ["qa-manual", "subaereo"], "manual assignment kept and new match suggested")
         await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("shots/content-linked.png"))
+        model.nextStep()
+        check(model.ingestStep == .destinations, "second step opens workflow")
         model.reviewPlan()
         check(await wait { !model.busy && model.plan != nil }, "new plan")
         check(model.plan?["missions"]["subaereo"]["units"]["matched"].double == 2, "new plan counts")

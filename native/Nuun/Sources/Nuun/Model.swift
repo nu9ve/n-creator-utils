@@ -1270,9 +1270,16 @@ enum OperationScope { case ingest, library, space, settings, source }
         let offlineWork = !noWork && !volumes.contains { $0["id"].string == work && $0["online"].bool }
         return canEnterIngestFlow && planBlockers.isEmpty && (!offlineWork || archiveExceptionConfirmed)
     }
+    var ingestPrimaryImportsMissions: Bool {
+        ingestStep != .run && plan == nil && contentLoaded
+            && missionInbox?["archive"].string == archive && missionArchiveOnline
+            && !pendingMissionExports.isEmpty
+            && units.contains { !$0.discard && $0.missionState == "pending_export" }
+    }
     /// The same availability drives the window, its keyboard shortcut and the controller light.
     var canAdvanceIngest: Bool {
         guard !busy, !discoveryLoading else { return false }
+        if ingestPrimaryImportsMissions { return true }
         switch ingestStep {
         case .source, .content: return canEnterIngestFlow
         case .destinations, .review:
@@ -1304,6 +1311,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     func nextStep() {
         guard !busy, !discoveryLoading else { return }
         if ingestStep == .run { newIngest(); return }
+        if ingestPrimaryImportsMissions {
+            incorporateMissions()
+            return
+        }
         guard canAdvanceIngest else {
             if ingestFromSaveAll && !error.isEmpty && reviewedPlan == nil {
                 route = .home; showSaveAll = true

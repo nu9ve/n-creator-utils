@@ -167,6 +167,22 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(scroll == [1] && selected == ["stalker"])
     }
 
+    @Test func relocatesFactoryPreviewScrollWithoutTakingCustomControls() {
+        var previous = CatchupSurface.factoryMap()
+        previous.devices[0].mappings.removeAll { [CatchupCycle.previewUp, CatchupCycle.previewDown].contains($0.action) }
+        previous.devices[0].mappings += [
+            MIDIMapping(.control("pad-6-1"), action: CatchupCycle.previewUp),
+            MIDIMapping(.control("pad-7-1"), action: CatchupCycle.previewDown)
+        ]
+        var customized = previous
+        customized.devices[0].mappings.append(MIDIMapping(.control("pad-3-8"), action: "custom"))
+        #expect(!CatchupSurface.moveFactoryPreviewScroll(&customized))
+        #expect(CatchupSurface.moveFactoryPreviewScroll(&previous))
+        #expect(CatchupSurface.addMissing(&previous))
+        #expect(previous.devices[0].mappings(action: CatchupCycle.previewUp).first?.control == "pad-3-8")
+        #expect(previous.devices[0].mappings(action: CatchupCycle.previewDown).first?.control == "pad-4-8")
+    }
+
     @Test func previewPadsRespectVerticalEdgesAndDoNotScrollSources() {
         let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
         var scrolled: [Int] = []

@@ -357,6 +357,12 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
 - La compacta elige la tarjeta recién montada, conserva el ingreso en curso cuando corresponde y descarta del pie el mensaje y el progreso del resultado anterior. Con el importador rápido activo y destino en línea, una tarjeta reconocida como DJI inicia inspección. El aviso de export pendiente queda fijo sobre la galería. La MAVIC200 ya no estaba montada durante la lectura de esta sesión; sin cotejo de sus fotos. `missions_review` en MEDIA502 devolvió cero exports en Descargas.
 - Scroll vertical de miniaturas por MIDI en `pad-6-1` y `pad-7-1`; luces atenuadas al llegar a cada extremo. Pasaron 63 casos Swift, incluidos la política de inspección y los límites de scroll. Queda la aceptación en ventana y con el Launchpad físico. [Controles](features/save-all.md#desde-el-controlador--2026-11-29)
 
+### Misiones primero en el verde del Launchpad · 2026-11-30
+
+- En lectura aislada de MAVIC200 con MEDIA502 hubo 280 unidades, 279 fotos en `pending_export` y un export nuevo en Descargas. El export quedó pendiente para la prueba física del usuario.
+- La acción principal incorpora y espera la relectura antes de habilitar el avance. Se queda en Entrada para que la siguiente pulsación abra Flujo o enfoque el campo de proyecto. El aviso sólo muestra el conteo y la situación del export. [Contrato](contracts/ingest-flow-v1.md#barra-y-montaje)
+- El scroll vertical queda debajo de los pads de fuentes en la columna derecha (`pad-3-8` y `pad-4-8`). Se migra el par anterior de fábrica si ambos pads nuevos están libres. [Controles](features/save-all.md#desde-el-controlador--2026-11-29)
+
 ### El registro de acción sobre `nu9ve-progress` · 2026-11-30
 
 Encargo del core ([el núcleo del registro de acción](../vendor/nu9ve-core/docs/suite-adoption.md#el-núcleo-del-registro-de-acción)), en dos commits:

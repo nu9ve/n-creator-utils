@@ -237,7 +237,7 @@ public final class CatchupSurface {
         (CatchupCycle.cancelControl, CatchupCycle.cancel), ("pad-1-1", CatchupCycle.resize),
         ("pad-2-7", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
     ] + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 1)", $0.element) }
-      + [("pad-6-1", CatchupCycle.previewUp), ("pad-7-1", CatchupCycle.previewDown)]
+      + [("pad-3-8", CatchupCycle.previewUp), ("pad-4-8", CatchupCycle.previewDown)]
 
     /// The factory map: the three actions on the Launchpad Pro, on.
     public static func factoryMap() -> MIDIMapFile {
@@ -277,6 +277,26 @@ public final class CatchupSurface {
                 row.contains(MIDIMapping(.control(control), action: action))
             }) else { continue }
             file.devices[index].mappings.removeAll { $0.control?.hasPrefix("pad-2-") == true }
+            changed = true
+        }
+        return changed
+    }
+
+    /// Move the previous factory preview buttons only when both new controls are free.
+    static func moveFactoryPreviewScroll(_ file: inout MIDIMapFile) -> Bool {
+        let previous = [MIDIMapping(.control("pad-6-1"), action: CatchupCycle.previewUp),
+                        MIDIMapping(.control("pad-7-1"), action: CatchupCycle.previewDown)]
+        let next = factoryMappings.filter { $0.action == CatchupCycle.previewUp || $0.action == CatchupCycle.previewDown }
+        let profile = MIDIProfile.bundled().first { $0.id == "novation-launchpad-pro" }
+        var changed = false
+        for index in file.devices.indices where file.devices[index].profile == "novation-launchpad-pro" {
+            let device = file.devices[index]
+            guard previous.allSatisfy(device.mappings.contains),
+                  next.allSatisfy({ control, _ in
+                      !device.mappings.contains { $0.control == control }
+                          && (profile?.control(control).map { device.mapping(for: $0.key, profile: profile) == nil } ?? true)
+                  }) else { continue }
+            file.devices[index].mappings.removeAll { previous.contains($0) }
             changed = true
         }
         return changed
@@ -493,8 +513,9 @@ public final class CatchupSurface {
                 enabled = false
                 return
             }
-            let migrated = Self.moveFactorySourceRow(&map)
-            if Self.addMissing(&map) || migrated { write() }
+            let movedSources = Self.moveFactorySourceRow(&map)
+            let movedPreviews = Self.moveFactoryPreviewScroll(&map)
+            if Self.addMissing(&map) || movedSources || movedPreviews { write() }
         } else {
             map = Self.factoryMap()
             write()
