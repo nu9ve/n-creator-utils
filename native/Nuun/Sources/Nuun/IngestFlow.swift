@@ -19,17 +19,24 @@ struct IngestFlow: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ErrorBanner(model: model)
                     if compact {
-                        DisclosureGroup(isExpanded: $inputOptionsExpanded) {
-                            SourceStep(model: model, compact: compact, projectFocused: $projectFocused)
-                        } label: {
-                            if model.source.isEmpty { Text("Fuente y asignación") }
-                            else {
-                                Label(model.sourceKind == "stalker" ? "Stalker" : URL(fileURLWithPath: model.source).lastPathComponent,
-                                      systemImage: model.sourceKind == "stalker" ? "record.circle" : "externaldrive")
-                                    .font(.callout.weight(.medium)).lineLimit(1)
+                        Button { inputOptionsExpanded.toggle() } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: inputOptionsExpanded ? "chevron.down" : "chevron.right")
+                                    .font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
+                                if model.source.isEmpty { Text("Fuente y asignación") }
+                                else {
+                                    Label(model.sourceKind == "stalker" ? "Stalker" : URL(fileURLWithPath: model.source).lastPathComponent,
+                                          systemImage: model.sourceKind == "stalker" ? "record.circle" : "externaldrive")
+                                }
                             }
-                        }.fixedSize(horizontal: false, vertical: true)
-                    } else { SourceStep(model: model, compact: compact, projectFocused: $projectFocused).fixedSize(horizontal: false, vertical: true) }
+                            .font(.callout.weight(.medium)).lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                    if !compact || inputOptionsExpanded {
+                        SourceStep(model: model, compact: compact, projectFocused: $projectFocused)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Divider()
                     ContentStep(model: model, compact: compact)
                     if compact && !model.source.isEmpty {
@@ -257,6 +264,7 @@ struct SourceTiles: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 10) { tiles(width: compact ? 210 : 230) }.padding(.vertical, 1)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .scrollPosition($position)
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
                 let offset = geometry.contentOffset.x + geometry.contentInsets.leading
