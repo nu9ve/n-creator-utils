@@ -825,13 +825,19 @@ pub fn build_layout(
             continue;
         }
         if camera == "insta360"
-            && let Some(anchor) = media
-                .iter()
-                .find(|f| matches!(suffix(text(f, "path")).as_str(), ".insv" | ".insp"))
+            && let Some(anchor) = media.iter().find(|f| {
+                let path = text(f, "path");
+                matches!(suffix(path).as_str(), ".insv" | ".insp")
+                    || (suffix(path) == ".mp4"
+                        && crate::scan::insta360_video_stem(
+                            path.rsplit('/').next().unwrap_or(path),
+                        )
+                        .is_some())
+            })
         {
             let path = text(anchor, "path");
             let name = path.rsplit('/').next().unwrap_or(path);
-            let (folder, capture) = if suffix(name) == ".insv" {
+            let (folder, capture) = if suffix(name) != ".insp" {
                 (
                     "360/videos",
                     crate::scan::insta360_video_stem(name).unwrap_or_else(|| stem(name).to_owned()),

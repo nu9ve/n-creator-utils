@@ -2178,6 +2178,43 @@ mod tests {
     }
 
     #[test]
+    fn insta360_freeframe_mp4_and_proxy_are_one_unit_with_original_names() {
+        let s = setup();
+        let dir = "DCIM/Camera01";
+        let media = "PRO_VID_20261104_163212_10_001.mp4";
+        let proxy = "PRO_LRV_20261104_163212_11_001.lrv";
+        let video = format!("{dir}/{media}");
+        let lrv = format!("{dir}/{proxy}");
+        let other_proxy = "LRV_20261104_163212_11_001.lrv";
+        std::fs::create_dir_all(s.card.join(dir)).unwrap();
+        for name in [media, proxy, other_proxy] {
+            std::fs::write(s.card.join(dir).join(name), b"synthetic capture").unwrap();
+        }
+        let plan = plan(&s, json!({"assignments": {video.clone(): {"work": true}}})).unwrap();
+        let unit = plan["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|unit| unit["camera"] == "insta360")
+            .unwrap();
+        let paths = unit["paths"].as_array().unwrap();
+        assert_eq!(paths.len(), 2);
+        assert!(paths.contains(&json!(video)) && paths.contains(&json!(lrv)));
+        assert!(unit["mission"].is_null());
+        for target in ["archive", "work"] {
+            let media_path = text(&plan["layout"][&video], target);
+            let proxy_path = text(&plan["layout"][&lrv], target);
+            let (media_parent, basename) = media_path.rsplit_once('/').unwrap();
+            assert_eq!(basename, media);
+            assert_eq!(proxy_path, format!("{media_parent}/{proxy}"));
+            if target == "archive" {
+                assert!(media_parent.starts_with("360/videos/"));
+            }
+        }
+        validate_plan(&plan).unwrap();
+    }
+
+    #[test]
     fn a_dji_360_clip_stays_out_of_the_drone_mission_flow() {
         let s = setup();
         pair(&s, "DCIM/101MEDIA", "DJI_0001", "FC3170");

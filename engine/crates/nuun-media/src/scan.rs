@@ -185,7 +185,9 @@ pub fn camera_evidence(path: &Path) -> Vec<Value> {
         .unwrap_or_default();
     let ext = suffix(&name);
     let mut evidence = Vec::new();
-    if ext == ".insv" || ext == ".insp" {
+    if matches!(ext.as_str(), ".insv" | ".insp")
+        || (ext == ".mp4" && insta360_video_stem(&name).is_some())
+    {
         evidence.push(json!({"source": "extension", "family": "insta360", "confidence": "high"}));
     }
     let parts: Vec<String> = path
@@ -468,13 +470,18 @@ fn scan_source(
 pub(crate) fn insta360_video_stem(name: &str) -> Option<String> {
     let ext = suffix(name);
     let upper = stem(name).to_ascii_uppercase();
-    let fields: Vec<&str> = upper.split('_').collect();
+    let (freeframe, base) = upper
+        .strip_prefix("PRO_")
+        .map_or((false, upper.as_str()), |base| (true, base));
+    let fields: Vec<&str> = base.split('_').collect();
     let [prefix, date, time, lens, sequence] = fields.as_slice() else {
         return None;
     };
     let supported = matches!(
-        (*prefix, *lens, ext.as_str()),
-        ("VID", "00" | "10", ".insv") | ("LRV", "01" | "11", ".lrv")
+        (freeframe, *prefix, *lens, ext.as_str()),
+        (false, "VID", "00" | "10", ".insv")
+            | (true, "VID", "10", ".mp4")
+            | (_, "LRV", "01" | "11", ".lrv")
     );
     let digits = |value: &str| value.bytes().all(|b| b.is_ascii_digit());
     (supported
@@ -482,7 +489,13 @@ pub(crate) fn insta360_video_stem(name: &str) -> Option<String> {
         && time.len() == 6
         && sequence.len() == 3
         && [*date, *time, *sequence].into_iter().all(digits))
-    .then(|| format!("VID_{date}_{time}_00_{sequence}"))
+    .then(|| {
+        if freeframe {
+            format!("PRO_VID_{date}_{time}_10_{sequence}")
+        } else {
+            format!("VID_{date}_{time}_00_{sequence}")
+        }
+    })
 }
 
 /// Sidecars share their media's unit; Sony `…M01.XML` joins its clip.

@@ -63,7 +63,7 @@ Copias aterrizan como `.<nombre>.ncpartial`, se verifican por lectura y se renom
 
 ### Originales Insta360 en Rust
 
-Los pares `VID_…_00_…insv` y `VID_…_10_…insv` se agrupan por carpeta de origen, fecha, hora y secuencia, con su proxy `LRV_…_01_…lrv` o `LRV_…_11_…lrv` cuando existe. Las fotos INSP y DNG del mismo nombre base también forman una unidad. Cada unidad conserva los nombres originales juntos en una subcarpeta de `001_raw/360/videos/AAAA/MM/` o `001_raw/360/images/AAAA/MM/` y, si el plan incluye trabajo, dentro de la carpeta de edición del proyecto. Así Insta360 Studio puede encontrar los miembros al importar.
+Los pares `VID_…_00_…insv` y `VID_…_10_…insv` se agrupan por carpeta de origen, fecha, hora y secuencia, con su proxy `LRV_…_01_…lrv` o `LRV_…_11_…lrv` cuando existe. En FreeFrame, el par `PRO_VID_…_10_….mp4` y `PRO_LRV_…_11_….lrv` comparte unidad por la misma carpeta, fecha, hora y secuencia. El prefijo `PRO_` lo distingue del par de video 360 de dos lentes. Las fotos INSP y DNG del mismo nombre base también forman una unidad. Cada unidad conserva los nombres originales juntos en una subcarpeta de `001_raw/360/videos/AAAA/MM/` o `001_raw/360/images/AAAA/MM/` y, si el plan incluye trabajo, dentro de la carpeta de edición del proyecto. Así Insta360 Studio puede encontrar los miembros al importar.
 
 Ingreso propone «Ninguno · sólo respaldo» si detecta Insta360 en la fuente. Para llevar una toma al disco de edición se puede elegir esa unidad al ingresar o entregarla después desde el archivo. Al elegirla se copian todos sus miembros. Una copia omitida por defecto queda como trabajo omitido, sin generar un pendiente.
 
