@@ -220,7 +220,7 @@ Selección por vuelo con «Conservar selección»; pares JPG+DNG juntos. Atlas e
 
 ## Flujos
 
-Pestaña principal por decisión del usuario (2026-11-01), en lugar de una sección de Ajustes: va a crecer y necesita espacio para entenderse. **Implementado:** vista de sólo lectura con los flujos actuales dibujados como bloques y líneas, con los discos reales y un estado honesto por bloque (automático, lo confirmas en el plan, lo haces tú, aún no disponible). Desde el 8 nov la receta efectiva (`media/recipes.py`: familias de tarjeta, dispositivos por EXIF, tags de modelo, flujos de misión) se lee por `recipe` y Flujos la muestra en «Lo que reconoce»; el registro de dispositivos confirmados existe (`confirm-device`). **Sin implementar:** editar la receta desde la app y generar los bloques desde ella (los niveles de abajo).
+Pestaña principal por decisión del usuario (2026-11-01), en lugar de una sección de Ajustes: va a crecer y necesita espacio para entenderse. **Implementado:** vista de sólo lectura con los flujos actuales dibujados como bloques y líneas, con los discos reales y un estado honesto por bloque (automático, lo confirmas en el plan, lo haces tú, aún no disponible). Desde el 8 nov la receta efectiva ([`nuun-recipe`](../../engine/crates/nuun-recipe/src/lib.rs): familias de tarjeta, dispositivos por EXIF, tags de modelo, flujos de misión) se lee por `recipe` y Flujos la muestra en «Lo que reconoce»; el registro de dispositivos confirmados existe (`confirm-device`). **Sin implementar:** editar la receta desde la app y generar los bloques desde ella (los niveles de abajo).
 
 Tres niveles sobre un mismo dato. Cada uno es opcional y no se necesita el siguiente para usar el anterior.
 
@@ -257,6 +257,40 @@ Se recomienda bloques y no un grafo libre porque casi todos estos flujos son lin
 **Automatización, por receta:** `manual` (por defecto), `preparar` (deja el plan listo al conectar, sin lectura profunda si no hay destinos) y, después de la aceptación física, `copiar` (ejecuta sólo copias). Limpiar y liberar siempre requieren confirmación.
 
 **Perfil y flujo son independientes.** El perfil (canal-a, blog) es el contexto creativo y decide carpetas. El flujo decide qué hacer según el tipo de archivo. Las recetas viven en el catálogo, como los perfiles.
+
+### Editor de Flujos
+
+Propuesta del 30 nov. La vista de bloques de SwiftUI describe los recorridos mediante bloques definidos en la propia vista. El motor ya reúne reglas de reconocimiento en `nuun-recipe`, ofrece un resumen por `recipe` y guarda la referencia y el digest de la receta efectiva en el plan. El primer paso del editor es representar el recorrido que se va a planear con datos que el motor pueda validar.
+
+#### Casos para afinar
+
+| Flujo | Qué falta comprobar o resolver | Qué debería poder expresar el editor |
+| --- | --- | --- |
+| Cámara de video y Handycam | `nu9ve save` con una SD real y lote mixto Handycam en ventana. Mantener el paso de cámara propio de Sony y la protección del HDD Handycam por USB. | Destinos por rol, selección, conversión y estado «requiere acción en cámara». |
+| Fotos y Kyū | Muestra RAW+JPG hasta abrirla en Kyū. Confirmar importación por ruta y comportamiento cuando falta la copia de trabajo. | Unidad RAW+JPG, trabajo opcional, entrega al consumidor y estado de esa entrega. |
+| Audio de H6 y música | Vista física de grupos WAV/HPRJ y destino SONIDO. En Ableton, abrir el set del piloto y comprobar sus dependencias antes de ampliar carpetas vivas. | Grupo de grabación, trabajo en SONIDO, respaldo incremental de una carpeta y retención de dependencias. |
+| Dron y Atlas | Traslado journalizado de fotos con export tardío, mapas cuando cambian rutas, UI de DNG y vuelta M4 → M1. | Esperar el export, elegir JPG o también DNG para trabajo, y mostrar los derivados o entregas pendientes. |
+| 360 y acción | Evidencia por cámara. En Insta360, validar miniaturas en nüün y verificar una copia de muestra. El par FreeFrame MP4/LRV ya se comprobó en el plan de la tarjeta real. | Detectar por dispositivo y agrupar compañeros sin perder el vínculo entre originales. |
+| Stalker y Clipper | Casos reales `recording`, `finalizing` y `recovery`, además del reenlace con dependencias editoriales. | Fuente completa, destino de trabajo, paso de reenlace y bloqueo si falta confirmación del consumidor. |
+| Finales y «Poner al día» | e64 completó desde MIDI. Afinar los grupos bloqueados por falta de carpeta de publicados y las corridas mixtas y reanudadas. | Carpeta por perfil, criterio de publicación, acciones seleccionadas del lote y motivo por cada grupo bloqueado. |
+| Discos de trabajo, conversaciones y Acumulados | Vuelta entre equipos, sugerencias explicables y retiro revisado de acumulados con recibo. | Dirección y alcance de la copia, diferencia desde el último recibo y revisión de liberación como operación propia. |
+
+Para evidencia y puertas vigentes, consultar [STATUS](../STATUS.md#por-área) y [P2](../../PLAN.md#p2--siguientes-flujos-de-producto). Para el editor, empezaría por **un ingreso de cámara** y usaría **finales publicados** como segundo caso. El segundo obliga a representar condiciones por perfil y motivos de bloqueo fuera del recorrido de una tarjeta.
+
+#### Configuración y personalización
+
+- **Plantillas y variantes.** Partir de una sugerencia de la app, duplicarla, ponerle nombre, guardar un borrador, activar y restaurar una revisión anterior. Mostrar cuál coincide y por qué cuando varias variantes aplican.
+- **Controles básicos.** Elegir origen, tipo y selección, destinos por rol, copia de trabajo, acción posterior y modo manual o de preparación. Las carpetas del perfil se resuelven aparte. Mostrar la ruta efectiva y las excepciones antes de planear.
+- **Bloques e inspector.** La frase y el diagrama editan la misma definición. Cada bloque muestra parámetros, entradas y salidas válidas, requisitos y qué pasa si faltan. Orden, conexiones y condiciones pasan por validación en Rust. Guardar los ajustes visuales del lienzo por separado de lo que cambia el plan.
+- **Previsualización.** Probar con una muestra, comparar con el recorrido manual y mostrar destinos resueltos, omisiones, conflictos y acciones que requieren confirmación. Conservar la revisión aplicada junto al plan y sus recibos para poder explicar el resultado después.
+- **Portabilidad.** Añadir importación y exportación versionadas después de estabilizar el formato. Al importar, volver a asociar roles y carpetas en cada máquina y revisar la receta antes de activarla.
+
+#### Orden de implementación
+
+1. **Definición y vista de sólo lectura.** Exponer una definición validada desde Rust, dibujarla con la vista actual y materializar el plan de ingreso con los mismos parámetros que el recorrido manual. Cerrar con imágenes sintéticas y paridad del plan para archivo, trabajo, excepción y limpieza.
+2. **Edición guiada.** Duplicar, validar, previsualizar, guardar y activar una variante. Probar que un cambio posterior deja intacto un plan ya revisado y que la app y la CLI pueden producir el mismo resultado.
+3. **Edición visual avanzada.** Conectar bloques compatibles, inspeccionar ramas, usar teclado y deshacer. Coordinar el componente visual con la propuesta de `Nu9veNodeCanvas` que nace en nove. El modelo de flujo, los planificadores y las políticas de media siguen siendo de nüün.
+4. **Extensiones.** Activar preparación y, cuando exista evidencia física, copias automáticas por receta. Agregar más tipos de pasos cuando un caso real los necesite. El plan revisado y la verificación de destinos requeridos siguen gobernando limpieza y liberación.
 
 ## Fases
 
