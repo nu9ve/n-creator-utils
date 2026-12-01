@@ -108,6 +108,21 @@ proyectos quedaron resueltos o enfoca el campo de proyecto. Si falta un export
 requerido, conserva la regla de limpieza del
 [contrato de dron](atlas-drone-v1.md#liberación-de-la-sd).
 
+## Salida de Resultado
+
+Las fuentes se muestran en una fila horizontal, y el pie baja las acciones a una
+segunda fila cuando el estado y los botones no caben juntos. Mientras copia,
+la animación MIDI de SD a archivo se origina abajo. Las demás transferencias
+que usan el indicador de Ingreso conservan el origen superior.
+
+En Resultado, **Expulsar SD** usa la identidad de la tarjeta presente y deja el
+recibo en pantalla. **Terminar** limpia el ingreso actual y cierra la compacta
+(o vuelve a Inicio en la completa). **Cerrar** permite dejar Resultado sin
+reiniciar el ingreso. Inicio, Biblioteca y Actividad abren sus vistas completas.
+**Nueva ingesta** limpia el resultado y abre Entrada en la misma ventana. Las
+acciones de navegación quedan suspendidas durante la expulsión. El recibo y el
+journal persisten al salir o iniciar otro ingreso. [Mapa MIDI](../features/save-all.md#resultado-en-el-launchpad--2026-12-01).
+
 ## Seguimiento Sony · 2026-11-07
 
 El formato pendiente de Sony se muestra en Resultado y Actividad. Sale

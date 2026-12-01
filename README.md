@@ -21,7 +21,7 @@ Desde nüün o la CLI puedes revisar una fuente, asignar archivos a proyectos y 
 
 La app ofrece modos compacto, selección y completo con un ingreso en tres pantallas (Entrada → Flujo → Resultado), asignación por lotes, vista previa de archivos, biblioteca con proyectos, actividad y mapa de discos, y ajustes, en español e inglés. La CLI y la app usan el mismo motor de planificación y transferencia.
 
-[Conocer la app](docs/features/nuun-window.md) · [Guía de uso y almacenamiento](docs/operations.md) · [Política de copias](docs/features/replication-policy.md)
+[Conocer la app](docs/features/nuun-window.md) · [Mapa del Launchpad](docs/features/save-all.md#resultado-en-el-launchpad--2026-12-01) · [Guía de uso y almacenamiento](docs/operations.md) · [Política de copias](docs/features/replication-policy.md)
 
 ## Un ecosistema de herramientas
 

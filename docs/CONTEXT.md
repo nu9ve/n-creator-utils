@@ -1,6 +1,6 @@
 # Compact project context
 
-Snapshot: 2026-11-29 (decisions from 2026-11-08 and earlier still apply). Start here, then [STATUS](STATUS.md) and [PLAN](../PLAN.md). This is a handoff, not a claim of release readiness.
+Snapshot: 2026-12-01 (decisions from 2026-11-08 and earlier still apply). Start here, then [STATUS](STATUS.md) and [PLAN](../PLAN.md). This is a handoff, not a claim of release readiness.
 
 ## Product and user workflow
 
@@ -24,9 +24,9 @@ Cierre de proyectos (primera entrega, 2026-11-04): conservar fuentes y finales; 
 
 Ingreso vigente (2026-11-05): Entrada → Flujo → Resultado, proyecto general como fallback, auxiliares ligados al ingreso y filas por bundle. Un botón autoriza el plan mostrado y la limpieza verificada; excepciones inline. Publicación = `subidos` o marca manual por final, sin canales. «Respaldar publicados» opera sobre finales publicados. El cierre editorial puede respaldar finales pendientes y conserva sus copias de edición para publicar después. [Ingreso](contracts/ingest-flow-v1.md), [cierre](contracts/project-closeout-v1.md).
 
-## Estado operativo · 2026-11-29
+## Estado operativo · 2026-12-01
 
-Sony, Stalker, cierre editorial y dron están en uso real; el seguimiento Sony (incluido el `FileNotFoundError` de Baches del 6 nov) quedó cerrado por observación al reconectar. Una SD del Mavic se procesa completa y queda vacía si el export de subaereo ya está incorporado; si no, A14 conserva la tarjeta. Atlas: nüün implementa A11–A16 y responde A77 por su socket local ([estado](contracts/atlas-drone-v1.md#estado-del-lado-nüün--2026-11-08)); no cambiar el estado geoespacial de Atlas.
+Sony, Stalker, cierre editorial y dron están en uso real; el seguimiento Sony (incluido el `FileNotFoundError` de Baches del 6 nov) quedó cerrado por observación al reconectar. El usuario completó el ingreso de una Insta360 X3 y el de MAVIC200, incluida la incorporación del export, la relectura y la expulsión del dron. A14 conserva la tarjeta si falta el export requerido. [Evidencia y aceptación pendiente](STATUS.md#ingresos-físicos-y-resultado-en-el-launchpad--2026-12-01). Atlas: nüün implementa A11–A16 y responde A77 por su socket local ([estado](contracts/atlas-drone-v1.md#estado-del-lado-nüün--2026-11-08)); no cambiar el estado geoespacial de Atlas.
 
 Motor: **sólo Rust** desde el 2026-11-29 (F5 g): se borró `media/*.py`, el bundle ya no lleva Python y `nu9ve.py media`/`save` ceden el proceso a `nuun-engine` (`nuun-engine save` es el `save` humano). La semana de uso con Rust se cumplió antes del borrado. El dorado y las respuestas de Python quedan congelados en git como referencia ([auditoría](platforms/python-retirement-audit.md)); ya no hay oráculo vivo ni sombra. Lo nuevo entra en Rust (decisión del usuario, 11 nov). La detección de tarjetas es dato de receta (`engine/crates/nuun-recipe`, RPC `recipe`); las guardas de limpieza siguen en código y quedan los modelos por serial/EXIF y los bloques de Flujos generados desde la receta.
 
@@ -52,4 +52,4 @@ Use [modules](modules.md), [operations](operations.md) and [development](develop
 
 ## Current working state
 
-The unified **nüün** window has compact/selection/full modes; source inspection is explicit, and choosing a source or mode does not deep-scan. The local development app installs at `~/Applications/nuun.app`. See [STATUS](STATUS.md) for current evidence and installation limits, [PLAN](../PLAN.md) for the next gates, and [window flow and ownership](features/nuun-window.md) for details. Check Git status and HEAD before resuming. Automated tests never use MEDIA/EDICION/SDs; any live backup is an explicit, user-requested operational run with a reviewed plan.
+La ventana unificada de **nüün** tiene modos compacto, selección y completo. Elegir una tarjeta en Entrada inicia la inspección. El montaje activa la inspección automática para DJI con destino registrado en línea y el importador rápido habilitado. [Reglas de entrada y resultado](contracts/ingest-flow-v1.md#barra-y-montaje). The local development app installs at `~/Applications/nuun.app`. See [STATUS](STATUS.md) for current evidence and installation limits, [PLAN](../PLAN.md) for the next gates, and [window flow and ownership](features/nuun-window.md) for details. Check Git status and HEAD before resuming. Automated tests never use MEDIA/EDICION/SDs; any live backup is an explicit, user-requested operational run with a reviewed plan.
