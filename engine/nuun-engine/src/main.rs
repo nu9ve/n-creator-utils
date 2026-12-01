@@ -149,7 +149,16 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 38] = [
+const NATIVE: [&str; 47] = [
+    "download_batches",
+    "download_batch_history",
+    "download_batch_archive_plan",
+    "download_batch_archive_apply",
+    "download_batch_plan",
+    "download_batch_apply",
+    "bookmarks",
+    "bookmark_save",
+    "bookmark_download",
     "project_keys",
     "project_key_set",
     "suite_profiles",
@@ -320,7 +329,16 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
     // «No volver a preguntar» for a disk and flow: only the catalog.
     writes.push("suggestions_dismiss");
     // nu9ve-data-v1 §2: the suite key the person chose for a project; only the catalog.
-    writes.push("project_key_set");
+    writes.extend(["project_key_set", "bookmark_save"]);
+    if macos && can_write {
+        writes.extend([
+            "download_batch_plan",
+            "download_batch_apply",
+            "bookmark_download",
+            "download_batch_archive_plan",
+            "download_batch_archive_apply",
+        ]);
+    }
     // «Trabajar aquí» through the suite agent; without it the answer says so and nothing changes.
     writes.push("suite_lease");
     if has_backend {
@@ -428,7 +446,10 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 24] = [
+const ONCE_READS: [&str; 27] = [
+    "download_batch_history",
+    "download_batches",
+    "bookmarks",
     "project_keys",
     "suite_profiles",
     "storage_accumulations",
@@ -510,6 +531,33 @@ impl Engine {
         let platform = platform.as_deref();
         let isolated = self.isolated();
         match method {
+            "download_batch_history" => nuun_media::download_batches::history(&self.home()),
+            "download_batch_archive_plan" => nuun_media::download_batches::archive_plan(
+                &self.home(),
+                write_backend(platform)?,
+                params,
+            ),
+            "download_batch_archive_apply" => nuun_media::download_batches::archive_apply(
+                &self.home(),
+                write_backend(platform)?,
+                params,
+            ),
+            "download_batches" => nuun_media::download_batches::discover(&user_home()?),
+            "download_batch_plan" => nuun_media::download_batches::plan(
+                &self.home(),
+                &user_home()?,
+                write_backend(platform)?,
+                params,
+            ),
+            "download_batch_apply" => nuun_media::download_batches::apply(
+                &self.home(),
+                &user_home()?,
+                write_backend(platform)?,
+                params,
+            ),
+            "bookmarks" => nuun_media::links::bookmarks(&self.home()),
+            "bookmark_save" => nuun_media::links::save_bookmark(&self.home(), params),
+            "bookmark_download" => nuun_media::links::download(&self.home(), &user_home()?, params),
             "suite_device" => nuun_media::suite_device::current(isolated, params),
             "project_keys" => nuun_media::project_keys::keys(&self.catalog()?),
             "project_key_set" => nuun_media::project_keys::set(&self.home(), params),

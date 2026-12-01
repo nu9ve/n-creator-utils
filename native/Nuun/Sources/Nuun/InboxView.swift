@@ -17,6 +17,7 @@ struct JobStatusIcon: View {
 struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
+    @State private var linksExpanded = false
     private var pendingWork: Int { model.assets.filter { $0["work_delivery_status"].string == "pending" }.count }
     var body: some View {
         ScrollViewReader { reader in
@@ -25,39 +26,43 @@ struct InboxView: View {
                 PageHeader(title: "Inicio") {
                     Button("Elegir fuente…", systemImage: "folder") { model.chooseSource() }
                 }
-                HomeSaveAllHeader(model: model)
-                ErrorBanner(model: model)
-                SuiteSuggestionsSection(model: model)
-                if !model.sourceCards.isEmpty {
-                    SectionTitle("Tarjetas conectadas")
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
-                        ForEach(model.sourceCards, id: \.["path"].string) { card in CardSuggestion(model: model, card: card) }
-                    }
-                }
-                if !model.pendingMissionExports.isEmpty { MissionsSection(model: model).id("missions") }
-                if !model.attentionJobs.isEmpty || pendingWork > 0 {
-                    AttentionSection(model: model, pendingWork: pendingWork)
-                }
-                if !model.captureError.isEmpty { Text(model.captureError).font(.caption).foregroundStyle(palette.warning) }
-                if !model.pendingCaptures.isEmpty { StalkerSection(model: model) }
-                FinalsSection(model: model)
-                ProjectClosureReminders(model: model)
-                let archived = model.captureSessions.filter { $0["archived"].bool && $0["status"].string == "completed" }
-                if !archived.isEmpty {
-                    DisclosureGroup("\(archived.count) sesiones archivadas con original local") {
-                        ForEach(archived, id: \.["path"].string) { value in
-                            HStack { Text(URL(fileURLWithPath: value["path"].string).lastPathComponent).font(.caption); Spacer(); Button("Revisar liberar local…") { model.prepareLocalRelease(value) }.disabled(model.archive.isEmpty || model.busy) }
+                LinksView(model: model, expanded: $linksExpanded)
+                if !linksExpanded {
+                    HomeSaveAllHeader(model: model)
+                    DownloadBatchesView(model: model)
+                    ErrorBanner(model: model)
+                    SuiteSuggestionsSection(model: model)
+                    if !model.sourceCards.isEmpty {
+                        SectionTitle("Tarjetas conectadas")
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
+                            ForEach(model.sourceCards, id: \.["path"].string) { card in CardSuggestion(model: model, card: card) }
                         }
                     }
-                }
-                if model.sourceCards.isEmpty && model.pendingCaptures.isEmpty && model.attentionJobs.isEmpty && model.visibleSuiteSuggestions.isEmpty &&
-                    model.conversationUpdateResult.isEmpty &&
-                    model.pendingMissionExports.isEmpty && pendingWork == 0 &&
-                    !(model.finals?["groups"].array.contains { $0["pending"].double > 0 || $0["waiting"].double > 0 } ?? false) &&
-                    archived.isEmpty && model.suggestedProjectClosures.isEmpty &&
-                    !model.projectClosures.contains(where: { $0["needs_release"].bool }) {
-                    ContentUnavailableView("Todo al día", systemImage: "checkmark.circle", description: Text("Conecta una SD o termina una sesión de Stalker para verla aquí."))
-                        .frame(maxWidth: .infinity)
+                    if !model.pendingMissionExports.isEmpty { MissionsSection(model: model).id("missions") }
+                    if !model.attentionJobs.isEmpty || pendingWork > 0 {
+                        AttentionSection(model: model, pendingWork: pendingWork)
+                    }
+                    if !model.captureError.isEmpty { Text(model.captureError).font(.caption).foregroundStyle(palette.warning) }
+                    if !model.pendingCaptures.isEmpty { StalkerSection(model: model) }
+                    FinalsSection(model: model)
+                    ProjectClosureReminders(model: model)
+                    let archived = model.captureSessions.filter { $0["archived"].bool && $0["status"].string == "completed" }
+                    if !archived.isEmpty {
+                        DisclosureGroup("\(archived.count) sesiones archivadas con original local") {
+                            ForEach(archived, id: \.["path"].string) { value in
+                                HStack { Text(URL(fileURLWithPath: value["path"].string).lastPathComponent).font(.caption); Spacer(); Button("Revisar liberar local…") { model.prepareLocalRelease(value) }.disabled(model.archive.isEmpty || model.busy) }
+                            }
+                        }
+                    }
+                    if model.sourceCards.isEmpty && model.pendingCaptures.isEmpty && model.attentionJobs.isEmpty && model.visibleSuiteSuggestions.isEmpty &&
+                        model.conversationUpdateResult.isEmpty &&
+                        model.pendingMissionExports.isEmpty && pendingWork == 0 &&
+                        !(model.finals?["groups"].array.contains { $0["pending"].double > 0 || $0["waiting"].double > 0 } ?? false) &&
+                        archived.isEmpty && model.suggestedProjectClosures.isEmpty &&
+                        !model.projectClosures.contains(where: { $0["needs_release"].bool }) {
+                        ContentUnavailableView("Todo al día", systemImage: "checkmark.circle", description: Text("Conecta una SD o termina una sesión de Stalker para verla aquí."))
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 14)
         }

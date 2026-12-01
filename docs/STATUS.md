@@ -332,6 +332,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Enlaces y tandas en Descargas · 2026-12-01
+
+- Inicio guarda y amplía Enlaces, con revisión por URL y descargadores configurables. Tandas en Descargas descubre carpetas de audio, compara por SHA-256 con el SSD de trabajo, mueve las pistas revisadas a la Papelera tras verificar la tanda y ofrece respaldarla desde el SSD. La prueba de transferencia temporal adopta un archivo renombrado, copia el nuevo, comprueba la Papelera, repite el plan y luego verifica el respaldo. Un conflicto conserva los originales. Otro fixture ejecuta un descargador simulado y registra la procedencia.
+- Verificación local: suite Rust con `TMPDIR` físico y `TZ=America/Phoenix`, Clippy con `-D warnings`, prueba enfocada de reanudación tras un retiro parcial y 66 pruebas Swift. Se revisó el render de Inicio en QA aislada. Inglés sin faltantes.
+- Pendientes una corrida con los descargadores reales, la apertura en dos perfiles de Brave y la aceptación en ventana con SSD1. [Flujo](features/product-flows.md#enlaces-y-tandas-en-descargas).
+
 ### Ingresos físicos y Resultado en el Launchpad · 2026-12-01
 
 - El usuario completó el ingreso de la Insta360 X3. El catálogo local, consultado en sólo lectura, registra el job `7d2f54a7` como `completed`, con 77 unidades Insta360 y 233 copias.

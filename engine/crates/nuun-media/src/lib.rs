@@ -19,6 +19,7 @@ pub mod delivery;
 pub mod devices;
 #[cfg(target_os = "macos")]
 pub mod dng;
+pub mod download_batches;
 mod editorial;
 pub mod handoff;
 mod handycam;
@@ -26,6 +27,7 @@ pub mod integrations;
 #[cfg(any(target_os = "macos", windows))]
 mod interrupt;
 pub mod layout;
+pub mod links;
 #[cfg(target_os = "macos")]
 pub mod living;
 pub mod mission_review;
