@@ -345,6 +345,11 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
 - Launchpad Pro: en Entrada, segunda fila con seis tarjetas y paginación en los extremos. La esquina superior izquierda cambia el tamaño. La superior derecha se apaga en el diálogo de «Poner al día»; confirmación, progreso, error y cierre se indican abajo. Se preservan los controles ocupados en el mapa del usuario. [Mapa y reglas](features/save-all.md#desde-el-controlador--2026-11-29)
 - Gate: 59 pruebas Swift, incluidas la paginación y el apagado con un agente simulado; 24 pruebas regulares de `nuun-engine`, 24 del planificador y `cargo fmt`. Build firmada e instalada `f910ae706d7c`, con la app cerrada. Pendiente el recorrido visual y con el Launchpad físico.
 
+### Galería y fila de fuentes de la compacta · 2026-11-30
+
+- Al elegir una fuente, Entrada recoge el selector y conserva arriba su nombre. El proyecto general queda bajo la galería. «Editar asignación» abre el inspector del conjunto seleccionado o visible, con los controles de cada unidad. Las miniaturas mantienen su propio scroll.
+- MIDI incluye Stalker en el orden de las fuentes, ilumina en la segunda fila desde la primera columna, usa 7 y 8 para desplazar y atenúa esas luces en el límite. El pad de tamaño usa el color del tema atenuado. Se migra el mapa de fábrica previo y se conserva una fila personalizada. [Mapa](features/save-all.md#desde-el-controlador--2026-11-29)
+
 ### El registro de acción sobre `nu9ve-progress` · 2026-11-30
 
 Encargo del core ([el núcleo del registro de acción](../vendor/nu9ve-core/docs/suite-adoption.md#el-núcleo-del-registro-de-acción)), en dos commits:

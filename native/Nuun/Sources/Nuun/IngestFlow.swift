@@ -19,12 +19,24 @@ struct IngestFlow: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ErrorBanner(model: model)
                     if compact {
-                        DisclosureGroup("Fuente y asignación", isExpanded: $inputOptionsExpanded) {
+                        DisclosureGroup(isExpanded: $inputOptionsExpanded) {
                             SourceStep(model: model, compact: compact, projectFocused: $projectFocused)
+                        } label: {
+                            if model.source.isEmpty { Text("Fuente y asignación") }
+                            else {
+                                Label(model.sourceKind == "stalker" ? "Stalker" : URL(fileURLWithPath: model.source).lastPathComponent,
+                                      systemImage: model.sourceKind == "stalker" ? "record.circle" : "externaldrive")
+                                    .font(.callout.weight(.medium)).lineLimit(1)
+                            }
                         }.fixedSize(horizontal: false, vertical: true)
                     } else { SourceStep(model: model, compact: compact, projectFocused: $projectFocused).fixedSize(horizontal: false, vertical: true) }
                     Divider()
                     ContentStep(model: model, compact: compact)
+                    if compact && !model.source.isEmpty {
+                        Divider()
+                        ProjectField(model: model, compact: true, projectFocused: $projectFocused)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, compact ? 14 : 20).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -63,12 +75,12 @@ struct IngestFlow: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { IngestFooter(model: model) }
-        .onChange(of: model.contentLoaded) { _, loaded in if compact { inputOptionsExpanded = !loaded || !model.projectIsReady } }
+        .onChange(of: model.source) { _, path in if compact { inputOptionsExpanded = path.isEmpty } }
         .onChange(of: model.ingestInputRequest) { _, _ in
-            inputOptionsExpanded = true
-            if !model.source.isEmpty && !model.projectIsReady { projectFocused = true }
+            if model.source.isEmpty { inputOptionsExpanded = true }
+            else if !model.projectIsReady { projectFocused = true }
         }
-        .onAppear { if compact && model.contentLoaded { inputOptionsExpanded = !model.projectIsReady } }
+        .onAppear { if compact { inputOptionsExpanded = model.source.isEmpty } }
     }
 }
 
@@ -179,8 +191,10 @@ struct SourceStep: View {
             }
             SourceTiles(model: model, compact: compact)
             StalkerFolderChoice(model: model)
-            SectionTitle("Proyecto")
-            ProjectField(model: model, compact: compact, projectFocused: projectFocused)
+            if !compact {
+                SectionTitle("Proyecto")
+                ProjectField(model: model, compact: false, projectFocused: projectFocused)
+            }
             DetailsRow(model: model, compact: compact)
         }.disabled(model.ingestLocked)
     }
@@ -196,6 +210,9 @@ struct SectionTitle: View {
 struct SourceTiles: View {
     @Bindable var model: Model
     let compact: Bool
+    @State private var position = ScrollPosition()
+    @State private var offset: CGFloat = 0
+    @State private var scrollLimit: CGFloat = 0
     var body: some View {
         Group {
             if compact {
@@ -203,10 +220,32 @@ struct SourceTiles: View {
                 ScrollViewReader { scroll in
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 10) { tiles(width: 210) }.padding(.vertical, 1)
-                    }.scrollIndicators(.hidden).horizontalScrollHints()
-                    .onChange(of: model.source) { _, path in
-                        if !path.isEmpty { scroll.scrollTo(path) }
                     }
+                    .scrollPosition($position)
+                    .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                        let offset = geometry.contentOffset.x + geometry.contentInsets.leading
+                        let limit = geometry.contentSize.width + geometry.contentInsets.leading
+                            + geometry.contentInsets.trailing - geometry.containerSize.width
+                        return [offset, max(0, limit)]
+                    } action: { _, values in
+                        offset = values[0]; scrollLimit = values[1]
+                        var edges: Set<Int> = []
+                        if offset > 2 { edges.insert(-1) }
+                        if offset < scrollLimit - 2 { edges.insert(1) }
+                        if model.sourceScrollEdges != edges { model.sourceScrollEdges = edges }
+                    }
+                    .scrollIndicators(.hidden).horizontalScrollHints()
+                    .onChange(of: model.sourceScrollRequest) { _, _ in
+                        let next = min(scrollLimit, max(0, offset + CGFloat(model.sourceScrollDirection) * 220))
+                        withAnimation(.easeInOut(duration: 0.18)) { position.scrollTo(x: next) }
+                    }
+                    .onChange(of: model.source) { _, path in
+                        if !path.isEmpty { scroll.scrollTo(model.sourceKind == "stalker" ? "stalker" : path) }
+                    }
+                    .onAppear {
+                        if !model.source.isEmpty { scroll.scrollTo(model.sourceKind == "stalker" ? "stalker" : model.source) }
+                    }
+                    .onDisappear { model.sourceScrollEdges = [] }
                     .onChange(of: model.controllerPageFirstSource) { _, path in
                         if !path.isEmpty { scroll.scrollTo(path, anchor: .leading) }
                     }
@@ -228,11 +267,11 @@ struct SourceTiles: View {
         }
         // Stalker only with something to back up (or while it is the source).
         let stalkerSelected = !model.source.isEmpty && model.sourceKind == "stalker" && model.captureRoots.contains(model.source)
-        if !model.captureRoots.isEmpty && (!model.pendingCaptures.isEmpty || stalkerSelected) {
+        if model.showsStalkerSource {
             SourceTile(selected: stalkerSelected, symbol: "record.circle",
                        title: "Stalker", subtitle: String(localized: "\(model.pendingCaptures.count) sesiones pendientes"), detail: nil, eject: nil) {
-                model.useStalker()
-            }.frame(width: width)
+                model.selectIngestStalker()
+            }.frame(width: width).id("stalker")
         }
         let known = model.sourceCards.contains { $0["path"].string == model.source } || model.captureRoots.contains(model.source)
         if !model.source.isEmpty && !known {
@@ -340,35 +379,63 @@ struct ProjectField: View {
     let compact: Bool
     let projectFocused: FocusState<Bool>.Binding
     private var hint: JSONValue { model.selectedCard?["hint"] ?? .null }
+    private var projectPlaceholder: LocalizedStringKey {
+        if model.sourceKind == "stalker" { return "Proyecto para sesiones sin asignar (opcional)" }
+        return model.contentLoaded && model.project.isEmpty && model.projectIsReady ? "Proyecto común (opcional)" : "Nombre del proyecto"
+    }
+    private var input: some View {
+        TextField(projectPlaceholder, text: $model.project)
+            .font(compact ? .body : .title3)
+            .textFieldStyle(CreatorTextFieldStyle())
+            .focused(projectFocused)
+            .onSubmit { model.nextStep() }
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(model.sourceKind == "stalker" ? "Proyecto para sesiones sin asignar (opcional)" : "Nombre del proyecto", text: $model.project)
-                .font(.title3).textFieldStyle(CreatorTextFieldStyle())
-                .focused(projectFocused)
-                .onSubmit { model.nextStep() }
-            ProjectNamePreview(model: model, name: model.project)
-            HStack(spacing: 6) {
-                RecentProjectChips(projects: model.ingestProjects, selection: $model.project, limit: compact ? 3 : 6)
-                if model.ingestProjects.count > (compact ? 3 : 6) {
-                    Menu("Más") {
-                        ForEach(Array(model.ingestProjects.dropFirst(compact ? 3 : 6)), id: \.["project"].string) { item in
-                            Button(item["project"].string) { model.project = item["project"].string }
+        if compact {
+            HStack(spacing: 8) {
+                input
+                Menu {
+                    if !hint["last_project"].string.isEmpty {
+                        Button("Usado antes con esta tarjeta: \(hint["last_project"].string)") {
+                            model.project = hint["last_project"].string
+                            if !hint["last_profile"].string.isEmpty { model.profile = hint["last_profile"].string }
                         }
-                    }.fixedSize().controlSize(.small)
+                    }
+                    ForEach(model.ingestProjects, id: \.["project"].string) { item in
+                        Button(item["project"].string) { model.project = item["project"].string }
+                    }
+                } label: { Label("Proyectos recientes", systemImage: "clock") }
+                .labelStyle(.iconOnly).fixedSize()
+                .help("Proyectos recientes")
+                .disabled(model.ingestProjects.isEmpty && hint["last_project"].string.isEmpty)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                input
+                ProjectNamePreview(model: model, name: model.project)
+                HStack(spacing: 6) {
+                    RecentProjectChips(projects: model.ingestProjects, selection: $model.project, limit: 6)
+                    if model.ingestProjects.count > 6 {
+                        Menu("Más") {
+                            ForEach(Array(model.ingestProjects.dropFirst(6)), id: \.["project"].string) { item in
+                                Button(item["project"].string) { model.project = item["project"].string }
+                            }
+                        }.fixedSize().controlSize(.small)
+                    }
                 }
-            }
-            if model.project.isEmpty, !hint["last_project"].string.isEmpty {
-                Button("Usado antes con esta tarjeta: \(hint["last_project"].string)") {
-                    model.project = hint["last_project"].string
-                    if !hint["last_profile"].string.isEmpty { model.profile = hint["last_profile"].string }
-                }.buttonStyle(.link).font(.caption)
-            } else if model.project.isEmpty, !model.lastProject.isEmpty, model.sourceKind != "stalker" {
-                Button("Último proyecto: \(model.lastProject)") { model.project = model.lastProject }.buttonStyle(.link).font(.caption)
-            }
-            if model.sourceKind == "stalker" {
-                Text("Cada sesión conserva su proyecto; éste sólo completa las que no tengan uno. Puedes asignarlas en Contenido.").font(.caption).foregroundStyle(.secondary)
-            } else if model.contentLoaded && Set(model.units.map(\.project).filter { !$0.isEmpty }).count > 0 {
-                Text("Algunas unidades tienen su propio proyecto; éste completa las demás.").font(.caption).foregroundStyle(.secondary)
+                if model.project.isEmpty, !hint["last_project"].string.isEmpty {
+                    Button("Usado antes con esta tarjeta: \(hint["last_project"].string)") {
+                        model.project = hint["last_project"].string
+                        if !hint["last_profile"].string.isEmpty { model.profile = hint["last_profile"].string }
+                    }.buttonStyle(.link).font(.caption)
+                } else if model.project.isEmpty, !model.lastProject.isEmpty, model.sourceKind != "stalker" {
+                    Button("Último proyecto: \(model.lastProject)") { model.project = model.lastProject }.buttonStyle(.link).font(.caption)
+                }
+                if model.sourceKind == "stalker" {
+                    Text("Cada sesión conserva su proyecto; éste sólo completa las que no tengan uno. Puedes asignarlas en Contenido.").font(.caption).foregroundStyle(.secondary)
+                } else if model.contentLoaded && Set(model.units.map(\.project).filter { !$0.isEmpty }).count > 0 {
+                    Text("Algunas unidades tienen su propio proyecto; éste completa las demás.").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -470,6 +537,7 @@ struct ContentStep: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let compact: Bool
+    @State private var assignmentOpen = false
     /// Mission chips first: they are the decision on a drone card. A type chip that repeats «Principal» is hidden.
     private let filters: [(String, LocalizedStringKey, String)] = [("", "Principal", "square.grid.2x2"),
         ("mission", "De misión", "map"), ("pending_export", "Esperan export", "clock.badge.questionmark"), ("no_mission", "Sin misión", "photo.on.rectangle"),
@@ -545,9 +613,23 @@ struct ContentStep: View {
             if model.discoveryLoading { HStack { ProgressView().controlSize(.small); Text("Leyendo archivos… Las miniaturas se cargan conforme aparecen.").font(.caption) } }
             if !model.discoveryError.isEmpty { HStack { Label(model.discoveryError, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning); Button("Reintentar") { model.discover() } } }
             if compact {
-                ImportGrid(model: model, dense: true).frame(maxHeight: .infinity)
-                // Nothing read yet (or nothing visible): there is nothing to assign to.
-                if !model.targetIDs.isEmpty { AssignPanel(model: model, compact: true) }
+                ImportGrid(model: model, dense: true).frame(minHeight: 92, maxHeight: .infinity).layoutPriority(1)
+                if !model.targetIDs.isEmpty {
+                    HStack {
+                        if !model.gridSelection.isEmpty {
+                            Text("Aplicar a \(model.gridSelection.count) seleccionados")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Button("Editar asignación", systemImage: "slider.horizontal.3") { assignmentOpen.toggle() }
+                            .buttonStyle(CreatorButtonStyle()).controlSize(.small)
+                            .popover(isPresented: $assignmentOpen) {
+                                ScrollView { AssignPanel(model: model, compact: false) }
+                                    .frame(maxHeight: 350).frame(width: 320).modifier(CreatorAppearance())
+                            }
+                    }
+                    .onChange(of: model.source) { _, _ in assignmentOpen = false }
+                }
             } else {
                 HStack(alignment: .top, spacing: 16) {
                     ImportGrid(model: model, dense: false).frame(maxHeight: .infinity)
@@ -601,7 +683,7 @@ struct AssignPanel: View {
     private var projectField: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                TextField("Proyecto", text: $title).onSubmit(applyTitle)
+                TextField("Proyecto de la selección", text: $title).onSubmit(applyTitle)
                 Button("Aplicar", action: applyTitle).fixedSize().disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             ProjectNamePreview(model: model, name: title)

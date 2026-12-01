@@ -194,7 +194,13 @@ extension AppDelegate {
         surface.onSource = { [weak self] path in
             guard let self, self.controllerScreen == .panel, self.model.presentation == .compact,
                   [.source, .content].contains(self.model.ingestStep) else { return }
-            self.model.selectIngestCard(path)
+            if path == "stalker" { self.model.selectIngestStalker() }
+            else { self.model.selectIngestCard(path) }
+        }
+        surface.onScrollSources = { [weak self] direction in
+            guard let self, self.controllerScreen == .panel, self.model.presentation == .compact else { return }
+            self.model.sourceScrollDirection = direction
+            self.model.sourceScrollRequest += 1
         }
         surface.onResize = { [weak self] in
             guard let self, [.home, .panel].contains(self.controllerScreen), !self.model.busy else { return }
@@ -243,11 +249,12 @@ extension AppDelegate {
             let compact = screen == .panel && model.presentation == .compact
             let copying = model.busy && model.ingestStep == .run
             let sources = compact && [.source, .content].contains(model.ingestStep)
-                ? model.ingestCards.filter { !$0["reading"].bool }.map { $0["path"].string } : []
+                ? model.controllerIngestSources : []
             surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact,
                            advance: model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
                            transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil,
-                           sources: sources, selectedSource: model.source, canResize: [.home, .panel].contains(screen))
+                           sources: sources, selectedSource: model.sourceKind == "stalker" ? "stalker" : model.source,
+                           canResize: [.home, .panel].contains(screen), scrollEdges: model.sourceScrollEdges)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }

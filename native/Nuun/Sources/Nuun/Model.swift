@@ -371,6 +371,9 @@ enum OperationScope { case ingest, library, space, settings, source }
     var ingestStep: IngestStep = .source
     var ingestInputRequest = 0
     var controllerPageFirstSource = ""
+    var sourceScrollEdges: Set<Int> = []
+    var sourceScrollRequest = 0
+    @ObservationIgnored var sourceScrollDirection = 0
     @ObservationIgnored private var focusProjectAfterInspection = ""
     var activeJobID = ""
     var jobProgress: JSONValue?
@@ -1166,6 +1169,25 @@ enum OperationScope { case ingest, library, space, settings, source }
             if leftKnown != rightKnown { return leftKnown }
             return lhs.offset < rhs.offset
         }.map(\.element)
+    }
+    /// One Stalker tile for the pending sessions, using the same folder choice as the picker.
+    var showsStalkerSource: Bool {
+        !captureRoots.isEmpty && (!pendingCaptures.isEmpty || sourceKind == "stalker" && captureRoots.contains(source))
+    }
+    var controllerIngestSources: [String] {
+        ingestCards.filter { !$0["reading"].bool }.map { $0["path"].string } + (showsStalkerSource ? ["stalker"] : [])
+    }
+    func selectIngestStalker() {
+        guard !busy, showsStalkerSource else { return }
+        if sourceKind != "stalker" || !captureRoots.contains(source) {
+            useStalker()
+            units = []
+            gridSelection = []
+        }
+        goToStep(.content)
+        if contentLoaded {
+            if !projectIsReady { ingestInputRequest += 1 }
+        } else { focusProjectAfterInspection = source }
     }
     func selectIngestCard(_ path: String) {
         guard !busy, let card = card(path), !card["reading"].bool else { return }

@@ -1383,3 +1383,7 @@
 "Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Flujos" = "No published folder: create one (e.g. 03_subidos) and choose it in Flows";
 "Sin carpeta de publicados: elígela en Flujos" = "No published folder: choose it in Flows";
 "Abrir Flujos" = "Open Flows";
+
+"Proyectos recientes" = "Recent projects";
+"Editar asignación" = "Edit assignment";
+"Proyecto de la selección" = "Project for selection";

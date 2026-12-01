@@ -49,6 +49,7 @@ public struct CatchupCycle: Equatable, Sendable {
     public var selectedSource = ""
     public var sourcePage = 0
     public var canResize = false
+    public var scrollEdges: Set<Int> = []
     public var shownSources: [String] {
         Array(sources.dropFirst(sourcePage * Self.sourceSlots.count).prefix(Self.sourceSlots.count))
     }
@@ -121,13 +122,13 @@ public struct CatchupCycle: Equatable, Sendable {
         // While it applies, red pauses: it pulses.
         let red = stepping ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, motion: busy ? .pulse : .solid))
                            : SurfaceClient.State(Self.cancel, .off)
-        func navigationLight(_ action: String, available: Bool) -> SurfaceClient.State {
-            guard available, !busy else { return .init(action, .off) }
-            return .init(action, .available, light: MIDILight(.cyan, dim: true))
+        let resize = canResize && !busy
+            ? SurfaceClient.State(Self.resize, .available, light: MIDILight(color, dim: true, rgb: rgb))
+            : SurfaceClient.State(Self.resize, .off)
+        let navigation = zip([Self.previousSources, Self.nextSources], [sourcePage > 0 || scrollEdges.contains(-1), hasNextSources || scrollEdges.contains(1)]).map { action, available in
+            guard !sources.isEmpty, !busy else { return SurfaceClient.State(action, .off) }
+            return SurfaceClient.State(action, .available, light: MIDILight(color, dim: !available, rgb: rgb))
         }
-        let resize = navigationLight(Self.resize, available: canResize)
-        let navigation = [navigationLight(Self.previousSources, available: sourcePage > 0),
-                          navigationLight(Self.nextSources, available: hasNextSources)]
         let cards = Self.sourceSlots.enumerated().map { index, action in
             guard !busy, shownSources.indices.contains(index) else { return SurfaceClient.State(action, .off) }
             let selected = shownSources[index] == selectedSource
@@ -195,6 +196,7 @@ public final class CatchupSurface {
     public var onStep: ((Step) -> Void)?
     public var onSource: ((String) -> Void)?
     public var onResize: (() -> Void)?
+    public var onScrollSources: ((Int) -> Void)?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
@@ -225,8 +227,8 @@ public final class CatchupSurface {
     static let factoryMappings: [(control: String, action: String)] = [
         (CatchupCycle.anchor, CatchupCycle.action), (CatchupCycle.confirmControl, CatchupCycle.confirm),
         (CatchupCycle.cancelControl, CatchupCycle.cancel), ("pad-1-1", CatchupCycle.resize),
-        ("pad-2-1", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
-    ] + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 2)", $0.element) }
+        ("pad-2-7", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
+    ] + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 1)", $0.element) }
 
     /// The factory map: the three actions on the Launchpad Pro, on.
     public static func factoryMap() -> MIDIMapFile {
@@ -254,15 +256,32 @@ public final class CatchupSurface {
         return changed
     }
 
+    /// The previous factory row put scroll-left at column 1. Preserve rows that were customized.
+    static func moveFactorySourceRow(_ file: inout MIDIMapFile) -> Bool {
+        let old = [("pad-2-1", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources)]
+            + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 2)", $0.element) }
+        var changed = false
+        for index in file.devices.indices where file.devices[index].profile == "novation-launchpad-pro" {
+            let mappings = file.devices[index].mappings
+            let row = mappings.filter { $0.control?.hasPrefix("pad-2-") == true }
+            guard row.count == old.count, old.allSatisfy({ control, action in
+                row.contains(MIDIMapping(.control(control), action: action))
+            }) else { continue }
+            file.devices[index].mappings.removeAll { $0.control?.hasPrefix("pad-2-") == true }
+            changed = true
+        }
+        return changed
+    }
+
     public static func catalog(_ color: MIDIColor) -> [SurfaceClient.Item] {
         [SurfaceClient.Item(id: CatchupCycle.action, title: "Poner al día", group: "Inicio", color: color),
          SurfaceClient.Item(id: CatchupCycle.confirm, title: "Siguiente paso", group: "Pantalla", color: .green),
          SurfaceClient.Item(id: CatchupCycle.cancel, title: "Atrás o pausar", group: "Pantalla", color: .red),
          SurfaceClient.Item(id: CatchupCycle.resize, title: "Cambiar tamaño de ventana", group: "Pantalla", color: .cyan),
-         SurfaceClient.Item(id: CatchupCycle.previousSources, title: "Tarjetas anteriores", group: "Ingreso", color: .cyan),
-         SurfaceClient.Item(id: CatchupCycle.nextSources, title: "Más tarjetas", group: "Ingreso", color: .cyan)]
+         SurfaceClient.Item(id: CatchupCycle.previousSources, title: "Desplazar fuentes a la izquierda", group: "Ingreso", color: .cyan),
+         SurfaceClient.Item(id: CatchupCycle.nextSources, title: "Desplazar fuentes a la derecha", group: "Ingreso", color: .cyan)]
         + CatchupCycle.sourceSlots.enumerated().map {
-            SurfaceClient.Item(id: $0.element, title: "Tarjeta \($0.offset + 1)", group: "Ingreso", color: .blue)
+            SurfaceClient.Item(id: $0.element, title: "Fuente \($0.offset + 1)", group: "Ingreso", color: .blue)
         }
     }
 
@@ -310,12 +329,13 @@ public final class CatchupSurface {
     /// `advance` and `transfer` describe the ingest footer and the copy progress.
     public func update(screen: CatchupCycle.Screen, pending: Int, busy: Bool,
                        compact: Bool = false, advance: CatchupCycle.Advance = .ready, transfer: Double? = nil,
-                       sources: [String] = [], selectedSource: String = "", canResize: Bool = false) {
+                       sources: [String] = [], selectedSource: String = "", canResize: Bool = false, scrollEdges: Set<Int> = []) {
         var next = cycle
         next.screen = screen; next.pending = pending; next.busy = busy
         next.compact = compact; next.advance = advance; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
         next.sources = compact && screen == .panel ? sources : []
         next.selectedSource = selectedSource; next.canResize = canResize
+        next.scrollEdges = next.sources.isEmpty ? [] : scrollEdges
         next.sourcePage = min(next.sourcePage, max(0, next.sources.count - 1) / CatchupCycle.sourceSlots.count)
         if selectedSource != cycle.selectedSource, let index = next.sources.firstIndex(of: selectedSource) {
             next.sourcePage = index / CatchupCycle.sourceSlots.count
@@ -390,7 +410,11 @@ public final class CatchupSurface {
             guard !cycle.busy else { return }
             if action == CatchupCycle.previousSources && cycle.sourcePage > 0 { cycle.sourcePage -= 1 }
             else if action == CatchupCycle.nextSources && cycle.hasNextSources { cycle.sourcePage += 1 }
-            else { return }
+            else {
+                let direction = action == CatchupCycle.previousSources ? -1 : 1
+                if cycle.scrollEdges.contains(direction) { onScrollSources?(direction) }
+                return
+            }
             apply()
         default:
             guard !cycle.busy, let slot = CatchupCycle.sourceSlots.firstIndex(of: action),
@@ -450,7 +474,8 @@ public final class CatchupSurface {
                 enabled = false
                 return
             }
-            if Self.addMissing(&map) { write() }
+            let migrated = Self.moveFactorySourceRow(&map)
+            if Self.addMissing(&map) || migrated { write() }
         } else {
             map = Self.factoryMap()
             write()

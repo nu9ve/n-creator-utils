@@ -135,6 +135,38 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(try String(contentsOf: surface.mapFile!, encoding: .utf8) == "{")
     }
 
+    @Test func sourceRowMigratesOnlyAnUnmodifiedFactoryMap() {
+        let old = [("pad-2-1", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources)]
+            + CatchupCycle.sourceSlots.enumerated().map { ("pad-2-\($0.offset + 2)", $0.element) }
+        var previous = CatchupSurface.factoryMap()
+        previous.devices[0].mappings.removeAll { $0.control?.hasPrefix("pad-2-") == true }
+        previous.devices[0].mappings += old.map { MIDIMapping(.control($0.0), action: $0.1) }
+        var customized = previous
+        customized.devices[0].mappings[customized.devices[0].mappings.count - 1].color = .red
+        #expect(!CatchupSurface.moveFactorySourceRow(&customized))
+        #expect(CatchupSurface.moveFactorySourceRow(&previous))
+        #expect(CatchupSurface.addMissing(&previous))
+        #expect(previous == CatchupSurface.factoryMap())
+    }
+
+    @Test func visibleStripScrollsAtItsEdgesAndStalkerHasItsOwnPad() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var scroll: [Int] = []
+        var selected: [String] = []
+        surface.onScrollSources = { scroll.append($0) }
+        surface.onSource = { selected.append($0) }
+        surface.update(screen: .panel, pending: 0, busy: false, compact: true,
+                       sources: ["first", "second", "stalker"], canResize: true, scrollEdges: [1])
+        let states = Dictionary(uniqueKeysWithValues: surface.cycle.states.map { ($0.action, $0) })
+        #expect(states[CatchupCycle.resize]?.light?.dim == true)
+        #expect(states[CatchupCycle.previousSources]?.light?.dim == true)
+        #expect(states[CatchupCycle.nextSources]?.light?.dim == false)
+        surface.press(CatchupCycle.previousSources)
+        surface.press(CatchupCycle.nextSources)
+        surface.press(CatchupCycle.sourceSlots[2])
+        #expect(scroll == [1] && selected == ["stalker"])
+    }
+
     // MARK: with a fake agent
 
     private func connected(_ dir: URL) async throws -> (CatchupFakeAgent, CatchupSurface) {
