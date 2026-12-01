@@ -58,7 +58,7 @@ El generador escribe en `<salida>/<clave>/<variante>/`, con `<variante>` `bender
 | `app.ico` | El ícono de un ejecutable o ventana de Windows, de 16 a 256 | Las dos |
 | `favicon.svg`, `favicon-32.png`, `favicon-64.png`, `favicon-180.png` | La web: loseta completa, trazo más grueso, sin grano ni retícula; 180 para `apple-touch-icon` | Bender |
 | `template.svg`, `template-18.png`, `template-36.png` | Plantilla monocroma de la barra de menús (18 pt, @1x y @2x) | Bender |
-| `mark.svg`, `mark.pdf`, `mark-20.png`, `mark-20@2x.png`, `mark-20@3x.png` | La marca de la barra de título: el glifo solo, sin loseta, recortado a su borde, monocromo y con el mismo trazo del ícono, el peso de las líneas del cristal de Fractos. El PDF es vectorial, para el catálogo de Xcode | Bender |
+| `mark.svg`, `mark.pdf`, `mark-20.png`, `mark-20@2x.png`, `mark-20@3x.png` | La marca de la barra de título: el glifo solo, sin loseta, recortado a su borde, monocromo y con el mismo trazo del ícono, el peso de las líneas del cristal de Fractos. El PDF no lleva máscara, para que macOS lo dibuje y lo tiña como plantilla: es vectorial salvo en las marcas que recortan con negro (neuf, nove), que van como imagen de alfa de 480 px de alto | Bender |
 
 - **Debe:** **ningún repo guarda lo generado**, ni el core ni las apps (decisión del usuario, 2026-11-29). El core guarda el generador, la lista de fuentes y una vista previa.
 - **Debe:** cada app fija el generador en su `vendor/nu9ve-core.paths` (`brand/scripts`, `brand/sources`, `brand/fonts.json` y este contrato) y lo corre **en su paso de empaquetado**, hacia una carpeta fuera de git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py <clave> --out <carpeta de build>`. Así, al volver a fijar el core, su siguiente build sale con los íconos al día, sin un commit de íconos.
@@ -95,7 +95,7 @@ Implementado en `Nu9veTheme` (`AppIconStyle`) y en `Nu9ve.Core` (`AppIconStyle`,
 - **Debe:** el ícono de la barra de menús es siempre la plantilla del Bender, en monocromo; la app conserva sus estados (Stalker sigue en rojo al grabar).
 - **Debe:** la app aplica la preferencia al arrancar, antes de mostrar su primera ventana, para que no se vea el cambio.
 - **Debe:** todas las marcas tienen el mismo peso de línea que la de Fractos: ninguna se engruesa para verse a 20 pt.
-- **Debe:** en la barra de título, la marca va antes del nombre Bender, tintada con el rol `accentText` del tema y alta como la letra del nombre. Es la misma con los dos íconos: la preferencia cambia el ícono, no la marca. Como el `BrandMark` de SoundBender, que la app puede conservar mientras no adopte la suya.
+- **Debe:** en la barra de título, la marca va antes del nombre Bender, tintada con el rol `accentText` del tema y alta como la letra del nombre. Es la misma con los dos íconos: la preferencia cambia el ícono, no la marca. Como el `BrandMark` de SoundBender, que la app puede conservar mientras no adopte la suya. En las barras de época la dibuja `PeriodWindowBar` con la que la app da en `.windowMark { … }` ([tema §8](nu9ve-theme-v1.md#8-barras-del-sistema-menús-y-controles)).
 
 ## 7. Fuentes
 
@@ -132,3 +132,5 @@ Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-icon-
 - **2026-11-29:** primera versión: dos íconos por app, nombres, archivos en `brand/icons/`, la preferencia `icon` y cómo se aplica en cada plataforma.
 - **2026-11-29:** fuentes OFL fijadas por hash y texto como trazados (§7, decidido); la marca de la barra de título (§4 y §6).
 - **2026-11-29:** cada app genera sus íconos al empaquetar desde su copia fijada del generador; ningún repo guarda lo generado (§4, decisión del usuario). Generar es determinista y no escribe dentro de la copia fijada; las fuentes van a la caché del usuario (§7). Los nombres Bender son del ícono y de la marca: renombrar un bundle es aparte y no frena adoptarlos.
+- **2026-11-30:** la marca entra también en las barras de época por `windowMark` de `NuMacShell` (§6).
+- **2026-11-30:** `mark.pdf` sin máscara (§4): antes salía vacío en macOS.

@@ -15,10 +15,12 @@ Las hojas de vista previa (brand/preview-*.png) sí se guardan: se rehacen al ge
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # sin __pycache__: en la copia fijada de una app sería un archivo de más
@@ -95,11 +97,64 @@ def make_mark(folder, svg):
     path = os.path.join(folder, "mark.svg")
     with open(path, "w", encoding="utf-8") as f:
         f.write(svg + "\n")
-    run("rsvg-convert", "-f", "pdf", path, "-o", os.path.join(folder, "mark.pdf"))
+    write_mark_pdf(svg, path, os.path.join(folder, "mark.pdf"))
     for scale in (1, 2, 3):
         height = 20 * scale
         name = f"mark-20{'' if scale == 1 else f'@{scale}x'}.png"
         run("rsvg-convert", "-h", str(height), path, "-o", os.path.join(folder, name))
+
+
+def write_mark_pdf(svg, path, pdf):
+    """mark.pdf sin máscara: CoreGraphics dibuja vacía la máscara de luminancia que cairo escribe desde mark.svg,
+    así que en macOS el PDF no se veía (CHANGELOG, 2026-11-30). Una marca sin recortes sale vectorial, con sus
+    trazos en negro. Una que recorta con negro dentro de la máscara (neuf, nove) no tiene equivalente sin
+    máscara ni resta de trazados: sale como imagen de alfa de 24 veces 20 pt, que macOS escala nítida."""
+    match = re.search(r"<mask[^>]*><rect[^>]*/>(<g transform=.*</g>)</mask>", svg, re.S)
+    inner = match.group(1) if match else None
+    if inner is not None and "#000" not in inner:
+        positive = svg[:svg.index("<defs>")] + inner.replace("#fff", "#000") + "</svg>\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            flat = os.path.join(tmp, "mark.svg")
+            with open(flat, "w", encoding="utf-8") as f:
+                f.write(positive)
+            run("rsvg-convert", "-f", "pdf", flat, "-o", pdf)
+        return
+    from PIL import Image
+    width, height = (float(v) for v in re.search(r'width="([\d.]+)" height="([\d.]+)"', svg).groups())
+    with tempfile.TemporaryDirectory() as tmp:
+        png = os.path.join(tmp, "mark.png")
+        run("rsvg-convert", "-h", "480", path, "-o", png)
+        alpha = Image.open(png).convert("RGBA").getchannel("A")
+    write_alpha_pdf(alpha, width, height, pdf)
+
+
+def write_alpha_pdf(alpha, width, height, pdf):
+    """Un PDF de una página con una imagen negra y `alpha` como su SMask. Escrito a mano: sin fechas ni ids,
+    los mismos bytes cada vez."""
+    w, h = alpha.size
+    black = zlib.compress(bytes(w * h), 9)
+    mask = zlib.compress(alpha.tobytes(), 9)
+    content = f"q {width:g} 0 0 {height:g} 0 0 cm /Im0 Do Q".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width:g} {height:g}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 6 0 R >>".encode(),
+        f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /SMask 5 0 R /Length {len(black)} >>\nstream\n".encode() + black + b"\nendstream",
+        f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length {len(mask)} >>\nstream\n".encode() + mask + b"\nendstream",
+        f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    with open(pdf, "wb") as f:
+        f.write(out)
 
 
 def make_original(key, draw):

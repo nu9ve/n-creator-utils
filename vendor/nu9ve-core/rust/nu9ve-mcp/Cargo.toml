@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.5.1"
+version = "0.5.2"
 license = "UNLICENSED"
 publish = false
 

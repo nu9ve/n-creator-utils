@@ -20,13 +20,14 @@ public final class SurfaceClient {
         public enum Kind: String, Sendable { case trigger, continuous }
         public var id: String, title: String, group: String, kind: Kind
         public var color: MIDIColor?
+        public var momentary: Bool
         public var arguments: [(value: String, title: String)]
         public init(id: String, title: String, group: String, kind: Kind = .trigger, color: MIDIColor? = nil,
-                    arguments: [(value: String, title: String)] = []) {
-            self.id = id; self.title = title; self.group = group; self.kind = kind; self.color = color; self.arguments = arguments
+                    arguments: [(value: String, title: String)] = [], momentary: Bool = false) {
+            self.id = id; self.title = title; self.group = group; self.kind = kind; self.color = color; self.arguments = arguments; self.momentary = momentary
         }
         public static func == (a: Item, b: Item) -> Bool {
-            a.id == b.id && a.title == b.title && a.group == b.group && a.kind == b.kind && a.color == b.color
+            a.id == b.id && a.title == b.title && a.group == b.group && a.kind == b.kind && a.color == b.color && a.momentary == b.momentary
                 && a.arguments.map(\.value) == b.arguments.map(\.value) && a.arguments.map(\.title) == b.arguments.map(\.title)
         }
     }
@@ -389,6 +390,7 @@ public final class SurfaceClient {
 
     static func json(_ item: Item) -> [String: Any] {
         var out: [String: Any] = ["id": item.id, "title": item.title, "group": item.group, "kind": item.kind.rawValue]
+        if item.momentary { out["momentary"] = true }
         if let color = item.color { out["color"] = color.rawValue }
         if !item.arguments.isEmpty { out["arguments"] = item.arguments.map { ["value": $0.value, "title": $0.title] } }
         return out

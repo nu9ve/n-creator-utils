@@ -181,3 +181,40 @@ struct PeriodWindowBarTests {
     }
 }
 #endif
+
+@Suite("Skin surface")
+@MainActor
+struct SkinSurfaceTests {
+    /// nu9ve-theme-v1 §8: each catalog skin keeps its style, its pill radius and its line opacity for the mode.
+    @Test func comesFromTheSkinAndItsMode() {
+        for skin in ThemeSkin.allCases {
+            for dark in [false, true] {
+                let roles = ThemeRoles(skin: skin, dark: dark, base: ThemeColor(0.2, 0.4, 0.9))
+                let surface = SkinSurface(skin: skin, roles: roles)
+                #expect(surface.style.rawValue == skin.rawValue)
+                #expect(surface.pillRadius == skin.pillRadius)
+                let opacity = dark ? skin.lineOpacity.dark : skin.lineOpacity.light
+                #expect(surface.line == PeriodBarColors.color(roles.line).opacity(opacity))
+            }
+        }
+        #expect(SkinSurface.Style.allCases.map(\.rawValue) == ThemeSkin.allCases.map(\.rawValue))
+    }
+
+    /// The bars draw with and without a mark, in every era and both shapes of the bar.
+    @Test func barsDrawWithTheMark() {
+        for era in PeriodEra.allCases {
+            let colors = PeriodBarColors(ThemeRoles(skin: era.skin, dark: false, base: ThemeColor(0.2, 0.4, 0.9)))
+            for single in [false, true] {
+                for withMark in [false, true] {
+                    let bar = PeriodWindowBar(title: "app", era: era, colors: colors, showsRow: single, singleRow: single) {
+                        Text("row").navigationItem(selected: true).navigationSurface(glass: false)
+                    }
+                    .environment(\.skinSurface, SkinSurface(skin: era.skin, roles: ThemeRoles(skin: era.skin, dark: false, base: ThemeColor(0.2, 0.4, 0.9))))
+                    .environment(\.windowMark, withMark ? AnyView(Circle()) : nil)
+                    .frame(width: 600, height: era.height)
+                    #expect(ImageRenderer(content: bar).nsImage != nil)
+                }
+            }
+        }
+    }
+}

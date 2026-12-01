@@ -43,6 +43,7 @@ enum Kind {
 #[derive(Clone, Debug)]
 struct Item {
     kind: Kind,
+    momentary: bool,
     color: Option<Color>,
 }
 
@@ -221,7 +222,15 @@ fn catalog_of(v: &Value) -> BTreeMap<String, Item> {
             .get("color")
             .and_then(Value::as_str)
             .and_then(Color::from_name);
-        out.insert(id.to_owned(), Item { kind, color });
+        let momentary = item.get("momentary").and_then(Value::as_bool) == Some(true);
+        out.insert(
+            id.to_owned(),
+            Item {
+                kind,
+                momentary,
+                color,
+            },
+        );
     }
     out
 }
@@ -1025,6 +1034,14 @@ impl Surface {
             }
             let mut coalesce = None;
             match (item.kind, reading.gesture) {
+                (Kind::Trigger, gesture @ (Gesture::Press | Gesture::Release))
+                    if item.momentary =>
+                {
+                    message.insert(
+                        "value".into(),
+                        json!(if gesture == Gesture::Press { 1.0 } else { 0.0 }),
+                    );
+                }
                 (Kind::Trigger, Gesture::Press) => {}
                 (Kind::Continuous, Gesture::Press) => {
                     let key = (mapping.action.clone(), mapping.argument.clone());

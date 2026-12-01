@@ -350,14 +350,19 @@ public struct PeriodCaption: View {
             HStack(spacing: 6) {
                 controls
                 if era == .win9x {
-                    Text(verbatim: title).font(.custom("Tahoma Bold", size: 12)).foregroundStyle(.white).lineLimit(1)
-                        .padding(.leading, 4).allowsHitTesting(false)
+                    HStack(spacing: 4) {
+                        PeriodMark(tint: .white)
+                        Text(verbatim: title).font(.custom("Tahoma Bold", size: 12)).foregroundStyle(.white).lineLimit(1)
+                    }.padding(.leading, 4).allowsHitTesting(false)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, PeriodEra.inset)
             if era == .classicMac {
-                Text(verbatim: title).font(.custom("Silom", size: 12)).foregroundStyle(colors.ink).lineLimit(1)
+                HStack(spacing: 4) {
+                    PeriodMark(tint: colors.accent)
+                    Text(verbatim: title).font(.custom("Silom", size: 12)).foregroundStyle(colors.ink).lineLimit(1)
+                }
                     .padding(.horizontal, 8).background(colors.surface)
                     .frame(maxWidth: 420)
                     .allowsHitTesting(false)
@@ -436,10 +441,15 @@ public struct PeriodWindowBar<Row: View>: View {
                 controls.padding(.leading, PeriodEra.inset)
                 // The title, once: on its margin of paper in Macintosh, in white on the gradient in Windows 9x.
                 if era == .win9x {
-                    Text(verbatim: title).font(.custom("Tahoma Bold", size: 12)).foregroundStyle(.white).lineLimit(1)
-                        .padding(.leading, 2).allowsHitTesting(false)
+                    HStack(spacing: 4) {
+                        PeriodMark(tint: .white)
+                        Text(verbatim: title).font(.custom("Tahoma Bold", size: 12)).foregroundStyle(.white).lineLimit(1)
+                    }.padding(.leading, 2).allowsHitTesting(false)
                 } else {
-                    Text(verbatim: title).font(.custom("Silom", size: 12)).foregroundStyle(colors.ink).lineLimit(1)
+                    HStack(spacing: 4) {
+                        PeriodMark(tint: colors.accent)
+                        Text(verbatim: title).font(.custom("Silom", size: 12)).foregroundStyle(colors.ink).lineLimit(1)
+                    }
                         .padding(.horizontal, 7).frame(maxHeight: .infinity).background(colors.surface)
                         .padding(.top, 2).padding(.bottom, 1).allowsHitTesting(false)
                 }
@@ -463,6 +473,7 @@ public struct PeriodWindowBar<Row: View>: View {
                     if showsRow {
                         row
                     } else {
+                        PeriodMark(tint: colors.accent)
                         Text(verbatim: title).font(.system(size: 12, weight: .bold, design: .monospaced))
                             .foregroundStyle(colors.ink).lineLimit(1).allowsHitTesting(false)
                         Spacer(minLength: 0)

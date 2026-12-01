@@ -430,6 +430,34 @@ fn an_app_gets_its_actions_and_its_lights() {
 }
 
 #[test]
+fn momentary_trigger_sends_press_and_release() {
+    let mut s = Setup::new();
+    s.map(
+        "app",
+        launchpad(json!([{"control":"pad-1-1","action":"scroll"}])),
+    );
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello(
+        "app",
+        json!([{"id":"scroll","title":"Scroll","kind":"trigger","momentary":true}]),
+        json!([]),
+    );
+    assert_eq!(app.next("page")["page"], true);
+    assert!(eventually(|| s.midi.is_open()));
+
+    s.midi.play([0x90, 81, 127], 1_000_000);
+    s.midi.play([0x90, 81, 0], 2_000_000);
+    for (value, timestamp) in [(1.0, 1_000_000), (0.0, 2_000_000)] {
+        let event = app.next("action");
+        assert_eq!(event["action"], "scroll");
+        assert_eq!(event["control"], "pad-1-1");
+        assert_eq!(event["value"], value);
+        assert_eq!(event["host_ns"], timestamp);
+    }
+}
+
+#[test]
 fn the_page_follows_focus_and_a_recording_zone_stays() {
     let mut s = Setup::new();
     let mut recorder_map = launchpad(json!([
