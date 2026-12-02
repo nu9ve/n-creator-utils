@@ -47,7 +47,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 ## 3 · Ventana: un modo «procesando» intermedio
 
 - **Pantalla completa o ventana a pantalla completa:** la ventana no se transforma. El progreso usa la vista grande.
-- **Modo ventana:** al empezar a aplicar, sea con un clic o por MIDI, la ventana se anima a un modo **horizontal intermedio** de unos 560×220. Muestra:
+- **Modo ventana:** al empezar a aplicar, sea con un clic o por MIDI, la ventana se anima a un modo **intermedio 4:3** de 480×360 (al principio se propuso horizontal, de 560×220; el usuario pidió 4:3 para que quepa la animación arriba). Muestra:
   - la animación, el paso actual, la barra y el conteo;
   - «Detalles», pausar y detener.
 
