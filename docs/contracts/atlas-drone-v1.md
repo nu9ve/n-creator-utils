@@ -380,6 +380,10 @@ específicas:
 | A9 | Respaldar ortofotos ODM + `reconstruction.json` de Atlas (tabla de arriba) como «productos caros», separados de derivados regenerables. | Evitar horas de recálculo tras un fallo de disco. |
 | A10 | Mostrar el espacio del EDICION y sugerir `atlas_vision odm clean --all` cuando pase del 90 %. | El EDICION llegó a 95 % con proyectos ODM. |
 
+### Pedido del 2 dic · copia de resultados SUBSSD → ESSD
+
+Pedido de nove, **pendiente**. Preparar una copia autorizada de resultados de un corte cerrado de Atlas, separada del plan de originales y de SSD1 → MEDIA. Incluir los benchmarks y recibos de ingesta junto a datos, capas, salidas y una copia consistente de los juicios. Planificar por identidad de volumen, verificar los bytes, retomar al reconectar y publicar el recibo de destino sólo después de verificar el corte completo. Nove usa la copia para análisis. La lista y la división de responsabilidades están en la [propuesta del core](../../../../ai/core/docs/atlas-work-copies-next.md). La retención de respaldos anterior sigue aplicando a archivo. Este pedido es para una copia de trabajo de análisis.
+
 ## Lo que Atlas aporta de vuelta
 
 - Puede publicar por sesión `light_class` medida desde EXIF (`ev100`:
