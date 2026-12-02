@@ -332,6 +332,13 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Recorrido de flujos, fase 2a: progreso de los pasos de música · 2026-12-01
+
+- `download_batch_apply` (tanda a SSD) abre un registro `nu9ve-action-v1` cuando recibe `progress_id`. Ese registro tiene el verbo `copy`, el total en `copy_bytes`, una fila por pista (`copied` o `adopted`) y la etapa `verifying` antes de soltar las pistas. La Papelera queda como paso de la app, después de la respuesta.
+- `download_batch_archive_apply` (respaldo de mix) pasa `progress_id` a `living::apply`. Antes, el registro quedaba con el id del plan y la app no lo leía.
+- Sin `progress_id`, todo sigue igual. Esto es la base de la vista «Aplicar» y del modo «procesando» ([fase 2](features/flow-runner.md#fase-2--progreso-y-modo-procesando)).
+- Verificación: la prueba de fixture de tandas comprueba los dos registros (`complete`, conteos y tipos del log) y que el plan ya no deja registro propio. El motor entero pasa: `nuun-media` 300, `nuun-engine` y clippy con `-D warnings`. Las pruebas del agente (`suite_lease`, `suite_transport`) piden un `TMPDIR` corto, porque las rutas de socket tienen límite de largo. Sin instalar.
+
 ### Recorrido de flujos, fase 1 · 2026-12-01
 
 - Todos los accesos a «Poner al día» (pie, barra, proyecto, Launchpad, «Agregar al lote») y las filas de música abren Ingreso en **Revisar → Aplicar → Resultado** (`FlowRun`, [FlowRun.swift](../native/Nuun/Sources/Nuun/FlowRun.swift)), no la hoja.

@@ -99,3 +99,17 @@ Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-fl
   - **Verde y rojo del Launchpad** (`flowRunControllerStep`). El verde prepara el siguiente paso sin plan, una vez por visita, lee el plan de una tanda y después aplica si todo cabe. El rojo cancela si está aplicando, o cierra el recorrido y vuelve a donde estaba nüün.
   - **La hoja `SaveAllSheet` queda como «Más opciones…»** (respaldar una carpeta, exports de misiones, el lote guardado). «Histórico Handycam…» está también en el recorrido. Pasar esas opciones al recorrido es la fase 4.
 - **Verificación:** `swift build`, 66 pruebas Swift, inglés sin faltantes y la captura `flow-run-review.png` con `--qa-snapshots` (pasos, otros pendientes, quitar y agregar). Sin instalar: el usuario decidió instalar al completar las cuatro fases. Falta probarlo en ventana y con el Launchpad.
+
+## Fase 2 · progreso y modo «procesando»
+
+Al revisar el código de la fase 1 salieron dos huecos que la fase 2 necesita cerrar:
+- «Aplicar» sólo mostraba `ActionLine` en el pie. El §7 de interacción pide que la acción reemplace la pantalla.
+- Los pasos de música no tenían un registro de acción que la app pudiera leer.
+
+Se hace en tres commits:
+
+| Paso | Qué | Estado |
+| --- | --- | --- |
+| a | **Motor:** `download_batch_apply` escribe un registro `nu9ve-action-v1` cuando recibe `progress_id`, y `download_batch_archive_apply` se lo pasa a `living::apply` | **Hecho el 2026-12-01** ([STATUS](../STATUS.md#recorrido-de-flujos-fase-2a-progreso-de-los-pasos-de-música--2026-12-01)) |
+| b | **Vista «Aplicar»:** `FlowRun` sabe qué paso corre y en qué lugar de progreso (`.action` o `.conversations`). `FlowRunView` usa `ActionProgressScreen` con «Paso N de M», Detener y los pasos ya hechos marcados | Siguiente |
+| c | **`WindowMode.processing`**, de unos 560×220 y horizontal: `ActionTravel`, paso, barra, conteo, «Detalles» (abre la vista grande sin cortar la acción) y Detener. Entra al aplicar, sea con clic o con el verde, sólo si la ventana no está a pantalla completa. Recuerda su marco y no es flotante. Al terminar vuelve al modo y marco anteriores, en «Resultado» | Pendiente |

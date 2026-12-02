@@ -1,4 +1,5 @@
 //! Reviewed, flat audio batches from Downloads to a registered work volume.
+use crate::action::{Action, ActionProgress};
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
 use crate::transfer::{Target, Transfer, hash_file};
 use crate::tree::{Root, stamp_json};
@@ -225,11 +226,25 @@ pub fn apply(
     let trash_base = format!(".Trash/nuun-{id}");
     plan["state"] = json!("applying");
     catalog.set(&key, &plan)?;
+    // nu9ve-action-v1: with the caller's `progress_id` (the app's flow run), one record for the copy and the check;
+    // the release to the system Trash is the app's own step after this answer.
+    let disk = text(&record, "name").unwrap_or_default().to_owned();
+    let mut progress = ActionProgress::new(
+        &catalog,
+        params["progress_id"].as_str(),
+        Action::new("copy"),
+        "copying",
+    )?;
+    progress.meter.total = plan["copy_bytes"].as_u64().unwrap_or_default();
+    progress.meter.files_total = files.len();
+    let mut copied_bytes = 0u64;
     let mut ready = Vec::new();
     for file in &files {
         let from = text(file, "source")?;
         let to = text(file, "target")?;
         let expected = text(file, "sha256")?;
+        progress.meter.holding(from, "Downloads", &disk, "copy");
+        progress.report()?;
         let trash = format!("{trash_base}/{from}");
         let current = fingerprint(&source, from)?;
         if let Some((hash, stamp)) = current {
@@ -249,8 +264,9 @@ pub fn apply(
                     .is_some_and(|(hash, _)| hash == expected);
             require(released, "source_changed", from)?;
         }
-        if let Some((hash, _)) = fingerprint(&target, to)? {
+        let kind = if let Some((hash, _)) = fingerprint(&target, to)? {
             require(hash == expected, "destination_conflict", to)?;
+            "adopted"
         } else {
             transfer.copy_many(
                 &source,
@@ -263,10 +279,17 @@ pub fn apply(
                 Some(expected),
                 Some(&file["stamp"]),
             )?;
-        }
+            copied_bytes += file["stamp"]["size"].as_u64().unwrap_or_default();
+            "copied"
+        };
+        progress.meter.reach(copied_bytes);
+        progress.meter.finished(kind, to, &disk);
+        progress.report()?;
     }
     plan["state"] = json!("verified");
     catalog.set(&key, &plan)?;
+    progress.stage = "verifying";
+    progress.report()?;
     let mut release = Vec::new();
     for (from, to, expected, expected_stamp, _) in ready {
         volumes::check(backend, &record)?;
@@ -500,10 +523,11 @@ pub fn archive_apply(home: &Path, backend: &dyn Backend, params: &Value) -> Resu
     );
     // A completed managed plan keeps only its summary; the folder is read before applying.
     let folder = plan["folder"].as_str().map(str::to_owned);
+    // The caller's `progress_id` (the app's flow run) names the living backup's record; without it, the plan id.
     let mut done = crate::living::apply(
         home,
         backend,
-        &json!({"plan_id": id, "digest": params["digest"]}),
+        &json!({"plan_id": id, "digest": params["digest"], "progress_id": params["progress_id"]}),
     )?;
     let folder = match folder {
         Some(folder) => folder,
@@ -538,6 +562,15 @@ mod tests {
         moved
     }
 
+    fn progress(s: &crate::volumes::test_backend::Setup, id: &str) -> Value {
+        crate::action::progress_method(
+            &Catalog::open(&s.home).unwrap(),
+            &json!({"progress_id": id}),
+            None,
+        )
+        .unwrap()
+    }
+
     fn review(s: &crate::volumes::test_backend::Setup) -> Value {
         plan(
             &s.home,
@@ -569,8 +602,32 @@ mod tests {
         assert_eq!(reviewed["existing"], 1);
         assert_eq!(reviewed["copy_bytes"], 6);
         let params = json!({"plan_id":reviewed["id"],"digest":reviewed["digest"]});
-        let verified = apply(&s.home, &s.card, &s.backend, &params).unwrap();
+        // The flow run's `progress_id`: one record for the copy and the check, closed with the call.
+        let verified = crate::action::within(|| {
+            apply(
+                &s.home,
+                &s.card,
+                &s.backend,
+                &json!({"plan_id":reviewed["id"],"digest":reviewed["digest"],"progress_id":"tanda-1"}),
+            )
+        })
+        .unwrap();
         assert_eq!(verified["state"], "releasing");
+        let record = progress(&s, "tanda-1");
+        assert_eq!(record["state"], "complete", "{record}");
+        assert_eq!(record["action"], "copy");
+        assert_eq!(record["overall_total"], 6);
+        assert_eq!(record["files_done"], 2);
+        let kinds: Vec<_> = record["log"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["kind"].clone())
+            .collect();
+        assert!(
+            kinds.contains(&json!("copied")) && kinds.contains(&json!("adopted")),
+            "{kinds:?}"
+        );
         assert!(!s.work.join("mix/set/original.mp3").exists());
         assert_eq!(
             std::fs::read(s.work.join("mix/set/new.flac")).unwrap(),
@@ -609,13 +666,29 @@ mod tests {
         assert_eq!(backup["new"].as_array().unwrap().len(), 6);
         assert_eq!(backup["renamed_count"], 3);
         assert_eq!(backup["unsupported"], json!(["lucho/c_d.mp3"]));
-        let archived = archive_apply(
-            &s.home,
-            &s.backend,
-            &json!({"plan_id":backup["id"], "digest":backup["digest"]}),
-        )
+        let archived = crate::action::within(|| {
+            archive_apply(
+                &s.home,
+                &s.backend,
+                &json!({"plan_id":backup["id"], "digest":backup["digest"], "progress_id":"mix-1"}),
+            )
+        })
         .unwrap();
         assert_eq!(archived["archived"], json!(["set"]));
+        // The living backup reports under the caller's id, not the plan's.
+        let record = progress(&s, "mix-1");
+        assert_eq!(record["state"], "complete", "{record}");
+        assert_eq!(record["files_done"], 6);
+        assert!(
+            Catalog::open(&s.home)
+                .unwrap()
+                .get(&format!(
+                    "action-progress:{}",
+                    backup["id"].as_str().unwrap()
+                ))
+                .unwrap()
+                .is_none()
+        );
         assert_eq!(
             std::fs::read(s.archive.join("003_curado/mix/set/renamed.mp3")).unwrap(),
             b"first"
