@@ -111,5 +111,18 @@ Se hace en tres commits:
 | Paso | Qué | Estado |
 | --- | --- | --- |
 | a | **Motor:** `download_batch_apply` escribe un registro `nu9ve-action-v1` cuando recibe `progress_id`, y `download_batch_archive_apply` se lo pasa a `living::apply` | **Hecho el 2026-12-01** ([STATUS](../STATUS.md#recorrido-de-flujos-fase-2a-progreso-de-los-pasos-de-música--2026-12-01)) |
-| b | **Vista «Aplicar»:** `FlowRun` sabe qué paso corre y en qué lugar de progreso (`.action` o `.conversations`). `FlowRunView` usa `ActionProgressScreen` con «Paso N de M», Detener y los pasos ya hechos marcados | Siguiente |
-| c | **`WindowMode.processing`**, de unos 560×220 y horizontal: `ActionTravel`, paso, barra, conteo, «Detalles» (abre la vista grande sin cortar la acción) y Detener. Entra al aplicar, sea con clic o con el verde, sólo si la ventana no está a pantalla completa. Recuerda su marco y no es flotante. Al terminar vuelve al modo y marco anteriores, en «Resultado» | Pendiente |
+| b | **Vista «Aplicar»:** `FlowRun` sabe qué paso corre y en qué lugar de progreso (`.action` o `.conversations`). `FlowRunView` usa `ActionProgressScreen` con «Paso N de M», Detener y los pasos ya hechos marcados | **Hecho el 2026-12-01** ([STATUS](../STATUS.md#recorrido-de-flujos-fase-2b-aplicar-con-la-vista-de-progreso--2026-12-01)) |
+| c | **`WindowMode.processing`**, de unos 560×220 y horizontal: `ActionTravel`, paso, barra, conteo, «Detalles» (abre la vista grande sin cortar la acción) y Detener. Entra al aplicar, sea con clic o con el verde, sólo si la ventana no está a pantalla completa. Recuerda su marco y no es flotante. Al terminar vuelve al modo y marco anteriores, en «Resultado» | Siguiente |
+
+**Cómo quedó «Aplicar» (2b):**
+- La revisión cede el lugar a `ActionProgressScreen`, que lee el registro del paso en curso.
+  - La tanda y el respaldo de mix se leen en `.action`, con el `progress_id` del paso a.
+  - Las conversaciones, en `.conversations`.
+  - Los planes de ingreso van juntos como un paso, «Planes revisados (N)», porque `save_all_apply` los aplica en una sola llamada.
+- El título dice «Paso N de M: …». El respaldo de mix que se encadena tras una tanda suma un paso al vuelo.
+- Abajo, una fila de pasos: hecho, falló, en curso o en espera.
+- **Detener** y el rojo del Launchpad hacen lo mismo:
+  - si el registro del paso dice `cancellable`, lo cancelan;
+  - en cualquier caso, no empiezan el siguiente.
+- La tanda y el mix no se pueden cancelar a media copia, así que con ellos Detener espera a que termine el paso en curso.
+- Queda sin registro «Actualizar copia de conversaciones» (`conversations_export_working`): muestra «Preparando» hasta que el motor lo escriba.

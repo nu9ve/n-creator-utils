@@ -468,6 +468,20 @@ import Nu9veTheme
             "files": .array((1...45).map { .object(["source": .string("Downloads/vergalia/\($0).mp3"), "target": .string("mix/vergalia/\($0).mp3")]) })])
         model.startCatchupRun()
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-review.png"))
+        // Phase 2b: Aplicar replaces the review with the step in hand, its progress (invented here) and the order.
+        if let first = model.flowRunItems.first {
+            model.flowRun?.stage = .applying
+            model.beginFlowRunStep(first)
+            let count = max(2, model.flowRunItems.count)
+            model.flowRun?.count = count
+            await model.showQAAction(.action, action: "copy", stage: "copying", [
+                "overall_done": .integer(182_000_000), "overall_total": .integer(410_000_000),
+                "files_done": .integer(19), "files_total": .integer(45),
+                "log": .array((17...19).map { Model.qaLogLine("copied", "\($0).mp3", "EDICION") }),
+                "current": .object(["name": .string("20.mp3"), "from": .string("Downloads"), "to": .string("EDICION"), "action": .string("copy")])])
+            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-applying.png"))
+            model.actionMonitors[.action] = nil
+        } else { print("QA flow-run-applying SKIPPED: no step in the fixture") }
         model.flowRun = nil
         model.musicPlans = [:]
         model.route = .home

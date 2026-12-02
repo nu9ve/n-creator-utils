@@ -332,6 +332,15 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Recorrido de flujos, fase 2b: Aplicar con la vista de progreso · 2026-12-01
+
+- En el recorrido, «Aplicar» reemplaza la revisión con `ActionProgressScreen` (§7 de interacción).
+  - Muestra el paso en curso, «Paso N de M», Detener y una fila de pasos (hecho, falló, en curso o en espera).
+  - La app ya manda `progress_id` a la tanda y al respaldo de mix.
+  - Detener y el rojo cancelan el paso si se puede, y no empiezan el siguiente.
+  - [Detalle](features/flow-runner.md#fase-2--progreso-y-modo-procesando)
+- Verificación: `swift build`, 66 pruebas Swift, inglés sin faltantes y la captura nueva `flow-run-applying.png` con `--qa-snapshots`, con progreso inventado. Falta probarlo en ventana con una tanda real. Sin instalar.
+
 ### Recorrido de flujos, fase 2a: progreso de los pasos de música · 2026-12-01
 
 - `download_batch_apply` (tanda a SSD) abre un registro `nu9ve-action-v1` cuando recibe `progress_id`. Ese registro tiene el verbo `copy`, el total en `copy_bytes`, una fila por pista (`copied` o `adopted`) y la etapa `verifying` antes de soltar las pistas. La Papelera queda como paso de la app, después de la respuesta.

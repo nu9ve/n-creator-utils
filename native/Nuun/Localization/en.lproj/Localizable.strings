@@ -1537,3 +1537,10 @@
 "Pendientes de %@" = "Pending for %@";
 "Quitar del recorrido" = "Remove from the run";
 "Respaldar una carpeta, exports de misiones y el lote guardado" = "Back up a folder, mission exports and the saved batch";
+"Detener" = "Stop";
+"Deteniendo…" = "Stopping…";
+"Detener cancela este paso en un punto recuperable cuando se puede, y no empieza los siguientes. Lo verificado se conserva." = "Stop cancels this step at a recoverable point when it can, and starts no other. What was verified is kept.";
+"Se detiene al terminar este paso; los siguientes no empiezan." = "Stops when this step ends; the next ones do not start.";
+"Paso %lld de %lld: %@" = "Step %lld of %lld: %@";
+"Planes revisados" = "Reviewed plans";
+"Planes revisados (%lld)" = "Reviewed plans (%lld)";

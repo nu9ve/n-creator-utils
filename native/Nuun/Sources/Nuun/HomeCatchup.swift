@@ -194,12 +194,19 @@ extension Model {
         activeScope = .space
         message = String(localized: "Copiando \(item.title)")
         statusChanged?()
-        defer { activeScope = nil; message = String(localized: "Listo"); statusChanged?() }
+        // nu9ve-action-v1 (flow-runner fase 2a): the engine writes the copy's record under this id, read in `.action`
+        // by the flow run's Aplicar and the controller's glow.
+        let progressID = newProgressID()
+        watchAction("music", progressID)
+        defer {
+            runningAction = ""; stopAction(.action)
+            activeScope = nil; message = String(localized: "Listo"); statusChanged?()
+        }
         do {
             switch step {
             case .transfer:
                 let params: [String: JSONValue] = ["plan_id": plan["id"], "digest": plan["digest"]]
-                let verified = try await client.call("download_batch_apply", params)
+                let verified = try await client.call("download_batch_apply", params.merging(["progress_id": .string(progressID)]) { $1 })
                 if verified["state"].string == "releasing" {
                     // The engine verified the SSD copy and names the tracks it checked just now. macOS only lets the
                     // system move them to the Trash (the engine cannot write `~/.Trash`), so the app does it here.
@@ -216,7 +223,8 @@ extension Model {
                 }
                 musicStatus = String(localized: "Tanda verificada en el SSD. Las pistas locales están en la Papelera.")
             case .backup:
-                let done = try await client.call("download_batch_archive_apply", ["plan_id": plan["id"], "digest": plan["digest"]])
+                let done = try await client.call("download_batch_archive_apply", ["plan_id": plan["id"], "digest": plan["digest"],
+                                                                                   "progress_id": .string(progressID)])
                 let copied = Int(done["result"]["copied"].double + done["result"]["adopted"].double)
                 musicStatus = String(localized: "Respaldo de \(musicWorkFolder) verificado: \(copied) archivos.")
             }
@@ -227,9 +235,13 @@ extension Model {
     }
 
     /// The quick steps of a batch, one after another; a failure stays on its row and the rest go on.
-    func runCatchupQuick(_ items: [SaveAllItem]) async {
+    /// `step` hears each step as it starts (the flow run's «Paso N de M»); `stop` ends the pass between steps.
+    func runCatchupQuick(_ items: [SaveAllItem], step: (SaveAllItem) -> Void = { _ in },
+                         stop: () -> Bool = { false }) async {
         let transfers = items.contains { if case .music(.transfer) = $0.action { return catchupQuickReady($0) }; return false }
         for item in items where catchupQuickReady(item) {
+            if stop() { break }
+            step(item)
             switch item.action {
             case .music: await applyMusic(item)
             case .suite(let suggestion):
@@ -241,8 +253,9 @@ extension Model {
         }
         // A batch just copied to the SSD is backed up in the same pass when the backup disk is here (its row appears
         // only after the copy, so it was not in the list that started this).
-        if transfers, !items.contains(where: { $0.id == Self.musicBackupItem }),
+        if transfers, !stop(), !items.contains(where: { $0.id == Self.musicBackupItem }),
            let backup = musicCatchupItems.first(where: { $0.id == Self.musicBackupItem }), catchupQuickReady(backup) {
+            step(backup)
             await applyMusic(backup)
         }
         await loadSuiteSuggestions(arrival: false)
