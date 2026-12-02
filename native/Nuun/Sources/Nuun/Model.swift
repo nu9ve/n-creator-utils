@@ -278,6 +278,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     @ObservationIgnored var pendingReadID: UUID?
     @ObservationIgnored var sourceReadTask: Task<Void, Never>?
     @ObservationIgnored var changeMode: ((WindowMode) -> Void)?
+    /// «Detalles» of the `processing` window: it grows down with the steps and the log, or back (FlowRun.swift).
+    @ObservationIgnored var resizeProcessing: ((Bool) -> Void)?
     var source = "" { didSet { if source != oldValue { sourceReadTask?.cancel(); pendingReadID = nil; discoveryLoading = false; archiveExceptionConfirmed = false; units = []; plan = nil; loadedSourceKey = ""; gridSelection = []; dayFilter = ""; sessionFilter = "" } } }
     var captureRoot = ""
     var pendingCaptures: [JSONValue] = []

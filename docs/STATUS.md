@@ -335,11 +335,12 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
 ### Recorrido de flujos, fase 2c: modo de ventana «procesando» · 2026-12-01
 
 - Al aplicar un recorrido con la ventana completa como ventana, sea con clic o con el verde, la ventana se anima a `processing`.
-  - Es una tira horizontal de 560×220: viaje, paso, barra, conteo, «Detalles» y Detener.
+  - Es 4:3, de 480×360: la animación arriba, y debajo el paso, la barra, el conteo, «Detalles», «Vista grande» y Detener.
+  - «Detalles» hace crecer la ventana hacia abajo (640) con los pasos y el log, sin cambiar de modo.
   - Al terminar vuelve al tamaño anterior, en Resultado.
   - En pantalla completa, con zoom o con una ventana que llena la pantalla, se queda la vista grande.
   - [Detalle](features/flow-runner.md#fase-2--progreso-y-modo-procesando)
-- Verificación: `swift build`, **67 pruebas Swift** (nueva: la regla de entrar a `processing`), inglés sin faltantes y la captura `flow-run-processing.png`. **No** se corrió `--qa-skins` (ventana real, roba el foco). Faltan la animación real, la vuelta al marco anterior y el Launchpad. Sin instalar.
+- Verificación: `swift build`, **68 pruebas Swift** (nuevas: la regla de entrar a `processing` y el crecimiento hacia abajo con «Detalles»), inglés sin faltantes y las capturas `flow-run-processing.png` y `flow-run-processing-details.png`. **No** se corrió `--qa-skins` (ventana real, roba el foco). Faltan la animación real, la vuelta al marco anterior y el Launchpad. Sin instalar.
 
 ### Recorrido de flujos, fase 2b: Aplicar con la vista de progreso · 2026-12-01
 

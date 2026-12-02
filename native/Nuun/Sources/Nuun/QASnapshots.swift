@@ -483,6 +483,9 @@ import Nu9veTheme
             // Phase 2c: the same step in the short horizontal window (the content under the title bar).
             await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processing.height - 30),
                          to: folder.appendingPathComponent("flow-run-processing.png"))
+            model.flowRun?.processingDetails = true
+            await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processingDetailsHeight - 30),
+                         to: folder.appendingPathComponent("flow-run-processing-details.png"))
             model.actionMonitors[.action] = nil
         } else { print("QA flow-run-applying SKIPPED: no step in the fixture") }
         model.flowRun = nil

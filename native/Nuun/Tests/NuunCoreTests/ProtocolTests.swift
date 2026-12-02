@@ -318,9 +318,22 @@ func replyDecodingTiming() throws {
     // Only from the full window: the compact importer and selection stay as they are.
     #expect(!WindowMode.entersProcessing(from: .compact, frame: window, visible: screen, fullScreen: false, zoomed: false))
     #expect(!WindowMode.entersProcessing(from: .selection, frame: window, visible: screen, fullScreen: false, zoomed: false))
-    // Short and wide, and its minimum fits inside its default.
-    #expect(WindowMode.processing.width > WindowMode.processing.height * 2)
+    // 4:3, and its minimum fits inside its default.
+    #expect(abs(WindowMode.processing.width / WindowMode.processing.height - 4.0 / 3.0) < 0.01)
     #expect(WindowMode.processing.minWidth <= WindowMode.processing.width && WindowMode.processing.minHeight <= WindowMode.processing.height)
+}
+
+@Test func detailsGrowTheProcessingWindowDownAndBack() {
+    let screen = CGRect(x: 0, y: 25, width: 1512, height: 920)
+    let small = CGRect(x: 500, y: 500, width: 480, height: 360)
+    let grown = WindowMode.processingFrame(from: small, details: true, in: screen)
+    // The top edge and the width stay; it grows down.
+    #expect(grown.maxY == small.maxY && grown.width == small.width && grown.height == WindowMode.processingDetailsHeight)
+    #expect(WindowMode.processingFrame(from: grown, details: false, in: screen) == small)
+    // Near the bottom of the screen it stays inside, moving up only as much as it needs.
+    let low = CGRect(x: 500, y: 40, width: 480, height: 360)
+    let lifted = WindowMode.processingFrame(from: low, details: true, in: screen)
+    #expect(screen.contains(lifted) && lifted.minY == screen.minY)
 }
 
 @Test func aSecondWorkDiskOpensTheCompactOnlyForChangesNotDeclined() throws {

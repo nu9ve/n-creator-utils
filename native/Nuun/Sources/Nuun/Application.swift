@@ -46,6 +46,7 @@ private extension NSToolbarItem.Identifier {
         model.openWindow = { [weak self] in self?.show() }
         model.openImporter = { [weak self] in self?.showImporter() }
         model.openCompact = { [weak self] in self?.present(.compact) }
+        model.resizeProcessing = { [weak self] details in self?.resizeProcessing(details: details) }
         model.dismissCompact = { [weak self] in self?.window?.performClose(nil) }
         model.openSettings = { [weak self] section in self?.openSettings(section) }
         model.statusChanged = { [weak self] in
@@ -198,12 +199,14 @@ private extension NSToolbarItem.Identifier {
         withAnimation(.easeInOut(duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22)) { model.presentation = mode }
         if !sameMode && !window.styleMask.contains(.fullScreen) {
             let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
-            let frame = savedFrame(mode, in: visible) ?? {
+            var frame = savedFrame(mode, in: visible) ?? {
                 if mode == .compact { return WindowPlacement.compact(width: mode.width, height: mode.height, in: visible) }
                 let width = min(mode.width, visible.width), height = min(mode.height, visible.height)
                 return NSRect(x: min(max(visible.minX, window.frame.midX - width / 2), visible.maxX - width),
                               y: min(max(visible.minY, window.frame.maxY - height), visible.maxY - height), width: width, height: height)
             }()
+            // `processing` always opens without its details, wherever the person left it.
+            if mode == .processing { frame = WindowMode.processingFrame(from: frame, details: false, in: visible) }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !window.isVisible ? 0 : 0.24
                 window.animator().setFrame(frame, display: true)
@@ -211,6 +214,16 @@ private extension NSToolbarItem.Identifier {
         }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
+    }
+    /// «Detalles» in `processing`: the window grows down from its top edge, or back, with the same animation.
+    func resizeProcessing(details: Bool) {
+        guard let window, model.presentation == .processing, window.isVisible, !window.styleMask.contains(.fullScreen) else { return }
+        let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
+        let frame = WindowMode.processingFrame(from: window.frame, details: details, in: visible)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.24
+            window.animator().setFrame(frame, display: true)
+        }
     }
     /// Compact is a persistent floating importer, while the larger editing surfaces are ordinary windows.
     func applyWindowBehavior(_ mode: WindowMode) {

@@ -30,6 +30,8 @@ struct FlowRun {
     var stopping = false
     /// The window mode Aplicar left for `processing` (fase 2c), to go back to at Resultado; nil when it stayed.
     var returnMode: WindowMode?
+    /// The `processing` window grown down with the steps and the log.
+    var processingDetails = false
 
     static let plansStep = "flow-run-plans"
 
@@ -136,6 +138,7 @@ extension Model {
         run.stage = .applying; run.failure = nil; run.stopping = false
         run.applied = []; run.current = nil; run.position = 0
         run.count = quick.count + (batch ? 1 : 0)
+        run.processingDetails = false
         flowRun = run
         // Fase 2c: a window left as a window shrinks to `processing` while it applies; full screen keeps the screen.
         let before = presentation
@@ -176,6 +179,14 @@ extension Model {
         // A step added on the way (the mix backup after a batch reaches the SSD) counts too.
         run.count = max(run.count, run.position)
         flowRun = run
+    }
+
+    /// «Detalles» in the `processing` window: it grows down with the steps and the log, or back.
+    func toggleProcessingDetails() {
+        guard let run = flowRun else { return }
+        let details = !run.processingDetails
+        flowRun?.processingDetails = details
+        resizeProcessing?(details)
     }
 
     /// «Detener» on Aplicar or red: the step in hand is cancelled when its record says it can be, and no other starts.
@@ -375,6 +386,8 @@ struct FlowRunTrail: View {
     @Bindable var model: Model
     let items: [SaveAllItem]
     let run: FlowRun
+    /// One step per line, for the details of the `processing` window.
+    var vertical = false
     @Environment(\.creatorPalette) private var palette
 
     private var steps: [(id: String, title: String, symbol: String)] {
@@ -392,22 +405,26 @@ struct FlowRunTrail: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(steps, id: \.id) { step in
-                    let (symbol, tint) = state(step.id)
-                    HStack(spacing: 5) {
-                        Image(systemName: symbol).foregroundStyle(tint)
-                        Text(step.title).lineLimit(1)
-                    }
-                    .font(.caption.weight(run.current == step.id ? .semibold : .regular))
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(run.current == step.id ? palette.accentSoft : .clear, in: palette.pill)
-                    .accessibilityElement(children: .combine)
-                }
+        if vertical {
+            VStack(alignment: .leading, spacing: 4) { ForEach(steps, id: \.id) { chip($0.id, $0.title) } }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(steps, id: \.id) { chip($0.id, $0.title) } }
+                    .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
         }
+    }
+
+    private func chip(_ id: String, _ title: String) -> some View {
+        let (symbol, tint) = state(id)
+        return HStack(spacing: 5) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(title).lineLimit(1)
+        }
+        .font(.caption.weight(run.current == id ? .semibold : .regular))
+        .padding(.horizontal, 9).padding(.vertical, 4)
+        .background(run.current == id ? palette.accentSoft : .clear, in: palette.pill)
+        .accessibilityElement(children: .combine)
     }
 
     private func state(_ id: String) -> (String, Color) {
@@ -420,7 +437,8 @@ struct FlowRunTrail: View {
     }
 }
 
-/// The `processing` window (fase 2c): the flow run's Aplicar in one short row, while nothing else needs touching.
+/// The `processing` window (fase 2c): the flow run's Aplicar in a 4:3 window, the skin's travel on top and the step
+/// under it. «Detalles» grows the window down with the steps and the log; «Vista grande» goes to the full window.
 /// Built from the core's public pieces (`ActionTravel`, `ActionProgressBar`); the amounts line copies the shape of
 /// `Nu9veActionProgress`'s internal `ActionText.summary` (origin: vendor/nu9ve-core, ActionProgressStyle.swift)
 /// until the core offers this size (proposal in docs/features/flow-runner.md).
@@ -431,11 +449,11 @@ struct FlowRunProcessing: View {
     var body: some View {
         let run = model.flowRun ?? FlowRun(ids: [], title: "")
         let snapshot = model.actionSnapshot(run.slot)
-        HStack(spacing: 18) {
+        VStack(spacing: 12) {
             ActionTravel(record: snapshot.record)
-                .frame(width: 190, height: 96)
+                .frame(height: 110).frame(maxWidth: 420)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 6) {
                 Group {
                     if let title = run.stepTitle(model.flowRunCurrentTitle) { Text(title) } else { Text("Preparando") }
                 }
@@ -445,19 +463,54 @@ struct FlowRunProcessing: View {
                 }
                 ActionProgressBar(fraction: snapshot.fraction)
                 Text(verbatim: amounts(snapshot)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
-                HStack(spacing: 10) {
-                    Button("Detalles", systemImage: "arrow.up.left.and.arrow.down.right") { model.changeMode?(.full) }
-                        .help(Text("Abre la vista grande; el paso sigue"))
-                    Spacer(minLength: 0)
-                    Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
-                        .disabled(run.stopping || run.stage != .applying)
-                }
-                .controlSize(.small)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                Button(run.processingDetails ? "Ocultar detalles" : "Detalles",
+                       systemImage: run.processingDetails ? "chevron.up" : "chevron.down") { model.toggleProcessingDetails() }
+                Button("Vista grande", systemImage: "arrow.up.left.and.arrow.down.right") { model.changeMode?(.full) }
+                    .labelStyle(.iconOnly).help(Text("Abre la vista grande; el paso sigue"))
+                Spacer(minLength: 0)
+                Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
+                    .disabled(run.stopping || run.stage != .applying)
+            }
+            .controlSize(.small)
+            if run.processingDetails {
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Pasos").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        FlowRunTrail(model: model, items: model.flowRunItems, run: run, vertical: true)
+                        Text("Registro").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                        log(snapshot)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The engine's short log of the step in hand, newest at the bottom, as the large view's «Detalle».
+    @ViewBuilder private func log(_ snapshot: ActionSnapshot) -> some View {
+        let lines = snapshot.record?.log ?? []
+        if lines.isEmpty {
+            Text("Todavía no hay pasos terminados.").font(.caption).foregroundStyle(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(lines.suffix(40)) { line in
+                    HStack(spacing: 6) {
+                        Text(verbatim: ["released", "removed", "discarded"].contains(line.kind) ? "−" : "✓")
+                            .foregroundStyle(["released", "removed", "discarded"].contains(line.kind) ? palette.warning : palette.success)
+                        Text(verbatim: line.name).lineLimit(1).truncationMode(.middle)
+                        if !line.target.isEmpty { Text(verbatim: "→ " + line.target).foregroundStyle(.secondary) }
+                    }
+                    .font(.caption.monospaced())
+                }
+            }
+        }
     }
 
     private func amounts(_ snapshot: ActionSnapshot) -> String {
