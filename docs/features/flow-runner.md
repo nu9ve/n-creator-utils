@@ -69,7 +69,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 | 1 | **Hecha en código el 2026-12-01** ([FlowRun.swift](../../native/Nuun/Sources/Nuun/FlowRun.swift)); falta aceptarla en ventana. `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
 | 2 | **Hecha en código el 2026-12-01** ([abajo](#fase-2--progreso-y-modo-procesando)): progreso de la tanda y del mix, «Aplicar» con la vista común y el modo de ventana `processing` | Prueba en ventana y con Launchpad |
 | 3 | **Hecha en código el 2026-12-01** ([abajo](#fase-3--elegir-e-ingreso-como-recorrido-2026-12-01)): Elegir dentro del recorrido y el ingreso de tarjeta o Stalker como recorrido de un paso | El ingreso real sigue igual (puertas de [release](../release.md)); falta probarlo en ventana |
-| 4 | Conversaciones, copias entre discos, finales y cierres como pasos; retirar `SaveAllSheet` y las ventanas emergentes | Ajustes sólo configura |
+| 4 | **4a hecha en código el 2026-12-01** ([abajo](#fase-4--los-pasos-que-faltaban-2026-12-01)): copias para editar, exports de misiones, «Respaldar carpeta…», el lote guardado y «Recalcular DJI» como pasos; `SaveAllSheet` retirada. **4b:** conversaciones desde Ajustes, copia entre discos y cierres en la ventana principal | Ajustes sólo configura |
 
 Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-flows.md#flujos-con-estado-real-y-mapa-de-discos--2026-12-01)). Ningún flujo se vuelve editable ni configurable antes de funcionar y aceptarse.
 
@@ -97,7 +97,7 @@ Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-fl
   - **Todos los accesos abren el recorrido:** el pie de Inicio, «Poner al día…» de la barra, «Ver pendientes…» de un proyecto (filtrado por proyecto), el Launchpad y «Agregar al lote» de un ingreso empezado por su cuenta. Se puede abrir vacío.
   - **Elegir dentro del recorrido:** «Otros pendientes» con «Agregar», y × en cada paso para quitarlo. Ambos guardan la misma selección del lote que las casillas de Inicio.
   - **Verde y rojo del Launchpad** (`flowRunControllerStep`). El verde prepara el siguiente paso sin plan, una vez por visita, lee el plan de una tanda y después aplica si todo cabe. El rojo cancela si está aplicando, o cierra el recorrido y vuelve a donde estaba nüün.
-  - **La hoja `SaveAllSheet` queda como «Más opciones…»** (respaldar una carpeta, exports de misiones, el lote guardado). «Histórico Handycam…» está también en el recorrido. Pasar esas opciones al recorrido es la fase 4.
+  - **La hoja `SaveAllSheet` quedó como «Más opciones…»** (respaldar una carpeta, exports de misiones, el lote guardado). «Histórico Handycam…» está también en el recorrido. La fase 4a pasó esas opciones al recorrido y retiró la hoja.
 - **Verificación:** `swift build`, 66 pruebas Swift, inglés sin faltantes y la captura `flow-run-review.png` con `--qa-snapshots` (pasos, otros pendientes, quitar y agregar). Sin instalar: el usuario decidió instalar al completar las cuatro fases. Falta probarlo en ventana y con el Launchpad.
 
 ## Fase 2 · progreso y modo «procesando»
@@ -155,3 +155,22 @@ Corte para que el ingreso real no cambie:
   - probarlo en ventana con una tarjeta real;
   - en Elegir, la barra propia del ingreso todavía muestra su «Resultado», que ahí no se usa;
   - el ingreso de entregas (`delivery`) sigue fuera del recorrido.
+
+## Fase 4 · los pasos que faltaban (2026-12-01)
+
+**4a, hecha en código.** Todo lo que sólo hacía la hoja `SaveAllSheet` («Más opciones…») está en el recorrido, y la hoja se retiró. El botón de la barra, el Launchpad y «Ver pendientes…» ya abrían el recorrido desde la fase 1.
+- **Copias para editar** (`work:`): «Preparar copias» lee `save_all_work_plan` en la fila y guarda el plan en el lote. El paso queda «Listo» con archivos, tamaño y disco, y se aplica con los demás planes en `save_all_apply`. Desde Inicio, la fila abre un recorrido de un paso, ya no Biblioteca.
+- **Exports de misiones:** «Incorporar exports» (`save_all_incorporate_missions`) en su fila, como en la hoja. Es preparación en Revisar, porque cambia el plan DJI. Sin el disco de respaldo, espera.
+- **«Recalcular DJI»** en cada plan con fotos de dron (`save_all_replan_dji`): muestra cuántas cambian, entran o salen, y «Usar el nuevo plan».
+- **«Respaldar carpeta…»** junto a «Histórico Handycam…»: `living_plan` de la colección. Si hay algo nuevo, se suma como paso con nuevos, cambiados, tamaño y el aviso de Ableton. Si no, avisa que ya está al día.
+- **El lote guardado:** un plan del borrador sin fila propia (una carpeta viva, o una tarjeta que ya no está) es un paso `SaveAllItem.Action.plan`. Aparece en Inicio y en «Otros pendientes», y se aplica con los demás.
+- **Resultado** muestra por plan lo que necesita atención: el error, el catálogo sin respaldar, los archivos que cambiaron y los originales retenidos.
+- Un paso que desaparece de la lista al terminar (unas conversaciones ya respaldadas) sigue en la fila de pasos y en Resultado (`FlowRun.snapshot`).
+- Un cierre, una liberación local o la actividad se abren donde se revisan, y el recorrido sigue abierto.
+- **Verificación:** `swift build`, 68 pruebas Swift, inglés sin faltantes y `flow-run-review.png` con un respaldo de carpeta en el borrador. `save-all.png` ya no existe.
+
+**4b, pendiente:**
+- Ajustes → Conversaciones sólo configura: «Respaldar ahora» abre el recorrido en la ventana principal.
+- La copia entre discos (`WorkCopySheet`) y el cierre (`ProjectClosureSheet`) como pasos con Revisar y Aplicar propios, sin hoja.
+- `conversations_export_working` con registro de progreso.
+

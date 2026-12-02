@@ -332,6 +332,18 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Recorrido de flujos, fase 4a: las opciones de la hoja como pasos · 2026-12-01
+
+- `SaveAllSheet` («Más opciones…») se retiró. Ahora son pasos del recorrido:
+  - copias para editar, con su plan leído en la fila;
+  - «Incorporar exports» de misiones;
+  - «Recalcular DJI»;
+  - «Respaldar carpeta…»;
+  - los planes del lote guardado sin fila propia (`SaveAllItem.Action.plan`).
+- Resultado detalla los planes que necesitan atención. [Detalle](features/flow-runner.md#fase-4--los-pasos-que-faltaban-2026-12-01)
+- Verificación: `swift build`, 68 pruebas Swift, inglés sin faltantes y `flow-run-review.png` con `--qa-snapshots`. No se corrió QA en ventana. Sin instalar.
+- Falta la 4b: conversaciones desde Ajustes, copia entre discos y cierres sin hoja.
+
 ### Recorrido de flujos, fase 3: Elegir e ingreso como recorrido · 2026-12-01
 
 - Un paso sin plan se elige dentro del recorrido: la barra «Elegir → Revisar → …», «Volver al recorrido» y «Agregar al recorrido».

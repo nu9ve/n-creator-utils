@@ -83,6 +83,8 @@ extension Model {
         case .missions: "drone"
         case .music: "music"
         case .suite(let suggestion): suggestion["flow"].string.hasPrefix("work_copy") ? "workcopy" : "conversations"
+        // A folder backup is the living backup (mix); another saved plan, the camera's batch.
+        case .plan(let key): key.hasPrefix("living:") ? "music" : "camera"
         }
     }
 

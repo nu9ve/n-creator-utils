@@ -211,8 +211,6 @@ enum OperationScope { case ingest, library, space, settings, source }
     var actionNames: [ActionSlot: String] = [:]
     /// «Poner al día» on the suite's controller (ControllerCatchup.swift); nil in QA.
     @ObservationIgnored var catchupSurface: CatchupSurface?
-    /// Green or red for the sheet in front (ControllerCatchup.swift).
-    var controllerCommand: ControllerCommand?
     /// Where nüün was when the controller opened a screen.
     @ObservationIgnored var controllerReturn: ControllerReturn?
     /// Pending items green already opened in this visit to «Poner al día»: each once, never in a loop.
@@ -232,7 +230,6 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// U3: how the last «Completar y liberar» stopped, so its button says «Reanudar» or «Reintentar».
     var closureStop: ActionStop?
     var showClosure = false
-    var showSaveAll = false
     var excludedSaveAllItems: Set<String> = []
     var saveAllHomeTarget: String?
     var saveAllPlans: [String: ReviewedPlan] = [:]
@@ -779,7 +776,6 @@ enum OperationScope { case ingest, library, space, settings, source }
     var isHandycamArchiveOnly: Bool { isHandycamHDD || isHandycamHistory }
     func chooseHandycamHistory(fromSaveAll: Bool = false) {
         pickURL(message: String(localized: "Elige la carpeta con los MP4 de la Handycam")) { url in
-            self.showSaveAll = false
             self.changeMode?(.full)
             self.handycamHistorySources.insert(url.path)
             self.prepareSource(url.path, kind: "card")
@@ -1643,7 +1639,7 @@ enum OperationScope { case ingest, library, space, settings, source }
     @ObservationIgnored private var pendingCardArrival: String?
 
     private var canSwitchQuickImporter: Bool {
-        !busy && !showSaveAll && (source.isEmpty || lastResult != nil
+        !busy && (source.isEmpty || lastResult != nil
             || (plan == nil && units.isEmpty && !discoveryLoading && project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
     }
     func mountChanged(arrival: String? = nil) {

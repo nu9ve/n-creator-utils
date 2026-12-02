@@ -13,12 +13,6 @@ import OSLog
 // screen's main button, one step at a time; red goes back a step, closes from the first one (back to the view and the
 // background nüün was in) and pauses while it applies.
 
-/// A green or red press for the screen in front. The sheet and the ingest footer read it and press their own button.
-struct ControllerCommand: Equatable {
-    let step: CatchupSurface.Step
-    let id = UUID()
-}
-
 /// Where nüün was when the controller opened a screen, to go back there with red.
 struct ControllerReturn {
     let route: Route
@@ -55,6 +49,7 @@ extension Model {
             }
         case .music: return item.blocked == nil
         case .suite: return catchupQuick(item)
+        case .plan: return true
         case .missions, .work, .closure, .localRelease, .job: return false
         }
     }
@@ -106,7 +101,6 @@ extension Model {
     /// Red on the first step: the screen closes and nüün goes back to the view it had, and to the background if it was
     /// there. Without a remembered view (the person opened it), only the screen closes.
     func leaveFromController() {
-        showSaveAll = false
         controllerVisited = []
         if let back = controllerReturn {
             route = back.route
@@ -217,8 +211,7 @@ extension AppDelegate {
         surface.onResult = { [weak self] action in self?.model.ingestResultAction(action) }
         surface.onStep = { [weak self] step in
             guard let self else { return }
-            if self.model.showSaveAll { self.model.controllerCommand = ControllerCommand(step: step) }
-            else if self.model.route == .ingest, let run = self.model.flowRun, !run.preparing { self.model.flowRunControllerStep(step) }
+            if self.model.route == .ingest, let run = self.model.flowRun, !run.preparing { self.model.flowRunControllerStep(step) }
             else if self.model.route == .ingest { self.model.ingestControllerStep(step) }
         }
         surface.onSource = { [weak self] path in
@@ -270,7 +263,6 @@ extension AppDelegate {
     /// Which screen is in front, for the controller.
     private var controllerScreen: CatchupCycle.Screen {
         guard let window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden else { return .other }
-        if model.showSaveAll { return .sheet }
         if model.route == .ingest { return .panel }
         return model.route == .home ? .home : .other
     }

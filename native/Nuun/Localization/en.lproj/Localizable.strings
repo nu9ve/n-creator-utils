@@ -1552,3 +1552,5 @@
 "Agregar al recorrido" = "Add to the run";
 "Respaldando %@" = "Backing up %@";
 "Volver al recorrido" = "Back to the run";
+"%@: la carpeta ya está al día." = "%@: the folder is already up to date.";
+"Plan guardado" = "Saved plan";

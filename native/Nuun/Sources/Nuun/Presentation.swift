@@ -30,7 +30,6 @@ struct WindowRoot: View {
             }
             .skinSheet(isPresented: $model.showRelease) { ReleaseSheet(model: model) }
             .skinSheet(isPresented: $model.showClosure) { ProjectClosureSheet(model: model) }
-            .skinSheet(isPresented: $model.showSaveAll) { SaveAllSheet(model: model) }
             .skinSheet(isPresented: $model.showAccumulations) { AccumulationsSheet(model: model) }
             .skinSheet(item: $model.workCopyRequest) { WorkCopySheet(model: model, request: $0) }
         }
@@ -99,7 +98,7 @@ struct WindowTopBar: View {
                 }
                 HStack(spacing: 8) {
                 if model.presentation == .full { TitleBarDisks(model: model, width: geometry.size.width) }
-                if model.presentation != .full && model.presentation != .processing && !model.showSaveAll {
+                if model.presentation != .full && model.presentation != .processing {
                     Button("Poner al día…", systemImage: "tray.full") { model.openSaveAll() }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                         .help("Poner al día…").accessibilityLabel("Poner al día…")

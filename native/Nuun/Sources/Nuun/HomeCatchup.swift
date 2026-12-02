@@ -269,10 +269,8 @@ extension Model {
         case .stalker(let root): prepareCaptureBatch(root)
         case .missions: incorporateMissions()
         case .finals(let group): planFinals(group)
-        case .work(let ids):
-            libraryQuery = ""
-            selected = ids
-            open(.files)
+        // Fase 4: copies to edit and a saved plan are a one-step run, reviewed and applied there.
+        case .work, .plan: startFlowRun([item], title: item.title)
         case .closure(let project): openProjectClosure(project)
         case .localRelease(let capture): prepareLocalRelease(capture)
         case .job: open(.activity)

@@ -37,6 +37,14 @@ struct FlowRun {
     /// A card or Stalker ingest prepared on its own and applied as a one-step run (fase 3): Aplicar and Resultado
     /// are the run's, the engine call is the ingest's own `apply`.
     var ingest = false
+    /// Fase 4: steps whose plan is being read here (copies to edit, a folder backup), and what each found.
+    var loading: Set<String> = []
+    var details: [String: JSONValue] = [:]
+    /// A note for the whole run that is not a failure («La carpeta ya está al día»).
+    var notice: String?
+    /// The steps as they were when Aplicar started: a row that leaves the list once done (conversations backed up)
+    /// still shows in the trail and in Resultado.
+    var snapshot: [String: SaveAllItem] = [:]
 
     static let plansStep = "flow-run-plans"
     static let ingestStep = "flow-run-ingest"
@@ -52,7 +60,6 @@ struct FlowRun {
 extension Model {
     /// The catch-up of what is checked, or one row on its own: both start at Revisar.
     func startFlowRun(_ items: [SaveAllItem], title: String) {
-        showSaveAll = false
         flowRun = FlowRun(ids: items.map(\.id), title: title)
         changeMode?(.full)
         route = .ingest
@@ -67,7 +74,88 @@ extension Model {
     var flowRunItems: [SaveAllItem] {
         guard let flowRun else { return [] }
         let all = Dictionary(saveAllItems.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return flowRun.ids.compactMap { all[$0] }
+        return flowRun.ids.compactMap { all[$0] ?? flowRun.snapshot[$0] }
+    }
+
+    /// Plans in the batch draft that no pending row stands for: a folder backup, or a plan saved before whose card or
+    /// session is not here now («el lote guardado» of the old sheet). Each one is a step.
+    func draftPlanItems(besides items: [SaveAllItem]) -> [SaveAllItem] {
+        let ids = Set(items.map(\.id))
+        let sources = Set(items.compactMap { item -> String? in
+            switch item.action {
+            case .card(let path): path
+            case .stalker(let root): root
+            case .finals(let group): group["folder"].string
+            default: nil
+            }
+        })
+        return saveAllPlans.sorted { $0.key < $1.key }.compactMap { key, plan in
+            let display = plan.display
+            guard !ids.contains(key), !sources.contains(display["source"].string) else { return nil }
+            let name = URL(fileURLWithPath: display["source"].string).lastPathComponent
+            switch display["schema"].string {
+            case "nuun-save-all-living/1":
+                let collection = saveAllCollections.first { $0["source"].string == display["source"].string }
+                return SaveAllItem(id: key, title: String(localized: "Respaldar \(collection?["name"].string ?? name)"),
+                                   detail: display["source"].string, action: .plan(key))
+            case "nuun-save-all-work/1":
+                return SaveAllItem(id: key, title: display["title"].string.isEmpty ? String(localized: "Copias para editar") : display["title"].string,
+                                   detail: String(localized: "Plan guardado"), action: .plan(key))
+            default:
+                return SaveAllItem(id: key, title: display["title"].string.isEmpty ? name : display["title"].string,
+                                   detail: String(localized: "Plan guardado"), action: .plan(key))
+            }
+        }
+    }
+
+    /// Saves one plan in the batch draft and waits for it (the run's own steps; `updateSaveAll` is fire and forget).
+    func saveDraft(_ params: [String: JSONValue]) async throws {
+        while saveAllUpdating { try? await Task.sleep(for: .milliseconds(100)) }
+        saveAllUpdating = true
+        defer { saveAllUpdating = false }
+        let data = try await oneShot("save_all_save_draft", params)
+        saveAllPlans = try data["plans"].object.mapValues { try ReviewedPlan(document: $0.string) }
+        excludedSaveAllItems = Set(data["excluded"].array.map(\.string))
+    }
+
+    /// Copies to edit (fase 4): their plan is read here and becomes the step's, without leaving the run.
+    func prepareWorkStep(_ item: SaveAllItem, ids: Set<String>) async {
+        flowRun?.loading.insert(item.id)
+        flowRun?.failure = nil
+        defer { flowRun?.loading.remove(item.id) }
+        do {
+            var plan = try await oneShot("save_all_work_plan", [
+                "asset_ids": .array(ids.sorted().map(JSONValue.string)), "work": .string(work)
+            ]).object
+            plan["title"] = .string(item.title)
+            let document = String(decoding: try JSONEncoder().encode(JSONValue.object(plan)), as: UTF8.self)
+            try await saveDraft(["key": .string(item.id), "document": .string(document), "include": .bool(true)])
+        } catch { flowRun?.failure = error.localizedDescription }
+    }
+
+    /// «Respaldar carpeta…» (fase 4): the folder's incremental plan joins the run as a step.
+    func addFolderToFlowRun(_ collection: JSONValue) async {
+        let pending = "living:" + collection["id"].string
+        flowRun?.loading.insert(pending)
+        flowRun?.failure = nil; flowRun?.notice = nil
+        defer { flowRun?.loading.remove(pending) }
+        do {
+            let plan = try await oneShot("living_plan", [
+                "source": collection["source"], "archive": collection["archive_id"],
+                "folder": collection["folder"], "name": collection["name"], "batch_managed": .bool(true)
+            ])
+            if plan["new"].array.isEmpty && plan["changed"].array.isEmpty {
+                flowRun?.notice = String(localized: "\(collection["name"].string): la carpeta ya está al día.")
+                return
+            }
+            let key = "living:" + plan["collection_id"].string
+            let reference = JSONValue.object(["schema": .string("nuun-save-all-living/1"),
+                "id": plan["id"], "digest": plan["digest"], "source": plan["source"]])
+            let document = String(decoding: try JSONEncoder().encode(reference), as: UTF8.self)
+            try await saveDraft(["key": .string(key), "document": .string(document), "include": .bool(true)])
+            flowRun?.details[key] = plan
+            if flowRun?.ids.contains(key) == false { flowRun?.ids.append(key) }
+        } catch { flowRun?.failure = error.localizedDescription }
     }
 
     /// The reviewed ingest plans of this run: a row whose plan is in the batch draft and not unchecked.
@@ -145,6 +233,7 @@ extension Model {
         run.stage = .applying; run.failure = nil; run.stopping = false
         run.applied = []; run.current = nil; run.position = 0
         run.count = quick.count + (batch ? 1 : 0)
+        run.snapshot = Dictionary(flowRunItems.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         run.processingDetails = false
         flowRun = run
         enterFlowRunProcessing()
@@ -254,10 +343,21 @@ extension Model {
     }
 
     /// A step without a plan yet goes to Ingreso to prepare it; «Agregar al lote» brings it back to the run.
+    /// Fase 4: copies to edit and mission exports are prepared on their own row; a closure, a release or the activity
+    /// open where they are reviewed and the run stays.
     func prepareFlowRunStep(_ item: SaveAllItem) {
-        flowRun?.preparing = true
-        flowRun?.preparingID = item.id
-        openSaveAllItem(item)
+        switch item.action {
+        case .work(let ids):
+            Task { await prepareWorkStep(item, ids: ids) }
+        case .missions:
+            incorporateMissions(inBatch: true)
+        case .card, .stalker, .finals:
+            flowRun?.preparing = true
+            flowRun?.preparingID = item.id
+            openSaveAllItem(item)
+        default:
+            openSaveAllItem(item)
+        }
     }
 }
 
@@ -299,15 +399,26 @@ struct FlowRunView: View {
                     if let failure = run.failure {
                         Label(failure, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
                     }
+                    if let notice = run.notice {
+                        Label(notice, systemImage: "checkmark.circle").font(.callout).foregroundStyle(.secondary)
+                    }
                     if run.stage == .review {
+                        // Fase 4: what the old sheet's «Más opciones…» had is here; a folder backup becomes a step.
                         HStack(spacing: 12) {
                             Button("Histórico Handycam…", systemImage: "film.stack") { model.chooseHandycamHistory(fromSaveAll: true) }
-                            Button("Más opciones…", systemImage: "ellipsis.circle") { model.openSaveAllSheet() }
-                                .help(Text("Respaldar una carpeta, exports de misiones y el lote guardado"))
+                            if model.saveAllProject == nil, !model.saveAllCollections.isEmpty {
+                                Menu("Respaldar carpeta…", systemImage: "folder.badge.plus") {
+                                    ForEach(model.saveAllCollections, id: \.["id"].string) { collection in
+                                        Button(collection["name"].string) { Task { await model.addFolderToFlowRun(collection) } }
+                                    }
+                                }
+                                .menuStyle(.borderlessButton).fixedSize()
+                                .disabled(!run.loading.isEmpty || model.saveAllUpdating)
+                            }
                         }.buttonStyle(.link).font(.caption).disabled(model.busy)
                     }
                     if items.isEmpty { Text("Nada que revisar. Agrega pendientes de abajo.").foregroundStyle(.secondary) }
-                    ForEach(items) { item in FlowRunStep(model: model, item: item, stage: run.stage) }
+                    ForEach(items) { item in FlowRunStep(model: model, item: item, stage: run.stage, run: run) }
                     let others = model.flowRunOthers
                     if run.stage == .review && !others.isEmpty {
                         SectionTitle("Otros pendientes").padding(.top, 6)
@@ -326,10 +437,7 @@ struct FlowRunView: View {
                             .padding(.horizontal, 12)
                         }
                     }
-                    if run.stage == .result, let result = model.saveAllResult {
-                        Text("Lote: \(result["results"].array.filter { $0["error"] == .null }.count) de \(Int(result["total"].double)) planes aplicados")
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
+                    if run.stage == .result, let result = model.saveAllResult { FlowRunBatchResult(model: model, result: result) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
@@ -351,7 +459,8 @@ struct FlowRunView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
-        .task(id: run.ids) { await model.reviewFlowRun() }
+        // A plan that joins or changes (copies to edit, a new DJI plan) is reviewed again with the rest.
+        .task(id: run.ids + model.flowRunPlans.map { $0.value.display["digest"].string }) { await model.reviewFlowRun() }
     }
 
     private func stepTitle(_ run: FlowRun) -> LocalizedStringKey? { run.stepTitle(model.flowRunCurrentTitle) }
@@ -381,6 +490,7 @@ struct FlowRunStep: View {
     @Bindable var model: Model
     let item: SaveAllItem
     let stage: FlowRun.Stage
+    var run = FlowRun(ids: [], title: "")
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -401,7 +511,7 @@ struct FlowRunStep: View {
             } else if case .music(let step) = item.action, let plan = model.musicPlans[item.id], stage == .review {
                 MusicPlanSummary(plan: plan, step: step)
             } else if let plan = model.saveAllPlans[item.id], stage == .review {
-                Text(PlanReview(model: model).cleanupText(plan.display)).font(.caption).foregroundStyle(.secondary)
+                FlowRunPlanLine(model: model, key: item.id, plan: plan, details: run.details[item.id])
             }
             if let outcome = model.catchupOutcomes[item.id], !outcome.isEmpty {
                 Label(outcome, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -410,11 +520,19 @@ struct FlowRunStep: View {
         .modifier(Panel())
     }
 
+    /// Mission exports are incorporated into the backup disk's registry: without it, the step waits.
+    private var missionsOffline: Bool {
+        if case .missions = item.action { return !model.missionArchiveOnline }
+        return false
+    }
+
     @ViewBuilder private var status: some View {
         let quick = model.catchupQuick(item)
         let planned = model.saveAllPlans[item.id] != nil
         if item.blocked != nil {
             Button("Resolver") { model.openSaveAllFix(item) }.controlSize(.small)
+        } else if run.loading.contains(item.id) {
+            ProgressView().controlSize(.small)
         } else if stage == .result {
             if quick {
                 let outcome = model.catchupOutcomes[item.id]
@@ -423,7 +541,8 @@ struct FlowRunStep: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         } else if !quick && !planned {
-            Button(item.action.label) { model.prepareFlowRunStep(item) }.controlSize(.small).disabled(stage != .review || model.busy)
+            Button(item.action.label) { model.prepareFlowRunStep(item) }.controlSize(.small)
+                .disabled(stage != .review || model.busy || model.saveAllUpdating || missionsOffline)
         } else if quick && !model.catchupQuickReady(item) {
             ProgressView().controlSize(.small)
         } else {
@@ -621,5 +740,120 @@ struct FlowRunChoose: View {
             Divider()
             IngestFlow(model: model)
         }
+    }
+}
+
+/// What a planned step will do (fase 4): an ingest plan's cleanup, the copies to edit, a folder backup; a plan with
+/// drone stills can be planned again once mission exports arrived (the old sheet's «Recalcular DJI»).
+struct FlowRunPlanLine: View {
+    @Bindable var model: Model
+    let key: String
+    let plan: ReviewedPlan
+    let details: JSONValue?
+    @Environment(\.creatorPalette) private var palette
+    @State private var update: JSONValue?
+    @State private var failure: String?
+    @State private var inFlight = false
+
+    var body: some View {
+        let display = plan.display
+        VStack(alignment: .leading, spacing: 4) {
+            switch display["schema"].string {
+            case "nuun-save-all-work/1":
+                Text("\(Int(display["files"].double)) archivos · \(bytesLabel(display["bytes"].double)) → \(model.volume(display["work"].string)?["name"].string ?? "")")
+            case "nuun-save-all-living/1":
+                if let details {
+                    Text("\(details["new"].array.count) nuevos · \(details["changed"].array.count) cambiados · \(bytesLabel(details["bytes"].double))")
+                    if details["ableton"]["missing"].double > 0 || !details["ableton"]["not_covered"].array.isEmpty || !details["ableton"]["unreadable"].array.isEmpty {
+                        Label("Revisa las referencias externas de Ableton", systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)
+                    }
+                }
+                Text("Respaldo incremental · conserva el origen")
+            default:
+                Text(PlanReview(model: model).cleanupText(display))
+                let discarded = display["discarded"].array.count
+                if discarded > 0 && display["cleanup"].bool {
+                    Text("\(discarded) archivos se descartan sin respaldo.")
+                }
+            }
+            if !display["missions"].object.isEmpty { dji }
+        }
+        .font(.caption).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var dji: some View {
+        if let update {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Plan DJI actualizado").fontWeight(.medium).foregroundStyle(.primary)
+                Text("\(Int(update["changed"].double)) cambian de ruta o acción · \(Int(update["added"].double)) entran · \(Int(update["removed"].double)) salen")
+                ForEach(update["after"].object.keys.sorted(), id: \.self) { flow in
+                    Text("Por asignar a misión: \(Int(update["before"][flow]["units"]["pending_export"].double)) → \(Int(update["after"][flow]["units"]["pending_export"].double))")
+                }
+                HStack {
+                    Button("Cerrar revisión") { self.update = nil }
+                    Button("Usar el nuevo plan") { accept(update) }.disabled(inFlight || model.saveAllUpdating || model.busy)
+                }.controlSize(.small)
+            }
+        } else {
+            Button("Recalcular DJI") { replan() }.buttonStyle(.link)
+                .disabled(inFlight || model.busy || model.saveAllUpdating)
+        }
+        if let failure { Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning) }
+    }
+
+    private func replan() {
+        inFlight = true; failure = nil
+        Task {
+            defer { inFlight = false }
+            do { update = try await model.oneShot("save_all_replan_dji", ["key": .string(key)]) }
+            catch { failure = error.localizedDescription }
+        }
+    }
+
+    private func accept(_ update: JSONValue) {
+        inFlight = true; failure = nil
+        Task {
+            defer { inFlight = false }
+            do {
+                try await model.saveDraft(["key": .string(key), "document": update["document"], "previous_digest": update["previous_digest"]])
+                self.update = nil
+            } catch { failure = error.localizedDescription }
+        }
+    }
+}
+
+/// Resultado of the reviewed plans: how many applied, and each one that did not, with why (the old sheet's summary).
+struct FlowRunBatchResult: View {
+    @Bindable var model: Model
+    let result: JSONValue
+    var body: some View {
+        let rows = result["results"].array
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Lote: \(rows.filter { $0["error"] == .null }.count) de \(Int(result["total"].double)) planes aplicados")
+                .font(.callout).foregroundStyle(.secondary)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                let notes = notes(row)
+                if !notes.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(URL(fileURLWithPath: row["source"].string).lastPathComponent).fontWeight(.medium)
+                        ForEach(notes, id: \.self) { Text($0) }
+                    }
+                    .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                    .modifier(Panel())
+                }
+            }
+        }
+    }
+
+    /// Only what needs a look: the error, a catalog not backed up, files that changed, originals kept.
+    private func notes(_ row: JSONValue) -> [String] {
+        var notes: [String] = []
+        if row["error"] != .null { notes.append(row["error"]["message"].string) }
+        if !row["metadata_backup_error"].string.isEmpty { notes.append(row["metadata_backup_error"].string) }
+        if row["changed_since_review"].double > 0 {
+            notes.append(String(localized: "\(Int(row["changed_since_review"].double)) archivos cambiaron y siguen pendientes."))
+        }
+        notes += row["stalker_release"]["retained"].array.map(\.["reason"].string)
+        return notes
     }
 }

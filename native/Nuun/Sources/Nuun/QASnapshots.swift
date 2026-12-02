@@ -462,7 +462,11 @@ import Nu9veTheme
         model.presentation = .full
         model.route = .home
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("route-home.png"))
-        await render(SaveAllSheet(model: model), size: NSSize(width: 550, height: 440), to: folder.appendingPathComponent("save-all.png"))
+        // Fase 4: a folder backup in the batch draft (the old sheet's «Respaldar carpeta…») is a step of the run.
+        model.saveAllCollections = [.object(["id": .string("mix"), "name": .string("mix"), "source": .string("/Volumes/SSD1/mix")])]
+        if let folder = try? ReviewedPlan(document: #"{"schema":"nuun-save-all-living/1","id":"qa","digest":"qa-mix","source":"/Volumes/SSD1/mix"}"#) {
+            model.saveAllPlans["living:mix"] = folder
+        }
         // Phase 1 of the flow runner: «Poner al día» opens Ingreso at Revisar with each step's plan.
         model.musicPlans["music:vergalia"] = .object(["destination": .string("/Volumes/EDICION/mix/vergalia"), "existing": .integer(45),
             "files": .array((1...45).map { .object(["source": .string("Downloads/vergalia/\($0).mp3"), "target": .string("mix/vergalia/\($0).mp3")]) })])
