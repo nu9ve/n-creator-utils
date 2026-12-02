@@ -1544,3 +1544,4 @@
 "Paso %lld de %lld: %@" = "Step %lld of %lld: %@";
 "Planes revisados" = "Reviewed plans";
 "Planes revisados (%lld)" = "Reviewed plans (%lld)";
+"Abre la vista grande; el paso sigue" = "Opens the large view; the step goes on";

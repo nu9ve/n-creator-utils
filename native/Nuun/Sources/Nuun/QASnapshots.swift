@@ -480,6 +480,9 @@ import Nu9veTheme
                 "log": .array((17...19).map { Model.qaLogLine("copied", "\($0).mp3", "EDICION") }),
                 "current": .object(["name": .string("20.mp3"), "from": .string("Downloads"), "to": .string("EDICION"), "action": .string("copy")])])
             await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-applying.png"))
+            // Phase 2c: the same step in the short horizontal window (the content under the title bar).
+            await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processing.height - 30),
+                         to: folder.appendingPathComponent("flow-run-processing.png"))
             model.actionMonitors[.action] = nil
         } else { print("QA flow-run-applying SKIPPED: no step in the fixture") }
         model.flowRun = nil

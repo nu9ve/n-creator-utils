@@ -179,6 +179,13 @@ private extension NSToolbarItem.Identifier {
         return item
     }
     func present(_ mode: WindowMode) {
+        if mode == .processing, model.presentation != .processing {
+            // Only a window left as a window shrinks; otherwise the large progress stays (flow-runner fase 2c).
+            guard let window, window.isVisible else { return }
+            let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+            guard WindowMode.entersProcessing(from: model.presentation, frame: window.frame, visible: visible,
+                                              fullScreen: window.styleMask.contains(.fullScreen), zoomed: window.isZoomed) else { return }
+        }
         if let window, window.styleMask.contains(.fullScreen), mode != .full {
             pendingMode = mode; window.toggleFullScreen(nil); return
         }
@@ -187,7 +194,7 @@ private extension NSToolbarItem.Identifier {
         applyWindowBehavior(mode)
         let sameMode = model.presentation == mode && window.isVisible
         if model.presentation != mode && window.isVisible && !window.styleMask.contains(.fullScreen) { saveFrame() }
-        window.minSize = NSSize(width: mode == .full ? 760 : mode == .selection ? 640 : 400, height: mode == .full ? 600 : 560)
+        window.minSize = NSSize(width: mode.minWidth, height: mode.minHeight)
         withAnimation(.easeInOut(duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22)) { model.presentation = mode }
         if !sameMode && !window.styleMask.contains(.fullScreen) {
             let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
@@ -212,7 +219,7 @@ private extension NSToolbarItem.Identifier {
         window.hidesOnDeactivate = false
         window.collectionBehavior = mode == .compact
             ? [.moveToActiveSpace, .fullScreenAuxiliary]
-            : [.fullScreenPrimary]
+            : mode == .processing ? [.fullScreenNone] : [.fullScreenPrimary]
     }
     /// Each mode remembers its own last frame, only while it still fits the screen.
     func savedFrame(_ mode: WindowMode, in visible: NSRect) -> NSRect? {

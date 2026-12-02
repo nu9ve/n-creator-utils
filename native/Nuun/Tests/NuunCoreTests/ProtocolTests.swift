@@ -307,6 +307,22 @@ func replyDecodingTiming() throws {
     #expect(small.contains(fitted) && fitted.height == 500)
 }
 
+@Test func applyingShrinksOnlyAWindowLeftAsAWindow() {
+    let screen = CGRect(x: 0, y: 25, width: 1512, height: 920)
+    let window = CGRect(x: 160, y: 60, width: 1180, height: 860)
+    #expect(WindowMode.entersProcessing(from: .full, frame: window, visible: screen, fullScreen: false, zoomed: false))
+    // Full screen, a zoomed window and one that fills the screen keep the large progress.
+    #expect(!WindowMode.entersProcessing(from: .full, frame: window, visible: screen, fullScreen: true, zoomed: false))
+    #expect(!WindowMode.entersProcessing(from: .full, frame: window, visible: screen, fullScreen: false, zoomed: true))
+    #expect(!WindowMode.entersProcessing(from: .full, frame: screen, visible: screen, fullScreen: false, zoomed: false))
+    // Only from the full window: the compact importer and selection stay as they are.
+    #expect(!WindowMode.entersProcessing(from: .compact, frame: window, visible: screen, fullScreen: false, zoomed: false))
+    #expect(!WindowMode.entersProcessing(from: .selection, frame: window, visible: screen, fullScreen: false, zoomed: false))
+    // Short and wide, and its minimum fits inside its default.
+    #expect(WindowMode.processing.width > WindowMode.processing.height * 2)
+    #expect(WindowMode.processing.minWidth <= WindowMode.processing.width && WindowMode.processing.minHeight <= WindowMode.processing.height)
+}
+
 @Test func aSecondWorkDiskOpensTheCompactOnlyForChangesNotDeclined() throws {
     let changed = try JSONValue.parse(Data(#"""
     {"key": "work_copy_changed:A:B", "flow": "work_copy_changed", "count": 2, "bytes": 30,

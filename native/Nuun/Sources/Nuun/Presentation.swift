@@ -20,8 +20,12 @@ struct WindowRoot: View {
                         .help(sandbox)
                 }
                 Group {
-                    if model.presentation == .full { MainView(model: model) }
-                    else { IngestFlow(model: model) }
+                    switch model.presentation {
+                    case .full: MainView(model: model)
+                    case .processing:
+                        if model.flowRun != nil { FlowRunProcessing(model: model) } else { MainView(model: model) }
+                    case .compact, .selection: IngestFlow(model: model)
+                    }
                 }
             }
             .skinSheet(isPresented: $model.showRelease) { ReleaseSheet(model: model) }
@@ -86,7 +90,7 @@ struct WindowTopBar: View {
                     }
                     .padding(.leading, 8).help(model.message)
                 }
-                if model.presentation == .full {
+                if model.presentation == .full || model.presentation == .processing {
                     Spacer(minLength: 4)
                 } else {
                     Text(model.ingestStep.title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
@@ -95,7 +99,7 @@ struct WindowTopBar: View {
                 }
                 HStack(spacing: 8) {
                 if model.presentation == .full { TitleBarDisks(model: model, width: geometry.size.width) }
-                if model.presentation != .full && !model.showSaveAll {
+                if model.presentation != .full && model.presentation != .processing && !model.showSaveAll {
                     Button("Poner al día…", systemImage: "tray.full") { model.openSaveAll() }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                         .help("Poner al día…").accessibilityLabel("Poner al día…")
@@ -103,7 +107,8 @@ struct WindowTopBar: View {
                 }
                 // Size 3 of a long action (nu9ve-interaction-v1 §7): the chip, which opens the compact panel.
                 if !model.actionsInView.isEmpty { ActionBarIndicator(model: model) }
-                if model.busy {
+                // `processing` has its own Detener; the bar does not repeat it.
+                if model.busy && model.presentation != .processing {
                     if model.actionsInView.allSatisfy(\.snapshot.display.isFinished) {
                         Button { model.open(.activity); if model.presentation != .full { model.changeMode?(.full) } } label: { ProgressView().controlSize(.small) }
                             .buttonStyle(.plain).help("Ver actividad")

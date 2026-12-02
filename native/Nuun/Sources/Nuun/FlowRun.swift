@@ -1,5 +1,6 @@
 import SwiftUI
 import NuunCore
+import Nu9veAction
 import Nu9veActionProgress
 
 // Phase 1 of «un solo recorrido» (docs/features/flow-runner.md, 2026-12-01, asked by the user): «Poner al día» and a
@@ -27,8 +28,16 @@ struct FlowRun {
     var applied: [String] = []
     /// «Detener»: the step in hand ends (cancelled when its engine call can be), and no other starts.
     var stopping = false
+    /// The window mode Aplicar left for `processing` (fase 2c), to go back to at Resultado; nil when it stayed.
+    var returnMode: WindowMode?
 
     static let plansStep = "flow-run-plans"
+
+    /// «Paso N de M: …», or nil before the first step starts (the view then says «Preparando»).
+    func stepTitle(_ title: String) -> LocalizedStringKey? {
+        guard current != nil else { return nil }
+        return "Paso \(position) de \(max(count, position)): \(title)"
+    }
 }
 
 extension Model {
@@ -128,6 +137,10 @@ extension Model {
         run.applied = []; run.current = nil; run.position = 0
         run.count = quick.count + (batch ? 1 : 0)
         flowRun = run
+        // Fase 2c: a window left as a window shrinks to `processing` while it applies; full screen keeps the screen.
+        let before = presentation
+        changeMode?(.processing)
+        if presentation == .processing { flowRun?.returnMode = before }
         Task {
             if !quick.isEmpty {
                 await runCatchupQuick(quick, step: { [weak self] item in self?.beginFlowRunStep(item) },
@@ -141,7 +154,10 @@ extension Model {
             }
             if let current = flowRun?.current { flowRun?.applied.append(current) }
             flowRun?.current = nil
+            let back = flowRun?.returnMode
+            flowRun?.returnMode = nil
             flowRun?.stage = .result
+            if let back, presentation == .processing { changeMode?(back) }
         }
     }
 
@@ -276,10 +292,7 @@ struct FlowRunView: View {
         .task(id: run.ids) { await model.reviewFlowRun() }
     }
 
-    private func stepTitle(_ run: FlowRun) -> LocalizedStringKey? {
-        guard run.current != nil else { return nil }
-        return "Paso \(run.position) de \(max(run.count, run.position)): \(model.flowRunCurrentTitle)"
-    }
+    private func stepTitle(_ run: FlowRun) -> LocalizedStringKey? { run.stepTitle(model.flowRunCurrentTitle) }
 
     private func stopNote(_ run: FlowRun) -> LocalizedStringKey {
         run.stopping
@@ -404,5 +417,59 @@ struct FlowRunTrail: View {
             return ("checkmark.circle.fill", palette.success)
         }
         return ("circle", .secondary)
+    }
+}
+
+/// The `processing` window (fase 2c): the flow run's Aplicar in one short row, while nothing else needs touching.
+/// Built from the core's public pieces (`ActionTravel`, `ActionProgressBar`); the amounts line copies the shape of
+/// `Nu9veActionProgress`'s internal `ActionText.summary` (origin: vendor/nu9ve-core, ActionProgressStyle.swift)
+/// until the core offers this size (proposal in docs/features/flow-runner.md).
+struct FlowRunProcessing: View {
+    @Bindable var model: Model
+    @Environment(\.creatorPalette) private var palette
+
+    var body: some View {
+        let run = model.flowRun ?? FlowRun(ids: [], title: "")
+        let snapshot = model.actionSnapshot(run.slot)
+        HStack(spacing: 18) {
+            ActionTravel(record: snapshot.record)
+                .frame(width: 190, height: 96)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 7) {
+                Group {
+                    if let title = run.stepTitle(model.flowRunCurrentTitle) { Text(title) } else { Text("Preparando") }
+                }
+                .font(.headline).lineLimit(1).truncationMode(.middle)
+                if let name = snapshot.record?.current?.name, !name.isEmpty {
+                    Text(verbatim: name).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                ActionProgressBar(fraction: snapshot.fraction)
+                Text(verbatim: amounts(snapshot)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 10) {
+                    Button("Detalles", systemImage: "arrow.up.left.and.arrow.down.right") { model.changeMode?(.full) }
+                        .help(Text("Abre la vista grande; el paso sigue"))
+                    Spacer(minLength: 0)
+                    Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
+                        .disabled(run.stopping || run.stage != .applying)
+                }
+                .controlSize(.small)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func amounts(_ snapshot: ActionSnapshot) -> String {
+        var parts: [String] = []
+        if let percent = snapshot.percent { parts.append("\(percent)\u{00A0}%") }
+        if let record = snapshot.record, let total = record.filesTotal, total > 0 {
+            parts.append(String(localized: "\(record.filesDone ?? 0) de \(total) archivos"))
+        }
+        if snapshot.eta == .shown, let left = snapshot.secondsLeft {
+            let minutes = Int((left / 60).rounded(.up))
+            parts.append(minutes <= 1 ? String(localized: "queda menos de un minuto") : String(localized: "quedan ~\(minutes) min"))
+        }
+        return parts.joined(separator: " · ")
     }
 }

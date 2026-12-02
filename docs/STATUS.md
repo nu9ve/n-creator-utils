@@ -332,6 +332,15 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Recorrido de flujos, fase 2c: modo de ventana «procesando» · 2026-12-01
+
+- Al aplicar un recorrido con la ventana completa como ventana, sea con clic o con el verde, la ventana se anima a `processing`.
+  - Es una tira horizontal de 560×220: viaje, paso, barra, conteo, «Detalles» y Detener.
+  - Al terminar vuelve al tamaño anterior, en Resultado.
+  - En pantalla completa, con zoom o con una ventana que llena la pantalla, se queda la vista grande.
+  - [Detalle](features/flow-runner.md#fase-2--progreso-y-modo-procesando)
+- Verificación: `swift build`, **67 pruebas Swift** (nueva: la regla de entrar a `processing`), inglés sin faltantes y la captura `flow-run-processing.png`. **No** se corrió `--qa-skins` (ventana real, roba el foco). Faltan la animación real, la vuelta al marco anterior y el Launchpad. Sin instalar.
+
 ### Recorrido de flujos, fase 2b: Aplicar con la vista de progreso · 2026-12-01
 
 - En el recorrido, «Aplicar» reemplaza la revisión con `ActionProgressScreen` (§7 de interacción).

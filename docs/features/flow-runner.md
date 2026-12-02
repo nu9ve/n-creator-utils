@@ -67,7 +67,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 | --- | --- | --- |
 | 0 | **Hecho en código:** `:` → `_` en el respaldo, y errores que nombran la ruta | Prueba Rust con fixture; falta que «Respaldar mix» corra en la M1 |
 | 1 | **Hecha en código el 2026-12-01** ([FlowRun.swift](../../native/Nuun/Sources/Nuun/FlowRun.swift)); falta aceptarla en ventana. `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
-| 2 | Modo de ventana `processing` y animación entre modos; el MIDI lo usa | Prueba en ventana y con Launchpad |
+| 2 | **Hecha en código el 2026-12-01** ([abajo](#fase-2--progreso-y-modo-procesando)): progreso de la tanda y del mix, «Aplicar» con la vista común y el modo de ventana `processing` | Prueba en ventana y con Launchpad |
 | 3 | Ingreso de tarjeta y Stalker dentro del mismo recorrido, con su Elegir | El ingreso real sigue igual (puertas de [release](../release.md)) |
 | 4 | Conversaciones, copias entre discos, finales y cierres como pasos; retirar `SaveAllSheet` y las ventanas emergentes | Ajustes sólo configura |
 
@@ -112,7 +112,7 @@ Se hace en tres commits:
 | --- | --- | --- |
 | a | **Motor:** `download_batch_apply` escribe un registro `nu9ve-action-v1` cuando recibe `progress_id`, y `download_batch_archive_apply` se lo pasa a `living::apply` | **Hecho el 2026-12-01** ([STATUS](../STATUS.md#recorrido-de-flujos-fase-2a-progreso-de-los-pasos-de-música--2026-12-01)) |
 | b | **Vista «Aplicar»:** `FlowRun` sabe qué paso corre y en qué lugar de progreso (`.action` o `.conversations`). `FlowRunView` usa `ActionProgressScreen` con «Paso N de M», Detener y los pasos ya hechos marcados | **Hecho el 2026-12-01** ([STATUS](../STATUS.md#recorrido-de-flujos-fase-2b-aplicar-con-la-vista-de-progreso--2026-12-01)) |
-| c | **`WindowMode.processing`**, de unos 560×220 y horizontal: `ActionTravel`, paso, barra, conteo, «Detalles» (abre la vista grande sin cortar la acción) y Detener. Entra al aplicar, sea con clic o con el verde, sólo si la ventana no está a pantalla completa. Recuerda su marco y no es flotante. Al terminar vuelve al modo y marco anteriores, en «Resultado» | Siguiente |
+| c | **`WindowMode.processing`**, de unos 560×220 y horizontal: `ActionTravel`, paso, barra, conteo, «Detalles» (abre la vista grande sin cortar la acción) y Detener. Entra al aplicar, sea con clic o con el verde, sólo si la ventana no está a pantalla completa. Recuerda su marco y no es flotante. Al terminar vuelve al modo y marco anteriores, en «Resultado» | **Hecho en código el 2026-12-01** ([STATUS](../STATUS.md#recorrido-de-flujos-fase-2c-modo-de-ventana-procesando--2026-12-01)); falta probarlo en ventana y con el Launchpad |
 
 **Cómo quedó «Aplicar» (2b):**
 - La revisión cede el lugar a `ActionProgressScreen`, que lee el registro del paso en curso.
@@ -126,3 +126,13 @@ Se hace en tres commits:
   - en cualquier caso, no empiezan el siguiente.
 - La tanda y el mix no se pueden cancelar a media copia, así que con ellos Detener espera a que termine el paso en curso.
 - Queda sin registro «Actualizar copia de conversaciones» (`conversations_export_working`): muestra «Preparando» hasta que el motor lo escriba.
+
+**Cómo quedó el modo «procesando» (2c):**
+- `WindowMode.processing` mide 560×220 y su mínimo es 460×190. No es flotante y no entra a pantalla completa.
+- `applyFlowRun` lo pide al empezar. `WindowMode.entersProcessing` sólo lo acepta desde la ventana completa que no está en pantalla completa, ni zoom, ni ocupando la pantalla. En esos otros casos queda la vista grande.
+- El marco anterior se guarda como siempre (`frame.full`). El de «procesando» se recuerda en `frame.processing` si la persona lo mueve o lo cambia de tamaño.
+- Al llegar a Resultado vuelve al modo anterior, si la ventana sigue en «procesando».
+  - «Detalles» o ⌘\ abren la vista grande sin cortar el paso. En ese caso ya no vuelve sola.
+- `FlowRunProcessing` lleva el viaje del skin, «Paso N de M», el archivo en mano, la barra, el porcentaje, los archivos, el tiempo, «Detalles» y Detener. La barra superior no repite «Cancelar» ni «Poner al día».
+- El verde y el rojo del Launchpad siguen igual, porque la ruta sigue siendo Ingreso.
+- **Propuesta para el core:** un cuarto tamaño de `Nu9veActionProgress`, la tira horizontal. Hoy `FlowRunProcessing` copia la forma de `ActionText.summary`, que es interno. Se extrae cuando otra app lo necesite.
