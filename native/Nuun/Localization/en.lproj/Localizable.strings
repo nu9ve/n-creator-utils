@@ -1549,3 +1549,6 @@
 "Pasos" = "Steps";
 "Registro" = "Log";
 "Vista grande" = "Large view";
+"Agregar al recorrido" = "Add to the run";
+"Respaldando %@" = "Backing up %@";
+"Volver al recorrido" = "Back to the run";

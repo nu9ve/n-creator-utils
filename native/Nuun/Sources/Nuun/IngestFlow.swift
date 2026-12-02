@@ -188,7 +188,7 @@ struct IngestFooter: View {
         case .destinations, .review:
             if let plan = model.plan {
                 if model.ingestFromSaveAll {
-                    Button("Agregar al lote", systemImage: "tray.and.arrow.down") { model.nextStep() }
+                    Button(model.flowRun != nil ? "Agregar al recorrido" : "Agregar al lote", systemImage: "tray.and.arrow.down") { model.nextStep() }
                         .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
                 } else {
                     if model.presentation == .full {

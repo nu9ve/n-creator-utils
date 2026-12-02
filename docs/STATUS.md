@@ -332,6 +332,16 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Recorrido de flujos, fase 3: Elegir e ingreso como recorrido · 2026-12-01
+
+- Un paso sin plan se elige dentro del recorrido: la barra «Elegir → Revisar → …», «Volver al recorrido» y «Agregar al recorrido».
+- En la ventana completa, un ingreso de tarjeta o Stalker hecho por tu cuenta se aplica como recorrido de un paso.
+  - Usa la vista común, Detener y el modo «procesando», con la misma llamada `apply`.
+  - Resultado tiene las acciones de siempre.
+  - La compacta no cambia.
+  - [Detalle](features/flow-runner.md#fase-3--elegir-e-ingreso-como-recorrido-2026-12-01)
+- Verificación: `swift build`, 68 pruebas Swift, inglés sin faltantes y la captura `flow-run-choose.png`. Por pedido del usuario no se corrió QA en ventana. Falta un ingreso real en ventana, que es puerta de [release](release.md). Sin instalar.
+
 ### Recorrido de flujos, fase 2c: modo de ventana «procesando» · 2026-12-01
 
 - Al aplicar un recorrido con la ventana completa como ventana, sea con clic o con el verde, la ventana se anima a `processing`.

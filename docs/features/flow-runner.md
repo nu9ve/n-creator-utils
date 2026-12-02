@@ -68,7 +68,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 | 0 | **Hecho en código:** `:` → `_` en el respaldo, y errores que nombran la ruta | Prueba Rust con fixture; falta que «Respaldar mix» corra en la M1 |
 | 1 | **Hecha en código el 2026-12-01** ([FlowRun.swift](../../native/Nuun/Sources/Nuun/FlowRun.swift)); falta aceptarla en ventana. `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
 | 2 | **Hecha en código el 2026-12-01** ([abajo](#fase-2--progreso-y-modo-procesando)): progreso de la tanda y del mix, «Aplicar» con la vista común y el modo de ventana `processing` | Prueba en ventana y con Launchpad |
-| 3 | Ingreso de tarjeta y Stalker dentro del mismo recorrido, con su Elegir | El ingreso real sigue igual (puertas de [release](../release.md)) |
+| 3 | **Hecha en código el 2026-12-01** ([abajo](#fase-3--elegir-e-ingreso-como-recorrido-2026-12-01)): Elegir dentro del recorrido y el ingreso de tarjeta o Stalker como recorrido de un paso | El ingreso real sigue igual (puertas de [release](../release.md)); falta probarlo en ventana |
 | 4 | Conversaciones, copias entre discos, finales y cierres como pasos; retirar `SaveAllSheet` y las ventanas emergentes | Ajustes sólo configura |
 
 Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-flows.md#flujos-con-estado-real-y-mapa-de-discos--2026-12-01)). Ningún flujo se vuelve editable ni configurable antes de funcionar y aceptarse.
@@ -135,3 +135,23 @@ Se hace en tres commits:
 - Siempre abre sin detalles, donde la persona la dejó (`frame.processing`). Al llegar a Resultado vuelve al modo y al marco anteriores.
 - La barra superior no repite «Cancelar» ni «Poner al día». El verde y el rojo del Launchpad siguen igual.
 - **Propuesta para el core:** un cuarto tamaño de `Nu9veActionProgress`, la tira horizontal. Hoy `FlowRunProcessing` copia la forma de `ActionText.summary`, que es interno. Se extrae cuando otra app lo necesite.
+
+## Fase 3 · Elegir e ingreso como recorrido (2026-12-01)
+
+Corte para que el ingreso real no cambie:
+- El motor recibe la misma llamada `apply`, con su registro en `.ingest`.
+- La compacta y su mapa MIDI de Resultado quedan como estaban.
+- Los planes del lote siguen en `save_all_apply`.
+
+- **Elegir.** Un paso sin plan ya no sale del recorrido. Ingreso se muestra debajo de la barra «Elegir → Revisar → Aplicar → Resultado», con el nombre del paso y «Volver al recorrido» (`FlowRunChoose`).
+  - El botón final dice «Agregar al recorrido» y vuelve a Revisar con el plan.
+  - «Volver al recorrido», «Cerrar» o el rojo vuelven sin el plan. Lo elegido queda como borrador de la fuente.
+- **Ingreso por tu cuenta en la ventana completa.** Una tarjeta o Stalker, al dar «Respaldar y liberar/conservar origen», se aplica como recorrido de un paso (`applyIngestAsRun`).
+  - Aplicar usa la vista común: «Respaldando A7IV_64», Detener (el ingreso se puede cancelar) y el modo «procesando».
+  - Resultado muestra el `RunStep` de siempre, con Expulsar SD, Biblioteca, Actividad, Inicio, Reanudar y «Volver a revisar».
+  - Cualquiera de esas acciones, salvo expulsar, cierra el recorrido y deja Ingreso como estaba.
+  - En la compacta y la de selección el ingreso aplica como antes.
+- **Pendiente:**
+  - probarlo en ventana con una tarjeta real;
+  - en Elegir, la barra propia del ingreso todavía muestra su «Resultado», que ahí no se usa;
+  - el ingreso de entregas (`delivery`) sigue fuera del recorrido.

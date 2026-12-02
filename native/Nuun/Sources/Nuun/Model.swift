@@ -1235,6 +1235,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         previewCard(path)
     }
     func newIngest() {
+        leaveIngestRun()
         ingestFromSaveAll = false
         copyChoiceOverride = nil
         source = ""; project = ""
@@ -1316,6 +1317,7 @@ enum OperationScope { case ingest, library, space, settings, source }
     }
     func goToStep(_ step: IngestStep) {
         guard !ingestLocked || step == .run else { return }
+        if step != .run { leaveIngestRun() }
         ingestStep = step
         if step == .content {
             if !source.isEmpty && !contentLoaded { discover() }
@@ -1347,6 +1349,8 @@ enum OperationScope { case ingest, library, space, settings, source }
         case .destinations, .review:
             if plan == nil { reviewPlan() }
             else if ingestFromSaveAll { addToSaveAll() }
+            // Fase 3: in the full window a card or Stalker ingest applies as a one-step run (same `apply`).
+            else if presentation == .full && flowRun == nil && ["card", "stalker"].contains(sourceKind) { applyIngestAsRun() }
             else { apply() }
         case .run: break
         }

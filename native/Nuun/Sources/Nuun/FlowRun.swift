@@ -32,12 +32,19 @@ struct FlowRun {
     var returnMode: WindowMode?
     /// The `processing` window grown down with the steps and the log.
     var processingDetails = false
+    /// Elegir (fase 3): the step whose source, content or project is being chosen in Ingreso.
+    var preparingID: String?
+    /// A card or Stalker ingest prepared on its own and applied as a one-step run (fase 3): Aplicar and Resultado
+    /// are the run's, the engine call is the ingest's own `apply`.
+    var ingest = false
 
     static let plansStep = "flow-run-plans"
+    static let ingestStep = "flow-run-ingest"
 
     /// «Paso N de M: …», or nil before the first step starts (the view then says «Preparando»).
     func stepTitle(_ title: String) -> LocalizedStringKey? {
         guard current != nil else { return nil }
+        if ingest { return "Respaldando \(title)" }
         return "Paso \(position) de \(max(count, position)): \(title)"
     }
 }
@@ -140,10 +147,7 @@ extension Model {
         run.count = quick.count + (batch ? 1 : 0)
         run.processingDetails = false
         flowRun = run
-        // Fase 2c: a window left as a window shrinks to `processing` while it applies; full screen keeps the screen.
-        let before = presentation
-        changeMode?(.processing)
-        if presentation == .processing { flowRun?.returnMode = before }
+        enterFlowRunProcessing()
         Task {
             if !quick.isEmpty {
                 await runCatchupQuick(quick, step: { [weak self] item in self?.beginFlowRunStep(item) },
@@ -157,11 +161,55 @@ extension Model {
             }
             if let current = flowRun?.current { flowRun?.applied.append(current) }
             flowRun?.current = nil
-            let back = flowRun?.returnMode
-            flowRun?.returnMode = nil
             flowRun?.stage = .result
-            if let back, presentation == .processing { changeMode?(back) }
+            leaveFlowRunProcessing()
         }
+    }
+
+    /// Fase 2c: a window left as a window shrinks to `processing` while it applies; full screen keeps the screen.
+    func enterFlowRunProcessing() {
+        let before = presentation
+        changeMode?(.processing)
+        if presentation == .processing { flowRun?.returnMode = before }
+    }
+
+    /// At Resultado the window goes back to the mode it had, if it is still `processing`.
+    func leaveFlowRunProcessing() {
+        let back = flowRun?.returnMode
+        flowRun?.returnMode = nil
+        if let back, presentation == .processing { changeMode?(back) }
+    }
+
+    /// Fase 3: a card or Stalker ingest prepared on its own, in the full window, applies as a one-step run with the
+    /// common Aplicar and the processing window. The engine call is the ingest's own `apply()`, unchanged, with its
+    /// record in `.ingest`; Resultado shows the ingest's own result and actions (`RunStep`).
+    func applyIngestAsRun() {
+        guard reviewedPlan != nil, !busy else { return }
+        var run = FlowRun(ids: [], title: sourceKind == "stalker" ? "Stalker" : URL(fileURLWithPath: source).lastPathComponent)
+        run.ingest = true; run.stage = .applying; run.slot = .ingest
+        run.current = FlowRun.ingestStep; run.position = 1; run.count = 1
+        flowRun = run
+        enterFlowRunProcessing()
+        apply()
+        Task {
+            while busy { try? await Task.sleep(for: .milliseconds(250)) }
+            flowRun?.applied = [FlowRun.ingestStep]
+            flowRun?.current = nil
+            flowRun?.stage = .result
+            leaveFlowRunProcessing()
+        }
+    }
+
+    /// An ingest's own result action or «Volver a revisar» leaves its one-step run for Ingreso as it always was.
+    func leaveIngestRun() {
+        if flowRun?.ingest == true { flowRun = nil }
+    }
+
+    /// Elegir: back to Revisar without adding the step; what was chosen stays as the source's draft.
+    func returnToFlowRun() {
+        flowRun?.preparing = false
+        flowRun?.preparingID = nil
+        route = .ingest
     }
 
     /// A quick step starts: conversations read their own place, music and the batch read `.action`.
@@ -199,6 +247,7 @@ extension Model {
     /// The title of the step in hand.
     var flowRunCurrentTitle: String {
         guard let current = flowRun?.current else { return "" }
+        if flowRun?.ingest == true { return flowRun?.title ?? "" }
         if current == FlowRun.plansStep { return String(localized: "Planes revisados (\(flowRunPlans.count))") }
         return saveAllItems.first { $0.id == current }?.title
             ?? musicCatchupItems.first { $0.id == current }?.title ?? ""
@@ -207,6 +256,7 @@ extension Model {
     /// A step without a plan yet goes to Ingreso to prepare it; «Agregar al lote» brings it back to the run.
     func prepareFlowRunStep(_ item: SaveAllItem) {
         flowRun?.preparing = true
+        flowRun?.preparingID = item.id
         openSaveAllItem(item)
     }
 }
@@ -219,15 +269,7 @@ struct FlowRunView: View {
         let run = model.flowRun ?? FlowRun(ids: [], title: "")
         let items = model.flowRunItems
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                ForEach(Array([("Revisar", FlowRun.Stage.review), ("Aplicar", .applying), ("Resultado", .result)].enumerated()), id: \.offset) { index, entry in
-                    if index > 0 { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary) }
-                    Text(LocalizedStringKey(entry.0)).font(.callout.weight(run.stage == entry.1 ? .semibold : .regular))
-                        .foregroundStyle(run.stage == entry.1 ? palette.accentText : .secondary)
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 20).padding(.vertical, 10)
+            FlowRunStages(stage: run.stage, choosing: false) { EmptyView() }
             Divider()
             if run.stage == .applying {
                 // nu9ve-interaction-v1 §7: the action replaces the review, with the step in hand and the order below.
@@ -241,6 +283,15 @@ struct FlowRunView: View {
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if run.ingest {
+                // Fase 3: the ingest's own result, with its actions (Expulsar SD, Biblioteca, Inicio…).
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        PageHeader(title: LocalizedStringKey(run.title), subtitle: subtitle(run.stage)) { EmptyView() }
+                        RunStep(model: model)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                }
             } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -524,5 +575,51 @@ struct FlowRunProcessing: View {
             parts.append(minutes <= 1 ? String(localized: "queda menos de un minuto") : String(localized: "quedan ~\(minutes) min"))
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Elegir · Revisar · Aplicar · Resultado, the stage in hand marked; Elegir only while a step is being prepared.
+struct FlowRunStages<Trailing: View>: View {
+    let stage: FlowRun.Stage
+    let choosing: Bool
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.creatorPalette) private var palette
+
+    var body: some View {
+        HStack(spacing: 10) {
+            let entries: [(LocalizedStringKey, Bool)] = [
+                ("Elegir", choosing), ("Revisar", !choosing && stage == .review),
+                ("Aplicar", !choosing && stage == .applying), ("Resultado", !choosing && stage == .result)]
+            ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
+                if index > 0 { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary) }
+                Text(entry.0).font(.callout.weight(entry.1 ? .semibold : .regular))
+                    .foregroundStyle(entry.1 ? palette.accentText : .secondary)
+            }
+            Spacer()
+            trailing()
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+    }
+}
+
+/// Elegir (fase 3): a step of the run that needs its source, content or project chosen shows the ingest's own
+/// choosing under the run's stages. «Agregar al recorrido» brings its plan back to Revisar; «Volver al recorrido»
+/// goes back without it, keeping what was chosen as the source's draft.
+struct FlowRunChoose: View {
+    @Bindable var model: Model
+    var body: some View {
+        let run = model.flowRun ?? FlowRun(ids: [], title: "")
+        let title = model.saveAllItems.first { $0.id == run.preparingID }?.title ?? ""
+        VStack(spacing: 0) {
+            FlowRunStages(stage: run.stage, choosing: true) {
+                HStack(spacing: 10) {
+                    if !title.isEmpty { Text(title).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                    Button("Volver al recorrido", systemImage: "arrow.uturn.backward") { model.returnToFlowRun() }
+                        .disabled(model.busy)
+                }
+            }
+            Divider()
+            IngestFlow(model: model)
+        }
     }
 }

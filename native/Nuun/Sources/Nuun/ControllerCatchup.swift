@@ -162,6 +162,7 @@ extension Model {
 
     func ingestResultAction(_ action: CatchupCycle.ResultAction) {
         guard route == .ingest, ingestStep == .run, lastResult != nil, !busy else { return }
+        if action != .eject { leaveIngestRun() }
         switch action {
         case .eject: ejectSource()
         case .library: open(.files); changeMode?(.full)

@@ -468,6 +468,14 @@ import Nu9veTheme
             "files": .array((1...45).map { .object(["source": .string("Downloads/vergalia/\($0).mp3"), "target": .string("mix/vergalia/\($0).mp3")]) })])
         model.startCatchupRun()
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-review.png"))
+        // Phase 3: Elegir, a step being prepared under the run's stages, with «Volver al recorrido».
+        if let first = model.flowRunItems.first {
+            model.flowRun?.preparing = true
+            model.flowRun?.preparingID = first.id
+            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-choose.png"))
+            model.flowRun?.preparing = false
+            model.flowRun?.preparingID = nil
+        }
         // Phase 2b: Aplicar replaces the review with the step in hand, its progress (invented here) and the order.
         if let first = model.flowRunItems.first {
             model.flowRun?.stage = .applying

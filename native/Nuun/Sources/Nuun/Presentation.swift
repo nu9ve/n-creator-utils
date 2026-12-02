@@ -189,7 +189,8 @@ struct MainView: View {
         Group {
             switch model.route {
             case .ingest:
-                if let run = model.flowRun, !run.preparing { FlowRunView(model: model) } else { IngestFlow(model: model) }
+                if let run = model.flowRun { if run.preparing { FlowRunChoose(model: model) } else { FlowRunView(model: model) } }
+                else { IngestFlow(model: model) }
             case .flows: FlowsView(model: model)
             case .library: LibraryShell(model: model)
             case .home: InboxView(model: model)
