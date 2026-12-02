@@ -245,9 +245,10 @@ extension Model {
             switch item.action {
             case .music: await applyMusic(item)
             case .suite(let suggestion):
-                if suggestion["flow"].string == "conversations_update" { await updateConversationCopy(suggestion) }
-                else { await runConversations(when: "now") }
-                catchupOutcomes[item.id] = ""
+                // Fase 4b: a failure stays on its step instead of reading «Hecho».
+                let failure = suggestion["flow"].string == "conversations_update"
+                    ? await updateConversationCopy(suggestion) : await runConversations(when: "now")
+                catchupOutcomes[item.id] = failure ?? ""
             default: break
             }
         }
@@ -277,8 +278,8 @@ extension Model {
         case .music: startFlowRun([item], title: item.title)
         case .suite(let suggestion):
             switch suggestion["flow"].string {
-            case "conversations_backup": Task { await runConversations(when: "now") }
-            case "conversations_update": Task { await updateConversationCopy(suggestion) }
+            // Fase 4b: a row's conversations are a one-step run, reviewed and applied in the main window.
+            case "conversations_backup", "conversations_update": startFlowRun([item], title: item.title)
             default: openWorkCopy(suggestion)
             }
         }

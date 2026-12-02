@@ -480,6 +480,10 @@ import Nu9veTheme
             model.flowRun?.preparing = false
             model.flowRun?.preparingID = nil
         }
+        // Phase 4b: a copy between work disks opened from the run is its page, not a sheet.
+        model.workCopyRequest = WorkCopyRequest(source: "", destination: "")
+        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-workcopy.png"))
+        model.workCopyRequest = nil
         // Phase 2b: Aplicar replaces the review with the step in hand, its progress (invented here) and the order.
         if let first = model.flowRunItems.first {
             model.flowRun?.stage = .applying

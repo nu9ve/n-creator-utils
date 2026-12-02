@@ -109,8 +109,10 @@ extension Model {
             } catch { self.error = error.localizedDescription }
         }
     }
-    func runConversations(when: String) async {
-        guard !conversationsRunning else { return }
+    /// The failure, if any, for the run's step (flow runner fase 4b); the outcome keeps the receipts as before.
+    @discardableResult
+    func runConversations(when: String) async -> String? {
+        guard !conversationsRunning else { return String(localized: "Ya hay un respaldo de conversaciones en curso") }
         conversationsRunning = true
         // One measure for every collection, read while the one-shot engine copies (U1.1, 2026-11-26).
         let progressID = newProgressID()
@@ -138,27 +140,69 @@ extension Model {
             // U3: «Reintentar» plans again: what was already verified on the disk is not copied twice.
             conversationsOutcome = ConversationsOutcome(archive: archive, failure: error.localizedDescription, receipts: [])
             self.error = error.localizedDescription
+            return error.localizedDescription
         }
+        return nil
     }
-    func updateConversationCopy(_ suggestion: JSONValue) async {
-        guard !conversationsRunning else { return }
+    /// The working copy of the conversations on a work disk: a suggestion's update, or an export chosen in Ajustes
+    /// (no `volume_id` then). Its record (fase 4b) is read in `.conversations`.
+    @discardableResult
+    func updateConversationCopy(_ suggestion: JSONValue) async -> String? {
+        guard !conversationsRunning else { return String(localized: "Ya hay un respaldo de conversaciones en curso") }
         conversationsRunning = true
         conversationUpdateResult = ""
-        defer { conversationsRunning = false }
+        let progressID = newProgressID()
+        startAction(.conversations, progressID)
+        defer { stopAction(.conversations); conversationsRunning = false }
         do {
             let destination = suggestion["destination"]
-            let result = try await oneShot("conversations_export_working", [
-                "destination": destination["root"], "volume_id": destination["volume_id"],
+            var params: [String: JSONValue] = [
+                "destination": destination["root"],
                 "collections": .array(suggestion["collections"].array.map { $0["id"] }),
-                "confirm_personal": .bool(true)
-            ])
+                "confirm_personal": .bool(true), "progress_id": .string(progressID)
+            ]
+            if destination["volume_id"] != .null { params["volume_id"] = destination["volume_id"] }
+            let result = try await oneShot("conversations_export_working", params)
             let copied = result["results"].array.reduce(0) { $0 + Int($1["copied"].double) }
             let pending = result["results"].array.reduce(0) { $0 + Int($1["changed_during_copy"].double) }
             conversationUpdateResult = pending > 0
                 ? String(localized: "Copia actualizada · \(copied) archivos copiados · \(pending) pendientes")
                 : String(localized: "Copia de conversaciones actualizada · \(copied) archivos copiados")
             await checkConversationUpdates(force: true)
-        } catch { self.error = error.localizedDescription }
+            return nil
+        } catch {
+            self.error = error.localizedDescription
+            return error.localizedDescription
+        }
+    }
+
+    /// Ajustes only configures (flow runner fase 4b): «Respaldar ahora» and an export open the run in the main
+    /// window, one step reviewed at Revisar and applied with the common progress.
+    func startConversationsRun(_ suggestion: JSONValue, title: String) {
+        let key = suggestion["key"].string
+        let item = suiteCatchupItems.first { $0.id == "suite:" + key }
+            ?? SaveAllItem(id: "suite:" + key, title: title, detail: suggestion["destination"]["label"].string.isEmpty
+                ? suggestion["archive"]["name"].string : suggestion["destination"]["label"].string, action: .suite(suggestion))
+        openWindow?()
+        NSApp.activate()
+        startFlowRun([item], title: title)
+        flowRun?.snapshot[item.id] = item
+    }
+
+    func startConversationsBackupRun() {
+        let suggestion = suiteSuggestions.first { $0["flow"].string == "conversations_backup" }
+            ?? .object(["flow": .string("conversations_backup"), "key": .string("conversations-now"),
+                        "archive": .object(["name": .string(conversations?["settings"]["archive"].string ?? "")])])
+        startConversationsRun(suggestion, title: String(localized: "Respaldar conversaciones"))
+    }
+
+    func startConversationsExportRun(to disk: URL, collections: [String]) {
+        let suggestion = JSONValue.object([
+            "flow": .string("conversations_update"), "key": .string("conversations-export"),
+            "destination": .object(["root": .string(disk.path), "label": .string(disk.lastPathComponent)]),
+            "collections": .array(collections.map { .object(["id": .string($0)]) })
+        ])
+        startConversationsRun(suggestion, title: String(localized: "Exportar historial a \(disk.lastPathComponent)"))
     }
 }
 
@@ -459,8 +503,6 @@ struct ConversationsSettings: View {
     @State private var workingError = ""
     @State private var exportCollections: Set<String> = []
     @State private var exportDisk: URL?
-    @State private var exporting = false
-    @State private var exportResult = ""
     var body: some View {
         let status = model.conversations, settings = status?["settings"] ?? .null
         VStack(alignment: .leading, spacing: 12) {
@@ -526,7 +568,7 @@ struct ConversationsSettings: View {
             HStack {
                 Spacer()
                 if model.conversationsRunning { ProgressView().controlSize(.small) }
-                Button(model.conversationsOutcome?.failure != nil ? "Reintentar" : "Respaldar ahora") { Task { await model.runConversations(when: "now") } }
+                Button(model.conversationsOutcome?.failure != nil ? "Reintentar" : "Respaldar ahora") { model.startConversationsBackupRun() }
                     .buttonStyle(CreatorButtonStyle(prominent: true))
                     .disabled(model.conversationsRunning || settings["archive"].string.isEmpty
                               || !(status?["collections"].array.contains { !$0["decided_at"].string.isEmpty } ?? false))
@@ -540,13 +582,12 @@ struct ConversationsSettings: View {
                     let id = collection["id"].string
                     Toggle(collection["title"].string, isOn: Binding(get: { exportCollections.contains(id) }, set: { enabled in
                         if enabled { exportCollections.insert(id) } else { exportCollections.remove(id) }
-                    })).toggleStyle(.checkbox).disabled(exporting)
+                    })).toggleStyle(.checkbox)
                 }
                 Button("Elegir SSD…") {
                     pickURL(message: String(localized: "Elige la raíz de un SSD de trabajo"), directory: URL(fileURLWithPath: "/Volumes")) { exportDisk = $0 }
-                }.disabled(exportCollections.isEmpty || exporting || model.conversationsRunning)
-                if exporting { ProgressView().controlSize(.small) }
-                if !exportResult.isEmpty { Text(exportResult).font(.caption).textSelection(.enabled) }
+                }.disabled(exportCollections.isEmpty || model.conversationsRunning)
+                Text("La copia se hace en la ventana principal, como un paso del recorrido.").font(.caption).foregroundStyle(.secondary)
             }
           }
         }
@@ -563,7 +604,7 @@ struct ConversationsSettings: View {
         .confirmationDialog(String(localized: "¿Exportar el historial a \(exportDisk?.lastPathComponent ?? "")?"),
                             isPresented: Binding(get: { exportDisk != nil }, set: { if !$0 { exportDisk = nil } })) {
             Button("Sí, exportar") {
-                if let disk = exportDisk { export(to: disk) }
+                if let disk = exportDisk { model.startConversationsExportRun(to: disk, collections: exportCollections.sorted()) }
                 exportDisk = nil
             }
         } message: {
@@ -614,23 +655,6 @@ struct ConversationsSettings: View {
         }.modifier(Panel(padding: 10))
     }
 
-    private func export(to disk: URL) {
-        exporting = true
-        exportResult = ""
-        let collections = exportCollections.sorted().map(JSONValue.string)
-        Task {
-            defer { exporting = false }
-            do {
-                let response = try await model.oneShot("conversations_export_working", ["destination": .string(disk.path),
-                    "collections": .array(collections), "confirm_personal": .bool(true)])
-                let results = response["results"].array
-                let copied = results.reduce(0) { $0 + Int($1["copied"].double) }
-                let changed = results.reduce(0) { $0 + Int($1["changed_during_copy"].double) }
-                exportResult = String(localized: "Copia en \(disk.lastPathComponent) · \(copied) archivos copiados · \(changed) cambiaron durante la copia")
-                await model.checkConversationUpdates(force: true)
-            } catch { exportResult = error.localizedDescription }
-        }
-    }
     private func row(_ collection: JSONValue) -> some View {
         let decided = !collection["decided_at"].string.isEmpty
         return HStack(alignment: .top) {

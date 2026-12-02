@@ -111,7 +111,7 @@ struct ConversationsQuickPanel: View {
                             .frame(maxWidth: 150)
                     } else if model.canRunConversations {
                         Button(model.conversations?["working"]["root"].string.isEmpty == false ? "Respaldar y actualizar" : "Respaldar ahora") {
-                            Task { await model.runConversations(when: "now") }
+                            model.startConversationsBackupRun()
                         }
                         .controlSize(.small).disabled(model.busy)
                     }

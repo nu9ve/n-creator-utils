@@ -29,9 +29,14 @@ struct WindowRoot: View {
                 }
             }
             .skinSheet(isPresented: $model.showRelease) { ReleaseSheet(model: model) }
-            .skinSheet(isPresented: $model.showClosure) { ProjectClosureSheet(model: model) }
+            // Fase 4b: inside the run they are its pages (MainView), not sheets.
+            .skinSheet(isPresented: Binding(get: { model.showClosure && !model.flowRunHostsPages }, set: { model.showClosure = $0 })) {
+                ProjectClosureSheet(model: model)
+            }
             .skinSheet(isPresented: $model.showAccumulations) { AccumulationsSheet(model: model) }
-            .skinSheet(item: $model.workCopyRequest) { WorkCopySheet(model: model, request: $0) }
+            .skinSheet(item: Binding(get: { model.flowRunHostsPages ? nil : model.workCopyRequest }, set: { model.workCopyRequest = $0 })) {
+                WorkCopySheet(model: model, request: $0)
+            }
         }
         // nu9ve-icon-v1 §6: the core's period bars draw it before the name; nüün's own bar draws it itself.
         .windowMark { BrandMark() }
@@ -188,7 +193,17 @@ struct MainView: View {
         Group {
             switch model.route {
             case .ingest:
-                if let run = model.flowRun { if run.preparing { FlowRunChoose(model: model) } else { FlowRunView(model: model) } }
+                if let run = model.flowRun {
+                    if let request = model.workCopyRequest, model.flowRunHostsPages {
+                        FlowRunPage(model: model, title: "Copiar al otro disco", close: { model.workCopyRequest = nil }) {
+                            WorkCopySheet(model: model, request: request).id(request.id)
+                        }
+                    } else if model.showClosure, model.flowRunHostsPages {
+                        FlowRunPage(model: model, title: "Revisar cierre", close: { model.showClosure = false }) {
+                            ProjectClosureSheet(model: model).environment(\.closeSheet, { [weak model] in model?.showClosure = false })
+                        }
+                    } else if run.preparing { FlowRunChoose(model: model) } else { FlowRunView(model: model) }
+                }
                 else { IngestFlow(model: model) }
             case .flows: FlowsView(model: model)
             case .library: LibraryShell(model: model)

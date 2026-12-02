@@ -721,6 +721,34 @@ struct FlowRunStages<Trailing: View>: View {
     }
 }
 
+/// Fase 4b: a copy between work disks or a project's closure opened from the run is a page of the main window, under
+/// the run's stages, instead of a sheet. It reviews and applies with its own plan and progress, as before; «Volver al
+/// recorrido» (or its own Cerrar) goes back to Revisar.
+struct FlowRunPage<Content: View>: View {
+    @Bindable var model: Model
+    let title: LocalizedStringKey
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        VStack(spacing: 0) {
+            FlowRunStages(stage: .review, choosing: false) {
+                HStack(spacing: 10) {
+                    Text(title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Button("Volver al recorrido", systemImage: "arrow.uturn.backward") { close() }
+                        .disabled(model.busy)
+                }
+            }
+            Divider()
+            content().frame(maxWidth: 900, maxHeight: .infinity).frame(maxWidth: .infinity)
+        }
+    }
+}
+
+extension Model {
+    /// The run is the page in front: a copy or a closure it opens shows as its page, not as a sheet.
+    var flowRunHostsPages: Bool { flowRun != nil && route == .ingest && presentation == .full }
+}
+
 /// Elegir (fase 3): a step of the run that needs its source, content or project chosen shows the ingest's own
 /// choosing under the run's stages. «Agregar al recorrido» brings its plan back to Revisar; «Volver al recorrido»
 /// goes back without it, keeping what was chosen as the source's draft.

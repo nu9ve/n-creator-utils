@@ -3,6 +3,7 @@
 //! disk, with a receipt per run, and optionally a verified working copy in the same shape on a work disk or an
 //! analysis folder, for nove to read in place. Nothing leaves the machine without a recorded decision of the
 //! person for that collection (and, apart, for the working copy). docs/features/suite-disks-flows.md §2.
+use crate::action::{Action, ActionProgress};
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
 use crate::living;
 use crate::transfer::hash_file;
@@ -560,6 +561,15 @@ pub fn export_working(
     )?;
     let catalog = Catalog::open(home)?;
     let settings = settings_of(&catalog)?;
+    // nu9ve-action-v1 (flow runner fase 4b): with the caller's `progress_id`, one record for every collection, read
+    // by the app's run. The total is not known before the copy, so it counts files and keeps the log.
+    let writable = WritableCatalog::open(home)?;
+    let mut progress = ActionProgress::new(
+        &writable,
+        params["progress_id"].as_str(),
+        Action::new("copy"),
+        "copying",
+    )?;
     let mut results = Vec::new();
     for (collection, source) in collections.values() {
         root.check()?;
@@ -570,7 +580,14 @@ pub fn export_working(
             text(&device, "device_id")
         );
         let mut result = working_copy(
-            backend, source, collection, &root.path, &folder, &device, false,
+            backend,
+            source,
+            collection,
+            &root.path,
+            &folder,
+            &device,
+            false,
+            Some(&mut progress),
         )?;
         result["collection"] = json!(collection.id);
         results.push(result);
@@ -738,6 +755,7 @@ pub fn backup_apply(
                     &format!("{}/{device_folder}", text(&settings, "base")),
                     &device,
                     true,
+                    None,
                 )
             }) {
                 Ok(done) => done,
@@ -1060,6 +1078,7 @@ fn working_copy(
     folder: &str,
     device: &Value,
     from_archive_backup: bool,
+    mut progress: Option<&mut ActionProgress<'_>>,
 ) -> Result<Value> {
     require(
         target.is_dir(),
@@ -1100,6 +1119,14 @@ fn working_copy(
             files.insert(path, kept.clone());
             return Ok(());
         }
+        let disk = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if let Some(progress) = progress.as_deref_mut() {
+            progress.meter.holding(&path, k.title, disk, "copy");
+            progress.report()?;
+        }
         match mirror_file(
             &origin,
             &path,
@@ -1110,6 +1137,10 @@ fn working_copy(
             Some((verified, true)) => {
                 copied += 1;
                 bytes += verified["size"].as_u64().unwrap_or_default();
+                if let Some(progress) = progress.as_deref_mut() {
+                    progress.meter.finished("copied", &path, disk);
+                    progress.report()?;
+                }
                 files.insert(path, verified);
             }
             Some((verified, false)) => {
@@ -1410,7 +1441,7 @@ mod tests {
         );
         let copy = || {
             working_copy(
-                &s.backend, &source, collection, &s.work, &folder, &device, false,
+                &s.backend, &source, collection, &s.work, &folder, &device, false, None,
             )
         };
         assert_eq!(copy().unwrap_err().code, "destination_conflict");
@@ -1456,9 +1487,44 @@ mod tests {
         let catalog = Catalog::open(&s.home).unwrap();
         let updates = |device| working_updates(&catalog, user, device, [target.as_path()]).unwrap();
         let copy =
-            || working_copy(&s.backend, &source, k, target, &folder, &device, false).unwrap();
+            || working_copy(&s.backend, &source, k, target, &folder, &device, false, None).unwrap();
         assert!(updates(M1).is_empty(), "a disk alone is not a destination");
-        assert_eq!(copy()["copied"], 2);
+        // Flow runner fase 4b: with the app's `progress_id` (conversations_export_working), each copied file is
+        // counted in one record, closed with the call.
+        let first = crate::action::within(|| {
+            let writable = WritableCatalog::open(&s.home)?;
+            let mut progress = ActionProgress::new(
+                &writable,
+                Some("conversations-update"),
+                Action::new("copy"),
+                "copying",
+            )?;
+            working_copy(
+                &s.backend,
+                &source,
+                k,
+                target,
+                &folder,
+                &device,
+                false,
+                Some(&mut progress),
+            )
+        })
+        .unwrap();
+        assert_eq!(first["copied"], 2);
+        let record = Catalog::open(&s.home)
+            .unwrap()
+            .get("action-progress:conversations-update")
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (
+                record["action"].as_str(),
+                record["state"].as_str(),
+                record["files_done"].as_u64()
+            ),
+            (Some("copy"), Some("complete"), Some(2))
+        );
         let manifest = target.join(&folder).join("_nuun/working.json");
         let initial = nu9ve_volumes::stamp(&manifest).unwrap();
         assert_eq!(copy()["copied"], 0);

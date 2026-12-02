@@ -69,7 +69,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 | 1 | **Hecha en código el 2026-12-01** ([FlowRun.swift](../../native/Nuun/Sources/Nuun/FlowRun.swift)); falta aceptarla en ventana. `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
 | 2 | **Hecha en código el 2026-12-01** ([abajo](#fase-2--progreso-y-modo-procesando)): progreso de la tanda y del mix, «Aplicar» con la vista común y el modo de ventana `processing` | Prueba en ventana y con Launchpad |
 | 3 | **Hecha en código el 2026-12-01** ([abajo](#fase-3--elegir-e-ingreso-como-recorrido-2026-12-01)): Elegir dentro del recorrido y el ingreso de tarjeta o Stalker como recorrido de un paso | El ingreso real sigue igual (puertas de [release](../release.md)); falta probarlo en ventana |
-| 4 | **4a hecha en código el 2026-12-01** ([abajo](#fase-4--los-pasos-que-faltaban-2026-12-01)): copias para editar, exports de misiones, «Respaldar carpeta…», el lote guardado y «Recalcular DJI» como pasos; `SaveAllSheet` retirada. **4b:** conversaciones desde Ajustes, copia entre discos y cierres en la ventana principal | Ajustes sólo configura |
+| 4 | **4a hecha en código el 2026-12-01** ([abajo](#fase-4--los-pasos-que-faltaban-2026-12-01)): copias para editar, exports de misiones, «Respaldar carpeta…», el lote guardado y «Recalcular DJI» como pasos; `SaveAllSheet` retirada. **4b hecha en código el mismo día:** conversaciones desde Ajustes como recorrido, progreso de la copia de trabajo, copia entre discos y cierre como páginas del recorrido | Ajustes sólo configura |
 
 Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-flows.md#flujos-con-estado-real-y-mapa-de-discos--2026-12-01)). Ningún flujo se vuelve editable ni configurable antes de funcionar y aceptarse.
 
@@ -169,8 +169,14 @@ Corte para que el ingreso real no cambie:
 - Un cierre, una liberación local o la actividad se abren donde se revisan, y el recorrido sigue abierto.
 - **Verificación:** `swift build`, 68 pruebas Swift, inglés sin faltantes y `flow-run-review.png` con un respaldo de carpeta en el borrador. `save-all.png` ya no existe.
 
-**4b, pendiente:**
-- Ajustes → Conversaciones sólo configura: «Respaldar ahora» abre el recorrido en la ventana principal.
-- La copia entre discos (`WorkCopySheet`) y el cierre (`ProjectClosureSheet`) como pasos con Revisar y Aplicar propios, sin hoja.
-- `conversations_export_working` con registro de progreso.
+**4b, hecha en código el 2026-12-01:**
+- **Ajustes → Conversaciones sólo configura.** «Respaldar ahora» (y «Reintentar») traen la ventana principal al frente con un recorrido de un paso en Revisar. «Exportar historial a un SSD de trabajo» también es un paso (`conversations_update` sin `volume_id`). Las filas de conversaciones de Inicio y el panel rápido hacen lo mismo. El respaldo automático («Automático») sigue corriendo solo.
+- **Un fallo de conversaciones queda en su paso** («Falló», con el motivo), ya no se marca «Hecho».
+- **Motor:** `conversations_export_working` escribe un registro `nu9ve-action-v1` con `progress_id`, que cuenta los archivos copiados y lleva el log (el total no se conoce antes de copiar). La app lo lee en `.conversations`. Prueba Rust con fixture en `working_updates_are_per_device…`.
+- **La copia entre discos y el cierre son páginas del recorrido** (`FlowRunPage`), bajo sus etapas y con «Volver al recorrido», en lugar de hojas. Revisan y aplican con su propio plan y progreso, como antes. Fuera del recorrido (Proyectos, la compacta) siguen siendo hojas.
+- **Verificación:** `swift build`, 68 pruebas Swift, `cargo test` completo, inglés sin faltantes y la captura `flow-run-workcopy.png`. Sin QA en ventana. Sin instalar.
+
+**Lo que queda después de la fase 4:**
+- La copia entre discos y «Completar y liberar» del cierre muestran su progreso en la ventana completa: todavía no entran al modo «procesando» ni al Aplicar común.
+- Instalar y probar todo en ventana, con el Launchpad y discos reales.
 

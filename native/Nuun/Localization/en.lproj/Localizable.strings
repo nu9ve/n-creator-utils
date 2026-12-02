@@ -1554,3 +1554,7 @@
 "Volver al recorrido" = "Back to the run";
 "%@: la carpeta ya está al día." = "%@: the folder is already up to date.";
 "Plan guardado" = "Saved plan";
+"Exportar historial a %@" = "Export history to %@";
+"La copia se hace en la ventana principal, como un paso del recorrido." = "The copy runs in the main window, as a step of the run.";
+"Respaldar conversaciones" = "Back up conversations";
+"Ya hay un respaldo de conversaciones en curso" = "A conversations backup is already running";
