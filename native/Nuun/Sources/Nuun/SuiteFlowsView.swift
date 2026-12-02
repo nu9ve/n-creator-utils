@@ -11,6 +11,19 @@ struct WorkCopyRequest: Identifiable {
     var paths: [String] = []
     /// Replace what changed on the destination, keeping its previous version in nüün's folder there.
     var update = false
+    /// What the page has read and done (flow runner fase 4b): kept here, not in the view, so the copy's review and
+    /// result survive the window going to `processing` and back, where the page is not drawn.
+    var started = false
+    var apps: JSONValue?
+    var chosen: Set<String> = []
+    var plan: JSONValue?
+    var done: JSONValue?
+    var inFlight = false
+    var copying = false
+    var reviewing = false
+    var failure = ""
+    /// The copy itself failed: the reviewed plan still holds, and what was verified is adopted on the next run.
+    var copyFailed = false
 }
 
 // MARK: Model
@@ -216,17 +229,25 @@ extension Model {
 struct WorkCopySheet: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
-    @State var request: WorkCopyRequest
-    @State private var apps: JSONValue?
-    @State private var chosen: Set<String> = []
-    @State private var plan: JSONValue?
-    @State private var done: JSONValue?
-    @State private var inFlight = false
-    @State private var copying = false
-    @State private var reviewing = false
-    @State private var failure = ""
-    /// The copy itself failed: the reviewed plan still holds, and what was verified is adopted on the next run.
-    @State private var copyFailed = false
+    /// The request the page was opened with; while it is open, its state is `model.workCopyRequest`'s.
+    let seed: WorkCopyRequest
+    init(model: Model, request: WorkCopyRequest) {
+        self.model = model
+        self.seed = request
+    }
+    private var request: WorkCopyRequest {
+        get { model.workCopyRequest?.id == seed.id ? model.workCopyRequest! : seed }
+        nonmutating set { if model.workCopyRequest?.id == newValue.id { model.workCopyRequest = newValue } }
+    }
+    private var apps: JSONValue? { get { request.apps } nonmutating set { request.apps = newValue } }
+    private var chosen: Set<String> { get { request.chosen } nonmutating set { request.chosen = newValue } }
+    private var plan: JSONValue? { get { request.plan } nonmutating set { request.plan = newValue } }
+    private var done: JSONValue? { get { request.done } nonmutating set { request.done = newValue } }
+    private var inFlight: Bool { get { request.inFlight } nonmutating set { request.inFlight = newValue } }
+    private var copying: Bool { get { request.copying } nonmutating set { request.copying = newValue } }
+    private var reviewing: Bool { get { request.reviewing } nonmutating set { request.reviewing = newValue } }
+    private var failure: String { get { request.failure } nonmutating set { request.failure = newValue } }
+    private var copyFailed: Bool { get { request.copyFailed } nonmutating set { request.copyFailed = newValue } }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if reviewing {
@@ -245,6 +266,9 @@ struct WorkCopySheet: View {
         }
         .padding(20).frame(minWidth: 560, minHeight: 440)
         .task {
+            // Once per request: coming back from `processing` keeps what was chosen and read.
+            guard !request.started else { return }
+            request.started = true
             chosen = Set(request.paths)
             if !request.source.isEmpty { await loadApps() }
         }
@@ -464,7 +488,10 @@ struct WorkCopySheet: View {
         inFlight = true; copying = true; failure = ""; copyFailed = false
         Task {
             model.watchAction("work_copy", plan["id"].string)
+            // Fase 4b: a window left as a window shrinks to `processing` while it copies.
+            model.beginPageProcessing(String(localized: "Copiando a \(URL(fileURLWithPath: request.destination).lastPathComponent)"), slot: .action)
             defer {
+                model.endPageProcessing()
                 model.stopAction(.action)
                 model.runningAction = ""
                 inFlight = false

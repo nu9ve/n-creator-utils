@@ -30,11 +30,15 @@ struct WindowRoot: View {
             }
             .skinSheet(isPresented: $model.showRelease) { ReleaseSheet(model: model) }
             // Fase 4b: inside the run they are its pages (MainView), not sheets.
-            .skinSheet(isPresented: Binding(get: { model.showClosure && !model.flowRunHostsPages }, set: { model.showClosure = $0 })) {
+            // While the window is `processing` (the copy or the closure applying) the sheet waits, and comes back with
+            // its result: its state is the model's.
+            .skinSheet(isPresented: Binding(get: { model.showClosure && !model.flowRunHostsPages && model.presentation != .processing },
+                                            set: { if model.presentation != .processing { model.showClosure = $0 } })) {
                 ProjectClosureSheet(model: model)
             }
             .skinSheet(isPresented: $model.showAccumulations) { AccumulationsSheet(model: model) }
-            .skinSheet(item: Binding(get: { model.flowRunHostsPages ? nil : model.workCopyRequest }, set: { model.workCopyRequest = $0 })) {
+            .skinSheet(item: Binding(get: { model.flowRunHostsPages || model.presentation == .processing ? nil : model.workCopyRequest },
+                                     set: { if model.presentation != .processing { model.workCopyRequest = $0 } })) {
                 WorkCopySheet(model: model, request: $0)
             }
         }

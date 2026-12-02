@@ -338,7 +338,8 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
 - `conversations_export_working` escribe su registro de progreso; un fallo de conversaciones queda «Falló» en su paso.
 - La copia entre discos y el cierre abiertos desde el recorrido son páginas suyas, no hojas. [Detalle](features/flow-runner.md#fase-4--los-pasos-que-faltaban-2026-12-01)
 - Verificación: `swift build`, 68 pruebas Swift, `cargo test`, inglés sin faltantes y `flow-run-workcopy.png`. Sin QA en ventana. Sin instalar.
-- Falta: probar todo en ventana con el Launchpad y discos reales. La copia entre discos y «Completar y liberar» todavía no usan el modo «procesando».
+- La copia entre discos y «Completar y liberar» del cierre también encogen la ventana a «procesando» mientras copian, dentro o fuera del recorrido (`flow-run-processing-workcopy.png`).
+- Falta: probar todo en ventana con el Launchpad y discos reales.
 
 ### Recorrido de flujos, fase 4a: las opciones de la hoja como pasos · 2026-12-01
 

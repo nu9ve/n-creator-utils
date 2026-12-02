@@ -176,7 +176,12 @@ Corte para que el ingreso real no cambie:
 - **La copia entre discos y el cierre son páginas del recorrido** (`FlowRunPage`), bajo sus etapas y con «Volver al recorrido», en lugar de hojas. Revisan y aplican con su propio plan y progreso, como antes. Fuera del recorrido (Proyectos, la compacta) siguen siendo hojas.
 - **Verificación:** `swift build`, 68 pruebas Swift, `cargo test` completo, inglés sin faltantes y la captura `flow-run-workcopy.png`. Sin QA en ventana. Sin instalar.
 
-**Lo que queda después de la fase 4:**
-- La copia entre discos y «Completar y liberar» del cierre muestran su progreso en la ventana completa: todavía no entran al modo «procesando» ni al Aplicar común.
-- Instalar y probar todo en ventana, con el Launchpad y discos reales.
+**Copia entre discos y cierre en «procesando» (pedido del usuario, el mismo día):**
+- «Copiar y verificar» de la copia entre discos y «Completar y liberar» del cierre encogen la ventana a `processing` mientras copian (`beginPageProcessing`/`endPageProcessing`), con las mismas reglas: sólo desde una ventana completa que no está en pantalla completa ni ocupa la pantalla.
+- Funciona dentro del recorrido (vuelve a su Revisar) y fuera de él: desde Proyectos o la compacta se abre un recorrido sólo para ese paso, que se cierra al terminar.
+- La ventana muestra el título («Copiando a SUBSSD», «Completando …»), la barra, el archivo y el registro. Detener sólo se habilita cuando el registro dice que se puede cancelar.
+- El estado de la copia entre discos (lo elegido, el plan, el resultado) vive en `WorkCopyRequest` del modelo, para que sobreviva al cambio de ventana. La hoja o página espera mientras la ventana está en `processing` y vuelve con su resultado.
+- Verificación: `swift build`, 68 pruebas Swift, inglés sin faltantes y la captura `flow-run-processing-workcopy.png`.
+
+**Lo que queda después de la fase 4:** instalar y probar todo en ventana, con el Launchpad y discos reales.
 

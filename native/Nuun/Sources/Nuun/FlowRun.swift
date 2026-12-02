@@ -45,14 +45,21 @@ struct FlowRun {
     /// The steps as they were when Aplicar started: a row that leaves the list once done (conversations backed up)
     /// still shows in the trail and in Resultado.
     var snapshot: [String: SaveAllItem] = [:]
+    /// A copy between disks or a closure applying in its own page (or sheet): its title, and the stage the run had
+    /// before it, to go back to. A run opened only for it ends with it (`pageOnly`).
+    var pageTitle = ""
+    var pageReturn: Stage?
+    var pageOnly = false
 
     static let plansStep = "flow-run-plans"
     static let ingestStep = "flow-run-ingest"
+    static let pageStep = "flow-run-page"
 
     /// «Paso N de M: …», or nil before the first step starts (the view then says «Preparando»).
     func stepTitle(_ title: String) -> LocalizedStringKey? {
         guard current != nil else { return nil }
         if ingest { return "Respaldando \(title)" }
+        if current == Self.pageStep { return LocalizedStringKey(title) }
         return "Paso \(position) de \(max(count, position)): \(title)"
     }
 }
@@ -289,6 +296,38 @@ extension Model {
         }
     }
 
+    /// Fase 4b: a copy between work disks or a closure's «Completar y liberar» shrinks a window left as a window to
+    /// `processing` while it copies, as a run step does, and goes back when it ends. Its own page or sheet keeps its
+    /// progress, review and result; «Vista grande» shows them.
+    func beginPageProcessing(_ title: String, slot: ActionSlot) {
+        guard presentation == .full else { return }
+        if flowRun == nil {
+            var run = FlowRun(ids: [], title: title)
+            run.pageOnly = true
+            flowRun = run
+        } else if flowRun?.stage == .applying { return }
+        flowRun?.pageReturn = flowRun?.stage
+        flowRun?.pageTitle = title
+        flowRun?.stage = .applying
+        flowRun?.slot = slot
+        flowRun?.current = FlowRun.pageStep
+        flowRun?.stopping = false
+        flowRun?.processingDetails = false
+        enterFlowRunProcessing()
+        if presentation != .processing { endPageProcessing() }
+    }
+
+    func endPageProcessing() {
+        guard flowRun?.current == FlowRun.pageStep else { return }
+        leaveFlowRunProcessing()
+        if flowRun?.pageOnly == true { flowRun = nil; return }
+        flowRun?.stage = flowRun?.pageReturn ?? .review
+        flowRun?.pageReturn = nil
+        flowRun?.current = nil
+        flowRun?.slot = .action
+        flowRun?.stopping = false
+    }
+
     /// An ingest's own result action or «Volver a revisar» leaves its one-step run for Ingreso as it always was.
     func leaveIngestRun() {
         if flowRun?.ingest == true { flowRun = nil }
@@ -337,6 +376,7 @@ extension Model {
     var flowRunCurrentTitle: String {
         guard let current = flowRun?.current else { return "" }
         if flowRun?.ingest == true { return flowRun?.title ?? "" }
+        if current == FlowRun.pageStep { return flowRun?.pageTitle ?? "" }
         if current == FlowRun.plansStep { return String(localized: "Planes revisados (\(flowRunPlans.count))") }
         return saveAllItems.first { $0.id == current }?.title
             ?? musicCatchupItems.first { $0.id == current }?.title ?? ""
@@ -641,16 +681,21 @@ struct FlowRunProcessing: View {
                 Button("Vista grande", systemImage: "arrow.up.left.and.arrow.down.right") { model.changeMode?(.full) }
                     .labelStyle(.iconOnly).help(Text("Abre la vista grande; el paso sigue"))
                 Spacer(minLength: 0)
+                // A copy between disks or a closure stops only where its record says it can.
+                let page = run.current == FlowRun.pageStep
                 Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
-                    .disabled(run.stopping || run.stage != .applying)
+                    .disabled(run.stopping || run.stage != .applying
+                              || (page && !(model.busy && snapshot.record?.cancellable == true)))
             }
             .controlSize(.small)
             if run.processingDetails {
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Pasos").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        FlowRunTrail(model: model, items: model.flowRunItems, run: run, vertical: true)
+                        if run.current != FlowRun.pageStep {
+                            Text("Pasos").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            FlowRunTrail(model: model, items: model.flowRunItems, run: run, vertical: true)
+                        }
                         Text("Registro").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
                         log(snapshot)
                     }

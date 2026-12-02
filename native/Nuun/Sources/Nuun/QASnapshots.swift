@@ -508,6 +508,15 @@ import Nu9veTheme
             await render(WindowRoot(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processing.height),
                          to: folder.appendingPathComponent("flow-run-processing-window.png"))
             model.presentation = .full
+            // Fase 4b: a copy between disks applying in its page uses the same `processing` window, without steps.
+            let saved = model.flowRun
+            var page = FlowRun(ids: [], title: "")
+            page.pageOnly = true; page.stage = .applying; page.current = FlowRun.pageStep
+            page.pageTitle = "Copiando a SUBSSD"; page.processingDetails = true
+            model.flowRun = page
+            await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processingDetailsHeight - 30),
+                         to: folder.appendingPathComponent("flow-run-processing-workcopy.png"))
+            model.flowRun = saved
             model.actionMonitors[.action] = nil
         } else { print("QA flow-run-applying SKIPPED: no step in the fixture") }
         model.flowRun = nil

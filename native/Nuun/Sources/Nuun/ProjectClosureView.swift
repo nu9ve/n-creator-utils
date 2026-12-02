@@ -91,7 +91,9 @@ extension Model {
         operation(String(localized: "Respaldando finales y liberando trabajo"), scope: .space) {
             self.closureApplying = true
             self.startAction(.closure, reviewed["id"].string)
-            defer { self.closureApplying = false; self.stopAction(.closure) }
+            // Fase 4b: a window left as a window shrinks to `processing` while it copies and releases.
+            self.beginPageProcessing(String(localized: "Completando \(reviewed["title"].string.isEmpty ? self.closureProject?["title"].string ?? "" : reviewed["title"].string)"), slot: .closure)
+            defer { self.closureApplying = false; self.endPageProcessing(); self.stopAction(.closure) }
             do {
                 self.closurePlan = try await self.client!.call("closure_apply", ["plan_id": reviewed["id"], "digest": reviewed["digest"], "confirm_discard": .bool(true)])
             } catch {
