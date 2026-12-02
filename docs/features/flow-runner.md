@@ -6,12 +6,13 @@ Propuesta para la siguiente sesión, que se retoma en otra computadora como prio
 
 **Qué pasa.** En la M1, con SSD1 y MEDIA502 conectados, la fila «Respaldar mix» muestra `Invalid relative path`. Las preferencias son correctas: `mix` y `003_curado/mix`. La causa está en los nombres de `SSD1/mix`: hay carpetas con `:`, como `lucho/Ambient Dance:L`, `lucho/cheras baile:L` y `lucho/Corridazos:L`. En el Finder se ven con `/`. `rules::relative` rechaza `:` para que las rutas sigan siendo válidas en Windows, y `living::apply` y el plan de la carpeta viva lo aplican a cada ruta.
 
-**Decisión pendiente del usuario.** Antes de decidir, comprobar qué guarda exFAT o el formato de MEDIA502 para esos nombres.
-- **a)** Saltar y reportar esos archivos en el plan («N nombres no se pueden copiar: …»). El resto se respalda. Es lo más seguro.
-- **b)** Copiarlos con un nombre traducido (`:` → `∶` o `_`) y guardar el nombre original en el manifiesto. Esto rompe la regla de «mismo árbol y nombres».
-- **c)** Renombrarlos en el SSD, lo hace el usuario.
-
-**En cualquier caso,** el error debe nombrar la ruta que falló. Hoy sólo dice `Invalid relative path`. Hace falta una prueba Rust con un nombre que tenga `:`, usando fixture y no SSD1.
+**Hecho el 2026-12-01, con la opción del usuario:** corregir el nombre, no saltar el archivo. En SSD1 los nombres no cambian. En el respaldo, `:` y `\` se guardan como `_` (`rules::portable`), y el manifiesto (`_nuun/manifest.json`, `archive_path`) conserva el nombre original.
+- En macOS, `Root` lee rutas locales con `:` (`rules::relative_local`). `rules::relative` sigue rechazándolo para lo que se escribe en un disco portable.
+- Si al cambiar `:` por `_` el nombre choca con otro que ya existe (`a:b` junto a `a_b`), el segundo se queda en el SSD y el plan lo lista en `unsupported`.
+- El plan trae `renamed` y `renamed_count`, y la revisión del respaldo los muestra.
+- Los errores de ruta ahora nombran la ruta que falló.
+- Hay una prueba Rust con fixture: una carpeta con `:`, un archivo con `:` y un choque con un nombre que ya tiene `_`.
+- Al revisar el código: en SSD1 hay 16 nombres con `:` y 237 archivos debajo de ellos. Falta la primera pasada real.
 
 ## 1 · El problema: cada flujo corre en un sitio distinto
 
@@ -64,7 +65,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 
 | Fase | Qué | Aceptación |
 | --- | --- | --- |
-| 0 | Arreglar `:` en carpetas vivas según la decisión, con un error que nombre la ruta | Prueba Rust con fixture; «Respaldar mix» corre en la M1 |
+| 0 | **Hecho en código:** `:` → `_` en el respaldo, y errores que nombran la ruta | Prueba Rust con fixture; falta que «Respaldar mix» corra en la M1 |
 | 1 | `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
 | 2 | Modo de ventana `processing` y animación entre modos; el MIDI lo usa | Prueba en ventana y con Launchpad |
 | 3 | Ingreso de tarjeta y Stalker dentro del mismo recorrido, con su Elegir | El ingreso real sigue igual (puertas de [release](../release.md)) |

@@ -593,13 +593,22 @@ mod tests {
         // Something else edited on the SSD rides along: the backup is the whole working folder.
         work.write_bytes("mix/otra/edit.wav", b"edit", false)
             .unwrap();
+        // Names with `:` (Finder shows `/`) keep their name on the SSD and are backed up with `_`; one whose new name
+        // is already taken stays on the SSD, listed.
+        std::fs::create_dir_all(s.work.join("mix/lucho/Ambient Dance:L")).unwrap();
+        std::fs::write(s.work.join("mix/lucho/Ambient Dance:L/x.mp3"), b"x").unwrap();
+        std::fs::write(s.work.join("mix/lucho/a:b.mp3"), b"y").unwrap();
+        std::fs::write(s.work.join("mix/lucho/c:d.mp3"), b"z").unwrap();
+        std::fs::write(s.work.join("mix/lucho/c_d.mp3"), b"w").unwrap();
         let backup = archive_plan(
             &s.home,
             &s.backend,
             &json!({"work":"EDICION","work_folder":"mix","archive":"MEDIA","folder":"003_curado/mix"}),
         )
         .unwrap();
-        assert_eq!(backup["new"].as_array().unwrap().len(), 3);
+        assert_eq!(backup["new"].as_array().unwrap().len(), 6);
+        assert_eq!(backup["renamed_count"], 3);
+        assert_eq!(backup["unsupported"], json!(["lucho/c_d.mp3"]));
         let archived = archive_apply(
             &s.home,
             &s.backend,
@@ -615,6 +624,18 @@ mod tests {
             std::fs::read(s.archive.join("003_curado/mix/otra/edit.wav")).unwrap(),
             b"edit"
         );
+        assert_eq!(
+            std::fs::read(s.archive.join("003_curado/mix/lucho/Ambient Dance_L/x.mp3")).unwrap(),
+            b"x"
+        );
+        assert!(s.work.join("mix/lucho/a:b.mp3").is_file());
+        assert!(s.archive.join("003_curado/mix/lucho/a_b.mp3").is_file());
+        assert_eq!(
+            std::fs::read(s.archive.join("003_curado/mix/lucho/Ambient Dance_L/x.mp3")).unwrap(),
+            b"x"
+        );
+        assert!(s.work.join("mix/lucho/a:b.mp3").is_file());
+        assert!(s.archive.join("003_curado/mix/lucho/a_b.mp3").is_file());
         assert_eq!(history(&s.home).unwrap()[0]["archived"], true);
         assert_eq!(history(&s.home).unwrap()[0]["tracks"], 2);
         // A second pass with nothing new stores no plan; a deletion on the SSD never reaches the backup.
@@ -625,7 +646,11 @@ mod tests {
             &json!({"work":"EDICION","work_folder":"mix","archive":"MEDIA","folder":"003_curado/mix"}),
         )
         .unwrap();
-        assert!(again["digest"].is_null());
+        assert!(
+            again["digest"].is_null(),
+            "{}",
+            json!([again["new"], again["changed"]])
+        );
         assert_eq!(again["gone_count"], 1);
         assert!(s.archive.join("003_curado/mix/otra/edit.wav").is_file());
         assert_eq!(history(&s.home).unwrap().as_array().unwrap().len(), 1);

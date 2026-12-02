@@ -2,7 +2,7 @@
 //! (`read_bytes`, `stat`). Python walks with directory descriptors and `O_NOFOLLOW`; here every component is
 //! stamped without following it, and a link, junction or reparse point anywhere is refused, as Python refuses one.
 
-use crate::rules::relative;
+use crate::rules::relative_local as relative;
 use nu9ve_json::{Error, Result, require};
 use nu9ve_volumes::{EntryKind, Stamp, fs, stamp};
 use std::path::{Path, PathBuf};

@@ -25,6 +25,28 @@ pub(crate) fn walk(
 pub(crate) fn walk_stamped(
     tree: &Root,
     start: &str,
+    visit: impl FnMut(String, Option<nu9ve_volumes::Stamp>) -> Result<()>,
+) -> Result<()> {
+    walk_with(tree, start, None, visit)
+}
+
+/// Like `walk`, but a name no portable path allows (a `:` that macOS shows as `/` in Finder, a `\\`) is listed in
+/// `unsupported` instead of failing: a folder of them is skipped whole, with a trailing `/`.
+pub(crate) fn walk_portable(
+    tree: &Root,
+    start: &str,
+    unsupported: &mut Vec<String>,
+    mut visit: impl FnMut(String, Option<u64>) -> Result<()>,
+) -> Result<()> {
+    walk_with(tree, start, Some(unsupported), |path, stamp| {
+        visit(path, stamp.map(|s| s.size))
+    })
+}
+
+fn walk_with(
+    tree: &Root,
+    start: &str,
+    mut unsupported: Option<&mut Vec<String>>,
     mut visit: impl FnMut(String, Option<nu9ve_volumes::Stamp>) -> Result<()>,
 ) -> Result<()> {
     let mut stack = vec![start.to_owned()];
@@ -58,6 +80,16 @@ pub(crate) fn walk_stamped(
             };
             let path = child.path();
             let stamp = nu9ve_volumes::stamp(&path)?;
+            if let Some(list) = unsupported.as_deref_mut()
+                && crate::rules::relative_local(&rel).is_err()
+            {
+                list.push(if stamp.kind == EntryKind::Dir {
+                    format!("{rel}/")
+                } else {
+                    rel
+                });
+                continue;
+            }
             match stamp.kind {
                 EntryKind::Dir if !IGNORED_DIRS.contains(&name.as_str()) && name != ".ncreator" => {
                     stack.push(rel)

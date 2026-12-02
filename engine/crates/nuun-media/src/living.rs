@@ -293,6 +293,10 @@ pub fn plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value>
     let (mut new, mut changed, mut present) = (Vec::new(), Vec::new(), BTreeSet::new());
     let (mut same, mut same_bytes, mut bytes) = (0, 0, 0);
     let mut skipped_links = 0usize;
+    let mut unsupported = Vec::new();
+    let mut renamed = BTreeMap::<String, String>::new();
+    let mut collisions = Vec::new();
+    let mut used = BTreeSet::new();
     let mut visit = |path: String, size: Option<u64>| -> Result<()> {
         if size.is_none() && include.is_some() {
             // A collection of some entries (an agent's history) skips links inside them instead of failing.
@@ -313,6 +317,15 @@ pub fn plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value>
             .stat(&path)?
             .ok_or_else(|| Error::new("source_changed", format!("Source changed: {path}")))?;
         let stamp = stamp_json(&stamp);
+        let dest = format!("{folder}/{}", crate::rules::portable(&path));
+        // `a:b` and `a_b` would land on the same backup name: the second one stays on the source, listed.
+        if !used.insert(dest.clone()) {
+            collisions.push(path.clone());
+            return Ok(());
+        }
+        if dest != format!("{folder}/{path}") {
+            renamed.insert(dest.clone(), path.clone());
+        }
         present.insert(path.clone());
         let previous = known.get(&path);
         if previous.is_some_and(|row| {
@@ -327,7 +340,6 @@ pub fn plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value>
             same += 1;
             same_bytes += size.unwrap();
         } else {
-            let dest = format!("{folder}/{path}");
             let item = json!({"path":path,"stamp":stamp,"archive_path":dest});
             if previous.is_some() {
                 changed.push(item);
@@ -344,7 +356,7 @@ pub fn plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value>
         Ok(())
     };
     match &include {
-        None => crate::coverage::walk(&origin, "", &mut visit)?,
+        None => crate::coverage::walk_portable(&origin, "", &mut unsupported, &mut visit)?,
         Some(patterns) => {
             for (name, kind) in top_level(&root)? {
                 if !patterns
@@ -385,6 +397,16 @@ pub fn plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value>
         "gone_from_source":gone.iter().take(1000).collect::<Vec<_>>(),"gone_count":gone.len(),"bytes":bytes,
         "free":info["free"],"ableton":external(&root,&crate::reads::living_collections(&catalog)?,&cid)?,
         "state":"review","done":{}});
+    unsupported.append(&mut collisions);
+    if !renamed.is_empty() {
+        value["renamed_count"] = json!(renamed.len());
+        value["renamed"] = json!(renamed.values().take(200).collect::<Vec<_>>());
+    }
+    if !unsupported.is_empty() {
+        // Names a portable path cannot hold stay on the source, listed, instead of stopping the whole backup.
+        value["unsupported_count"] = json!(unsupported.len());
+        value["unsupported"] = json!(unsupported.iter().take(200).collect::<Vec<_>>());
+    }
     if let Some(patterns) = &include {
         value["include"] = json!(patterns);
         value["skipped_links"] = json!(skipped_links);
@@ -532,8 +554,8 @@ fn apply_with(home: &Path, backend: &dyn Backend, params: &Value, hook: Hook<'_>
     let mut versions = Vec::new();
     let mut totals = BTreeMap::<String, u64>::new();
     for item in &items {
-        let path = relative(required(item, "path")?)?;
-        let dest = format!("{folder}/{path}");
+        let path = crate::rules::relative_local(required(item, "path")?)?;
+        let dest = format!("{folder}/{}", crate::rules::portable(path));
         require(
             item["archive_path"] == dest && path.split('/').next() != Some("_nuun"),
             "invalid_plan",

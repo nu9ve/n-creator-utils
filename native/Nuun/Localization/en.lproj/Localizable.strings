@@ -1520,3 +1520,7 @@
 "Va en un solo sentido: se copia y verifica sólo lo nuevo o cambiado. Una versión anterior se guarda en _nuun/versions y nada que borres en el SSD se borra del respaldo." = "It goes one way: only what is new or changed is copied and verified. An older version is kept in _nuun/versions and nothing you delete on the SSD is deleted from the backup.";
 "Ver el informe de referencias de Ableton antes de copiar" = "See the Ableton references report before copying";
 "el respaldo" = "the backup";
+"%lld chocan con otro nombre al cambiar «:» por «_» y se quedan sólo en el SSD: %@." = "%lld clash with another name when “:” becomes “_” and stay only on the SSD: %@.";
+"%lld nombres chocan con otro al cambiar «:» por «_» y se quedan sólo en el SSD: %@." = "%lld names clash with another when “:” becomes “_” and stay only on the SSD: %@.";
+"%lld nombres con «:» se guardan con «_» en el respaldo" = "%lld names with “:” are saved with “_” in the backup";
+"En el SSD no cambian (en el Finder se ven con «/»). El nombre original queda en el manifiesto del respaldo." = "They do not change on the SSD (Finder shows them with “/”). The original name stays in the backup's manifest.";

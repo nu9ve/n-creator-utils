@@ -13,7 +13,7 @@ Actualizado: 2026-12-01. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 ## Siguiente, en orden (2026-12-01)
 
 0. **Prioridad de la siguiente sesión: [un solo recorrido para todos los flujos](docs/features/flow-runner.md).**
-   - Fase 0, primero: «Respaldar mix» falla con `Invalid relative path` porque hay nombres con `:` en `SSD1/mix/lucho`. Falta la decisión del usuario.
+   - Fase 0, hecha en código: los nombres con `:` de `SSD1/mix/lucho` se respaldan con `_` y el SSD no cambia. Falta correr «Respaldar mix» en la M1.
    - Después, `FlowRun`: «Poner al día» y cada flujo entran directo a Revisar en la vista de ingreso.
    - Luego, un modo de ventana intermedio «procesando» y menos hojas y ventanas sueltas.
 1. **Launchpad:** validar la corrección de luces al volver de Resultado a Inicio. En la próxima ingesta, comprobar también el mapa de Resultado, el desplazamiento sostenido y el sentido del barrido. [Build y evidencia](docs/STATUS.md#ingresos-físicos-y-resultado-en-el-launchpad--2026-12-01)

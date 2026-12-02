@@ -31,6 +31,13 @@ extension Model {
     var musicArchive: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.id") ?? "" }
     var musicArchiveFolder: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.folder") ?? "003_curado/mix" }
 
+    /// Names with `:` (Finder shows `/`) are backed up with `_`; the SSD keeps them. One whose new name is taken
+    /// (`a:b` next to `a_b`) stays on the SSD, listed.
+    func musicUnsupportedNote(_ plan: JSONValue) -> String {
+        let names = plan["unsupported"].array.prefix(3).map(\.string).joined(separator: ", ")
+        return String(localized: "\(Int(plan["unsupported_count"].double)) nombres chocan con otro al cambiar «:» por «_» y se quedan sólo en el SSD: \(names).")
+    }
+
     func musicBackupCount(_ plan: JSONValue) -> Int { plan["new"].array.count + plan["changed"].array.count }
 
     func volumeOnline(_ id: String) -> Bool {
@@ -70,6 +77,7 @@ extension Model {
         do {
             let plan = try await client.call("download_batch_archive_plan", musicBackupParams)
             musicPlans[Self.musicBackupItem] = plan["digest"].string.isEmpty ? nil : plan
+            if plan["unsupported_count"].double > 0 { musicStatus = musicUnsupportedNote(plan) }
             if !plan["archived"].array.isEmpty { downloadBatchHistory = try await client.call("download_batch_history").array }
         } catch {
             musicPlans[Self.musicBackupItem] = nil
@@ -549,6 +557,22 @@ struct MusicPlanSummary: View {
                 Text("\(plan["new"].array.count) nuevos · \(plan["changed"].array.count) cambiados · \(ByteCountFormatter.string(fromByteCount: Int64(plan["bytes"].double), countStyle: .file))")
                 Text("Va en un solo sentido: se copia y verifica sólo lo nuevo o cambiado. Una versión anterior se guarda en _nuun/versions y nada que borres en el SSD se borra del respaldo.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                let renamed = Int(plan["renamed_count"].double)
+                if renamed > 0 {
+                    DisclosureGroup("\(renamed) nombres con «:» se guardan con «_» en el respaldo") {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 2) {
+                                ForEach(plan["renamed"].array.map(\.string), id: \.self) { Text($0).font(.caption).frame(maxWidth: .infinity, alignment: .leading) }
+                            }
+                        }.frame(maxHeight: 120)
+                    }
+                    Text("En el SSD no cambian (en el Finder se ven con «/»). El nombre original queda en el manifiesto del respaldo.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if plan["unsupported_count"].double > 0 {
+                    Text("\(Int(plan["unsupported_count"].double)) chocan con otro nombre al cambiar «:» por «_» y se quedan sólo en el SSD: \(plan["unsupported"].array.prefix(3).map(\.string).joined(separator: ", ")).")
+                        .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
                 let gone = Int(plan["gone_count"].double)
                 if gone > 0 {
                     Text("\(gone) ya no están en el SSD; se quedan en el respaldo.").font(.caption).foregroundStyle(.secondary)

@@ -38,11 +38,16 @@ pub fn slug(value: &str) -> Result<String> {
 }
 
 /// Python `relative(value)`: a path below a root, with `/`, no `\`, `:`, NUL, absolute start or `.`/`..` parts.
-pub fn relative(value: &str) -> Result<&str> {
+/// A path read on this machine. On Unix `:` and `\\` are ordinary characters (Finder shows `:` as `/`), so a source
+/// folder may hold them; `portable` gives the name written to a disk that cannot (2026-12-01, `SSD1/mix/lucho`).
+pub fn relative_local(value: &str) -> Result<&str> {
+    if !cfg!(unix) {
+        return relative(value);
+    }
     require(
-        !value.is_empty() && !value.contains('\\') && !value.contains(':') && !value.contains('\0'),
+        !value.is_empty() && !value.contains('\0'),
         "unsafe_path",
-        "Invalid relative path",
+        format!("Invalid relative path: {value}"),
     )?;
     require(
         !value.starts_with('/')
@@ -50,7 +55,29 @@ pub fn relative(value: &str) -> Result<&str> {
                 .split('/')
                 .all(|p| !p.is_empty() && p != "." && p != ".."),
         "unsafe_path",
-        "Path must remain within its root",
+        format!("Path must remain within its root: {value}"),
+    )?;
+    Ok(value)
+}
+
+/// The name a local path gets on a portable disk: `:` and `\\` become `_`. The source keeps its name.
+pub fn portable(path: &str) -> String {
+    path.replace([':', '\\'], "_")
+}
+
+pub fn relative(value: &str) -> Result<&str> {
+    require(
+        !value.is_empty() && !value.contains('\\') && !value.contains(':') && !value.contains('\0'),
+        "unsafe_path",
+        format!("Invalid relative path: {value}"),
+    )?;
+    require(
+        !value.starts_with('/')
+            && value
+                .split('/')
+                .all(|p| !p.is_empty() && p != "." && p != ".."),
+        "unsafe_path",
+        format!("Path must remain within its root: {value}"),
     )?;
     Ok(value)
 }
