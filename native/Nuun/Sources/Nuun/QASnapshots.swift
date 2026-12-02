@@ -201,7 +201,7 @@ import Nu9veTheme
         model.lastTagged = "mercado-norte"
         // Inicio with a real day's load (2026-12-01): a music batch in Downloads and the suite's suggestions.
         model.downloadBatches = [.object(["name": .string("vergalia"), "tracks": .integer(45)])]
-        model.downloadBatchHistory = [.object(["id": .string("b1"), "batch": .string("set-octubre"), "state": .string("completed"), "archived": .bool(false)])]
+        model.downloadBatchHistory = [.object(["id": .string("b1"), "batch": .string("set-octubre"), "state": .string("completed"), "archived": .bool(false), "tracks": .number(12)])]
         model.suiteSuggestions = [
             .object(["key": .string("conv"), "flow": .string("conversations_backup"), "archive": .object(["name": .string("MEDIA9")])]),
             .object(["key": .string("wc"), "flow": .string("work_copy_changed"), "source": .object(["label": .string("EDICION"), "volume_id": .string("w")]), "destination": .object(["label": .string("SUBSSD"), "volume_id": .string("x")])])]
@@ -472,6 +472,8 @@ import Nu9veTheme
             model.flowSelection = flow.id
             await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flows-\(flow.id).png"))
         }
+        model.flowSelection = "disks"
+        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flows-disks.png"))
         model.route = .library
         for section in LibrarySection.allCases where section != .disks {
             model.librarySection = section

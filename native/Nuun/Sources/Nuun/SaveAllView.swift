@@ -19,7 +19,7 @@ struct SaveAllItem: Identifiable {
             case .localRelease: "externaldrive"
             case .job: "clock.arrow.circlepath"
             case .music(.transfer): "music.note.list"
-            case .music(.archive): "externaldrive.badge.checkmark"
+            case .music(.backup): "externaldrive.badge.checkmark"
             case .suite(let suggestion): suggestion["flow"].string.hasPrefix("work_copy") ? "arrow.triangle.2.circlepath" : "bubble.left.and.text.bubble.right"
             }
         }
@@ -34,7 +34,7 @@ struct SaveAllItem: Identifiable {
             case .localRelease: "Revisar liberación"
             case .job: "Ver actividad"
             case .music(.transfer): "Revisar tanda"
-            case .music(.archive): "Revisar respaldo"
+            case .music(.backup): "Revisar respaldo"
             case .suite(let suggestion):
                 switch suggestion["flow"].string {
                 case "conversations_backup": "Respaldar ahora"
@@ -136,7 +136,7 @@ extension Model {
         }
     }
 
-    private func openSaveAllItem(_ item: SaveAllItem) {
+    func openSaveAllItem(_ item: SaveAllItem) {
         showSaveAll = false
         changeMode?(.full)
         switch item.action {
@@ -703,7 +703,7 @@ struct SaveAllSheet: View {
 
     private func quickLabel(_ item: SaveAllItem) -> LocalizedStringKey? {
         guard case .music(let step) = item.action, model.musicPlans[item.id] != nil else { return nil }
-        if case .archive = step { return "Respaldar" }
+        if case .backup = step { return "Respaldar" }
         return "Copiar y liberar"
     }
 
@@ -713,8 +713,8 @@ struct SaveAllSheet: View {
             case .transfer:
                 let count = plan["files"].array.count, present = Int(plan["existing"].double)
                 Text("\(present) ya presentes · \(count - present) por copiar · después, Descargas a la Papelera")
-            case .archive:
-                Text("\(plan["new"].array.count + plan["changed"].array.count) archivos por verificar")
+            case .backup:
+                Text("\(model.musicBackupCount(plan)) nuevos o cambiados · un solo sentido, sin borrar del respaldo")
             }
         }.font(.caption).foregroundStyle(.secondary).lineLimit(2)
     }

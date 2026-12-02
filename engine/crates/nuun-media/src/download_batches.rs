@@ -243,7 +243,10 @@ pub fn apply(
             // Gone from Downloads: fine only once its verified copy is on the work disk (released earlier, by the
             // system Trash or the old folder); otherwise the track would be lost.
             let released = fingerprint(&target, to)?.is_some_and(|(hash, _)| hash == expected)
-                || fingerprint(&source, &trash).ok().flatten().is_some_and(|(hash, _)| hash == expected);
+                || fingerprint(&source, &trash)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hash, _)| hash == expected);
             require(released, "source_changed", from)?;
         }
         if let Some((hash, _)) = fingerprint(&target, to)? {
@@ -303,7 +306,11 @@ pub fn released(home: &Path, user_home: &Path, params: &Value) -> Result<Value> 
     if plan["state"] == "completed" {
         return Ok(plan);
     }
-    require(plan["state"] == "releasing", "invalid_plan", "Apply the reviewed batch first")?;
+    require(
+        plan["state"] == "releasing",
+        "invalid_plan",
+        "Apply the reviewed batch first",
+    )?;
     let source = Root::open(user_home)?;
     let remaining: Vec<&str> = plan["release"]
         .as_array()
@@ -337,21 +344,13 @@ fn finish(catalog: &WritableCatalog, key: &str, mut plan: Value, source: &Root) 
 pub fn history(home: &Path) -> Result<Value> {
     let rows = Catalog::open(home)?.json_rows(
         "SELECT CASE json_extract(value, '$.state')
-             WHEN 'completed' THEN json_remove(value, '$.files') ELSE value END
+             WHEN 'completed' THEN json_set(json_remove(value, '$.files'), '$.tracks',
+                 json_array_length(value, '$.files')) ELSE value END
          FROM metadata WHERE key LIKE 'download-batch:%' AND json_extract(value, '$.state') != 'review'
          ORDER BY coalesce(json_extract(value, '$.archived'), 0), rowid DESC LIMIT 25",
         [],
     )?;
     Ok(json!(rows))
-}
-
-fn batch(catalog: &Catalog, params: &Value) -> Result<(String, Value)> {
-    let key = format!("download-batch:{}", text(params, "id")?);
-    let batch = catalog
-        .get(&key)?
-        .filter(|value| value["state"] == "completed")
-        .ok_or_else(|| Error::new("invalid_plan", "Finish the work copy before backing it up"))?;
-    Ok((key, batch))
 }
 
 fn verify_batch(root: &Root, folder: &str, batch: &Value) -> Result<()> {
@@ -371,68 +370,154 @@ fn verify_batch(root: &Root, folder: &str, batch: &Value) -> Result<()> {
     Ok(())
 }
 
+const ARCHIVE_PLAN: &str = "download-batch-archive:plan";
+
+/// The music SSD's working folder (`mix`) and its copy on the active backup: one living collection
+/// (2026-12-01, asked by the user). It goes one way, SSD → backup: only what is new or changed is copied and verified,
+/// an older version moves to `_nuun/versions`, and nothing deleted on the SSD is deleted from the backup. Each finished
+/// batch lands inside that folder, so the same run backs it up.
+fn archive_source(
+    catalog: &Catalog,
+    backend: &dyn Backend,
+    params: &Value,
+) -> Result<std::path::PathBuf> {
+    let work = catalog.volume(text(params, "work")?)?;
+    require(work["role"] == "work", "invalid_role", "Choose a work disk")?;
+    volumes::check(backend, &work)?;
+    let prefix = crate::rules::relative(text(params, "work_folder")?)?;
+    for part in prefix.split('/') {
+        component(part)?;
+    }
+    let root = Root::open(Path::new(text(&work, "root")?))?;
+    let (parent, _) = root
+        .parent(&format!("{prefix}/placeholder"), false)
+        .map_err(|_| {
+            Error::new(
+                "invalid_request",
+                format!("Folder not found on the work disk: {prefix}"),
+            )
+        })?;
+    Ok(parent)
+}
+
+/// Batches verified on the SSD whose tracks are now in the backup, by hash, become `archived`.
+fn mark_archived(
+    home: &Path,
+    backend: &dyn Backend,
+    source: &Path,
+    archive: &str,
+    folder: &str,
+) -> Result<Vec<String>> {
+    let catalog = Catalog::open(home)?;
+    let volume = catalog.volume(archive)?;
+    volumes::check(backend, &volume)?;
+    let root = Root::open(Path::new(text(&volume, "root")?))?;
+    let rows = catalog.json_rows(
+        "SELECT json_object('key', key, 'batch', json(value)) FROM metadata WHERE key LIKE 'download-batch:%'
+         AND json_extract(value, '$.state') = 'completed' AND coalesce(json_extract(value, '$.archived'), 0) = 0",
+        [],
+    )?;
+    let mut marked = Vec::new();
+    for row in rows {
+        let (key, batch) = (text(&row, "key")?, &row["batch"]);
+        let Ok(relative) = Path::new(text(batch, "destination")?).strip_prefix(source) else {
+            continue;
+        };
+        let Some(relative) = relative.to_str() else {
+            continue;
+        };
+        let at = if relative.is_empty() {
+            folder.to_owned()
+        } else {
+            format!("{folder}/{relative}")
+        };
+        if verify_batch(&root, &at, batch).is_err() {
+            continue;
+        }
+        let _lock = writer_lock(home)?;
+        let writer = WritableCatalog::open(home)?;
+        let Some(mut current) = writer.get(key)? else {
+            continue;
+        };
+        current["archived"] = json!(true);
+        current["archived_to"] = json!({"volume": volume["id"], "folder": at});
+        writer.set(key, &current)?;
+        marked.push(text(batch, "batch")?.to_owned());
+    }
+    Ok(marked)
+}
+
+/// Plans the backup of the whole working folder. Nothing new or changed: no plan is stored (it has no `digest`), and the
+/// batches already in the backup are marked. A backup interrupted while applying is returned to finish it.
 pub fn archive_plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value> {
     let catalog = Catalog::open(home)?;
-    let (key, mut batch) = batch(&catalog, params)?;
-    if let Some(id) = batch["archive_plan_id"].as_str()
+    if let Some(id) = catalog
+        .get(ARCHIVE_PLAN)?
+        .and_then(|v| v.as_str().map(str::to_owned))
         && let Some(existing) = catalog.get(&format!("living-plan:{id}"))?
         && existing["state"] == "applying"
-        && batch["archived"] != true
     {
         return Ok(existing);
     }
-    let work = catalog.volume(text(&batch, "work")?)?;
-    volumes::check(backend, &work)?;
-    let root = Root::open(Path::new(text(&work, "root")?))?;
-    verify_batch(&root, text(&batch, "folder")?, &batch)?;
-    let root = root.path.join(text(&batch, "folder")?);
-    let folder = format!(
-        "{}/{}",
-        crate::rules::relative(text(params, "folder")?)?,
-        text(&batch, "batch")?
-    );
-    let plan = crate::living::plan(
+    let source = archive_source(&catalog, backend, params)?;
+    let folder = crate::rules::relative(text(params, "folder")?)?;
+    let name = Path::new(text(params, "work_folder")?)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("mix")
+        .to_owned();
+    let mut plan = crate::living::plan(
         home,
         backend,
-        &json!({"source":root, "folder":folder,
-        "archive":text(params,"archive")?, "name":batch["batch"]}),
+        &json!({"source": source, "folder": folder, "archive": text(params, "archive")?,
+            "name": name, "batch_managed": true}),
     )?;
+    if plan["digest"].is_null() {
+        plan["archived"] = json!(mark_archived(
+            home,
+            backend,
+            &source,
+            text(params, "archive")?,
+            folder
+        )?);
+        return Ok(plan);
+    }
     let _lock = writer_lock(home)?;
-    let writer = WritableCatalog::open(home)?;
-    batch = writer
-        .get(&key)?
-        .ok_or_else(|| Error::new("invalid_plan", "Batch not found"))?;
-    batch["archive_plan_id"] = plan["id"].clone();
-    writer.set(&key, &batch)?;
+    WritableCatalog::open(home)?.set(ARCHIVE_PLAN, &plan["id"])?;
     Ok(plan)
 }
 
+/// Applies the reviewed backup, then marks every batch whose tracks the backup now holds.
 pub fn archive_apply(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value> {
-    let catalog = Catalog::open(home)?;
-    let (key, batch) = batch(&catalog, params)?;
-    require(
-        batch["archive_plan_id"] == params["plan_id"],
-        "plan_changed",
-        "Use the reviewed backup plan",
-    )?;
-    let done = crate::living::apply(
+    let id = text(params, "plan_id")?;
+    let plan = Catalog::open(home)?
+        .get(&format!("living-plan:{id}"))?
+        .filter(|p| p["digest"] == params["digest"])
+        .ok_or_else(|| Error::new("plan_changed", "Use the reviewed backup plan"))?;
+    let (source, archive) = (
+        text(&plan, "source")?.to_owned(),
+        text(&plan, "archive_id")?.to_owned(),
+    );
+    // A completed managed plan keeps only its summary; the folder is read before applying.
+    let folder = plan["folder"].as_str().map(str::to_owned);
+    let mut done = crate::living::apply(
         home,
         backend,
-        &json!({"plan_id":params["plan_id"],"digest":params["digest"]}),
+        &json!({"plan_id": id, "digest": params["digest"]}),
     )?;
-    let volume = catalog.volume(text(&done, "archive_id")?)?;
-    volumes::check(backend, &volume)?;
-    let root = Root::open(Path::new(text(&volume, "root")?))?;
-    verify_batch(&root, text(&done, "folder")?, &batch)?;
-    let _lock = writer_lock(home)?;
-    let writer = WritableCatalog::open(home)?;
-    let mut batch = writer
-        .get(&key)?
-        .ok_or_else(|| Error::new("invalid_plan", "Batch not found"))?;
-    batch["archived"] = json!(true);
-    batch["archived_to"] = json!({"volume":volume["id"], "folder":done["folder"]});
-    writer.set(&key, &batch)?;
-    Ok(batch)
+    let folder = match folder {
+        Some(folder) => folder,
+        None => return Ok(done),
+    };
+    done["archived"] = json!(mark_archived(
+        home,
+        backend,
+        Path::new(&source),
+        &archive,
+        &folder
+    )?);
+    done["folder"] = json!(folder);
+    Ok(done)
 }
 
 #[cfg(test)]
@@ -505,23 +590,44 @@ mod tests {
             apply(&s.home, &s.card, &s.backend, &params).unwrap(),
             applied
         );
+        // Something else edited on the SSD rides along: the backup is the whole working folder.
+        work.write_bytes("mix/otra/edit.wav", b"edit", false)
+            .unwrap();
         let backup = archive_plan(
             &s.home,
             &s.backend,
-            &json!({"id":applied["id"],"archive":"MEDIA","folder":"musica/tandas"}),
+            &json!({"work":"EDICION","work_folder":"mix","archive":"MEDIA","folder":"003_curado/mix"}),
         )
         .unwrap();
+        assert_eq!(backup["new"].as_array().unwrap().len(), 3);
         let archived = archive_apply(
             &s.home,
             &s.backend,
-            &json!({"id":applied["id"], "plan_id":backup["id"], "digest":backup["digest"]}),
+            &json!({"plan_id":backup["id"], "digest":backup["digest"]}),
         )
         .unwrap();
-        assert_eq!(archived["archived"], true);
+        assert_eq!(archived["archived"], json!(["set"]));
         assert_eq!(
-            std::fs::read(s.archive.join("musica/tandas/set/renamed.mp3")).unwrap(),
+            std::fs::read(s.archive.join("003_curado/mix/set/renamed.mp3")).unwrap(),
             b"first"
         );
+        assert_eq!(
+            std::fs::read(s.archive.join("003_curado/mix/otra/edit.wav")).unwrap(),
+            b"edit"
+        );
+        assert_eq!(history(&s.home).unwrap()[0]["archived"], true);
+        assert_eq!(history(&s.home).unwrap()[0]["tracks"], 2);
+        // A second pass with nothing new stores no plan; a deletion on the SSD never reaches the backup.
+        std::fs::remove_file(s.work.join("mix/otra/edit.wav")).unwrap();
+        let again = archive_plan(
+            &s.home,
+            &s.backend,
+            &json!({"work":"EDICION","work_folder":"mix","archive":"MEDIA","folder":"003_curado/mix"}),
+        )
+        .unwrap();
+        assert!(again["digest"].is_null());
+        assert_eq!(again["gone_count"], 1);
+        assert!(s.archive.join("003_curado/mix/otra/edit.wav").is_file());
         assert_eq!(history(&s.home).unwrap().as_array().unwrap().len(), 1);
     }
 

@@ -30,10 +30,10 @@ struct MusicQuickPanel: View {
     @Bindable var model: Model
     @State private var refreshing = false
     var body: some View {
-        let pendingArchive = model.downloadBatchHistory.filter { $0["state"].string == "completed" && !$0["archived"].bool }
         // An unfinished transfer that a later one of the same batch completed (planned again) is no longer pending.
         let finished = Set(model.downloadBatchHistory.filter { $0["state"].string == "completed" }.map(\.["batch"].string))
         let unfinished = model.downloadBatchHistory.filter { $0["state"].string != "completed" && !finished.contains($0["batch"].string) }
+        let backup = model.musicCatchupItems.first { $0.id == Model.musicBackupItem }
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 SectionTitle("Tandas")
@@ -51,7 +51,7 @@ struct MusicQuickPanel: View {
                 Button("Elige el SSD de música para que las tandas entren en «Poner al día»") { model.showMusicDestinations = true }
                     .buttonStyle(.link).font(.caption).multilineTextAlignment(.leading)
             }
-            if model.downloadBatches.isEmpty && pendingArchive.isEmpty && unfinished.isEmpty {
+            if model.downloadBatches.isEmpty && backup == nil && unfinished.isEmpty {
                 Text("Sin carpetas de audio nuevas").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(model.downloadBatches, id: \.["name"].string) { batch in
@@ -71,12 +71,11 @@ struct MusicQuickPanel: View {
                 }
                 .disabled(!model.volumeOnline(model.musicWork) || model.busy)
             }
-            ForEach(pendingArchive, id: \.["id"].string) { batch in
-                let title = String(localized: "Respaldar tanda \(batch["batch"].string)")
-                row(symbol: "externaldrive", title: batch["batch"].string, detail: String(localized: "Falta el respaldo")) {
-                    model.musicReview = MusicReviewRequest(item: "music-archive:" + batch["id"].string, title: title, step: .archive(batch))
+            if let backup {
+                row(symbol: "externaldrive", title: backup.title, detail: backup.blocked ?? backup.detail) {
+                    model.musicReview = MusicReviewRequest(item: backup.id, title: backup.title, step: .backup)
                 }
-                .disabled(!model.volumeOnline(model.musicArchive) || model.busy)
+                .disabled(backup.blocked != nil || model.busy)
             }
             if !model.musicStatus.isEmpty {
                 Text(model.musicStatus).font(.caption).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)

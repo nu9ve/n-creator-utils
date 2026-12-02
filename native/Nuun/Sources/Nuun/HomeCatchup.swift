@@ -11,8 +11,9 @@ import NuunCore
 enum MusicStep: Equatable {
     /// A folder of audio in Downloads, by name: copy to the music SSD, verify, then the local tracks go to the Trash.
     case transfer(String)
-    /// A transfer already verified on the SSD, still without its copy on the active backup disk.
-    case archive(JSONValue)
+    /// The music SSD's working folder to the active backup disk, one way and incremental (a living collection): what
+    /// batches brought and anything else new or changed there. Deleting on the SSD never deletes in the backup.
+    case backup
 }
 
 struct MusicReviewRequest: Identifiable {
@@ -30,6 +31,8 @@ extension Model {
     var musicArchive: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.id") ?? "" }
     var musicArchiveFolder: String { UserDefaults.standard.string(forKey: "nuun.dj.archive.folder") ?? "003_curado/mix" }
 
+    func musicBackupCount(_ plan: JSONValue) -> Int { plan["new"].array.count + plan["changed"].array.count }
+
     func volumeOnline(_ id: String) -> Bool {
         !id.isEmpty && volumes.contains { $0["id"].string == id && $0["online"].bool }
     }
@@ -44,13 +47,44 @@ extension Model {
             downloadBatchHistory = try await client.call("download_batch_history").array
             // A plan whose folder left Downloads (or was applied) is no longer one to show.
             let names = Set((downloadBatches.map(\.["name"].string) + downloadBatchHistory.filter { $0["state"].string != "completed" }.map(\.["batch"].string)).map { "music:" + $0 })
-            let pending = Set(downloadBatchHistory.map { "music-archive:" + $0["id"].string })
-            musicPlans = musicPlans.filter { names.contains($0.key) || pending.contains($0.key) }
+            musicPlans = musicPlans.filter { names.contains($0.key) || $0.key == Self.musicBackupItem }
+            await probeMusicBackup()
         } catch { musicStatus = error.localizedDescription }
     }
 
-    /// A batch enters «Poner al día» once its SSD is chosen (connected or not: without it the row says so); a backup
-    /// of a verified batch only once its backup disk is chosen and online.
+    static let musicBackupItem = "music-backup"
+
+    /// Tracks of finished batches that are only on the music SSD: what the backup still owes, connected or not.
+    var musicOnlyOnWork: (batches: Int, tracks: Int) {
+        let owed = downloadBatchHistory.filter { $0["state"].string == "completed" && !$0["archived"].bool }
+        return (owed.count, owed.reduce(0) { $0 + Int($1["tracks"].double) })
+    }
+
+    /// With both disks here, reads (by size and date, without reading contents) what is new or changed in the working
+    /// folder. Nothing new stores no plan; one with changes is the reviewed plan the row applies.
+    func probeMusicBackup() async {
+        guard let client, volumeOnline(musicWork), volumeOnline(musicArchive) else {
+            musicPlans[Self.musicBackupItem] = nil
+            return
+        }
+        do {
+            let plan = try await client.call("download_batch_archive_plan", musicBackupParams)
+            musicPlans[Self.musicBackupItem] = plan["digest"].string.isEmpty ? nil : plan
+            if !plan["archived"].array.isEmpty { downloadBatchHistory = try await client.call("download_batch_history").array }
+        } catch {
+            musicPlans[Self.musicBackupItem] = nil
+            catchupOutcomes[Self.musicBackupItem] = error.localizedDescription
+        }
+    }
+
+    var musicBackupParams: [String: JSONValue] {
+        ["work": .string(musicWork), "work_folder": .string(musicWorkFolder),
+         "archive": .string(musicArchive), "folder": .string(musicArchiveFolder)]
+    }
+
+    /// A batch enters «Poner al día» once its SSD is chosen (connected or not: without it the row says so). The backup
+    /// of the working folder enters with something new there, or while finished batches are still only on the SSD;
+    /// without the backup disk the row stays, blocked, so what is owed is visible.
     var musicCatchupItems: [SaveAllItem] {
         guard !musicWork.isEmpty || !musicArchive.isEmpty else { return [] }
         var items: [SaveAllItem] = []
@@ -64,13 +98,19 @@ extension Model {
                                          action: .music(.transfer(name)), blocked: blocked))
             }
         }
-        if volumeOnline(musicArchive) {
-            let archiveName = volume(musicArchive)?["name"].string ?? ""
-            for batch in downloadBatchHistory where batch["state"].string == "completed" && !batch["archived"].bool {
-                items.append(SaveAllItem(id: "music-archive:" + batch["id"].string,
-                                         title: String(localized: "Respaldar tanda \(batch["batch"].string)"),
-                                         detail: String(localized: "Desde el SSD a \(archiveName)/\(musicArchiveFolder)"),
-                                         action: .music(.archive(batch))))
+        if !musicArchive.isEmpty {
+            let archiveName = volume(musicArchive)?["name"].string ?? String(localized: "el respaldo")
+            let owed = musicOnlyOnWork
+            let plan = musicPlans[Self.musicBackupItem]
+            let blocked: String? = !volumeOnline(musicArchive)
+                ? String(localized: "Conecta \(archiveName) para respaldar")
+                : !volumeOnline(musicWork) ? String(localized: "Conecta \(workName) para respaldar") : nil
+            if plan != nil || owed.tracks > 0 {
+                let detail = plan.map { String(localized: "\(musicBackupCount($0)) archivos nuevos o cambiados → \(archiveName)/\(musicArchiveFolder)") }
+                    ?? String(localized: "\(owed.tracks) pistas sólo en \(workName) → \(archiveName)/\(musicArchiveFolder)")
+                items.append(SaveAllItem(id: Self.musicBackupItem,
+                                         title: String(localized: "Respaldar \(musicWorkFolder)"),
+                                         detail: detail, action: .music(.backup), blocked: blocked))
             }
         }
         return items
@@ -128,9 +168,14 @@ extension Model {
             case .transfer(let name):
                 musicPlans[item.id] = try await client.call("download_batch_plan", [
                     "batch": .string(name), "work": .string(musicWork), "folder": .string(musicWorkFolder)])
-            case .archive(let batch):
-                musicPlans[item.id] = try await client.call("download_batch_archive_plan", [
-                    "id": batch["id"], "archive": .string(musicArchive), "folder": .string(musicArchiveFolder)])
+            case .backup:
+                let plan = try await client.call("download_batch_archive_plan", musicBackupParams)
+                musicPlans[item.id] = plan["digest"].string.isEmpty ? nil : plan
+                if plan["digest"].string.isEmpty {
+                    catchupOutcomes[item.id] = ""
+                    musicStatus = String(localized: "El respaldo de \(musicWorkFolder) ya está al día.")
+                    downloadBatchHistory = try await client.call("download_batch_history").array
+                }
             }
         } catch { catchupOutcomes[item.id] = error.localizedDescription }
     }
@@ -162,9 +207,10 @@ extension Model {
                     _ = try await client.call("download_batch_released", params)
                 }
                 musicStatus = String(localized: "Tanda verificada en el SSD. Las pistas locales están en la Papelera.")
-            case .archive(let batch):
-                _ = try await client.call("download_batch_archive_apply", ["id": batch["id"], "plan_id": plan["id"], "digest": plan["digest"]])
-                musicStatus = String(localized: "Tanda verificada en el respaldo.")
+            case .backup:
+                let done = try await client.call("download_batch_archive_apply", ["plan_id": plan["id"], "digest": plan["digest"]])
+                let copied = Int(done["result"]["copied"].double + done["result"]["adopted"].double)
+                musicStatus = String(localized: "Respaldo de \(musicWorkFolder) verificado: \(copied) archivos.")
             }
             musicPlans[item.id] = nil
             catchupOutcomes[item.id] = ""
@@ -174,6 +220,7 @@ extension Model {
 
     /// The quick steps of a batch, one after another; a failure stays on its row and the rest go on.
     func runCatchupQuick(_ items: [SaveAllItem]) async {
+        let transfers = items.contains { if case .music(.transfer) = $0.action { return catchupQuickReady($0) }; return false }
         for item in items where catchupQuickReady(item) {
             switch item.action {
             case .music: await applyMusic(item)
@@ -183,6 +230,12 @@ extension Model {
                 catchupOutcomes[item.id] = ""
             default: break
             }
+        }
+        // A batch just copied to the SSD is backed up in the same pass when the backup disk is here (its row appears
+        // only after the copy, so it was not in the list that started this).
+        if transfers, !items.contains(where: { $0.id == Self.musicBackupItem }),
+           let backup = musicCatchupItems.first(where: { $0.id == Self.musicBackupItem }), catchupQuickReady(backup) {
+            await applyMusic(backup)
         }
         await loadSuiteSuggestions(arrival: false)
     }
@@ -460,7 +513,7 @@ struct MusicBatchSheet: View {
         }
     }
     private var applyLabel: LocalizedStringKey {
-        if case .archive = request.step { return "Respaldar" }
+        if case .backup = request.step { return "Respaldar" }
         return "Copiar al SSD y liberar Descargas"
     }
 }
@@ -490,9 +543,16 @@ struct MusicPlanSummary: View {
                         }
                     }.frame(maxHeight: 160)
                 }
-            case .archive:
-                Text(plan["folder"].string).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                Text("\(plan["new"].array.count + plan["changed"].array.count) archivos por verificar")
+            case .backup:
+                Text("\(plan["source"].string) → \(plan["folder"].string)").font(.caption).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                Text("\(plan["new"].array.count) nuevos · \(plan["changed"].array.count) cambiados · \(ByteCountFormatter.string(fromByteCount: Int64(plan["bytes"].double), countStyle: .file))")
+                Text("Va en un solo sentido: se copia y verifica sólo lo nuevo o cambiado. Una versión anterior se guarda en _nuun/versions y nada que borres en el SSD se borra del respaldo.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                let gone = Int(plan["gone_count"].double)
+                if gone > 0 {
+                    Text("\(gone) ya no están en el SSD; se quedan en el respaldo.").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
