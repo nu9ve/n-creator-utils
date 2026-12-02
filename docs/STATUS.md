@@ -339,6 +339,7 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
 - La copia entre discos y el cierre abiertos desde el recorrido son páginas suyas, no hojas. [Detalle](features/flow-runner.md#fase-4--los-pasos-que-faltaban-2026-12-01)
 - Verificación: `swift build`, 68 pruebas Swift, `cargo test`, inglés sin faltantes y `flow-run-workcopy.png`. Sin QA en ventana. Sin instalar.
 - La copia entre discos y «Completar y liberar» del cierre también encogen la ventana a «procesando» mientras copian, dentro o fuera del recorrido (`flow-run-processing-workcopy.png`).
+- **Instalado el 2026-12-01** con `scripts/install_media_app.py`, desde `f71e580` con el árbol limpio: `~/Applications/nuun.app`, build `2103cc10c5c8`, firma Apple Development (sin notarizar). La build anterior quedó en `app-backups/9a2ea7d1.app`.
 - Falta: probar todo en ventana con el Launchpad y discos reales.
 
 ### Recorrido de flujos, fase 4a: las opciones de la hoja como pasos · 2026-12-01
