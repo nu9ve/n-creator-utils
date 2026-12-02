@@ -486,6 +486,12 @@ import Nu9veTheme
             model.flowRun?.processingDetails = true
             await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processingDetailsHeight - 30),
                          to: folder.appendingPathComponent("flow-run-processing-details.png"))
+            model.flowRun?.processingDetails = false
+            // The whole window root in `processing`, as the skin draws it (its own bar on square skins).
+            model.presentation = .processing
+            await render(WindowRoot(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processing.height),
+                         to: folder.appendingPathComponent("flow-run-processing-window.png"))
+            model.presentation = .full
             model.actionMonitors[.action] = nil
         } else { print("QA flow-run-applying SKIPPED: no step in the fixture") }
         model.flowRun = nil
@@ -997,7 +1003,19 @@ import Nu9veTheme
             try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name))
         }
         func size(_ rect: NSRect) -> String { "\(Int(rect.width))x\(Int(rect.height))" }
-        for skin in ThemeSkin.allCases {
+        // stdout is lost when the app terminates under a pipe; the processing round trip also goes to a file.
+        let logURL = folder.appendingPathComponent("qa-skins.log")
+        func note(_ line: String) {
+            print(line)
+            let data = Data((line + "\n").utf8)
+            if let handle = try? FileHandle(forWritingTo: logURL) { handle.seekToEndOfFile(); handle.write(data); try? handle.close() }
+            else { try? data.write(to: logURL) }
+        }
+        // `--qa-skins-only win9x,gothic`: a shorter run over the named skins, in that order.
+        let arguments = CommandLine.arguments
+        let only = arguments.firstIndex(of: "--qa-skins-only").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            .map { $0.split(separator: ",").compactMap { ThemeSkin(rawValue: String($0)) } }
+        for skin in only ?? ThemeSkin.allCases {
             UserDefaults.standard.set(skin.rawValue, forKey: "skin")
             try? await Task.sleep(for: .milliseconds(900))
             guard let window = delegate.window else { break }
@@ -1039,6 +1057,44 @@ import Nu9veTheme
                 print("QA skin \(skin.rawValue) about titled=\(about.styleMask.contains(.titled)) resizable=\(about.styleMask.contains(.resizable)) size=\(size(about.frame))")
                 about.orderOut(nil)
             }
+            // Flow runner fase 2c: the real window shrinks to `processing` (4:3), grows down with «Detalles», and
+            // comes back to the frame it had. Invented progress; nothing is applied.
+            let model = delegate.model
+            model.startCatchupRun()
+            try? await Task.sleep(for: .milliseconds(500))
+            let before = window.frame
+            model.flowRun?.stage = .applying
+            if let first = model.flowRunItems.first { model.beginFlowRunStep(first) }
+            let count = max(2, model.flowRunItems.count)
+            model.flowRun?.count = count
+            await model.showQAAction(.action, action: "copy", stage: "copying", [
+                "overall_done": .integer(182_000_000), "overall_total": .integer(410_000_000),
+                "files_done": .integer(19), "files_total": .integer(45),
+                "log": .array((17...19).map { Model.qaLogLine("copied", "\($0).mp3", "EDICION") }),
+                "current": .object(["name": .string("20.mp3"), "from": .string("Downloads"), "to": .string("EDICION"), "action": .string("copy")])])
+            note("QA skin \(skin.rawValue) before processing presentation=\(model.presentation) route=\(model.route) run=\(String(describing: model.flowRun?.stage)) zoomed=\(window.isZoomed) frame=\(size(window.frame))")
+            delegate.present(.processing)
+            note("QA skin \(skin.rawValue) after present presentation=\(model.presentation) returnMode=\(String(describing: model.flowRun?.returnMode))")
+            try? await Task.sleep(for: .milliseconds(900))
+            note("QA skin \(skin.rawValue) settled presentation=\(model.presentation) route=\(model.route) run=\(model.flowRun != nil) frame=\(size(window.frame))")
+            let processing = window.frame
+            capture(window, "processing-\(skin.rawValue).png")
+            model.toggleProcessingDetails()
+            try? await Task.sleep(for: .milliseconds(900))
+            let grown = window.frame
+            capture(window, "processing-details-\(skin.rawValue).png")
+            model.toggleProcessingDetails()
+            try? await Task.sleep(for: .milliseconds(900))
+            let shrunk = window.frame
+            delegate.present(.full)
+            try? await Task.sleep(for: .milliseconds(900))
+            let back = window.frame
+            let ok = model.presentation == .full && processing.width == WindowMode.processing.width
+                && grown.maxY == processing.maxY && grown.height > processing.height && shrunk == processing && back == before
+            note("QA skin \(skin.rawValue) processing \(size(before))→\(size(processing))→details \(size(grown))→\(size(shrunk))→\(size(back)) topKept=\(grown.maxY == processing.maxY) OK=\(ok)")
+            model.actionMonitors[.action] = nil
+            model.endFlowRun()
+            try? await Task.sleep(for: .milliseconds(400))
         }
         UserDefaults.standard.set(ThemeSkin.win9x.rawValue, forKey: "skin")
         try? await Task.sleep(for: .milliseconds(900))

@@ -91,7 +91,7 @@ Para trabajo simultáneo, definir superficie y archivos antes de empezar. UI/das
 
 ### QA visual aislada
 
-Los modos de depuración `--qa-snapshots DIR` (vistas offscreen) y `--qa-skins DIR` (ventana real en cada skin, zoom, Ajustes y pantalla completa) usan fixtures. El motor de Python, en cambio, busca Stalker en el `HOME` real (registro, `~/Movies/Stalker`, `~/Downloads`), aunque `NU9VE_MEDIA_HOME` esté aislado. Hay que correrlos siempre con los dos temporales y elegir el skin por argumento, sin tocar preferencias:
+Los modos de depuración `--qa-snapshots DIR` (vistas offscreen) y `--qa-skins DIR` (ventana real en cada skin, zoom, Ajustes, el modo «procesando» con sus detalles y pantalla completa; `--qa-skins-only win9x,gothic` corre sólo esos skins y el recorrido queda en `DIR/qa-skins.log`) usan fixtures. El motor de Python, en cambio, busca Stalker en el `HOME` real (registro, `~/Movies/Stalker`, `~/Downloads`), aunque `NU9VE_MEDIA_HOME` esté aislado. Hay que correrlos siempre con los dos temporales y elegir el skin por argumento, sin tocar preferencias:
 
 ```sh
 HOME=/tmp/nuun-qa/home NU9VE_MEDIA_HOME=/tmp/nuun-qa/home/media native/Nuun/.build/debug/Nuun --qa-snapshots /tmp/nuun-qa/out -appearance light -skin win9x

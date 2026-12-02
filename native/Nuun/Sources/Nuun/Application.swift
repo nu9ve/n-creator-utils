@@ -196,7 +196,18 @@ private extension NSToolbarItem.Identifier {
         let sameMode = model.presentation == mode && window.isVisible
         if model.presentation != mode && window.isVisible && !window.styleMask.contains(.fullScreen) { saveFrame() }
         window.minSize = NSSize(width: mode.minWidth, height: mode.minHeight)
-        withAnimation(.easeInOut(duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22)) { model.presentation = mode }
+        // Into or out of `processing` the content swaps without a SwiftUI transition: the outgoing progress screen
+        // keeps the skin's endless travel running and, animated, stayed on screen in Windows 9x and Gótico
+        // (--qa-skins, 2026-12-01). The window frame still animates below.
+        if mode == .processing || model.presentation == .processing {
+            var transaction = Transaction(); transaction.disablesAnimations = true
+            withTransaction(transaction) { model.presentation = mode }
+            // The root did not always take the new mode while the frame changed with it (--qa-skins, every skin
+            // but the first): a fresh root view makes the hosting view rebuild for it.
+            (window.contentView as? NSHostingView<WindowRoot>)?.rootView = WindowRoot(model: model)
+        } else {
+            withAnimation(.easeInOut(duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22)) { model.presentation = mode }
+        }
         if !sameMode && !window.styleMask.contains(.fullScreen) {
             let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
             var frame = savedFrame(mode, in: visible) ?? {

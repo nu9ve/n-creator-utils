@@ -340,7 +340,11 @@ Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](release
   - Al terminar vuelve al tamaño anterior, en Resultado.
   - En pantalla completa, con zoom o con una ventana que llena la pantalla, se queda la vista grande.
   - [Detalle](features/flow-runner.md#fase-2--progreso-y-modo-procesando)
-- Verificación: `swift build`, **68 pruebas Swift** (nuevas: la regla de entrar a `processing` y el crecimiento hacia abajo con «Detalles»), inglés sin faltantes y las capturas `flow-run-processing.png` y `flow-run-processing-details.png`. **No** se corrió `--qa-skins` (ventana real, roba el foco). Faltan la animación real, la vuelta al marco anterior y el Launchpad. Sin instalar.
+- Verificación: `swift build`, **68 pruebas Swift** (la regla de entrar a `processing` y el crecimiento hacia abajo), inglés sin faltantes y capturas sin ventana.
+  - **`--qa-skins` en ventana real, en los cinco skins:** 1180×900 → 480×360 → 640 con detalles, con el mismo borde de arriba → 480×360 → 1180×900, `OK=true` en todos. Hojas de contacto revisadas.
+  - **Arreglado en la misma corrida:** a veces el contenido no tomaba el modo nuevo mientras cambiaba el marco. Pasó en Windows 9x y Gótico, y en Macintosh cuando no iba después de Cristal: se quedaba la vista grande recortada. Ahora `present()` cambia el modo sin transición de SwiftUI y vuelve a asignar `rootView` al entrar o salir de `processing`.
+  - `--qa-skins` escribe `qa-skins.log` (stdout se pierde al cerrarse la app bajo un pipe) y acepta `--qa-skins-only win9x,gothic`.
+  - Faltan una tanda real y el Launchpad. Sin instalar.
 
 ### Recorrido de flujos, fase 2b: Aplicar con la vista de progreso · 2026-12-01
 
