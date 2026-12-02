@@ -1,0 +1,84 @@
+# Un solo recorrido para todos los flujos · propuesta 2026-12-01
+
+Propuesta para la siguiente sesión, que se retoma en otra computadora como prioridad. Viene del uso real del 1 dic, tras instalar `1ba069005a3e` ([STATUS](../STATUS.md#respaldo-vivo-de-mix-y-flujos-con-estado--2026-12-01)). Todavía no está implementada.
+
+## 0 · Primero: «Respaldar mix» falla con «Invalid relative path»
+
+**Qué pasa.** En la M1, con SSD1 y MEDIA502 conectados, la fila «Respaldar mix» muestra `Invalid relative path`. Las preferencias son correctas: `mix` y `003_curado/mix`. La causa está en los nombres de `SSD1/mix`: hay carpetas con `:`, como `lucho/Ambient Dance:L`, `lucho/cheras baile:L` y `lucho/Corridazos:L`. En el Finder se ven con `/`. `rules::relative` rechaza `:` para que las rutas sigan siendo válidas en Windows, y `living::apply` y el plan de la carpeta viva lo aplican a cada ruta.
+
+**Decisión pendiente del usuario.** Antes de decidir, comprobar qué guarda exFAT o el formato de MEDIA502 para esos nombres.
+- **a)** Saltar y reportar esos archivos en el plan («N nombres no se pueden copiar: …»). El resto se respalda. Es lo más seguro.
+- **b)** Copiarlos con un nombre traducido (`:` → `∶` o `_`) y guardar el nombre original en el manifiesto. Esto rompe la regla de «mismo árbol y nombres».
+- **c)** Renombrarlos en el SSD, lo hace el usuario.
+
+**En cualquier caso,** el error debe nombrar la ruta que falló. Hoy sólo dice `Invalid relative path`. Hace falta una prueba Rust con un nombre que tenga `:`, usando fixture y no SSD1.
+
+## 1 · El problema: cada flujo corre en un sitio distinto
+
+Hoy:
+- **Ingreso** (Fuente → Contenido → Destinos → Revisar → Ejecutar) sólo sirve para tarjetas y Stalker.
+- **«Poner al día»** es una hoja aparte con su lista, «Revisar selección», «Respaldar carpeta…» y el resumen «Lote: 1 de 1 intentados». No lleva a la vista de revisión ni al progreso del ingreso.
+- **Tandas de música y respaldo de mix:** hojas propias (`MusicBatchSheet`).
+- **Conversaciones:** se corren desde Ajustes, en ventanas emergentes, mientras la ventana principal queda atrás sin usarse.
+- **Copias entre discos, finales y cierres:** cada uno tiene su vista o su hoja.
+- **El progreso** a pantalla completa existe sólo para el ingreso. En modo ventana, la vista de ingreso ocupa mucho espacio para mostrar sólo barras, la animación y detalles.
+
+## 2 · La propuesta: «el recorrido»
+
+**Un recorrido, cualquier flujo.** La vista de ingreso pasa a ser *la* vista para procesar flujos, no sólo para importar SDs. Tiene las mismas etapas para todo:
+
+1. **Elegir.** Sólo cuando hace falta: fuente y contenido en tarjetas, proyecto en Stalker.
+2. **Revisar.** El plan de cada paso, uno debajo de otro: `PlanReview` del ingreso, el resumen de la tanda, el respaldo de mix, conversaciones, finales y copias de trabajo.
+3. **Aplicar.** El progreso común (`ActionProgress` / `ActionSnapshot`) con la animación, un paso tras otro.
+4. **Resultado.** Recibos y lo que falló, en su fila.
+
+**Dos formas de entrar:**
+- **Un flujo concreto,** como «Revisar tanda» en una fila, en Flujos → «Ahora» o en una tarjeta. Es un recorrido de un solo paso.
+- **«Poner al día»,** el botón del pie o el verde del Launchpad. Es un recorrido con los pasos marcados, que entra **directo en Revisar**. La hoja `SaveAllSheet` deja de ser el centro: la selección se hace en la lista de Inicio, que ya tiene casillas.
+
+**Modelo.** Un `FlowRun` en el `Model`, con pasos `[FlowRunStep]`. Cada paso tiene:
+- su tipo, que es el `SaveAllItem.Action` actual;
+- su estado: por revisar, listo, aplicando, hecho o falló;
+- su plan, su progreso y su resultado.
+
+Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «aplicar» de cada tipo. El motor no cambia: los mismos `*_plan` / `*_apply`, digests y locks.
+
+## 3 · Ventana: un modo «procesando» intermedio
+
+- **Pantalla completa o ventana a pantalla completa:** la ventana no se transforma. El progreso usa la vista grande.
+- **Modo ventana:** al empezar a aplicar, sea con un clic o por MIDI, la ventana se anima a un modo **horizontal intermedio** de unos 560×220. Muestra:
+  - la animación, el paso actual, la barra y el conteo;
+  - «Detalles», pausar y detener.
+
+  No hay mucho que tocar mientras corre, así que no hace falta el espacio del ingreso. Al terminar, vuelve al tamaño anterior en «Resultado».
+- **Compacta** (vertical, 440×700): se queda como está, para elegir fuente y destinos.
+- **Implementación:** `WindowMode` (`NuunCore/WindowMode.swift`) hoy tiene `compact`, `selection` y `full`. Se agrega `processing`, con animación entre modos al cambiar de etapa. Se respeta un tamaño que el usuario haya elegido.
+
+## 4 · Menos ventanas y hojas sueltas
+
+- Cuando estás en un flujo, se trabaja en **la ventana principal**. Ajustes → Conversaciones sólo configura (colecciones, disco, copia de trabajo). «Respaldar ahora» abre el recorrido en la ventana principal, no una ventana emergente.
+- Las hojas `MusicBatchSheet`, la revisión de copias de trabajo y la de finales pasan a ser pasos del recorrido.
+- Los popovers de configuración rápida, como Destinos de música, pueden quedarse.
+
+## 5 · Fases sugeridas
+
+| Fase | Qué | Aceptación |
+| --- | --- | --- |
+| 0 | Arreglar `:` en carpetas vivas según la decisión, con un error que nombre la ruta | Prueba Rust con fixture; «Respaldar mix» corre en la M1 |
+| 1 | `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
+| 2 | Modo de ventana `processing` y animación entre modos; el MIDI lo usa | Prueba en ventana y con Launchpad |
+| 3 | Ingreso de tarjeta y Stalker dentro del mismo recorrido, con su Elegir | El ingreso real sigue igual (puertas de [release](../release.md)) |
+| 4 | Conversaciones, copias entre discos, finales y cierres como pasos; retirar `SaveAllSheet` y las ventanas emergentes | Ajustes sólo configura |
+
+Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-flows.md#flujos-con-estado-real-y-mapa-de-discos--2026-12-01)). Ningún flujo se vuelve editable ni configurable antes de funcionar y aceptarse.
+
+## Dónde está el código hoy
+
+- `native/Nuun/Sources/Nuun/SaveAllView.swift`: `SaveAllSheet`, `runQuick`, `apply`, `openSaveAllItem`, `saveAllItems`.
+- `HomeCatchup.swift`: los pasos rápidos (`planMusic`, `applyMusic`, `runCatchupQuick`), `MusicBatchSheet` y `CatchupPanel`.
+- `IngestFlow.swift`: `IngestFlow`, `StepBar` e `IngestFooter`, las etapas que se reutilizan.
+- `Actions.swift`: `ActionLine` y la barra de progreso común.
+- `ControllerCatchup.swift`: el verde y el rojo del Launchpad.
+- `SuiteFlowsView.swift`: Conversaciones en Ajustes.
+- `NuunCore/WindowMode.swift` y `Application.swift`: los modos y el cambio de ventana (`changeMode`).
+- Motor: `engine/crates/nuun-media/src/living.rs` y `rules.rs`, para la fase 0.
