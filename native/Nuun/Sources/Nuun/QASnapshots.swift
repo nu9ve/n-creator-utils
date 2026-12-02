@@ -463,6 +463,14 @@ import Nu9veTheme
         model.route = .home
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("route-home.png"))
         await render(SaveAllSheet(model: model), size: NSSize(width: 550, height: 440), to: folder.appendingPathComponent("save-all.png"))
+        // Phase 1 of the flow runner: «Poner al día» opens Ingreso at Revisar with each step's plan.
+        model.musicPlans["music:vergalia"] = .object(["destination": .string("/Volumes/EDICION/mix/vergalia"), "existing": .integer(45),
+            "files": .array((1...45).map { .object(["source": .string("Downloads/vergalia/\($0).mp3"), "target": .string("mix/vergalia/\($0).mp3")]) })])
+        model.startCatchupRun()
+        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-review.png"))
+        model.flowRun = nil
+        model.musicPlans = [:]
+        model.route = .home
         await render(InboxView(model: model), size: NSSize(width: 1180, height: 1500), to: folder.appendingPathComponent("route-home-full.png"))
         await render(InboxView(model: model), size: NSSize(width: 820, height: 720), to: folder.appendingPathComponent("route-home-narrow.png"))
         await render(VStack { ForEach(model.projectIndex.prefix(4), id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 500), to: folder.appendingPathComponent("project-details.png"))

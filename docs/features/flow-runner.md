@@ -66,7 +66,7 @@ Lo que hoy hacen `runQuick`, `applySaveAllBatch` y `applyMusic` pasa a ser el «
 | Fase | Qué | Aceptación |
 | --- | --- | --- |
 | 0 | **Hecho en código:** `:` → `_` en el respaldo, y errores que nombran la ruta | Prueba Rust con fixture; falta que «Respaldar mix» corra en la M1 |
-| 1 | `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
+| 1 | **Hecha en código el 2026-12-01** ([FlowRun.swift](../../native/Nuun/Sources/Nuun/FlowRun.swift)); falta aceptarla en ventana. `FlowRun` y la ruta de recorrido: «Poner al día» y «Revisar tanda» entran a Revisar con los pasos rápidos (tandas, mix, conversaciones) | Capturas `--qa-snapshots`; el lote aplica igual que hoy |
 | 2 | Modo de ventana `processing` y animación entre modos; el MIDI lo usa | Prueba en ventana y con Launchpad |
 | 3 | Ingreso de tarjeta y Stalker dentro del mismo recorrido, con su Elegir | El ingreso real sigue igual (puertas de [release](../release.md)) |
 | 4 | Conversaciones, copias entre discos, finales y cierres como pasos; retirar `SaveAllSheet` y las ventanas emergentes | Ajustes sólo configura |
@@ -83,3 +83,19 @@ Mientras tanto, Flujos sigue mostrando «Falta» por flujo ([diseño](product-fl
 - `SuiteFlowsView.swift`: Conversaciones en Ajustes.
 - `NuunCore/WindowMode.swift` y `Application.swift`: los modos y el cambio de ventana (`changeMode`).
 - Motor: `engine/crates/nuun-media/src/living.rs` y `rules.rs`, para la fase 0.
+
+## Fase 1 · primer corte (2026-12-01)
+
+- **Qué entra al recorrido.** «Poner al día · N» del pie de Inicio abre Ingreso en **Revisar** con lo marcado. Las filas de música («Revisar tanda», «Revisar respaldo» en Inicio, en Tandas y en Flujos → Ahora) abren un recorrido de un solo paso.
+- **Ruta.** Mientras hay un `FlowRun`, la ruta Ingreso muestra `FlowRunView` (Revisar → Aplicar → Resultado).
+- **Cada paso muestra lo suyo:**
+  - un paso rápido de música, su plan (`MusicPlanSummary`);
+  - un plan de ingreso del lote, su texto de limpieza;
+  - un paso sin plan, su botón («Asignar y planear», «Preparar plan»…). Ese botón lleva al ingreso de siempre (`preparing`), y «Agregar al lote» o el rojo desde el primer paso **vuelven al recorrido**, no a la hoja.
+- **Aplicar.** Primero los pasos rápidos (`runCatchupQuick`, que encadena el respaldo de mix) y después `save_all_apply` con la revisión `save_all_review` de los planes del recorrido. Resultado dice qué pasó con cada paso. «Volver a Inicio» cierra el recorrido.
+- **Completada el mismo día:**
+  - **Todos los accesos abren el recorrido:** el pie de Inicio, «Poner al día…» de la barra, «Ver pendientes…» de un proyecto (filtrado por proyecto), el Launchpad y «Agregar al lote» de un ingreso empezado por su cuenta. Se puede abrir vacío.
+  - **Elegir dentro del recorrido:** «Otros pendientes» con «Agregar», y × en cada paso para quitarlo. Ambos guardan la misma selección del lote que las casillas de Inicio.
+  - **Verde y rojo del Launchpad** (`flowRunControllerStep`). El verde prepara el siguiente paso sin plan, una vez por visita, lee el plan de una tanda y después aplica si todo cabe. El rojo cancela si está aplicando, o cierra el recorrido y vuelve a donde estaba nüün.
+  - **La hoja `SaveAllSheet` queda como «Más opciones…»** (respaldar una carpeta, exports de misiones, el lote guardado). «Histórico Handycam…» está también en el recorrido. Pasar esas opciones al recorrido es la fase 4.
+- **Verificación:** `swift build`, 66 pruebas Swift, inglés sin faltantes y la captura `flow-run-review.png` con `--qa-snapshots` (pasos, otros pendientes, quitar y agregar). Sin instalar: el usuario decidió instalar al completar las cuatro fases. Falta probarlo en ventana y con el Launchpad.

@@ -195,7 +195,8 @@ extension Model {
                 previousStep()
             default:
                 // From the first step: back to «Poner al día» if it came from there, else to where nüün was.
-                if ingestFromSaveAll { route = .home; showSaveAll = true }
+                if ingestFromSaveAll && flowRun != nil { flowRun?.preparing = false; route = .ingest }
+                else if ingestFromSaveAll { openSaveAll() }
                 else if presentation == .compact { dismissCompact?() }
                 else if controllerReturn != nil { leaveFromController() }
                 else { route = .home }
@@ -216,6 +217,7 @@ extension AppDelegate {
         surface.onStep = { [weak self] step in
             guard let self else { return }
             if self.model.showSaveAll { self.model.controllerCommand = ControllerCommand(step: step) }
+            else if self.model.route == .ingest, let run = self.model.flowRun, !run.preparing { self.model.flowRunControllerStep(step) }
             else if self.model.route == .ingest { self.model.ingestControllerStep(step) }
         }
         surface.onSource = { [weak self] path in

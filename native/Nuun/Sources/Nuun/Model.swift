@@ -189,6 +189,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var musicStatus = ""
     /// What each quick step of «Poner al día» ended with, by item id: empty when it went well.
     var catchupOutcomes: [String: String] = [:]
+    /// Revisar → Aplicar → Resultado in Ingreso for «Poner al día» or one flow (FlowRun.swift).
+    var flowRun: FlowRun?
     var librarySection: LibrarySection = .projects
     var presentation: WindowMode = .full
     var profiles: [JSONValue] = []
@@ -1326,7 +1328,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         }
         guard canAdvanceIngest else {
             if ingestFromSaveAll && !error.isEmpty && reviewedPlan == nil {
-                route = .home; showSaveAll = true
+                if flowRun != nil { flowRun?.preparing = false; route = .ingest } else { openSaveAll() }
                 return
             }
             if !source.isEmpty && !contentLoaded && sourceKind != "delivery" { discover(); return }

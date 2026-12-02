@@ -14,7 +14,7 @@ Actualizado: 2026-12-01. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 
 0. **Prioridad de la siguiente sesión: [un solo recorrido para todos los flujos](docs/features/flow-runner.md).**
    - Fase 0, hecha en código: los nombres con `:` de `SSD1/mix/lucho` se respaldan con `_` y el SSD no cambia. Falta correr «Respaldar mix» en la M1.
-   - Después, `FlowRun`: «Poner al día» y cada flujo entran directo a Revisar en la vista de ingreso.
+   - Fase 1 hecha en código: `FlowRun`. «Poner al día», el Launchpad y cada flujo entran directo a Revisar en Ingreso. No se instala hasta terminar las cuatro fases.
    - Luego, un modo de ventana intermedio «procesando» y menos hojas y ventanas sueltas.
 1. **Launchpad:** validar la corrección de luces al volver de Resultado a Inicio. En la próxima ingesta, comprobar también el mapa de Resultado, el desplazamiento sostenido y el sentido del barrido. [Build y evidencia](docs/STATUS.md#ingresos-físicos-y-resultado-en-el-launchpad--2026-12-01)
 2. **Conversaciones:** validar en ventana la selección de ESSD, la vista previa de los historiales de ambas Macs y el resultado por destino. Configurar «Sugerir» cada tres días en la M1 y comprobar el aviso al volver a Inicio con los discos ya montados. [Flujo vigente](docs/features/suite-disks-flows.md#2-respaldo-de-conversaciones-por-dispositivo)

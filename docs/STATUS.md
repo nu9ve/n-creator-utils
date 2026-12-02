@@ -332,6 +332,17 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 Las anteriores, desde el 9 nov, están en la [bitácora del 9 al 29 nov](releases/status-log-2026-11-09_2026-11-29.md).
 
+### Recorrido de flujos, fase 1 · 2026-12-01
+
+- Todos los accesos a «Poner al día» (pie, barra, proyecto, Launchpad, «Agregar al lote») y las filas de música abren Ingreso en **Revisar → Aplicar → Resultado** (`FlowRun`, [FlowRun.swift](../native/Nuun/Sources/Nuun/FlowRun.swift)), no la hoja.
+  - Un paso sin plan lleva al ingreso de siempre y vuelve al recorrido al agregarse al lote.
+  - Dentro se agregan o quitan pendientes.
+  - Verde y rojo funcionan en el recorrido.
+  - La hoja queda como «Más opciones…».
+
+  [Detalle](features/flow-runner.md#fase-1--primer-corte-2026-12-01)
+- Verificación: `swift build`, 66 pruebas Swift, inglés sin faltantes y la captura `flow-run-review.png`. No se instala hasta completar las cuatro fases, por decisión del usuario.
+
 ### Respaldo vivo de mix y Flujos con estado · 2026-12-01
 
 - **Respaldo de la carpeta de trabajo de música.** Reemplaza el respaldo por tanda: `download_batch_archive_plan` recibe `work`, `work_folder`, `archive` y `folder` y planea `SSD/mix → respaldo/003_curado/mix` como una sola carpeta viva. Es incremental y va en un solo sentido, sin propagar borrados, con versiones en `_nuun/versions`. Sin cambios devuelve un plan sin `digest` y no lo guarda. Un respaldo interrumpido se retoma. `download_batch_archive_apply` aplica y marca `archived` cada tanda cuyas pistas están en el respaldo, comprobadas por hash. El historial trae `tracks`. Ninguna tanda real se había respaldado todavía, así que no hay nada que migrar. [Diseño](features/product-flows.md#enlaces-y-tandas-en-descargas)

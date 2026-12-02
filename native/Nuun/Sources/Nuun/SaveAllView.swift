@@ -181,7 +181,14 @@ extension Model {
         guard let reviewed = reviewedPlan, !busy, !saveAllUpdating else { return }
         let key = saveAllPlanKey(reviewed.display)
         saveAllProject = nil
-        showSaveAll = true
+        // Prepared from a run: back to its Revisar, with this plan as its step.
+        if flowRun != nil { flowRun?.preparing = false; route = .ingest }
+        else {
+            // Prepared on its own: «Agregar al lote» opens the run with what is checked and this plan.
+            let ids = saveAllItems.filter(saveAllSelectable).map(\.id).filter { $0 != key } + [key]
+            flowRun = FlowRun(ids: ids, title: String(localized: "Poner al día"))
+            route = .ingest
+        }
         // One plan, one key: the same plan (or another one of the same source) saved under another key leaves the
         // batch first, or the review refuses two plans with the same source.
         let stale = saveAllPlans.filter { other, plan in
@@ -198,9 +205,39 @@ extension Model {
         remove(stale[...])
     }
 
+    /// «Poner al día» from anywhere (the bar, a project, the controller): the run at Revisar with what is checked,
+    /// filtered to a project when one is given (2026-12-01, flow runner phase 1). The sheet is «Más opciones…».
     func openSaveAll(project: String? = nil) {
         saveAllProject = project
+        let items = saveAllItems(project: project).filter(saveAllSelectable)
+        startFlowRun(items, title: project.map { String(localized: "Pendientes de \($0)") } ?? String(localized: "Poner al día"))
+    }
+
+    func openSaveAllSheet() {
+        flowRun = nil
+        route = .home
         showSaveAll = true
+    }
+
+    /// The rows of «Poner al día», or those of one project: its title, its planned units or its Stalker sessions.
+    func saveAllItems(project: String?) -> [SaveAllItem] {
+        let items = saveAllItems
+        guard let project else { return items }
+        let key = project.lowercased()
+        return items.filter { item in
+            if item.title.lowercased() == key { return true }
+            if saveAllPlans[item.id]?.display["units"].array.contains(where: {
+                !$0["support"].bool && $0["project"].string.lowercased() == key
+            }) == true { return true }
+            if case .stalker(let root) = item.action {
+                return pendingCaptures.contains { capture in
+                    let tag = capture["tag"]["name"].string
+                    let title = tag.isEmpty ? capture["project_hint"]["name"].string : tag
+                    return capture["root"].string == root && title.lowercased() == key
+                }
+            }
+            return false
+        }
     }
 
     func loadSaveAll() {
@@ -269,25 +306,7 @@ struct SaveAllSheet: View {
             }
         }.sorted { $0.key < $1.key }
     }
-    private var displayedItems: [SaveAllItem] {
-        let items = model.saveAllItems
-        guard let project = model.saveAllProject else { return items }
-        let key = project.lowercased()
-        return items.filter { item in
-            if item.title.lowercased() == key { return true }
-            if model.saveAllPlans[item.id]?.display["units"].array.contains(where: {
-                !$0["support"].bool && $0["project"].string.lowercased() == key
-            }) == true { return true }
-            if case .stalker(let root) = item.action {
-                return model.pendingCaptures.contains { capture in
-                    let tag = capture["tag"]["name"].string
-                    let title = tag.isEmpty ? capture["project_hint"]["name"].string : tag
-                    return capture["root"].string == root && title.lowercased() == key
-                }
-            }
-            return false
-        }
-    }
+    private var displayedItems: [SaveAllItem] { model.saveAllItems(project: model.saveAllProject) }
     private var payload: [String: JSONValue] { ["plans": .array(plans.map { .string($0.1.document) })] }
 
     var body: some View {

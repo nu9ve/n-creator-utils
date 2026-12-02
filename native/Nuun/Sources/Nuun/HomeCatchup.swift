@@ -263,7 +263,7 @@ extension Model {
         case .closure(let project): openProjectClosure(project)
         case .localRelease(let capture): prepareLocalRelease(capture)
         case .job: open(.activity)
-        case .music(let step): musicReview = MusicReviewRequest(item: item.id, title: item.title, step: step)
+        case .music: startFlowRun([item], title: item.title)
         case .suite(let suggestion):
             switch suggestion["flow"].string {
             case "conversations_backup": Task { await runConversations(when: "now") }

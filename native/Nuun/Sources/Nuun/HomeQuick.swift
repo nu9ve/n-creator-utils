@@ -57,7 +57,8 @@ struct MusicQuickPanel: View {
             ForEach(model.downloadBatches, id: \.["name"].string) { batch in
                 let name = batch["name"].string
                 row(symbol: "music.note.list", title: name, detail: String(localized: "\(Int(batch["tracks"].double)) pistas")) {
-                    model.musicReview = MusicReviewRequest(item: "music:" + name, title: name, step: .transfer(name))
+                    if let item = model.musicCatchupItems.first(where: { $0.id == "music:" + name }) { model.startFlowRun([item], title: name) }
+                    else { model.musicReview = MusicReviewRequest(item: "music:" + name, title: name, step: .transfer(name)) }
                 }
                 .disabled(!model.volumeOnline(model.musicWork) || model.busy)
             }
@@ -73,7 +74,7 @@ struct MusicQuickPanel: View {
             }
             if let backup {
                 row(symbol: "externaldrive", title: backup.title, detail: backup.blocked ?? backup.detail) {
-                    model.musicReview = MusicReviewRequest(item: backup.id, title: backup.title, step: .backup)
+                    model.startFlowRun([backup], title: backup.title)
                 }
                 .disabled(backup.blocked != nil || model.busy)
             }

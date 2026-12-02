@@ -1524,3 +1524,16 @@
 "%lld nombres chocan con otro al cambiar «:» por «_» y se quedan sólo en el SSD: %@." = "%lld names clash with another when “:” becomes “_” and stay only on the SSD: %@.";
 "%lld nombres con «:» se guardan con «_» en el respaldo" = "%lld names with “:” are saved with “_” in the backup";
 "En el SSD no cambian (en el Finder se ven con «/»). El nombre original queda en el manifiesto del respaldo." = "They do not change on the SSD (Finder shows them with “/”). The original name stays in the backup's manifest.";
+"Aplicando, un paso tras otro." = "Applying, one step after another.";
+"Falló" = "Failed";
+"Lo que hará cada paso. Nada se mueve hasta «Aplicar»." = "What each step will do. Nothing moves until “Apply”.";
+"Lo que pasó con cada paso." = "What happened with each step.";
+"Lote: %lld de %lld planes aplicados" = "Batch: %lld of %lld plans applied";
+"Sin aplicar" = "Not applied";
+"Agregar" = "Add";
+"Más opciones…" = "More options…";
+"Nada que revisar. Agrega pendientes de abajo." = "Nothing to review. Add pending items below.";
+"Otros pendientes" = "Other pending items";
+"Pendientes de %@" = "Pending for %@";
+"Quitar del recorrido" = "Remove from the run";
+"Respaldar una carpeta, exports de misiones y el lote guardado" = "Back up a folder, mission exports and the saved batch";
