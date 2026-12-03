@@ -382,7 +382,12 @@ fn plan_with(
     Ok(value)
 }
 
-fn trash_parent(volume: &Root, rel: &str, device: u64, create: bool) -> Result<(PathBuf, String)> {
+pub(crate) fn trash_parent(
+    volume: &Root,
+    rel: &str,
+    device: u64,
+    create: bool,
+) -> Result<(PathBuf, String)> {
     volume.check()?;
     let (parent, name) = relative(rel)?
         .rsplit_once('/')

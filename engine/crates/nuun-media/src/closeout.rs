@@ -74,7 +74,17 @@ fn plan_with(
 ) -> Result<Value> {
     if let Some(key) = params.as_object().and_then(|map| {
         map.keys().find(|key| {
-            !["project_id", "archive", "work", "release_work", "review_id"].contains(&key.as_str())
+            ![
+                "project_id",
+                "archive",
+                "work",
+                "release_work",
+                "review_id",
+                "backup_only",
+                "retire_clipper",
+                "trash_editor",
+            ]
+            .contains(&key.as_str())
         })
     }) {
         require(
@@ -94,6 +104,28 @@ fn plan_with(
         .get("release_work")
         .map_or(Some(true), Value::as_bool)
         .ok_or_else(|| Error::new("invalid_request", "release_work debe ser booleano"))?;
+    let backup_only = params
+        .get("backup_only")
+        .map_or(Some(false), Value::as_bool)
+        .ok_or_else(|| Error::new("invalid_request", "backup_only debe ser booleano"))?;
+    let retire_clipper = params
+        .get("retire_clipper")
+        .map_or(Some(false), Value::as_bool)
+        .ok_or_else(|| Error::new("invalid_request", "retire_clipper debe ser booleano"))?;
+    require(
+        !(release_work && backup_only) && (!retire_clipper || release_work),
+        "invalid_request",
+        "Elige un respaldo sin retiro o un cierre completo",
+    )?;
+    let trash_editor = params
+        .get("trash_editor")
+        .map_or(Some(false), Value::as_bool)
+        .ok_or_else(|| Error::new("invalid_request", "trash_editor debe ser booleano"))?;
+    require(
+        !trash_editor || retire_clipper && cfg!(target_os = "macos"),
+        "invalid_request",
+        "La Papelera editorial requiere el retiro revisado de Clipper en macOS",
+    )?;
     if !params["review_id"].is_null() {
         require(
             params["review_id"].as_str().is_some_and(|id| {
@@ -125,7 +157,7 @@ fn plan_with(
             let published = item
                 .get("published")
                 .map_or_else(|| truthy(&settings["published"]), truthy);
-            if release_work || published {
+            if release_work || backup_only || published {
                 owned.push((id, item, published));
             }
         }
@@ -149,7 +181,11 @@ fn plan_with(
         require(
             !owned.is_empty(),
             "project_incomplete",
-            "Marca al menos un final como publicado",
+            if backup_only {
+                "Elige al menos un final para respaldar"
+            } else {
+                "Marca al menos un final como publicado"
+            },
         )?;
     }
     let archive = catalog.volume(archive)?;
@@ -216,7 +252,7 @@ fn plan_with(
             "Un final cambió; vuelve a vincularlo",
         )?;
         let mut copy_required = false;
-        let keep_work = volume["role"] == "work" && !published;
+        let keep_work = volume["role"] == "work" && (backup_only || !published);
         let mut archive_stamp = stamp.clone();
         let archive_path = if volume["role"] == "archive" {
             require(
@@ -352,7 +388,7 @@ fn plan_with(
         "No hay espacio para todos los finales seleccionados",
     )?;
     require(
-        release_work || !inventory.entries.is_empty(),
+        release_work || backup_only || !inventory.entries.is_empty(),
         "nothing_to_release",
         "Los finales publicados elegidos ya están en el respaldo",
     )?;
@@ -365,8 +401,13 @@ fn plan_with(
         "overlapping_roots",
         "Hay carpetas superpuestas; revisa las asociaciones",
     )?;
-    let (regenerable, transcript_plan) = if release_work {
+    let (regenerable, transcript_plan, retirements) = if release_work {
         let roots = transcripts::clipper_roots(&work, &inventory.editors)?;
+        let retirements = if retire_clipper {
+            editorial::retirement_plans(home, &catalog, &work, &roots, trash_editor)?
+        } else {
+            Vec::new()
+        };
         let (regenerable, notes) = editorial::regenerables(home, &catalog, work_root, &roots);
         inventory.retained.extend(notes);
         let transcripts =
@@ -377,9 +418,9 @@ fn plan_with(
                     &["transcripts-export", &root.to_string_lossy()],
                 )
             })?;
-        (regenerable, transcripts)
+        (regenerable, transcripts, retirements)
     } else {
-        (Vec::new(), Value::Null)
+        (Vec::new(), Value::Null, Vec::new())
     };
     progress.stage = "inspecting_clipper";
     progress.meter.current.clear();
@@ -409,6 +450,7 @@ fn plan_with(
         && inventory.entries.is_empty()
         && copies.is_empty()
         && regenerable.is_empty()
+        && retirements.is_empty()
         && !truthy(&transcript_plan["files"])
         && group
             .iter()
@@ -427,6 +469,12 @@ fn plan_with(
         "closure_group": group.iter().map(|(id, _)| id).collect::<Vec<_>>(), "closure_group_titles": titles,
         "clipper_regenerable": regenerable, "clipper_files": count("files"), "clipper_bytes": count("bytes"), "clipper_cleaned": {},
         "transcripts": transcript_plan, "already_complete": already_complete});
+    if backup_only {
+        value["closure_backup_only"] = json!(true);
+    }
+    if !retirements.is_empty() {
+        value["clipper_retirements"] = json!(retirements);
+    }
     value["digest"] = json!(digest(&value));
     let _lock = writer_lock(home)?;
     check_decisions(&Catalog::open(home)?, &value)?;
@@ -688,7 +736,7 @@ fn apply_with(
     home: &Path,
     backend: &dyn Backend,
     params: &Value,
-    acquire: impl FnOnce() -> Result<Guard>,
+    acquire: impl Fn() -> Result<Guard>,
 ) -> Result<Value> {
     let catalog = Catalog::open(home)?;
     let mut plan = release::stored_plan(&catalog, params)?;
@@ -702,6 +750,7 @@ fn apply_with(
     validate_shape(&plan)?;
     if plan["state"] == "completed" {
         editorial::cleanup(home, &mut plan)?;
+        trash_editors(home, backend, &mut plan, &acquire)?;
         plan["closure_settings"] = closure_settings(&catalog, &project)?;
         return Ok(plan);
     }
@@ -710,14 +759,6 @@ fn apply_with(
         "confirmation_required",
         "Confirma el plan revisado antes de completar",
     )?;
-    let guard = if plan["entries"]
-        .as_array()
-        .is_some_and(|entries| !entries.is_empty())
-    {
-        Some(acquire()?)
-    } else {
-        None
-    };
     let progress_catalog = WritableCatalog::open(home)?;
     let mut progress = ActionProgress::closure(
         &progress_catalog,
@@ -737,6 +778,35 @@ fn apply_with(
     release::check_source(backend, &plan)?;
     let origin = Root::open(Path::new(text(&plan, "source_root")))?;
     release::validate_remaining(&origin, &plan)?;
+    let mut copy_finals = || -> Result<()> {
+        for copy in plan["closure_copies"].as_array().into_iter().flatten() {
+            progress.stage = "copying_finals";
+            progress.report()?;
+            let _lock = writer_lock(home)?;
+            check_decisions(&Catalog::open(home)?, &plan)?;
+            let catalog = WritableCatalog::open(home)?;
+            crate::transfer::Transfer::new(home, &catalog, backend, &|_, _| Ok(()))
+                .apply(copy, text(copy, "digest"))?;
+        }
+        Ok(())
+    };
+    let retire = truthy(&plan["clipper_retirements"]);
+    if retire {
+        copy_finals()?;
+        let archive = catalog.volume(text(&plan, "archive_id"))?;
+        volumes::check(backend, &archive)?;
+        let target = Root::open(Path::new(text(&archive, "root")))?;
+        verify_finals(&target, &origin, &plan, false)?;
+        editorial::retire(home, backend, &plan)?;
+    }
+    let guard = if plan["entries"]
+        .as_array()
+        .is_some_and(|entries| !entries.is_empty())
+    {
+        Some(acquire()?)
+    } else {
+        None
+    };
     let paths = release::replacements(&plan);
     let inspect = |paths: &[(String, Option<String>)]| match &guard {
         Some(guard) => guard.inspect(paths),
@@ -754,15 +824,10 @@ fn apply_with(
         "dependencies_blocked",
         blockers.join("; "),
     )?;
-    for copy in plan["closure_copies"].as_array().into_iter().flatten() {
-        progress.stage = "copying_finals";
-        progress.report()?;
-        let _lock = writer_lock(home)?;
-        check_decisions(&Catalog::open(home)?, &plan)?;
-        let catalog = WritableCatalog::open(home)?;
-        crate::transfer::Transfer::new(home, &catalog, backend, &|_, _| Ok(()))
-            .apply(copy, text(copy, "digest"))?;
+    if !retire {
+        copy_finals()?;
     }
+    drop(copy_finals);
     if truthy(&consumers["relinks"])
         || catalog
             .get(&format!("release-relink-intent:{id}"))?
@@ -791,8 +856,35 @@ fn apply_with(
     let mut result = release::apply_reviewed(home, backend, params, inspect, &|_, _| Ok(()), true)?;
     drop(guard);
     editorial::cleanup(home, &mut result)?;
+    trash_editors(home, backend, &mut result, &acquire)?;
     result["closure_settings"] = closure_settings(&Catalog::open(home)?, &project)?;
     Ok(result)
+}
+
+fn trash_editors(
+    home: &Path,
+    backend: &dyn Backend,
+    plan: &mut Value,
+    acquire: &impl Fn() -> Result<Guard>,
+) -> Result<()> {
+    if !plan["clipper_retirements"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|item| item["trash"].is_object())
+    {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    return editorial::trash_retired_folders(home, backend, plan, &acquire()?);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (home, backend, acquire);
+        Err(Error::new(
+            "platform_unavailable",
+            "La Papelera editorial requiere macOS",
+        ))
+    }
 }
 
 pub(crate) fn validate_shape(plan: &Value) -> Result<()> {
@@ -811,6 +903,7 @@ pub(crate) fn validate_shape(plan: &Value) -> Result<()> {
         "Revisa un plan nuevo antes de completar el cierre",
     )?;
     let full = plan["closure_finish"] == true;
+    let backup_only = plan["closure_backup_only"] == true;
     let scopes = plan["closure_scopes"].as_array();
     let entries = plan["entries"].as_array();
     let finals = plan["closure_finals"].as_array();
@@ -838,7 +931,8 @@ pub(crate) fn validate_shape(plan: &Value) -> Result<()> {
                     })
             })
             && entries.is_some_and(|entries| {
-                (full || !entries.is_empty())
+                (full || backup_only || !entries.is_empty())
+                    && (!backup_only || entries.is_empty())
                     && entries.iter().all(|entry| match text(entry, "category") {
                         "raw" => {
                             full && in_scope(entry, "raw") && entry["archive_path"].is_string()
@@ -862,6 +956,16 @@ pub(crate) fn validate_shape(plan: &Value) -> Result<()> {
                     })
             })
             && finals.is_some()
+            && (!backup_only
+                || !full
+                    && finals.is_some_and(|items| {
+                        !items.is_empty()
+                            && items.iter().all(|item| {
+                                item["original"]["volume_id"] != plan["work_id"]
+                                    || item["keep_work"] == true
+                            })
+                    }))
+            && (full || !truthy(&plan["clipper_retirements"]))
             && (full || !truthy(&plan["clipper_regenerable"]) && !truthy(&plan["transcripts"])),
         "invalid_plan",
         "El plan no contiene las asociaciones y ámbitos revisados",
@@ -1330,6 +1434,120 @@ esac
         })
         .unwrap();
         assert_eq!(result["state"], "completed");
+    }
+
+    #[test]
+    fn backup_only_verifies_unpublished_deliveries_and_leaves_the_project_open() {
+        let s = fixture();
+        let plan = plan(
+            &s.home,
+            &s.backend,
+            &json!({"project_id":"p1","archive":"MEDIA",
+            "work":"EDICION","release_work":false,"backup_only":true}),
+        )
+        .unwrap();
+        assert_eq!(plan["entries"], json!([]));
+        assert_eq!(plan["closure_copies"].as_array().unwrap().len(), 2);
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        let done = apply_with(&s.home, &s.backend, &args, || {
+            panic!("backup-only does not need release exclusion")
+        })
+        .unwrap();
+        assert_eq!(done["state"], "completed");
+        for final_ in done["closure_finals"].as_array().unwrap() {
+            let original = s.work.join(text(&final_["original"], "path"));
+            let copy = s.archive.join(text(final_, "archive_path"));
+            assert_eq!(
+                std::fs::read(original).unwrap(),
+                std::fs::read(copy).unwrap()
+            );
+        }
+        assert!(
+            Catalog::open(&s.home)
+                .unwrap()
+                .get("project-released:p1")
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn verified_editor_snapshot_precedes_the_public_retirement() {
+        exercise_retirement(false);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn retired_work_folder_moves_to_trash_only_after_closeout() {
+        exercise_retirement(true);
+    }
+
+    fn exercise_retirement(trash: bool) {
+        let s = editorial_fixture();
+        let root = s.work.join(CLIPPER);
+        let operation = "11111111-2222-4333-8444-555555555555";
+        let digest = "b".repeat(64);
+        let backup = s.archive.join(format!(
+            "004_datos/clipper/proyectos/{operation}/clipper-project.json"
+        ));
+        let document = json!({"schema":"clipper-project-retirement/1","action":"retire_editor_only",
+            "project_root":root,"manifest_sha256":nu9ve_json::sha256_hex(b"{}"),"operation_id":operation,"digest":digest});
+        let mut receipt = document.clone();
+        receipt["status"] = json!("retired");
+        let retire = format!(
+            r#"retire-plan) cat <<'JSON'
+{document}
+JSON
+;;
+retire)
+[ -f '{backup}' ] && [ -f '{pending}' ] && [ -f '{raw}' ]
+mv '{active}' '{retired}'
+printf '%s\n' '{receipt}' ;;
+"#,
+            backup = backup.display(),
+            pending = s.work.join(UNPUBLISHED).display(),
+            raw = s.work.join(RAW).display(),
+            active = root.join("clipper-project.json").display(),
+            retired = root.join("clipper-retired-project.json").display()
+        );
+        patch_clipper(&s, "*) exit 9 ;;", &format!("{retire}*) exit 9 ;;"));
+        let params = json!({"project_id":"p1","archive":"MEDIA","work":"EDICION",
+            "retire_clipper":true,"trash_editor":trash});
+        if trash {
+            assert_eq!(
+                plan(&s.home, &s.backend, &params).unwrap_err().code,
+                "editor_folder_protected"
+            );
+            std::fs::remove_dir_all(
+                s.work
+                    .join("001_proyectos/general/intro/renders/Keep.fcpbundle"),
+            )
+            .unwrap();
+            put(&s.home, "retry-cleanup", b"");
+        }
+        let plan = plan(&s.home, &s.backend, &params).unwrap();
+        assert_eq!(plan["clipper_retirements"].as_array().unwrap().len(), 1);
+        assert!(!backup.exists());
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        let result = run(&s, &args).unwrap();
+        assert_eq!(result["state"], "completed");
+        assert_eq!(std::fs::read(backup).unwrap(), b"{}");
+        if trash {
+            let retired = &result["clipper_trashed"][0];
+            assert!(!root.parent().unwrap().exists());
+            assert!(
+                s.work
+                    .join(text(retired, "path"))
+                    .join("clipper/clipper-retired-project.json")
+                    .is_file()
+            );
+        } else {
+            assert!(root.join("clipper-retired-project.json").is_file());
+        }
+        assert!(s.work.join(UNPUBLISHED).is_file());
+        assert!(!s.work.join(RAW).exists());
+        assert!(!s.work.join(RENDER).exists());
+        assert_eq!(run(&s, &args).unwrap()["state"], "completed");
     }
 
     #[test]

@@ -1001,6 +1001,36 @@ mod tests {
     }
 
     #[test]
+    fn a_long_track_name_is_kept_when_a_folder_backup_resumes() {
+        let s = crate::volumes::test_backend::setup();
+        let filename = format!("{}.mp3", "long-track-".repeat(22));
+        let track = format!("set/{filename}");
+        let bytes = b"long track contents";
+        std::fs::create_dir(s.card.join("set")).unwrap();
+        std::fs::write(s.card.join(&track), bytes).unwrap();
+        let reviewed = review_of(&s, "mix").unwrap();
+        let params = json!({"plan_id":reviewed["id"],"digest":reviewed["digest"]});
+        let error = apply_with(&s.home, &s.backend, &params, &|stage, _| {
+            require(stage != "after_copy", "interrupted", "fixture")
+        })
+        .unwrap_err();
+        assert_eq!(error.code, "interrupted");
+
+        let result = apply(&s.home, &s.backend, &params).unwrap();
+        assert_eq!(result["result"]["adopted"], 1);
+        let archived = s.archive.join("mix").join(&track);
+        assert_eq!(std::fs::read(&archived).unwrap(), bytes);
+        assert_eq!(std::fs::read(s.card.join(&track)).unwrap(), bytes);
+        assert_eq!(
+            std::fs::read_dir(archived.parent().unwrap())
+                .unwrap()
+                .count(),
+            1
+        );
+        assert_eq!(review_of(&s, "mix").unwrap()["unchanged"]["files"], 1);
+    }
+
+    #[test]
     fn an_archive_file_that_went_missing_is_copied_again() {
         let s = crate::volumes::test_backend::setup();
         take(&s);

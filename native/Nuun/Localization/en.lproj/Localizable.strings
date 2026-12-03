@@ -1560,3 +1560,25 @@
 "Ya hay un respaldo de conversaciones en curso" = "A conversations backup is already running";
 "Completando %@" = "Completing %@";
 "Copiando a %@" = "Copying to %@";
+
+/* Deliveries and optional editorial retirement */
+"Entregas respaldadas; las copias de trabajo siguen en su sitio" = "Deliveries backed up. The working copies are still in place.";
+"Sólo respaldar…" = "Back up only…";
+"Respaldar entregas" = "Back up deliveries";
+"Retirar edición de Clipper al completar" = "Retire Clipper edit on completion";
+"Primero se respaldan los finales y el manifiesto editorial. Clipper retira la edición activa y conserva su carpeta." = "Finals and the editor manifest are backed up first. Clipper retires the active edit and keeps its folder.";
+"Retiro editorial de Clipper" = "Clipper edit retirement";
+"Después del retiro se vuelven a comprobar las dependencias antes de liberar archivos." = "After retirement, dependencies are checked again before files are removed.";
+"%lld verticales por publicar · Revisar respaldo y cierre" = "%lld vertical videos awaiting publication · Review backup and closeout";
+"Cierre revisado" = "Reviewed closeout";
+"%lld entregas se conservan en el SSD · %lld archivos para retirar" = "%lld deliveries stay on the SSD · %lld files to remove";
+"Se omite en este recorrido porque comparte entregas con un cierre revisado." = "Skipped in this run because some deliveries are included in a reviewed closeout.";
+"Enviar la carpeta editorial a la Papelera" = "Move the edit folder to the Trash";
+"Primero se respaldan los finales y el manifiesto editorial. La Papelera conserva la carpeta hasta que la vacíes." = "Finals and the editor manifest are backed up first. The folder remains in the Trash until you empty it.";
+"Carpeta editorial a la Papelera" = "Edit folder to Trash";
+"Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar." = "Back up project deliveries and keep the ones you still need to publish on the working disk.";
+"Paso opcional del cierre" = "Optional closeout step";
+"Esperar a que se publiquen todas las entregas" = "Wait until all deliveries are published";
+"Aún quedan entregas por publicar. Puedes respaldarlas mientras esperas." = "Some deliveries are still awaiting publication. You can back them up in the meantime.";
+"Clipper disponible" = "Clipper available";
+"Clipper no detectado" = "Clipper not detected";

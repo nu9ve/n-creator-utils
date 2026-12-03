@@ -95,8 +95,11 @@ extension Model {
                                      action: .work(Set(assets.map(\.["id"].string)))))
         }
         for project in projectClosures.filter({ $0["needs_release"].bool }) + suggestedProjectClosures {
+            let waiting = Int(project["unpublished_verticals"].double)
+            let detail = waiting > 0 ? String(localized: "\(waiting) verticales por publicar · Revisar respaldo y cierre")
+                : String(localized: "Revisar entregas y dependencias")
             items.append(SaveAllItem(id: "closure:" + project["id"].string, title: project["title"].string,
-                                     detail: String(localized: "Revisar entregas y dependencias"), action: .closure(project)))
+                                     detail: detail, action: .closure(project)))
         }
         for capture in captureSessions where capture["archived"].bool && capture["status"].string == "completed" {
             let path = capture["path"].string
@@ -248,7 +251,6 @@ extension Model {
                 saveAllPlans = try data["plans"].object.mapValues { try ReviewedPlan(document: $0.string) }
                 excludedSaveAllItems = Set(data["excluded"].array.map(\.string))
                 if params == nil {
-                    saveAllResult = data["last_result"] == .null ? nil : data["last_result"]
                     saveAllCollections = data["collections"].array
                     // After this update ends: unclear new items start unchecked (ControllerCatchup.swift).
                     Task { @MainActor in self.applyDefaultSelection() }

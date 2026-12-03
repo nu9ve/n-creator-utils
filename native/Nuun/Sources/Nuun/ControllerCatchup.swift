@@ -140,7 +140,7 @@ extension Model {
 
     /// What «Aplicar lote» keeps after a batch: the result, and the applied plans leave the draft.
     func recordSaveAllResult(_ result: JSONValue, applied snapshot: [(key: String, value: ReviewedPlan)]) {
-        saveAllResult = result
+        flowRun?.batchResult = result
         let attempted = Set(result["results"].array.filter { $0["error"] == .null }.map(\.["id"].string))
         for (key, plan) in snapshot where attempted.contains(plan.display["id"].string) {
             saveAllPlans.removeValue(forKey: key)

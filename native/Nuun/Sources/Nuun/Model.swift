@@ -233,7 +233,6 @@ enum OperationScope { case ingest, library, space, settings, source }
     var excludedSaveAllItems: Set<String> = []
     var saveAllHomeTarget: String?
     var saveAllPlans: [String: ReviewedPlan] = [:]
-    var saveAllResult: JSONValue?
     var saveAllUpdating = false
     var saveAllError = ""
     var saveAllCollections: [JSONValue] = []

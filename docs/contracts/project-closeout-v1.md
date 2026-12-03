@@ -1,5 +1,11 @@
 # Cierre de proyectos · primera entrega · 2026-11-04
 
+## Respaldo antes de publicar y retiro de Clipper · 2026-12-02
+
+- **Sólo respaldar** (`backup_only: true`, `release_work: false`) verifica las entregas elegidas, incluidas las pendientes de publicar, y conserva sus ubicaciones de trabajo. No declara el proyecto terminado ni retira fuentes o intermedios.
+- **Completar y liberar** puede incluir `retire_clipper: true`. El plan congela la revisión pública de Clipper. El motor comprueba los finales y las fuentes, respalda y relee el manifiesto editorial en `004_datos/clipper/proyectos/<operation_id>/`, y pide a Clipper retirar esa revisión. Antes de retirar archivos del SSD vuelve a consultar dependencias. La copia de trabajo de un final sin publicar sigue donde estaba.
+- **Carpeta editorial a la Papelera** (`trash_editor: true`, macOS) requiere un retiro confirmado. Se inventaría la carpeta completa antes de aprobar. Sólo aplica a una carpeta editorial dedicada con `clipper/`, `renders/` y soporte de Finder. Bibliotecas protegidas, enlaces, archivos nuevos o modificados y consumidores activos bloquean el traslado. Se comprueban la identidad del disco, el snapshot editorial y los finales. El movimiento se registra para reanudarlo y usa la Papelera de ese disco. El espacio de lo enviado allí se recupera al vaciarla. Los raws y renders revisados siguen el retiro journalizado del cierre.
+
 Decisión del usuario: conservar fuentes originales y finales. Los intermedios
 identificados se descartan sin respaldo, con consentimiento explícito; es la
 excepción nueva a la regla de exigir copia de todo. Lo desconocido se conserva.

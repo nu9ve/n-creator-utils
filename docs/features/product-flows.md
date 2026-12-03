@@ -157,8 +157,8 @@ Falta, por dueño:
 
 | Dueño | Cambio |
 | --- | --- |
-| Kyū | Aceptar `camera_bundle` en [`photo_sources`](../../../../ai/kyu/core/crates/kyu-core/src/nuun.rs) para que lleguen los pares RAW+JPG |
-| Kyū | Resolver el comando: `nu9ve` es un alias de shell y no existe en `PATH` para una app abierta desde Finder. Hasta tener un ejecutable instalado hay que fijar `KYU_NUUN_COMMAND` |
+| Kyū | Implementado: `photo_sources` importa pares RAW+JPG desde `camera_bundle.editable_members`. Falta aceptar con fotos reales. |
+| Kyū | Implementado: encuentra el motor instalado mediante el registro de apps y ofrece «Importar desde nüün». |
 | Kyū | Exponer un deep link para abrir un proyecto y una lectura de decisiones por `nuun_asset_id` |
 | nüün | Botón «Abrir en Kyū» al terminar el ingreso, sólo si Kyū está disponible, y comando estable instalado |
 | nüün | «Importar entrega» desde UI y, a futuro, deep link «ingresar esta tarjeta» (pedido por Kyū) |
@@ -323,6 +323,14 @@ Para evidencia y puertas vigentes, consultar [STATUS](../STATUS.md#por-área) y 
 2. **Edición guiada.** Duplicar, validar, previsualizar, guardar y activar una variante. Probar que un cambio posterior deja intacto un plan ya revisado y que la app y la CLI pueden producir el mismo resultado.
 3. **Edición visual avanzada.** Conectar bloques compatibles, inspeccionar ramas, usar teclado y deshacer. Coordinar el componente visual con la propuesta de `Nu9veNodeCanvas` que nace en nove. El modelo de flujo, los planificadores y las políticas de media siguen siendo de nüün.
 4. **Extensiones.** Activar preparación y, cuando exista evidencia física, copias automáticas por receta. Agregar más tipos de pasos cuando un caso real los necesite. El plan revisado y la verificación de destinos requeridos siguen gobernando limpieza y liberación.
+
+#### Finales y retiro editorial opcional · propuesta del 2026-12-02
+
+La plantilla de Finales separa tres decisiones: selección definitiva de entregas, respaldo verificado y publicación. Un conjunto de verticales recién exportado se agrupa por proyecto como candidato en «Poner al día». La persona puede respaldarlo aunque siga pendiente de publicar y las copias para publicar se quedan en el SSD. El respaldo de publicados sigue funcionando por su carpeta existente. Los nombres ayudan a agrupar y a encontrar variantes para revisión. La identidad del proyecto, las confirmaciones y los recibos gobiernan los cambios de estado.
+
+- **Nodo opcional «Retirar edición de Clipper».** La receta puede dejarlo apagado, ofrecerlo tras respaldar las entregas definitivas o esperar a que estén publicadas. Se presenta en el mismo plan revisado, con sus efectos y motivos de bloqueo. La variante de respaldo antes de publicación conserva las copias para publicar. Detectar Clipper/neuf permite ofrecer abrir el proyecto o añadir el paso. La capacidad pública de Clipper determina si el paso puede preparar un retiro. [Autoridad editorial y límites](../contracts/project-closeout-v1.md#autoridades-y-alcance).
+- **Ejecución del primer corte.** Verificar finales y guardar una copia del manifiesto editorial antes de retirar. Usa el plan, el digest y el recibo públicos de Clipper. Un trabajo activo, una cola, una revisión nueva o dependencias desconocidas bloquean el paso y se muestran en Resultado. Se conservan las comprobaciones de raws y renders. El traslado opcional de la carpeta editorial inventariada a la Papelera permite retirarla de la ruta de trabajo. [Reglas vigentes](../contracts/project-closeout-v1.md#respaldo-antes-de-publicar-y-retiro-de-clipper--2026-12-02).
+- **Configuración.** Flujos → Finales muestra la secuencia al centro y los ajustes de retiro al lado cuando hay espacio. También pueden cambiarse en la revisión de cada proyecto. El editor general con nodos editables y el acceso directo a Clipper/neuf quedan pendientes. El primer piloto es un grupo de verticales pendientes de publicar y otro en `03_subidos`, con y sin el paso de Clipper.
 
 ## Fases
 

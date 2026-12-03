@@ -130,10 +130,11 @@ extension Model {
                 [FlowBlock(symbol: "internaldrive", title: String(localized: "Liberar original"), detail: retainStalkerSource ? String(localized: "Desactivado en Ajustes → Capturas") : String(localized: "Al terminar, si todo pasó"), step: retainStalkerSource ? .manual : .confirmed)]],
                 disks: mediaDisks,
                 gaps: [String(localized: "Silenciar los sonidos de la Mac mientras Stalker graba (decisión pendiente)")]),
-            ProductFlow(id: "finals", symbol: "checkmark.seal", title: "Finales", summary: "Tus finales siguen en el disco de edición mientras los usas. Lo que mueves a la carpeta de publicados es lo que toca respaldar y después liberar.", maturity: .toValidate, stages: [
+            ProductFlow(id: "finals", symbol: "checkmark.seal", title: "Finales", summary: "Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar.", maturity: .toValidate, stages: [
                 [FlowBlock(symbol: "folder", title: String(localized: "Finales en \(editing)"), detail: String(localized: "Esperan publicarse: \(waiting)"), step: .manual)],
-                [FlowBlock(symbol: "paperplane", title: String(localized: "Publicar y mover a subidos"), detail: String(localized: "Por respaldar: \(due)"), step: .manual)],
                 [FlowBlock(symbol: "externaldrive.fill", title: backup, detail: copy, step: .confirmed)],
+                [FlowBlock(symbol: "paperplane", title: String(localized: "Publicar y mover a subidos"), detail: String(localized: "Por respaldar: \(due)"), step: .manual),
+                 FlowBlock(symbol: "film", title: String(localized: "Retiro editorial de Clipper"), detail: String(localized: "Paso opcional del cierre"), step: .confirmed)],
                 [FlowBlock(symbol: "trash", title: String(localized: "Liberar de \(editing)"), detail: String(localized: "Sólo lo ya verificado; puedes conservarlo en el plan"), step: .confirmed)]],
                 disks: [FlowDisk(id: work, use: String(localized: "Finales")), FlowDisk(id: archive, use: String(localized: "Respaldo"))],
                 gaps: [String(localized: "Aceptación física del respaldo y la liberación de publicados")]),
@@ -242,7 +243,20 @@ struct FlowsView: View {
                                 .font(.caption).foregroundStyle(.secondary).fixedSize()
                         }
                         FlowNow(model: model, items: items.filter { model.flowID($0) == selected.id })
-                        FlowPipeline(flow: selected)
+                        if selected.id == "finals" {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(alignment: .top, spacing: 12) {
+                                    FlowPipeline(flow: selected).frame(minWidth: 430)
+                                    FinalsRetirementSettings(clipperAvailable: model.clipperAvailable).frame(width: 244)
+                                }
+                                VStack(alignment: .leading, spacing: 10) {
+                                    FlowPipeline(flow: selected)
+                                    FinalsRetirementSettings(clipperAvailable: model.clipperAvailable)
+                                }
+                            }
+                        } else {
+                            FlowPipeline(flow: selected)
+                        }
                         FlowLegend()
                         FlowDisksAndGaps(model: model, flow: selected)
                         if selected.id == "finals" { FinalsFolders(model: model) }
@@ -544,6 +558,29 @@ struct FlowLegend: View {
 }
 
 /// One row per profile: which folder means «published», and what that leaves due, waiting and already backed up.
+struct FinalsRetirementSettings: View {
+    let clipperAvailable: Bool
+    @AppStorage("retireClipperWithCloseout") private var retire = false
+    @AppStorage("trashEditorWithCloseout") private var trash = false
+    @AppStorage("retireClipperAfterPublication") private var waitForPublication = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            SectionTitle("Retiro editorial de Clipper")
+            Label(clipperAvailable ? "Clipper disponible" : "Clipper no detectado",
+                  systemImage: clipperAvailable ? "checkmark.circle" : "questionmark.circle")
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle("Retirar edición de Clipper al completar", isOn: $retire)
+            if retire {
+                Toggle("Esperar a que se publiquen todas las entregas", isOn: $waitForPublication)
+                Toggle("Enviar la carpeta editorial a la Papelera", isOn: $trash)
+            }
+        }
+        .toggleStyle(.checkbox).font(.callout)
+        .modifier(Panel())
+    }
+}
+
 struct FinalsFolders: View {
     @Bindable var model: Model
     private var groups: [JSONValue] { model.finals?["groups"].array ?? [] }

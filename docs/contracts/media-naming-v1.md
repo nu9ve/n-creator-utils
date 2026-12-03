@@ -59,7 +59,7 @@ En Rust, un MP4 Canon con miniatura EXIF interna aporta su propio modelo y `Date
 | `001_raw/metadata/<familia>/support/AAAA/MM/<DDMM-HHMMSS>_<PAIS>-<PROYECTO>_<FUENTE>/<árbol original>` | Índices, miniaturas, `AVF_INFO`, `PRIVATE/SONY`: árbol de la tarjeta para reconstruirla. |
 | `004_datos/clipper/transcripts/AAAA/MM/<nombre del clip archivado>/<archivo original>` | Transcripciones vigentes de Clipper (`.transcript.json`, `.provider-response.json`, `.srt`, `.vtt`, `.ass`), con el `AAAA/MM` y el nombre del miembro archivado en `001_raw`. Una versión nueva se guarda al lado con `.vAAAAMMDDTHHMMSS`, sin reemplazar la anterior. [Contrato](clipper-transcripts-v1.md), 2026-11-07. |
 
-Copias aterrizan como `.<nombre>.ncpartial`, se verifican por lectura y se renombran sin reemplazar nada. Un archivo idéntico ya presente se adopta; uno distinto bloquea el plan en revisión.
+Las copias se escriben en un archivo temporal hermano. Normalmente se usa `.<nombre>.ncpartial`. Cerca del límite de longitud del sistema de archivos se usa un temporal corto derivado del nombre final. La copia se verifica por lectura y luego se renombra a la ruta prevista sin reemplazar archivos. Un archivo idéntico ya presente se adopta; uno distinto bloquea el plan en revisión.
 
 ### Originales Insta360 en Rust
 

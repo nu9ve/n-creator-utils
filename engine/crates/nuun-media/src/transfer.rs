@@ -2,7 +2,7 @@
 //! (`Transfer.apply`, `_run`, `copy_many`, `validate_source`, `_index`, progress) and `progress.ActionMeter`.
 //!
 //! Guarantees, as Python:
-//! - a copy lands as `.<name>.ncpartial`, is flushed (`F_FULLFSYNC` on macOS) with its folder, read back and
+//! - a copy lands in a sibling `.ncpartial` file, is flushed (`F_FULLFSYNC` on macOS) with its folder, read back and
 //!   hashed (SHA-256) against the bytes read from the source, and only then renamed to its name, never over a file;
 //! - identical bytes already at a destination are adopted; anything else there is a `destination_conflict`;
 //! - each verified copy is journaled (`members`, `copies`) before the next file, so an interrupted job resumes
@@ -171,11 +171,43 @@ fn write_all(file: &mut std::fs::File, block: &[u8]) -> Result<()> {
         .map_err(|e| Error::new("write_failed", format!("Short write without progress: {e}")))
 }
 
-/// The partial name of a destination: `<folder>/.<name>.ncpartial` (these names belong to this tool).
-fn partial_of(rel: &str) -> String {
-    match rel.rsplit_once('/') {
-        Some((folder, name)) => format!("{folder}/.{name}.ncpartial"),
-        None => format!(".{rel}.ncpartial"),
+fn name_too_long(error: &std::io::Error) -> bool {
+    #[cfg(unix)]
+    return error.raw_os_error() == Some(libc::ENAMETOOLONG);
+    #[cfg(windows)]
+    return error.raw_os_error() == Some(206); // ERROR_FILENAME_EXCED_RANGE
+    #[cfg(not(any(unix, windows)))]
+    return false;
+}
+
+/// Keep existing partials recognizable on resume. Use a shorter deterministic sibling near the
+/// filename limit, including on filesystems that report missing rather than too long on lookup.
+fn prepare_partial(root: &Root, rel: &str) -> Result<String> {
+    let (dir, name) = root.parent(rel, true)?;
+    let prefix = rel
+        .strip_suffix(&name)
+        .expect("parent returns the last component");
+    let normal = format!(".{name}.ncpartial");
+    match std::fs::symlink_metadata(dir.join(&normal)) {
+        Ok(_) => {
+            let partial = format!("{prefix}{normal}");
+            root.unlink(&partial, None)?;
+            Ok(partial)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && normal.len() <= 240 => {
+            Ok(format!("{prefix}{normal}"))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound || name_too_long(&error) => {
+            let short = nu9ve_json::sha256_hex(name.as_bytes());
+            let partial = format!("{prefix}.ncpartial-{short}.ncpartial");
+            match root.unlink(&partial, None) {
+                Ok(()) => {}
+                Err(error) if crate::tree::absent(&error) => {}
+                Err(error) => return Err(error),
+            }
+            Ok(partial)
+        }
+        Err(error) => Err(fs::io_error(error, &dir.join(normal))),
     }
 }
 
@@ -487,7 +519,7 @@ impl<'a> Transfer<'a> {
         }
     }
 
-    /// Python `copy_many`: one source read fans out to every target's `.name.ncpartial`; each is verified, then
+    /// Python `copy_many`: one source read fans out to every target's partial file; each is verified, then
     /// renamed without replacing anything. Returns `(sha256, stamp)` per target.
     pub fn copy_many(
         &mut self,
@@ -566,16 +598,8 @@ impl<'a> Transfer<'a> {
         }
         let partials: HashMap<usize, String> = pending
             .iter()
-            .map(|i| (*i, partial_of(&targets[*i].rel)))
-            .collect();
-        for i in &pending {
-            let t = &targets[*i];
-            match t.root.unlink(&partials[i], None) {
-                Ok(()) => {}
-                Err(e) if crate::tree::absent(&e) => {}
-                Err(e) => return Err(e),
-            }
-        }
+            .map(|&i| prepare_partial(targets[i].root, &targets[i].rel).map(|partial| (i, partial)))
+            .collect::<Result<_>>()?;
         let mut outputs: Vec<(usize, std::fs::File)> = Vec::new();
         for i in &pending {
             outputs.push((*i, fs::uncached(targets[*i].root.create_new(&partials[i])?)));

@@ -155,6 +155,7 @@ extension Model {
     func catchupQuick(_ item: SaveAllItem) -> Bool {
         switch item.action {
         case .music: return true
+        case .closure: return flowRun?.details[item.id]?["schema"].string == "nu9ve-release/1"
         case .suite(let suggestion): return suggestion["flow"].string.hasPrefix("conversations_")
         default: return false
         }
@@ -244,6 +245,19 @@ extension Model {
             step(item)
             switch item.action {
             case .music: await applyMusic(item)
+            case .closure:
+                guard let plan = flowRun?.details[item.id], let client else { break }
+                activeScope = .space
+                startAction(.closure, plan["id"].string)
+                do {
+                    let applied = try await client.call("closure_apply", ["plan_id": plan["id"], "digest": plan["digest"], "confirm_discard": .bool(true)])
+                    flowRun?.details[item.id] = applied
+                    catchupOutcomes[item.id] = ""
+                    finalsCheckedAt = nil
+                    captureChanged([])
+                } catch { catchupOutcomes[item.id] = error.localizedDescription }
+                stopAction(.closure)
+                activeScope = nil
             case .suite(let suggestion):
                 // Fase 4b: a failure stays on its step instead of reading «Hecho».
                 let failure = suggestion["flow"].string == "conversations_update"

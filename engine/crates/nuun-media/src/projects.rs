@@ -357,7 +357,7 @@ fn pattern(text: &str) -> &'static regex::Regex {
 }
 
 /// closure.py `VERTICAL_SUFFIX` on text already lowercased (Python's flag is `IGNORECASE`).
-const VERTICAL_SUFFIX: &str = r"[._ -](?:short|vertical|reel)(?:[._ -]?\d+)?$";
+const VERTICAL_SUFFIX: &str = r"[._ -](?:short|vertical|reel)(?:[._ -]?\d+[a-z]?)?$";
 
 /// `PurePath.stem` of the last component.
 fn stem(path: &str) -> String {
@@ -821,7 +821,8 @@ impl<V: Default> Ordered<V> {
 /// closure.py `project_suggestions`: only an exact title or alias, or an explicit association, suggests a project.
 fn project_suggestions(
     catalog: &Catalog,
-    verticals: &Ordered<Ordered<BTreeSet<String>>>,
+    published: &Ordered<Ordered<BTreeSet<String>>>,
+    waiting: &Ordered<Ordered<BTreeSet<String>>>,
 ) -> Result<Vec<Value>> {
     let Some(db) = catalog.db() else {
         return Ok(Vec::new());
@@ -870,23 +871,25 @@ fn project_suggestions(
                 .insert(project);
         }
     }
-    let mut counts: Ordered<u64> = Ordered::default();
-    for profile in &verticals.keys {
-        let files = &verticals.values[profile];
-        for name in &files.keys {
-            let assigned = &files.values[name];
-            let matches = if assigned.is_empty() {
-                names
-                    .get(&(profile.clone(), delivery_title(name)))
-                    .cloned()
-                    .unwrap_or_default()
-            } else {
-                assigned.clone()
-            };
-            if matches.len() == 1 {
-                let project = matches.into_iter().next().unwrap_or_default();
-                if projects.contains_key(&project) {
-                    *counts.entry(&project) += 1;
+    let mut counts: Ordered<[u64; 2]> = Ordered::default();
+    for (index, verticals) in [published, waiting].into_iter().enumerate() {
+        for profile in &verticals.keys {
+            let files = &verticals.values[profile];
+            for name in &files.keys {
+                let assigned = &files.values[name];
+                let matches = if assigned.is_empty() {
+                    names
+                        .get(&(profile.clone(), delivery_title(name)))
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    assigned.clone()
+                };
+                if matches.len() == 1 {
+                    let project = matches.into_iter().next().unwrap_or_default();
+                    if projects.contains_key(&project) {
+                        counts.entry(&project)[index] += 1;
+                    }
                 }
             }
         }
@@ -898,7 +901,11 @@ fn project_suggestions(
             continue;
         }
         let mut value = projects[project].clone();
-        value["published_verticals"] = json!(counts.values[project]);
+        let [published, waiting] = counts.values[project];
+        value["published_verticals"] = json!(published);
+        if waiting > 0 {
+            value["unpublished_verticals"] = json!(waiting);
+        }
         result.push(value);
     }
     Ok(result)
@@ -949,6 +956,7 @@ pub fn finals_status(catalog: &Catalog, backend: &dyn Backend, params: &Value) -
     let receipts = published_receipts(catalog)?;
     let decisions = delivery_decisions(catalog)?;
     let mut verticals: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
+    let mut unpub: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
     let mut consider = |volume: &Value,
                         profile_root: &Path,
                         path: &Path,
@@ -982,13 +990,14 @@ pub fn finals_status(catalog: &Catalog, backend: &dyn Backend, params: &Value) -
             Some((_, f)) if f.get("stamp") == Some(&stamp) => truthy(&f["published"]),
             _ => published || receipts.get(&key) == Some(&stamp),
         };
-        if role == "vertical" && declared {
+        if role == "vertical" && (declared || volume["role"] == "work") {
             // Copies on two disks do not make two deliveries.
             let profile = file_name(&profile_root.to_string_lossy());
             let file = file_name(&path.to_string_lossy())
                 .to_lowercase()
                 .replace('ß', "ss");
-            let assigned = verticals.entry(&profile).entry(&file);
+            let matches = if declared { &mut verticals } else { &mut unpub };
+            let assigned = matches.entry(&profile).entry(&file);
             if let Some((project, _)) = saved {
                 assigned.insert(project.clone());
             }
@@ -1086,7 +1095,7 @@ pub fn finals_status(catalog: &Catalog, backend: &dyn Backend, params: &Value) -
         }
     }
     result["groups"] = json!(groups);
-    result["closure_suggestions"] = json!(project_suggestions(catalog, &verticals)?);
+    result["closure_suggestions"] = json!(project_suggestions(catalog, &verticals, &unpub)?);
     Ok(result)
 }
 

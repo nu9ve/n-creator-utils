@@ -3,6 +3,12 @@ import NuunCore
 import Nu9veActionProgress
 
 extension Model {
+    func closureDestination(_ role: String) -> String {
+        let configured = profiles.first { $0["id"].string == closureProject?["profile"].string }?[role].string ?? ""
+        if !configured.isEmpty { return configured }
+        return role == "archive" ? archive : work
+    }
+
     var suggestedProjectClosures: [JSONValue] {
         let settled = Set(projectClosures.filter { $0["needs_release"].bool || $0["released"] != .null }.map { $0["id"].string })
         return (finals?["closure_suggestions"].array ?? []).filter { !settled.contains($0["id"].string) }
@@ -57,7 +63,7 @@ extension Model {
             self.closureTruncated = data["truncated"].bool
         }
     }
-    func saveProjectClosure(required: Set<String>, noMore: Bool, published: Bool, finals: [JSONValue], profileDefault: Bool, review: Bool, releaseWork: Bool = true) {
+    func saveProjectClosure(required: Set<String>, noMore: Bool, published: Bool, finals: [JSONValue], profileDefault: Bool, review: Bool, releaseWork: Bool = true, backupOnly: Bool = false, retireClipper: Bool = false, trashEditor: Bool = false) {
         guard let item = closureProject else { return }
         let id = item["project_id"].string.isEmpty ? item["id"] : item["project_id"]
         operation(review ? String(localized: "Preparando revisión del cierre") : String(localized: "Guardando entregas"), scope: .space) {
@@ -73,7 +79,7 @@ extension Model {
                 self.startAction(.closure, reviewID)
                 defer { self.stopAction(.closure) }
                 do {
-                    self.closurePlan = try await self.client!.call("closure_plan", ["project_id": id, "archive": .string(self.archive), "work": .string(self.work), "release_work": .bool(releaseWork), "review_id": .string(reviewID)])
+                    self.closurePlan = try await self.client!.call("closure_plan", ["project_id": id, "archive": .string(self.closureDestination("archive")), "work": .string(self.closureDestination("work")), "release_work": .bool(releaseWork), "backup_only": .bool(backupOnly), "retire_clipper": .bool(retireClipper), "trash_editor": .bool(trashEditor), "review_id": .string(reviewID)])
                 } catch let error as BackendFailure where error.code == "cancelled" {
                     self.message = String(localized: "Revisión cancelada")
                     return
@@ -102,7 +108,11 @@ extension Model {
             }
             if let result = self.closurePlan, result["closure_settings"] != .null { self.closureSettings = result["closure_settings"] }
             self.closureDeliveries = (try? await self.client!.call("closure_deliveries", ["project_id": reviewed["closure_project_id"]]).array) ?? self.closureDeliveries
-            self.message = reviewed["closure_finish"] == .bool(false) ? String(localized: "Finales publicados respaldados") : String(localized: "Proyecto completado")
+            if reviewed["closure_backup_only"].bool {
+                self.message = String(localized: "Entregas respaldadas; las copias de trabajo siguen en su sitio")
+            } else {
+                self.message = reviewed["closure_finish"] == .bool(false) ? String(localized: "Finales publicados respaldados") : String(localized: "Proyecto completado")
+            }
             self.captureChanged([])
             self.finalsCheckedAt = nil
         }
@@ -116,6 +126,9 @@ struct ProjectClosureSheet: View {
     @State private var required: Set<String> = []
     @State private var noMore = false
     @State private var profileDefault = false
+    @AppStorage("retireClipperWithCloseout") private var retireClipper = false
+    @AppStorage("trashEditorWithCloseout") private var trashEditor = false
+    @AppStorage("retireClipperAfterPublication") private var waitForPublication = false
     @State private var picked: [String: JSONValue] = [:]
     @State private var query = ""
     @State private var showOtherMatches = false
@@ -142,6 +155,9 @@ struct ProjectClosureSheet: View {
         }
     }
     private var ready: Bool { noMore && !required.isEmpty && missing.isEmpty }
+    private var retirementWaiting: Bool {
+        retireClipper && waitForPublication && picked.values.contains { !$0["published"].bool }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Completar y liberar", subtitle: LocalizedStringKey(title))
@@ -171,18 +187,25 @@ struct ProjectClosureSheet: View {
                     if plan["already_complete"].bool {
                         Button("Editar entregas") { model.closurePlan = nil }
                         Text("Nada que aplicar: el proyecto ya está completo").font(.caption).foregroundStyle(palette.muted)
-                    } else if plan["state"].string != "completed" {
+                    } else if plan["state"].string != "completed" || model.closureStop != nil {
                         Button("Editar entregas") { model.closurePlan = nil }
-                        Button(ActionStop.applyTitle(model.closureStop, state: plan["state"].string, otherwise: applyTitle(plan)), role: plan["entries"].array.isEmpty ? nil : .destructive) { model.applyProjectClosure() }
+                        Button(ActionStop.applyTitle(model.closureStop, state: plan["state"].string,
+                                                     otherwise: model.flowRun?.stage == .review ? "Agregar al recorrido" : applyTitle(plan)),
+                               role: plan["entries"].array.isEmpty && plan["clipper_retirements"].array.isEmpty ? nil : .destructive) {
+                            if model.flowRun?.stage == .review { model.addClosureToFlowRun(plan) }
+                            else { model.applyProjectClosure() }
+                        }
                             .buttonStyle(CreatorButtonStyle(prominent: true))
-                            .disabled(!plan["consumers"]["blockers"].array.isEmpty)
+                            .disabled(!plan["consumers"]["blockers"].array.isEmpty && plan["clipper_retirements"].array.isEmpty)
                     }
                 } else {
                     Button("Guardar") { save(review: false) }.disabled(required.isEmpty)
+                    Button("Sólo respaldar…") { save(review: true, releaseWork: false, backupOnly: true) }
+                        .disabled(picked.isEmpty || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
                     Button("Respaldar publicados…") { save(review: true, releaseWork: false) }
-                        .disabled(required.isEmpty || !hasPublishedWork || model.archive.isEmpty || model.work.isEmpty)
+                        .disabled(required.isEmpty || !hasPublishedWork || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
                     Button("Preparar revisión…") { save(review: true) }
-                        .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(!ready || model.archive.isEmpty || model.work.isEmpty)
+                        .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(!ready || retirementWaiting || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
                 }
             }
         }
@@ -193,6 +216,7 @@ struct ProjectClosureSheet: View {
 
     }
     private func applyTitle(_ plan: JSONValue) -> LocalizedStringKey {
+        if plan["closure_backup_only"].bool { return "Respaldar entregas" }
         if !plan["entries"].array.isEmpty || !plan["clipper_regenerable"].array.isEmpty {
             return plan["closure_finish"] == .bool(false) ? "Respaldar y liberar" : "Completar y liberar"
         }
@@ -202,7 +226,7 @@ struct ProjectClosureSheet: View {
     private var lastClosure: JSONValue? {
         let item = model.closureProject ?? .null
         let id = item["project_id"].string.isEmpty ? item["id"].string : item["project_id"].string
-        return model.releaseHistory.filter { $0["closure_project_id"].string == id && $0["state"].string == "completed" }
+        return model.releaseHistory.filter { $0["closure_project_id"].string == id && $0["state"].string == "completed" && $0["closure_finish"].bool }
             .max { $0["created_at"].string < $1["created_at"].string }
     }
     /// Finals still on the editing disk and not yet published, as the engine reads them (the Projects row uses the same list).
@@ -296,6 +320,17 @@ struct ProjectClosureSheet: View {
             }
             if model.closureTruncated { Text("Hay más resultados. Acota la búsqueda para verlos.").font(.caption).foregroundStyle(palette.warning) }
             Toggle("Estas son todas las entregas definitivas", isOn: $noMore).toggleStyle(.checkbox)
+            Toggle("Retirar edición de Clipper al completar", isOn: $retireClipper).toggleStyle(.checkbox)
+            if retireClipper {
+                Toggle("Esperar a que se publiquen todas las entregas", isOn: $waitForPublication).toggleStyle(.checkbox)
+                Toggle("Enviar la carpeta editorial a la Papelera", isOn: $trashEditor).toggleStyle(.checkbox)
+                if retirementWaiting {
+                    Text("Aún quedan entregas por publicar. Puedes respaldarlas mientras esperas.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text("Primero se respaldan los finales y el manifiesto editorial. La Papelera conserva la carpeta hasta que la vacíes.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Text("El cierre respalda también lo pendiente de publicar y conserva su copia de edición.")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Preparar la revisión verifica archivos y muestra las acciones antes de aplicarlas.")
@@ -396,6 +431,29 @@ struct ProjectClosureSheet: View {
                 finalActions(plan)
                 releaseGroup("Copias raw", category: "raw", plan: plan)
                 releaseGroup("Intermedios", category: "intermediate", plan: plan)
+                if !plan["clipper_retirements"].array.isEmpty {
+                    DisclosureGroup("Retiro editorial de Clipper") {
+                        ForEach(plan["clipper_retirements"].array, id: \.["destination"].string) { editor in
+                            VStack(alignment: .leading) {
+                                Text(verbatim: editor["source"].string)
+                                Text(verbatim: editor["destination"].string).foregroundStyle(.secondary)
+                                if editor["trash"] != .null {
+                                    DisclosureGroup("Carpeta editorial a la Papelera") {
+                                        ForEach(editor["trash"]["entries"].object.keys.sorted(), id: \.self) { path in
+                                            Text(verbatim: path).textSelection(.enabled)
+                                        }
+                                    }
+                                    Text(verbatim: editor["trash"]["folder"].string).foregroundStyle(.secondary)
+                                }
+                            }.font(.caption)
+                        }
+                        Text("Después del retiro se vuelven a comprobar las dependencias antes de liberar archivos.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(plan["clipper_trashed"].array, id: \.["path"].string) { folder in
+                    Label(folder["source"].string, systemImage: "trash").font(.caption)
+                }
                 clipperGroups(plan)
                 transcriptGroup(plan)
                 DisclosureGroup("Conservar") {
@@ -594,11 +652,16 @@ struct ProjectClosureSheet: View {
             picked[moved["volume_id"].string + "|" + moved["current_path"].string] = .object(value)
         }
         if config["updated_at"].string.isEmpty {
-            select(model.closureCandidates.filter { $0["suggested"].bool && $0["published"].bool })
+            select(model.closureCandidates.filter {
+                $0["suggested"].bool && ($0["published"].bool || $0["role"].string == "vertical" && !$0["archived"].bool)
+            })
         }
     }
-    private func save(review: Bool, releaseWork: Bool = true) {
+    private func save(review: Bool, releaseWork: Bool = true, backupOnly: Bool = false) {
+        let mayRetire = releaseWork && retireClipper && (!waitForPublication || picked.values.allSatisfy { $0["published"].bool })
         model.saveProjectClosure(required: required, noMore: noMore, published: false,
-                                 finals: picked.keys.sorted().compactMap { picked[$0] }, profileDefault: profileDefault, review: review, releaseWork: releaseWork)
+                                 finals: picked.keys.sorted().compactMap { picked[$0] }, profileDefault: profileDefault, review: review, releaseWork: releaseWork,
+                                 backupOnly: backupOnly, retireClipper: mayRetire,
+                                 trashEditor: mayRetire && trashEditor)
     }
 }

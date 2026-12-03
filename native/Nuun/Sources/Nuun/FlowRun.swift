@@ -18,6 +18,7 @@ struct FlowRun {
     var preparing = false
     var review: JSONValue?
     var failure: String?
+    var batchResult: JSONValue?
     /// Aplicar (fase 2b): the step that runs, its place in the order and where its record is read. The reviewed
     /// ingest plans go together as one step (`FlowRun.plansStep`), as `save_all_apply` applies them in one call.
     var current: String?
@@ -168,8 +169,37 @@ extension Model {
     /// The reviewed ingest plans of this run: a row whose plan is in the batch draft and not unchecked.
     var flowRunPlans: [(key: String, value: ReviewedPlan)] {
         let ids = Set(flowRun?.ids ?? [])
-        return saveAllPlans.filter { ids.contains($0.key) && !excludedSaveAllItems.contains($0.key) }
+        return saveAllPlans.filter { ids.contains($0.key) && !excludedSaveAllItems.contains($0.key)
+            && !closureOverlaps(source: $0.value.display["source"].string) }
             .sorted { $0.key < $1.key }.map { (key: $0.key, value: $0.value) }
+    }
+
+    /// A published-folder plan and a reviewed closure must never handle the same working delivery in a pass.
+    func closureOverlaps(source: String) -> Bool {
+        guard let run = flowRun, source.hasPrefix("/") else { return false }
+        let folder = URL(fileURLWithPath: source).standardizedFileURL.path
+        return run.ids.contains { id in
+            guard let plan = run.details[id], plan["schema"].string == "nu9ve-release/1" else { return false }
+            let root = URL(fileURLWithPath: plan["source_root"].string)
+            return plan["closure_finals"].array.contains { final in
+                guard final["original"]["volume_id"] == plan["work_id"] else { return false }
+                let path = root.appendingPathComponent(final["original"]["path"].string).standardizedFileURL.path
+                return path == folder || path.hasPrefix(folder + "/")
+            }
+        }
+    }
+
+    func addClosureToFlowRun(_ plan: JSONValue) {
+        guard var run = flowRun, run.stage == .review else { return }
+        let id = "closure:" + plan["closure_project_id"].string
+        if !run.ids.contains(id) { run.ids.append(id) }
+        run.details[id] = plan
+        run.snapshot[id] = SaveAllItem(id: id, title: plan["project"].string,
+            detail: String(localized: "Cierre revisado"), action: .closure(closureProject ?? .null))
+        run.review = nil
+        flowRun = run
+        showClosure = false
+        Task { await reviewFlowRun() }
     }
 
     func endFlowRun() {
@@ -238,6 +268,7 @@ extension Model {
         let plans = flowRunPlans
         let batch = run.review != nil && !plans.isEmpty
         run.stage = .applying; run.failure = nil; run.stopping = false
+        run.batchResult = nil
         run.applied = []; run.current = nil; run.position = 0
         run.count = quick.count + (batch ? 1 : 0)
         run.snapshot = Dictionary(flowRunItems.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -342,8 +373,11 @@ extension Model {
 
     /// A quick step starts: conversations read their own place, music and the batch read `.action`.
     func beginFlowRunStep(_ item: SaveAllItem) {
-        if case .suite = item.action { beginFlowRunStep(id: item.id, slot: .conversations) }
-        else { beginFlowRunStep(id: item.id, slot: .action) }
+        switch item.action {
+        case .suite: beginFlowRunStep(id: item.id, slot: .conversations)
+        case .closure: beginFlowRunStep(id: item.id, slot: .closure)
+        default: beginFlowRunStep(id: item.id, slot: .action)
+        }
     }
 
     func beginFlowRunStep(id: String, slot: ActionSlot) {
@@ -477,7 +511,7 @@ struct FlowRunView: View {
                             .padding(.horizontal, 12)
                         }
                     }
-                    if run.stage == .result, let result = model.saveAllResult { FlowRunBatchResult(model: model, result: result) }
+                    if run.stage == .result, let result = run.batchResult { FlowRunBatchResult(result: result) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
@@ -550,8 +584,17 @@ struct FlowRunStep: View {
                 Text(blocked).font(.caption).foregroundStyle(.orange)
             } else if case .music(let step) = item.action, let plan = model.musicPlans[item.id], stage == .review {
                 MusicPlanSummary(plan: plan, step: step)
+            } else if let plan = run.details[item.id], plan["schema"].string == "nu9ve-release/1", stage == .review {
+                let kept = plan["closure_finals"].array.filter { $0["keep_work"].bool }.count
+                Text("\(kept) entregas se conservan en el SSD · \(plan["entries"].array.count) archivos para retirar")
+                    .font(.caption).foregroundStyle(.secondary)
             } else if let plan = model.saveAllPlans[item.id], stage == .review {
-                FlowRunPlanLine(model: model, key: item.id, plan: plan, details: run.details[item.id])
+                if model.closureOverlaps(source: plan.display["source"].string) {
+                    Text("Se omite en este recorrido porque comparte entregas con un cierre revisado.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    FlowRunPlanLine(model: model, key: item.id, plan: plan, details: run.details[item.id])
+                }
             }
             if let outcome = model.catchupOutcomes[item.id], !outcome.isEmpty {
                 Label(outcome, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -897,7 +940,6 @@ struct FlowRunPlanLine: View {
 
 /// Resultado of the reviewed plans: how many applied, and each one that did not, with why (the old sheet's summary).
 struct FlowRunBatchResult: View {
-    @Bindable var model: Model
     let result: JSONValue
     var body: some View {
         let rows = result["results"].array
