@@ -1532,6 +1532,17 @@ mod tests {
         }
         let mut finals = finals_status(&catalog, &backend, &json!({})).unwrap();
         finals.as_object_mut().unwrap().remove("checked_at");
+        // Native since 2e2958e (2026-12-02): unpublished verticals of a closure suggestion; Python never had them.
+        for suggestion in finals["closure_suggestions"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+        {
+            suggestion
+                .as_object_mut()
+                .unwrap()
+                .remove("unpublished_verticals");
+        }
         assert_eq!(back(finals), case["finals"], "finals_status");
         let deliveries = delivery_states(&catalog, Some(&backend), "p1", None).unwrap();
         assert_eq!(back(json!(deliveries)), case["deliveries"]);

@@ -329,6 +329,14 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Plan desde un flujo, dorados en verde y sobre común propuesto · 2026-12-03
+
+- **Editor de Flujos, paso 1 cerrado en el motor.** `plan` (y `plan_document`) acepta `{"flow": id, …}`. [`flow_plan`](../engine/crates/nuun-media/src/flow_plan.rs) traduce los bloques del flujo y lo que elige la persona a los parámetros del recorrido manual, y rechaza lo que el flujo no ofrece (trabajo, limpieza, flujos que todavía no salen de tarjeta o Stalker). El plan es el mismo, digest incluido, para archivo con trabajo, sólo archivo confirmado y limpieza. La excepción sin confirmar falla con el mismo código. La revisión guardada anota el flujo y la receta. La app todavía no lo llama.
+- **Dorados `--ignored` en verde.** `deliveries_and_overview_match_python` ignora `unpublished_verticals` (nativo desde `2e2958e`). `cancel_file_child` y `real_export_copy_ingests_once` se saltan sin su variable de entorno, en lugar de fallar. `golden_discover`, que antes no llegaba a correr, ahora lleva el dispositivo Sony.
+- **Clippy limpio sin excepciones:** `working_copy` recibe `WorkingSet` en lugar de ocho argumentos.
+- **Recetas, paso 4:** [propuesta del sobre común](contracts/exchange-envelope-v1.md) con el inventario de handoff, `units.ndjson`, `cleanup-plan`, transcripciones y reenlace. No cambia ningún documento; espera al core.
+- Verificación: 4 pruebas nuevas de `flow_plan`; workspace en verde salvo `producer_keeps_both_locks_after_the_coordinator_is_killed`, que falla con carga en paralelo y pasa 3 de 3 sola; todos los dorados `--ignored` en verde; fmt; Clippy `-D warnings` limpio. Sin instalar.
+
 ### Casa / luces en Inicio · 2026-12-03
 
 - En Inicio, bajo Enlaces, la sección «Luces» cuando el agente sirve `lights_v1` y hay aparatos: galería horizontal de presets (*looks* de la vista de nüün y escenas `hue:scene:*` del puente) que se ponen con un toque, y tarjetas por habitación o foco con su `preview`, estado y si contesta. Expandida: cada foco con interruptor, brillo, temperatura y color según sus capacidades, emparejar puentes, aviso de Red local y un editor de presets que guarda en la capa suite por `lights_library_write` sin perder lo que nüün no conoce. Sin agente, sin red o sin aparatos, no aparece. Cliente `Nu9veLights` del core fijado. [Diseño y por qué no es una extensión](features/home-lights.md)

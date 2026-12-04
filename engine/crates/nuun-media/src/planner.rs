@@ -1816,9 +1816,24 @@ pub fn build_plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<
     let _lock = crate::catalog::writer_lock(home)?;
     let writable = crate::catalog::WritableCatalog::open(home)?;
     let catalog = Catalog::open(home)?;
+    // `{"flow": id, ...}`: a recipe flow's choices, turned into the manual route's parameters (flow_plan).
+    let flow = params.get("flow").cloned();
+    let recipe = nuun_recipe::effective(catalog.get("recipe")?.as_ref());
+    let translated;
+    let params = match &flow {
+        Some(_) => {
+            translated = crate::flow_plan::params(&recipe, params)?;
+            &translated
+        }
+        None => params,
+    };
     let plan = build(&catalog, backend, params)?;
     let sessions = check_retitle(&catalog, &plan)?;
     let mut reviewed = json!({"id": plan["id"], "digest": plan["digest"], "sessions": sessions, "cancelled": false});
+    if let Some(id) = flow {
+        // The flow and the recipe revision the plan came from, to explain it later; the plan itself is the manual one.
+        reviewed["flow"] = json!({"id": id, "recipe": nuun_recipe::recipe_ref(&recipe)});
+    }
     if plan["source_kind"] == "card"
         && plan["missions"]
             .as_object()

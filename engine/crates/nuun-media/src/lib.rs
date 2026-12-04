@@ -21,6 +21,7 @@ pub mod devices;
 pub mod dng;
 pub mod download_batches;
 mod editorial;
+pub mod flow_plan;
 pub mod handoff;
 mod handycam;
 pub mod integrations;

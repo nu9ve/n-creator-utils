@@ -2079,9 +2079,12 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
     #[test]
     #[ignore = "run in its own process by a_cancel_file_pauses_the_copy"]
     fn cancel_file_child() {
-        let file = std::path::PathBuf::from(
-            std::env::var_os(crate::interrupt::CANCEL_FILE_VAR).expect("NUUN_CANCEL_FILE"),
-        );
+        // Only its parent sets the variable; a plain `--ignored` run has nothing to do here.
+        let Some(file) = std::env::var_os(crate::interrupt::CANCEL_FILE_VAR) else {
+            eprintln!("skipped: run by a_cancel_file_pauses_the_copy");
+            return;
+        };
+        let file = std::path::PathBuf::from(file);
         let s = fixture();
         let plan = plan(&s, json!({}));
         std::fs::write(&file, b"").unwrap();

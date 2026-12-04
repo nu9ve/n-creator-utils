@@ -581,11 +581,13 @@ pub fn export_working(
         );
         let mut result = working_copy(
             backend,
-            source,
-            collection,
+            WorkingSet {
+                source,
+                collection,
+                folder: &folder,
+                device: &device,
+            },
             &root.path,
-            &folder,
-            &device,
             false,
             Some(&mut progress),
         )?;
@@ -749,11 +751,13 @@ pub fn backup_apply(
                 }
                 working_copy(
                     backend,
-                    &source_of(user_home, collection),
-                    collection,
+                    WorkingSet {
+                        source: &source_of(user_home, collection),
+                        collection,
+                        folder: &format!("{}/{device_folder}", text(&settings, "base")),
+                        device: &device,
+                    },
                     &target,
-                    &format!("{}/{device_folder}", text(&settings, "base")),
-                    &device,
                     true,
                     None,
                 )
@@ -1070,16 +1074,28 @@ pub(crate) fn working_updates<'a>(
 
 /// The verified mirror of a collection's history in `<target>/<folder>/` and its manifest
 /// (`_nuun/working.json`, `nuun-conversations-working/1`). Files no longer in the source stay.
+/// One device's history of one collection, and the folder it keeps on a working copy.
+#[derive(Clone, Copy)]
+struct WorkingSet<'a> {
+    source: &'a Path,
+    collection: &'a Known,
+    folder: &'a str,
+    device: &'a Value,
+}
+
 fn working_copy(
     backend: &dyn Backend,
-    source: &Path,
-    k: &Known,
+    set: WorkingSet<'_>,
     target: &Path,
-    folder: &str,
-    device: &Value,
     from_archive_backup: bool,
     mut progress: Option<&mut ActionProgress<'_>>,
 ) -> Result<Value> {
+    let WorkingSet {
+        source,
+        collection: k,
+        folder,
+        device,
+    } = set;
     require(
         target.is_dir(),
         "volume_offline",
@@ -1441,7 +1457,16 @@ mod tests {
         );
         let copy = || {
             working_copy(
-                &s.backend, &source, collection, &s.work, &folder, &device, false, None,
+                &s.backend,
+                WorkingSet {
+                    source: &source,
+                    collection,
+                    folder: &folder,
+                    device: &device,
+                },
+                &s.work,
+                false,
+                None,
             )
         };
         assert_eq!(copy().unwrap_err().code, "destination_conflict");
@@ -1488,7 +1513,16 @@ mod tests {
         let updates = |device| working_updates(&catalog, user, device, [target.as_path()]).unwrap();
         let copy = || {
             working_copy(
-                &s.backend, &source, k, target, &folder, &device, false, None,
+                &s.backend,
+                WorkingSet {
+                    source: &source,
+                    collection: k,
+                    folder: &folder,
+                    device: &device,
+                },
+                target,
+                false,
+                None,
             )
             .unwrap()
         };
@@ -1505,11 +1539,13 @@ mod tests {
             )?;
             working_copy(
                 &s.backend,
-                &source,
-                k,
+                WorkingSet {
+                    source: &source,
+                    collection: k,
+                    folder: &folder,
+                    device: &device,
+                },
                 target,
-                &folder,
-                &device,
                 false,
                 Some(&mut progress),
             )

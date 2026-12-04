@@ -1559,7 +1559,11 @@ mod incorporate_tests {
     #[test]
     #[ignore = "needs NUUN_MISSIONS_EXPORT, a copy of a subaereo export"]
     fn real_export_copy_ingests_once() {
-        let path = std::env::var("NUUN_MISSIONS_EXPORT").expect("NUUN_MISSIONS_EXPORT");
+        // An operational check: without a copy of a real export, a plain `--ignored` run skips it.
+        let Ok(path) = std::env::var("NUUN_MISSIONS_EXPORT") else {
+            eprintln!("skipped: set NUUN_MISSIONS_EXPORT to a copy of a subaereo export");
+            return;
+        };
         let export: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let s = setup();
         let history = ingest_twice_and_check(&s, &export);

@@ -1021,6 +1021,15 @@
             "bytes": 153,
             "camera": "ILCE-6400",
             "category": "video",
+            "device": {
+              "category": "sony",
+              "label": "Sony α6400",
+              "make": "Sony",
+              "model": "ILCE-6400",
+              "requires_confirmation": false,
+              "rule": "template",
+              "source": "SONYA6400"
+            },
             "evidence": [
               {
                 "confidence": "medium",
