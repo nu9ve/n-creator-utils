@@ -41,6 +41,26 @@ fn agent(dir: &Path, args: &[&str]) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
+/// The agent this test started, stopped when the test ends however it ends: a failed assertion used to leave it
+/// running with its folder gone (six orphans in the M1 on 2026-12-01, core lights-next).
+struct Serving(std::process::Child);
+
+impl Drop for Serving {
+    fn drop(&mut self) {
+        // SAFETY: SIGTERM to the agent this test started.
+        unsafe { libc::kill(self.0.id() as i32, libc::SIGTERM) };
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(5) {
+            if let Ok(Some(_)) = self.0.try_wait() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 fn lease(dir: &Path, params: Value) -> Value {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nuun-engine"));
     command
@@ -77,7 +97,7 @@ fn work_here_takes_and_releases_the_project_through_the_agent() {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     qa(&mut serve, &dir);
-    let mut serve = serve.spawn().unwrap();
+    let serve = Serving(serve.spawn().unwrap());
     let start = Instant::now();
     while !matches!(
         nu9ve_ipc::read_entry(&dir.join("engines"), "suite"),
@@ -127,7 +147,5 @@ fn work_here_takes_and_releases_the_project_through_the_agent() {
     );
     let bad = lease(&dir, json!({"action": "steal", "project_key": "baches"}));
     assert_eq!(bad["error"]["code"], "invalid_params");
-    // SAFETY: SIGTERM to the agent this test started.
-    unsafe { libc::kill(serve.id() as i32, libc::SIGTERM) };
-    serve.wait().unwrap();
+    drop(serve);
 }

@@ -156,9 +156,12 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
         ["seq": 9, "type": "bridge", "bridge": "hue:bridge:001788fffe999999", "bridge_state": "paired"]]], as: LightsEvents.self)
     let after = HomeLights.apply(events.events, to: inventory)
     #expect(after.revision == 9)
+    // What was sent is expected, not state: state stays what the device said until a read confirms it (§8).
     let techo = try #require(after.fixture("hue:techo"))
-    #expect(techo.state.xy == [0.7, 0.29] && techo.state.mirek == nil && techo.state.brightness == 80)
-    #expect(techo.preview?.hasPrefix("#ff") == true)
+    #expect(techo.state.mirek == 366 && techo.state.xy == nil && techo.preview == "#ffc58f")
+    #expect(techo.expected?.xy == [0.7, 0.29])
+    #expect(techo.shown.xy == [0.7, 0.29] && techo.shown.mirek == nil && techo.shown.brightness == 80)
+    #expect(HomeLights.shownPreview(techo)?.hasPrefix("#ff") == true && HomeLights.shownPreview(techo) != techo.preview)
     #expect(after.fixture("hue:pie")?.state.on == true && after.fixture("hue:pie")?.preview != nil)
     #expect(after.scenes.first { $0.id == "hue:scene:atardecer" }?.active == true)
     #expect(after.scenes.first { $0.id == "hue:scene:leer" }?.active == false)
@@ -166,6 +169,49 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     #expect(after.bridges[1].state == "paired")
     // Off has no preview.
     #expect(HomeLights.preview(LightState(on: false, brightness: 50), capabilities: ["on"]) == nil)
+}
+
+@Test func aReadWinsAndAFailureDropsWhatWasExpected() throws {
+    let inventory = try decode(inventoryJSON(), as: LightsInventory.self)
+    let sentOff = try decode(["revision": 2, "reset": false, "events": [
+        ["seq": 1, "type": "state", "fixture": "hue:techo", "state": ["on": false], "expected": true],
+        ["seq": 2, "type": "state", "fixture": "hue:pie", "state": ["on": true], "expected": true]]], as: LightsEvents.self)
+    let sending = HomeLights.apply(sentOff.events, to: inventory)
+    let sala = try #require(HomeLights.cards(sending).first { $0.id == "hue:room:sala" })
+    #expect(sala.on && sala.preview != nil)
+    #expect(sending.fixture("hue:techo")?.shown.on == false && sending.fixture("hue:techo")?.state.on == true)
+    // The device read back as it was: the read wins. The other command was rejected: its expected goes too.
+    let answered = try decode(["revision": 4, "reset": false, "events": [
+        ["seq": 3, "type": "state", "fixture": "hue:techo", "state": ["on": true]],
+        ["seq": 4, "type": "failed", "target": "hue:room:sala", "code": "rejected"]]], as: LightsEvents.self)
+    let after = HomeLights.apply(answered.events, to: sending)
+    #expect(after.fixture("hue:techo")?.expected == nil && after.fixture("hue:techo")?.shown.on == true)
+    #expect(after.fixture("hue:pie")?.expected == nil && after.fixture("hue:pie")?.shown.on == false)
+    let failure = try #require(HomeLights.failure(answered.events[1], in: after))
+    #expect(failure.code == "rejected" && failure.message == "Sala")
+    #expect(HomeLights.failure(answered.events[0], in: after) == nil)
+}
+
+@Test func aFixtureTheAgentCannotWriteIsReadOnlyWithItsReason() throws {
+    var json = inventoryJSON()
+    var fixtures = json["fixtures"] as! [[String: Any]]
+    fixtures.append(["id": "kasa:strip:00", "brand": "kasa", "name": "izq", "capabilities": ["switch"], "reachable": true,
+                     "state": ["on": true], "preview": "#ffd68a", "writable": false,
+                     "read_only": ["code": "unsupported", "message": "Este modelo todavía no se puede controlar."]])
+    json["fixtures"] = fixtures
+    let inventory = try decode(json, as: LightsInventory.self)
+    let strip = try #require(inventory.fixture("kasa:strip:00"))
+    #expect(!HomeLights.isWritable(strip) && HomeLights.isReadOnly(strip))
+    #expect(HomeLights.readOnlyText(strip) == "Este modelo todavía no se puede controlar.")
+    let card = try #require(HomeLights.cards(inventory).first { $0.id == "kasa:strip:00" })
+    #expect(card.readOnly && !card.writable && card.on)
+    // KLAP without a message: read-only, no text of its own; a writable fixture has none.
+    let klap = try #require(inventory.fixture("kasa:8006A1"))
+    #expect(HomeLights.isReadOnly(klap) && HomeLights.readOnlyText(klap) == nil)
+    #expect(HomeLights.readOnlyText(try #require(inventory.fixture("hue:techo"))) == nil)
+    #expect(HomeLights.cards(inventory).first { $0.id == "hue:room:sala" }?.readOnly == false)
+    // Its state is not taken into a look.
+    #expect(HomeLights.capture(inventory, fixtures: ["kasa:strip:00"]).isEmpty)
 }
 
 @Test func colorsRoundTrip() {
@@ -295,7 +341,9 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     let agent = try FakeLightsAgent { method, _ in
         switch method {
         case "lights": ["data": inventoryJSON()]
-        case "lights_set": ["data": ["transition_ms": 0, "queued": [], "unreachable": [], "skipped": [["target": "kasa:8006A1", "reason": "unsupported"]]]]
+        case "lights_set": ["data": ["transition_ms": 0, "queued": [], "unreachable": [], "skipped": [
+            ["target": "kasa:8006A1", "reason": "unsupported", "code": "needs_klap", "message": "Necesita KLAP: sólo lectura."],
+            ["target": "hue:nada", "reason": "not_found"]]]]
         case "lights_pair": ["error": ["code": "link_button", "message": "Pulsa el botón del puente Hue."]]
         default: ["error": ["code": "not_found", "message": ""]]
         }
@@ -306,10 +354,39 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     // lights_looks failed: the scenes are still there.
     #expect(store.isVisible && store.presets.count == 3)
     await store.toggle("kasa:8006A1", on: true)
-    #expect(store.error?.code == "unsupported")
-    await store.pair("hue:bridge:001788fffe999999")
-    #expect(store.error?.code == "link_button")
+    // Skips are kept as the agent gave them, with their message; nothing is shown as changed.
+    #expect(store.error == nil && store.skipped.count == 2)
+    #expect(store.skipText(store.skipped[0]) == ("Letrero", "Necesita KLAP: sólo lectura."))
+    #expect(store.skipText(store.skipped[1]) == ("hue:nada", nil))
+    #expect(store.inventory?.fixture("kasa:8006A1")?.shown.on == nil)
+    // The bridge's button is never pressed: nüün asks again, then says so.
+    await store.pair("hue:bridge:001788fffe999999", attempts: 3, every: .milliseconds(10))
+    #expect(store.error?.code == "link_button" && store.pairing == nil)
+    #expect(agent.params(of: "lights_pair").count == 3)
     #expect(agent.params(of: "lights_pair").first?["bridge"] as? String == "hue:bridge:001788fffe999999")
+}
+
+@MainActor @Test func pairingRetriesUntilTheButtonIsPressed() async throws {
+    final class Presses: @unchecked Sendable {
+        let lock = NSLock(); var n = 0
+        func next() -> Int { lock.withLock { n += 1; return n } }
+    }
+    let presses = Presses()
+    let agent = try FakeLightsAgent { method, _ in
+        switch method {
+        case "lights": ["data": inventoryJSON()]
+        case "lights_pair": presses.next() < 3 ? ["error": ["code": "link_button", "message": ""]] : ["data": [:] as [String: Any]]
+        default: ["error": ["code": "not_found", "message": ""]]
+        }
+    }
+    defer { agent.stop() }
+    let store = HomeLightsStore(client: LightsClient(engines: agent.engines))
+    await store.reload()
+    await store.pair("hue:bridge:001788fffe999999", attempts: 5, every: .milliseconds(10))
+    #expect(store.error == nil && store.pairing == nil)
+    #expect(agent.params(of: "lights_pair").count == 3)
+    // Paired, it reads the inventory again.
+    #expect(agent.params(of: "lights").count == 2)
 }
 
 @MainActor @Test func presetsAreSavedInTheSuiteLayer() async throws {
@@ -393,6 +470,10 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
                 return ["data": ["revision": after + 1, "reset": false, "events": [
                     ["seq": after + 1, "type": "state", "fixture": "hue:techo", "state": ["on": false], "expected": true]]]]
             }
+            if counter.n == 3 {
+                return ["data": ["revision": after + 1, "reset": false, "events": [
+                    ["seq": after + 1, "type": "failed", "target": "hue:techo", "code": "rejected"]]]]
+            }
             usleep(100_000)
             return ["data": ["revision": after, "reset": false, "events": [] as [Any]]]
         default: return ["error": ["code": "not_found", "message": ""]]
@@ -403,10 +484,14 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     let task = Task { await store.follow() }
     defer { task.cancel() }
     let deadline = ContinuousClock.now + .seconds(5)
-    while store.inventory?.fixture("hue:techo")?.state.on != false && ContinuousClock.now < deadline {
+    while store.inventory?.fixture("hue:techo")?.expected == nil && ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(20))
     }
-    #expect(store.inventory?.fixture("hue:techo")?.state.on == false)
-    #expect(store.inventory?.fixture("hue:techo")?.preview == nil)
+    #expect(store.inventory?.fixture("hue:techo")?.shown.on == false)
+    #expect(store.inventory?.fixture("hue:techo")?.state.on == true)
     #expect(store.presets.count == 6)
+    // The device said no: the expected state goes and nüün warns.
+    while store.error == nil && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(store.error?.code == "rejected" && store.error?.message == "Techo")
+    #expect(store.inventory?.fixture("hue:techo")?.expected == nil && store.inventory?.fixture("hue:techo")?.shown.on == true)
 }

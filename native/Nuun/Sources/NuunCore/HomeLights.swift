@@ -32,6 +32,8 @@ public enum HomeLights {
         /// Something can be sent: a member that answers and is not read-only (KLAP, §10).
         public var writable: Bool
         public var dimmable: Bool
+        /// Every member is read-only (`writable: false`, §2): dimmed, without controls.
+        public var readOnly: Bool = false
     }
 
     /// Groups first (in the agent's order, only with members it knows), then the fixtures that are in no group.
@@ -50,18 +52,36 @@ public enum HomeLights {
         return out
     }
 
+    /// Cards paint what each fixture shows with what is on its way (`shown`, §8): `state` alone is only what the
+    /// device confirmed.
     static func card(id: String, kind: Card.Kind, title: String, members: [LightsFixture]) -> Card {
-        let lit = members.filter { $0.state.on == true }
-        let levels = lit.compactMap(\.state.brightness)
+        let lit = members.filter { $0.shown.on == true }
+        let levels = lit.compactMap(\.shown.brightness)
         return Card(id: id, kind: kind, title: title, members: members.map(\.id), on: !lit.isEmpty,
                     brightness: levels.isEmpty ? nil : levels.reduce(0, +) / Double(levels.count),
-                    preview: lit.lazy.compactMap(\.preview).first,
+                    preview: lit.lazy.compactMap(shownPreview).first,
                     reachable: members.contains(where: \.reachable),
                     writable: members.contains(where: isWritable),
-                    dimmable: members.contains { $0.capabilities.contains("brightness") })
+                    dimmable: members.contains { $0.capabilities.contains("brightness") },
+                    readOnly: members.allSatisfy(isReadOnly))
     }
 
-    public static func isWritable(_ fixture: LightsFixture) -> Bool { fixture.reachable && fixture.needsKlap != true }
+    /// Something can be sent to it now: it answers and the agent can write it (`writable`, §2; KLAP before 0.5.3).
+    public static func isWritable(_ fixture: LightsFixture) -> Bool { fixture.reachable && !isReadOnly(fixture) }
+
+    /// The agent cannot write it now: shown dimmed and without controls, with `readOnlyText`.
+    public static func isReadOnly(_ fixture: LightsFixture) -> Bool { fixture.writable == false || fixture.needsKlap == true }
+
+    /// Why it is read-only, in the agent's words (`read_only.message`); nil when it says nothing.
+    public static func readOnlyText(_ fixture: LightsFixture) -> String? {
+        guard isReadOnly(fixture), let message = fixture.readOnly?.message, !message.isEmpty else { return nil }
+        return message
+    }
+
+    /// The color of `shown`: the agent's preview while nothing is on its way, else computed from what is expected.
+    public static func shownPreview(_ fixture: LightsFixture) -> String? {
+        fixture.expected == nil ? fixture.preview : preview(fixture.shown, capabilities: fixture.capabilities)
+    }
 
     // MARK: presets
 
@@ -114,6 +134,8 @@ public enum HomeLights {
 
     /// `state` events change the fixture (only the fields that came; color and temperature are one mode, §3) and its
     /// preview, computed here until the agent's next inventory; `look` with a scene marks it active.
+    /// Since agent 0.5.3 (§8): a `state` with `expected: true` is what was sent and goes to `expected`, never to
+    /// `state`; a read (`state` without it) wins and drops what was expected; `failed` drops it too.
     public static func apply(_ events: [LightsEvent], to inventory: LightsInventory) -> LightsInventory {
         var out = inventory
         for event in events {
@@ -121,16 +143,21 @@ public enum HomeLights {
             switch event.type {
             case "state":
                 guard let id = event.fixture, let i = out.fixtures.firstIndex(where: { $0.id == id }) else { continue }
-                if let s = event.state {
-                    var state = out.fixtures[i].state
-                    if let on = s.on { state.on = on }
-                    if let b = s.brightness { state.brightness = b }
-                    if let xy = s.xy { state.xy = xy; state.mirek = nil }
-                    if let m = s.mirek { state.mirek = m; state.xy = nil }
-                    out.fixtures[i].state = state
-                    out.fixtures[i].preview = preview(state, capabilities: out.fixtures[i].capabilities)
+                if event.expected == true {
+                    if let s = event.state { out.fixtures[i].expected = merge(s, into: out.fixtures[i].expected ?? LightState()) }
+                } else {
+                    if let s = event.state {
+                        let state = merge(s, into: out.fixtures[i].state)
+                        out.fixtures[i].state = state
+                        out.fixtures[i].preview = preview(state, capabilities: out.fixtures[i].capabilities)
+                    }
+                    out.fixtures[i].expected = nil
                 }
                 if let r = event.reachable { out.fixtures[i].reachable = r }
+            case "failed":
+                guard let target = event.target ?? event.fixture else { continue }
+                let ids = Set(out.groups.first { $0.id == target }?.members ?? [target])
+                for i in out.fixtures.indices where ids.contains(out.fixtures[i].id) { out.fixtures[i].expected = nil }
             case "look":
                 guard let scene = event.scene else { continue }
                 let group = out.scenes.first { $0.id == scene }?.group
@@ -142,6 +169,24 @@ public enum HomeLights {
             }
         }
         return out
+    }
+
+    /// Only the fields that came; color and temperature are one mode (§3).
+    static func merge(_ s: LightState, into base: LightState) -> LightState {
+        var state = base
+        if let on = s.on { state.on = on }
+        if let b = s.brightness { state.brightness = b }
+        if let xy = s.xy { state.xy = xy; state.mirek = nil }
+        if let m = s.mirek { state.mirek = m; state.xy = nil }
+        return state
+    }
+
+    /// A command the agent could not send (`failed`, §8) in the person's words: whose, and why.
+    public static func failure(_ event: LightsEvent, in inventory: LightsInventory?) -> LightsError? {
+        guard event.type == "failed" else { return nil }
+        let target = event.target ?? event.fixture ?? ""
+        let name = inventory?.fixture(target)?.name ?? inventory?.groups.first { $0.id == target }?.name ?? target
+        return LightsError(code: event.code ?? "failed", message: name)
     }
 
     // MARK: colors
@@ -205,7 +250,7 @@ public enum HomeLights {
     /// and temperature together. Fixtures without a known state (KLAP, never read) are left out.
     public static func capture(_ inventory: LightsInventory, fixtures ids: [String]) -> [[String: Any]] {
         ids.compactMap(inventory.fixture).compactMap { f in
-            guard f.needsKlap != true, let on = f.state.on else { return nil }
+            guard !isReadOnly(f), let on = f.state.on else { return nil }
             var state: [String: Any] = ["on": on]
             if on {
                 if let b = f.state.brightness, f.capabilities.contains("brightness") { state["brightness"] = (b * 10).rounded() / 10 }
@@ -266,6 +311,11 @@ public final class HomeLightsStore {
     public private(set) var applied: String?
     /// The last error the agent gave, for one line under the section.
     public var error: LightsError?
+    /// What the last command did not touch, each with the agent's reason and message (§8): shown as it is, never as
+    /// changed. Cleared by the next command.
+    public private(set) var skipped: [LightsSkip] = []
+    /// The bridge whose pairing waits for its button to be pressed (`link_button`): nüün retries meanwhile.
+    public private(set) var pairing: String?
     public private(set) var busy = false
     @ObservationIgnored let client: LightsClient?
 
@@ -285,6 +335,12 @@ public final class HomeLightsStore {
     public var presets: [HomeLights.Preset] { inventory.map { HomeLights.presets($0, view: view, applied: applied) } ?? [] }
     public var transitions: [LightsTransitionInfo] { view?.transitions ?? [] }
 
+    /// A skip in the person's words: the target's name and the agent's message, else its reason.
+    public func skipText(_ skip: LightsSkip) -> (name: String, message: String?) {
+        let name = inventory?.fixture(skip.target)?.name ?? inventory?.groups.first { $0.id == skip.target }?.name ?? skip.target
+        return (name, skip.message.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
     /// Follows the agent until the calling task is cancelled. Without the agent it looks again every `retry`, reading
     /// only its registry record; never a bridge.
     public func follow(retry: Duration = .seconds(20)) async {
@@ -295,6 +351,9 @@ public final class HomeLightsStore {
                 self.inventory = inventory
                 await loadLooks()
             case .events(let events):
+                // A command that could not be sent (`failed`, `rejected` when the device said no) is warned about;
+                // its expected state goes away with it.
+                if let failure = events.lazy.compactMap({ HomeLights.failure($0, in: self.inventory) }).last { error = failure }
                 if let inventory { self.inventory = HomeLights.apply(events, to: inventory) }
             case .unavailable:
                 inventory = nil; view = nil
@@ -323,7 +382,7 @@ public final class HomeLightsStore {
             case .scene(let id): try await $0.recall(scene: id, app: HomeLights.app)
             }
         }
-        if error == nil { applied = preset.id }
+        if error == nil && skipped.isEmpty { applied = preset.id }
     }
 
     /// A card or a fixture on or off: only `on`, so apagar es sólo apagar (§3).
@@ -349,11 +408,29 @@ public final class HomeLightsStore {
         applied = nil
     }
 
-    /// Pairs a bridge the agent found; `link_button` says to press its button first.
-    public func pair(_ bridge: String) async {
-        guard let client else { return }
-        busy = true; defer { busy = false }
-        do { try await client.pair(bridge: bridge); error = nil } catch { self.error = error as? LightsError }
+    /// Pairs a bridge the agent found. While it answers `link_button`, nüün says to press the bridge's button and asks
+    /// again every `every`, up to `attempts` times (the bridge opens for 30 s after the press, §9).
+    public func pair(_ bridge: String, attempts: Int = 20, every: Duration = .seconds(2)) async {
+        guard let client, pairing == nil else { return }
+        // Not `busy`: the other lights stay usable while it waits for the button.
+        pairing = bridge
+        defer { pairing = nil }
+        error = nil
+        for attempt in 1...max(1, attempts) {
+            do {
+                try await client.pair(bridge: bridge)
+                error = nil
+                await reload()
+                return
+            } catch let failure as LightsError where failure.code == "link_button" {
+                if attempt == attempts { error = failure; return }
+                try? await Task.sleep(for: every)
+                if Task.isCancelled { return }
+            } catch {
+                self.error = error as? LightsError ?? LightsError(code: "invalid_response", message: "\(error)")
+                return
+            }
+        }
     }
 
     private func act(_ body: (LightsClient) async throws -> LightsResult) async {
@@ -361,8 +438,12 @@ public final class HomeLightsStore {
         busy = true; defer { busy = false }
         do {
             let result = try await body(client)
-            error = result.skipped.first.map { LightsError(code: $0.reason, message: $0.target) }
-        } catch { self.error = error as? LightsError ?? LightsError(code: "invalid_response", message: "\(error)") }
+            skipped = result.skipped
+            error = nil
+        } catch {
+            skipped = []
+            self.error = error as? LightsError ?? LightsError(code: "invalid_response", message: "\(error)")
+        }
     }
 
     // MARK: presets of the suite layer (§5): nüün writes the whole file through the agent
@@ -381,7 +462,7 @@ public final class HomeLightsStore {
     /// The draft of a preset for the editor: a new one, or the look `id` of the suite layer as it is in its file.
     public func draft(editing id: String?) async -> PresetDraft? {
         guard let doc = await suiteDocument() else { return nil }
-        let lit = inventory?.fixtures.filter { $0.state.on == true && $0.needsKlap != true }.map(\.id) ?? []
+        let lit = inventory?.fixtures.filter { $0.state.on == true && !HomeLights.isReadOnly($0) }.map(\.id) ?? []
         guard let id else { return PresetDraft(id: nil, title: "", color: nil, transition: nil, fixtures: Set(lit), capture: true) }
         guard let look = HomeLights.look(id, in: doc) else { return nil }
         let targets = (look["states"] as? [[String: Any]] ?? []).compactMap { $0["target"] as? String }

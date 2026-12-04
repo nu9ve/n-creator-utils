@@ -337,6 +337,13 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 - **Recetas, paso 4:** [propuesta del sobre común](contracts/exchange-envelope-v1.md) con el inventario de handoff, `units.ndjson`, `cleanup-plan`, transcripciones y reenlace. No cambia ningún documento; espera al core.
 - Verificación: 4 pruebas nuevas de `flow_plan`; workspace en verde salvo `producer_keeps_both_locks_after_the_coordinator_is_killed`, que falla con carga en paralelo y pasa 3 de 3 sola; todos los dorados `--ignored` en verde; fmt; Clippy `-D warnings` limpio. Sin instalar.
 
+### Luces con el agente 0.5.3 · 2026-12-04
+
+- Core fijado en `29daad8` (agente 0.5.3, con `sync-core.sh 29daad8`; `--check` en verde). `engine/Cargo.lock` pasa `nu9ve-mcp` a 0.5.3; `build_media_app.py` ya compila ese `nu9ve` y lo mete en el bundle, y la app lo instala sola al abrir (`agent install --by nuun --auto`).
+- La sección pinta `shown` (lo confirmado más lo que va en camino); un evento `state` con `expected: true` sólo toca `expected`, una lectura lo borra y gana, y un `failed` lo borra y avisa (`rejected`: «dijo que no al cambio»). Un aparato con `writable: false` sale atenuado, sin controles y con `read_only.message`. Los `skipped` de `lights_set` y `lights_look_set` se muestran uno por uno con su mensaje, nunca como cambiados. «Emparejar» dice que pulses el botón del puente y reintenta cada 2 s mientras vuelva `link_button` (hasta 40 s), sin bloquear las demás luces. [Diseño](features/home-lights.md)
+- `tests/suite_lease.rs` detiene su `nu9ve agent serve` también cuando una aserción falla (guarda con `Drop`: SIGTERM, 5 s y luego SIGKILL). Comprobado con un `panic!` forzado y revertido: después sólo seguía el agente instalado.
+- Verificación: `swift test` 84 en verde (16 de luces, 3 nuevas); `cargo test -p nuun-engine` en verde, `suite_lease` incluida; Clippy limpio en `nuun-engine`; `check_localization.py` sin faltantes. Sólo agente falso; ningún aparato real. Sin build ni instalación.
+
 ### Casa / luces en Inicio · 2026-12-03
 
 - En Inicio, bajo Enlaces, la sección «Luces» cuando el agente sirve `lights_v1` y hay aparatos: galería horizontal de presets (*looks* de la vista de nüün y escenas `hue:scene:*` del puente) que se ponen con un toque, y tarjetas por habitación o foco con su `preview`, estado y si contesta. Expandida: cada foco con interruptor, brillo, temperatura y color según sus capacidades, emparejar puentes, aviso de Red local y un editor de presets que guarda en la capa suite por `lights_library_write` sin perder lo que nüün no conoce. Sin agente, sin red o sin aparatos, no aparece. Cliente `Nu9veLights` del core fijado. [Diseño y por qué no es una extensión](features/home-lights.md)

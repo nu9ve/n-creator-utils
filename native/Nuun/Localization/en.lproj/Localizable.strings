@@ -1644,8 +1644,14 @@
 "Nuevo preset" = "New preset";
 "Poner" = "Apply";
 "Por omisión" = "Default";
-"Pulsa el botón del puente y luego aquí" = "Press the bridge's button, then here";
-"Pulsa el botón del puente y vuelve a intentar." = "Press the bridge's button and try again.";
+"Pulsa el botón del puente; nüün lo espera" = "Press the bridge's button; nüün is waiting for it";
+"Pulsa el botón del puente; nüün vuelve a intentar mientras tanto" = "Press the bridge's button; nüün keeps trying meanwhile";
+"No se pulsó el botón del puente a tiempo; púlsalo y vuelve a emparejar." = "The bridge's button wasn't pressed in time; press it and pair again.";
+"%@ dijo que no al cambio: se queda como estaba." = "%@ refused the change: it stays as it was.";
+"No se pudo mandar el cambio a %@: se queda como estaba." = "The change couldn't be sent to %@: it stays as it was.";
+"Ya no está; no se cambió." = "It's gone; nothing changed.";
+"No puede hacer eso ahora; no se cambió." = "It can't do that now; nothing changed.";
+"No se cambió (%@)." = "Nothing changed (%@).";
 "Quitar preset" = "Remove preset";
 "Recuerda una escena del puente." = "Recalls a bridge scene.";
 "Se guarda como look de la suite: lo ven Stalker y las demás apps." = "Saved as a suite look: Stalker and the other apps see it.";

@@ -23,6 +23,7 @@ struct HomeLightsSection: View {
                 if let error = store.error {
                     Text(lightsErrorText(error)).font(.caption).foregroundStyle(palette.warning).textSelection(.enabled).lineLimit(3)
                 }
+                skips
             }
             .frame(maxHeight: expanded ? .infinity : nil, alignment: .top)
             .modifier(Panel())
@@ -30,7 +31,24 @@ struct HomeLightsSection: View {
         }
     }
 
-    private var lit: Int { store.inventory?.fixtures.filter { $0.state.on == true }.count ?? 0 }
+    private var lit: Int { store.inventory?.fixtures.filter { $0.shown.on == true }.count ?? 0 }
+
+    /// What the last command did not touch, as the agent says it (§8): never shown as changed.
+    @ViewBuilder private var skips: some View {
+        if !store.skipped.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(store.skipped.enumerated()), id: \.offset) { _, skip in
+                    let text = store.skipText(skip)
+                    Label {
+                        Text(verbatim: text.name).fontWeight(.medium) + Text(verbatim: " · ")
+                            + Text(text.message.map { String($0) } ?? skipReason(skip.reason))
+                    } icon: { Image(systemName: "minus.circle") }
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -133,27 +151,33 @@ struct HomeLightsSection: View {
                 HStack(spacing: 6) {
                     Image(systemName: bridge.state == "needs_pairing" ? "link.badge.plus" : "wifi.exclamationmark").foregroundStyle(palette.warning)
                     Text(bridge.name ?? bridge.brand.capitalized).lineLimit(1)
-                    Text(bridge.state == "needs_pairing" ? String(localized: "Sin emparejar") : String(localized: "No contesta"))
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(store.pairing == bridge.id ? String(localized: "Pulsa el botón del puente; nüün lo espera")
+                         : bridge.state == "needs_pairing" ? String(localized: "Sin emparejar") : String(localized: "No contesta"))
+                        .font(.caption).foregroundStyle(store.pairing == bridge.id ? palette.warning : .secondary)
                     Spacer()
-                    if bridge.state == "needs_pairing" {
-                        Button("Emparejar") { Task { await store.pair(bridge.id) } }.controlSize(.small).disabled(store.busy)
-                            .help("Pulsa el botón del puente y luego aquí")
+                    if store.pairing == bridge.id { ProgressView().controlSize(.small) }
+                    else if bridge.state == "needs_pairing" {
+                        Button("Emparejar") { Task { await store.pair(bridge.id) } }.controlSize(.small).disabled(store.pairing != nil)
+                            .help("Pulsa el botón del puente; nüün vuelve a intentar mientras tanto")
                     }
                 }
                 .font(.callout)
             }
             ForEach(store.cards) { card in
                 VStack(alignment: .leading, spacing: 6) {
+                    let single = card.kind == .fixture ? store.inventory?.fixture(card.id) : nil
                     LightControlRow(store: store, target: card.id, title: card.title, on: card.on, brightness: card.brightness,
                                     preview: card.preview, reachable: card.reachable, writable: card.writable,
-                                    capabilities: card.dimmable ? ["on", "brightness"] : ["on"], prominent: true)
+                                    capabilities: single?.capabilities ?? (card.dimmable ? ["on", "brightness"] : ["on"]), prominent: true,
+                                    readOnly: single.map(HomeLights.isReadOnly) ?? false,
+                                    readOnlyText: single.flatMap(HomeLights.readOnlyText), mirek: single?.shown.mirek)
                     if card.kind == .group {
                         ForEach(card.members.compactMap { store.inventory?.fixture($0) }, id: \.id) { fixture in
-                            LightControlRow(store: store, target: fixture.id, title: fixture.name, on: fixture.state.on == true,
-                                            brightness: fixture.state.brightness, preview: fixture.preview, reachable: fixture.reachable,
-                                            writable: HomeLights.isWritable(fixture), capabilities: fixture.capabilities,
-                                            readOnly: fixture.needsKlap == true, mirek: fixture.state.mirek)
+                            LightControlRow(store: store, target: fixture.id, title: fixture.name, on: fixture.shown.on == true,
+                                            brightness: fixture.shown.brightness, preview: HomeLights.shownPreview(fixture),
+                                            reachable: fixture.reachable, writable: HomeLights.isWritable(fixture),
+                                            capabilities: fixture.capabilities, readOnly: HomeLights.isReadOnly(fixture),
+                                            readOnlyText: HomeLights.readOnlyText(fixture), mirek: fixture.shown.mirek)
                                 .padding(.leading, 18)
                         }
                     }
@@ -190,7 +214,7 @@ struct HomeLightsSection: View {
                 }
                 if d.capture || d.id == nil {
                     Text("Luces del preset").font(.caption.weight(.semibold))
-                    ForEach(store.inventory?.fixtures.filter { $0.needsKlap != true && $0.state.on != nil } ?? [], id: \.id) { f in
+                    ForEach(store.inventory?.fixtures.filter { !HomeLights.isReadOnly($0) && $0.state.on != nil } ?? [], id: \.id) { f in
                         Toggle(isOn: Binding(get: { binding.wrappedValue.fixtures.contains(f.id) }, set: { on in
                             if on { binding.wrappedValue.fixtures.insert(f.id) } else { binding.wrappedValue.fixtures.remove(f.id) }
                         })) {
@@ -287,9 +311,11 @@ private struct LightCardTile: View {
         .buttonStyle(.plain)
         .background(palette.surface.opacity(card.on ? 0.8 : 0.4), in: palette.control)
         .overlay(palette.control.stroke(palette.line, lineWidth: 1))
-        .help(card.on ? String(localized: "Apagar") : String(localized: "Encender"))
+        .opacity(card.readOnly ? 0.5 : 1)
+        .help(card.readOnly ? String(localized: "Sólo lectura") : card.on ? String(localized: "Apagar") : String(localized: "Encender"))
     }
     private var status: String {
+        if card.readOnly { return String(localized: "Sólo lectura") }
         if !card.reachable { return String(localized: "No contesta") }
         guard card.on else { return String(localized: "Apagada") }
         if let b = card.brightness { return String(localized: "\(Int(b.rounded())) %") }
@@ -312,6 +338,8 @@ private struct LightControlRow: View {
     let capabilities: [String]
     var prominent = false
     var readOnly = false
+    /// Why the agent cannot write it (`read_only.message`, §2).
+    var readOnlyText: String?
     var mirek: Int?
     @State private var level: Double = 0
     @State private var warmth: Double = 300
@@ -322,9 +350,25 @@ private struct LightControlRow: View {
             Circle().fill(on ? (swatch(preview) ?? palette.warning) : palette.muted.opacity(0.2)).frame(width: 12, height: 12)
                 .overlay(Circle().stroke(palette.line, lineWidth: 1))
             Text(verbatim: title).font(prominent ? .callout.weight(.semibold) : .callout).lineLimit(1).frame(minWidth: 70, alignment: .leading)
-            if readOnly { Text("Sólo lectura").font(.caption2).foregroundStyle(.secondary) }
-            else if !reachable { Text("No contesta").font(.caption2).foregroundStyle(palette.warning) }
-            Spacer(minLength: 4)
+            if readOnly {
+                // Dimmed and without controls: nothing sent to it would change it.
+                Text(readOnlyText.map { String($0) } ?? String(localized: "Sólo lectura")).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(2).help(readOnlyText ?? "")
+                Spacer(minLength: 4)
+            } else {
+                if !reachable { Text("No contesta").font(.caption2).foregroundStyle(palette.warning) }
+                Spacer(minLength: 4)
+                controls
+            }
+        }
+        .opacity(readOnly ? 0.5 : 1)
+        .disabled(!writable || readOnly)
+        .onAppear { sync() }
+        .onChange(of: brightness) { _, _ in sync() }
+        .onChange(of: mirek) { _, _ in sync() }
+    }
+
+    @ViewBuilder private var controls: some View {
             if capabilities.contains("brightness") {
                 Slider(value: $level, in: 1...100) { editing in
                     if !editing { Task { await store.brightness(target, level) } }
@@ -353,11 +397,6 @@ private struct LightControlRow: View {
             }
             Toggle("Encendida", isOn: Binding(get: { on }, set: { value in Task { await store.toggle(target, on: value) } }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.mini)
-        }
-        .disabled(!writable || readOnly)
-        .onAppear { sync() }
-        .onChange(of: brightness) { _, _ in sync() }
-        .onChange(of: mirek) { _, _ in sync() }
     }
 
     private func sync() {
@@ -375,10 +414,21 @@ private func hexOf(_ color: Color) -> String? {
     return HomeLights.hex((Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent)))
 }
 
+/// A skip without a message from the agent (§8).
+func skipReason(_ reason: String) -> String {
+    switch reason {
+    case "not_found": String(localized: "Ya no está; no se cambió.")
+    case "unsupported": String(localized: "No puede hacer eso ahora; no se cambió.")
+    default: String(localized: "No se cambió (\(reason)).")
+    }
+}
+
 /// The agent's codes (§8) in words; the message only when it says something the person can use.
 func lightsErrorText(_ error: LightsError) -> String {
     switch error.code {
-    case "link_button": String(localized: "Pulsa el botón del puente y vuelve a intentar.")
+    case "link_button": String(localized: "No se pulsó el botón del puente a tiempo; púlsalo y vuelve a emparejar.")
+    case "rejected": String(localized: "\(error.message) dijo que no al cambio: se queda como estaba.")
+    case "failed": String(localized: "No se pudo mandar el cambio a \(error.message): se queda como estaba.")
     case "needs_pairing": String(localized: "Ese puente falta por emparejar.")
     case "pin_mismatch": String(localized: "El puente presentó otro certificado; vuelve a emparejarlo.")
     case "unreachable": String(localized: "El puente no contesta.")
