@@ -14,11 +14,11 @@ use nu9ve_lights::hold::Holds;
 use nu9ve_lights::library::{self, Layer};
 use nu9ve_lights::queue::Queue;
 use nu9ve_lights::{
-    Bridge, BridgeState, Change, Error, Fixture, Protocol, Snapshot, Target, Update, id,
+    Bridge, BridgeState, Change, Error, Fixture, Protocol, Snapshot, State, Target, Update, id,
 };
 use serde_json::{Map, Value, json};
-use std::collections::VecDeque;
-use std::net::{IpAddr, SocketAddr};
+use std::collections::{BTreeMap, VecDeque};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -42,6 +42,9 @@ const EVENTS_KEPT: usize = 256;
 const MAX_WAIT_MS: u64 = 20_000;
 /// How often the network is searched again for bridges and Kasa devices (an address may change).
 const DISCOVER_EVERY: Duration = Duration::from_secs(15 * 60);
+/// What the agent expects a fixture to show is forgotten after this long without a read that confirms
+/// it (a bridge whose event never came): the next request compares against what was read.
+const EXPECTED_FOR: Duration = Duration::from_secs(15);
 
 /// One protocol's part of the model.
 struct Slot {
@@ -70,6 +73,11 @@ struct Model {
     discovery: Option<Error>,
     /// §6: the temporary looks that are on now.
     holds: Holds,
+    /// §8: what each fixture should show once its commands land, and since when. Never its `state`: that
+    /// is only what the devices said. Requests compare against both; `lights` shows it as `expected`.
+    expected: BTreeMap<String, (State, Instant)>,
+    /// The search for Hue bridges ran and could use the network.
+    hue_searched: bool,
 }
 
 impl Model {
@@ -90,6 +98,75 @@ impl Model {
         self.slots
             .iter()
             .flat_map(|s| s.snapshot.fixtures.iter().map(move |f| (s, f)))
+    }
+
+    /// Forgets what was expected too long ago.
+    fn prune(&mut self) {
+        let now = Instant::now();
+        self.expected
+            .retain(|_, (_, at)| now.saturating_duration_since(*at) < EXPECTED_FOR);
+    }
+
+    /// What a fixture was read to show, with what is on its way merged in.
+    fn shown(&self, f: &Fixture) -> State {
+        match self.expected.get(&f.id) {
+            Some((e, _)) => f.state.merge(e),
+            None => f.state.clone(),
+        }
+    }
+
+    /// The fixtures a protocol's target touches.
+    fn touched(&self, key: &str, target: &Target) -> Vec<String> {
+        match target {
+            Target::Fixture(f) => vec![f.clone()],
+            Target::Group(g) => self
+                .slots
+                .iter()
+                .filter(|s| s.key == key)
+                .flat_map(|s| &s.snapshot.groups)
+                .find(|x| &x.id == g)
+                .map(|x| x.members.clone())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// A read of a fixture: its state becomes what the device said. `confirm` says the read came right
+    /// after a command to it, so nothing more is expected; otherwise only what it now shows is dropped.
+    fn read_state(
+        &mut self,
+        key: &str,
+        fixture: &str,
+        state: &State,
+        reachable: Option<bool>,
+        confirm: bool,
+    ) {
+        let Some(slot) = self.slot(key) else { return };
+        let Some(f) = slot.snapshot.fixtures.iter_mut().find(|f| f.id == fixture) else {
+            return;
+        };
+        let next = f.state.merge(&state.only(&f.capabilities));
+        let reach = reachable.filter(|r| *r != f.reachable);
+        let changed = next != f.state || reach.is_some();
+        f.state = next;
+        if let Some(r) = reach {
+            f.reachable = r;
+        }
+        let now = f.state.clone();
+        let done = confirm
+            || self
+                .expected
+                .get(fixture)
+                .is_some_and(|(e, _)| e.shown_in(&now));
+        if done {
+            self.expected.remove(fixture);
+        }
+        if changed {
+            let mut e = json!({"type": "state", "fixture": fixture, "state": state.to_json()});
+            if let Some(r) = reach {
+                e["reachable"] = json!(r);
+            }
+            self.event(e);
+        }
     }
 }
 
@@ -153,32 +230,65 @@ impl Shared {
         self.with(|m| m.event(json!({"type": "failed", "target": target, "code": e.code})));
     }
 
+    /// A change that will not land: nothing of it is expected any more, and a fixture the protocol says
+    /// it cannot write is read-only from now on, so the next request skips it (§8).
+    fn dropped(&self, key: &str, target: &Target, e: &Error) {
+        self.failed(target.id(), e);
+        self.with(|m| {
+            let touched = m.touched(key, target);
+            for f in &touched {
+                m.expected.remove(f);
+            }
+            if matches!(e.code, "unsupported" | "needs_klap") {
+                let mut marked = false;
+                for f in m
+                    .slots
+                    .iter_mut()
+                    .filter(|s| s.key == key)
+                    .flat_map(|s| s.snapshot.fixtures.iter_mut())
+                    .filter(|f| touched.contains(&f.id))
+                {
+                    f.read_only = Some(e.clone());
+                    marked = true;
+                }
+                if marked {
+                    m.event(json!({"type": "inventory"}));
+                }
+            }
+        });
+    }
+
+    /// What a protocol read back after a change: the truth about each fixture it touched.
+    fn confirmed(&self, key: &str, target: &Target, updates: Vec<Update>) {
+        self.with(|m| {
+            let mut read = Vec::new();
+            for u in updates {
+                if let Update::State {
+                    fixture,
+                    state,
+                    reachable,
+                } = u
+                {
+                    m.read_state(key, &fixture, &state, reachable, true);
+                    read.push(fixture);
+                }
+            }
+            // A target read back as a whole: what it did not report is not expected either.
+            if !read.is_empty() {
+                for f in m.touched(key, target) {
+                    m.expected.remove(&f);
+                }
+            }
+        });
+    }
+
     fn apply_update(&self, key: &str, update: Update) {
         self.with(|m| match update {
             Update::State {
                 fixture,
                 state,
                 reachable,
-            } => {
-                let Some(slot) = m.slot(key) else { return };
-                let Some(f) = slot.snapshot.fixtures.iter_mut().find(|f| f.id == fixture) else {
-                    return;
-                };
-                let next = f.state.merge(&state.only(&f.capabilities));
-                let reach = reachable.filter(|r| *r != f.reachable);
-                if next == f.state && reach.is_none() {
-                    return;
-                }
-                f.state = next;
-                if let Some(r) = reach {
-                    f.reachable = r;
-                }
-                let mut e = json!({"type": "state", "fixture": fixture, "state": state.to_json()});
-                if let Some(r) = reach {
-                    e["reachable"] = json!(r);
-                }
-                m.event(e);
-            }
+            } => m.read_state(key, &fixture, &state, reachable, false),
             Update::Bridge { bridge, state } => {
                 m.event(
                     json!({"type": "bridge", "bridge": bridge, "bridge_state": state.as_str()}),
@@ -382,7 +492,11 @@ fn drive(mut p: Box<dyn Protocol>, key: String, shared: Arc<Shared>, signal: Arc
                     transition_ms,
                 };
                 match p.apply(&change) {
-                    Ok(()) => {}
+                    // Read back: the model shows what the device says, never only what was sent.
+                    Ok(()) => match p.confirm(&change.target) {
+                        Ok(updates) => shared.confirmed(&key, &change.target, updates),
+                        Err(e) => log(&format!("lights: {}: read back: {e}", change.target.id())),
+                    },
                     Err(e) if retryable(&e) => {
                         let attempts = attempts_of
                             .iter()
@@ -398,10 +512,10 @@ fn drive(mut p: Box<dyn Protocol>, key: String, shared: Arc<Shared>, signal: Arc
                                 attempts,
                             });
                         } else {
-                            shared.failed(change.target.id(), &e);
+                            shared.dropped(&key, &change.target, &e);
                         }
                     }
-                    Err(e) => shared.failed(change.target.id(), &e),
+                    Err(e) => shared.dropped(&key, &change.target, &e),
                 }
             }
         }
@@ -586,10 +700,19 @@ impl Service {
         true
     }
 
-    /// Searches the network for Hue bridges and Kasa devices.
+    /// Searches every network this machine is on for Hue bridges and Kasa devices.
     fn discover(&self) {
         let mut problem = None;
-        match nu9ve_hue::mdns::discover(&[nu9ve_hue::mdns::MULTICAST], Duration::from_secs(3)) {
+        let interfaces = interfaces();
+        let mut locals: Vec<Ipv4Addr> = interfaces.iter().map(|(ip, _)| *ip).collect();
+        if locals.is_empty() {
+            locals.push(Ipv4Addr::UNSPECIFIED);
+        }
+        match nu9ve_hue::mdns::discover_on(
+            &locals,
+            &[nu9ve_hue::mdns::MULTICAST],
+            Duration::from_secs(3),
+        ) {
             Ok(found) => {
                 let saved = store::bridges(&self.dir);
                 let mut pending = Vec::new();
@@ -633,15 +756,29 @@ impl Service {
                         m.pending.iter().map(|p| p.bridge.id.clone()).collect();
                     let after: Vec<String> = pending.iter().map(|p| p.bridge.id.clone()).collect();
                     m.pending = pending;
-                    if before != after {
+                    let first = !m.hue_searched;
+                    m.hue_searched = true;
+                    if before != after || first {
                         m.event(json!({"type": "inventory"}));
                     }
                 });
             }
             Err(e) => problem = Some(network_problem(&e)),
         }
-        let (old, new) = nu9ve_kasa::broadcast();
-        match nu9ve_kasa::discover(&old, &new, Duration::from_secs(3)) {
+        let askings: Vec<nu9ve_kasa::Asking> = if interfaces.is_empty() {
+            let (old, new) = nu9ve_kasa::broadcast();
+            vec![nu9ve_kasa::Asking {
+                local: Ipv4Addr::UNSPECIFIED,
+                old,
+                new,
+            }]
+        } else {
+            interfaces
+                .iter()
+                .map(|(ip, b)| nu9ve_kasa::Asking::interface(*ip, *b))
+                .collect()
+        };
+        match nu9ve_kasa::discover_from(&askings, Duration::from_secs(3)) {
             Ok(found) if !found.is_empty() => {
                 let same = self.shared.lock().slots.iter().any(|s| {
                     s.key == "kasa"
@@ -672,6 +809,30 @@ impl Service {
 
 use store::Saved;
 
+/// This machine's IPv4 interfaces that are up and reach a network: each with its broadcast address. Not
+/// the loopback, link-local addresses or point-to-point links (a VPN), which have no lights.
+fn interfaces() -> Vec<(Ipv4Addr, Ipv4Addr)> {
+    let mut out: Vec<(Ipv4Addr, Ipv4Addr)> = Vec::new();
+    for i in if_addrs::get_if_addrs().unwrap_or_default() {
+        if !i.is_oper_up() || i.is_loopback() {
+            continue;
+        }
+        let if_addrs::IfAddr::V4(a) = i.addr else {
+            continue;
+        };
+        if a.ip.is_loopback() || a.ip.is_link_local() || a.prefixlen >= 31 {
+            continue;
+        }
+        let broadcast = a
+            .broadcast
+            .unwrap_or_else(|| Ipv4Addr::from(u32::from(a.ip) | !u32::from(a.netmask)));
+        if !out.iter().any(|(ip, _)| *ip == a.ip) {
+            out.push((a.ip, broadcast));
+        }
+    }
+    out
+}
+
 /// A refusal of the local network (macOS 15 without the permission) said in the person's words.
 fn network_problem(e: &std::io::Error) -> Error {
     // EHOSTUNREACH and ENETUNREACH on macOS when the local network is not allowed; EPERM/EACCES too.
@@ -699,7 +860,8 @@ impl Service {
     /// §2: everything the agent knows.
     fn inventory(&self) -> Value {
         let suite = self.read_layer(Layer::Suite, None, None).0;
-        let m = self.shared.lock();
+        let mut m = self.shared.lock();
+        m.prune();
         let mut bridges: Vec<Value> = Vec::new();
         let mut protocols = Vec::new();
         for s in &m.slots {
@@ -728,6 +890,10 @@ impl Service {
                 bridges.push(p.bridge.to_json());
             }
         }
+        // Hue with no bridge paired yet: searching, and what it found waits in `bridges` to be paired.
+        if m.hue_searched && !m.slots.iter().any(|s| s.name == "hue") {
+            protocols.push(json!({"name": "hue", "state": "ok"}));
+        }
         if let Some(e) = &m.discovery {
             protocols.push(json!({"name": "discovery", "state": "error", "error": {"code": e.code, "message": e.message}}));
         }
@@ -737,6 +903,9 @@ impl Service {
                 let mut v = f.to_json();
                 if s.error.is_some() {
                     v["reachable"] = json!(false);
+                }
+                if let Some((e, _)) = m.expected.get(&f.id) {
+                    v["expected"] = e.to_json();
                 }
                 v
             })

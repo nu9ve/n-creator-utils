@@ -16,6 +16,7 @@
 | Saber cómo se controlan luces (Hue, Kasa y después DMX) desde las apps: protocolos, dominio, agente y *looks* por capas | [Luces en la suite](lights-next.md) (propuesta, desde Stalker, con las decisiones del usuario) |
 | Entender cómo una persona adapta las apps sin recompilar: ajustes, plantillas, flujos, fuentes de datos, efectos, herramientas externas, código propio, módulos y MCP | [Extensiones de la suite](suite-extensions-next.md) (propuesta, con preguntas para el usuario) |
 | Saber qué se comparte del uso de agentes por cuenta y de las vistas por categoría | [Uso de agentes por cuenta](agent-usage-next.md) (decidido el 2026-11-26, vive en nove) |
+| Saber qué es jiu (diseño para manufactura), en qué se distingue de kyū, Clipper y nove, qué pide al core (ADN de marca, color, texto a trazos, GPU) y qué apps conviene hacer después | [Diseño y manufactura](design-next.md) (propuesta, desde jiu, con las decisiones del usuario) |
 | Construir una app de Windows sobre la base de la suite | [Windows en la suite](platforms/windows.md) |
 | Saber qué repiten nove y nüün en Windows y qué subir aquí | [Windows: lo que se repite](windows-shared-next.md) (propuesta; la cancelación en Windows se decidió el 2026-11-26) |
 | Traducir una función del sistema entre macOS, Windows y Linux | [Integración con el sistema](platforms/os-integration.md) (propuesta) |

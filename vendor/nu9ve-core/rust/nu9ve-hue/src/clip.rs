@@ -163,6 +163,7 @@ pub fn snapshot(bridge_id: &str, r: &Resources) -> (Snapshot, Index) {
             reachable: !unreachable.contains(&owner),
             state: light_state(l),
             extra: Map::new(),
+            read_only: None,
         });
     }
     let scenes = list("scene")

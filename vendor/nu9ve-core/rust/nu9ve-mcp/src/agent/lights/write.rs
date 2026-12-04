@@ -6,7 +6,7 @@
 use super::{Cmd, Model, Service, invalid};
 use nu9ve_engine::RpcError;
 use nu9ve_lights::library::{self, Body, Layer};
-use nu9ve_lights::{Change, State, Target, id};
+use nu9ve_lights::{Change, Error, State, Target, id};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -23,6 +23,13 @@ impl Plan {
     fn skip(&mut self, target: &str, reason: &str) {
         self.skipped
             .push(json!({"target": target, "reason": reason}));
+    }
+
+    /// A fixture the agent cannot write now: `unsupported`, with the protocol's own code and words.
+    fn skip_read_only(&mut self, target: &str, why: &Error) {
+        self.skipped
+            .push(json!({"target": target, "reason": "unsupported",
+            "code": why.code, "message": why.message}));
     }
 
     fn result(&self, transition_ms: u32) -> Value {
@@ -74,18 +81,25 @@ impl Model {
             .find(|f| f.id == fixture)
     }
 
+    /// What a fixture shows, with what is on its way.
     fn read(&self, fixture: &str) -> Option<State> {
         self.fixtures()
             .find(|(_, f)| f.id == fixture)
-            .map(|(_, f)| f.state.clone())
+            .map(|(_, f)| self.shown(f))
     }
 
-    /// What is expected after sending `sent`, and its event (§8: `state`).
+    /// What is expected after sending `sent`, and its event (§8: `state` with `expected`). The fixture's
+    /// own state waits for the device to say so.
     fn expect(&mut self, fixture: &str, sent: &State) {
-        let Some(f) = self.fixture_mut(fixture) else {
+        if self.fixture_mut(fixture).is_none() {
             return;
-        };
-        f.state = f.state.merge(sent);
+        }
+        let next = self
+            .expected
+            .get(fixture)
+            .map_or_else(|| sent.clone(), |(e, _)| e.merge(sent));
+        self.expected
+            .insert(fixture.to_owned(), (next, std::time::Instant::now()));
         let e =
             json!({"type": "state", "fixture": fixture, "state": sent.to_json(), "expected": true});
         self.event(e);
@@ -99,6 +113,7 @@ impl Model {
         hold: Option<&str>,
         transition_ms: u32,
     ) -> Plan {
+        self.prune();
         let mut plan = Plan::default();
         let mut wanted: BTreeMap<String, (String, State)> = BTreeMap::new();
         let mut order: Vec<String> = Vec::new();
@@ -139,13 +154,23 @@ impl Model {
         let mut groups_to_send: Vec<(String, String, State)> = Vec::new();
         for f in order {
             let (slot, want) = wanted[&f].clone();
-            let Some((caps, read, reachable)) = self
-                .fixtures()
-                .find(|(_, x)| x.id == f)
-                .map(|(_, x)| (x.capabilities.clone(), x.state.clone(), x.reachable))
+            let Some((caps, read, reachable, read_only)) =
+                self.fixtures().find(|(_, x)| x.id == f).map(|(_, x)| {
+                    (
+                        x.capabilities.clone(),
+                        self.shown(x),
+                        x.reachable,
+                        x.read_only.clone(),
+                    )
+                })
             else {
                 continue;
             };
+            // Not written, not held, not expected: its state stays what it was read to show.
+            if let Some(why) = read_only {
+                plan.skip_read_only(&f, &why);
+                continue;
+            }
             let asked = want.only(&caps);
             if asked.is_empty() {
                 plan.skip(&f, "unsupported");
@@ -400,7 +425,7 @@ impl Service {
                 let Some((slot, caps, read)) = m
                     .fixtures()
                     .find(|(_, x)| x.id == f)
-                    .map(|(s, x)| (s.key.clone(), x.capabilities.clone(), x.state.clone()))
+                    .map(|(s, x)| (s.key.clone(), x.capabilities.clone(), m.shown(x)))
                 else {
                     continue;
                 };

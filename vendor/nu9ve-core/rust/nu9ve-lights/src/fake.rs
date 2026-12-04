@@ -83,6 +83,13 @@ impl World {
                 reachable: f["reachable"].as_bool().unwrap_or(true),
                 state: State::read(&f["state"]),
                 extra: Map::new(),
+                read_only: f["read_only"].as_object().map(|r| {
+                    let code = match r.get("code").and_then(Value::as_str) {
+                        Some("needs_klap") => "needs_klap",
+                        _ => "unsupported",
+                    };
+                    Error::new(code, r.get("message").and_then(Value::as_str).unwrap_or(""))
+                }),
             });
         }
         for g in v["groups"].as_array().into_iter().flatten() {
@@ -291,6 +298,14 @@ impl Protocol for FakeProtocol {
                     .map(|g| g.members.clone())
                     .ok_or_else(|| Error::new("not_found", "No hay ese grupo."))?,
             };
+            if let Some(e) = members.iter().find_map(|m| {
+                w.fixtures
+                    .iter()
+                    .find(|f| &f.id == m)
+                    .and_then(|f| f.read_only.clone())
+            }) {
+                return Err(e);
+            }
             if let Some(m) = members
                 .iter()
                 .find(|m| !w.fixtures.iter().any(|f| &f.id == *m && f.reachable))
@@ -309,6 +324,30 @@ impl Protocol for FakeProtocol {
         })?;
         self.record(change.target.id(), &change.state, change.transition_ms);
         Ok(())
+    }
+
+    /// What the devices of `target` show now, read back like a protocol without events would.
+    fn confirm(&mut self, target: &Target) -> Result<Vec<Update>, Error> {
+        self.world.with(|w| {
+            let members: Vec<String> = match target {
+                Target::Fixture(id) => vec![id.clone()],
+                Target::Group(id) => w
+                    .groups
+                    .iter()
+                    .find(|g| &g.id == id)
+                    .map(|g| g.members.clone())
+                    .unwrap_or_default(),
+            };
+            Ok(members
+                .iter()
+                .filter_map(|m| w.fixtures.iter().find(|f| &f.id == m))
+                .map(|f| Update::State {
+                    fixture: f.id.clone(),
+                    state: f.state.clone(),
+                    reachable: Some(f.reachable),
+                })
+                .collect())
+        })
     }
 
     fn recall(&mut self, scene: &str, transition_ms: u32) -> Result<(), Error> {

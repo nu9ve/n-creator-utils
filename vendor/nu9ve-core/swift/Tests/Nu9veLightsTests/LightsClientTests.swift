@@ -89,10 +89,12 @@ func inventoryJSON() -> [String: Any] { [
     "fixtures": [
         ["id": "hue:techo", "brand": "hue", "model": "LCA001", "firmware": "1.104.2", "name": "Techo",
          "capabilities": ["on", "brightness", "color", "temperature"], "room": "hue:room:sala", "bridge": "hue:bridge:001788fffe123456",
-         "reachable": true, "state": ["on": true, "brightness": 80, "mirek": 366], "preview": "#ffc58f"],
+         "reachable": true, "state": ["on": true, "brightness": 80, "mirek": 366], "expected": ["brightness": 40],
+         "preview": "#ffc58f", "writable": true],
         ["id": "kasa:8006A1", "brand": "kasa", "model": "KP125M(US)", "firmware": NSNull(), "name": "Letrero",
          "capabilities": ["switch"], "room": NSNull(), "bridge": NSNull(), "reachable": false, "state": [:],
-         "preview": NSNull(), "needs_klap": true]],
+         "preview": NSNull(), "needs_klap": true, "writable": false,
+         "read_only": ["code": "needs_klap", "message": "Este Kasa usa KLAP: el agente todavía no sabe escribirlo."]]],
     "groups": [["id": "hue:room:sala", "name": "Sala", "members": ["hue:techo"]]],
     "scenes": [["id": "hue:scene:leer", "name": "Leer", "group": "hue:room:sala", "active": false]],
     "holds": ["rec": ["hue:techo"]],
@@ -127,6 +129,10 @@ func inventoryJSON() -> [String: Any] { [
     #expect(all.fixture("hue:techo")?.state == LightState(on: true, brightness: 80, mirek: 366))
     #expect(all.fixture("hue:techo")?.preview == "#ffc58f")
     #expect(all.fixture("kasa:8006A1")?.needsKlap == true)
+    // The state is what the device said; what is on its way is apart, and `shown` merges both.
+    #expect(all.fixture("hue:techo")?.shown == LightState(on: true, brightness: 40, mirek: 366))
+    #expect(all.fixture("kasa:8006A1")?.writable == false)
+    #expect(all.fixture("kasa:8006A1")?.readOnly?.code == "needs_klap")
     #expect(all.holds["rec"] == ["hue:techo"])
     #expect(all.localNetworkRefused)
     #expect(all.scenes.first?.id == "hue:scene:leer")
@@ -134,7 +140,10 @@ func inventoryJSON() -> [String: Any] { [
 
 @Test func sendsLooksStatesAndHolds() async throws {
     let agent = try FakeAgent { method, _ in
-        let result: [String: Any] = ["transition_ms": 300, "queued": ["hue:techo"], "unreachable": [], "skipped": [], "look": "recording", "scene": NSNull()]
+        let result: [String: Any] = ["transition_ms": 300, "queued": ["hue:techo"], "unreachable": [],
+                                     "skipped": [["target": "kasa:a1b2", "reason": "unsupported", "code": "needs_klap",
+                                                  "message": "Este Kasa usa KLAP: el agente todavía no sabe escribirlo."]],
+                                     "look": "recording", "scene": NSNull()]
         return switch method {
         case "lights_look_set", "lights_set": ["data": result]
         case "lights_look_release": ["data": ["hold": "rec", "transition_ms": 3000, "restored": [], "kept": ["hue:techo"], "queued": []]]
@@ -153,6 +162,9 @@ func inventoryJSON() -> [String: Any] { [
     #expect(view.look("recording")?.color == "#ff2020")
     let r = try await lights.setLook("recording", app: "demo", transition: .fast, hold: "rec")
     #expect(r.queued == ["hue:techo"] && r.transitionMS == 300)
+    // What the agent could not write comes back with its reason, to show it unchanged.
+    #expect(r.skipped == [LightsSkip(target: "kasa:a1b2", reason: "unsupported", code: "needs_klap",
+                                     message: "Este Kasa usa KLAP: el agente todavía no sabe escribirlo.")])
     _ = try await lights.set("hue:room:sala", LightState(on: true, brightness: 40), transition: .milliseconds(1200))
     _ = try await lights.recall(scene: "hue:scene:leer", hold: "lectura")
     let back = try await lights.release(hold: "rec")

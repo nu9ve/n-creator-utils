@@ -5,6 +5,8 @@ protocolo de `nu9ve-lights`. Lo usa el agente `nu9ve`; ninguna app le habla a un
 
 - `mdns::discover` pregunta por `_hue._tcp.local` (con el bit de respuesta unicast) y lee `bridgeid` y
   `modelid` del TXT. Sin crate de mDNS: el mensaje es pequeño y está probado con compresión de nombres.
+  `mdns::discover_on(interfaces, …)` hace la pregunta desde cada interfaz IPv4 (`socket2`,
+  `IP_MULTICAST_IF`): el agente la usa para que una máquina en dos redes vea el puente de cualquiera.
 - `pair(dirección, id)` lee `/api/0/config`, comprueba que es el puente encontrado y hace `POST /api`;
   sin el botón pulsado da `link_button`. Devuelve la clave de app, la de Entertainment y la **huella
   SHA-256 del certificado** que presentó el puente.

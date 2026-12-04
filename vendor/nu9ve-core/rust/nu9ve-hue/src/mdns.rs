@@ -173,10 +173,29 @@ pub fn parse(responses: &[(Vec<u8>, IpAddr)]) -> Vec<Found> {
     out
 }
 
-/// Asks `targets` (the mDNS group, or a test responder) and listens for `timeout`.
+/// Asks `targets` (the mDNS group, or a test responder) from the default interface and listens for
+/// `timeout`.
 pub fn discover(targets: &[SocketAddr], timeout: Duration) -> io::Result<Vec<Found>> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
-    let _ = socket.set_multicast_ttl_v4(255);
+    discover_on(&[Ipv4Addr::UNSPECIFIED], targets, timeout)
+}
+
+/// One socket bound to `local`, whose multicast leaves through that interface.
+fn socket_on(local: Ipv4Addr) -> io::Result<UdpSocket> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    s.bind(&SocketAddr::new(IpAddr::V4(local), 0).into())?;
+    if !local.is_unspecified() {
+        s.set_multicast_if_v4(&local)?;
+    }
+    let _ = s.set_multicast_ttl_v4(255);
+    Ok(s.into())
+}
+
+/// The datagrams one interface heard, each with the address it came from.
+type Heard = Vec<(Vec<u8>, IpAddr)>;
+
+fn ask(local: Ipv4Addr, targets: &[SocketAddr], timeout: Duration) -> io::Result<Heard> {
+    let socket = socket_on(local)?;
     let q = query();
     for t in targets {
         socket.send_to(&q, t)?;
@@ -203,7 +222,47 @@ pub fn discover(targets: &[SocketAddr], timeout: Duration) -> io::Result<Vec<Fou
             Err(e) => return Err(e),
         }
     }
-    Ok(parse(&responses))
+    Ok(responses)
+}
+
+/// Asks `targets` out of each interface of `locals` (their IPv4 addresses) at once and listens for
+/// `timeout`. Fails only when every interface failed, with the first error.
+pub fn discover_on(
+    locals: &[Ipv4Addr],
+    targets: &[SocketAddr],
+    timeout: Duration,
+) -> io::Result<Vec<Found>> {
+    let results: Vec<io::Result<Heard>> = std::thread::scope(|s| {
+        let handles: Vec<_> = locals
+            .iter()
+            .map(|l| s.spawn(move || ask(*l, targets, timeout)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err(io::Error::other("mDNS thread panicked")))
+            })
+            .collect()
+    });
+    let mut responses = Vec::new();
+    let mut first_error = None;
+    let mut any_ok = locals.is_empty();
+    for r in results {
+        match r {
+            Ok(mut x) => {
+                any_ok = true;
+                responses.append(&mut x);
+            }
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    match (any_ok, first_error) {
+        (false, Some(e)) => Err(e),
+        _ => Ok(parse(&responses)),
+    }
 }
 
 /// A response as a bridge sends it, for the tests' responder.

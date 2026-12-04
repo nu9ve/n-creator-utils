@@ -1,0 +1,165 @@
+{
+  "contract": "contracts/nu9ve-brand-v1.md",
+  "note": "Written by hand; rust/nu9ve-brand is the reference. validate: one DNA alone, codes are every issue of Dna::validate in any order. resolve: the library, the id asked, and what resolving gives: chain (leaf up), partners, codes of the resolve issues in order, colors and rules of the result (subset), and resolved_valid (the resolved DNA passes validate). error: resolve fails with that code.",
+  "validate": [
+    {
+      "name": "a clean brand",
+      "dna": {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme",
+              "colors": {"ink": {"value": "#111111", "role": "ink"}, "paper": {"value": "#FFFFFF", "role": "background"}},
+              "modes": {"dark": {"ink": "paper"}},
+              "typography": {"display": {"family": "Instrument Sans", "role": "display"}},
+              "logos": {"mark": {"asset": "assets/mark.svg", "kind": "mark", "min_size_mm": 12, "min_size_px": 48, "colors": ["ink"]}},
+              "rules": [{"id": "read", "kind": "min_contrast", "foreground": "ink", "background": "paper", "ratio": 7}]},
+      "codes": []
+    },
+    {
+      "name": "every broken piece",
+      "dna": {"format": "nu9ve-brand/9", "id": "", "name": "X",
+              "colors": {"a": {"value": "#777777", "role": "weird"}, "b": {"value": "#FFFFFF"}, "bad": {"value": "red"}, "c": {"value": "#000000", "cmyk": [0, 0, 0, 120]}},
+              "modes": {"dark": {"a": "nope"}},
+              "typography": {"t": {"family": " "}},
+              "logos": {"l": {"asset": "l.svg", "kind": "mark", "min_size_mm": 0, "colors": ["zz"], "by_technique": {"embroidery": "nope"}}},
+              "rules": [{"id": "r", "kind": "min_contrast", "foreground": "a", "background": "b", "ratio": 4.5},
+                        {"id": "r", "kind": "max_colors", "max": 0, "severity": "warning"},
+                        {"id": "s", "kind": "substrate_contrast", "ratio": 30}]},
+      "codes": ["format_unknown", "id_missing", "color_invalid", "role_unknown", "cmyk_invalid", "token_unknown",
+                "font_family_missing", "logo_min_size_invalid", "rule_min_contrast", "rule_duplicate", "rule_invalid"]
+    },
+    {
+      "name": "a slash is only for partners",
+      "dna": {"format": "nu9ve-brand/1", "id": "x", "name": "X", "with": ["zeta"],
+              "colors": {"zeta/ink": {"value": "#000000"}, "other/ink": {"value": "#000000"}}},
+      "codes": ["token_id_invalid"]
+    }
+  ],
+  "resolve": [
+    {
+      "name": "a design inherits the collection and the brand; the brand governs",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme", "scope": "brand",
+         "colors": {"ink": {"value": "#111111"}, "paper": {"value": "#FFFFFF"}},
+         "rules": [{"id": "few", "kind": "max_colors", "max": 4}]},
+        {"format": "nu9ve-brand/1", "id": "summer", "name": "Verano", "scope": "collection", "extends": "acme",
+         "colors": {"sun": {"value": "#FFB000"}, "ink": {"value": "#222222"}},
+         "rules": [{"id": "few", "kind": "max_colors", "max": 9}, {"id": "readable", "kind": "substrate_contrast", "ratio": 3}]},
+        {"format": "nu9ve-brand/1", "id": "post-42", "name": "Post 42", "scope": "design", "extends": "summer",
+         "colors": {"pop": {"value": "#FF0066"}}}
+      ],
+      "id": "post-42",
+      "chain": ["post-42", "summer", "acme"],
+      "partners": [],
+      "codes": ["token_overridden", "rule_override_denied"],
+      "colors": {"ink": "#222222", "paper": "#FFFFFF", "sun": "#FFB000", "pop": "#FF0066"},
+      "rules": {"few": {"kind": "max_colors", "max": 4}, "readable": {"kind": "substrate_contrast", "ratio": 3}},
+      "resolved_valid": true
+    },
+    {
+      "name": "a sub-brand replaces silently",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme", "colors": {"ink": {"value": "#111111"}},
+         "rules": [{"id": "few", "kind": "max_colors", "max": 4}]},
+        {"format": "nu9ve-brand/1", "id": "acme-kids", "name": "Acme Kids", "extends": "acme",
+         "colors": {"ink": {"value": "#3355FF"}}, "rules": [{"id": "few", "kind": "max_colors", "max": 6}]}
+      ],
+      "id": "acme-kids",
+      "chain": ["acme-kids", "acme"],
+      "partners": [],
+      "codes": [],
+      "colors": {"ink": "#3355FF"},
+      "rules": {"few": {"kind": "max_colors", "max": 6}},
+      "resolved_valid": true
+    },
+    {
+      "name": "a collab brings the partner under its name",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme", "colors": {"ink": {"value": "#111111"}}},
+        {"format": "nu9ve-brand/1", "id": "zeta", "name": "Zeta",
+         "colors": {"ink": {"value": "#004422"}, "cream": {"value": "#FFF4DD"}},
+         "modes": {"dark": {"ink": "cream"}},
+         "logos": {"z": {"asset": "z.svg", "kind": "mark", "min_size_mm": 20, "colors": ["ink"]}},
+         "rules": [{"id": "dark", "kind": "min_contrast", "foreground": "ink", "background": "cream", "ratio": 4.5}]},
+        {"format": "nu9ve-brand/1", "id": "acme-x-zeta", "name": "Acme × Zeta", "scope": "collection",
+         "extends": "acme", "with": ["zeta", "nobody", "acme"]},
+        {"format": "nu9ve-brand/1", "id": "tee", "name": "Tee", "scope": "design", "extends": "acme-x-zeta"}
+      ],
+      "id": "tee",
+      "chain": ["tee", "acme-x-zeta", "acme"],
+      "partners": ["zeta"],
+      "codes": ["partner_unknown", "partner_in_chain"],
+      "colors": {"ink": "#111111", "zeta/ink": "#004422", "zeta/cream": "#FFF4DD"},
+      "rules": {"zeta/dark": {"kind": "min_contrast", "foreground": "zeta/ink", "background": "zeta/cream", "ratio": 4.5}},
+      "resolved_valid": true
+    },
+    {
+      "name": "a design is not a partner",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme"},
+        {"format": "nu9ve-brand/1", "id": "one-post", "name": "Post", "scope": "design"},
+        {"format": "nu9ve-brand/1", "id": "x", "name": "X", "scope": "collection", "extends": "acme", "with": ["one-post"]}
+      ],
+      "id": "x",
+      "chain": ["x", "acme"],
+      "partners": [],
+      "codes": ["partner_scope"],
+      "colors": {},
+      "rules": {},
+      "resolved_valid": true
+    },
+    {
+      "name": "a cycle stops the chain",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "a", "name": "a", "extends": "b"},
+        {"format": "nu9ve-brand/1", "id": "b", "name": "b", "extends": "a"}
+      ],
+      "id": "b",
+      "chain": ["b", "a"],
+      "partners": [],
+      "codes": ["extends_cycle"],
+      "colors": {},
+      "rules": {},
+      "resolved_valid": true
+    },
+    {
+      "name": "two DNAs with one id",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme"},
+        {"format": "nu9ve-brand/1", "id": "acme", "name": "Acme again"}
+      ],
+      "id": "acme",
+      "chain": ["acme"],
+      "partners": [],
+      "codes": ["dna_duplicate"],
+      "colors": {},
+      "rules": {},
+      "resolved_valid": true
+    },
+    {
+      "name": "an unknown parent",
+      "library": [{"format": "nu9ve-brand/1", "id": "orphan", "name": "o", "scope": "design", "extends": "nope"}],
+      "id": "orphan",
+      "chain": ["orphan"],
+      "partners": [],
+      "codes": ["extends_unknown"],
+      "colors": {},
+      "rules": {},
+      "resolved_valid": true
+    },
+    {
+      "name": "a brand cannot extend a design",
+      "library": [
+        {"format": "nu9ve-brand/1", "id": "post", "name": "p", "scope": "design"},
+        {"format": "nu9ve-brand/1", "id": "upside", "name": "u", "scope": "brand", "extends": "post"}
+      ],
+      "id": "upside",
+      "chain": ["upside"],
+      "partners": [],
+      "codes": ["scope_order"],
+      "colors": {},
+      "rules": {},
+      "resolved_valid": true
+    }
+  ],
+  "error": [
+    {"name": "the leaf is missing", "library": [{"format": "nu9ve-brand/1", "id": "acme", "name": "Acme"}], "id": "missing", "code": "dna_unknown"}
+  ]
+}

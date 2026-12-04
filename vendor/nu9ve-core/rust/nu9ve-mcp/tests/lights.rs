@@ -504,11 +504,11 @@ fn the_agent_writes_states_looks_holds_and_scenes() {
         last_sent_to(&qa, "hue:room:sala").unwrap()["state"],
         json!({"on": true, "brightness": 70})
     );
-    // The model shows it at once (a pad's LED does not wait for the bridge).
-    assert_eq!(
-        fixture("hue:techo")["state"],
-        json!({"on": true, "brightness": 70, "mirek": 366})
-    );
+    // What is on its way shows at once as expected (a pad's LED does not wait for the bridge); the
+    // state is what the bridge read back.
+    assert!(eventually(5, || fixture("hue:techo")["state"]
+        == json!({"on": true, "brightness": 70, "mirek": 366})));
+    assert!(eventually(5, || fixture("hue:techo")["expected"].is_null()));
     // The same again sends nothing.
     assert_eq!(
         qa.ok(
@@ -625,7 +625,7 @@ fn the_agent_writes_states_looks_holds_and_scenes() {
         (json!(["hue:techo"]), json!([]))
     );
     assert_eq!(r["transition_ms"], 3000);
-    assert_eq!(fixture("hue:techo")["state"], before);
+    assert!(eventually(5, || fixture("hue:techo")["state"] == before));
     assert!(eventually(5, || last_sent_to(&qa, "hue:techo")
         .is_some_and(|s| s["state"]
             == json!({"brightness": 60, "mirek": 366})
@@ -662,7 +662,10 @@ fn the_agent_writes_states_looks_holds_and_scenes() {
     // A suite group that mixes, and the app's own look over it.
     let r = qa.ok("lights_look_set", json!({"app": "demo", "look": "dim"}));
     assert_eq!(r["queued"], json!(["hue:techo", "hue:lampara"]));
-    assert_eq!(fixture("hue:lampara")["state"]["brightness"], 10);
+    assert!(eventually(
+        5,
+        || fixture("hue:lampara")["state"]["brightness"] == 10
+    ));
 
     // A scene of the bridge, by its look and by its id.
     let r = qa.ok(
@@ -742,4 +745,94 @@ fn the_agent_writes_states_looks_holds_and_scenes() {
     );
     let mut reading = qa.mcp(false);
     assert!(!reading.names().iter().any(|n| n == "suite_lights_set"));
+}
+
+/// A Kasa that needs KLAP, beside a plug the agent writes slowly (the fake protocol's latency).
+fn kasa_world() -> Value {
+    json!({
+        "name": "kasa", "latency_ms": 600,
+        "fixtures": [
+            {"id": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F90123400", "name": "izq", "model": "KP303(US)",
+             "capabilities": ["switch"], "state": {"on": true}},
+            {"id": "kasa:a1b2c3d4e5f60718293a4b5c6d7e8f90", "name": "Nuevo", "model": "KP125M(US)",
+             "capabilities": ["switch"], "reachable": false, "state": {},
+             "read_only": {"code": "needs_klap", "message": "Este Kasa usa KLAP: el agente todavía no sabe escribirlo."}}]
+    })
+}
+
+#[test]
+fn what_the_agent_cannot_write_is_skipped_and_nothing_unconfirmed_is_published() {
+    let tmp = tempfile::tempdir().unwrap();
+    let qa = Qa::start(tmp.path(), &kasa_world());
+    let fixture = |id: &str| {
+        qa.ok("lights", json!({}))["fixtures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let klap = "kasa:a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    let izq = "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F90123400";
+    assert!(eventually(5, || !fixture(klap).is_null()));
+    assert_eq!(fixture(klap)["writable"], false);
+    assert_eq!(fixture(klap)["read_only"]["code"], "needs_klap");
+    assert_eq!(fixture(izq)["writable"], true);
+
+    // Skipped with its reason; nothing queued, expected or sent; its state stays as read.
+    let r = qa.ok("lights_set", json!({"target": klap, "state": {"on": true}}));
+    assert_eq!(r["queued"], json!([]));
+    assert_eq!(
+        r["skipped"],
+        json!([{"target": klap, "reason": "unsupported", "code": "needs_klap",
+                "message": "Este Kasa usa KLAP: el agente todavía no sabe escribirlo."}])
+    );
+    let f = fixture(klap);
+    assert_eq!(
+        (f["state"].clone(), f["expected"].clone()),
+        (json!({}), Value::Null)
+    );
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(last_sent_to(&qa, klap).is_none());
+
+    // A suite group with both: the plug goes, the KLAP one is skipped.
+    let suite = json!({"contract": "nu9ve-lights/1", "layer": "suite",
+        "groups": [{"id": "suite:group:kasas", "title": "Kasas", "members": [izq, klap]}]});
+    qa.ok(
+        "lights_library_write",
+        json!({"layer": "suite", "document": suite}),
+    );
+    let r = qa.ok(
+        "lights_set",
+        json!({"target": "suite:group:kasas", "state": {"on": false}}),
+    );
+    assert_eq!(r["queued"], json!([izq]));
+    assert_eq!(r["skipped"][0]["target"], klap);
+
+    // While the plug has not answered, its state is still the one read: only `expected` says off.
+    let f = fixture(izq);
+    assert_eq!(f["state"], json!({"on": true}));
+    assert_eq!(f["expected"], json!({"on": false}));
+    // Read back after the write, the state is what the device says, and nothing is expected any more.
+    assert!(eventually(5, || fixture(izq)["state"] == json!({"on": false})));
+    assert!(eventually(5, || fixture(izq)["expected"].is_null()));
+    assert_eq!(
+        last_sent_to(&qa, izq).unwrap()["state"],
+        json!({"on": false})
+    );
+}
+
+#[test]
+fn a_qa_agent_whose_folder_is_gone_stops() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut qa = Qa::start(tmp.path(), &world());
+    std::fs::remove_dir_all(qa.root.join("agent")).unwrap();
+    let mut child = qa.serve.take().unwrap();
+    let stopped = eventually(10, || child.try_wait().ok().flatten().is_some());
+    if !stopped {
+        let _ = child.kill();
+    }
+    let _ = child.wait();
+    assert!(stopped, "the orphan agent kept running");
 }

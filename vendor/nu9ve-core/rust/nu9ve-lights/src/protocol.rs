@@ -100,6 +100,9 @@ pub struct Fixture {
     pub state: State,
     /// Protocol details that are not the suite's (for example `needs_klap` on a Kasa device).
     pub extra: serde_json::Map<String, Value>,
+    /// Why the agent cannot write it now (a Kasa that needs KLAP), or `None` when it can. A request for
+    /// it is `skipped` with this reason, and nothing about it is sent or expected (§8).
+    pub read_only: Option<Error>,
 }
 
 impl Fixture {
@@ -108,7 +111,11 @@ impl Fixture {
             "firmware": self.firmware, "name": self.name,
             "capabilities": self.capabilities.iter().map(|c| c.as_str()).collect::<Vec<_>>(),
             "room": self.room, "bridge": self.bridge, "reachable": self.reachable,
-            "state": self.state.to_json(), "preview": crate::state::preview(&self.state)});
+            "state": self.state.to_json(), "preview": crate::state::preview(&self.state),
+            "writable": self.read_only.is_none()});
+        if let Some(e) = &self.read_only {
+            v["read_only"] = json!({"code": e.code, "message": e.message});
+        }
         for (k, x) in &self.extra {
             v[k] = x.clone();
         }
@@ -238,8 +245,17 @@ pub trait Protocol: Send {
     /// Everything it knows now. Reads the devices.
     fn snapshot(&mut self) -> Result<Snapshot, Error>;
 
-    /// Sends one change. On success the devices are expected to show `change.state` merged in.
+    /// Sends one change. On success the devices are expected to show `change.state` merged in, but the
+    /// agent publishes it as their state only once [`Protocol::confirm`] or an update says so.
     fn apply(&mut self, change: &Change) -> Result<(), Error>;
+
+    /// Reads back what `target` shows after a change was applied, as updates with the whole state of
+    /// each fixture it touched. The agent takes them as the truth and drops what it expected. Empty when
+    /// the protocol confirms by itself, with its events (Hue's stream).
+    fn confirm(&mut self, target: &Target) -> Result<Vec<Update>, Error> {
+        let _ = target;
+        Ok(Vec::new())
+    }
 
     /// Recalls one of its own scenes.
     fn recall(&mut self, scene: &str, transition_ms: u32) -> Result<(), Error> {

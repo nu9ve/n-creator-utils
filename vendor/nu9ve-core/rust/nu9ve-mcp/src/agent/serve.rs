@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 
 /// How often the paired machines are read when nothing wakes the agent before.
 const EVERY: Duration = Duration::from_secs(180);
+/// In QA, how often the agent looks whether its folder is still there.
+const ORPHAN_CHECK: Duration = Duration::from_secs(2);
 /// A change is published once things settle for this long: an engine writes its record, a disk mounts.
 const SETTLE: Duration = Duration::from_millis(800);
 
@@ -556,13 +558,18 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     let socket = surface_socket(&surface);
     // nu9ve-lights-v1: its threads stop when it is dropped, after the engine stops serving.
     let lights = super::lights::Service::start(&agent.dir);
+    // A QA agent whose test went away without stopping it (its temporary folder deleted) stops too.
+    let qa_dir = super::qa().then(|| agent.dir.clone());
     let agent = Arc::new(Mutex::new(agent));
     let _engine = super::suite::start(agent.clone(), watcher.stopper(), socket, lights)?;
     let every = every();
     cycle(&agent, true);
     let mut next_read = Instant::now() + every;
     loop {
-        let left = next_read.saturating_duration_since(Instant::now());
+        let mut left = next_read.saturating_duration_since(Instant::now());
+        if qa_dir.is_some() {
+            left = left.min(ORPHAN_CHECK);
+        }
         match watcher.wait(left) {
             Wake::Stop => break,
             Wake::Changed => {
@@ -580,9 +587,17 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
                 cycle(&agent, false);
             }
             Wake::Timeout => {
-                cycle(&agent, true);
-                next_read = Instant::now() + every;
+                if Instant::now() >= next_read {
+                    cycle(&agent, true);
+                    next_read = Instant::now() + every;
+                }
             }
+        }
+        if let Some(dir) = &qa_dir
+            && !dir.exists()
+        {
+            log("the agent folder is gone: stopping");
+            break;
         }
     }
     if STOP.load(Ordering::SeqCst) {

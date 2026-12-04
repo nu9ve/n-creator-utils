@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.5.2"
+version = "0.5.3"
 license = "UNLICENSED"
 publish = false
 
@@ -35,6 +35,9 @@ nu9ve-recording = { path = "../nu9ve-recording", version = "=0.1.0" }
 nu9ve-lights = { path = "../nu9ve-lights", version = "=0.1.0" }
 nu9ve-hue = { path = "../nu9ve-hue", version = "=0.1.0" }
 nu9ve-kasa = { path = "../nu9ve-kasa", version = "=0.1.0" }
+# The IPv4 interfaces of this machine, to look for lights on each network it is on (a Mac on two Wi-Fi
+# or Ethernet networks). getifaddrs on Unix, GetAdaptersAddresses on Windows. MIT or BSD-3-Clause.
+if-addrs = "=0.15.0"
 # The device key in the keystore, as base64. MIT or Apache-2.0.
 base64 = "=0.22.1"
 

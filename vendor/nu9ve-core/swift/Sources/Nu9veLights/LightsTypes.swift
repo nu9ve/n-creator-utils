@@ -31,14 +31,33 @@ public struct LightsFixture: Codable, Sendable, Equatable {
     public var capabilities: [String]
     public var room: String?, bridge: String?
     public var reachable: Bool
+    /// What the device said it shows: never only what was sent (§8).
     public var state: LightState
+    /// What it should show once the commands on their way land, until a read confirms it (§8).
+    public var expected: LightState?
     /// `#rrggbb`, what it shows now, for a pad's LED; `nil` when off.
     public var preview: String?
     /// Kasa (§10): a device that needs KLAP is read-only in v1.
     public var needsKlap: Bool?
+    /// `false` when the agent cannot write it now; `readOnly` says why (§2).
+    public var writable: Bool?
+    public var readOnly: LightsProtocolState.Problem?
     enum CodingKeys: String, CodingKey {
-        case id, brand, name, model, firmware, capabilities, room, bridge, reachable, state, preview
+        case id, brand, name, model, firmware, capabilities, room, bridge, reachable, state, expected, preview, writable
         case needsKlap = "needs_klap"
+        case readOnly = "read_only"
+    }
+    /// What to show: the state read, with what is on its way.
+    public var shown: LightState {
+        guard let expected else { return state }
+        var out = state
+        if expected.xy != nil { out.mirek = nil }
+        if expected.mirek != nil { out.xy = nil }
+        out.on = expected.on ?? out.on
+        out.brightness = expected.brightness ?? out.brightness
+        out.xy = expected.xy ?? out.xy
+        out.mirek = expected.mirek ?? out.mirek
+        return out
     }
 }
 
@@ -96,7 +115,13 @@ public struct LightsView: Codable, Sendable, Equatable {
     public var ordered: [LightsLook] { (favorites + own + chosen + suite).compactMap(look) }
 }
 
-public struct LightsSkip: Codable, Sendable, Equatable { public var target: String, reason: String }
+/// A target the agent did not touch (§8): `reason` is `not_found` or `unsupported`; for a fixture it cannot
+/// write now, `code` is the protocol's (`needs_klap`, `unsupported`) and `message` says it in the person's
+/// words. The app shows it as it is, never as changed.
+public struct LightsSkip: Codable, Sendable, Equatable {
+    public var target: String, reason: String
+    public var code: String?, message: String?
+}
 
 /// What `lights_look_set` and `lights_set` sent (§8).
 public struct LightsResult: Codable, Sendable, Equatable {

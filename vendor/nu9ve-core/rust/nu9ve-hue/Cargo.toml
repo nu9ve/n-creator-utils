@@ -17,6 +17,9 @@ serde_json = "=1.0.154"
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 # The pin is the SHA-256 of the bridge's certificate. RustCrypto, MIT or Apache-2.0.
 sha2 = "=0.10.9"
+# mDNS out of each interface (IP_MULTICAST_IF), which std does not set: a machine on two networks finds
+# a bridge on either. Safe API over libc and windows-sys. MIT or Apache-2.0.
+socket2 = "=0.6.5"
 
 [lints.rust]
 unsafe_code = "forbid"

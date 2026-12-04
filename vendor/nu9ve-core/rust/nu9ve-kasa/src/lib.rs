@@ -1,11 +1,12 @@
 //! TP-Link Kasa for the suite's lights ([`nu9ve-lights-v1`] §10). Discovery asks on UDP 9999 (the old
 //! protocol, XOR with key 171) and on UDP 20002 (the new one, which says the model and the encryption).
-//! Devices of the old protocol are read over TCP 9999; the ones that need KLAP are reported, with their
-//! model, and not spoken to in v1.
+//! Discovery asks from every IPv4 interface, so a machine on two networks finds the devices of both.
+//! Devices of the old protocol are read and written over TCP 9999 (plugs, the outlets of a strip and
+//! bulbs); the ones that need KLAP are reported, with their model, as read-only.
 //!
 //! [`nu9ve-lights-v1`]: ../../../contracts/nu9ve-lights-v1.md
 
-use nu9ve_lights::{Capability, Change, Error, Fixture, Protocol, Snapshot, State, Update};
+use nu9ve_lights::{Capability, Change, Error, Fixture, Protocol, Snapshot, State, Target, Update};
 use serde_json::{Map, Value, json};
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
@@ -93,6 +94,12 @@ fn id_ok(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
 }
 
+/// The kinds of the new discovery that are fixtures: `IOT.*` (Kasa) and `SMART.*` (Kasa and Tapo with the
+/// new protocol).
+pub fn fixture_kind(kind: &str) -> bool {
+    kind.starts_with("IOT.") || kind.starts_with("SMART.")
+}
+
 /// One datagram of the old discovery (XOR) or the new one (16 bytes of header, then JSON).
 pub fn parse_answer(bytes: &[u8], from: IpAddr) -> Option<Found> {
     if let Ok(v) = serde_json::from_slice::<Value>(&decrypt(bytes))
@@ -114,6 +121,8 @@ pub fn parse_answer(bytes: &[u8], from: IpAddr) -> Option<Found> {
     }
     let v: Value = serde_json::from_slice(bytes.get(16..)?).ok()?;
     let r = &v["result"];
+    // Others answer on 20002 too (the nodes of a Deco mesh, `HOMEWIFISYSTEM`): only lights and plugs.
+    let kind = text(&r["device_type"]).filter(|k| fixture_kind(k))?;
     let id = text(&r["device_id"]).filter(|i| id_ok(i))?;
     let address = r["ip"]
         .as_str()
@@ -126,7 +135,7 @@ pub fn parse_answer(bytes: &[u8], from: IpAddr) -> Option<Found> {
         model: text(&r["device_model"]),
         firmware: None,
         alias: None,
-        kind: text(&r["device_type"]),
+        kind: Some(kind),
         encryption: text(&r["mgt_encrypt_schm"]["encrypt_type"]),
         sysinfo: None,
     })
@@ -158,21 +167,55 @@ pub fn merge(answers: Vec<Found>) -> Vec<Found> {
     out
 }
 
-/// Asks on both ports and listens for `timeout`. The defaults are the broadcast address on 9999 and on
-/// 20002; the tests give their own responders.
-pub fn discover(
-    old: &[SocketAddr],
-    new: &[SocketAddr],
-    timeout: Duration,
-) -> io::Result<Vec<Found>> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
+/// Where one socket asks: the local address it is bound to (an interface's, or unspecified) and the
+/// targets on each port.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Asking {
+    pub local: Ipv4Addr,
+    pub old: Vec<SocketAddr>,
+    pub new: Vec<SocketAddr>,
+}
+
+impl Asking {
+    /// From one interface: its own broadcast address and the limited one, on both ports. A socket bound
+    /// to the interface's address sends the limited broadcast out of that interface.
+    pub fn interface(local: Ipv4Addr, broadcast: Ipv4Addr) -> Asking {
+        let mut to = vec![IpAddr::V4(broadcast)];
+        if broadcast != Ipv4Addr::BROADCAST {
+            to.push(IpAddr::V4(Ipv4Addr::BROADCAST));
+        }
+        Asking {
+            local,
+            old: to.iter().map(|a| SocketAddr::new(*a, PORT)).collect(),
+            new: to.iter().map(|a| SocketAddr::new(*a, NEW_PORT)).collect(),
+        }
+    }
+}
+
+/// One socket: asks its targets and listens for `timeout`. Fails only if it could send nothing.
+fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
+    let socket = UdpSocket::bind((asking.local, 0))?;
     socket.set_broadcast(true)?;
     let question = encrypt(SYSINFO.as_bytes());
-    for t in old {
-        socket.send_to(&question, t)?;
+    let mut sent = 0;
+    let mut first_error = None;
+    let sends = asking
+        .old
+        .iter()
+        .map(|t| (t, &question[..]))
+        .chain(asking.new.iter().map(|t| (t, &NEW_QUERY[..])));
+    for (to, what) in sends {
+        match socket.send_to(what, to) {
+            Ok(_) => sent += 1,
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
     }
-    for t in new {
-        socket.send_to(&NEW_QUERY, t)?;
+    if sent == 0
+        && let Some(e) = first_error
+    {
+        return Err(e);
     }
     let deadline = Instant::now() + timeout;
     let mut answers = Vec::new();
@@ -196,9 +239,63 @@ pub fn discover(
             Err(e) => return Err(e),
         }
     }
-    Ok(merge(answers))
+    Ok(answers)
 }
 
+/// Asks from every socket of `askings` at once and listens for `timeout`; joins what each device said.
+/// Fails only when every socket failed (the local network refused, for example), with the first error.
+pub fn discover_from(askings: &[Asking], timeout: Duration) -> io::Result<Vec<Found>> {
+    let results: Vec<io::Result<Vec<Found>>> = std::thread::scope(|s| {
+        let handles: Vec<_> = askings
+            .iter()
+            .map(|a| s.spawn(move || ask(a, timeout)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err(io::Error::other("discovery thread panicked")))
+            })
+            .collect()
+    });
+    let mut answers = Vec::new();
+    let mut first_error = None;
+    let mut any_ok = askings.is_empty();
+    for r in results {
+        match r {
+            Ok(a) => {
+                any_ok = true;
+                answers.extend(a);
+            }
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    match (any_ok, first_error) {
+        (false, Some(e)) => Err(e),
+        _ => Ok(merge(answers)),
+    }
+}
+
+/// Asks `old` and `new` from one unbound socket (the tests' responders).
+pub fn discover(
+    old: &[SocketAddr],
+    new: &[SocketAddr],
+    timeout: Duration,
+) -> io::Result<Vec<Found>> {
+    discover_from(
+        &[Asking {
+            local: Ipv4Addr::UNSPECIFIED,
+            old: old.to_vec(),
+            new: new.to_vec(),
+        }],
+        timeout,
+    )
+}
+
+/// The limited broadcast on both ports, from the default interface only. A machine on two networks
+/// needs [`Asking::interface`] for each.
 pub fn broadcast() -> (Vec<SocketAddr>, Vec<SocketAddr>) {
     let b = IpAddr::V4(Ipv4Addr::BROADCAST);
     (
@@ -268,6 +365,101 @@ pub fn hs_to_xy(hue: f64, saturation: f64) -> [f64; 2] {
     [round(big_x / sum), round(big_y / sum)]
 }
 
+/// CIE xy as hue (0–359) and saturation (0–100) at full value: the inverse of [`hs_to_xy`], through the
+/// sRGB primaries (colors outside sRGB are clipped).
+pub fn xy_to_hs(xy: [f64; 2]) -> (u16, u8) {
+    let [x, y] = xy;
+    if y <= 0.0 {
+        return (0, 0);
+    }
+    let (cx, cy, cz) = (x / y, 1.0, (1.0 - x - y) / y);
+    let r = (3.2406 * cx - 1.5372 * cy - 0.4986 * cz).max(0.0);
+    let g = (-0.9689 * cx + 1.8758 * cy + 0.0415 * cz).max(0.0);
+    let b = (0.0557 * cx - 0.2040 * cy + 1.0570 * cz).max(0.0);
+    let max = r.max(g).max(b);
+    if max <= 0.0 {
+        return (0, 0);
+    }
+    let gamma = |v: f64| {
+        let v = v / max;
+        if v <= 0.003_130_8 {
+            12.92 * v
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let (r, g, b) = (gamma(r), gamma(g), gamma(b));
+    let hi = r.max(g).max(b);
+    let lo = r.min(g).min(b);
+    let delta = hi - lo;
+    let saturation = if hi <= 0.0 { 0.0 } else { delta / hi };
+    let hue = if delta <= 0.0 {
+        0.0
+    } else if hi == r {
+        60.0 * ((g - b) / delta).rem_euclid(6.0)
+    } else if hi == g {
+        60.0 * ((b - r) / delta + 2.0)
+    } else {
+        60.0 * ((r - g) / delta + 4.0)
+    };
+    (
+        (hue.round() as u16) % 360,
+        (saturation * 100.0).round().clamp(0.0, 100.0) as u8,
+    )
+}
+
+/// The color temperatures (kelvin) a bulb model can show, as `python-kasa` lists them.
+pub fn kelvin_range(model: Option<&str>) -> (u16, u16) {
+    let m = model.unwrap_or("");
+    if m.starts_with("KL120") {
+        (2700, 6500)
+    } else if m.starts_with("KL125") || m.starts_with("KL135") {
+        (2500, 6500)
+    } else {
+        (2500, 9000)
+    }
+}
+
+/// Why a device cannot be written in v1, if it cannot.
+pub fn read_only(found: &Found) -> Option<Error> {
+    if found.needs_klap() {
+        Some(Error::new(
+            "needs_klap",
+            "Este Kasa usa KLAP: el agente todavía no sabe escribirlo.",
+        ))
+    } else if !found.legacy() {
+        Some(Error::unsupported(
+            "Este Kasa no habla el protocolo antiguo: el agente no sabe escribirlo.",
+        ))
+    } else {
+        None
+    }
+}
+
+/// The outlets of a strip: the full id of each (the device id and the outlet's, when the device gives
+/// only a suffix) and its entry of `children`.
+pub fn outlets(found: &Found) -> Vec<(String, Value)> {
+    let Some(children) = found
+        .sysinfo
+        .as_ref()
+        .and_then(|i| i["children"].as_array())
+    else {
+        return Vec::new();
+    };
+    children
+        .iter()
+        .filter_map(|c| {
+            let child = c["id"].as_str().filter(|i| id_ok(i))?;
+            let id = if child.len() <= 2 {
+                format!("{}{child}", found.device_id)
+            } else {
+                child.to_owned()
+            };
+            Some((id, c.clone()))
+        })
+        .collect()
+}
+
 /// The fixtures of one device: itself, or each outlet of a strip (`children`).
 pub fn fixtures(found: &Found) -> Vec<Fixture> {
     let mut extra = Map::new();
@@ -290,6 +482,7 @@ pub fn fixtures(found: &Found) -> Vec<Fixture> {
         reachable: found.legacy(),
         state: State::default(),
         extra,
+        read_only: read_only(found),
     };
     let Some(info) = found.sysinfo.as_ref().filter(|_| found.legacy()) else {
         let mut f = base;
@@ -298,28 +491,19 @@ pub fn fixtures(found: &Found) -> Vec<Fixture> {
         }
         return vec![f];
     };
-    if let Some(children) = info["children"].as_array() {
-        return children
-            .iter()
-            .filter_map(|c| {
-                let child = c["id"].as_str().filter(|i| id_ok(i))?;
-                // Outlet ids are sometimes only a suffix of the device id.
-                let id = if child.len() <= 2 {
-                    format!("{}{child}", found.device_id)
-                } else {
-                    child.to_owned()
-                };
-                Some(Fixture {
-                    id: format!("kasa:{id}"),
-                    name: c["alias"]
-                        .as_str()
-                        .map_or_else(|| base.name.clone(), str::to_owned),
-                    state: State {
-                        on: c["state"].as_u64().map(|s| s == 1),
-                        ..State::default()
-                    },
-                    ..base.clone()
-                })
+    if info["children"].is_array() {
+        return outlets(found)
+            .into_iter()
+            .map(|(id, c)| Fixture {
+                id: format!("kasa:{id}"),
+                name: c["alias"]
+                    .as_str()
+                    .map_or_else(|| base.name.clone(), str::to_owned),
+                state: State {
+                    on: c["state"].as_u64().map(|s| s == 1),
+                    ..State::default()
+                },
+                ..base.clone()
             })
             .collect();
     }
@@ -347,7 +531,7 @@ pub fn fixtures(found: &Found) -> Vec<Fixture> {
         f.state = State {
             on: Some(on),
             brightness: shown["brightness"].as_f64(),
-            mirek: temp.map(|k| (1_000_000 / k).clamp(153, 500) as u16),
+            mirek: temp.map(|k| (1_000_000.0 / k as f64).round().clamp(153.0, 500.0) as u16),
             xy: if temp.is_none() && is("is_color") {
                 shown["hue"]
                     .as_f64()
@@ -363,7 +547,99 @@ pub fn fixtures(found: &Found) -> Vec<Fixture> {
     vec![f]
 }
 
-/// The Kasa devices of this network as a protocol. Without events: `updates` reads them every [`POLL`].
+/// The request of the old protocol that makes `native` (the device, or one outlet of a strip) show
+/// `state`: `set_relay_state` for a plug, with `context.child_ids` for an outlet, and
+/// `transition_light_state` for a bulb. `Err` when the device cannot show any of it.
+pub fn command(
+    found: &Found,
+    native: &str,
+    state: &State,
+    transition_ms: u32,
+) -> Result<Value, Error> {
+    if let Some(e) = read_only(found) {
+        return Err(e);
+    }
+    let info = found.sysinfo.as_ref().unwrap_or(&Value::Null);
+    if let Some(light) = info["light_state"].as_object() {
+        if native != found.device_id {
+            return Err(Error::new("not_found", "Ese foco no tiene salidas."));
+        }
+        let mut ls = Map::new();
+        ls.insert("transition_period".into(), json!(transition_ms));
+        if state.on == Some(false) {
+            ls.insert("on_off".into(), json!(0));
+            ls.insert("ignore_default".into(), json!(1));
+            return Ok(
+                json!({"smartlife.iot.smartbulb.lightingservice": {"transition_light_state": ls}}),
+            );
+        }
+        // Without `on`, it stays as it is: brightness alone does not turn on a light (§3).
+        let on = state
+            .on
+            .unwrap_or_else(|| light.get("on_off").and_then(Value::as_u64) == Some(1));
+        ls.insert("on_off".into(), json!(u8::from(on)));
+        if let Some(b) = state.brightness {
+            ls.insert(
+                "brightness".into(),
+                json!(b.round().clamp(1.0, 100.0) as u8),
+            );
+        }
+        if let Some(m) = state.mirek {
+            let (lo, hi) = kelvin_range(found.model.as_deref());
+            let k = (1_000_000.0 / f64::from(m))
+                .round()
+                .clamp(f64::from(lo), f64::from(hi));
+            ls.insert("color_temp".into(), json!(k as u16));
+        } else if let Some(xy) = state.xy {
+            let (hue, saturation) = xy_to_hs(xy);
+            ls.insert("color_temp".into(), json!(0));
+            ls.insert("hue".into(), json!(hue));
+            ls.insert("saturation".into(), json!(saturation));
+        }
+        // Turning on with nothing else brings back what it showed last; anything else is exact.
+        let only_on = state.brightness.is_none() && state.mirek.is_none() && state.xy.is_none();
+        ls.insert("ignore_default".into(), json!(u8::from(!(on && only_on))));
+        return Ok(
+            json!({"smartlife.iot.smartbulb.lightingservice": {"transition_light_state": ls}}),
+        );
+    }
+    let on = state
+        .on
+        .ok_or_else(|| Error::unsupported("Un enchufe sólo prende y apaga."))?;
+    let relay = json!({"system": {"set_relay_state": {"state": u8::from(on)}}});
+    if native == found.device_id && !info["children"].is_array() {
+        return Ok(relay);
+    }
+    if !outlets(found).iter().any(|(id, _)| id == native) {
+        return Err(Error::new("not_found", "Esa regleta no tiene esa salida."));
+    }
+    let mut out = relay;
+    out["context"] = json!({"child_ids": [native]});
+    Ok(out)
+}
+
+/// The first `err_code` that is not 0 in an answer, with its message.
+pub fn refusal(answer: &Value) -> Option<(i64, String)> {
+    match answer {
+        Value::Object(map) => {
+            if let Some(code) = map.get("err_code").and_then(Value::as_i64)
+                && code != 0
+            {
+                let msg = map
+                    .get("err_msg")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                return Some((code, msg));
+            }
+            map.values().find_map(refusal)
+        }
+        _ => None,
+    }
+}
+
+/// The Kasa devices of this network as a protocol. Without events: `updates` reads them every [`POLL`],
+/// and after each change [`Protocol::confirm`] reads back the device it went to.
 pub struct KasaDevices {
     devices: Vec<Found>,
     port: u16,
@@ -390,23 +666,41 @@ impl KasaDevices {
         &self.devices
     }
 
+    /// The device of a fixture id (`kasa:<native>`): itself or the strip one of whose outlets it is.
+    fn locate(&self, fixture: &str) -> Option<(usize, String)> {
+        let native = fixture.strip_prefix("kasa:")?;
+        self.devices
+            .iter()
+            .position(|d| d.device_id == native || outlets(d).iter().any(|(id, _)| id == native))
+            .map(|i| (i, native.to_owned()))
+    }
+
+    /// Reads one device again: its fixtures as they are, unreachable when it does not answer.
+    fn read_one(&mut self, i: usize) -> Vec<Fixture> {
+        let (port, timeout) = (self.port, self.timeout);
+        let d = &mut self.devices[i];
+        if !d.legacy() {
+            return fixtures(d);
+        }
+        match request(SocketAddr::new(d.address, port), SYSINFO, timeout) {
+            Ok(v) if v["system"]["get_sysinfo"].is_object() => {
+                d.sysinfo = Some(v["system"]["get_sysinfo"].clone());
+                fixtures(d)
+            }
+            _ => fixtures(d)
+                .into_iter()
+                .map(|mut f| {
+                    f.reachable = false;
+                    f
+                })
+                .collect(),
+        }
+    }
+
     fn read_all(&mut self) -> Vec<Fixture> {
         let mut out = Vec::new();
-        for d in &mut self.devices {
-            if d.legacy() {
-                match request(SocketAddr::new(d.address, self.port), SYSINFO, self.timeout) {
-                    Ok(v) if v["system"]["get_sysinfo"].is_object() => {
-                        d.sysinfo = Some(v["system"]["get_sysinfo"].clone());
-                        out.extend(fixtures(d));
-                    }
-                    _ => out.extend(fixtures(d).into_iter().map(|mut f| {
-                        f.reachable = false;
-                        f
-                    })),
-                }
-            } else {
-                out.extend(fixtures(d));
-            }
+        for i in 0..self.devices.len() {
+            out.extend(self.read_one(i));
         }
         self.next_read = Instant::now() + self.poll;
         out
@@ -430,10 +724,48 @@ impl Protocol for KasaDevices {
         Some(self.next_read)
     }
 
-    fn apply(&mut self, _change: &Change) -> Result<(), Error> {
-        Err(Error::unsupported(
-            "Escribir un Kasa llega en L2: v1 sólo lo lee.",
-        ))
+    fn apply(&mut self, change: &Change) -> Result<(), Error> {
+        let Target::Fixture(fixture) = &change.target else {
+            return Err(Error::unsupported("Los Kasa no tienen grupos propios."));
+        };
+        let (i, native) = self
+            .locate(fixture)
+            .ok_or_else(|| Error::new("not_found", "No hay ese Kasa."))?;
+        let d = &self.devices[i];
+        let body = command(d, &native, &change.state, change.transition_ms)?;
+        let answer = request(
+            SocketAddr::new(d.address, self.port),
+            &body.to_string(),
+            self.timeout,
+        )
+        .map_err(|e| Error::unreachable(format!("El Kasa no contesta: {e}")))?;
+        if let Some((code, msg)) = refusal(&answer) {
+            return Err(Error::new(
+                "rejected",
+                format!("El Kasa rechazó el cambio (err_code {code}): {msg}"),
+            ));
+        }
+        Ok(())
+    }
+
+    fn confirm(&mut self, target: &Target) -> Result<Vec<Update>, Error> {
+        let Some((i, _)) = self.locate(target.id()) else {
+            return Ok(Vec::new());
+        };
+        let now = self.read_one(i);
+        let mut out = Vec::new();
+        for f in now {
+            out.push(Update::State {
+                fixture: f.id.clone(),
+                state: f.state.clone(),
+                reachable: Some(f.reachable),
+            });
+            match self.last.iter_mut().find(|l| l.id == f.id) {
+                Some(l) => *l = f,
+                None => self.last.push(f),
+            }
+        }
+        Ok(out)
     }
 
     fn updates(&mut self, wait: Duration) -> Result<Vec<Update>, Error> {

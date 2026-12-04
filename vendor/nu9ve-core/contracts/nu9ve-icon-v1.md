@@ -17,6 +17,7 @@ Cada app tiene **dos íconos**: el **Bender**, por omisión, que es el de la lí
 | `curado` | BeatBender | curado | `#FF6F9A` |
 | `neuf` | FilmBender | neuf | `#E9E2D0` |
 | `kyu` | LightBender | kyū | `#FF7A3D` |
+| `jiu` | PrintBender | jiu | `#5A6CFF` |
 | `nu9ve` | nu9ve, la casa | nu9ve | `#F4F1EA` |
 | `benders` | Benders, la línea | — | `#7FD8FF` |
 
@@ -41,7 +42,7 @@ Sale del ícono de Mac de Fractos y es igual para todas:
 
 ## 3. El ícono original
 
-El throwback de cada app, con su propio material: cartel suizo (nüün), carta náutica con carabela (nove), cartel constructivista (devyat), osciloscopio de fósforo (neun), terminal ámbar (clipper), sonidero en dither de 1 bit (curado), cartela de cine mudo (neuf), sello hanko sobre washi (kyū) y el 9 del MNIST (nu9ve).
+El throwback de cada app, con su propio material: cartel suizo (nüün), carta náutica con carabela (nove), cartel constructivista (devyat), osciloscopio de fósforo (neun), terminal ámbar (clipper), sonidero en dither de 1 bit (curado), cartela de cine mudo (neuf), sello hanko sobre washi (kyū), el 九 de un tipo móvil en azul 青花 sobre porcelana (jiu) y el 9 del MNIST (nu9ve).
 
 - **Debe:** comparte con el Bender la loseta, la sombra y el borde; lo demás es de cada app.
 - **No debe** llevar símbolos políticos ni religiosos: sin hoz ni martillo en devyat, sin cruces en las velas de nove.
@@ -134,3 +135,4 @@ Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-icon-
 - **2026-11-29:** cada app genera sus íconos al empaquetar desde su copia fijada del generador; ningún repo guarda lo generado (§4, decisión del usuario). Generar es determinista y no escribe dentro de la copia fijada; las fuentes van a la caché del usuario (§7). Los nombres Bender son del ícono y de la marca: renombrar un bundle es aparte y no frena adoptarlos.
 - **2026-11-30:** la marca entra también en las barras de época por `windowMark` de `NuMacShell` (§6).
 - **2026-11-30:** `mark.pdf` sin máscara (§4): antes salía vacío en macOS.
+- **2026-12-04:** fila de `jiu`: PrintBender y jiu (decisión del usuario), acento `#5A6CFF`, un cobalto encendido que se aparta del azul de nove y del violeta de Fractos. Se revisa al ver los dos en el Dock. El glifo y el original de jiu están **por dibujar** en `brand/`: hasta entonces, `make-icons.py jiu` dice que no hay app.

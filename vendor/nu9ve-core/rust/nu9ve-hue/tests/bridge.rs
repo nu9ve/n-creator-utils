@@ -257,6 +257,49 @@ fn discovery_by_mdns() {
 }
 
 #[test]
+fn discovery_by_mdns_out_of_each_interface() {
+    // The bridge answers only the question that left from the interface it is on: here, the socket
+    // bound to 127.0.0.1 (with IP_MULTICAST_IF set to it). Several interfaces ask at once.
+    let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let at = responder.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 1500];
+        while let Ok((n, from)) = responder.recv_from(&mut buf) {
+            assert_eq!(&buf[..n], mdns::query().as_slice());
+            let r = mdns::response(
+                "Hue Bridge - 609DE0",
+                ID,
+                "BSB002",
+                Ipv4Addr::new(192, 168, 68, 64),
+                443,
+            );
+            responder.send_to(&r, from).unwrap();
+        }
+    });
+    let found = mdns::discover_on(
+        &[Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED],
+        &[at],
+        Duration::from_millis(300),
+    )
+    .unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].name, "Hue Bridge - 609DE0");
+    // An interface that cannot be bound does not hide the others; all failing is the error.
+    let bogus = Ipv4Addr::new(192, 0, 2, 1);
+    assert_eq!(
+        mdns::discover_on(
+            &[bogus, Ipv4Addr::LOCALHOST],
+            &[at],
+            Duration::from_millis(300)
+        )
+        .unwrap()
+        .len(),
+        1
+    );
+    assert!(mdns::discover_on(&[bogus], &[at], Duration::from_millis(100)).is_err());
+}
+
+#[test]
 fn mdns_names_with_compression() {
     // A response whose SRV target and TXT owner point back to earlier names.
     let mut r = mdns::response("Hue", ID, "BSB002", Ipv4Addr::new(10, 0, 0, 9), 443);
