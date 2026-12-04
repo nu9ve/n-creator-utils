@@ -36,7 +36,7 @@ Actualizado: 2026-12-01. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 4. **Decisiones del usuario:**
    - F7c, el diario de decisiones: sólo la escritura ya, o esperar a `nu9ve-exchange-v1` (recomendado esperar: el diseño de abajo lo pide antes de construir);
    - callar los sonidos de interfaz con la [señal de grabación](vendor/nu9ve-core/contracts/nu9ve-recording-v1.md): Stalker ya la produce y `Nu9veRecording` está en el core fijado;
-   - L2-nüün, editar los *looks* de luces junto a Controladores (decidido por el usuario el 29 nov, [luces](vendor/nu9ve-core/docs/lights-next.md)): cuándo entra. Desde el 3 dic los presets de Inicio ya editan la capa suite (punto 7).
+   - L2-nüün, editar los *looks* de luces junto a Controladores (decidido por el usuario el 29 nov, [luces](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md)): cuándo entra. Desde el 3 dic los presets de Inicio ya editan la capa suite (punto 7).
 5. **Corridas con discos reales, que pide el usuario:**
    - `nu9ve save` (ahora `nuun-engine save`) con una SD real;
    - cobertura del EDICION y retiro de raws (P0, filas 4 y 5);
@@ -175,7 +175,7 @@ El [inventario y diseño del editor](docs/features/product-flows.md#editor-de-fl
 
 ## Suite: de F0 a F1
 
-Plan de [varias máquinas](vendor/nu9ve-core/docs/suite-devices.md). F0 está [en STATUS](docs/STATUS.md#identidad-portable-f0--2026-11-22). Esto es lo que falta, en orden. F1 empezó el 2026-11-23 con el agente.
+Plan de [varias máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md). F0 está [en STATUS](docs/STATUS.md#identidad-portable-f0--2026-11-22). Esto es lo que falta, en orden. F1 empezó el 2026-11-23 con el agente.
 
 ### Cerrar F0
 
@@ -212,7 +212,7 @@ Guardar las misiones en la M1 (MEDIA + EDICION), llevar el EDICION a la M4, copi
 5. **nove registra desde el recibo** (sesión de nove, A70–A76): sin eso, nove vuelve a hashear lo que llega al EDICION.
 6. Opcional: emparejar M1 y M4 para «Trabajar aquí» (F1, paso 3).
 
-### F1 · Diarios de decisiones ([§6.4](vendor/nu9ve-core/docs/suite-devices.md#nüün-en-dos-macs))
+### F1 · Diarios de decisiones ([§6.4](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#nüün-en-dos-macs))
 
 Cada Mac escribe lo que decide y nüün junta los diarios de todas; el catálogo SQLite pasa a ser una caché que se reconstruye. Cómo serían:
 
@@ -222,7 +222,7 @@ Cada Mac escribe lo que decide y nüün junta los diarios de todas; el catálogo
 - **Unir:** lo que se suma (asignar, añadir un recibo, crear con una clave nueva) se une sin preguntar. Dos valores para el mismo campo cuyos `prev` no se ven entre sí son un conflicto: nüün lo muestra con las dos Macs y sus fechas, y la persona elige. La elección es otra decisión en el diario de quien eligió.
 - **Reconstruir:** el catálogo local se puede rehacer con los índices de los discos más los diarios. Se prueba borrando el catálogo de QA y comparando el resultado con el original.
 - **Migrar:** el catálogo actual de la M1 se publica una vez como decisiones con `seq` desde 1, marcadas como importadas; la M4 empieza vacía y adopta.
-- **Antes de construirlo:** que el core cierre `nu9ve-exchange-v1` y el transporte (Syncthing de andamio), y que la [pregunta 9](vendor/nu9ve-core/docs/suite-devices.md#12-preguntas-para-el-usuario) (quién corre el agente) esté decidida.
+- **Antes de construirlo:** que el core cierre `nu9ve-exchange-v1` y el transporte (Syncthing de andamio), y que la [pregunta 9](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#12-preguntas-para-el-usuario) (quién corre el agente) esté decidida.
 
 ## Auditoría del 2026-11-10 (propuestas, sin priorizar aquí)
 
@@ -230,7 +230,7 @@ La [auditoría Fable](https://github.com/nu9ve/core/blob/29daad8/docs/audits/fab
 
 Decidido por el usuario el 2026-11-10: sonido de interfaz **encendido por defecto, con una opción clara para silenciar**, en toda la suite ([sonido v1 §7](vendor/nu9ve-core/contracts/nu9ve-sound-v1.md#7-valor-por-defecto-ajustes-y-formato)).
 
-Decidido el 2026-11-11: lo compartido de la suite vivirá en un repo `nu9ve/core` y cada app llevará una **copia fijada** ([cómo](https://github.com/nu9ve/core/blob/29daad8/docs/suite-sharing.md)). nüün ya fija los contratos, datos, documentos, los crates `nu9ve-json`, `nu9ve-fs` y `nu9ve-engine`, y `swift/` para `Nu9veTheme` del remoto privado `nu9ve/core`. La adopción del tema fijó el mínimo de la app en macOS 15. Ver [olas de adopción](https://github.com/nu9ve/core/blob/main/docs/estado.md) e [inventario de la mudanza](https://github.com/nu9ve/core/blob/29daad8/docs/suite-split.md). Al cerrar la semana de uso diario, cambiar `ShellWindow`, `SkinChrome` y `AboutView` por `NuMacShell` en un cambio de interfaz propio. C# espera Windows.
+Decidido el 2026-11-11: lo compartido de la suite vivirá en un repo `nu9ve/core` y cada app llevará una **copia fijada** ([cómo](https://github.com/nu9ve/core/blob/29daad8/docs/suite-sharing.md)). nüün ya fija los contratos, datos, documentos, los crates `nu9ve-json`, `nu9ve-fs` y `nu9ve-engine`, y `swift/` para `Nu9veTheme` del remoto privado `nu9ve/core`. La adopción del tema fijó el mínimo de la app en macOS 15. Ver [olas de adopción](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) e [inventario de la mudanza](https://github.com/nu9ve/core/blob/29daad8/docs/suite-split.md). Al cerrar la semana de uso diario, cambiar `ShellWindow`, `SkinChrome` y `AboutView` por `NuMacShell` en un cambio de interfaz propio. C# espera Windows.
 
 La §12.1 de `nu9ve-engine-v1` está implementada en los dos motores y Rust usa el servidor de líneas compartido. [Evidencia del gate y de la sombra sobre el dorado](docs/releases/status-log-2026-11-09_2026-11-29.md#nu9ve-engine-v1-en-los-dos-motores--2026-11-16).
 
@@ -238,7 +238,7 @@ Decidido por el usuario el 2026-11-26: **liberar manda a la Papelera** (no a una
 
 ## UX · acciones y procesos (pedido del usuario, 2026-11-26)
 
-Lo pidió el usuario después de usar nüün en la M1 y la M4 con varios procesos a la vez: que todo proceso, también los secundarios, diga qué hace y cuánto falta, con la misma vista y animación del skin, y que lo común viva en el core. La parte del core está propuesta en `nu9ve/core` [`docs/actions-next.md`](../../ai/core/docs/actions-next.md) (sin commit, para la sesión del core). Aquí va lo de nüün, en fases.
+Lo pidió el usuario después de usar nüün en la M1 y la M4 con varios procesos a la vez: que todo proceso, también los secundarios, diga qué hace y cuánto falta, con la misma vista y animación del skin, y que lo común viva en el core. La parte del core está propuesta en `nu9ve/core` [`docs/actions-next.md`](https://github.com/nu9ve/inner-core/blob/main/docs/actions-next.md) (sin commit, para la sesión del core). Aquí va lo de nüün, en fases.
 
 **U1 · arreglos en nüün que no esperan al core.** En orden:
 
@@ -253,7 +253,7 @@ Lo pidió el usuario después de usar nüün en la M1 y la M4 con varios proceso
 
 **U2 · Acumulados en Discos.** **Hecho el 2026-11-29, instalado en `f9b28d0e27d2`** (grupos y tipo de análisis; [STATUS](docs/releases/status-log-2026-11-09_2026-11-29.md#acumulados-grupos-y-tipo-de-análisis-u2--2026-11-29)). **Primer corte el 2026-11-27, sin instalar** ([storage-map](docs/features/storage-map.md#acumulados)): los cuadros de Discos marcan lo acumulado dentro, el detalle lleva a Acumulados y vuelve a medir, y cada hallazgo trae el remoto y el icono del proyecto. Faltan las acciones por grupo y elegir el tipo de análisis. Los hallazgos de [Acumulados](docs/features/storage-map.md#acumulados) en el mapa de Discos (los cuadros), para ver dónde hay qué revisar y volver a medir desde ahí. Por proyecto: icono o favicon si lo hay, y si es un repo de git, su remoto. Acciones por grupo: todos los builds menos el último, cachés regenerables (turbo, `.next`, `node_modules`…) y carpetas ocultas con descargas grandes (modelos viejos), sin tocar lo que usa el próximo build salvo que se pida limpiar todo. El tipo de análisis se elige; por omisión, todo. Ejecutar sigue siendo la fase 2 de Acumulados (P2: Papelera con recibo).
 
-~~**U3 · con las piezas del core**~~ **Hecho el 2026-11-27** (F4c y `9af83ea`, instalado en `c4350a4e0416`); Reanudar, Reintentar y Ver el recibo en el cierre, hechos el 29 nov. ([propuesta](../../ai/core/docs/actions-next.md)): registro de acción común, tres tamaños de la vista (pantalla, compacta que se expande y vuelve, indicador en la barra y en el Dock), cierre de éxito, aviso o error con la animación del skin, escaneos como acciones, y *hover* por skin también en × − +. nüün lo adopta cuando el core lo publique; lo de U1 se hace ya con comentario de origen para mudarlo. **En parte hecho el 2026-11-27, sin instalar** ([STATUS](docs/releases/status-log-2026-11-09_2026-11-29.md#los-tres-tamaños-de-una-acción--2026-11-27)): registro común (F4), los tres tamaños, el Dock, el aviso al terminar y el cierre en el panel. ~~«Reanudar», «Reintentar» y «Ver el recibo» en el cierre~~ (29 nov). Faltan los escaneos como acciones (`unit` `items`), el *hover* por skin y el idioma de `outcome.summary` (decisión del core).
+~~**U3 · con las piezas del core**~~ **Hecho el 2026-11-27** (F4c y `9af83ea`, instalado en `c4350a4e0416`); Reanudar, Reintentar y Ver el recibo en el cierre, hechos el 29 nov. ([propuesta](https://github.com/nu9ve/inner-core/blob/main/docs/actions-next.md)): registro de acción común, tres tamaños de la vista (pantalla, compacta que se expande y vuelve, indicador en la barra y en el Dock), cierre de éxito, aviso o error con la animación del skin, escaneos como acciones, y *hover* por skin también en × − +. nüün lo adopta cuando el core lo publique; lo de U1 se hace ya con comentario de origen para mudarlo. **En parte hecho el 2026-11-27, sin instalar** ([STATUS](docs/releases/status-log-2026-11-09_2026-11-29.md#los-tres-tamaños-de-una-acción--2026-11-27)): registro común (F4), los tres tamaños, el Dock, el aviso al terminar y el cierre en el panel. ~~«Reanudar», «Reintentar» y «Ver el recibo» en el cierre~~ (29 nov). Faltan los escaneos como acciones (`unit` `items`), el *hover* por skin y el idioma de `outcome.summary` (decisión del core).
 
 ## Pasada de UX · discos y conversaciones
 

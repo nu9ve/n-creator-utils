@@ -22,17 +22,17 @@
 | Build a Windows app on the suite base; Windows lessons from nove, curado and nüün; nüün's Windows maqueta | [Windows in the suite](../vendor/nu9ve-core/docs/platforms/windows.md), [native/windows](../native/windows/README.md) |
 | Add or review an app's MCP server: tiers (read, show, edit, act), per-session permission, untrusted data, per-app status | [MCP contract](../vendor/nu9ve-core/contracts/nu9ve-mcp-v1.md) (proposal) |
 | Decide whether to move the media engine to Rust: measurements, gains, risks, migration path, shared crates | [Rust engine analysis](platforms/rust-engine.md) |
-| See every nu9ve app, what it is for, its platforms, shared flows/contracts and package candidates | [Suite map](https://github.com/nu9ve/core/blob/main/docs/estado.md) |
+| See every nu9ve app, what it is for, its platforms, shared flows/contracts and package candidates | [Suite map](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) |
 | Read the 2026-11-10 suite audit: prioritized findings on OS practices, standards, engine, cross-repo drift | [Fable audit](https://github.com/nu9ve/core/blob/29daad8/docs/audits/fable-audit-2026-11-10.md) (read-only audit, proposes) |
 | Hand an audit finding to another session as a self-contained task | [Session briefs](https://github.com/nu9ve/core/blob/29daad8/docs/audits/session-briefs-2026-11-10.md) |
-| Translate a system feature between macOS, Windows and Linux; OS features the suite does not use yet; naming/path convention; `nu9ve://` links | [OS integration](../vendor/nu9ve-core/docs/platforms/os-integration.md) (proposal) |
-| Plan Linux: engine backend, UI decision, packaging and distro matrix | [Linux in the suite](../vendor/nu9ve-core/docs/platforms/linux.md) (proposal) |
+| Translate a system feature between macOS, Windows and Linux; OS features the suite does not use yet; naming/path convention; `nu9ve://` links | [OS integration](https://github.com/nu9ve/inner-core/blob/main/docs/platforms/os-integration.md) (proposal) |
+| Plan Linux: engine backend, UI decision, packaging and distro matrix | [Linux in the suite](https://github.com/nu9ve/inner-core/blob/main/docs/platforms/linux.md) (proposal) |
 | Decide where shared code and contracts live, how each app consumes them and how versions are coordinated | [Sharing across repos](https://github.com/nu9ve/core/blob/29daad8/docs/suite-sharing.md) (decided 2026-11-11: pinned copies; repo named `nu9ve/core` on 2026-11-16) |
-| See what the apps already share, what moves next, and what stays in nüün | [Adoption plan](https://github.com/nu9ve/core/blob/main/docs/estado.md), [file inventory](https://github.com/nu9ve/core/blob/29daad8/docs/suite-split.md) |
-| Decide whether the suite needs a browser: Brave bridge, recording "stage", engine options, Arc's end, Stalker/Clipper/MCP coordination | [Suite browser](../vendor/nu9ve-core/docs/suite-browser.md) (proposal, nothing built) |
+| See what the apps already share, what moves next, and what stays in nüün | [Adoption plan](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md), [file inventory](https://github.com/nu9ve/core/blob/29daad8/docs/suite-split.md) |
+| Decide whether the suite needs a browser: Brave bridge, recording "stage", engine options, Arc's end, Stalker/Clipper/MCP coordination | [Suite browser](https://github.com/nu9ve/inner-core/blob/main/docs/suite-browser.md) (proposal, nothing built) |
 | OS notifications for any suite app: engine outbox, exact-object click, defaults, limits, urgency, sound; nove on Windows as the base | [Notifications contract](../vendor/nu9ve-core/contracts/nu9ve-notifications-v1.md) (proposal) |
 | Shared interface sounds per skin, sourced from Fractos' v2 sound engine | [Theme sound contract](../vendor/nu9ve-core/contracts/nu9ve-sound-v1.md) (proposal) |
-| Decide what audio code the apps share (I/O, DSP, loudness, music analysis, stems) and what each keeps; SoundBender's portable engine | [Audio in the suite](../vendor/nu9ve-core/docs/platforms/audio.md) (proposal, 2026-11-16) |
+| Decide what audio code the apps share (I/O, DSP, loudness, music analysis, stems) and what each keeps; SoundBender's portable engine | [Audio in the suite](https://github.com/nu9ve/inner-core/blob/main/docs/platforms/audio.md) (proposal, 2026-11-16) |
 | Review storage architecture and intended UX | [Architecture](media-architecture.md), [experience](media-experience.md) |
 | Understand original requirements and legacy failures | [Audit](media-audit.md), [legacy importing](importing.md), [historical flow review](file-workflows.md) |
 | Configure older downloads/stems/importer | [Configuration](configuration.md), [commands](commands.md) |

@@ -1,6 +1,6 @@
 # Casa / luces en Inicio
 
-Estado: **código hecho, sin probar con aparatos reales** (2026-12-03). Pedido del usuario: en Inicio, tarjetas por foco o por habitación y una galería horizontal de escenas para poner las luces con un toque; al expandir, la sección completa y configurable. Cliente del contrato [`nu9ve-lights-v1`](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) a través del agente `nu9ve` (capacidad `lights_v1`); el plan de la suite está en [luces en la suite](../../vendor/nu9ve-core/docs/lights-next.md).
+Estado: **código hecho, sin probar con aparatos reales** (2026-12-03). Pedido del usuario: en Inicio, tarjetas por foco o por habitación y una galería horizontal de escenas para poner las luces con un toque; al expandir, la sección completa y configurable. Cliente del contrato [`nu9ve-lights-v1`](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) a través del agente `nu9ve` (capacidad `lights_v1`); el plan de la suite está en [luces en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md).
 
 ## Qué se ve
 
