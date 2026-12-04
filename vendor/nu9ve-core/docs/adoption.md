@@ -393,7 +393,7 @@ nove los produce desde el 2026-11-20 y Clipper los consume.
 
 ## nu9ve-bench-v1
 
-[Registro de benchmarks v1](../contracts/nu9ve-bench-v1.md), con `rust/nu9ve-bench`, `scripts/nu9ve_bench.py` y `scripts/bench-from-atlas.py`.
+[Registro de benchmarks v1](../contracts/nu9ve-bench-v1.md), con `rust/nu9ve-bench`, `scripts/nu9ve_bench.py` y `scripts/bench-from-atlas.py`, y desde el 2026-12-03 con [`Nu9veBench`](../swift/README.md#nu9vebench-corridas-de-nu9ve-bench-v1-desde-swift) para las apps de Swift (macOS e iOS). Una app de Swift que ya fija `swift` no suma rutas a `vendor/nu9ve-core.paths`: agrega el producto `Nu9veBench` a su target.
 
 Clipper escribe en el registro desde el 2026-11-21.
 
@@ -407,6 +407,7 @@ Clipper escribe en el registro desde el 2026-11-21.
 | nove | Mediciones del worker tabular, Parquet y el `measure` de `nu9ve-algo` | S10 (A95, en integración): fuentes de sólo lectura (registros y repos de Atlas con `nu9ve_bench::atlas`), tablas `bench:runs` y `bench:quality`, comparación y unión con sesiones de agentes. **A96 (en integración):** `scripts/gate-bench.py` escribe `nove-gate` (duraciones del gate, pruebas, tamaños) y `nove-engine` (arranque, memoria en reposo y un soak de 2 000 peticiones con su pendiente) en `bench/nove.ndjson` |
 | Clipper | Ver arriba | Un soak del motor (`measure_soak` con el `pid` del motor) en su gate, con `resources` |
 | curado, SoundBender | Dorados de paridad y de LUFS | Traductores por escribir; su calidad es `bytes_equal` o un máximo absoluto con tolerancia |
+| Fractos | Nada en el registro todavía. En Debug, `FractosRequestLedger` anota cada intento HTTP (`771bb3d9`); el plan B0–B4 está en su `docs/BENCHMARKS.md` (`f49b09bf`) | Fijar el core con `Nu9veBench` (B0, hecho en el core el 2026-12-03) y empezar B2: el modo bench de la Mac sobre fixtures, en `bench/fractos-mac.ndjson`. Los conteos de peticiones van como calidad (`requests`, `repeated_reads`, `busy_over_serial`, `reference: null`, `limit`, `le`). El simulador de iOS tiene su propia clave de máquina |
 
 ## nu9ve-notifications-v1
 

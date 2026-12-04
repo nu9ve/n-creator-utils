@@ -20,6 +20,7 @@ Paquete de Swift (`Package.swift`, paquete `nu9ve-swift`), para las apps de Mac.
 | `Nu9veProfiles` | [`nu9ve-profile-v1`](../contracts/nu9ve-profile-v1.md) nativo, la opción B de [perfiles §7](../docs/profiles-pages-actions-next.md#7-decisiones-del-usuario-2026-11-27): `file(platform:environment:)` y `defaultFile()`, `read(at:)` (toda la §3, tope de 64 KiB, permisos), `apply` con los cinco cambios de la §5 y sus constructores, `forApp` (§6) y `change(at:_:)`, que toma el mismo `flock` de `profiles.json.lock` que el crate y la referencia de Python (5 s, `busy`), valida el resultado y lo publica con temporal `0600`, `fsync` y `rename`. Conserva los campos que no conoce. Usa el lector JSON de `Nu9veEngine` | Port del crate `nu9ve-profiles`, 2026-11-28 | **Escribe:** pasa los ejemplos del crate y la prueba de escritura simultánea con su `writer` (`check-swift.sh` lo compila y lo corre). Lo esperan neuf (cambia su `SuiteProfiles`) y SoundBender |
 | `Nu9veRegistry` | Las apps instaladas que no corren ([registro §10](../contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28)): `InstalledApps.publish` (la app escribe su anotación al arrancar desde `/Applications` o `~/Applications`, con su Team ID leído de su propia firma), `InstalledApps.find(app:profile:)` (comprueba la ruta, los permisos y la firma, y da un `InstalledLaunch` con la línea de comando fija, `serve [--profile <id>]`, y su `EngineConfiguration` para `Nu9veEngine`) y los motivos `not_installed` y `engine_rejected`. Los mismos ejemplos y pruebas que `nu9ve_ipc::installed`. Todavía no lee el registro de motores vivos: `Nu9veEngine` sólo habla por stdio. Foundation, Darwin y Security | Nació con la versión menor, 2026-11-28 | Lo esperan Kyū y Stalker (clientes) y nüün (la publica) |
 | `Nu9veMIDI` | Controladores MIDI: el puerto línea a línea de [`nu9ve-midi`](../rust/nu9ve-midi/README.md) (mensajes, 14 bits, `normalize`, `MIDIGate`, perfiles, `MIDIDetect`, `MIDIExplorer`, `replay`), más el perfil v2 con luces (`MIDIFeedback`, `MIDILightBoard`), el mapa (`MIDIMapFile`), la lectura en vivo (`MIDIReader`) y CoreMIDI (`MIDIConnection`) ([`nu9ve-controller-map-v1`](../contracts/nu9ve-controller-map-v1.md)) `MIDIColor.nearest(_:)` (desde el 2026-11-30) da el color con nombre más cercano a un RGB, por tono, para mandar `color` junto a `rgb`. | Stalker, M0 (`524b511`), el 2026-11-27 | Lo usa Stalker; curado lo necesita para sus luces |
+| `Nu9veBench` | [`nu9ve-bench-v1`](../contracts/nu9ve-bench-v1.md) en Swift, para macOS e iOS: el validador con los mismos motivos que `run_problem` (`Bench.runProblem`, `Bench.lineProblem`), los tipos de la corrida (`BenchRun`, `BenchSubject`, `BenchMachine`, `BenchInput`, `BenchDistribution`, `BenchPeakMemory`, `BenchResources`, `BenchQuality`), el registro (`Bench.append` con `flock`, `Bench.read`), la medición en proceso (`Bench.measure`, `Bench.measureSoak`), la máquina y el muestreo del proceso. Foundation, Darwin, Synchronization y CryptoKit; su propio lector de JSON, porque `Nu9veEngine` no compila para iOS | Port de `scripts/nu9ve_bench.py` y `rust/nu9ve-bench`, 2026-12-03, encargo B0 de Fractos | Aquí. Pasa `data/bench-examples-v1.json` en macOS y en el simulador de iOS. Lo espera Fractos (B2, `bench/fractos-mac.ndjson`) |
 
 ## macOS mínimo: 15
 
@@ -32,7 +33,7 @@ Paquete de Swift (`Package.swift`, paquete `nu9ve-swift`), para las apps de Mac.
 
 - **La identidad es de cada app** ([tema §5 y §7](../contracts/nu9ve-theme-v1.md#juego-de-skins-por-app)). `Nu9veTheme` da lo común: roles, contraste, los tres comunes y los skins del catálogo con sus medidas. El **original** y el **contraste** de cada app, su color por omisión y sus presets los declara la app. Si su original no está en el catálogo, la app le da sus `ThemeSurfaces` y usa `ThemeRoles(dark:base:surfaces:)`, que aplica las mismas reglas de contraste. Así una app que adopta el paquete se sigue viendo igual por omisión, y suma los comunes.
 - **No conoce ninguna app.** `scripts/check-boundary.sh` lo comprueba: el código de `swift/` sólo importa frameworks de Apple y sus propios targets, y ningún archivo de código nombra una app de la suite. Lo que es de una app llega como parámetro: `ShellWindowHost(frameAutosavePrefix:)` recibe el nombre con que la app guarda sus ventanas (Fractos pasa `fractos.window`, el de siempre, para no perder los marcos guardados), `AppIdentity` recibe nombre, lema y enlaces, y `AboutView` el logo y los colores.
-- **Plataformas.** El código AppKit/SwiftUI de `NuMacShell` va dentro de `#if os(macOS)`. `Nu9veTheme` contiene datos y funciones de color, con Foundation como única dependencia. `NuMacShell` depende de `Nu9veTheme` para los comunes y sus medidas.
+- **Plataformas.** `Package.swift` declara macOS 15 e iOS 18 (desde el 2026-12-03, por `Nu9veBench`). Sólo `Nu9veBench` está probado en iOS; los demás targets no se han compilado allí, y algunos no compilan (`Nu9veLights` usa `homeDirectoryForCurrentUser`). Una app de iOS enlaza sólo el producto que usa. El código AppKit/SwiftUI de `NuMacShell` va dentro de `#if os(macOS)`. `Nu9veTheme` contiene datos y funciones de color, con Foundation como única dependencia. `NuMacShell` depende de `Nu9veTheme` para los comunes y sus medidas.
 - **`.task` en la raíz de una ventana.** Cambiar la barra de título (`usesSquareCorners`, `WindowChromeBridge`) o entrar en pantalla completa hace que AppKit reconstruya la vista de marco: la raíz aparece otra vez y sus `.task` y `.onAppear` vuelven a correr, cancelando los que corrían. Lo que se hace una vez por arranque va fuera de la vista, con una bandera.
 - **Apariencia y ancho de la barra en `WindowChromeBridge`** (2026-11-27, para neuf): `isDark: nil` deja la ventana sin apariencia propia, así hereda `NSApp.appearance` o la del sistema y la sigue cuando cambia; `true` y `false` siguen fijando Dark Aqua o Aqua. `minimumBarWidth` (por omisión 260 pt, como antes) es lo más angosta que la barra de herramientas puede dejar la barra antes de pasarla a su menú de desbordamiento; un cambio actualiza la restricción viva. Las apps que ya pasan un `Bool` no cambian nada.
 - **Gate:** `scripts/check-swift.sh` corre la frontera, `swift test` y un build de Release con los avisos como errores (`NU9VE_STRICT_WARNINGS=1`). No puede ser siempre: Xcode compila los paquetes locales con `-suppress-warnings`, y el compilador rechaza las dos opciones juntas. El CI lo corre en macOS 26 (Swift 6.2).
@@ -68,6 +69,51 @@ ActionDockBadge.show([monitor.snapshot])
 - **Qué pone la app:** dónde va cada tamaño (la pantalla reemplaza la vista que lanzó la acción, la compacta flota, el chip va en su barra), los botones (Cancelar, Pausar, Reanudar, Reintentar, Ver el recibo: `snapshot.resumable` dice cuál) y la traducción de las claves.
 - **Qué no hace todavía:** la señal de éxito de [sonido v1](../contracts/nu9ve-sound-v1.md) (la pone la app al ver `complete`), el aviso del sistema al terminar ([avisos v1](../contracts/nu9ve-notifications-v1.md)) y el `hover` por skin (pieza 5 de [acciones](../docs/actions-next.md)). `Nu9veLoadingState`, para lo que tarda menos de un par de segundos, queda para cuando haya un segundo usuario.
 - **Probado:** el modelo, contra los ejemplos del contrato; las vistas se construyen y se maquetan en los cinco skins, corriendo y en cada cierre, y se revisaron renderizadas en PNG. Sin probar a mano en una app.
+
+## `Nu9veBench`: corridas de nu9ve-bench-v1 desde Swift
+
+Escribe y lee el [registro de benchmarks](../contracts/nu9ve-bench-v1.md) sin Python ni Rust dentro de la app. Da las mismas respuestas que las dos referencias sobre `data/bench-examples-v1.json`: válidos, inválidos con su motivo, distribuciones, registros, comparaciones, pendientes de soak (los mismos bits) y reducciones de `resources`.
+
+```swift
+import Nu9veBench
+
+let measured = await Bench.measure(repeats: 5, warmup: 1) {
+    try await store.load(fixture)          // la operación, async, en este proceso
+}
+let run = BenchRun(
+    suite: "miapp-mac", case: "reads/fixture-a", category: "read",
+    subject: BenchSubject(app: "miapp", engine: "swift", version: "1.4.0", commit: "c856924a", dirty: false),
+    inputs: [try BenchInput.file(name: "fixture/a", url: fixtureURL)],
+    cache: .warm, privacy: .public, measured: measured,
+    quality: [.checked("requests", .int(12), limit: .int(15), op: .le)]
+)
+try Bench.append(run, to: logURL)          // valida antes: una corrida inválida no llega al registro
+```
+
+- **`Bench.measure(repeats:warmup:peakMemory:_:)`:** tiempo real y de CPU del proceso (usuario + sistema) de cada repetición, con mediana y p95 exactos (§5), y `peak_memory` con `measure: "footprint"`. Si la operación lanza un error, el resultado es `failed` con `operation_failed`, el nombre del tipo del error (nunca su texto, que puede llevar una ruta) y lo medido antes.
+- **`Bench.measureSoak(_:_:)`:** §5.2 con un hilo que muestrea cada `intervalMs`: `wall_ms`, `cpu_ms`, `peak_memory` (la muestra residente más alta, `rss`, como las referencias), `resources`, `throughput` en `iter/s`, la pendiente con su límite y `le`, el crecimiento y los `params`. `BenchRun` suma esa calidad y esos parámetros a los suyos.
+- **Sólo calidad (§6.1):** `BenchMeasured(repeats: 0, warmup: 0, status: .ok)` con `category: "quality"` y la lista. `BenchQuality.checked` calcula `pass` con `op`; sin umbral, `BenchQuality(metric:value:pass:)`.
+- **`Bench.append`:** abre en modo de agregar (lo crea si falta), toma el `flock` exclusivo del mismo archivo (espera hasta 10 s), escribe la línea con su `\n` en una sola llamada y cierra. Rechaza con `BenchWriteError.invalid(motivo)` una corrida inválida o de más de 64 KiB.
+- **`Bench.read` / `Bench.readLog`:** la §1: ignora la última línea sin `\n`, salta las vacías, reporta las inválidas con su número y motivo (una que no es UTF-8, `not_json`) y se queda con la primera de cada `run_id`. Las corridas vuelven como `BenchValue`, el JSON con las claves en orden y los números como texto.
+- **`Bench.compare`:** la §8, con las mismas marcas.
+
+**Máquina (`Bench.machine()`).** Sin nombre del equipo, usuario ni número de serie.
+
+| Dónde | `model` | `chip` | `memory_bytes` | `os` |
+| --- | --- | --- | --- | --- |
+| macOS | `hw.model` | `machdep.cpu.brand_string` | `hw.memsize` | `macOS 26.1` |
+| iOS | `hw.machine` (`iPhone17,1`) | `machdep.cpu.brand_string`, o `null` si el sistema no lo da | `hw.memsize` | `iOS 26.1` |
+| Simulador de iOS | `iPhone17,1 (Simulator)`, de `SIMULATOR_MODEL_IDENTIFIER` | el de la Mac | la de la Mac | `iOS Simulator 26.1` |
+
+El simulador lleva **su propia clave de máquina** (decisión del 2026-12-03): corre en la CPU y la memoria de la Mac, con otro sistema, así que no se compara directo ni con la Mac (otro `model`) ni con el teléfono (otro `chip` y otra memoria). Es lo que dice la §8 sin cambiar el contrato: con otra clave, la comparación lo marca.
+
+**Memoria.**
+
+- `Bench.processSample(pid:)` da `rss_bytes` y `cpu_ms` acumulado. En macOS, `proc_pid_rusage` (`ri_resident_size`, los tiempos en unidades de Mach con `mach_timebase_info`) para cualquier proceso que se pueda inspeccionar. En iOS, `task_info(TASK_VM_INFO)` (`resident_size`) y el reloj de CPU del proceso, sólo para el propio (otro `pid` da `nil`).
+- `Bench.peakFootprint()` es el pico de memoria física del proceso desde que arrancó: `ri_lifetime_max_phys_footprint` en macOS, `ledger_phys_footprint_peak` en iOS. Es el de toda la vida del proceso: para el pico de un solo caso, se mide en un proceso nuevo (un modo bench que arranca, mide y sale).
+- La serie de `resources` sigue en `rss_bytes`. El footprint a lo largo del tiempo sería otra métrica, que se decide en la [§14.3 del contrato](../contracts/nu9ve-bench-v1.md#14-decisiones-abiertas).
+
+**Cómo lo usa una app.** Las apps que ya fijan `swift` en `vendor/nu9ve-core.paths` no suman rutas: agregan el producto `Nu9veBench` del paquete local `vendor/nu9ve-core/swift` a su target (en iOS también). `contracts/nu9ve-bench-v1.md` se suma si quieren la regla a mano. El registro va en una carpeta que Git ignora (`bench/`). Las pruebas del paquete corren aquí; para correrlas en el simulador, un paquete aparte que dependa sólo de `Nu9veBench`, porque el esquema del paquete compila todos los targets.
 
 ## `Nu9veMIDI`
 
