@@ -21,6 +21,9 @@ struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     @State private var linksExpanded = false
+    @State private var lightsExpanded = false
+    /// Casa / luces: follows the suite agent only while Inicio is on screen; without lights it shows nothing.
+    @State private var lights = HomeLightsStore()
     var body: some View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
@@ -30,6 +33,9 @@ struct InboxView: View {
                 if linksExpanded {
                     LinksView(model: model, expanded: $linksExpanded)
                         .frame(maxHeight: .infinity, alignment: .top)
+                } else if lightsExpanded && lights.isVisible {
+                    HomeLightsSection(store: lights, expanded: $lightsExpanded)
+                        .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     // Side by side from 860 points; narrower, one column that scrolls under the catch-up panel.
                     if geometry.size.width >= 860 {
@@ -37,7 +43,7 @@ struct InboxView: View {
                             StalkerSection(model: model)
                                 .frame(maxWidth: .infinity, maxHeight: model.pendingCaptures.isEmpty ? nil : .infinity, alignment: .top)
                                 .frame(maxHeight: .infinity, alignment: .top)
-                            HomeQuickColumn(model: model, linksExpanded: $linksExpanded)
+                            HomeQuickColumn(model: model, linksExpanded: $linksExpanded, lights: lights, lightsExpanded: $lightsExpanded)
                                 .frame(width: min(340, geometry.size.width * 0.32))
                                 .frame(maxHeight: .infinity, alignment: .top)
                         }
@@ -46,7 +52,7 @@ struct InboxView: View {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 12) {
                                 StalkerSection(model: model, scrolls: false)
-                                HomeQuickColumn(model: model, linksExpanded: $linksExpanded, scrolls: false)
+                                HomeQuickColumn(model: model, linksExpanded: $linksExpanded, lights: lights, lightsExpanded: $lightsExpanded, scrolls: false)
                             }
                         }
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -61,6 +67,7 @@ struct InboxView: View {
         .onAppear { model.checkFinals(); model.saveAllHomeTarget = nil }
         .task { await model.checkConversationUpdates() }
         .task { await model.refreshMusic() }
+        .task { await lights.follow() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !model.busy { Task { await model.refreshMusic() } }
         }

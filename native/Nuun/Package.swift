@@ -9,7 +9,9 @@ let package = Package(
         // Nu9veSurface and Nu9veMIDI (nu9ve/core): the controller maps of the suite, read only, for «Controladores».
         .target(name: "NuunCore", dependencies: [.product(name: "Nu9veTheme", package: "swift"),
                                                  .product(name: "Nu9veSurface", package: "swift"),
-                                                 .product(name: "Nu9veMIDI", package: "swift")]),
+                                                 .product(name: "Nu9veMIDI", package: "swift"),
+                                                 // Nu9veLights (nu9ve/core): the suite's lights through the agent, for Inicio.
+                                                 .product(name: "Nu9veLights", package: "swift")]),
         // NuMacShell (nu9ve/core): the square window, the bar of the three commons, About and the app's identity.
         // Nu9veAction and Nu9veActionProgress (nu9ve/core): the record of a long action and its common view.
         .executableTarget(name: "Nuun", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
@@ -21,14 +23,16 @@ let package = Package(
                                                        // Nu9veRecording (nu9ve/core): who records now, for who wins a zone.
                                                        .product(name: "Nu9veRecording", package: "swift"),
                                                        .product(name: "Nu9veSurface", package: "swift"),
-                                                       .product(name: "Nu9veMIDI", package: "swift")]),
+                                                       .product(name: "Nu9veMIDI", package: "swift"),
+                                                       .product(name: "Nu9veLights", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift"),
                                                           .product(name: "Nu9veSurface", package: "swift"),
                                                           .product(name: "Nu9veMIDI", package: "swift"),
                                                           // The fake agent of the controller tests (core 946bd30).
-                                                          .product(name: "Nu9veSurfaceTesting", package: "swift")],
+                                                          .product(name: "Nu9veSurfaceTesting", package: "swift"),
+                                                          .product(name: "Nu9veLights", package: "swift")],
                     exclude: ["Fixtures"])
     ]
 )

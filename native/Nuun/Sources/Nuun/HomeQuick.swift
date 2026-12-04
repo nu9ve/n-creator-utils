@@ -3,10 +3,12 @@ import SwiftUI
 import NuunCore
 
 /// Inicio's right column: quick access that is not «Poner al día» itself. Saved links, music batches with their
-/// destinations, and conversations on demand. What is ready from here also shows up as a row of «Poner al día».
+/// destinations, the suite's lights when there are any, and conversations on demand. What is ready from here also shows up as a row of «Poner al día».
 struct HomeQuickColumn: View {
     @Bindable var model: Model
     @Binding var linksExpanded: Bool
+    let lights: HomeLightsStore
+    @Binding var lightsExpanded: Bool
     var scrolls = true
     var body: some View {
         if scrolls {
@@ -18,6 +20,7 @@ struct HomeQuickColumn: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             LinksView(model: model, expanded: $linksExpanded)
+            HomeLightsSection(store: lights, expanded: $lightsExpanded)
             MusicQuickPanel(model: model)
             ConversationsQuickPanel(model: model)
         }

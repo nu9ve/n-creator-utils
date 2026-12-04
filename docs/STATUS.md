@@ -329,6 +329,11 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Casa / luces en Inicio · 2026-12-03
+
+- En Inicio, bajo Enlaces, la sección «Luces» cuando el agente sirve `lights_v1` y hay aparatos: galería horizontal de presets (*looks* de la vista de nüün y escenas `hue:scene:*` del puente) que se ponen con un toque, y tarjetas por habitación o foco con su `preview`, estado y si contesta. Expandida: cada foco con interruptor, brillo, temperatura y color según sus capacidades, emparejar puentes, aviso de Red local y un editor de presets que guarda en la capa suite por `lights_library_write` sin perder lo que nüün no conoce. Sin agente, sin red o sin aparatos, no aparece. Cliente `Nu9veLights` del core fijado. [Diseño y por qué no es una extensión](features/home-lights.md)
+- Verificación: 13 pruebas nuevas con un agente falso (copiado de `Nu9veLightsTests` del core) y las 68 de antes, 81 en verde; `swift build`; inglés sin faltantes. Sin aparatos reales, sin QA en ventana, sin instalar.
+
 ### Modelos por metadatos y bloques desde la receta · 2026-12-03
 
 - **Recetas, paso 3.** Un clip Sony lleva en el plan la marca, el modelo y la serie de su `M01.XML`, y su unidad pasa por el mismo `devices::resolve` que DJI: primero el registro confirmado por serie, luego las reglas de la receta. `FUENTE` sale de `models` y, si no está, de `model_rules` (`ILCE-7M4` → `SONYA7M4`); ya no de un `SONYA6400` fijo por familia. La α6400 sigue llamándose `SONYA6400`, también en su carpeta de soporte. [Nombres](contracts/media-naming-v1.md)

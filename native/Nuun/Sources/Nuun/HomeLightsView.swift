@@ -1,0 +1,391 @@
+import AppKit
+import SwiftUI
+import Nu9veLights
+import NuunCore
+
+/// Casa / luces on Inicio, the way «Enlaces» is: compact in the quick column (a gallery of presets and a few cards),
+/// whole and configurable when expanded. Everything goes through the suite agent (`HomeLightsStore`); without lights
+/// the section is not there at all. Design: docs/features/home-lights.md.
+struct HomeLightsSection: View {
+    @Environment(\.creatorPalette) private var palette
+    @Bindable var store: HomeLightsStore
+    @Binding var expanded: Bool
+    @State private var draft: PresetDraft?
+    @State private var showAllCards = false
+    private let compactCards = 4
+
+    var body: some View {
+        if store.isVisible {
+            VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
+                header
+                gallery
+                if expanded { full } else { compactGrid }
+                if let error = store.error {
+                    Text(lightsErrorText(error)).font(.caption).foregroundStyle(palette.warning).textSelection(.enabled).lineLimit(3)
+                }
+            }
+            .frame(maxHeight: expanded ? .infinity : nil, alignment: .top)
+            .modifier(Panel())
+            .onChange(of: expanded) { _, open in if !open { draft = nil } }
+        }
+    }
+
+    private var lit: Int { store.inventory?.fixtures.filter { $0.state.on == true }.count ?? 0 }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "lightbulb.2").foregroundStyle(.secondary)
+            SectionTitle("Luces")
+            Text(lit == 0 ? String(localized: "Todas apagadas") : String(localized: "\(lit) encendidas"))
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Spacer()
+            if store.busy { ProgressView().controlSize(.small) }
+            if expanded {
+                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.reload() } }
+                Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
+            } else {
+                SquareIconButton("Ver luces", systemImage: "arrow.up.left.and.arrow.down.right") { expanded = true }
+            }
+        }
+    }
+
+    // MARK: presets
+
+    /// One tap puts a scene of the bridge or a look of the suite; expanded, the suite's looks can be edited.
+    private var gallery: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(store.presets) { preset in
+                    PresetChip(preset: preset, editing: expanded && preset.editable && draft?.id == lookID(preset)) {
+                        Task { await store.apply(preset) }
+                    } edit: {
+                        guard expanded, preset.editable, let id = lookID(preset) else { return nil }
+                        return { Task { draft = await store.draft(editing: id) } }
+                    }
+                    .disabled(store.busy)
+                }
+                if expanded {
+                    Button { Task { draft = await store.draft(editing: nil) } } label: {
+                        Label("Nuevo preset", systemImage: "plus").padding(.horizontal, 10).frame(height: 44)
+                    }
+                    .buttonStyle(.plain).background(palette.surface.opacity(0.5), in: palette.control)
+                    .overlay(palette.control.stroke(palette.line, style: StrokeStyle(lineWidth: 1, dash: [3])))
+                    .help("Guarda lo que muestran las luces ahora como un look de la suite")
+                }
+                if store.presets.isEmpty && !expanded {
+                    Text("Sin escenas ni looks").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.never)
+    }
+
+    private func lookID(_ preset: HomeLights.Preset) -> String? {
+        if case .look(let id) = preset.source { return id }
+        return nil
+    }
+
+    // MARK: compact
+
+    private var compactGrid: some View {
+        let cards = store.cards
+        let shown = showAllCards ? cards : Array(cards.prefix(compactCards))
+        return VStack(alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                ForEach(shown) { card in
+                    LightCardTile(card: card) { Task { await store.toggle(card.id, on: !card.on) } }
+                        .disabled(!card.writable || store.busy)
+                }
+            }
+            if cards.count > compactCards {
+                Button(showAllCards ? String(localized: "Ver menos") : String(localized: "Ver las \(cards.count)")) { showAllCards.toggle() }
+                    .buttonStyle(.link).font(.caption)
+            }
+        }
+    }
+
+    // MARK: expanded
+
+    private var full: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 16) {
+                ScrollView { rooms }.frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
+                if draft != nil { ScrollView { editor }.frame(width: 300) }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if draft != nil { editor }
+                    rooms
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var rooms: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if store.inventory?.localNetworkRefused == true {
+                Label("macOS no deja al agente usar la red local: Ajustes del Sistema → Privacidad y seguridad → Red local → nu9ve.",
+                      systemImage: "network.slash")
+                    .font(.caption).foregroundStyle(palette.warning).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(store.inventory?.bridges.filter { $0.state != "paired" } ?? [], id: \.id) { bridge in
+                HStack(spacing: 6) {
+                    Image(systemName: bridge.state == "needs_pairing" ? "link.badge.plus" : "wifi.exclamationmark").foregroundStyle(palette.warning)
+                    Text(bridge.name ?? bridge.brand.capitalized).lineLimit(1)
+                    Text(bridge.state == "needs_pairing" ? String(localized: "Sin emparejar") : String(localized: "No contesta"))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    if bridge.state == "needs_pairing" {
+                        Button("Emparejar") { Task { await store.pair(bridge.id) } }.controlSize(.small).disabled(store.busy)
+                            .help("Pulsa el botón del puente y luego aquí")
+                    }
+                }
+                .font(.callout)
+            }
+            ForEach(store.cards) { card in
+                VStack(alignment: .leading, spacing: 6) {
+                    LightControlRow(store: store, target: card.id, title: card.title, on: card.on, brightness: card.brightness,
+                                    preview: card.preview, reachable: card.reachable, writable: card.writable,
+                                    capabilities: card.dimmable ? ["on", "brightness"] : ["on"], prominent: true)
+                    if card.kind == .group {
+                        ForEach(card.members.compactMap { store.inventory?.fixture($0) }, id: \.id) { fixture in
+                            LightControlRow(store: store, target: fixture.id, title: fixture.name, on: fixture.state.on == true,
+                                            brightness: fixture.state.brightness, preview: fixture.preview, reachable: fixture.reachable,
+                                            writable: HomeLights.isWritable(fixture), capabilities: fixture.capabilities,
+                                            readOnly: fixture.needsKlap == true, mirek: fixture.state.mirek)
+                                .padding(.leading, 18)
+                        }
+                    }
+                }
+                .padding(8)
+                .background(palette.surface.opacity(0.35), in: palette.control)
+            }
+        }
+    }
+
+    // MARK: editor
+
+    @ViewBuilder private var editor: some View {
+        if let binding = Binding($draft) {
+            let d = binding.wrappedValue
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(d.id == nil ? "Nuevo preset" : "Editar preset")
+                Text("Se guarda como look de la suite: lo ven Stalker y las demás apps.").font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField("Nombre", text: binding.title).textFieldStyle(.roundedBorder)
+                HStack {
+                    ColorPicker("Color del botón", selection: Binding(
+                        get: { swatch(d.color) ?? .gray },
+                        set: { binding.wrappedValue.color = hexOf($0) }), supportsOpacity: false)
+                    if d.color != nil { Button("Sin color") { binding.wrappedValue.color = nil }.buttonStyle(.link).font(.caption) }
+                }
+                Picker("Transición", selection: binding.transition) {
+                    Text("Por omisión").tag(String?.none)
+                    ForEach(store.transitions, id: \.id) { t in Text(verbatim: t.title).tag(Optional(t.id)) }
+                }
+                if d.id != nil {
+                    Toggle("Tomar lo que muestran las luces ahora", isOn: binding.capture)
+                    if d.scene != nil && !d.capture { Text("Recuerda una escena del puente.").font(.caption).foregroundStyle(.secondary) }
+                }
+                if d.capture || d.id == nil {
+                    Text("Luces del preset").font(.caption.weight(.semibold))
+                    ForEach(store.inventory?.fixtures.filter { $0.needsKlap != true && $0.state.on != nil } ?? [], id: \.id) { f in
+                        Toggle(isOn: Binding(get: { binding.wrappedValue.fixtures.contains(f.id) }, set: { on in
+                            if on { binding.wrappedValue.fixtures.insert(f.id) } else { binding.wrappedValue.fixtures.remove(f.id) }
+                        })) {
+                            HStack(spacing: 6) {
+                                Circle().fill(swatch(f.preview) ?? Color.secondary.opacity(0.25)).frame(width: 10, height: 10)
+                                Text(verbatim: f.name).lineLimit(1)
+                                Text(f.state.on == true ? String(localized: "encendida") : String(localized: "apagada"))
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                }
+                HStack {
+                    Button("Cancelar") { draft = nil }
+                    Spacer()
+                    Button("Guardar") {
+                        Task { if await store.save(binding.wrappedValue) { draft = nil } }
+                    }
+                    .buttonStyle(CreatorButtonStyle(prominent: true))
+                    .disabled(store.busy || d.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || ((d.capture || d.id == nil) && d.fixtures.isEmpty))
+                }
+                if let id = d.id {
+                    Button("Quitar preset", role: .destructive) {
+                        Task { if await store.delete(look: id) { draft = nil } }
+                    }
+                    .disabled(store.busy)
+                }
+            }
+            .modifier(Panel())
+        }
+    }
+}
+
+// MARK: pieces
+
+/// A chip of the gallery: its color, its name, the room of a scene; marked while it is the active one.
+private struct PresetChip: View {
+    @Environment(\.creatorPalette) private var palette
+    let preset: HomeLights.Preset
+    let editing: Bool
+    let action: () -> Void
+    let edit: () -> (() -> Void)?
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    Circle().fill(swatch(preset.color) ?? palette.muted.opacity(0.35)).frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(palette.line, lineWidth: 1))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: preset.title).font(.callout.weight(.medium)).lineLimit(1)
+                        Text(preset.detail.map { String(localized: "Escena · \($0)") }
+                             ?? (preset.editable ? String(localized: "Look de la suite") : String(localized: "Look de nüün")))
+                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if let edit = edit() {
+                Button(action: edit) { Image(systemName: "pencil").font(.caption).frame(width: 22, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).help("Editar preset").accessibilityLabel("Editar preset")
+            }
+        }
+        .background(preset.active ? palette.accentSoft : palette.surface.opacity(0.6), in: palette.control)
+        .overlay(palette.control.stroke(editing ? palette.accentText : (preset.active ? palette.accentText.opacity(0.6) : palette.line), lineWidth: editing ? 2 : 1))
+        .help(preset.active ? String(localized: "Activa ahora") : String(localized: "Poner"))
+    }
+}
+
+/// A room or a fixture in the compact grid: a click turns it on or off.
+private struct LightCardTile: View {
+    @Environment(\.creatorPalette) private var palette
+    let card: HomeLights.Card
+    let toggle: () -> Void
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle().fill(card.on ? (swatch(card.preview) ?? palette.warning) : palette.muted.opacity(0.18))
+                    Image(systemName: card.kind == .group ? "square.split.2x2" : (card.on ? "lightbulb.fill" : "lightbulb"))
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(card.on ? Color.black.opacity(0.65) : Color.secondary)
+                }
+                .frame(width: 26, height: 26)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: card.title).font(.callout.weight(.medium)).lineLimit(1)
+                    Text(status).font(.caption2).foregroundStyle(card.reachable ? Color.secondary : palette.warning).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(7).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(palette.surface.opacity(card.on ? 0.8 : 0.4), in: palette.control)
+        .overlay(palette.control.stroke(palette.line, lineWidth: 1))
+        .help(card.on ? String(localized: "Apagar") : String(localized: "Encender"))
+    }
+    private var status: String {
+        if !card.reachable { return String(localized: "No contesta") }
+        guard card.on else { return String(localized: "Apagada") }
+        if let b = card.brightness { return String(localized: "\(Int(b.rounded())) %") }
+        return String(localized: "Encendida")
+    }
+}
+
+/// One target with what it can do: on and off, brightness, color and white temperature. Sliders send when let go;
+/// the color well waits a moment between changes. The agent merges what is still queued (§7).
+private struct LightControlRow: View {
+    @Environment(\.creatorPalette) private var palette
+    let store: HomeLightsStore
+    let target: String
+    let title: String
+    let on: Bool
+    let brightness: Double?
+    let preview: String?
+    let reachable: Bool
+    let writable: Bool
+    let capabilities: [String]
+    var prominent = false
+    var readOnly = false
+    var mirek: Int?
+    @State private var level: Double = 0
+    @State private var warmth: Double = 300
+    @State private var pending: Task<Void, Never>?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(on ? (swatch(preview) ?? palette.warning) : palette.muted.opacity(0.2)).frame(width: 12, height: 12)
+                .overlay(Circle().stroke(palette.line, lineWidth: 1))
+            Text(verbatim: title).font(prominent ? .callout.weight(.semibold) : .callout).lineLimit(1).frame(minWidth: 70, alignment: .leading)
+            if readOnly { Text("Sólo lectura").font(.caption2).foregroundStyle(.secondary) }
+            else if !reachable { Text("No contesta").font(.caption2).foregroundStyle(palette.warning) }
+            Spacer(minLength: 4)
+            if capabilities.contains("brightness") {
+                Slider(value: $level, in: 1...100) { editing in
+                    if !editing { Task { await store.brightness(target, level) } }
+                }
+                .frame(minWidth: 70, maxWidth: 140).controlSize(.small)
+                .accessibilityLabel(Text("Brillo de \(title)"))
+            }
+            if capabilities.contains("temperature") {
+                Slider(value: $warmth, in: 153...500) { editing in
+                    if !editing { Task { await store.temperature(target, mirek: Int(warmth.rounded())) } }
+                }
+                .frame(width: 70).controlSize(.small)
+                .help("Temperatura: fría a cálida").accessibilityLabel(Text("Temperatura de \(title)"))
+            }
+            if capabilities.contains("color") {
+                ColorPicker("Color", selection: Binding(get: { swatch(preview) ?? .white }, set: { color in
+                    guard let c = NSColor(color).usingColorSpace(.sRGB) else { return }
+                    let (r, g, b) = (Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent))
+                    pending?.cancel()
+                    pending = Task {
+                        try? await Task.sleep(for: .milliseconds(150))
+                        guard !Task.isCancelled else { return }
+                        await store.color(target, red: r, green: g, blue: b)
+                    }
+                }), supportsOpacity: false).labelsHidden().frame(width: 36)
+            }
+            Toggle("Encendida", isOn: Binding(get: { on }, set: { value in Task { await store.toggle(target, on: value) } }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+        .disabled(!writable || readOnly)
+        .onAppear { sync() }
+        .onChange(of: brightness) { _, _ in sync() }
+        .onChange(of: mirek) { _, _ in sync() }
+    }
+
+    private func sync() {
+        level = brightness ?? 100
+        if let mirek { warmth = Double(mirek) }
+    }
+}
+
+func swatch(_ hex: String?) -> Color? {
+    HomeLights.rgb(hex: hex).map { Color(.sRGB, red: $0.0, green: $0.1, blue: $0.2, opacity: 1) }
+}
+
+private func hexOf(_ color: Color) -> String? {
+    guard let c = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+    return HomeLights.hex((Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent)))
+}
+
+/// The agent's codes (§8) in words; the message only when it says something the person can use.
+func lightsErrorText(_ error: LightsError) -> String {
+    switch error.code {
+    case "link_button": String(localized: "Pulsa el botón del puente y vuelve a intentar.")
+    case "needs_pairing": String(localized: "Ese puente falta por emparejar.")
+    case "pin_mismatch": String(localized: "El puente presentó otro certificado; vuelve a emparejarlo.")
+    case "unreachable": String(localized: "El puente no contesta.")
+    case "not_found", "unsupported": String(localized: "Esa luz no puede hacer eso o ya no está.")
+    case "empty_state": String(localized: "Elige al menos una luz con estado conocido.")
+    case "invalid_library": String(localized: "El archivo de looks de la suite no es válido y nüün no lo sobrescribe: \(error.message)")
+    case "engine_unavailable", "timeout", "connection_lost", "not_supported": String(localized: "El agente de la suite no respondió.")
+    default: String(localized: "Las luces no respondieron (\(error.code)).")
+    }
+}

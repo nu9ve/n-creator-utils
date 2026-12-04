@@ -36,13 +36,14 @@ Actualizado: 2026-12-01. Éste es el backlog priorizado. [STATUS](docs/STATUS.md
 4. **Decisiones del usuario:**
    - F7c, el diario de decisiones: sólo la escritura ya, o esperar a `nu9ve-exchange-v1` (recomendado esperar: el diseño de abajo lo pide antes de construir);
    - callar los sonidos de interfaz con la [señal de grabación](vendor/nu9ve-core/contracts/nu9ve-recording-v1.md): Stalker ya la produce y `Nu9veRecording` está en el core fijado;
-   - L2-nüün, editar los *looks* de luces junto a Controladores (decidido por el usuario el 29 nov, [luces](vendor/nu9ve-core/docs/lights-next.md)): cuándo entra.
+   - L2-nüün, editar los *looks* de luces junto a Controladores (decidido por el usuario el 29 nov, [luces](vendor/nu9ve-core/docs/lights-next.md)): cuándo entra. Desde el 3 dic los presets de Inicio ya editan la capa suite (punto 7).
 5. **Corridas con discos reales, que pide el usuario:**
    - `nu9ve save` (ahora `nuun-engine save`) con una SD real;
    - cobertura del EDICION y retiro de raws (P0, filas 4 y 5);
    - F0 en la M4 y emparejar M1 y M4;
    - la entrega de un export por A77 desde nove a la M1 (la importación directa dentro de Ingreso ya se probó).
 6. **Windows, en el PC:** `OneShotWorker`, F0, el paso 4 de la fase A, el sobre común de `Nu9ve.Core` y los íconos (`app.ico`).
+7. **Casa / luces en Inicio:** código hecho el 3 dic (tarjetas, galería de escenas y *looks*, vista expandida con brillo, color y presets en la capa suite, todo por el agente; 13 pruebas con agente falso). Falta: decidir con el usuario la prueba con su puente Hue y sus Kasa (agente 0.4 firmado y Red local), mirarla en ventana e instalarla. [Diseño](docs/features/home-lights.md) · [STATUS](docs/STATUS.md#casa--luces-en-inicio--2026-12-03)
 
 ## P0 · uso diario sin sorpresas
 
