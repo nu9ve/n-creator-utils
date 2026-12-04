@@ -226,9 +226,15 @@ Pedido del usuario (2026-11-25): saber qué se acumula en disco, como builds, de
 - `hidden_downloads`: los modelos de ML y las descargas de red de 1 GiB o más en una carpeta oculta, sin uso en esos 14 días.
 - `everything`: todo lo que puede ir a la Papelera, también lo que está en uso.
 
-En la hoja, «Por grupo» filtra la tabla. «Análisis» elige los tipos (`kinds` en los ajustes; por omisión, todos). Un tipo que queda fuera no se mide ni se recorre por dentro. Cada escaneo guarda sus `kinds`, y la comparación con el anterior sólo se hace si coinciden. Mandar un grupo a la Papelera sigue siendo la fase 2.
+En la hoja, «Por grupo» filtra la tabla. «Análisis» elige los tipos (`kinds` en los ajustes; por omisión, todos). Un tipo que queda fuera no se mide ni se recorre por dentro. Cada escaneo guarda sus `kinds`, y la comparación con el anterior sólo se hace si coinciden. Desde la fase 2, el grupo elegido se puede revisar para la Papelera.
 
-**Fase 2, pendiente: ejecución.** La persona aprueba el plan por grupo. Por omisión va a la Papelera; borrar en definitiva pide confirmación explícita. Lo que no se regenera pide una segunda confirmación, y los grupos `manual` nunca van a la Papelera. Antes de mover se vuelve a medir cada ruta, y si cambió se pide revisar de nuevo. Después se mide lo liberado de verdad con `df` y se guarda con su recibo, como las limpiezas de tarjetas. La Papelera de un disco externo no libera espacio hasta vaciarla, y la vista lo dice.
+**Fase 2, hecha en código el 2026-12-03: a la Papelera, con recibo.** Motor en [`accumulations/release.rs`](../../engine/crates/nuun-media/src/accumulations/release.rs); en la hoja, «Revisar para la Papelera…» bajo el grupo elegido. Tres pasos, como las tandas de música, porque macOS no deja al motor escribir en `~/.Trash` sin acceso total al disco:
+
+1. `storage_accumulations_release_plan {selection, ids?}` toma un grupo de `plan.selections` del último escaneo (o sólo algunos de sus `ids`), **vuelve a medir cada ruta** y guarda el plan revisado (id y digest) en el catálogo. Marca lo que cambió desde el escaneo y deja fuera lo que ya no está. Nunca entra un hallazgo `manual`, un enlace, el home, una raíz de código ni una biblioteca de un perfil (ni la carpeta que la contiene).
+2. `storage_accumulations_release_check {plan_id, digest, confirmations}`, justo antes de mover: pide las confirmaciones del plan (dos si algo no se regenera; la segunda es un diálogo aparte) y vuelve a medir. Si algo cambió desde la revisión, no se mueve nada y hay que revisar de nuevo (`source_changed`).
+3. La app manda cada carpeta a la Papelera del sistema (`FileManager.trashItem`). `storage_accumulations_released` comprueba qué rutas faltan de verdad, mide el espacio libre de cada volumen con `statvfs` antes y después y guarda el recibo: lo movido (con su sitio en la Papelera), lo que siguió en su sitio (`kept`, estado `partial`) y `frees_when: trash_emptied`.
+
+Lo movido deja de ser hallazgo del escaneo en que se revisó, y la hoja muestra la última limpieza. **La Papelera no libera espacio hasta vaciarla, en el disco interno y en los externos**: el recibo guarda lo movido, no lo liberado, y la vista lo dice. No hay borrado definitivo desde nüün. Falta probarlo en ventana con un grupo real.
 
 ## Fuera de alcance
 

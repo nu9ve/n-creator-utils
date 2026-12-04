@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 48] = [
+const NATIVE: [&str; 51] = [
     "download_batches",
     "download_batch_released",
     "download_batch_history",
@@ -167,6 +167,9 @@ const NATIVE: [&str; 48] = [
     "storage_accumulations",
     "storage_accumulations_scan",
     "storage_accumulations_settings",
+    "storage_accumulations_release_plan",
+    "storage_accumulations_release_check",
+    "storage_accumulations_released",
     "suite_device",
     "suite_suggestions",
     "suggestions_dismiss",
@@ -324,6 +327,10 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
     writes.extend([
         "storage_accumulations_scan",
         "storage_accumulations_settings",
+        // Phase 2: the reviewed plan and its receipt in the catalog; the app moves to the system Trash.
+        "storage_accumulations_release_plan",
+        "storage_accumulations_release_check",
+        "storage_accumulations_released",
     ]);
     // Only the catalog: which conversations may leave, to which disk, and when (the person's decision).
     writes.push("conversations_settings");
@@ -582,6 +589,18 @@ impl Engine {
             }
             "storage_accumulations_settings" => {
                 nuun_media::accumulations::settings(&self.home(), params)
+            }
+            "storage_accumulations_release_plan" => nuun_media::accumulations::release::plan(
+                &self.home(),
+                &user_home()?,
+                isolated,
+                params,
+            ),
+            "storage_accumulations_release_check" => {
+                nuun_media::accumulations::release::check(&self.home(), params)
+            }
+            "storage_accumulations_released" => {
+                nuun_media::accumulations::release::released(&self.home(), params)
             }
             "suite_lease" => suite::lease(isolated, params),
             "suite_register_volume" => nuun_media::suite_volume::register(

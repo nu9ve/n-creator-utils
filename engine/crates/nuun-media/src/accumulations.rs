@@ -12,8 +12,8 @@
 //! - Cada escaneo es una revisión guardada en `<home>/accumulations/` (derivada, reconstruible): un JSON con el
 //!   inventario y un NDJSON con una fila por hallazgo, que `data_export` entrega a la suite (nu9ve-data-v1).
 //!
-//! Nada aquí borra. El plan dice qué, cuánto, cómo se regenera y el riesgo; ejecutarlo (a la Papelera, con
-//! recibo) es la fase 2.
+//! Nada aquí borra. El plan dice qué, cuánto, cómo se regenera y el riesgo. La fase 2 ([`release`]) revisa un
+//! grupo, lo comprueba justo antes de mover y guarda el recibo; la app lo manda a la Papelera del sistema.
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
 use nu9ve_json::{Error, Result, require};
 use serde_json::{Map, Value, json};
@@ -21,6 +21,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+pub mod release;
 
 pub const SETTINGS: &str = "accumulations-settings";
 pub const DIR: &str = "accumulations";
@@ -1011,7 +1013,9 @@ fn read_json(path: &Path) -> Option<Value> {
 
 /// The newest scan, with the space of its volumes now and the plan; plus the totals of every kept scan.
 pub fn read(home: &Path) -> Result<Value> {
-    let settings = settings_of(&Catalog::open(home)?)?;
+    let catalog = Catalog::open(home)?;
+    let settings = settings_of(&catalog)?;
+    let releases = release::releases(&catalog)?;
     let kept = scans(home);
     let history: Vec<Value> = kept
         .iter()
@@ -1023,13 +1027,24 @@ pub fn read(home: &Path) -> Result<Value> {
             )
         })
         .collect();
-    let Some(scan) = kept.last().and_then(|(_, p)| read_json(p)) else {
+    let Some(mut scan) = kept.last().and_then(|(_, p)| read_json(p)) else {
         return Ok(
             json!({"state": "none", "settings": settings, "history": history, "analysis_kinds": analysis_kinds(),
                          "volumes": [volume_now(Path::new("/"), &settings)]}),
         );
     };
-    Ok(with_live(scan, &settings, history))
+    // Phase 2: what a release moved to the Trash after this scan is no longer a finding.
+    let moved = release::released_since(&releases, scan["scanned_at"].as_str().unwrap_or_default());
+    if !moved.is_empty()
+        && let Some(rows) = scan["findings"].as_array_mut()
+    {
+        rows.retain(|r| !moved.contains(r["path"].as_str().unwrap_or_default()));
+        let rows: Vec<Value> = rows.clone();
+        scan["summary"] = summary(&rows_ref(&rows));
+    }
+    let mut value = with_live(scan, &settings, history);
+    value["releases"] = release::recent(&releases);
+    Ok(value)
 }
 
 fn with_live(mut scan: Value, settings: &Value, history: Vec<Value>) -> Value {
@@ -1168,14 +1183,14 @@ pub fn export(home: &Path, max_bytes: u64) -> Option<Value> {
 mod tests {
     use super::*;
 
-    fn touch(path: &Path, bytes: usize) {
+    pub(super) fn touch(path: &Path, bytes: usize) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, vec![7u8; bytes]).unwrap();
     }
 
     /// A fixture home: a Rust repo with target/, a Node app, a venv, pycache, a dist with a .dmg,
     /// a lookalike `target` without signal, a library of a profile, and app backups.
-    fn fixture() -> (tempfile::TempDir, PathBuf) {
+    pub(super) fn fixture() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().canonicalize().unwrap().join("user");
         let code = home.join("code");
@@ -1212,7 +1227,7 @@ mod tests {
         (dir, home)
     }
 
-    fn profiles(home: &Path) -> Value {
+    pub(super) fn profiles(home: &Path) -> Value {
         json!({"profiles": [{"profile_id": "canal-a", "display_name": "Ana",
                "apps": {"nove": {"library": home.join("code/lib-canal-a")}}}]})
     }

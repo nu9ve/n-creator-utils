@@ -177,6 +177,9 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// Acumulados en disco (`storage_accumulations`) y perfiles de la suite en esta Mac (`suite_profiles`).
     var accumulations: JSONValue?
     var accumulationsRunning = false
+    /// Acumulados, fase 2: the reviewed group (`storage_accumulations_release_plan`) and the last receipt.
+    var accumulationRelease: JSONValue?
+    var accumulationReceipt: JSONValue?
     var showAccumulations = false
     var suiteProfiles: JSONValue?
     var conversationsRunning = false

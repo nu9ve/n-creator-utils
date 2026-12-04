@@ -3,8 +3,9 @@ import SwiftUI
 import NuunCore
 
 // Acumulados en disco (docs/features/storage-map.md#acumulados) y perfiles de la suite en esta Mac
-// (nu9ve-profile-v1). Fase 1: sólo lectura. Nada aquí borra ni mueve archivos; el plan sólo dice qué, cuánto,
-// cómo se regenera y el riesgo. La ejecución (a la Papelera, con recibo) es la fase 2.
+// (nu9ve-profile-v1). Fase 1: el escaneo y el plan sólo leen. Fase 2: un grupo revisado va a la Papelera del
+// sistema. El motor lo revisa y vuelve a medir justo antes; la app lo mueve con `trashItem` (el motor no puede
+// escribir en `~/.Trash`); el motor guarda el recibo. Nunca se borra en definitiva desde aquí.
 
 // MARK: Model
 
@@ -49,6 +50,36 @@ extension Model {
             } catch { self.error = error.localizedDescription }
         }
     }
+    /// Phase 2, step 1: the group measured again now, as a plan with its id and digest. Nothing moves.
+    func planAccumulationRelease(_ selection: String) {
+        operation(String(localized: "Revisando el grupo"), scope: .settings) {
+            self.accumulationReceipt = nil
+            self.accumulationRelease = try await self.oneShot("storage_accumulations_release_plan", ["selection": .string(selection)])
+            self.message = String(localized: "Grupo listo para revisar; no se movió nada")
+        }
+    }
+    /// Phase 2, steps 2 and 3: the engine checks the confirmations and that nothing changed since the review, the
+    /// system Trash takes each folder, and the engine closes the receipt with what really left.
+    func applyAccumulationRelease(_ plan: JSONValue, confirmations: Int) {
+        operation(String(localized: "Mandando a la Papelera"), scope: .settings) {
+            let reviewed: [String: JSONValue] = ["plan_id": plan["id"], "digest": plan["digest"]]
+            let checked = try await self.oneShot("storage_accumulations_release_check",
+                                                 reviewed.merging(["confirmations": .integer(Int64(confirmations))]) { $1 })
+            var trashed: [JSONValue] = []
+            for entry in checked["release"].array {
+                var landed: NSURL?
+                // A folder that cannot move stays where it is; the receipt lists it under `kept`.
+                if (try? FileManager.default.trashItem(at: URL(fileURLWithPath: entry["path"].string), resultingItemURL: &landed)) != nil {
+                    trashed.append(.object(["path": entry["path"], "trash_path": .string(landed?.path ?? "")]))
+                }
+            }
+            let done = try await self.oneShot("storage_accumulations_released", reviewed.merging(["trashed": .array(trashed)]) { $1 })
+            self.accumulationRelease = nil
+            self.accumulationReceipt = done
+            self.message = String(localized: "\(bytesLabel(done["receipt"]["moved_bytes"].double)) en la Papelera; se liberan al vaciarla")
+            await self.loadAccumulations()
+        }
+    }
     func loadSuiteProfiles() async {
         suiteProfiles = try? await oneShot("suite_profiles", [:])
     }
@@ -58,6 +89,98 @@ extension Model {
             self.suiteProfiles = try await self.oneShot("suite_profiles_register", ["confirm": .bool(true)])
             self.message = String(localized: "Perfiles de nüün registrados en esta Mac; las entradas de otras apps no cambiaron")
         }
+    }
+}
+
+/// Phase 2: the reviewed group, measured again by the engine. The button is the first confirmation; a group with
+/// something that does not come back asks a second time.
+struct AccumulationReleaseReview: View {
+    @Environment(\.creatorPalette) private var palette
+    @Bindable var model: Model
+    let plan: JSONValue
+    @State private var confirmingTwice = false
+    var body: some View {
+        let entries = plan["entries"].array
+        let twice = plan["confirmations"].double >= 2
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(String(localized: "A la Papelera: \(selectionTitle(plan["selection"].string))")).font(.headline)
+                Spacer()
+                Text(String(localized: "\(entries.count) carpetas · \(bytesLabel(plan["bytes"].double))")).monospacedDigit()
+            }
+            Text("Medido otra vez justo ahora. Antes de mover se vuelve a medir: si algo cambió, no se mueve nada.")
+                .font(.caption).foregroundStyle(.secondary)
+            if plan["not_regenerable"].double > 0 {
+                Label(String(localized: "Incluye \(Int(plan["not_regenerable"].double)) que no se regeneran solos. Se pedirá una segunda confirmación."), systemImage: "exclamationmark.shield")
+                    .font(.caption).foregroundStyle(palette.warning)
+            }
+            if plan["changed_since_scan"].double > 0 {
+                Label(String(localized: "\(Int(plan["changed_since_scan"].double)) cambiaron desde el escaneo; el tamaño es el de ahora."), systemImage: "arrow.triangle.2.circlepath")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !plan["gone"].array.isEmpty {
+                Text(String(localized: "\(plan["gone"].array.count) ya no estaban en su sitio y quedan fuera.")).font(.caption).foregroundStyle(.secondary)
+            }
+            List(entries, id: \.["id"].string) { entry in
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry["path"].string).lineLimit(1).truncationMode(.head).help(entry["path"].string)
+                        HStack(spacing: 6) {
+                            Text(entry["label"].string)
+                            Text("· " + regenTitle(entry["regenerates"].string))
+                            if entry["changed_since_scan"].bool { Text("· cambió desde el escaneo") }
+                        }.font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(bytesLabel(entry["stamp"]["bytes_on_disk"].double)).monospacedDigit()
+                }
+                .contextMenu { Button("Mostrar en Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry["path"].string)]) } }
+            }.modifier(CreatorListSurface())
+            Label("La Papelera no libera espacio hasta vaciarla. Desde ahí puedes devolver cualquier carpeta.", systemImage: "info.circle")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Cancelar") { model.accumulationRelease = nil }.keyboardShortcut(.cancelAction)
+                Button("Revisar de nuevo") { model.planAccumulationRelease(plan["selection"].string) }.disabled(model.busy)
+                Spacer()
+                if model.busy { ProgressView().controlSize(.small) }
+                Button(String(localized: "Mandar \(bytesLabel(plan["bytes"].double)) a la Papelera"), systemImage: "trash") {
+                    if twice { confirmingTwice = true } else { model.applyAccumulationRelease(plan, confirmations: 1) }
+                }
+                .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy)
+            }
+        }
+        .confirmationDialog("¿Mandar también lo que no se regenera?", isPresented: $confirmingTwice) {
+            Button("Mandar a la Papelera", role: .destructive) { model.applyAccumulationRelease(plan, confirmations: 2) }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Hay respaldos o builds que ninguna herramienta vuelve a crear. Quedan en la Papelera hasta que la vacíes.")
+        }
+    }
+}
+
+/// Phase 2: the receipt of the last release, what left and what stayed.
+struct AccumulationReceiptView: View {
+    @Bindable var model: Model
+    let receipt: JSONValue
+    var body: some View {
+        let r = receipt["receipt"]
+        VStack(alignment: .leading, spacing: 10) {
+            Label(String(localized: "\(r["moved"].array.count) carpetas en la Papelera · \(bytesLabel(r["moved_bytes"].double))"), systemImage: "trash")
+                .font(.headline)
+            Text("El espacio se libera al vaciar la Papelera. Hasta entonces puedes devolver cualquiera desde ahí.")
+                .font(.caption).foregroundStyle(.secondary)
+            if !r["kept"].array.isEmpty {
+                Text(String(localized: "Siguen en su sitio (\(r["kept"].array.count)): no se pudieron mover.")).font(.callout)
+                ForEach(r["kept"].array, id: \.["id"].string) { kept in
+                    Text(kept["path"].string).font(.caption).lineLimit(1).truncationMode(.head).textSelection(.enabled)
+                }
+            }
+            HStack {
+                Button("Abrir la Papelera") { NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")) }
+                Spacer()
+                Button("Listo") { model.accumulationReceipt = nil }.keyboardShortcut(.defaultAction)
+            }
+        }.modifier(Panel())
     }
 }
 
@@ -124,10 +247,14 @@ struct AccumulationsSheet: View {
     @State private var selection = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PageHeader(title: "Acumulados", subtitle: "Builds, dependencias, cachés y respaldos que crecen solos. Esta vista sólo lee: no borra ni mueve nada.")
+            PageHeader(title: "Acumulados", subtitle: "Builds, dependencias, cachés y respaldos que crecen solos. Escanear sólo lee; un grupo va a la Papelera sólo después de revisarlo.")
             ErrorBanner(model: model)
             let data = model.accumulations
-            if let data {
+            if let release = model.accumulationRelease {
+                AccumulationReleaseReview(model: model, plan: release)
+            } else if let receipt = model.accumulationReceipt {
+                AccumulationReceiptView(model: model, receipt: receipt)
+            } else if let data {
                 volumes(data["volumes"].array)
                 if data["state"].string == "none" {
                     ContentUnavailableView("Sin escanear", systemImage: "shippingbox",
@@ -219,7 +346,7 @@ struct AccumulationsSheet: View {
         let days = Int(plan["in_use_days"].double)
         return VStack(alignment: .leading, spacing: 6) {
             Text("Por grupo").font(.headline)
-            Text("Elige un grupo para ver qué entra. Todavía no se manda nada a la Papelera: eso llega con la fase 2.").font(.caption).foregroundStyle(.secondary)
+            Text("Elige un grupo para ver qué entra. Para mandarlo a la Papelera, revísalo primero.").font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(plan["selections"].array, id: \.["id"].string) { item in
                 let id = item["id"].string
@@ -243,6 +370,15 @@ struct AccumulationsSheet: View {
                     }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(item["findings"].double == 0)
+            }
+            if let picked = plan["selections"].array.first(where: { $0["id"].string == selection }), picked["findings"].double > 0 {
+                Button("Revisar para la Papelera…", systemImage: "trash") { model.planAccumulationRelease(selection) }
+                    .disabled(model.busy || model.accumulationsRunning)
+                    .help("Vuelve a medir cada carpeta del grupo y muestra el plan. Todavía no mueve nada.")
+            }
+            if let last = model.accumulations?["releases"].array.first {
+                Text(String(localized: "Última vez: \(Int(last["moved"].double)) carpetas, \(bytesLabel(last["moved_bytes"].double)), \(ago(last["released_at"].string))"))
+                    .font(.caption2).foregroundStyle(.secondary)
             }
         }.modifier(Panel())
     }
@@ -273,7 +409,7 @@ struct AccumulationsSheet: View {
     private func plan(_ groups: [JSONValue]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Plan por tipo").font(.headline)
-            Text("Nada se borra desde aquí. Por omisión irá a la Papelera; lo que no se regenera pedirá dos confirmaciones.").font(.caption).foregroundStyle(.secondary)
+            Text("Nada se borra en definitiva desde aquí. Un grupo revisado va a la Papelera; lo que no se regenera pide dos confirmaciones.").font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
