@@ -49,6 +49,27 @@ struct FlowBlock: Identifiable {
     let title: String
     var detail = ""
     let step: FlowStep
+    /// What the recipe recognizes for this block (card labels, devices, mission flows).
+    var recognizes: [String] = []
+}
+
+/// What this Mac knows now about a recipe block: a disk's name, a count, a setting.
+struct FlowBlockLive {
+    var title: String?
+    var detail: String?
+    var step: FlowStep?
+}
+
+extension FlowStep {
+    /// The recipe's `step` (`nuun_recipe::STEPS`); anything else reads as not available.
+    init(recipe: String) {
+        switch recipe {
+        case "automatic": self = .automatic
+        case "confirmed": self = .confirmed
+        case "manual": self = .manual
+        default: self = .missing
+        }
+    }
 }
 
 /// A registered disk a flow uses, and what for. An empty id is a role nobody chose yet.
@@ -89,19 +110,16 @@ extension Model {
     }
 
     /// What nüün does today, with this person's disks. Nothing here starts anything: plans stay the only way to act.
+    /// Each flow's blocks come from the recipe (`recipe` → `flows`, generated and validated by `nuun_recipe::flows`);
+    /// this only adds what is live here: disk names, counts and settings. Maturity, disks and gaps are this app's
+    /// state of each flow, not recipe data.
     var productFlows: [ProductFlow] {
         let backup = volumeName(archive, role: "archive", fallback: String(localized: "Respaldo"))
         let editing = volumeName(work, role: "work", fallback: String(localized: "Disco de edición"))
-        let copy = String(localized: "Copiar y verificar")
         let cards = sourceCards.count
         let groups = finals?["groups"].array ?? []
         let due = Int(groups.reduce(0) { $0 + $1["pending"].double })
         let waiting = Int(groups.reduce(0) { $0 + $1["waiting"].double })
-        let backupBlock = FlowBlock(symbol: "externaldrive.fill", title: backup, detail: copy, step: .automatic)
-        let editingBlock = FlowBlock(symbol: "bolt.horizontal", title: editing, detail: String(localized: "Copia para editar, opcional"), step: .confirmed)
-        let cleanCard = FlowBlock(symbol: "sdcard", title: String(localized: "Limpiar tarjeta"), detail: String(localized: "Sólo tras verificar; Sony termina formateando en la cámara"), step: .confirmed)
-        let missionLabel = recipeSummary?["missions"].array.first?["label"].string ?? String(localized: "Registro de misiones")
-        let card = FlowBlock(symbol: "sdcard.fill", title: String(localized: "Tarjeta"), detail: cards > 0 ? String(localized: "Conectadas: \(cards)") : String(localized: "Ninguna conectada"), step: .manual)
         let mediaDisks = [FlowDisk(id: archive, use: String(localized: "Respaldo")), FlowDisk(id: work, use: String(localized: "Edición"))]
         let musicSSD = volumeName(musicWork, role: "", fallback: String(localized: "SSD de música"))
         let musicBackup = volumeName(musicArchive, role: "", fallback: String(localized: "Respaldo de música"))
@@ -112,87 +130,91 @@ extension Model {
         let copyDisks = Array(Set(workCopies.flatMap { [FlowDisk(id: $0["source"]["volume_id"].string, use: String(localized: "Origen de la copia")),
                                                        FlowDisk(id: $0["destination"]["volume_id"].string, use: String(localized: "Destino de la copia"))] }))
             .filter { !$0.id.isEmpty }.sorted { $0.use < $1.use }
-        return [
-            ProductFlow(id: "camera", symbol: "video", title: "Video de cámara", summary: "Del SD al respaldo y al disco de edición. La tarjeta queda libre sólo cuando las copias requeridas están verificadas.", maturity: .inUse, stages: [
-                [card],
-                [FlowBlock(symbol: "tag", title: String(localized: "Proyecto y selección"), detail: String(localized: "Proyecto, perfil y lugar por archivo"), step: .confirmed)],
-                [backupBlock, editingBlock],
-                [cleanCard],
-                [FlowBlock(symbol: "film", title: String(localized: "Editar"), detail: "Clipper · Final Cut", step: .manual)]],
+        let diskNames = [
+            "archive": backup, "work": editing,
+            "music_work": "\(musicSSD)/\(musicWorkFolder)", "music_archive": "\(musicBackup)/\(musicArchiveFolder)",
+            "conversations_archive": volumeName(conversationArchive, role: "", fallback: String(localized: "Respaldo")),
+            "conversations_working": volumeName(conversationWorking, role: "", fallback: String(localized: "Copia de trabajo")),
+        ]
+        let connected = cards > 0 ? String(localized: "Conectadas: \(cards)") : String(localized: "Ninguna conectada")
+        let live: [String: FlowBlockLive] = [
+            "camera.card": FlowBlockLive(detail: connected),
+            "photos.card": FlowBlockLive(detail: connected),
+            "drone.card": FlowBlockLive(detail: connected),
+            "stalker.stalker": FlowBlockLive(detail: String(localized: "\(pendingCaptures.count) pendientes")),
+            "stalker.release_source": retainStalkerSource
+                ? FlowBlockLive(detail: String(localized: "Desactivado en Ajustes → Capturas"), step: .manual) : FlowBlockLive(),
+            "finals.finals": FlowBlockLive(title: String(localized: "Finales en \(editing)"), detail: String(localized: "Esperan publicarse: \(waiting)")),
+            "finals.publish": FlowBlockLive(detail: String(localized: "Por respaldar: \(due)")),
+            "finals.release_work": FlowBlockLive(title: String(localized: "Liberar de \(editing)")),
+            "music.batch": FlowBlockLive(detail: String(localized: "Por detectar: \(downloadBatches.count)")),
+            "music.music_archive": owed.tracks > 0 ? FlowBlockLive(detail: String(localized: "Sólo en el SSD: \(owed.tracks) pistas")) : FlowBlockLive(),
+        ]
+        let recipeFlows = recipeSummary?["flows"].array ?? []
+        func stages(_ flow: String) -> [[FlowBlock]] {
+            guard let declared = recipeFlows.first(where: { $0["id"].string == flow }) else { return [] }
+            return declared["stages"].array.map { stage in
+                stage.array.map { block in
+                    let change = live["\(flow).\(block["id"].string)"] ?? FlowBlockLive()
+                    return FlowBlock(symbol: block["symbol"].string,
+                                     title: change.title ?? diskNames[block["disk"].string] ?? Self.recipeText(block["title"].string),
+                                     detail: change.detail ?? Self.recipeText(block["detail"].string),
+                                     step: change.step ?? FlowStep(recipe: block["step"].string),
+                                     recognizes: block["recognizes"].array.map(\.string))
+                }
+            }
+        }
+        let known = [
+            ProductFlow(id: "camera", symbol: "video", title: "Video de cámara", summary: "Del SD al respaldo y al disco de edición. La tarjeta queda libre sólo cuando las copias requeridas están verificadas.", maturity: .inUse, stages: stages("camera"),
                 disks: mediaDisks,
                 gaps: [String(localized: "Guardar con una SD real en el día a día (puerta física de release)"),
                        String(localized: "Cobertura del EDICION contra el respaldo")]),
-            ProductFlow(id: "stalker", symbol: "record.circle", title: "Capturas Stalker", summary: "Sesiones terminadas, siempre como bundle completo. El original local se libera sólo si Clipper confirma que puede seguir sin él.", maturity: .inUse, stages: [
-                [FlowBlock(symbol: "record.circle", title: "Stalker", detail: String(localized: "\(pendingCaptures.count) pendientes"), step: .manual)],
-                [FlowBlock(symbol: "tag", title: String(localized: "Asignar proyecto"), detail: String(localized: "Por sesión o en lote"), step: .manual)],
-                [backupBlock, editingBlock],
-                [FlowBlock(symbol: "link", title: String(localized: "Reenlazar Clipper"), detail: String(localized: "Con confirmación de Clipper"), step: .automatic)],
-                [FlowBlock(symbol: "internaldrive", title: String(localized: "Liberar original"), detail: retainStalkerSource ? String(localized: "Desactivado en Ajustes → Capturas") : String(localized: "Al terminar, si todo pasó"), step: retainStalkerSource ? .manual : .confirmed)]],
+            ProductFlow(id: "stalker", symbol: "record.circle", title: "Capturas Stalker", summary: "Sesiones terminadas, siempre como bundle completo. El original local se libera sólo si Clipper confirma que puede seguir sin él.", maturity: .inUse, stages: stages("stalker"),
                 disks: mediaDisks,
                 gaps: [String(localized: "Silenciar los sonidos de la Mac mientras Stalker graba (decisión pendiente)")]),
-            ProductFlow(id: "finals", symbol: "checkmark.seal", title: "Finales", summary: "Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar.", maturity: .toValidate, stages: [
-                [FlowBlock(symbol: "folder", title: String(localized: "Finales en \(editing)"), detail: String(localized: "Esperan publicarse: \(waiting)"), step: .manual)],
-                [FlowBlock(symbol: "externaldrive.fill", title: backup, detail: copy, step: .confirmed)],
-                [FlowBlock(symbol: "paperplane", title: String(localized: "Publicar y mover a subidos"), detail: String(localized: "Por respaldar: \(due)"), step: .manual),
-                 FlowBlock(symbol: "film", title: String(localized: "Retiro editorial de Clipper"), detail: String(localized: "Paso opcional del cierre"), step: .confirmed)],
-                [FlowBlock(symbol: "trash", title: String(localized: "Liberar de \(editing)"), detail: String(localized: "Sólo lo ya verificado; puedes conservarlo en el plan"), step: .confirmed)]],
+            ProductFlow(id: "finals", symbol: "checkmark.seal", title: "Finales", summary: "Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar.", maturity: .toValidate, stages: stages("finals"),
                 disks: [FlowDisk(id: work, use: String(localized: "Finales")), FlowDisk(id: archive, use: String(localized: "Respaldo"))],
                 gaps: [String(localized: "Aceptación física del respaldo y la liberación de publicados")]),
-            ProductFlow(id: "music", symbol: "music.note.list", title: "Música", summary: "Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo.", maturity: .toValidate, stages: [
-                [FlowBlock(symbol: "link", title: String(localized: "Enlace guardado"), detail: String(localized: "Descargador o navegador, por perfil"), step: .manual)],
-                [FlowBlock(symbol: "music.note.list", title: String(localized: "Tanda en Descargas"), detail: String(localized: "Por detectar: \(downloadBatches.count)"), step: .automatic)],
-                [FlowBlock(symbol: "bolt.horizontal", title: "\(musicSSD)/\(musicWorkFolder)", detail: copy, step: .confirmed)],
-                [FlowBlock(symbol: "trash", title: String(localized: "Descargas a la Papelera"), detail: String(localized: "Sólo tras verificar el SSD"), step: .confirmed),
-                 FlowBlock(symbol: "externaldrive.fill", title: "\(musicBackup)/\(musicArchiveFolder)", detail: owed.tracks > 0 ? String(localized: "Sólo en el SSD: \(owed.tracks) pistas") : String(localized: "Sólo lo nuevo, un sentido"), step: .confirmed)],
-                [FlowBlock(symbol: "arrow.triangle.2.circlepath", title: String(localized: "Respaldo al conectar"), detail: String(localized: "Hoy se aplica desde «Poner al día»"), step: .missing)]],
+            ProductFlow(id: "music", symbol: "music.note.list", title: "Música", summary: "Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo.", maturity: .toValidate, stages: stages("music"),
                 disks: [FlowDisk(id: musicWork, use: String(localized: "Trabajo de música")), FlowDisk(id: musicArchive, use: String(localized: "Respaldo de música"))],
                 gaps: [String(localized: "Aplicar una tanda real con el SSD de música y comprobar la Papelera"),
                        String(localized: "Primer respaldo real de la carpeta de trabajo y una segunda pasada sin cambios"),
                        String(localized: "Respaldo automático al conectar: hoy se revisa y se aplica desde «Poner al día»"),
                        String(localized: "Probar una URL por descargador y abrir enlaces con dos perfiles de Brave")]),
-            ProductFlow(id: "conversations", symbol: "bubble.left.and.text.bubble.right", title: "Conversaciones", summary: "Las conversaciones de agentes se respaldan en el disco activo, sólo lo nuevo, y opcionalmente se mantiene una copia de trabajo en un SSD portable.", maturity: .toValidate, stages: [
-                [FlowBlock(symbol: "bubble.left.and.text.bubble.right", title: String(localized: "Conversaciones locales"), detail: String(localized: "Colecciones decididas en Ajustes"), step: .automatic)],
-                [FlowBlock(symbol: "externaldrive.fill", title: volumeName(conversationArchive, role: "", fallback: String(localized: "Respaldo")), detail: String(localized: "Sólo lo nuevo, con recibo"), step: .confirmed)],
-                [FlowBlock(symbol: "bolt.horizontal", title: volumeName(conversationWorking, role: "", fallback: String(localized: "Copia de trabajo")), detail: String(localized: "Opcional, al conectar el SSD"), step: .confirmed)]],
+            ProductFlow(id: "conversations", symbol: "bubble.left.and.text.bubble.right", title: "Conversaciones", summary: "Las conversaciones de agentes se respaldan en el disco activo, sólo lo nuevo, y opcionalmente se mantiene una copia de trabajo en un SSD portable.", maturity: .toValidate, stages: stages("conversations"),
                 disks: [FlowDisk(id: conversationArchive, use: String(localized: "Respaldo de conversaciones")), FlowDisk(id: conversationWorking, use: String(localized: "Copia de conversaciones"))],
                 gaps: [String(localized: "Aceptar la tarjeta de conversaciones en ventana en la M4")]),
-            ProductFlow(id: "workcopy", symbol: "arrow.triangle.2.circlepath", title: "Copias entre discos", summary: "Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado.", maturity: .toValidate, stages: [
-                [FlowBlock(symbol: "externaldrive", title: String(localized: "Disco de trabajo"), detail: String(localized: "Origen"), step: .manual)],
-                [FlowBlock(symbol: "plus.square.on.square", title: String(localized: "Sólo lo nuevo"), detail: String(localized: "Contra recibos con sellos"), step: .automatic)],
-                [FlowBlock(symbol: "externaldrive.fill", title: String(localized: "Otro disco de trabajo"), detail: copy, step: .confirmed)]],
+            ProductFlow(id: "workcopy", symbol: "arrow.triangle.2.circlepath", title: "Copias entre discos", summary: "Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado.", maturity: .toValidate, stages: stages("workcopy"),
                 disks: copyDisks,
                 gaps: [String(localized: "Medir un plan incremental con miles de archivos y pocos nuevos")]),
-            ProductFlow(id: "photos", symbol: "photo", title: "Fotos", summary: "RAW y JPG viajan juntos al respaldo general por tipo y fecha. Primero se respalda y después se criba en Kyū.", maturity: .toValidate, stages: [
-                [card],
-                [backupBlock, FlowBlock(symbol: "bolt.horizontal", title: editing, detail: String(localized: "Copia para editar, opcional"), step: .confirmed)],
-                [cleanCard],
-                [FlowBlock(symbol: "photo.stack", title: "Kyū", detail: String(localized: "Cribar y revelar"), step: .manual)]],
+            ProductFlow(id: "photos", symbol: "photo", title: "Fotos", summary: "RAW y JPG viajan juntos al respaldo general por tipo y fecha. Primero se respalda y después se criba en Kyū.", maturity: .toValidate, stages: stages("photos"),
                 disks: mediaDisks,
                 gaps: [String(localized: "Sólo vista previa: falta una tarjeta de fotos real")]),
-            ProductFlow(id: "audio", symbol: "waveform", title: "Audio grabado", summary: "Una grabadora como la H6 pide su disco de audio; sin él hay que confirmar la excepción para esa operación.", maturity: .toValidate, stages: [
-                [FlowBlock(symbol: "waveform", title: "Zoom H6", detail: String(localized: "Tarjeta de audio"), step: .manual)],
-                [backupBlock, FlowBlock(symbol: "bolt.horizontal", title: String(localized: "Disco de audio"), detail: String(localized: "Requerido, o confirmar excepción"), step: .confirmed)],
-                [cleanCard]],
+            ProductFlow(id: "audio", symbol: "waveform", title: "Audio grabado", summary: "Una grabadora como la H6 pide su disco de audio; sin él hay que confirmar la excepción para esa operación.", maturity: .toValidate, stages: stages("audio"),
                 disks: [FlowDisk(id: archive, use: String(localized: "Respaldo"))],
                 gaps: [String(localized: "Sólo fixtures: falta una tarjeta H6 real y SONIDO")]),
-            ProductFlow(id: "drone", symbol: "airplane", title: "Dron y misiones", summary: "El dispositivo se reconoce por su EXIF, nunca por la marca o la carpeta. Las fotos de una misión van a su sesión y su JPG a Atlas; la tarjeta se libera sólo si el registro de misiones cubre todas sus fotos.", maturity: .inUse, stages: [
-                [card],
-                [FlowBlock(symbol: "cpu", title: String(localized: "Dispositivo por EXIF"), detail: String(localized: "Uno nuevo se confirma una vez"), step: .automatic)],
-                [FlowBlock(symbol: "map", title: String(localized: "¿De misión?"), detail: missionLabel, step: .automatic)],
-                [backupBlock, FlowBlock(symbol: "bolt.horizontal", title: editing, detail: String(localized: "Sólo JPG, sin duplicados"), step: .confirmed)],
-                [FlowBlock(symbol: "sdcard", title: String(localized: "Limpiar tarjeta"), detail: String(localized: "Si ningún export falta; luego formatear en el dron"), step: .confirmed)],
-                [FlowBlock(symbol: "map", title: "Atlas", detail: String(localized: "Lee misiones y units.ndjson"), step: .manual)]],
+            ProductFlow(id: "drone", symbol: "airplane", title: "Dron y misiones", summary: "El dispositivo se reconoce por su EXIF, nunca por la marca o la carpeta. Las fotos de una misión van a su sesión y su JPG a Atlas; la tarjeta se libera sólo si el registro de misiones cubre todas sus fotos.", maturity: .inUse, stages: stages("drone"),
                 disks: mediaDisks,
                 gaps: [String(localized: "Atlas aún no lee el handoff")]),
-            ProductFlow(id: "living", symbol: "folder.badge.gearshape", title: "Carpetas vivas", summary: "Producción y samples que cambian: copiar sólo lo nuevo, sin renombrar, sin limpiar el origen y sin propagar borrados. El motor ya lo hace; mix y conversaciones lo usan.", maturity: .toValidate, stages: [
-                [FlowBlock(symbol: "folder", title: String(localized: "Carpeta viva"), detail: String(localized: "Producción, samples"), step: .missing)],
-                [FlowBlock(symbol: "plus.square.on.square", title: String(localized: "Sólo lo nuevo"), detail: String(localized: "Sin reescribir nombres; versiones aparte"), step: .automatic)],
-                [FlowBlock(symbol: "externaldrive.fill", title: backup, detail: copy, step: .confirmed)]],
+            ProductFlow(id: "living", symbol: "folder.badge.gearshape", title: "Carpetas vivas", summary: "Producción y samples que cambian: copiar sólo lo nuevo, sin renombrar, sin limpiar el origen y sin propagar borrados. El motor ya lo hace; mix y conversaciones lo usan.", maturity: .toValidate, stages: stages("living"),
                 disks: [FlowDisk(id: archive, use: String(localized: "Respaldo de carpetas vivas"))],
                 gaps: [String(localized: "Elegir y registrar una carpeta desde la app (hoy sólo por CLI)"),
                        String(localized: "Ver el informe de referencias de Ableton antes de copiar"),
                        String(localized: "Abrir en Ableton el set respaldado del piloto")]),
         ]
+        // A flow the recipe adds is data too: it shows with its blocks, as not built yet here.
+        let ids = Set(known.map(\.id))
+        let added = recipeFlows.filter { !ids.contains($0["id"].string) && !$0["id"].string.isEmpty }.map { flow in
+            ProductFlow(id: flow["id"].string, symbol: flow["symbol"].string.isEmpty ? "square.stack.3d.up" : flow["symbol"].string,
+                        title: LocalizedStringKey(flow["title"].string), summary: LocalizedStringKey(flow["summary"].string),
+                        maturity: .planned, stages: stages(flow["id"].string))
+        }
+        return known + added
+    }
+
+    /// Recipe text in this app's language: the template's Spanish is the key, as `String(localized:)` would use.
+    static func recipeText(_ text: String) -> String {
+        text.isEmpty ? "" : Bundle.main.localizedString(forKey: text, value: text, table: nil)
     }
 
     /// Every registered disk and the flows that use it, plus roles a flow needs that nobody chose.
@@ -256,6 +278,10 @@ struct FlowsView: View {
                             }
                         } else {
                             FlowPipeline(flow: selected)
+                        }
+                        if let reason = model.recipeSummary?["flows_error"].string, !reason.isEmpty {
+                            Label(String(localized: "La receta guardada no se puede dibujar: \(reason)"), systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(.orange)
                         }
                         FlowLegend()
                         FlowDisksAndGaps(model: model, flow: selected)
@@ -544,6 +570,7 @@ struct FlowBlockView: View {
                 .stroke(palette.ink.opacity(missing ? 0.25 : 0.1), style: StrokeStyle(lineWidth: 1, dash: missing ? [4, 3] : []))
         }
         .accessibilityElement(children: .combine)
+        .help(block.recognizes.isEmpty ? "" : String(localized: "Reconoce: \(block.recognizes.joined(separator: " · "))"))
     }
 }
 

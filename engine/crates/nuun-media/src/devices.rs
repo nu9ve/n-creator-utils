@@ -73,10 +73,14 @@ pub fn resolve(meta: &Value, registry: Option<&Value>, recipe: &Value) -> Result
                 .any(|k| flight.contains_key(k))
         })
     });
-    // Python `slug(model or make)`: an empty model falls back to the make.
-    let source = slug(model.filter(|m| !m.is_empty()).unwrap_or(make))?
-        .to_uppercase()
-        .replace('-', "");
+    // P1 step 3: the recipe's own name for the model (`models`, `model_rules`); otherwise Python's
+    // `slug(model or make)`, where an empty model falls back to the make.
+    let source = match model.and_then(|m| nuun_recipe::model_source(recipe, make, m)) {
+        Some(tagged) => tagged,
+        None => slug(model.filter(|m| !m.is_empty()).unwrap_or(make))?
+            .to_uppercase()
+            .replace('-', ""),
+    };
     if flying {
         // A new flying model: suggest the drone category once; the user confirms and it is registered.
         decide(
@@ -221,6 +225,37 @@ pub fn card_device(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// P1 step 3: two bodies of the same model are told apart by serial once the person confirmed one.
+    #[test]
+    fn a_confirmed_serial_names_its_own_body() {
+        let recipe = nuun_recipe::template();
+        let second = json!({"make": "Sony", "model": "ILCE-6400", "serial": "222"});
+        let key = device_key(Some("Sony"), Some("ILCE-6400"), Some("222"));
+        let registry =
+            json!({key: {"category": "sony", "source": "SONYA6400B", "label": "La segunda"}});
+        let named = resolve(&second, Some(&registry), &recipe).unwrap().unwrap();
+        assert_eq!(
+            (named["source"].as_str(), named["rule"].as_str()),
+            (Some("SONYA6400B"), Some("registry"))
+        );
+        let first = json!({"make": "Sony", "model": "ILCE-6400", "serial": "111"});
+        let usual = resolve(&first, Some(&registry), &recipe).unwrap().unwrap();
+        assert_eq!(
+            (usual["source"].as_str(), usual["rule"].as_str()),
+            (Some("SONYA6400"), Some("template"))
+        );
+        let other = json!({"make": "Sony", "model": "ILCE-7SM3", "serial": "333"});
+        let unknown = resolve(&other, Some(&registry), &recipe).unwrap().unwrap();
+        assert_eq!(
+            (unknown["source"].as_str(), unknown["rule"].as_str()),
+            (Some("SONYA7SM3"), Some("unknown"))
+        );
+        assert_eq!(
+            unknown["requires_confirmation"], false,
+            "only review_makes ask"
+        );
+    }
 
     #[test]
     fn a_card_shows_the_first_still_device_and_its_mission_flow() {

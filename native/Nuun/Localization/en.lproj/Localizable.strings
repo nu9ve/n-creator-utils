@@ -1606,3 +1606,9 @@
 "· cambió desde el escaneo" = "· changed since the scan";
 "¿Mandar también lo que no se regenera?" = "Also send what does not regenerate?";
 "Última vez: %lld carpetas, %@, %@" = "Last time: %lld folders, %@, %@";
+"Atlas" = "Atlas";
+"Clipper · Final Cut" = "Clipper · Final Cut";
+"Kyū" = "Kyū";
+"La receta guardada no se puede dibujar: %@" = "The saved recipe cannot be drawn: %@";
+"Liberar de edición" = "Free from editing";
+"Reconoce: %@" = "Recognizes: %@";

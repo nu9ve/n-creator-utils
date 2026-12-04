@@ -18,10 +18,12 @@
   ],
   "card_default": {"family": "generic", "recommendation": "archive_and_work"},
   "models": {"ILCE-6400": "SONYA6400"},
-  "family_source": {"sony": "SONYA6400"},
+  "model_rules": [{"make": "Sony", "strip_prefix": "ILCE-", "prefix": "SONYA"}],
+  "family_source": {},
   "devices": [
     {"make": "DJI", "model": "FC3170", "category": "dji-drone", "source": "MAVICAIR2",
-     "label": "DJI Mavic Air 2", "aliases": ["MAVIC2"]}
+     "label": "DJI Mavic Air 2", "aliases": ["MAVIC2"]},
+    {"make": "Sony", "model": "ILCE-6400", "category": "sony", "source": "SONYA6400", "label": "Sony α6400"}
   ],
   "flight_evidence": {"xmp": ["gimbal_pitch", "flight_yaw", "relative_altitude"], "category": "dji-drone"},
   "review_makes": ["DJI"],
@@ -29,6 +31,96 @@
     "dji-drone": {"archive": {"video": "vdron", "image": "dron/fotos", "raw_image": "dron/fotos"},
                   "work_kinds": ["video", "image"]}
   },
+  "flows": [
+    {"id": "camera", "symbol": "video", "title": "Video de cámara",
+     "summary": "Del SD al respaldo y al disco de edición. La tarjeta queda libre sólo cuando las copias requeridas están verificadas.",
+     "stages": [
+       [{"id": "card", "kind": "source", "symbol": "sdcard.fill", "title": "Tarjeta", "step": "manual", "from": "cards"}],
+       [{"id": "assign", "kind": "filter", "symbol": "tag", "title": "Proyecto y selección", "detail": "Proyecto, perfil y lugar por archivo", "step": "confirmed"}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "automatic"},
+        {"id": "work", "kind": "copy", "disk": "work", "required": false, "symbol": "bolt.horizontal", "title": "Disco de edición", "detail": "Copia para editar, opcional", "step": "confirmed"}],
+       [{"id": "clean_card", "kind": "exit", "symbol": "sdcard", "title": "Limpiar tarjeta", "detail": "Sólo tras verificar; Sony termina formateando en la cámara", "step": "confirmed"}],
+       [{"id": "edit", "kind": "action", "symbol": "film", "title": "Editar", "detail": "Clipper · Final Cut", "step": "manual"}]
+     ]},
+    {"id": "stalker", "symbol": "record.circle", "title": "Capturas Stalker",
+     "summary": "Sesiones terminadas, siempre como bundle completo. El original local se libera sólo si Clipper confirma que puede seguir sin él.",
+     "stages": [
+       [{"id": "stalker", "kind": "source", "symbol": "record.circle", "title": "Stalker", "step": "manual"}],
+       [{"id": "assign", "kind": "filter", "symbol": "tag", "title": "Asignar proyecto", "detail": "Por sesión o en lote", "step": "manual"}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "automatic"},
+        {"id": "work", "kind": "copy", "disk": "work", "required": false, "symbol": "bolt.horizontal", "title": "Disco de edición", "detail": "Copia para editar, opcional", "step": "confirmed"}],
+       [{"id": "relink", "kind": "action", "symbol": "link", "title": "Reenlazar Clipper", "detail": "Con confirmación de Clipper", "step": "automatic"}],
+       [{"id": "release_source", "kind": "exit", "symbol": "internaldrive", "title": "Liberar original", "detail": "Al terminar, si todo pasó", "step": "confirmed"}]
+     ]},
+    {"id": "finals", "symbol": "checkmark.seal", "title": "Finales",
+     "summary": "Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar.",
+     "stages": [
+       [{"id": "finals", "kind": "source", "symbol": "folder", "title": "Finales", "step": "manual"}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "confirmed"}],
+       [{"id": "publish", "kind": "action", "symbol": "paperplane", "title": "Publicar y mover a subidos", "step": "manual"},
+        {"id": "clipper_retire", "kind": "action", "symbol": "film", "title": "Retiro editorial de Clipper", "detail": "Paso opcional del cierre", "step": "confirmed"}],
+       [{"id": "release_work", "kind": "exit", "symbol": "trash", "title": "Liberar de edición", "detail": "Sólo lo ya verificado; puedes conservarlo en el plan", "step": "confirmed"}]
+     ]},
+    {"id": "music", "symbol": "music.note.list", "title": "Música",
+     "summary": "Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo.",
+     "stages": [
+       [{"id": "link", "kind": "source", "symbol": "link", "title": "Enlace guardado", "detail": "Descargador o navegador, por perfil", "step": "manual"}],
+       [{"id": "batch", "kind": "filter", "symbol": "music.note.list", "title": "Tanda en Descargas", "step": "automatic"}],
+       [{"id": "music_work", "kind": "copy", "disk": "music_work", "symbol": "bolt.horizontal", "title": "SSD de música", "detail": "Copiar y verificar", "step": "confirmed"}],
+       [{"id": "trash_downloads", "kind": "exit", "symbol": "trash", "title": "Descargas a la Papelera", "detail": "Sólo tras verificar el SSD", "step": "confirmed"},
+        {"id": "music_archive", "kind": "copy", "disk": "music_archive", "required": false, "symbol": "externaldrive.fill", "title": "Respaldo de música", "detail": "Sólo lo nuevo, un sentido", "step": "confirmed"}],
+       [{"id": "on_connect", "kind": "action", "symbol": "arrow.triangle.2.circlepath", "title": "Respaldo al conectar", "detail": "Hoy se aplica desde «Poner al día»", "step": "missing"}]
+     ]},
+    {"id": "conversations", "symbol": "bubble.left.and.text.bubble.right", "title": "Conversaciones",
+     "summary": "Las conversaciones de agentes se respaldan en el disco activo, sólo lo nuevo, y opcionalmente se mantiene una copia de trabajo en un SSD portable.",
+     "stages": [
+       [{"id": "local", "kind": "source", "symbol": "bubble.left.and.text.bubble.right", "title": "Conversaciones locales", "detail": "Colecciones decididas en Ajustes", "step": "automatic"}],
+       [{"id": "conversations_archive", "kind": "copy", "disk": "conversations_archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Sólo lo nuevo, con recibo", "step": "confirmed"}],
+       [{"id": "conversations_working", "kind": "copy", "disk": "conversations_working", "required": false, "symbol": "bolt.horizontal", "title": "Copia de trabajo", "detail": "Opcional, al conectar el SSD", "step": "confirmed"}]
+     ]},
+    {"id": "workcopy", "symbol": "arrow.triangle.2.circlepath", "title": "Copias entre discos",
+     "summary": "Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado.",
+     "stages": [
+       [{"id": "work_disk", "kind": "source", "symbol": "externaldrive", "title": "Disco de trabajo", "detail": "Origen", "step": "manual"}],
+       [{"id": "only_new", "kind": "filter", "symbol": "plus.square.on.square", "title": "Sólo lo nuevo", "detail": "Contra recibos con sellos", "step": "automatic"}],
+       [{"id": "other_disk", "kind": "copy", "symbol": "externaldrive.fill", "title": "Otro disco de trabajo", "detail": "Copiar y verificar", "step": "confirmed"}]
+     ]},
+    {"id": "photos", "symbol": "photo", "title": "Fotos",
+     "summary": "RAW y JPG viajan juntos al respaldo general por tipo y fecha. Primero se respalda y después se criba en Kyū.",
+     "stages": [
+       [{"id": "card", "kind": "source", "symbol": "sdcard.fill", "title": "Tarjeta", "step": "manual", "from": "cards"}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "automatic"},
+        {"id": "work", "kind": "copy", "disk": "work", "required": false, "symbol": "bolt.horizontal", "title": "Disco de edición", "detail": "Copia para editar, opcional", "step": "confirmed"}],
+       [{"id": "clean_card", "kind": "exit", "symbol": "sdcard", "title": "Limpiar tarjeta", "detail": "Sólo tras verificar; Sony termina formateando en la cámara", "step": "confirmed"}],
+       [{"id": "kyu", "kind": "action", "symbol": "photo.stack", "title": "Kyū", "detail": "Cribar y revelar", "step": "manual"}]
+     ]},
+    {"id": "audio", "symbol": "waveform", "title": "Audio grabado",
+     "summary": "Una grabadora como la H6 pide su disco de audio; sin él hay que confirmar la excepción para esa operación.",
+     "stages": [
+       [{"id": "card", "kind": "source", "symbol": "waveform", "detail": "Tarjeta de audio", "step": "manual", "from": {"cards": ["h6"]}}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "automatic"},
+        {"id": "audio_disk", "kind": "copy", "disk": "audio", "symbol": "bolt.horizontal", "title": "Disco de audio", "detail": "Requerido, o confirmar excepción", "step": "confirmed"}],
+       [{"id": "clean_card", "kind": "exit", "symbol": "sdcard", "title": "Limpiar tarjeta", "detail": "Sólo tras verificar; Sony termina formateando en la cámara", "step": "confirmed"}]
+     ]},
+    {"id": "drone", "symbol": "airplane", "title": "Dron y misiones",
+     "summary": "El dispositivo se reconoce por su EXIF, nunca por la marca o la carpeta. Las fotos de una misión van a su sesión y su JPG a Atlas; la tarjeta se libera sólo si el registro de misiones cubre todas sus fotos.",
+     "stages": [
+       [{"id": "card", "kind": "source", "symbol": "sdcard.fill", "title": "Tarjeta", "step": "manual", "from": "cards"}],
+       [{"id": "device", "kind": "filter", "symbol": "cpu", "title": "Dispositivo por EXIF", "detail": "Uno nuevo se confirma una vez", "step": "automatic", "from": {"devices": "dji-drone"}}],
+       [{"id": "mission", "kind": "filter", "symbol": "map", "title": "¿De misión?", "step": "automatic", "from": "missions"}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "automatic"},
+        {"id": "work", "kind": "copy", "disk": "work", "required": false, "symbol": "bolt.horizontal", "title": "Disco de edición", "detail": "Sólo JPG, sin duplicados", "step": "confirmed"}],
+       [{"id": "clean_card", "kind": "exit", "symbol": "sdcard", "title": "Limpiar tarjeta", "detail": "Si ningún export falta; luego formatear en el dron", "step": "confirmed"}],
+       [{"id": "atlas", "kind": "action", "symbol": "map", "title": "Atlas", "detail": "Lee misiones y units.ndjson", "step": "manual"}]
+     ]},
+    {"id": "living", "symbol": "folder.badge.gearshape", "title": "Carpetas vivas",
+     "summary": "Producción y samples que cambian: copiar sólo lo nuevo, sin renombrar, sin limpiar el origen y sin propagar borrados. El motor ya lo hace; mix y conversaciones lo usan.",
+     "stages": [
+       [{"id": "folder", "kind": "source", "symbol": "folder", "title": "Carpeta viva", "detail": "Producción, samples", "step": "missing"}],
+       [{"id": "only_new", "kind": "filter", "symbol": "plus.square.on.square", "title": "Sólo lo nuevo", "detail": "Sin reescribir nombres; versiones aparte", "step": "automatic"}],
+       [{"id": "archive", "kind": "copy", "disk": "archive", "symbol": "externaldrive.fill", "title": "Respaldo", "detail": "Copiar y verificar", "step": "confirmed"}]
+     ]}
+  ],
   "missions": [{
     "id": "subaereo",
     "label": "Misiones de subaereo",

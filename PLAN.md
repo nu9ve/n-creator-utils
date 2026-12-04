@@ -76,8 +76,8 @@ Objetivo: que agregar una cámara, un disco o un flujo sea **agregar datos a una
 | Paso | Trabajo | Estado |
 | --- | --- | --- |
 | 1 | Detección de tarjetas (Sony, H6, GoPro, Stalker, DJI, Canon…) y su recomendación como datos de la receta; las guardas de limpieza siguen en código | Hecho 8 nov (`a350af7f16af`) |
-| 2 | La receta efectiva se expone por RPC (`recipe`) y Flujos muestra lo que reconoce | Hecho 8 nov. Falta generar los bloques de cada flujo desde la receta |
-| 3 | Modelos por serial/EXIF en lugar de `ILCE-6400` fijo | Pendiente |
+| 2 | La receta efectiva se expone por RPC (`recipe`) y Flujos muestra lo que reconoce | Hecho 8 nov. Desde el 3 dic los bloques de cada flujo salen de la receta (`flows`), validados en Rust ([STATUS](docs/STATUS.md#modelos-por-metadatos-y-bloques-desde-la-receta--2026-12-03)) |
+| 3 | Modelos por serial/EXIF en lugar de `ILCE-6400` fijo | Hecho 3 dic: Sony por su XML `Device` (modelo y serie), reglas `model_rules` de la receta y registro de dispositivos por serie. Falta probar otra cámara Sony real |
 | 4 | Sobre común para intercambios con otras apps (productor, schema, digest, ACK) para handoff, `units.ndjson`, `cleanup-plan` y transcripciones | Diseño; [contratos](docs/contracts/README.md) |
 | 5 | Recetas editables desde la app (frase → bloques) | Después de 1–3. [Diseño](docs/features/product-flows.md#flujos) |
 

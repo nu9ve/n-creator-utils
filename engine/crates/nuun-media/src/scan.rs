@@ -391,7 +391,14 @@ impl Walker<'_> {
                     let (key, meta) = if PHOTO_SUFFIXES.contains(&ext.as_str()) {
                         ("photo", crate::photo_meta::read(&path))
                     } else if ext == ".mp4" {
-                        ("video_meta", crate::photo_meta::read_canon_video(&path))
+                        // A Canon writes its camera into the MP4; a Sony into the clip's M01.XML sidecar.
+                        let canon = crate::photo_meta::read_canon_video(&path);
+                        let meta = if canon.is_empty() {
+                            crate::layout::sony_device(&path)
+                        } else {
+                            canon
+                        };
+                        ("video_meta", meta)
                     } else {
                         ("", Map::new())
                     };
@@ -929,6 +936,43 @@ mod tests {
             data.get("not_ported").is_none(),
             "a thumbnail is support, not a photo to read"
         );
+        // P1 step 3: the clip's camera comes from its own XML, through the same device rules as a still.
+        assert_eq!(units[0]["device"]["source"], "SONYA6400");
+        assert_eq!(units[0]["device"]["rule"], "template");
+        assert!(last.get("device").is_none(), "support files name no device");
+    }
+
+    /// P1 step 3: a Sony body the recipe does not list is named after its own model, never as the α6400.
+    #[test]
+    fn another_sony_body_is_named_after_its_own_model() {
+        let xml = String::from_utf8(SONY_XML.to_vec())
+            .unwrap()
+            .replace("ILCE-6400", "ILCE-7M4");
+        let root = tree(&[
+            ("PRIVATE/M4ROOT/CLIP/C0001.MP4", b"video"),
+            ("PRIVATE/M4ROOT/CLIP/C0001M01.XML", xml.as_bytes()),
+            ("PRIVATE/M4ROOT/CLIP/C0002.MP4", b"no sidecar"),
+        ]);
+        let data = discover(
+            None,
+            None,
+            &json!({"source": root.path().display().to_string()}),
+        )
+        .unwrap();
+        let units = data["units"].as_array().unwrap();
+        let clip = units
+            .iter()
+            .find(|u| u["id"] == "PRIVATE/M4ROOT/CLIP/C0001")
+            .unwrap();
+        assert_eq!(clip["device"]["source"], "SONYA7M4");
+        assert_eq!(clip["device"]["model"], "ILCE-7M4");
+        assert_eq!(clip["device"]["requires_confirmation"], false);
+        // Without its XML a clip names no device: nothing is guessed from the card.
+        let bare = units
+            .iter()
+            .find(|u| u["id"] == "PRIVATE/M4ROOT/CLIP/C0002")
+            .unwrap();
+        assert!(bare.get("device").is_none(), "{bare}");
     }
 
     #[test]

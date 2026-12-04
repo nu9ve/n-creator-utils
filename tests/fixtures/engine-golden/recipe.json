@@ -2841,7 +2841,7 @@
             "root": "/private/tmp/nuun-engine-golden/plan-drone_pending_export/work"
           }
         },
-        "digest": "7d85e31741f6abcda6904d52201397036fdc6edf42d317e8b2b4dad25ec6b98b",
+        "digest": "2a229a243bd4c36093545b3dbeae934eabe3b1f178ede434bd68c8c2d0b7e60b",
         "expected_work_id": "00000000-0000-0000-0000-000000000002",
         "files": [
           {
@@ -3004,7 +3004,7 @@
           }
         ],
         "recipe": {
-          "digest": "f8b1671a16d1ac4962a28d485e008a28d2b00a022a02c3045e536aa4fcf02572",
+          "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
           "id": "nu9ve-default"
         },
         "release_stalker_source": false,
@@ -3185,7 +3185,7 @@
             "root": "/private/tmp/nuun-engine-golden/plan-drone_matched_mission/work"
           }
         },
-        "digest": "8c904def13ba4827df03cf74d779782fede804fce462afada1b80ed604581ba8",
+        "digest": "4b03c6919b4c6bab6beee3962f4bb5ef863bf9d291ff3ea12a1f523c84f249d0",
         "expected_work_id": "00000000-0000-0000-0000-000000000002",
         "files": [
           {
@@ -3348,7 +3348,7 @@
           }
         ],
         "recipe": {
-          "digest": "f8b1671a16d1ac4962a28d485e008a28d2b00a022a02c3045e536aa4fcf02572",
+          "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
           "id": "nu9ve-default"
         },
         "release_stalker_source": false,
@@ -3524,7 +3524,7 @@
             "root": "/private/tmp/nuun-engine-golden/plan-sony_clip/work"
           }
         },
-        "digest": "9328596020ec11c5ed184fed148802ae6e0f7e9f099af40ca7ee12701f323f96",
+        "digest": "38607d3e66cabc847c648db4d50ee5147e9527062cecea154c3a4fe89b2cee2e",
         "expected_work_id": "00000000-0000-0000-0000-000000000002",
         "files": [
           {
@@ -3549,7 +3549,12 @@
               "mtime_ns": 1778000000123456789,
               "size": 5
             },
-            "unit_id": "ef040abb-c1ed-5780-b84c-da8c77081482"
+            "unit_id": "eedf6a86-2b37-51bf-8529-d9d395bd2618",
+            "video_meta": {
+              "make": "Sony",
+              "model": "ILCE-6400",
+              "serial": null
+            }
           },
           {
             "bundle": null,
@@ -3567,7 +3572,7 @@
               "mtime_ns": 1778000000123456789,
               "size": 351
             },
-            "unit_id": "ef040abb-c1ed-5780-b84c-da8c77081482"
+            "unit_id": "eedf6a86-2b37-51bf-8529-d9d395bd2618"
           },
           {
             "bundle": null,
@@ -3657,6 +3662,10 @@
             "work_path": "/private/tmp/nuun-engine-golden/plan-sony_clip/work/001_proyectos/canal-a_raw/intro/26NOV04-163212_SONYA6400_00-10_MX-INTRO[].MP4"
           }
         ],
+        "recipe": {
+          "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
+          "id": "nu9ve-default"
+        },
         "release_stalker_source": false,
         "schema": "nu9ve-ingest-plan/2",
         "skipped": [],
@@ -3682,7 +3691,16 @@
               "provenance": "sony.CreationDate",
               "time_zone": null
             },
-            "id": "ef040abb-c1ed-5780-b84c-da8c77081482",
+            "device": {
+              "category": "sony",
+              "label": "Sony α6400",
+              "make": "Sony",
+              "model": "ILCE-6400",
+              "rule": "template",
+              "serial": null,
+              "source": "SONYA6400"
+            },
+            "id": "eedf6a86-2b37-51bf-8529-d9d395bd2618",
             "kind": "camera_bundle",
             "paths": [
               "PRIVATE/M4ROOT/CLIP/C0001.MP4",
@@ -7046,6 +7064,13 @@
                 "make": "DJI",
                 "model": "FC3170",
                 "source": "MAVICAIR2"
+              },
+              {
+                "category": "sony",
+                "label": "Sony α6400",
+                "make": "Sony",
+                "model": "ILCE-6400",
+                "source": "SONYA6400"
               }
             ],
             "missions": [
@@ -7062,7 +7087,7 @@
             ],
             "name": "nu9ve · plantilla inicial",
             "recipe": {
-              "digest": "f8b1671a16d1ac4962a28d485e008a28d2b00a022a02c3045e536aa4fcf02572",
+              "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
               "id": "nu9ve-default"
             }
           },
@@ -7075,7 +7100,7 @@
         "answer": {
           "data": {
             "recipe": {
-              "digest": "f8b1671a16d1ac4962a28d485e008a28d2b00a022a02c3045e536aa4fcf02572",
+              "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
               "id": "nu9ve-default"
             },
             "registry": [],
@@ -7089,6 +7114,13 @@
                 "make": "DJI",
                 "model": "FC3170",
                 "source": "MAVICAIR2"
+              },
+              {
+                "category": "sony",
+                "label": "Sony α6400",
+                "make": "Sony",
+                "model": "ILCE-6400",
+                "source": "SONYA6400"
               }
             ]
           },
@@ -7247,7 +7279,7 @@
     "sql": "BEGIN TRANSACTION;\nCREATE TABLE asset_jobs(asset_id TEXT NOT NULL, job_id TEXT NOT NULL, PRIMARY KEY(asset_id,job_id));\nCREATE TABLE asset_projects(asset_id TEXT NOT NULL, project_id TEXT NOT NULL, PRIMARY KEY(asset_id,project_id));\nINSERT INTO \"asset_projects\" VALUES('a1','p1');\nINSERT INTO \"asset_projects\" VALUES('a2','p3');\nINSERT INTO \"asset_projects\" VALUES('a3','p2');\nCREATE TABLE asset_revisions(asset_id TEXT NOT NULL, revision TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(asset_id,revision));\nINSERT INTO \"asset_revisions\" VALUES('a1','r1','{\"id\": \"a1\", \"job_id\": \"j1\", \"kind\": \"camera_clip\", \"paths\": [\"CLIP/a1.MP4\"], \"project\": \"terra-6-1\", \"project_id\": \"p1\", \"profile\": \"canal-a\", \"revision\": \"r1\"}');\nINSERT INTO \"asset_revisions\" VALUES('a1','r2','{\"id\": \"a1\", \"job_id\": \"j1\", \"kind\": \"camera_clip\", \"paths\": [\"CLIP/a1.MP4\"], \"project\": \"terra-6-1\", \"project_id\": \"p1\", \"profile\": \"canal-a\", \"revision\": \"r2\"}');\nCREATE TABLE assets(id TEXT PRIMARY KEY, job_id TEXT NOT NULL, payload TEXT NOT NULL);\nINSERT INTO \"assets\" VALUES('a1','j1','{\"id\": \"a1\", \"job_id\": \"j1\", \"kind\": \"camera_clip\", \"paths\": [\"CLIP/a1.MP4\"], \"project\": \"terra-6-1\", \"project_id\": \"p1\", \"profile\": \"canal-a\", \"revision\": \"r2\"}');\nINSERT INTO \"assets\" VALUES('a2','j1','{\"id\": \"a2\", \"job_id\": \"j1\", \"kind\": \"camera_clip\", \"paths\": [\"CLIP/a2.MP4\"], \"project\": \"otro_proyecto\", \"project_id\": \"p3\", \"profile\": \"canal-a\", \"revision\": \"r1\"}');\nINSERT INTO \"assets\" VALUES('a3','j2','{\"id\": \"a3\", \"job_id\": \"j2\", \"kind\": \"camera_clip\", \"paths\": [\"CLIP/a3.MP4\"], \"project\": \"Terra 6 1 extra\", \"project_id\": \"p2\", \"profile\": \"canal-a\", \"revision\": \"r1\"}');\nCREATE TABLE copies(job_id TEXT NOT NULL, volume_id TEXT NOT NULL,\n            relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, payload TEXT NOT NULL,\n            PRIMARY KEY(job_id,volume_id,relative_path));\nCREATE TABLE events(seq INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,\n            kind TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL);\nCREATE TABLE jobs(id TEXT PRIMARY KEY, digest TEXT NOT NULL, plan TEXT NOT NULL,\n            state TEXT NOT NULL, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);\nINSERT INTO \"jobs\" VALUES('j1','d1','{\"source_kind\": \"card\"}','completed',NULL,'2026-11-08T10:00:00Z','2026-11-08T11:00:00Z');\nINSERT INTO \"jobs\" VALUES('j2','d2','{\"source_kind\": \"card\"}','completed',NULL,'2026-11-09T10:00:00Z','2026-11-09T11:00:00Z');\nCREATE TABLE living_files(collection_id TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL,\n            mtime_ns INTEGER NOT NULL, sha256 TEXT NOT NULL, archive_path TEXT NOT NULL, updated_at TEXT NOT NULL,\n            PRIMARY KEY(collection_id,path));\nINSERT INTO \"living_files\" VALUES('c1','a.wav',10,1,'h','x/a.wav','t');\nINSERT INTO \"living_files\" VALUES('c1','b.wav',32,1,'h','x/b.wav','t');\nCREATE TABLE members(job_id TEXT NOT NULL, relative_path TEXT NOT NULL,\n            sha256 TEXT NOT NULL, cleaned INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(job_id,relative_path));\nCREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);\nINSERT INTO \"metadata\" VALUES('schema','1');\nINSERT INTO \"metadata\" VALUES('project-closure:p1','{\"finals\":[{\"path\":\"f.mp4\",\"role\":\"horizontal\",\"volume_id\":\"v\"}],\"no_more\":true,\"published\":false,\"related\":[\"p2\",\"gone\",\"p1\"],\"required\":[\"horizontal\"]}');\nINSERT INTO \"metadata\" VALUES('project-closure:p4','{\"finals\":[],\"no_more\":false,\"published\":false,\"required\":[\"horizontal\"]}');\nINSERT INTO \"metadata\" VALUES('project-released:p4','{\"at\":\"2026-11-01\"}');\nINSERT INTO \"metadata\" VALUES('closure-progress:x1','{\"files_done\":3,\"stage\":\"hashing\"}');\nINSERT INTO \"metadata\" VALUES('action-progress:a-1','{\"done\":1,\"phase\":\"copy\",\"total\":4}');\nINSERT INTO \"metadata\" VALUES('living-collection:c2','{\"id\":\"c2\",\"name\":\"zeta\",\"source\":\"/x/zeta\"}');\nINSERT INTO \"metadata\" VALUES('living-collection:c1','{\"id\":\"c1\",\"name\":\"alpha\",\"source\":\"/x/alpha\"}');\nINSERT INTO \"metadata\" VALUES('mission-registry:subaereo','{\"coverage\":{\"until\":\"2026-11-05\"},\"flow\":\"subaereo\"}');\nINSERT INTO \"metadata\" VALUES('release:r1','{\"id\":\"r1\"}');\nINSERT INTO \"metadata\" VALUES('retitle:op1','{\"id\":\"op1\",\"request\":{\"session_id\":\"s\"},\"state\":\"applied\"}');\nINSERT INTO \"metadata\" VALUES('collection-release:c1','{\"bytes\":5,\"entries\":[1],\"id\":\"c1\",\"kept\":[],\"moved\":[],\"source\":\"/x\"}');\nINSERT INTO \"metadata\" VALUES('creative-profiles','{\"canal-a\":{\"clipper_profile\":\"clip-canal-a\",\"id\":\"canal-a\",\"name\":\"Canal A\"}}');\nCREATE TABLE project_aliases(profile TEXT NOT NULL, alias TEXT NOT NULL, project_id TEXT NOT NULL, PRIMARY KEY(profile,alias));\nCREATE TABLE projects(id TEXT PRIMARY KEY, profile TEXT NOT NULL, title TEXT NOT NULL);\nINSERT INTO \"projects\" VALUES('p1','canal-a','terra-6-1');\nINSERT INTO \"projects\" VALUES('p2','canal-a','Terra 6 1 extra');\nINSERT INTO \"projects\" VALUES('p3','canal-a','otro_proyecto');\nINSERT INTO \"projects\" VALUES('p4','blog','vlog');\nINSERT INTO \"projects\" VALUES('p5','canal-a','finales');\nINSERT INTO \"projects\" VALUES('p6','canal-a','terra__6');\nCREATE TABLE publications(asset_id TEXT NOT NULL, variant TEXT NOT NULL, channel TEXT NOT NULL, state TEXT NOT NULL,\n            url TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(asset_id,variant,channel));\nINSERT INTO \"publications\" VALUES('a1','horizontal','youtube','published','https://x','2026-11-08');\nINSERT INTO \"publications\" VALUES('a2','vertical','tiktok','pending',NULL,'2026-11-09');\nCREATE TABLE sessions(session_id TEXT NOT NULL, manifest_digest TEXT NOT NULL, asset_id TEXT NOT NULL, PRIMARY KEY(session_id,manifest_digest,asset_id));\nDELETE FROM \"sqlite_sequence\";\nCREATE TABLE volumes(id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, payload TEXT NOT NULL);\nCREATE TABLE work(asset_id TEXT PRIMARY KEY, state TEXT NOT NULL,\n            target TEXT, updated_at TEXT NOT NULL);\nINSERT INTO \"work\" VALUES('a1','ready',NULL,'2026-11-08');\nINSERT INTO \"work\" VALUES('a2','pending',NULL,'2026-11-08');\nINSERT INTO \"work\" VALUES('a3','pending',NULL,'2026-11-09');\nCOMMIT;"
   },
   "recipe_ref": {
-    "digest": "f8b1671a16d1ac4962a28d485e008a28d2b00a022a02c3045e536aa4fcf02572",
+    "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
     "id": "nu9ve-default"
   },
   "recipe_summary": {
@@ -7315,6 +7347,13 @@
         "make": "DJI",
         "model": "FC3170",
         "source": "MAVICAIR2"
+      },
+      {
+        "category": "sony",
+        "label": "Sony α6400",
+        "make": "Sony",
+        "model": "ILCE-6400",
+        "source": "SONYA6400"
       }
     ],
     "missions": [
@@ -7331,7 +7370,7 @@
     ],
     "name": "nu9ve · plantilla inicial",
     "recipe": {
-      "digest": "f8b1671a16d1ac4962a28d485e008a28d2b00a022a02c3045e536aa4fcf02572",
+      "digest": "a160dad50f710b6b94d985cb3943f73262d5ea8f469c63b84b9260d5f029d831",
       "id": "nu9ve-default"
     }
   },

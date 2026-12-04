@@ -10,6 +10,9 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+mod flows;
+pub use flows::{KINDS, STEPS, flows};
+
 const TEMPLATE: &str = include_str!("../template.json");
 
 /// Camera categories the planner knows (media/planner.py `CAMERAS`).
@@ -258,9 +261,33 @@ pub fn summary(value: &Value, confirmed_devices: usize) -> Value {
     })
 }
 
-/// FUENTE tag for a camera model read from its own metadata.
-pub fn model_source<'a>(value: &'a Value, model: &str) -> Option<&'a str> {
-    value["models"][model].as_str()
+/// FUENTE tag for a camera model read from its own metadata (Sony XML `Device`, EXIF `Make`/`Model`): the recipe's
+/// explicit `models` table first, then its `model_rules` (`ILCE-7M4` → `SONYA7M4`). `None` when the recipe does not
+/// know the model; the caller then tags the make and model as they are. A device the person confirmed by serial
+/// (`device-registry`) wins over both, in `nuun_media::devices::resolve`.
+pub fn model_source(value: &Value, make: &str, model: &str) -> Option<String> {
+    if let Some(tagged) = value["models"][model].as_str().filter(|t| !t.is_empty()) {
+        return Some(tagged.to_owned());
+    }
+    value["model_rules"]
+        .as_array()?
+        .iter()
+        .filter(|rule| {
+            rule["make"]
+                .as_str()
+                .is_some_and(|m| m.trim().eq_ignore_ascii_case(make.trim()))
+        })
+        .find_map(|rule| {
+            let rest = model
+                .trim()
+                .strip_prefix(rule["strip_prefix"].as_str().unwrap_or(""))?;
+            let rest: String = rest
+                .chars()
+                .filter(char::is_ascii_alphanumeric)
+                .collect::<String>()
+                .to_uppercase();
+            (!rest.is_empty()).then(|| format!("{}{rest}", rule["prefix"].as_str().unwrap_or("")))
+        })
 }
 
 #[cfg(test)]
@@ -352,12 +379,60 @@ mod tests {
     #[test]
     fn saved_recipe_without_cards_inherits_template_sections() {
         let mut saved = template();
-        for key in ["cards", "card_default", "models", "family_source"] {
+        for key in [
+            "cards",
+            "card_default",
+            "models",
+            "model_rules",
+            "family_source",
+        ] {
             saved.as_object_mut().unwrap().remove(key);
         }
         let effective = effective(Some(&saved));
         assert_eq!(effective["cards"], template()["cards"]);
-        assert_eq!(model_source(&effective, "ILCE-6400"), Some("SONYA6400"));
+        assert_eq!(
+            model_source(&effective, "Sony", "ILCE-6400").as_deref(),
+            Some("SONYA6400")
+        );
+    }
+
+    /// P1 step 3: a Sony body the recipe does not list is named from its own model, not as the α6400.
+    #[test]
+    fn camera_models_come_from_their_metadata() {
+        let value = template();
+        assert_eq!(
+            model_source(&value, "Sony", "ILCE-6400").as_deref(),
+            Some("SONYA6400")
+        );
+        assert_eq!(
+            model_source(&value, "Sony", "ILCE-7M4").as_deref(),
+            Some("SONYA7M4")
+        );
+        assert_eq!(
+            model_source(&value, " sony ", "ILCE-7SM3").as_deref(),
+            Some("SONYA7SM3")
+        );
+        // Not an ILCE: the recipe does not know it, and nothing is guessed.
+        assert_eq!(model_source(&value, "Sony", "ZV-E10"), None);
+        assert_eq!(
+            model_source(&value, "Canon", "ILCE-6400").as_deref(),
+            Some("SONYA6400"),
+            "the explicit table is by model"
+        );
+        assert_eq!(model_source(&value, "Canon", "ILCE-7M4"), None);
+        assert_eq!(model_source(&value, "Sony", "ILCE-"), None);
+        // No camera family is named after one fixed body any more.
+        assert_eq!(value["family_source"], json!({}));
+        let sony = value["devices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["make"] == "Sony")
+            .unwrap();
+        assert_eq!(
+            (sony["category"].as_str(), sony["source"].as_str()),
+            (Some("sony"), Some("SONYA6400"))
+        );
     }
 
     #[test]

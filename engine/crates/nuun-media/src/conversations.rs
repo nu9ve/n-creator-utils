@@ -1486,8 +1486,12 @@ mod tests {
         let folder = format!("{BASE}/claude-code/{M1}");
         let catalog = Catalog::open(&s.home).unwrap();
         let updates = |device| working_updates(&catalog, user, device, [target.as_path()]).unwrap();
-        let copy =
-            || working_copy(&s.backend, &source, k, target, &folder, &device, false, None).unwrap();
+        let copy = || {
+            working_copy(
+                &s.backend, &source, k, target, &folder, &device, false, None,
+            )
+            .unwrap()
+        };
         assert!(updates(M1).is_empty(), "a disk alone is not a destination");
         // Flow runner fase 4b: with the app's `progress_id` (conversations_export_working), each copied file is
         // counted in one record, closed with the call.

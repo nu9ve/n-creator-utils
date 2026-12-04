@@ -165,6 +165,43 @@ fn bad(message: impl Into<String>) -> Error {
     Error::new("internal_error", message)
 }
 
+/// P1 step 3: the camera of a Sony clip, from the `Device` element of its `M01.XML` sidecar, as the same
+/// `{make, model, serial}` an EXIF read gives (`devices::resolve` then names it by serial, recipe or model). Empty
+/// without a sidecar, or when it is too large or names no model.
+pub fn sony_device(clip: &Path) -> serde_json::Map<String, serde_json::Value> {
+    let mut found = serde_json::Map::new();
+    let (Some(stem), Some(dir)) = (clip.file_stem().and_then(|s| s.to_str()), clip.parent()) else {
+        return found;
+    };
+    let Some(xml) = [format!("{stem}M01.XML"), format!("{stem}M01.xml")]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= 1024 * 1024))
+    else {
+        return found;
+    };
+    let Some(elements) = std::fs::read(&xml).ok().and_then(|b| xml_elements(&b)) else {
+        return found;
+    };
+    if let Some((_, device)) = elements.into_iter().find(|(name, _)| name == "Device") {
+        let field = |key: &str| {
+            device
+                .get(key)
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+        };
+        if let Some(model) = field("modelName") {
+            found.insert(
+                "make".into(),
+                serde_json::json!(field("manufacturer").unwrap_or_else(|| "Sony".into())),
+            );
+            found.insert("model".into(), serde_json::json!(model));
+            found.insert("serial".into(), serde_json::json!(field("serialNo")));
+        }
+    }
+    found
+}
+
 /// Python `layout.sony_xml`: facts of a Sony clip's `M01.XML` (creation, duration, fps, width, model).
 pub fn sony_xml(path: &Path) -> Result<Facts> {
     let Ok(meta) = std::fs::metadata(path) else {
@@ -179,7 +216,7 @@ pub fn sony_xml(path: &Path) -> Result<Facts> {
     let Some(elements) = xml_elements(&bytes) else {
         return Ok(Facts::default());
     };
-    let models = nuun_recipe::template()["models"].clone();
+    let recipe = nuun_recipe::template();
     let (mut found, mut frames, mut fps) = (Facts::default(), None::<i64>, None::<f64>);
     for (name, attributes) in elements {
         let get = |key: &str| {
@@ -230,12 +267,10 @@ pub fn sony_xml(path: &Path) -> Result<Facts> {
                 found.model = if model.is_empty() {
                     None
                 } else {
-                    match models[&model].as_str() {
-                        Some(tagged) => Some(tagged.to_owned()),
-                        None => Some(tag(&format!(
-                            "{}{model}",
-                            attributes.get("manufacturer").cloned().unwrap_or_default()
-                        ))?),
+                    let make = attributes.get("manufacturer").cloned().unwrap_or_default();
+                    match nuun_recipe::model_source(&recipe, &make, &model) {
+                        Some(tagged) => Some(tagged),
+                        None => Some(tag(&format!("{make}{model}"))?),
                     }
                 };
             }
@@ -1053,9 +1088,10 @@ fn support_layout(
         } else {
             slug(camera)?
         };
+        // P1 step 3: the device the card's clips name (their XML or EXIF) before a family default.
         let model = match (
-            family_source[&family].as_str().filter(|s| !s.is_empty()),
             card_source.filter(|s| !s.is_empty()),
+            family_source[&family].as_str().filter(|s| !s.is_empty()),
         ) {
             (Some(source), _) | (None, Some(source)) => source.to_owned(),
             (None, None) => tag(camera)?,

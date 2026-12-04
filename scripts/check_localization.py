@@ -28,6 +28,12 @@ def main():
         for path in glob.glob(folder + '/*.stringsdata'):
             for entries in json.load(open(path)).get('tables', {}).values():
                 keys.update(entry['key'] for entry in entries)
+    # Flujos shows the recipe's flow text through the same table (`Model.recipeText`): the template's Spanish is the key.
+    template = json.load(open(repo / 'engine/crates/nuun-recipe/template.json'))
+    for flow in template.get('flows', []):
+        keys.update(flow[k] for k in ('title', 'summary') if flow.get(k))
+        for stage in flow.get('stages', []):
+            keys.update(block[k] for block in stage for k in ('title', 'detail') if block.get(k))
     table = package / 'Localization' / (args.language + '.lproj') / 'Localizable.strings'
     translated = plistlib.loads(subprocess.run(['/usr/bin/plutil', '-convert', 'xml1', '-o', '-', str(table)],
                                                check=True, capture_output=True).stdout)

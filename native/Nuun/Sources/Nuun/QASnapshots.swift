@@ -527,6 +527,8 @@ import Nu9veTheme
         await render(VStack { ForEach(model.projectIndex.prefix(4), id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 500), to: folder.appendingPathComponent("project-details.png"))
         await render(VStack { ForEach(model.projectIndex.filter { $0["stage"].string == "finished" || !$0["link_suggestions"].array.isEmpty }, id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 480), to: folder.appendingPathComponent("projects-awaiting.png"))
         model.route = .flows
+        // Flow blocks come from the engine's recipe; read it before drawing, as FlowsView does on appear.
+        if model.recipeSummary == nil { model.recipeSummary = try? await model.oneShot("recipe", [:]) }
         for flow in model.productFlows {
             model.flowSelection = flow.id
             await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flows-\(flow.id).png"))

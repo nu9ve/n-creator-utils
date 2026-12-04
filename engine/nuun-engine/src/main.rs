@@ -684,11 +684,18 @@ impl Engine {
                     .as_ref()
                     .and_then(Value::as_object)
                     .map_or(0, |r| r.len());
-                let saved = catalog.get("recipe")?;
-                Ok(nuun_recipe::summary(
-                    &nuun_recipe::effective(saved.as_ref()),
-                    confirmed,
-                ))
+                let recipe = nuun_recipe::effective(catalog.get("recipe")?.as_ref());
+                let mut data = nuun_recipe::summary(&recipe, confirmed);
+                // Flujos draws each flow's blocks from here (native: Python never answered `flows`). A saved
+                // recipe whose flows break a rule still shows what it recognizes, with the reason.
+                match nuun_recipe::flows(&recipe) {
+                    Ok(flows) => data["flows"] = flows,
+                    Err(e) => {
+                        data["flows"] = json!([]);
+                        data["flows_error"] = json!(e.message);
+                    }
+                }
+                Ok(data)
             }
             "volumes" => nuun_media::volumes::volumes(&self.catalog()?, backend(platform)?),
             // Pieces this platform cannot read yet are named in `errors`, as Python reports a failing piece.
@@ -1515,7 +1522,16 @@ mod tests {
             let label = format!("{} {}", case["method"], case["params"]);
             if expected["ok"] == true {
                 assert_eq!(reply["ok"], true, "{label}: {reply}");
-                assert_eq!(reply["data"], expected["data"], "{label}");
+                let mut data = reply["data"].clone();
+                if case["method"] == "recipe" {
+                    // Native since 2026-12-03: Python's `recipe` had no flow blocks (`nuun_recipe::flows` tests them).
+                    assert!(
+                        data["flows"].as_array().is_some_and(|f| !f.is_empty()),
+                        "{label}"
+                    );
+                    data.as_object_mut().unwrap().remove("flows");
+                }
+                assert_eq!(data, expected["data"], "{label}");
             } else {
                 assert_eq!(reply["ok"], false, "{label}: {reply}");
                 assert_eq!(reply["error"]["code"], expected["code"], "{label}");
@@ -1642,6 +1658,8 @@ mod tests {
         let e = engine();
         let reply = e.answer(r#"{"id": 5, "method": "recipe"}"#, Mode::Serve);
         assert_eq!(reply["data"]["confirmed_devices"], 0);
+        assert_eq!(reply["data"]["flows"][0]["id"], "camera");
+        assert!(reply["data"].get("flows_error").is_none());
         let volumes = e.answer(r#"{"id": 6, "method": "volumes"}"#, Mode::Serve);
         if platform_backend_name().is_some() {
             assert_eq!(volumes["data"], json!([]));
