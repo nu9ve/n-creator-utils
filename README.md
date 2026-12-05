@@ -76,3 +76,7 @@ El importador anterior sigue disponible como `legacy-save` y tiene garantías di
 - [Operación e instalación](docs/operations.md): app, CLI, discos y recuperación.
 - [Mapa de la suite](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md): todas las apps de nu9ve, para qué sirven, plataformas, flujos y contratos en común.
 - [Desarrollo](docs/development.md) · [Contratos entre apps](docs/contracts/README.md) · [Índice completo](docs/README.md).
+
+## Licencia
+
+nüün es abierta: **MIT o Apache-2.0, a elección de quien la use** ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), como `nu9ve/core`, del que trae una copia fijada en `vendor/nu9ve-core/`. Los nombres, logotipos e íconos de nu9ve y de nüün son marcas y la licencia no los cubre. Para aportar, lee [CONTRIBUTING](CONTRIBUTING.md).

@@ -164,6 +164,7 @@ El [inventario y diseño del editor](docs/features/product-flows.md#editor-de-fl
 - Automatizar flujos ya probados (`preparar` al conectar, luego sólo copias). Limpiar y liberar siempre piden confirmación.
 - Medir antes de optimizar: bibliotecas grandes, miniaturas, idle CPU/IO, DiskArbitration.
 - Distribución: runtime empaquetado, versiones alineadas, Developer ID, notarización. [Gates](docs/release.md).
+- **Abrir el repo** (app abierta, decisión del 2026-12-04): licencia MIT o Apache-2.0, `CONTRIBUTING` con DCO y `cargo deny` hechos el 2026-12-04. Falta lo personal de los documentos, que pide una decisión, y los enlaces a repos hermanos. [Abrir nüün](docs/open-source.md).
 - MCP con mutaciones, Linux, nube y segunda réplica. Descargas/stems como derivados; MIDI, iluminación e IoT exploratorios.
 - **Windows** (maqueta hecha 2026-11-09, [guía](vendor/nu9ve-core/docs/platforms/windows.md)). Siguiente, en orden:
   1. ~~Decidir dónde viven `Nu9ve.Core`/`Nu9ve.WinUI`~~: decidido el 2026-11-11, repo `nu9ve/core` con copia fijada ([S5](https://github.com/nu9ve/core-history/blob/29daad8/docs/audits/session-briefs-2026-11-10.md#s5--decidir-y-crear-el-repo-de-la-suite)); creado en local el 2026-11-16 con los documentos. `Nu9ve.Core`/`Nu9ve.WinUI` se mudaron el 2026-11-16 a `nu9ve/core` `windows/`; nüün los usa desde su copia fijada y declara su identidad en `Nuun.Core/Theme/NuunTheme.cs`.

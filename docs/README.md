@@ -8,6 +8,7 @@
 | Install, run, register disks and debug | [Operations](operations.md) |
 | Change code or resume another session | [Development](development.md), root [AGENTS](../AGENTS.md) |
 | Assess a distribution build | [Release gates](release.md) |
+| Open the repo: license, contributions, what is still personal or private | [Abrir nüün](open-source.md) |
 | Understand the three-mode nüün window | [Window flow/limits](features/nuun-window.md) |
 | Review the final local artifact / manual acceptance | [2026-10-26 closeout](releases/2026-10-26-local.md) |
 | Close the product loop: navigation, project lifecycle, per-type flows, recipes | [Product flows](features/product-flows.md) (proposal) |

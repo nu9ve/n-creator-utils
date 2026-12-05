@@ -1,0 +1,34 @@
+# cargo-deny para el motor de nüün, con las reglas de nu9ve/core (rust/deny.toml): nüün es abierta (MIT o
+# Apache-2.0) y sus dependencias sólo pueden ser permisivas, nada copyleft (GPL, LGPL, EPL, AGPL). MPL-2.0 se
+# admite sólo como excepción por crate ([[licenses.exceptions]]), decisión del usuario del 2026-12-04.
+#   cargo deny --manifest-path engine/Cargo.toml check
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.9
+# Los crates propios no se publican (publish = false).
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Las dependencias por ruta entre crates de la suite (y las de las apps hacia su copia fijada) no llevan versión.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

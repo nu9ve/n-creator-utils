@@ -337,6 +337,13 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 - **Recetas, paso 4:** [propuesta del sobre común](contracts/exchange-envelope-v1.md) con el inventario de handoff, `units.ndjson`, `cleanup-plan`, transcripciones y reenlace. No cambia ningún documento; espera al core.
 - Verificación: 4 pruebas nuevas de `flow_plan`; workspace en verde salvo `producer_keeps_both_locks_after_the_coordinator_is_killed`, que falla con carga en paralelo y pasa 3 de 3 sola; todos los dorados `--ignored` en verde; fmt; Clippy `-D warnings` limpio. Sin instalar.
 
+### Preparar el repo para abrirse · 2026-12-04
+
+- `LICENSE-MIT` y `LICENSE-APACHE` (los del core), `CONTRIBUTING.md` con DCO, `MIT OR Apache-2.0` en `engine/Cargo.toml` y `pyproject.toml`, y la licencia en el README. `engine/deny.toml` con las reglas del core.
+- El CI ya no corre `check-boundary.sh engine/crates/nu9ve-*`: esas carpetas no existen desde que los `nu9ve-*` se mudaron al core (el paso fallaba).
+- Lo que falta, con el recuento de lo personal y lo privado y las decisiones abiertas: [Abrir nüün](open-source.md).
+- Verificación: `cargo deny … check licenses bans sources` en verde; la rueda de `pyproject` lleva `License: MIT OR Apache-2.0` y los dos archivos; YAML del CI válido; enlaces locales sin rotos; `sync-core.sh --check` al día. El código no cambió: las suites del re-pin del mismo día siguen valiendo.
+
 ### Luces con el agente 0.5.3 · 2026-12-04
 
 - Core fijado en `29daad8` (agente 0.5.3, con `sync-core.sh 29daad8`; `--check` en verde). `engine/Cargo.lock` pasa `nu9ve-mcp` a 0.5.3; `build_media_app.py` ya compila ese `nu9ve` y lo mete en el bundle, y la app lo instala sola al abrir (`agent install --by nuun --auto`).

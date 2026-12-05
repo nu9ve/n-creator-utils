@@ -1,0 +1,31 @@
+# Abrir nüün
+
+nüün es una app abierta ([decisión del 2026-12-04](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#público-privado-y-negocio)): MIT o Apache-2.0 y releases en GitHub. Esta página aplica a nüün la lista de [licencias §6](https://github.com/nu9ve/core/blob/main/docs/licensing.md#6-antes-de-hacer-público-nu9vecore) del core y dice qué falta antes de hacer público el repo. Como el core, el repo público empezará con una historia nueva de un solo commit y la completa se quedará privada, así que lo que importa es el estado de `HEAD` el día que se abra.
+
+## La lista
+
+| § | Qué | Estado (2026-12-04) |
+| --- | --- | --- |
+| 1 | Quitar lo personal y lo que describe por dentro a las apps de pago | **Falta, y pide decisión.** Ver [lo personal](#lo-personal-y-lo-privado) |
+| 2 | Secretos y datos personales en la historia | Sin secretos en `HEAD` (el único `secret-token` es un valor falso de `tests/test_commands.py`). La historia no se publica |
+| 3 | `LICENSE` | Hecho: `LICENSE-MIT` y `LICENSE-APACHE`, los mismos del core; sin `NOTICE`. `engine/Cargo.toml` y `pyproject.toml` declaran `MIT OR Apache-2.0`; el README lo dice, junto con que las marcas no entran |
+| 4 | Contribuciones | Hecho: [CONTRIBUTING](../CONTRIBUTING.md), con DCO y sin CLA, como el core |
+| 5 | Licencias de las dependencias | Rust: `engine/deny.toml` con las reglas del core; `cargo deny --manifest-path engine/Cargo.toml check licenses bans sources` pasa. Falta revisar los paquetes de Swift y de .NET y la lista de licencias de terceros en Acerca de |
+| 6 | Que compile sin la máquina del usuario | Falta: rutas `~/code` y enlaces relativos a repos hermanos en los documentos (abajo); revisar que el README baste para compilar desde cero |
+| 7 | Releases firmadas | Falta: Developer ID y notarización, que se contratan antes de la primera release pública ([release](release.md)) |
+
+## Lo personal y lo privado
+
+Recuento sobre `HEAD` sin `vendor/`, el 2026-12-04:
+
+- **Bitácoras de operación con datos reales:** `docs/STATUS.md`, `PLAN.md`, `docs/releases/status-log-*`, `docs/suite-report-*`, `docs/contracts/next-sessions.md` y varios `docs/features/*`. Nombran los discos del usuario (MEDIA502, SUBSSD, EDICION…), sus máquinas, su Team ID de Apple, carpetas de su casa y, en `PLAN.md`, su usuario. No son secretos, pero son personales.
+- **Rutas `~/code`** (29 líneas en 15 archivos): la decisión de enlaces sólo las admite en el orden de búsqueda de `sync-core.sh`. Las de `AccumulationsView.swift` y su traducción son la carpeta por omisión de una función y se quedan.
+- **Enlaces relativos a repos hermanos** (`../../../../ai/clipper/…`, `…/stalker/…`, `…/kyu/…`, `…/nove/…`, `…/curado/…`; 24 en 7 archivos): en GitHub no llevan a ningún lado. Para Clipper, Kyū y curado (abiertas) pasan a su URL; para nove (de pago), sólo el nombre.
+- **Apps de pago por dentro:** nove aparece en código y pruebas como la app con la que nüün se integra (su socket, sus índices en los discos, su buzón de misiones). Nombrarla está permitido; los comentarios `origen: nove apps/windows/…` y el `docs/platforms/rust-engine.md` describen además su código por dentro.
+- **Enlaces a repos privados:** `inner-core` (27) y `core-history` (40) se quedan, como en el core: quien no tenga acceso ve un 404, no un dato. Stalker (5 enlaces) depende de si Stalker se abre, que está por decidir.
+- **Fixtures con nombres reales:** `QASnapshots.swift` y `ProtocolTests.swift` usan MEDIA502 como nombre de disco ficticio.
+
+## Decisiones abiertas
+
+1. Qué hacer con las bitácoras de operación: limpiarlas en el repo, llevarlas a un lugar privado (por ejemplo `apps/nuun/` en inner-core) o dejarlas como están.
+2. Si Stalker se abre, para saber si sus enlaces se quedan.

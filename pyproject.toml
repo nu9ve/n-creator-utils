@@ -7,6 +7,8 @@ name = "n-creator-utils"
 version = "0.1.0"
 description = "Utilities for inspecting, importing and organizing creative media"
 readme = "README.md"
+# El texto, no la expresión SPDX: setuptools la acepta sólo desde la 77 y aquí basta la 61.
+license = { text = "MIT OR Apache-2.0" }
 requires-python = ">=3.9"
 dependencies = []
 

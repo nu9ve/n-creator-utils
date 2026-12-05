@@ -11,7 +11,7 @@ resolver = "2"
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.0"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 # `nu9ve-json` vive en nu9ve/core y llega por su copia fijada (vendor/nu9ve-core/rust/nu9ve-json, sync-core.sh).
