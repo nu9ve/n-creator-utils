@@ -1,16 +1,16 @@
 # Windows en la suite nu9ve: guía, base reutilizable y aprendizajes
 
-Actualizado: 2026-11-09. Las **reglas** están en [apps de Windows v1](../../contracts/windows-app-v1.md); esta página explica **cómo** cumplirlas, qué base de código ya existe y qué aprendimos en nove, curado y nüün. Nada de esto declara una app lista para producción.
+Estado: **guía.** Las **reglas** están en [apps de Windows v1](../../contracts/windows-app-v1.md); esta página explica **cómo** cumplirlas, qué base de código ya existe (`Nu9ve.Core` y `Nu9ve.WinUI` en [`windows/`](../../windows/README.md)) y qué se aprendió en nove, curado y nüün. Lo que nove y nüün repiten y todavía no sube está en [Windows: qué subir](https://github.com/nu9ve/inner-core/blob/main/docs/windows-shared-next.md); el estado de cada app, en [estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md#las-apps). Nada de esto declara una app lista para producción.
 
 ## 1. Qué hay hoy
 
 | App | Cliente Windows | Motor | Estado comprobado | Dónde |
 | --- | --- | --- | --- | --- |
-| **nove** | C#/WinUI 3 nativo | Rust por named pipe | 0.12.0.x por MSIX de desarrollo; host de fondo, avisos, broker, MCP; QA por UI Automation | `nove/apps/windows`, [A14–A19](../../../nove/docs/decisions.md) |
+| **nove** | C#/WinUI 3 nativo | Rust por named pipe | MSIX de desarrollo; host de fondo, avisos, MCP; QA por UI Automation | nove (privado) |
 | **curado** | Tauri + WebView2 | Rust (`audio-engine`) | Compila y pasa pruebas en Windows 11; NSIS y MSI generados; no escuchado en Windows | `curado/docs/WINDOWS.md` |
 | **nüün** | C#/WinUI 3 nativo | Rust en migración ([`engine/`](https://github.com/nu9ve/n-creator-utils/blob/master/engine/README.md)); Python en Mac | Shell, cinco skins, Ingreso/Flujos/Biblioteca/Ajustes/Acerca de. Con el motor de Rust muestra los datos reales del PC (`snapshot`, destinos, tarjetas montadas y su contenido) y registra destinos; `--maqueta` para demos. Setup con forma; MSIX empaquetado sin firmar | [`native/windows`](https://github.com/nu9ve/n-creator-utils/blob/master/native/windows/README.md) |
 
-Corregido el 2026-11-11 (antes decía que nüün no leía discos). nüün en Windows **lee** discos con el motor de Rust, que tiene su propio backend de volúmenes de Windows, y el motor ya planea, copia con verificación sin caché y reanuda tarjetas por línea de comandos. La **ventana** todavía no planea ni aplica: `RpcEngine` responde `not_on_windows` ([STATUS](https://github.com/nu9ve/n-creator-utils/blob/master/docs/STATUS.md#por-área)). Nada se ha probado con una tarjeta real.
+nüün en Windows **lee** discos con el motor de Rust, que tiene su propio backend de volúmenes de Windows, y el motor ya planea, copia con verificación sin caché y reanuda tarjetas por línea de comandos. La **ventana** todavía no planea ni aplica: `RpcEngine` responde `not_on_windows` ([STATUS](https://github.com/nu9ve/n-creator-utils/blob/master/docs/STATUS.md#por-área)). Nada se ha probado con una tarjeta real.
 
 ## 2. Stack y versiones
 
@@ -30,7 +30,7 @@ Un paquete nuevo se decide y se anota aquí antes de usarlo. Ni nüün ni nove d
 
 ```mermaid
 flowchart TB
-  subgraph Suite["Base de la suite (hoy en n-creator-utils/native/windows)"]
+  subgraph Suite["Base de la suite (windows/ de nu9ve/core)"]
     C["Nu9ve.Core<br/>tema puro, superficies por skin,<br/>reglas de atajos, ventana, instalador"]
     W["Nu9ve.WinUI<br/>ThemeService, NuSurface/NuButton/NuToggle,<br/>SkinCaption, WindowChrome, Storage"]
   end
@@ -53,7 +53,7 @@ flowchart TB
 | `App.Core` | Lo propio: transporte con su motor, DTOs tolerantes, maqueta, catálogo de atajos, textos de los códigos | UI |
 
 - Las vistas **eligen un rol** (`SurfaceKind.Panel`, `TextRole.Heading`); el skin decide cómo se ve. Ningún `switch` de skin vive en una página ([tema §1](../../contracts/nu9ve-theme-v1.md#1-tres-capas)).
-- Desde el 2026-11-16, `Nu9ve.Core` y `Nu9ve.WinUI` viven en [`windows/`](../../windows/README.md) de `nu9ve/core`, y cada app los toma de su copia fijada. No traen colores ni textos de ninguna app: cada una pasa su identidad a `ThemeService.Install`.
+- `Nu9ve.Core` y `Nu9ve.WinUI` viven en [`windows/`](../../windows/README.md) de `nu9ve/core`, y cada app los toma de su copia fijada. No traen colores ni textos de ninguna app: cada una pasa su identidad a `ThemeService.Install`.
 
 ## 4. Ventana y barra
 
@@ -70,7 +70,7 @@ flowchart TB
 - **Claves del sistema:** sobrescribir sólo `AccentFillColorDefaultBrush` no llega a los controles, porque sus plantillas resuelven dentro de `XamlControlsResources`. Hay que nombrar las claves propias del control (`SliderTrackValueFill`, `SliderThumbBackground`, `TextControlBorderBrushFocused`, `ToggleSwitchFillOn`…). Comprobado en la captura de Ajustes: el deslizador pasó del azul del sistema al ámbar.
 - **Alto contraste:** mandan los colores del sistema (`UISettings.UIElementColor`). `AccessibilitySettings.HighContrastChanged` **no** se puede suscribir en una app de escritorio (0x80070490); el cambio llega por `UISettings.ColorValuesChanged`.
 - **Tipografía por rol** con fuentes que todo Windows 11 tiene: Georgia (Cristal, la serif de Mac), Tahoma (Windows 9x), Lucida Console (Macintosh), Cascadia Mono (Terminal), Palatino Linotype (Gótico). Las OFL del contrato (Jersey 15, Pixelify Sans, UnifrakturMaguntia) siguen pendientes de empaquetar.
-- **Vectores compartidos:** [`theme-vectors-v1.json`](../../data/theme-vectors-v1.json) tiene 110 casos (5 skins × 2 modos × 11 colores) con el hex de cada rol. C# los verifica; Swift y TypeScript deberían leer el mismo archivo.
+- **Vectores compartidos:** [`theme-vectors-v1.json`](../../data/theme-vectors-v1.json) tiene 110 casos (5 skins × 2 modos × 11 colores) con el hex de cada rol. C#, Swift (`Nu9veTheme`) y TypeScript (curado) leen el mismo archivo.
 
 ## 6. Teclado
 
@@ -103,7 +103,7 @@ flowchart TB
 | `capture-window.ps1` | Captura con `PrintWindow` (sirve con WinUI y ventanas tapadas) | nove |
 | `ui-invoke.ps1` | Recorrer e invocar por UI Automation, el árbol de Narrador | nove |
 | `make-icons.ps1` | `.ico` y logos del MSIX desde vectores, mismo dibujo que `media_icon.swift` | nove (escritor de .ico) |
-| `package-msix.ps1` | `-NoSign` empaqueta y valida el manifiesto; `-Sign` firma con el certificado de desarrollo | nove |
+| `package-msix.ps1` | `-NoSign` empaqueta y valida el manifiesto; `-Sign` firma con el certificado de desarrollo de la suite, `CN=nu9ve dev (local)` ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#windows)) | nove |
 
 ## 9. Paquete e instalador con identidad
 
@@ -117,7 +117,7 @@ flowchart TB
   - `--quiet --package x.msix` devuelve códigos estables (0 instalado, 1 falló, 2 argumentos, 3 cancelado).
   - Sin paquete es una **demostración rotulada** y no escribe nada en el sistema.
 - Cada app elige su forma según su identidad ([tema §7](../../contracts/nu9ve-theme-v1.md#7-identidad-de-cada-app)), sin marcas protegidas. Propuestas por decidir: nove con la vela latina o la rosa de los vientos; curado con un disco o un cassette; kyu con el visor de una cámara.
-- Tauri (curado) usa NSIS: icono, cabecera, barra lateral, idiomas y plantilla propia. Ver [curado/docs/SUITE-WINDOWS.md](../../../curado/docs/SUITE-WINDOWS.md).
+- Tauri (curado) usa NSIS: icono, cabecera, barra lateral, idiomas y plantilla propia. Ver [curado/docs/SUITE-WINDOWS.md](https://github.com/nu9ve/curado/blob/main/docs/SUITE-WINDOWS.md).
 
 ## 10. Aprendizajes con evidencia
 
@@ -132,13 +132,13 @@ flowchart TB
 | Deslizadores azules con tema ámbar | Las plantillas leen claves propias del control | Sobrescribir las claves por control, no sólo el acento |
 | Las tarjetas elegidas eran elipses | Usaban el radio de cápsula de Cristal | Una tarjeta seleccionable es `Card`/`CardSelected`, con el radio del panel |
 | Texto ilegible al presionar | El relleno presionado cambiaba sin recalcular el texto | Prueba de contraste por cada `SurfaceKind` × skin × modo × color (`SurfaceChromeTests`) |
-| Barra propia con regiones de paso a mano (nove A15) | — | Usar `TitleBar` |
-| Tareas huérfanas al desinstalar (nove A15) | Task Scheduler no se va con el MSIX | `StartupTask` del manifiesto, deshabilitado hasta Ajustes |
+| Barra propia con regiones de paso a mano (nove) | — | Usar `TitleBar` |
+| Tareas huérfanas al desinstalar (nove) | Task Scheduler no se va con el MSIX | `StartupTask` del manifiesto, deshabilitado hasta Ajustes |
 | `Invoke-CommandInDesktopPackage` sin entorno (nove) | No hereda variables | Probar el paquete instalado lanzando su exe por ruta con la variable de QA |
 | Instalación «perdida» en `Packages\…\LocalCache` (curado) | Un agente empaquetado como MSIX virtualiza `AppData` de sus hijos | Construir desde el agente; **instalar a mano** desde el Explorador |
 | CRLF rompía el formateo (curado) | `core.autocrlf=true` | `.gitattributes` con LF |
 | Python colgado antes de cargar numpy (curado) | Un hilo bloqueado en stdin síncrono | El worker vigila el proceso padre, no stdin |
-| Enlaces a otros repos rotos en Windows | Rutas relativas pensadas para la disposición de carpetas de Mac (`../../../../ai/nove`) | Nombrar el repo y la ruta dentro de él (`nove: docs/decisions.md`); un enlace relativo vale sólo si ambos repos están en la misma carpeta |
+| Enlaces a otros repos rotos en Windows | Rutas relativas pensadas para la disposición de carpetas de Mac (`../../../../ai/<app>`) | Nombrar el repo y la ruta dentro de él (`<app>: docs/decisions.md`); un enlace relativo vale sólo si ambos repos están en la misma carpeta |
 
 ## 11. Lista para una app nueva en Windows
 
@@ -155,5 +155,4 @@ flowchart TB
 
 - nüün: motor en Windows (adaptador de volúmenes, runtime de Python empaquetado), contrato contra `media/service.py` real, firma e instalación del MSIX, Setup con un paquete real, recordar el marco por modo, tema de `TextBox`/`ComboBox` en skins de época, fuentes OFL, sonidos de tema, capa de badges con Ctrl/Shift, inglés.
 - Alto contraste, escala 125/150/200 % y Narrador escuchado: **no** revisados a mano en nüün.
-- Swift todavía no lee `theme-vectors-v1.json` (la app de Mac no se compiló desde esta máquina).
 - Motor de nüün en Windows: ver [¿Pasar el motor a Rust?](https://github.com/nu9ve/n-creator-utils/blob/master/docs/platforms/rust-engine.md) para la opción de un motor común; MCP de cada app: [nu9ve-mcp-v1](../../contracts/nu9ve-mcp-v1.md).

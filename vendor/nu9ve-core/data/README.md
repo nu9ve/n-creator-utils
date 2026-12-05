@@ -33,4 +33,4 @@ Lo que entra después:
 | Archivo | De dónde | Cuándo |
 | --- | --- | --- |
 | `sound/`: referencia medida y paquete de sonidos de interfaz | Fractos ([sonido v1](../contracts/nu9ve-sound-v1.md)) | Cuando el usuario decida si el motor de sonido sale de Fractos |
-| `audio/`: BPM o clave esperados | curado y SoundBender ([audio en la suite](../docs/platforms/audio.md)) | Con `nu9ve-music` |
+| `audio/`: BPM o clave esperados | curado y SoundBender ([audio en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/platforms/audio.md)) | Con `nu9ve-music` |

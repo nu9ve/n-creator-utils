@@ -1,6 +1,6 @@
 # Extensiones v1
 
-Estado: **borrador** (2026-11-28), sin ejemplos ni código. Define lo que la persona, o su agente, agrega a una app **sin recompilarla**, en los niveles sin código de la [propuesta de extensiones](../docs/suite-extensions-next.md#1-no-es-una-sola-cosa): plantilla o receta (nivel 1), flujo (2) y fuente de datos (3). Dice dónde viven, su manifiesto, sus estados, sus permisos y límites, y los **modos de autonomía** que deciden qué hace el agente sin preguntar. Con las decisiones del usuario del 2026-11-28 ([extensiones §8](../docs/suite-extensions-next.md#8-decisiones-del-usuario-2026-11-28)): el agente hace solo lo reversible, con deshacer, y confirma lo irreversible; los modos son Preguntar, Auto y Acceso completo, con Auto por omisión; irreversible es lo que el deshacer no revierte ([comandos §3](nu9ve-commands-v1.md#3-reversible-e-irreversible)).
+Estado: **borrador** (2026-11-28), sin ejemplos ni código. Define lo que la persona, o su agente, agrega a una app **sin recompilarla**, en los niveles sin código de la [propuesta de extensiones](https://github.com/nu9ve/inner-core/blob/main/docs/suite-extensions-next.md#1-no-es-una-sola-cosa): plantilla o receta (nivel 1), flujo (2) y fuente de datos (3). Dice dónde viven, su manifiesto, sus estados, sus permisos y límites, y los **modos de autonomía** que deciden qué hace el agente sin preguntar. Con las decisiones del usuario del 2026-11-28 ([extensiones §8](https://github.com/nu9ve/inner-core/blob/main/docs/suite-extensions-next.md#8-decisiones-del-usuario-2026-11-28)): el agente hace solo lo reversible, con deshacer, y confirma lo irreversible; los modos son Preguntar, Auto y Acceso completo, con Auto por omisión; irreversible es lo que el deshacer no revierte ([comandos §3](nu9ve-commands-v1.md#3-reversible-e-irreversible)).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Extensión» es una carpeta con su `extension.json`; «host», la app que la carga; «persona», quien usa la app; «agente», un cliente MCP que actúa por ella.
 
@@ -9,7 +9,7 @@ Estado: **borrador** (2026-11-28), sin ejemplos ni código. Define lo que la per
 - **Para** que una extensión sólo **agregue comandos** al catálogo de su app ([`nu9ve-commands-v1`](nu9ve-commands-v1.md)): desde ahí es menú, control del aparato, nodo de un flujo y herramienta MCP sin tocar nada más.
 - **Para** que el agente itere solo (escribir, comprobar, ver, habilitar) y la persona pueda pedir «revierte el último cambio».
 - **No** corre código de la persona en v1: los niveles 4 (efectos WGSL), 5 (herramientas como yt-dlp) y 6 (código, Python primero con `uv`) quedan para una versión menor, con el `runtime` ya reservado (§2). El lanzador de Python con `uv` y yt-dlp empieza **después de cerrar este borrador** (decisión del usuario, 2026-11-28).
-- **No** es un catálogo para compartir: el catálogo público de extensiones abiertas y el marketplace con cuenta (en `inner-core`) llegan después ([§8, punto 4](../docs/suite-extensions-next.md#8-decisiones-del-usuario-2026-11-28)).
+- **No** es un catálogo para compartir: el catálogo público de extensiones abiertas y el marketplace con cuenta (en `inner-core`) llegan después ([§8, punto 4](https://github.com/nu9ve/inner-core/blob/main/docs/suite-extensions-next.md#8-decisiones-del-usuario-2026-11-28)).
 - **Nada corre por aparecer en una carpeta**: sólo lo `enabled` (§3), con el hash que se comprobó. Así no se ejecuta «un comando leído de un archivo» (decisión del 2026-11-19).
 
 ## 1. Dónde: suite → app → perfil
@@ -65,7 +65,7 @@ Estado: **borrador** (2026-11-28), sin ejemplos ni código. Define lo que la per
 | `permissions` | Sí | §6 |
 | `limits` | Con `hosts` | §6 |
 | `secret_refs` | No | Secretos por nombre, guardados en el llavero (`keychain_service`). **Nunca** un secreto en un archivo |
-| `origin`, `license` | Sí | De dónde viene y su licencia SPDX. Sin origen claro no se habilita, como pide la [GPU](../docs/platforms/gpu.md) |
+| `origin`, `license` | Sí | De dónde viene y su licencia SPDX. Sin origen claro no se habilita, como pide la [GPU](https://github.com/nu9ve/inner-core/blob/main/docs/platforms/gpu.md) |
 | `tests` | No | Casos que corre `check` (§4) con datos de ejemplo: `{name, input, expect}`, con `expect` un JSON Schema |
 | `runtime` | No | Reservado para el nivel 6 (`python`, después `node` o `bun`). En v1, una extensión con `runtime` queda `broken` |
 
@@ -142,4 +142,4 @@ Cada app tiene un modo, que la persona elige en sus Ajustes (capa de perfil). **
 1. **Ejemplos y referencia:** `data/extension-examples-v1.json` (manifiestos válidos e inválidos, capas, hash, estados y la tabla de modos) y su script, antes de la primera implementación.
 2. **[MCP v1 §3](nu9ve-mcp-v1.md#3-permiso-por-sesión-y-registro-de-cambios)** (decidido por el usuario el 2026-11-28: se escribe al cerrar este borrador): hoy la primera edición de una sesión abre un diálogo y vale 60 minutos. Con los modos, Auto no pregunta lo reversible y Preguntar pregunta cada vez. Hace falta una versión menor de MCP v1 que diga que el diálogo sigue el modo de la app que lo adoptó.
 3. **Windows:** las carpetas sin virtualizar y el llavero (Credential Manager).
-4. **Primer usuario:** nove con NASA (fuente); el segundo, Clipper con sus plantillas ([orden](../docs/suite-extensions-next.md#7-orden-propuesto)).
+4. **Primer usuario:** nove con NASA (fuente); el segundo, Clipper con sus plantillas ([orden](https://github.com/nu9ve/inner-core/blob/main/docs/suite-extensions-next.md#7-orden-propuesto)).

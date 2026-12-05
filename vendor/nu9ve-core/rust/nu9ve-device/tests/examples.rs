@@ -79,17 +79,17 @@ fn a_device_is_created_once_renamed_and_replaced_when_copied() {
         (outcome, &again["device_id"]),
         (Outcome::Existing, &first["device_id"])
     );
-    let renamed = rename(&path, "M4").unwrap();
+    let renamed = rename(&path, "M2").unwrap();
     assert_eq!(
         (renamed["name"].as_str(), &renamed["device_id"]),
-        (Some("M4"), &first["device_id"])
+        (Some("M2"), &first["device_id"])
     );
     // The same file on another machine: a new device that remembers where it came from.
     let (copy, outcome) = load_or_create(&path, Some("PLATFORM-B")).unwrap();
     assert_eq!(outcome, Outcome::ReplacedCopy);
     assert_ne!(copy["device_id"], first["device_id"]);
     assert_eq!(copy["previous_device_id"], first["device_id"]);
-    assert_eq!(copy["name"], "M4");
+    assert_eq!(copy["name"], "M2");
     // An invalid file is never overwritten.
     std::fs::write(&path, b"{").unwrap();
     assert!(load_or_create(&path, Some("PLATFORM-B")).is_err());

@@ -1,12 +1,12 @@
 # Identidad de volumen v1
 
-Estado: **propuesta** (2026-11-22). Es la segunda pieza de F0 en [varias máquinas, discos y nube](../docs/suite-devices.md#62-identidad-de-volumen--nu9ve-volume-v1-contrato-nuevo-cierra-a3s6) y responde a la [auditoría A3](../docs/audits/fable-audit-2026-11-10.md#a3--la-identidad-de-un-disco-no-viaja-entre-equipos-ni-entre-sistemas) (brief S6). Define cómo se reconoce un disco en cualquier máquina y sistema, aunque se monte con otro nombre, y cómo varias apps escriben en él sin pisarse. Las decisiones del usuario del 2026-11-22 están en la [§12](#12-decisiones). Ejemplos: [`data/volume-examples-v1.json`](../data/volume-examples-v1.json).
+Estado: **vigente** desde el 2026-12-04; la usan nüün y nove ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Es la segunda pieza de F0 en [varias máquinas, discos y nube](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#62-identidad-de-volumen--nu9ve-volume-v1-contrato-nuevo-cierra-a3s6) y responde a la auditoría A3 (documento retirado) (brief S6). Define cómo se reconoce un disco en cualquier máquina y sistema, aunque se monte con otro nombre, y cómo varias apps escriben en él sin pisarse. Las decisiones del usuario del 2026-11-22 están en la [§12](#12-decisiones). Ejemplos: [`data/volume-examples-v1.json`](../data/volume-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Volumen» o «disco» es un sistema de archivos montado (una partición). «Marcador» es `.nu9ve/volume.json`. «Observador» es el proceso que mira los discos conectados: una app, o el agente de la suite más adelante.
 
 ## 0. Para qué y para qué no
 
-- **Para** saber que el MEDIA501 que se conecta hoy a la M1 es el mismo que ayer estuvo en la M4, aunque se monte como `/Volumes/MEDIA501 1` o como `E:`; para que una raíz de datos apunte a un disco y no a una ruta ([`nu9ve-data-v1` §3](nu9ve-data-v1.md#3-respuesta)); y para que lo que describe al disco viaje con él (§8).
+- **Para** saber que el MEDIA501 que se conecta hoy a la M1 es el mismo que ayer estuvo en la M2, aunque se monte como `/Volumes/MEDIA501 1` o como `E:`; para que una raíz de datos apunte a un disco y no a una ruta ([`nu9ve-data-v1` §3](nu9ve-data-v1.md#3-respuesta)); y para que lo que describe al disco viaje con él (§8).
 - **No** protege contra alguien que copia el disco a propósito: el marcador es un archivo. El segundo factor (§3) detecta las copias de archivos habituales, no un clon por bloques (§6).
 - **No** reemplaza el catálogo de nüün ni dice qué hay en el disco. Eso lo dice el índice de cada app (§8).
 - **No** decide qué se puede borrar. Liberar espacio sigue exigiendo los recibos verificados de la app dueña.
@@ -31,7 +31,7 @@ En la raíz del volumen: `.nu9ve/volume.json`.
 | --- | --- | --- |
 | `contract` | Sí | `"nu9ve-volume/1"` |
 | `volume_id` | Sí | UUID 4 en minúsculas, con guiones. Es la identidad del disco en la suite |
-| `role` | Sí | `archive` (archivo: MEDIA), `work` (disco de trabajo: ESSD, XSSD) u `other` |
+| `role` | Sí | `archive` (archivo: MEDIA), `work` (disco de trabajo) u `other` |
 | `label` | Sí | El nombre del volumen al registrarlo, 1 a 64 caracteres sin control. Es histórico: el nombre actual lo da el sistema |
 | `registered_at` | Sí | RFC 3339 en UTC con `Z` |
 | `registered_by` | Sí | `device_id` del [dispositivo](nu9ve-device-v1.md) que lo registró y `app` (como en el [registro](nu9ve-registry-v1.md#2-archivo): `^[a-z][a-z0-9-]{0,31}$`) |
@@ -129,7 +129,7 @@ Ante `suspect` o `duplicate`, la app pregunta y la persona elige:
 | `other` | Igual que `work` |
 
 - **Debe:** una app no escribe ni borra en la carpeta de otra, ni en `.nu9ve/` fuera de la suya. Leer, sí.
-- **Debe:** dentro de su carpeta, una app escribe desde una sola máquina a la vez. Es así por construcción, porque el disco está montado en una sola máquina. Llevar una copia del proyecto a otra máquina por red es F3a ([varias máquinas §6.4](../docs/suite-devices.md#una-app-en-dos-máquinas)).
+- **Debe:** dentro de su carpeta, una app escribe desde una sola máquina a la vez. Es así por construcción, porque el disco está montado en una sola máquina. Llevar una copia del proyecto a otra máquina por red es F3a ([varias máquinas §6.4](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#una-app-en-dos-máquinas)).
 - **No debe:** abrir por red (SMB, AFP) una base de datos SQLite de un disco. En el disco conectado a esta máquina, sí.
 
 ## 8. Carpeta de cada app e índice
@@ -161,7 +161,7 @@ Ante `suspect` o `duplicate`, la app pregunta y la persona elige:
 - **HFS+ en Windows:** no se lee. Estado `unreadable`. La app lo dice; no ofrece registrarlo.
 - **NTFS en macOS:** se lee y no se escribe. Si tiene marcador, se reconoce; si no, queda `unmarked` y no se puede registrar desde la Mac.
 - **Cualquier disco de sólo lectura:** igual que NTFS en macOS.
-- **exFAT y FAT** no tienen diario y guardan hora local ([auditoría A5](../docs/audits/fable-audit-2026-11-10.md#a5--nombres-fechas-y-durabilidad-dependen-del-sistema-de-archivos)). El marcador lleva su hora en UTC, escrita por la app, y no depende de la hora del archivo.
+- **exFAT y FAT** no tienen diario y guardan hora local (auditoría A5 (documento retirado)). El marcador lleva su hora en UTC, escrita por la app, y no depende de la hora del archivo.
 - **Sin Windows a mano:** las reglas de Windows están escritas y en los ejemplos, sin probar en una máquina real (decisión del usuario, §12).
 
 ## 10. Ejemplos
@@ -170,7 +170,7 @@ Ante `suspect` o `duplicate`, la app pregunta y la persona elige:
 
 ## 11. Adopción
 
-Quién registra, observa o escribe su carpeta está en [adopción por app](../docs/adoption.md#nu9ve-volume-v1).
+Quién registra, observa o escribe su carpeta está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-volume-v1).
 
 ## 12. Decisiones
 

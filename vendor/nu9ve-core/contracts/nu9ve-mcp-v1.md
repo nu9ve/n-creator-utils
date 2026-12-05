@@ -1,6 +1,6 @@
 # Servidores MCP de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-09). Define cómo una app de la suite expone su estado a un agente (Claude Code u otro cliente MCP) para que cada app pueda sumar su servidor con las mismas reglas de seguridad, nombres y permisos. La base es la **segunda iteración del MCP de nove**: el servidor de lectura de WN6 ([A16](../../nove/docs/decisions.md#a16--avisos-fuera-de-la-app-broker-otc-de-sólo-lectura-y-mcp-local-2026-11-06)) más los cambios de agente con permiso por sesión ([A25](../../nove/docs/decisions.md#a25--cambios-de-agente-por-mcp-con-permiso-por-sesión-2026-11-07), [A27](../../nove/docs/decisions.md#a27--el-agente-aplica-directamente-sin-propuesta-pendiente-2026-11-07), [agent-v1](../../nove/docs/contracts/agent-v1.md)). Lo que en nove es su «v2» es aquí la **v1 de la suite**. Escribir la regla no la da por adoptada: ver [adopción](#adopción).
+Estado: **propuesta** (2026-11-09). Define cómo una app de la suite expone su estado a un agente (Claude Code u otro cliente MCP) para que cada app pueda sumar su servidor con las mismas reglas de seguridad, nombres y permisos. La base es la **segunda iteración del MCP de nove**: el servidor de lectura de WN6 (A16 (nove)) más los cambios de agente con permiso por sesión (A25 (nove), A27 (nove), agent-v1 (nove)). Lo que en nove es su «v2» es aquí la **v1 de la suite**. Escribir la regla no la da por adoptada: ver [adopción](#adopción).
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -42,7 +42,7 @@ Cada herramienta pertenece a un nivel, y su nivel se ve en sus `annotations` y e
 
 ## 3. Permiso por sesión y registro de cambios
 
-Tomado de nove [agent-v1](../../nove/docs/contracts/agent-v1.md):
+Tomado de nove agent-v1:
 
 - **Debe:** la primera edición de una sesión del agente abre **un** diálogo nativo con el nombre del cliente (`clientInfo.name`), qué puede tocar y que se puede deshacer. Por defecto es «No». Si se acepta, dura 60 minutos en ese proceso y cada respuesta dice cuánto queda (`edit_permission_minutes_left`).
 - **Debe:** cada edición queda en el registro **Cambios de agente** de la app, en la misma transacción que el cambio. Guarda agente, hora, tipo, objetivo, un resumen en palabras y el estado anterior y posterior. Deshacer escribe el estado anterior como versión nueva y nunca borra. Sin cambio real no hay registro.
@@ -107,7 +107,7 @@ Candidato a crate común (`nu9ve-mcp`) cuando otra app con motor Rust lo necesit
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-mcp-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-mcp-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 

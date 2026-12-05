@@ -1,6 +1,6 @@
 # Catálogo de comandos v1
 
-Estado: **propuesta** (2026-11-28). Define el **catálogo de comandos de una app como datos**: cada cosa que la app sabe hacer se declara una vez, con un id estable, y de esa entrada salen el menú, la paleta, el panel de atajos, el control del aparato ([surface](nu9ve-surface-v1.md)), el nodo de un flujo y la herramienta MCP ([`mcp_tools_v1`](../docs/suite-mcp.md#4-herramientas-de-cada-app)). Es la base de las [extensiones](../docs/suite-extensions-next.md#2-la-idea-que-los-une-todo-es-una-acción-del-catálogo): una extensión sólo agrega comandos. Parte del catálogo con ids de SoundBender (`ShortcutCatalog`, `682396b`), del de surface y de las acciones tipadas de nove (`port-v1`: `next_steps.action`, el nodo `recipe.run`). Ejemplos: [`data/commands-examples-v1.json`](../data/commands-examples-v1.json), escritos por la referencia [`scripts/commands-examples.py`](../scripts/commands-examples.py). Decisión del usuario del 2026-11-28: contrato propio.
+Estado: **vigente** desde el 2026-12-04; la usan Stalker y Kyū ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define el **catálogo de comandos de una app como datos**: cada cosa que la app sabe hacer se declara una vez, con un id estable, y de esa entrada salen el menú, la paleta, el panel de atajos, el control del aparato ([surface](nu9ve-surface-v1.md)), el nodo de un flujo y la herramienta MCP ([`mcp_tools_v1`](../docs/suite-mcp.md#4-herramientas-de-cada-app)). Es la base de las [extensiones](https://github.com/nu9ve/inner-core/blob/main/docs/suite-extensions-next.md#2-la-idea-que-los-une-todo-es-una-acción-del-catálogo): una extensión sólo agrega comandos. Parte del catálogo con ids de SoundBender (`ShortcutCatalog`, `682396b`), del de surface y de las acciones tipadas de nove (`port-v1`: `next_steps.action`, el nodo `recipe.run`). Ejemplos: [`data/commands-examples-v1.json`](../data/commands-examples-v1.json), escritos por la referencia [`scripts/commands-examples.py`](../scripts/commands-examples.py). Decisión del usuario del 2026-11-28: contrato propio.
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Comando» es una entrada del catálogo. Se llama así, y no «acción», para no confundirlo con [`nu9ve-action-v1`](nu9ve-action-v1.md), que es el progreso de una acción larga. [Interacción §1](nu9ve-interaction-v1.md#1-un-solo-catálogo) sigue diciendo qué debe tener el catálogo en la interfaz; este contrato dice su forma como datos y cómo sale del motor.
 
@@ -70,7 +70,7 @@ El primer problema, en este orden, da su código: `not_object`, `missing_field`,
 
 ## 3. Reversible e irreversible
 
-Decisión del usuario del 2026-11-28 ([extensiones §8](../docs/suite-extensions-next.md#8-decisiones-del-usuario-2026-11-28)): **es irreversible lo que el deshacer de la app no revierte**:
+Decisión del usuario del 2026-11-28 ([extensiones §8](https://github.com/nu9ve/inner-core/blob/main/docs/suite-extensions-next.md#8-decisiones-del-usuario-2026-11-28)): **es irreversible lo que el deshacer de la app no revierte**:
 
 - borrar datos de la persona sin papelera (media, una tarjeta, un proyecto, liberar espacio);
 - enviar o publicar fuera de la máquina (un mensaje, subir, publicar en un catálogo);
@@ -109,7 +109,7 @@ Lo demás, con deshacer, es reversible. Un comando irreversible lleva `irreversi
 | Stalker | `StalkerAction` con `kind` y `color` para surface | Ids, `level` y `title` en el mismo catálogo |
 | nüün, Clipper, Kyū, curado | Catálogos de atajos de interacción §1 a medias | Empezar por los ids |
 
-Encargos: [cada app](../docs/suite-adoption.md#el-catálogo-de-comandos).
+Encargos: [cada app](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md#el-catálogo-de-comandos).
 
 ## 7. Decisiones abiertas
 

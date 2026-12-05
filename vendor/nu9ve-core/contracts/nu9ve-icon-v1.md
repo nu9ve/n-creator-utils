@@ -1,6 +1,6 @@
 # Ícono de las apps de nu9ve v1
 
-Estado: propuesta (2026-11-29). El generador está en el core y cada app lo corre al empaquetar; ninguna app usa los íconos todavía.
+Estado: **vigente** desde el 2026-12-04; la usan nüün, Stalker, SoundBender, nove, Kyū, neuf y curado ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. El generador está en el core y cada app lo corre al empaquetar.
 
 Cada app tiene **dos íconos**: el **Bender**, por omisión, que es el de la línea futurista y lleva el nombre Bender, y el **original**, su throwback con el material de su país y su época. La persona elige cuál ve en Ajustes → Apariencia → Ícono. Los dos salen de un solo generador en [`brand/`](../brand/README.md), así que cambiar el chasis cambia todas las apps a la vez.
 
@@ -65,7 +65,7 @@ El generador escribe en `<salida>/<clave>/<variante>/`, con `<variante>` `bender
 - **Debe:** cada app fija el generador en su `vendor/nu9ve-core.paths` (`brand/scripts`, `brand/sources`, `brand/fonts.json` y este contrato) y lo corre **en su paso de empaquetado**, hacia una carpeta fuera de git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py <clave> --out <carpeta de build>`. Así, al volver a fijar el core, su siguiente build sale con los íconos al día, sin un commit de íconos.
 - **Debe:** desde una copia fijada el generador no escribe nada dentro de ella: `--out` va fuera de `vendor/nu9ve-core/` (si no, se niega), no deja `__pycache__` y baja las fuentes a la caché del usuario (§7). Así `sync-core.sh --check` sigue en verde.
 - **Debe:** generar es determinista: sin cambios de diseño da los mismos bytes (la fecha del PDF va fija con `SOURCE_DATE_EPOCH`).
-- **Debe:** los archivos no se editan en la app. Un cambio de diseño va al generador del core, con su entrada en el CHANGELOG, y llega a cada app con su siguiente fijado.
+- **Debe:** los archivos no se editan en la app. Un cambio de diseño va al generador del core, en su propio commit, y llega a cada app con su siguiente fijado.
 - **Debe:** los SVG no usan `<text>`: todo texto va como trazado (§7), así que se ven igual en cualquier máquina.
 
 ## 5. La preferencia
@@ -126,7 +126,7 @@ Corre en macOS con `rsvg-convert` y `magick` (Homebrew), `iconutil`, Pillow y fo
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-icon-v1).
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-icon-v1).
 
 ## Cambios
 

@@ -1,6 +1,6 @@
 # Acciones largas y su progreso v1
 
-Estado: **propuesta** (2026-11-26). Define el **registro de una acción larga** (copiar, verificar, respaldar, exportar, escanear) y el método común `action_progress` con el que un cliente lo lee. Así la misma vista ([interacción §7](nu9ve-interaction-v1.md#acciones-largas)), el agente o un supervisor muestran el progreso de cualquier motor sin saber de qué app es. Nace de la [propuesta de nüün](../docs/actions-next.md) y recoge lo que ya escriben nüün (`ActionMeter` en Python, `Meter` y `ActionProgress` en Rust) y Clipper (`ProgressPlan`). Ejemplos y vectores: [`data/action-examples-v1.json`](../data/action-examples-v1.json), escritos por la referencia [`scripts/action-examples.py`](../scripts/action-examples.py).
+Estado: **vigente** desde el 2026-12-04; la usan nüün, Clipper, nove, curado, Kyū y neuf ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define el **registro de una acción larga** (copiar, verificar, respaldar, exportar, escanear) y el método común `action_progress` con el que un cliente lo lee. Así la misma vista ([interacción §7](nu9ve-interaction-v1.md#acciones-largas)), el agente o un supervisor muestran el progreso de cualquier motor sin saber de qué app es. Nace de la [propuesta de nüün](https://github.com/nu9ve/inner-core/blob/main/docs/actions-next.md) y recoge lo que ya escriben nüün (`ActionMeter` en Python, `Meter` y `ActionProgress` en Rust) y Clipper (`ProgressPlan`). Ejemplos y vectores: [`data/action-examples-v1.json`](../data/action-examples-v1.json), escritos por la referencia [`scripts/action-examples.py`](../scripts/action-examples.py).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Motor» es el de [`nu9ve-engine-v1`](nu9ve-engine-v1.md); «cliente», quien lanza la acción o la muestra; «registro», el objeto de la §3.
 
@@ -187,8 +187,8 @@ python3 -I scripts/action-examples.py --server <motor> <args>
 
 ## Adopción
 
-Quién cumple qué está en [adopción por app](../docs/adoption.md#nu9ve-action-v1).
+Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-action-v1).
 
 ## Cambios
 
-Un campo o una etapa común nueva es una versión menor, con su línea en el [CHANGELOG](../CHANGELOG.md). Cambiar el significado de un campo o la regla de la §3.3 es `nu9ve-action/2`.
+Un campo o una etapa común nueva es una versión menor, con [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día en su commit. Cambiar el significado de un campo o la regla de la §3.3 es `nu9ve-action/2`.

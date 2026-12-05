@@ -4,11 +4,11 @@ description = "Canonical JSON byte-compatible with CPython's json.dumps, digests
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.0"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 # Mínimos que las apps ya tienen en su Cargo.lock; el Cargo.lock de este workspace fija la versión exacta que
-# se prueba aquí. Subir uno es un cambio de este crate con su entrada en el CHANGELOG.
+# se prueba aquí. Subir uno es un cambio de este crate en su propio commit.
 [dependencies]
 # Value como modelo de datos y lector de texto JSON. Sin `float_roundtrip` ni `arbitrary_precision`: los
 # límites que eso deja están en el contrato (§8). Activarlos cambia digests: sería nu9ve-json-v2.

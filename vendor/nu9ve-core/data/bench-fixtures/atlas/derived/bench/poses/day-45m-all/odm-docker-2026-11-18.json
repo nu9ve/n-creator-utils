@@ -39,6 +39,6 @@
     },
     "days_offset_max_m": 0.56
   },
-  "notes": "Bitácora, Iteración 22. Los 8 días del 4-11 nov en la reconstrucción principal (1,466); el 12 nov (zona nueva, 95-400 m de cualquier otro día) quedó 62 en la principal y 128 en 5 piezas alineadas por GPS; 40 de sus poses salen inclinadas > 10° (mosaic las excluye). Features limitadas por --max-concurrency 2. Disco: images 7.4 GB, features 2.2, undistorted/images 26, reconstruction*.json 1.1.",
+  "notes": "Fixture inventado: reconstrucción principal con una zona aparte alineada por GPS. Features limitadas por --max-concurrency 2.",
   "quality_time_s": 282.1
 }

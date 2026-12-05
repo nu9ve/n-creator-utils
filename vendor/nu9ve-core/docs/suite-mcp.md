@@ -1,6 +1,6 @@
 # `nu9ve mcp`: un servidor MCP para toda la suite
 
-Estado: **diseño con un primer corte de código** (2026-11-19): [`rust/nu9ve-ipc`](../rust/nu9ve-ipc/) y [`rust/nu9ve-mcp`](../rust/nu9ve-mcp/), sólo con socket Unix (macOS; Linux sólo para pruebas). Qué falta, en §10. Un solo servidor MCP que lee el [registro de motores](../contracts/nu9ve-registry-v1.md), habla con cada motor abierto y expone sus herramientas con el prefijo de su app, con las reglas de [MCP v1](../contracts/nu9ve-mcp-v1.md). Pedido en nove [data-hub §6](../../nove/docs/data-hub.md#6-una-sola-puerta-registro-de-motores-y-mcp-de-la-suite); el usuario decidió en [A49](../../nove/docs/decisions.md#a49--datos-de-toda-la-suite-en-nove-siete-decisiones-y-modelo-v1-2026-11-19) (decisión 4) que **convive** con `nove mcp` y el MCP de nüün hasta cubrir lo mismo con pruebas. El usuario aprobó el primer corte de código (§9).
+Estado: **en parte hecho.** [`rust/nu9ve-ipc`](../rust/nu9ve-ipc/) y [`rust/nu9ve-mcp`](../rust/nu9ve-mcp/) sirven `nu9ve mcp` dentro del binario del agente ([`nu9ve-agent-v1`](../contracts/nu9ve-agent-v1.md)), sólo con socket Unix (macOS; Linux sólo para pruebas). Falta probarlo con un cliente real y la parte de Windows (§10). Un solo servidor MCP que lee el [registro de motores](../contracts/nu9ve-registry-v1.md), habla con cada motor abierto y expone sus herramientas con el prefijo de su app, con las reglas de [MCP v1](../contracts/nu9ve-mcp-v1.md). Pedido en nove data-hub §6; por la decisión 4 de A49 (nove), **convive** con `nove mcp` y el MCP de nüün hasta cubrir lo mismo con pruebas.
 
 ## 1. Qué es
 
@@ -57,7 +57,7 @@ Para que el servidor no conozca apps, el **motor** publica su catálogo de herra
 - **Cambios:** el servidor vigila la carpeta del registro y, cuando una app se abre o se cierra, emite `notifications/tools/list_changed` (`capabilities.tools.listChanged: true`). Pide `mcp_tools` otra vez cuando el registro de una app cambia de `pid` o de `process_start_us`.
 - **Errores:** el `error.code` del motor llega como «`código`: explicación» con `isError: true` ([MCP v1 §1](../contracts/nu9ve-mcp-v1.md#1-protocolo)). Un motor que dejó de estar `live` entre `tools/list` y `tools/call` da «`not_running`: <app> no está abierta».
 
-Alternativa descartada (decisión 1): lanzar el MCP de cada app como hijo y reenviar. Funciona sin tocar las apps, pero exige ejecutar un comando leído de un archivo y deja el catálogo fuera del motor.
+Alternativa descartada ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#motor-registro-y-mcp)): lanzar el MCP de cada app como hijo y reenviar. Funciona sin tocar las apps, pero exige ejecutar un comando leído de un archivo y deja el catálogo fuera del motor.
 
 ## 5. Niveles y permiso por sesión
 
@@ -77,7 +77,7 @@ Lo de [MCP v1 §2 y §3](../contracts/nu9ve-mcp-v1.md#3-permiso-por-sesión-y-re
 
 ## 7. Qué sale de nove y qué no (mudar la pieza)
 
-Origen: nove `core/src/mcp.rs` (918 líneas, leído el 2026-11-19 en `64119a9`) y el cliente de `local.rs` y `pipe.rs`. Según la regla de [AGENTS](../AGENTS.md), mudar es un cambio propio: el crate nace aquí con lo genérico, y nove, en su repo, deja un enlace y fija la primera copia en el mismo paso cuando lo adopte.
+Origen: nove `core/src/mcp.rs` y el cliente de `local.rs` y `pipe.rs`. Según la regla de [AGENTS](../AGENTS.md), mudar es un cambio propio: el crate nace aquí con lo genérico, y nove, en su repo, deja un enlace y fija la primera copia en el mismo paso cuando lo adopte.
 
 | Pieza de nove | Destino | Qué cambia |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ Origen: nove `core/src/mcp.rs` (918 líneas, leído el 2026-11-19 en `64119a9`) 
 | Lectura del registro, vida por pid y hora de inicio | `nu9ve-ipc` | Nuevo |
 | Lista de herramientas de nove, `INSTRUCTIONS`, `library_root` | Se quedan en nove | Pasan a su motor como `mcp_tools` cuando nove adopte `mcp_tools_v1` |
 
-`nu9ve-ipc` y `nu9ve-mcp` son la Ola 3 de [qué se extrae](suite-adoption.md). Su condición era que nüün portara su MCP a Rust; `nu9ve mcp` la cumple de otra manera: es el segundo usuario del cliente de IPC y del servidor MCP, al lado de nove.
+`nu9ve-ipc` y `nu9ve-mcp` son la Ola 3 de [qué se extrae](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md). Su condición era que nüün portara su MCP a Rust; `nu9ve mcp` la cumple de otra manera: es el segundo usuario del cliente de IPC y del servidor MCP, al lado de nove.
 
 ## 8. Pruebas
 
@@ -107,17 +107,14 @@ Más, como pide [MCP v1 §6](../contracts/nu9ve-mcp-v1.md#6-validación), una pr
 
 ## 9. Decisiones abiertas
 
-1. **Decidido (el usuario, 2026-11-19): las herramientas salen del motor** (`mcp_tools`, §4), no del reenvío al MCP de cada app.
-2. **Decidido (el usuario, 2026-11-19): primer corte de código** en el core: `nu9ve-ipc` con socket Unix y registro, `nu9ve-mcp` con el bucle y las herramientas de la suite, binario `nu9ve`, pruebas con dos motores falsos.
-3. **Decidido (el usuario, 2026-11-19): de lo `personal`, sólo su forma** ([`nu9ve-data-v1` §6](../contracts/nu9ve-data-v1.md#6-privacidad)).
-4. ~~**Abierta: quién instala `nu9ve`.**~~ **Decidido (el usuario, 2026-11-22):** se instala una vez por máquina como agente propio ([`nu9ve-agent-v1`](../contracts/nu9ve-agent-v1.md)), desde un instalador o desde la app que lo traiga, empezando por nüün. Gana la versión más nueva. `nu9ve mcp` es el mismo binario. La propuesta de [varias máquinas, discos y nube §6.6](suite-devices.md#66-agente-de-la-suite--nu9ve-agent) haría de este binario también un agente que corre siempre, lo que inclina la balanza hacia una instalación propia.
+No queda ninguna. Las herramientas salen del motor (`mcp_tools`, §4), de lo `personal` sólo se da su forma ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#motor-registro-y-mcp)), y `nu9ve` se instala una vez por máquina como agente propio, desde un instalador o desde la app que lo traiga, empezando por nüün; gana la versión más nueva ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#máquinas-discos-y-red)). `nu9ve mcp` es el mismo binario.
 
 ## 10. Primer corte (2026-11-19)
 
 | Pieza | Qué hace | Falta |
 | --- | --- | --- |
 | `nu9ve-ipc` | Lee, escribe y borra registros (§1 a §6 del contrato), vida con `proc_pidinfo` (macOS) y `/proc` (Linux), cliente de socket con `lstat`, uid del par y un marco por conexión | Windows: `GetProcessTimes`, usuario del proceso, cliente de pipe y carpeta sin virtualizar. Hoy en Windows ningún registro está vivo |
-| `nu9ve-mcp` | Bucle JSON-RPC, `tools/list` con prefijo y niveles, `tools/call` con permiso por app (60 min) y diálogo por acción, `list_changed` cada segundo, `suite_engines`, `suite_data_catalog` (con páginas), `suite_projects`, `engine_info` antes de usar un motor, `_untrusted` limpio, tope de 200 KiB. `catalog` valida y agrega `nu9ve-data-v1` igual que `scripts/data-examples.py` | Diálogo en Windows. Prueba con un cliente real (Claude Code `/mcp`). Ninguna app sirve todavía `mcp_tools` ni `data_catalog` ni se registra |
-| Binario `nu9ve` | `nu9ve mcp [--allow-actions]`, `nu9ve --version` | Quién lo instala (§9, decisión 4) |
+| `nu9ve-mcp` | Bucle JSON-RPC, `tools/list` con prefijo y niveles, `tools/call` con permiso por app (60 min) y diálogo por acción, `list_changed` cada segundo, `suite_engines`, `suite_data_catalog` (con páginas), `suite_projects`, `engine_info` antes de usar un motor, `_untrusted` limpio, tope de 200 KiB. `catalog` valida y agrega `nu9ve-data-v1` igual que `scripts/data-examples.py` | Diálogo en Windows. Prueba con un cliente real (Claude Code `/mcp`). nove ya se registra y publica `data_catalog` |
+| Binario `nu9ve` | `nu9ve mcp [--allow-actions]`, `nu9ve --version`; es el binario del agente | — |
 
 Pruebas (`cargo test -p nu9ve-ipc -p nu9ve-mcp`): los ejemplos de los dos contratos en Rust, y `tests/two_engines.rs`, con el binario real y dos motores falsos que sirven marcos de [`nu9ve-engine`](../rust/nu9ve-engine/) en sockets privados, más un registro de pid reutilizado. Cubren todo lo de §8 menos el socket de otro usuario, que no se puede crear sin privilegios (sí se prueba uno con permisos de grupo).

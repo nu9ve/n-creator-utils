@@ -74,7 +74,7 @@ final class Folder {
 @Test func theFileIsCreatedPrivateChangedAndNeverOverwrittenWhenInvalid() throws {
     let folder = Folder()
     #expect(try Nu9veProfiles.read(at: folder.file) == nil)
-    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Erik", kind: "person"),
+    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Eva", kind: "person"),
                              deviceID: device, now: now)
     let doc = try Nu9veProfiles.change(
         at: folder.file, Nu9veProfiles.upsertAppChange("e64", app: "fake", library: "/qa/fake", isDefault: true), now: now)
@@ -107,7 +107,7 @@ final class Folder {
 @Test func aFileOthersCanReadIsNotTrusted() throws {
     let folder = Folder()
     let doc = try Nu9veProfiles.change(
-        at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Erik", kind: "person"), now: now)
+        at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Eva", kind: "person"), now: now)
     chmod(folder.file.path, 0o644)
     #expect(throws: ProfilesError.invalid("unsafe_permissions")) { try Nu9veProfiles.read(at: folder.file) }
     chmod(folder.file.path, 0o600)
@@ -116,7 +116,7 @@ final class Folder {
 
 @Test func aHeldLockIsBusyAfterFiveSeconds() throws {
     let folder = Folder()
-    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Erik", kind: "person"))
+    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Eva", kind: "person"))
     let fd = open(folder.file.path + ".lock", O_RDWR)
     #expect(flock(fd, LOCK_EX) == 0)
     defer { close(fd) }
@@ -149,7 +149,7 @@ func expectNothingLost(_ file: URL, profiles: Int, apps: Int) throws {
 
 @Test func concurrentSwiftWritersLoseNothing() throws {
     let folder = Folder()
-    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Erik", kind: "person"),
+    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Eva", kind: "person"),
                              deviceID: device, now: now)
     swiftWriters(folder.file, prefix: "app", count: 8)
     try expectNothingLost(folder.file, profiles: 9, apps: 8)
@@ -162,7 +162,7 @@ let rustWriter = ProcessInfo.processInfo.environment["NU9VE_PROFILES_RUST_WRITER
 @Test(.enabled(if: rustWriter != nil, "needs NU9VE_PROFILES_RUST_WRITER (scripts/check-swift.sh)"))
 func swiftAndRustWritingAtOnceLoseNothing() throws {
     let folder = Folder()
-    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Erik", kind: "person"),
+    try Nu9veProfiles.change(at: folder.file, Nu9veProfiles.createProfileChange("e64", displayName: "Eva", kind: "person"),
                              deviceID: device, now: now)
     var rust: [Process] = []
     for prefix in ["rusta", "rustb"] {

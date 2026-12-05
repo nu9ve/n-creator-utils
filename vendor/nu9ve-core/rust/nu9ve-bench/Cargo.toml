@@ -4,7 +4,7 @@ description = "Benchmark runs as an append-only NDJSON log (nu9ve-bench-v1): val
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.0"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]

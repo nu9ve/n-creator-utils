@@ -1,6 +1,6 @@
 # Artefactos de datos de la suite v1
 
-Estado: **propuesta** (2026-11-19). Define el **paquete** con el que una app entrega una gráfica, un mapa, una tabla o una comparación ya resueltos para que otra los use sin recalcularlos: Clipper como overlay en su timeline, `ai/video` como datos para un video, neuf en su proyecto. Los significados (dataset, revisión, receta, linaje, privacidad) son los de nove [modelo de datos v1](../../nove/docs/contracts/data-model-v1.md) §8, §12 y §13; este contrato fija sólo lo que **viaja entre apps**. Ejemplos, un paquete real y su validador: [`data/artifact-examples-v1.json`](../data/artifact-examples-v1.json), [`data/artifact-example-v1/`](../data/artifact-example-v1/) y [`scripts/artifact-examples.py`](../scripts/artifact-examples.py). En Rust, [`rust/nu9ve-artifact`](../rust/nu9ve-artifact/).
+Estado: **vigente** desde el 2026-12-04; la usan nove y Clipper ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define el **paquete** con el que una app entrega una gráfica, un mapa, una tabla o una comparación ya resueltos para que otra los use sin recalcularlos: Clipper como overlay en su timeline, `ai/video` como datos para un video, neuf en su proyecto. Los significados (dataset, revisión, receta, linaje, privacidad) son los de nove modelo de datos v1 §8, §12 y §13; este contrato fija sólo lo que **viaja entre apps**. Ejemplos, un paquete real y su validador: [`data/artifact-examples-v1.json`](../data/artifact-examples-v1.json), [`data/artifact-example-v1/`](../data/artifact-example-v1/) y [`scripts/artifact-examples.py`](../scripts/artifact-examples.py). En Rust, [`rust/nu9ve-artifact`](../rust/nu9ve-artifact/).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Productor» es la app que escribe el paquete; «consumidor», la que lo lee.
 
@@ -80,7 +80,7 @@ Cada archivo del paquete se declara así:
 
 ### 3.1 Documentos
 
-Versión menor del 2026-11-24 ([nove A95](../../nove/docs/decisions.md#a95--salidas-lienzos-por-proyecto-y-benchmarks-como-datos-2026-11-24)): la pestaña Salidas de nove exporta un lienzo como documento además de imagen.
+Versión menor del 2026-11-24 (nove A95): la pestaña Salidas de nove exporta un lienzo como documento además de imagen.
 
 - `documents` es opcional. Si está, es una lista de 1 a 4096 archivos (§3) con `media_type` `text/markdown`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (DOCX), `image/png` o `image/jpeg` (otra cosa que no sea una lista así es `bad_documents`). Puede llevar sólo imágenes: las demás páginas de una exportación a PNG.
 - Las imágenes de `documents` son las que citan los documentos o las páginas que no caben en el render (las rutas del Markdown son relativas a la carpeta del paquete). Pueden tener cualquier tamaño: no son cuadros del render.
@@ -111,7 +111,7 @@ Versión menor del 2026-11-24 ([nove A95](../../nove/docs/decisions.md#a95--sali
 
 ## 5. Receta
 
-`recipe` = `{"id":…, "version":…, "params":{…}}`, la de nove [modelo §8](../../nove/docs/contracts/data-model-v1.md#8-procedencia-y-linaje).
+`recipe` = `{"id":…, "version":…, "params":{…}}`, la de nove modelo §8.
 
 - **Debe:** `id` cumple `^[a-z0-9][a-z0-9._:-]{0,127}$`, `version` tiene de 1 a 32 caracteres y `params` es un objeto (puede ir vacío).
 - **Debe:** con la receta y el archivo `primary`, el productor vuelve a dibujar el mismo render. Los ids de elementos que usa una animación declarada (§8.2, `series:openmvs`) los define la receta.
@@ -130,7 +130,7 @@ Versión menor del 2026-11-24 ([nove A95](../../nove/docs/decisions.md#a95--sali
 
 ## 7. Privacidad
 
-`privacy` es la clase de nove [modelo §13](../../nove/docs/contracts/data-model-v1.md#13-privacidad): `public`, `restricted` o `personal`, de menos a más.
+`privacy` es la clase de nove modelo §13: `public`, `restricted` o `personal`, de menos a más.
 
 - **Debe:** la clase del artefacto es **al menos** la mayor de sus entradas (`privacy_below_inputs`). Una entrada de clase desconocida cuenta como `personal`.
 - **Debe:** lo `personal` no sale del equipo ni entra a un artefacto **sin una acción explícita de la persona que diga qué sale** ([catálogo §6](nu9ve-data-v1.md#6-privacidad)). El productor la registra en `release`:
@@ -197,7 +197,7 @@ Para quien vuelve a dibujar desde los datos exactos (`ai/video` con Remotion, a 
 
 ## 11. Adopción
 
-Quién produce y quién consume está en [adopción por app](../docs/adoption.md#nu9ve-artifact-v1).
+Quién produce y quién consume está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-artifact-v1).
 
 ## 12. Decisiones abiertas
 

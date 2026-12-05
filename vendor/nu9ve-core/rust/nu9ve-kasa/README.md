@@ -35,4 +35,4 @@ cargo run -p nu9ve-kasa --example probe 192.168.68.57/192.168.68.255 192.168.1.2
 (una dirección local y su *broadcast* por interfaz; sin argumentos, sólo el *broadcast* limitado). Sólo lee.
 
 Da una línea por aparato con su modelo, firmware y si pide KLAP, y después lo que lee de los antiguos. Esa
-lista es el cierre de L0c: decide si hace falta KLAP ([luces §7](../../docs/lights-next.md#7-kasa-y-la-cuenta-tp-link)).
+lista es el cierre de L0c: decide si hace falta KLAP ([luces §7](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md#7-kasa-y-la-cuenta-tp-link)).

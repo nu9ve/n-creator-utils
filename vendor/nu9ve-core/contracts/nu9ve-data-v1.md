@@ -1,6 +1,6 @@
 # Catálogo de datos de la suite v1
 
-Estado: **propuesta** (2026-11-19). Define `data_catalog`, el método con el que el motor de cada app dice qué datos tiene, para que otra app (nove en «Datos»), `nu9ve mcp` o una persona los vean juntos y los relacionen por proyecto, tiempo, lugar y entidad **sin copiarlos**. Los significados (proyecto, dataset, revisión, modalidad, ejes, privacidad) son los de nove [modelo de datos v1](../../nove/docs/contracts/data-model-v1.md), decididos por el usuario en [A49](../../nove/docs/decisions.md#a49--datos-de-toda-la-suite-en-nove-siete-decisiones-y-modelo-v1-2026-11-19); este contrato fija sólo lo que **viaja entre apps**. Ejemplos y vectores: [`data/data-examples-v1.json`](../data/data-examples-v1.json).
+Estado: **propuesta** (2026-11-19). Define `data_catalog`, el método con el que el motor de cada app dice qué datos tiene, para que otra app (nove en «Datos»), `nu9ve mcp` o una persona los vean juntos y los relacionen por proyecto, tiempo, lugar y entidad **sin copiarlos**. Los significados (proyecto, dataset, revisión, modalidad, ejes, privacidad) son los de nove modelo de datos v1, decididos por el usuario en A49 (nove); este contrato fija sólo lo que **viaja entre apps**. Ejemplos y vectores: [`data/data-examples-v1.json`](../data/data-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Catálogo» es la respuesta de un motor; «agregador», quien junta los de varias apps (nove, `nu9ve mcp`).
 
@@ -32,7 +32,7 @@ Un motor que sirve el catálogo lista `data_catalog_v1` en `capabilities` de su 
 
 ## 2. Clave de proyecto común
 
-`project_key` cumple `^[a-z0-9-]{1,64}$` (nove [modelo §2](../../nove/docs/contracts/data-model-v1.md#2-proyecto)).
+`project_key` cumple `^[a-z0-9-]{1,64}$` (nove modelo §2).
 
 - **Debe:** dentro de una app, una clave es un proyecto. **Entre apps, la misma clave es el mismo proyecto:** `subaereo` en nüün y `subaereo` en nove hablan de lo mismo.
 - **Debe:** ninguna app exige que otra tenga una clave, ni la crea en otra, ni le pide que la cree. Que una clave exista en una sola app es lo normal.
@@ -46,7 +46,7 @@ Algunos flujos los sugiere la suite a todas las personas, y conviene que todas l
 
 | Clave | Proyecto | Título por omisión | Desde |
 | --- | --- | --- | --- |
-| `conversaciones` | Las conversaciones de la persona con sus agentes (Claude Code, Codex, Claude Desktop…) en todas sus máquinas, juntas para analizarlas ([varias máquinas §6.5](../docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)) | «Mis conversaciones» (en: «My conversations») | 2026-11-22 |
+| `conversaciones` | Las conversaciones de la persona con sus agentes (Claude Code, Codex, Claude Desktop…) en todas sus máquinas, juntas para analizarlas ([varias máquinas §6.5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)) | «Mis conversaciones» (en: «My conversations») | 2026-11-22 |
 
 - **Debe:** la clave no se traduce: es un id. El título sí, y la persona puede cambiarlo como el de cualquier proyecto.
 - **Debe:** una clave conocida sigue todas las reglas de §2. Un proyecto con esa clave que la persona creó antes de que fuera conocida es el mismo proyecto.
@@ -82,7 +82,7 @@ Proyecto:
 | `parent_key` | Sí | Clave del padre **en esta app**, o `null`. Sin ciclos |
 | `state` | Sí | `active` o `archived`. Archivar no quita sus datasets del catálogo |
 
-Raíz (nove [modelo §9](../../nove/docs/contracts/data-model-v1.md#9-en-sitio)): `id` (cumple `^[a-z0-9][a-z0-9._-]{0,63}$`), `label` (texto corto) y `state` (`ok`, `missing`). **Conviene** `path` absoluto cuando la persona lo necesita para ubicarla; las rutas de los datasets van relativas a su raíz.
+Raíz (nove modelo §9): `id` (cumple `^[a-z0-9][a-z0-9._-]{0,63}$`), `label` (texto corto) y `state` (`ok`, `missing`). **Conviene** `path` absoluto cuando la persona lo necesita para ubicarla; las rutas de los datasets van relativas a su raíz.
 
 **Raíz en un disco** (versión menor del 2026-11-22). Una raíz que vive en un disco externo **conviene** que diga en qué disco, para que se encuentre aunque se monte con otro nombre o en otra máquina:
 
@@ -110,11 +110,11 @@ Raíz (nove [modelo §9](../../nove/docs/contracts/data-model-v1.md#9-en-sitio))
 
 - **Debe:** `id` cumple `^[a-z0-9][a-z0-9._:-]{0,127}$`, es único y **estable** dentro de la app: el mismo dataset tiene el mismo id mañana. La identidad en la suite es el par `(owner, id)`; el agregador la escribe `owner:id` (`nove:ds-12`).
 - **Debe:** `owner` es la app que sirve el catálogo: la que responde por el dataset y la única a la que se le piden sus bytes. Un agregador descarta (y cuenta) un dataset cuyo `owner` no es el `app` del catálogo.
-- **Puede:** `origin_key`, la clave de origen de nove [modelo §4](../../nove/docs/contracts/data-model-v1.md#4-dataset) (`9xmx:precios-tortilla`, `atlas:mission:<plan>`, `nuun:collection:claude-code`). Si dos apps listan algo con el mismo `origin_key`, hablan de la misma fuente, pero **siguen siendo dos datasets**: el agregador los muestra juntos, nunca los funde.
+- **Puede:** `origin_key`, la clave de origen de nove modelo §4 (`9xmx:precios-tortilla`, `atlas:mission:<plan>`, `nuun:collection:claude-code`). Si dos apps listan algo con el mismo `origin_key`, hablan de la misma fuente, pero **siguen siendo dos datasets**: el agregador los muestra juntos, nunca los funde.
 
 ### 4.2 Modalidad
 
-`modality` es una de las de nove [modelo §6](../../nove/docs/contracts/data-model-v1.md#6-modalidades): `table`, `series`, `geo_vector`, `raster`, `media`, `documents`, `conversations`, `graph`, más una de la suite:
+`modality` es una de las de nove modelo §6: `table`, `series`, `geo_vector`, `raster`, `media`, `documents`, `conversations`, `graph`, más una de la suite:
 
 - `files`: una carpeta de archivos de la que sólo se conocen tamaños y fechas, sin leer su contenido (las colecciones de nüün: `~/.claude`, `~/.codex`).
 
@@ -128,7 +128,7 @@ Raíz (nove [modelo §9](../../nove/docs/contracts/data-model-v1.md#9-en-sitio))
 
 ### 4.4 Ejes
 
-`axes` es un objeto con `time`, `place` y `entity`, cada uno **opcional**. Si falta, el dataset no lo expone (nove [modelo §7](../../nove/docs/contracts/data-model-v1.md#7-ejes-y-uniones)).
+`axes` es un objeto con `time`, `place` y `entity`, cada uno **opcional**. Si falta, el dataset no lo expone (nove modelo §7).
 
 | Eje | Campos |
 | --- | --- |
@@ -144,11 +144,11 @@ Raíz (nove [modelo §9](../../nove/docs/contracts/data-model-v1.md#9-en-sitio))
 
 ### 4.6 Dónde y hash
 
-- **Debe:** `storage` es `copied` (los bytes viven en la app) o `in_place` (fuera de ella, nove [modelo §9](../../nove/docs/contracts/data-model-v1.md#9-en-sitio)).
+- **Debe:** `storage` es `copied` (los bytes viven en la app) o `in_place` (fuera de ella, nove modelo §9).
 - **Debe** con `in_place`: `location` con `root_id` (una de `roots`) y `path` relativo a la raíz, con `/`, sin `..` ni `/` inicial. Con `copied`, `location` falta: dónde lo guarda la app es asunto suyo.
 - **Debe:** `state` es `ok` (está y coincide), `changed` (el sello no coincide), `missing` (no está la raíz o el archivo) o `unverified` (nunca se comprobó el hash).
 - **Puede:** `hash` = `{"algorithm":"sha256","value":<64 hex en minúsculas>,"of":"original|normalized|manifest","verified_at":<RFC 3339>}`. `of: manifest` es el hash del manifiesto de una carpeta, cuyo formato es de la app. Sin `hash`, el `state` no puede ser `ok`.
-- **Puede:** `revision`: `{"id":…, "collected_at":…, "published_at":…}` de la última revisión, con los tiempos de nove [modelo §5](../../nove/docs/contracts/data-model-v1.md#5-revisión), cada uno opcional salvo `id`.
+- **Puede:** `revision`: `{"id":…, "collected_at":…, "published_at":…}` de la última revisión, con los tiempos de nove modelo §5, cada uno opcional salvo `id`.
 
 ### 4.7 Proyectos del dataset
 
@@ -170,11 +170,11 @@ Lo que hace quien junta (nove, `nu9ve mcp`), con un caso completo en los ejemplo
 
 ## 6. Privacidad
 
-`privacy` (obligatorio) es la clase de nove [modelo §13](../../nove/docs/contracts/data-model-v1.md#13-privacidad): `public`, `restricted` o `personal`.
+`privacy` (obligatorio) es la clase de nove modelo §13: `public`, `restricted` o `personal`.
 
 - **Debe:** el catálogo entero, sea cual sea su clase, viaja sólo por el transporte local del motor. Ningún motor ni agregador lo envía por red, a un servicio o a un archivo fuera de la carpeta de la app.
 - **Debe:** un dataset `personal` nunca sale del equipo **salvo por una decisión explícita de la persona** sobre ese dataset o esa colección. Un artefacto, una exportación o un respaldo fuera del equipo **no** lo incluye sin una acción que diga qué sale. Llevarlo a **sus otros dispositivos emparejados** es una de esas decisiones: dura hasta que la quite, y viaja sólo por la [carpeta de intercambio](nu9ve-exchange-v1.md#6-privacidad) (decisión 4, §9).
-- **Debe:** un servidor MCP es una salida: lo que entrega llega al proveedor del modelo. Por eso, de un dataset `personal`, `nu9ve mcp` entrega sólo `owner`, `id`, `modality`, `privacy`, `size`, `state` y `axes.time`; nunca `title`, `description`, `tags`, `location`, `hash` ni sus proyectos. Ver [diseño §6](../docs/suite-mcp.md#6-privacidad) y la decisión 1 (§9).
+- **Debe:** un servidor MCP es una salida: lo que entrega llega al proveedor del modelo. Por eso, de un dataset `personal`, `nu9ve mcp` entrega sólo `owner`, `id`, `modality`, `privacy`, `size`, `state` y `axes.time`; nunca `title`, `description`, `tags`, `location`, `hash` ni sus proyectos. Ver [diseño §6](../docs/suite-mcp.md#6-datos-que-no-son-instrucciones-y-privacidad) y la decisión 1 (§9).
 - **Debe:** si una app no sabe la clase de un dataset, lo declara `personal`. Nunca baja de clase por omisión.
 
 ## 7. Ejemplos y vectores
@@ -190,11 +190,11 @@ Lo que hace quien junta (nove, `nu9ve mcp`), con un caso completo en los ejemplo
 
 ## 8. Adopción
 
-Quién sirve el catálogo está en [adopción por app](../docs/adoption.md#nu9ve-data-v1).
+Quién sirve el catálogo está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-data-v1).
 
 ## 9. Decisiones
 
-1. **Decidido (el usuario, 2026-11-19): de lo `personal`, `nu9ve mcp` entrega sólo la forma** (§6), porque lo que pasa por MCP llega al proveedor del modelo. Las conversaciones de agentes quedan fuera del alcance de un agente salvo su tamaño y fechas. Esto difiere de nove [modelo §14](../../nove/docs/contracts/data-model-v1.md#14-mcp), que las deja leer con `_untrusted`: nove decide si su propio MCP sigue esta regla.
-2. **`files` como modalidad de la suite.** No está en nove [modelo §6](../../nove/docs/contracts/data-model-v1.md#6-modalidades). nove puede mapearla a la suya o sumarla.
-3. **Versión menor del 2026-11-22**, decidida con [varias máquinas, discos y nube](../docs/suite-devices.md) (F0): raíz en un disco (§3) y claves conocidas (§2.1), empezando por `conversaciones`. Sólo suma campos opcionales y un significado: `contract` sigue siendo `nu9ve-data/1` y ningún catálogo que ya era válido deja de serlo.
-4. **Decidido (el usuario, 2026-11-22): lo personal entre los dispositivos de la persona.** Sale del equipo sólo cuando la persona lo decide: subirlo, respaldarlo en un disco o verlo «en todas mis máquinas». Una vez decidido, se analiza junto desde todas ([varias máquinas §6.5](../docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)). Cambia la regla de §6 aflojándola: un motor o un agregador que ya la cumplía la sigue cumpliendo, así que es una versión menor. Lo que entrega `nu9ve mcp` no cambia.
+1. **Decidido (el usuario, 2026-11-19): de lo `personal`, `nu9ve mcp` entrega sólo la forma** (§6), porque lo que pasa por MCP llega al proveedor del modelo. Las conversaciones de agentes quedan fuera del alcance de un agente salvo su tamaño y fechas. Esto difiere de nove modelo §14, que las deja leer con `_untrusted`: nove decide si su propio MCP sigue esta regla.
+2. **`files` como modalidad de la suite.** No está en nove modelo §6. nove puede mapearla a la suya o sumarla.
+3. **Versión menor del 2026-11-22**, decidida con [varias máquinas, discos y nube](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md) (F0): raíz en un disco (§3) y claves conocidas (§2.1), empezando por `conversaciones`. Sólo suma campos opcionales y un significado: `contract` sigue siendo `nu9ve-data/1` y ningún catálogo que ya era válido deja de serlo.
+4. **Decidido (el usuario, 2026-11-22): lo personal entre los dispositivos de la persona.** Sale del equipo sólo cuando la persona lo decide: subirlo, respaldarlo en un disco o verlo «en todas mis máquinas». Una vez decidido, se analiza junto desde todas ([varias máquinas §6.5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)). Cambia la regla de §6 aflojándola: un motor o un agregador que ya la cumplía la sigue cumpliendo, así que es una versión menor. Lo que entrega `nu9ve mcp` no cambia.

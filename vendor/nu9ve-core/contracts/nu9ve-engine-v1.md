@@ -1,6 +1,6 @@
 # Protocolo de un motor detrás de una app v1
 
-Estado: **propuesta** (2026-11-16). Escribe como regla de la suite lo que ya hablan tres motores: `rpc-serve` y `rpc` de nüün (Python `media/cli.py` y Rust `nuun-engine`), `clipper-engine/1` de Clipper (Python `engine_rpc.py` y Rust `clipper-core serve`) y el IPC enmarcado de nove (`serve-stdio`, `serve-unix`, `serve-pipe`). Ninguno cambia por este documento; lo que cada uno hace distinto y cómo llega a v1 está en la [§12](#12-diferencias-por-app-y-camino-a-v1). Ejemplos para probar clientes y servidores: [`data/engine-examples-v1.json`](../data/engine-examples-v1.json).
+Estado: **vigente** desde el 2026-12-04; la usan Clipper, nüün y SoundBender; nove en transición ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Escribe como regla de la suite lo que ya hablan tres motores: `rpc-serve` y `rpc` de nüün (Python `media/cli.py` y Rust `nuun-engine`), `clipper-engine/1` de Clipper (Python `engine_rpc.py` y Rust `clipper-core serve`) y el IPC enmarcado de nove (`serve-stdio`, `serve-unix`, `serve-pipe`). Ninguno cambia por este documento; lo que cada uno hace distinto y cómo llega a v1 está en la [§12](#12-diferencias-por-app-y-camino-a-v1). Ejemplos para probar clientes y servidores: [`data/engine-examples-v1.json`](../data/engine-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Motor» es el proceso que responde; «cliente», la app (o la herramienta) que lo lanza y le pregunta; «oráculo», el motor de referencia contra el que se compara otro (hoy, el de Python).
 
@@ -318,7 +318,7 @@ Desde el 2026-11-22 el paquete de Swift del core trae el cliente de este contrat
 | Ciclo de vida (§8) | Arranque perezoso; plazo vencido o caída cierran el proceso y fallan lo pendiente. El primer reinicio es inmediato y los siguientes esperan 10 s, el doble cada vez, hasta 320 s, con `engine_unavailable` y `retry_after_seconds` mientras tanto. Cierre: stdin, 0,5 s, `SIGTERM`, 0,5 s, `SIGKILL` |
 | Leases (§6.4) | `openLease(_:_:release:)`: un proceso propio, aviso si muere, `release()` y `close()` (EOF) |
 
-Lo prueban los 20 casos de motor de la §11, enviados crudos por el transporte del cliente a un motor de prueba del paquete y, con `NU9VE_ENGINE_LIVE_PROBE`, al motor real de una app; qué pasó dónde está en [adopción](../docs/adoption.md#nu9ve-engine-v1). No cubre: marcos (nove), el modo de una vez (nüün `rpc`), la lectura de los dos sobres de nove y la sombra, que siguen en cada app.
+Lo prueban los 20 casos de motor de la §11, enviados crudos por el transporte del cliente a un motor de prueba del paquete y, con `NU9VE_ENGINE_LIVE_PROBE`, al motor real de una app; qué pasó dónde está en [adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-engine-v1). No cubre: marcos (nove), el modo de una vez (nüün `rpc`), la lectura de los dos sobres de nove y la sombra, que siguen en cada app.
 
 **Neuf** es su primer usuario previsto: fija `swift` con su `sync-core.sh`, abre `clipper-core serve` con `expectedProtocol: "clipper-engine/1"` y llama a las vistas de M8 (`review_item`, `preview_item`, `effective_timeline`, `effective_transcript`, `project_summary`) sin Python; con `not_ported`, la app avisa o usa su respaldo.
 
@@ -336,4 +336,4 @@ Del usuario. Todas están decididas; cada una es regla en la sección que nombra
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-engine-v1).
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-engine-v1).

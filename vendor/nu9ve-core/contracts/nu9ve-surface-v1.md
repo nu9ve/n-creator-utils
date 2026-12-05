@@ -1,6 +1,6 @@
 # Un controlador para toda la suite v1
 
-Estado: **propuesta** (2026-11-27), implementada en el agente `nu9ve` 0.3.0 (C3c, macOS) con pruebas de clientes falsos; ninguna app la usa todavía. Transporte decidido por el usuario el mismo día: un socket local con marcos (§2). Dice cómo un mismo controlador físico sirve a varias apps a la vez: el **agente `nu9ve`** ([`nu9ve-agent-v1`](nu9ve-agent-v1.md)) es el único que abre el aparato y pinta sus luces, y cada app le declara su catálogo, le avisa sus estados y recibe sus acciones. La pidió el usuario después de M0 de Stalker ([diseño §7](../../stalker/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#7-dirección-un-controlador-para-toda-la-suite)). El perfil del aparato y el mapa de cada app son de [`nu9ve-controller-map-v1`](nu9ve-controller-map-v1.md).
+Estado: **vigente** desde el 2026-12-04; la usan el agente, con Stalker, SoundBender y nüün como clientes ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Transporte: un socket local con marcos (§2). Dice cómo un mismo controlador físico sirve a varias apps a la vez: el **agente `nu9ve`** ([`nu9ve-agent-v1`](nu9ve-agent-v1.md)) es el único que abre el aparato y pinta sus luces, y cada app le declara su catálogo, le avisa sus estados y recibe sus acciones. La pidió el usuario después de M0 de Stalker ([diseño §7](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#7-dirección-un-controlador-para-toda-la-suite)). El perfil del aparato y el mapa de cada app son de [`nu9ve-controller-map-v1`](nu9ve-controller-map-v1.md).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Superficie» es el aparato visto por la suite: sus controles, sus luces y quién manda en cada uno. «Página» es la app que el aparato controla ahora. «Zona» son controles que pertenecen a una app aunque no tenga la página.
 
@@ -108,7 +108,7 @@ Agente → app:
 
 ### 4.1 Efectos
 
-Versión menor del 2026-11-29 (agente 0.5.0), de la [propuesta de efectos](../docs/surface-effects-next.md). Una app declara un efecto **una vez** y el agente dibuja los cuadros: una app al fondo se frena, y el agente es el único dueño del aparato y de su reloj. La app cambia el efecto cuando cambia su sentido (más energía, otra fase), nunca a cada cuadro.
+Versión menor del 2026-11-29 (agente 0.5.0), de la propuesta de efectos (documento retirado). Una app declara un efecto **una vez** y el agente dibuja los cuadros: una app al fondo se frena, y el agente es el único dueño del aparato y de su reloj. La app cambia el efecto cuando cambia su sentido (más energía, otra fase), nunca a cada cuadro.
 
 App → agente:
 
@@ -225,7 +225,7 @@ Versión menor del 2026-11-29 (agente 0.5.0).
 
 ## Adopción
 
-Quién cumple qué está en [adopción por app](../docs/adoption.md#nu9ve-surface-v1).
+Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-surface-v1).
 
 ## 10. Decisiones abiertas
 
@@ -241,4 +241,4 @@ Quién cumple qué está en [adopción por app](../docs/adoption.md#nu9ve-surfac
 - **2026-11-28, `nu9ve agent` 0.3.1:** `pinned` en `page`; el socket aparece ya privado; regla de los mapas sin `zones`. Lo encontró Stalker en su QA de C3d.
 - **2026-11-27, con C3c:** `focus` en lugar de `NSWorkspace` (decisión del usuario); `device` en `page`; `port` en `devices`; `color` en el catálogo y el orden de las luces; la ruta del socket en `engine_info`; `suite.json` en la raíz; una conexión por app. Sigue siendo `nu9ve-surface/1`: nadie la usaba.
 
-Un tipo de mensaje o un campo opcional nuevo es una versión menor, con su línea en el [CHANGELOG](../CHANGELOG.md). Cambiar el significado de un mensaje o las reglas de dueño de la §1 es `nu9ve-surface/2`.
+Un tipo de mensaje o un campo opcional nuevo es una versión menor, con [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día en su commit. Cambiar el significado de un mensaje o las reglas de dueño de la §1 es `nu9ve-surface/2`.

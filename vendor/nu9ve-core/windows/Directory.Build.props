@@ -10,6 +10,7 @@
     <LangVersion>latest</LangVersion>
     <Company>nu9ve</Company>
     <Product>nu9ve</Product>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
     <SatelliteResourceLanguages>es-MX;es;en-US;en</SatelliteResourceLanguages>
   </PropertyGroup>
   <!-- In an app's pinned copy (<app>/vendor/nu9ve-core/windows) bin/ and obj/ would land inside the copy, and

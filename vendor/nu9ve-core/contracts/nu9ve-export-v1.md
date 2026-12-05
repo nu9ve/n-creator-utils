@@ -1,6 +1,6 @@
 # Exportar un dataset v1
 
-Estado: **propuesta** (2026-11-22). Define `data_export`, el método con el que el agente de una máquina pide al motor dueño de un dataset sus bytes, **listos en un archivo**, para darlos a otra máquina que los pidió por la [carpeta de intercambio](nu9ve-exchange-v1.md#7-pedidos). Es lo que hace que `suite_pull {dataset}` de la M1 reciba el GeoJSON de baches que una app procesó en la M4 sin que nadie lo ofrezca a mano. Ejemplos y vectores: [`data/export-examples-v1.json`](../data/export-examples-v1.json).
+Estado: **propuesta** (2026-11-22). Define `data_export`, el método con el que el agente de una máquina pide al motor dueño de un dataset sus bytes, **listos en un archivo**, para darlos a otra máquina que los pidió por la [carpeta de intercambio](nu9ve-exchange-v1.md#7-pedidos). Es lo que hace que `suite_pull {dataset}` de la M1 reciba el GeoJSON de baches que una app procesó en la M2 sin que nadie lo ofrezca a mano. Ejemplos y vectores: [`data/export-examples-v1.json`](../data/export-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Motor» es el de la app dueña ([motor](nu9ve-engine-v1.md)); «agente», el de la máquina ([agente](nu9ve-agent-v1.md)).
 
@@ -106,7 +106,7 @@ Cuando una máquina emparejada pide un dataset `owner:id` ([intercambio §7](nu9
 
 ## 7. Adopción
 
-[Adopción por app](../docs/adoption.md#nu9ve-export-v1).
+[Adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-export-v1).
 
 ## 8. Decisiones
 

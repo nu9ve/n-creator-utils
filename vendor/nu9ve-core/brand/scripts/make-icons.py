@@ -106,7 +106,7 @@ def make_mark(folder, svg):
 
 def write_mark_pdf(svg, path, pdf):
     """mark.pdf sin máscara: CoreGraphics dibuja vacía la máscara de luminancia que cairo escribe desde mark.svg,
-    así que en macOS el PDF no se veía (CHANGELOG, 2026-11-30). Una marca sin recortes sale vectorial, con sus
+    así que en macOS el PDF no se veía (2026-11-30). Una marca sin recortes sale vectorial, con sus
     trazos en negro. Una que recorta con negro dentro de la máscara (neuf, nove) no tiene equivalente sin
     máscara ni resta de trazados: sale como imagen de alfa de 24 veces 20 pt, que macOS escala nítida."""
     match = re.search(r"<mask[^>]*><rect[^>]*/>(<g transform=.*</g>)</mask>", svg, re.S)

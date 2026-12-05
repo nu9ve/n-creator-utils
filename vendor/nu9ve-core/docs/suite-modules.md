@@ -1,6 +1,6 @@
 # Apps con y sin la parte privada
 
-Estado: **propuesta** (2026-11-22), pedida por el usuario el mismo día que se creó `nu9ve/inner-core`. Dice cómo una app usa lo privado sin dejar de compilar y funcionar sola. Ejemplo: que Clipper y su TUI se puedan compilar sin ningún módulo interno, y que la misma app gane funciones cuando sí los tiene. Relacionados: [licencias](licensing.md), [varias máquinas, discos y nube §9](suite-devices.md#9-público-y-privado-qué-va-dónde), [cómo se comparte](suite-sharing.md).
+Estado: **decidido** en lo principal (2026-12-04): lo privado de cuenta y nube va en `nu9ve-cloud`, un proceso aparte y firmado que lanza el agente, y las apps abiertas no tienen build privada ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#nube-cuenta-y-equipos)). `nu9ve/inner-core` sigue sin código hasta F2. Dice cómo una app usa lo privado sin dejar de compilar y funcionar sola. Relacionados: [licencias](licensing.md), [varias máquinas, discos y nube §9](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#9-público-y-privado-qué-va-dónde), cómo se comparte (documento retirado).
 
 ## 1. Tres capas, tres repos
 
@@ -16,17 +16,26 @@ Estado: **propuesta** (2026-11-22), pedida por el usuario el mismo día que se c
 
 ## 2. La regla principal: las apps piden lo privado, no lo enlazan
 
-Casi todo lo privado de la suite es **cuenta, nube y dispositivos**. Eso vive en un solo proceso por máquina, el agente `nu9ve` ([varias máquinas §6.6](suite-devices.md#66-agente-de-la-suite--nu9ve-agent)), que es el único que enlaza `inner-core`.
+Casi todo lo privado de la suite es **cuenta, nube y dispositivos**. Eso vive en un solo proceso por máquina, el agente `nu9ve` ([varias máquinas §6.6](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#66-agente-de-la-suite--nu9ve-agent)), que es el único que enlaza `inner-core`.
 
 - Una app le pregunta al agente por el protocolo de siempre ([`nu9ve-engine-v1`](../contracts/nu9ve-engine-v1.md)) y mira sus `capabilities` (`cloud_v1`, `devices_v1`…). Si el agente no está, o está pero sin nube, la app funciona igual y esas funciones no aparecen.
 - Así **la app no cambia** entre la build pública y la privada: el código que pide la nube es público, porque es un cliente del protocolo, y lo privado está del otro lado del socket.
 - Es lo mismo que ya hace `nu9ve mcp`: si una app no está abierta, sus herramientas no aparecen.
 
+**Del lado del agente, lo privado es otro proceso** (decidido el 2026-12-04). El agente `nu9ve` es público y no enlaza `inner-core`. Lo privado vive en `nu9ve-cloud`, un binario aparte y firmado:
+
+- el agente lo encuentra en un lugar fijo y lo lanza sólo si su firma lleva el Team ID de la suite, igual que el [registro §10](../contracts/nu9ve-registry-v1.md#10-apps-instaladas-versión-menor-del-2026-11-28) con el motor de otra app;
+- le habla por [`nu9ve-engine-v1`](../contracts/nu9ve-engine-v1.md) y reenvía `cloud_v1` (y lo que sume) a las apps;
+- sus tokens y llaves van al llavero con acceso sólo para ese binario;
+- si falla o no está, el agente sigue: controlador, luces, MCP e intercambio local no dependen de él.
+
+Se descartaron un agente privado que reemplaza al público (dos builds del mismo agente, el público sin probar, y la nube arrastrando al controlador si falla) y una biblioteca cargada dentro del agente (sin interfaz binaria estable en Rust y con todos los permisos del agente). `nu9ve-cloud` no es una extensión: es de primera parte y firmado, aunque se descubre y se anuncia de la misma forma.
+
 Clipper, con esta regla: su TUI y su CLI compilan y corren sin `inner-core`, sin red y sin cuenta. Si el agente tiene sesión, Clipper ve `cloud_v1` y ofrece, por ejemplo, «subir este artefacto». El TUI no enlaza nada privado.
 
 ## 3. Cuando una app sí tiene que enlazar algo privado
 
-Por ejemplo, una función de pago que corre dentro de la app, o un conector que no tiene sentido en el agente. Entonces el código privado va en un **paquete aparte**, que depende de la app pública. La app pública nunca depende de él:
+Por ejemplo, la activación de una app de pago, o un conector que no tiene sentido en el agente. **Las apps abiertas** (nüün, Clipper, curado, Kyū, `ai/video`) **no tienen build privada** (decidido el 2026-12-04): todo lo de cuenta y nube les llega por el agente. Entonces el código privado va en un **paquete aparte**, que depende de la app pública. La app pública nunca depende de él:
 
 ```text
 <app>/
@@ -51,11 +60,11 @@ Por ejemplo, una función de pago que corre dentro de la app, o un conector que 
 
 ## 4. Apps privadas para siempre
 
-nove, SoundBender, neuf y las que nunca se vayan a abrir pueden fijar `inner-core` directamente en `vendor/nu9ve-inner-core/`, sin carpeta `private/`. Conviene igual que lo de cuenta y nube pase por el agente (§2): así una sola sesión de la cuenta sirve a todas las apps de la máquina, y nada se repite.
+Las de pago (SoundBender, neuf, nove y jiu) pueden fijar `inner-core` directamente en `vendor/nu9ve-inner-core/`, sin carpeta `private/`. Conviene igual que lo de cuenta y nube pase por el agente (§2): así una sola sesión de la cuenta sirve a todas las apps de la máquina, y nada se repite.
 
 ## 5. Cómo se fija `inner-core`
 
-Con el mismo mecanismo que el core ([cómo se comparte §4](suite-sharing.md#4-cómo-lo-consume-una-app)): una lista de rutas en `vendor/nu9ve-inner-core.paths` (o `private/vendor/…`), una copia exacta con `SOURCE` y `MANIFEST.sha256`, y `--check` en el gate.
+Con el mismo mecanismo que el core (cómo se comparte §4 (documento retirado)): una lista de rutas en `vendor/nu9ve-inner-core.paths` (o `private/vendor/…`), una copia exacta con `SOURCE` y `MANIFEST.sha256`, y `--check` en el gate.
 
 **Hecho el 2026-11-22 (U1).** `scripts/sync-core.sh` maneja los dos repos sin romper a las apps que ya lo usan:
 
@@ -73,7 +82,7 @@ La misma regla que el core: una pieza entra cuando dos apps la usan igual o cuan
 
 | Pieza | Cuándo | De dónde |
 | --- | --- | --- |
-| `nu9ve-cloud`: sesión de la cuenta, registro del dispositivo con DPoP, envío cifrado de la carpeta de intercambio | F2 de [varias máquinas](suite-devices.md#10-fases), con el OAuth de Fractos listo | Nace genérica |
+| `nu9ve-cloud`: sesión de la cuenta, registro del dispositivo con DPoP, envío cifrado de la carpeta de intercambio | F2 de [varias máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#10-fases), con el OAuth de Fractos listo | Nace genérica |
 | Cifrado de punta a punta y recuperación con passkey | F2 | Nace genérica |
 | Eventos de actividad para los logros de Fractos | F2 | Nace genérica |
 | Licencias y activación de apps de pago | Cuando la primera app se venda (SoundBender, según [licencias §4](licensing.md#4-modelos-para-una-app)) | — |
@@ -83,5 +92,4 @@ Lo que es protocolo local (identidad de dispositivo y de volumen, carpeta de int
 
 ## 7. Decisiones abiertas
 
-1. Si las builds privadas de las apps que pueden abrirse (Clipper, curado) viven en `private/` dentro de su repo mientras sea privado, o desde ya en un repo aparte por app.
-2. Cómo se distribuye el agente con nube: un binario privado firmado que reemplaza al público, o el público más un plugin.
+Las dos se decidieron el 2026-12-04 ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#público-privado-y-negocio)): las apps abiertas no tienen build privada, y el agente con nube es el público más el proceso `nu9ve-cloud`. Queda, técnica, cómo llega `nu9ve-cloud` a la máquina: lo trae una app de pago o se baja al iniciar sesión ([preguntas](https://github.com/nu9ve/inner-core/blob/main/docs/preguntas.md#técnicas-las-decide-la-primera-app-que-llegue)).

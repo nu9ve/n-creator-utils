@@ -4,7 +4,7 @@ description = "Reader of the suite's recording signal (nu9ve-recording-v1): vali
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.0"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]

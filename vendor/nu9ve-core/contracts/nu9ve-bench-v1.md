@@ -1,6 +1,6 @@
 # Registro de benchmarks v1
 
-Estado: **propuesta** (2026-11-21). Versiones menores: 2026-11-24 (§6.1, sólo calidad) y 2026-11-25 (§5.1 `resources` y §5.2 `soak`). Define cómo una app de la suite guarda lo que mide, para que las corridas se puedan comparar entre motores (Python ↔ Rust), commits, máquinas y apps, y para que nove las muestre como datos. Nace de nove [data-hub §9b](../../nove/docs/data-hub.md#9b-benchmarks-como-datos-pedido-del-usuario-2026-11-19-propuesta) (su S10) y de lo que ya miden Atlas (`atlas_vision/engines/bench.py`), Clipper (`scripts/tui_flow_bench.py`), nüün, curado y SoundBender (dorados). Su primer usuario es la M0 del [cierre de la migración de Clipper](../../clipper/docs/2026-11-21-rust-migration-closure.md#benchmark-de-referencia).
+Estado: **vigente** desde el 2026-12-04; la usan Clipper, nüün y nove ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Versiones menores: 2026-11-24 (§6.1, sólo calidad) y 2026-11-25 (§5.1 `resources` y §5.2 `soak`). Define cómo una app de la suite guarda lo que mide, para que las corridas se puedan comparar entre motores (Python ↔ Rust), commits, máquinas y apps, y para que nove las muestre como datos. Nace de nove data-hub §9b (su S10) y de lo que ya miden Atlas (`atlas_vision/engines/bench.py`), Clipper (`scripts/tui_flow_bench.py`), nüün, curado y SoundBender (dorados). Su primer usuario es la M0 del [cierre de la migración de Clipper](https://github.com/nu9ve/clipper/blob/main/docs/2026-11-21-rust-migration-closure.md#benchmark-de-referencia).
 
 Ejemplos: [`data/bench-examples-v1.json`](../data/bench-examples-v1.json). Referencia en Python: [`scripts/nu9ve_bench.py`](../scripts/nu9ve_bench.py). En Rust: [`rust/nu9ve-bench`](../rust/nu9ve-bench/).
 
@@ -147,7 +147,7 @@ Dos corridas con las mismas entradas (los mismos `sha256`) midieron lo mismo.
 
 ### 5.1 Recursos a lo largo de una corrida
 
-Versión menor del 2026-11-25 ([nove A96](../../nove/docs/decisions.md#a96--filtros-globales-mapa-de-calor-interactivo-comentarios-y-recursos-2026-11-25)). Un pico (`peak_memory`) no dice si la memoria crece sin parar: hace falta la serie.
+Versión menor del 2026-11-25 (nove A96). Un pico (`peak_memory`) no dice si la memoria crece sin parar: hace falta la serie.
 
 - **Debe:** `resources` es un objeto con exactamente `interval_ms`, `rss_bytes` y `cpu_ms`.
   - `interval_ms`: entero ≥ 1, el intervalo nominal de muestreo. La primera muestra es al empezar y la última al terminar; el productor puede tomar otras fuera del intervalo (al acabar el calentamiento), así que el tiempo de cada muestra es aproximado.
@@ -189,7 +189,7 @@ Versión menor del 2026-11-25. Una **corrida de resistencia** repite la misma op
 
 ### 6.1 Corrida de sólo calidad
 
-Versión menor del 2026-11-24 ([nove A95](../../nove/docs/decisions.md#a95--salidas-lienzos-por-proyecto-y-benchmarks-como-datos-2026-11-24)). Hay mediciones sin tiempo: un hito de un modelo que sólo dice cuánto acierta (los AUC de `evolucion.json` de Atlas).
+Versión menor del 2026-11-24 (nove A95). Hay mediciones sin tiempo: un hito de un modelo que sólo dice cuánto acierta (los AUC de `evolucion.json` de Atlas).
 
 - **Debe** al lector: una corrida `ok` sin `wall_ms` (o sin `metrics`) es válida cuando `category` es `quality` y `quality` es una lista no vacía. En cualquier otra categoría, o con `quality` vacía o ausente, sigue siendo `missing_metrics`.
 - **Conviene:** `repeats` y `warmup` en 0 y sin `metrics`. Si trae métricas, valen las reglas de §5.
@@ -255,7 +255,7 @@ nove lee los registros como fuente «Benchmarks» (su S10): una suite es un data
 
 ## 13. Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-bench-v1).
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-bench-v1).
 
 ## 14. Decisiones abiertas
 

@@ -1,6 +1,6 @@
 # Sonido de tema de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-10), parte de la [auditoría Fable](../docs/audits/fable-audit-2026-11-10.md). Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya. Fuera de Fractos nada de esto está implementado, y escribirlo no lo da por adoptado.
+Estado: **propuesta** (2026-11-10), parte de la auditoría Fable (documento retirado). Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya. Fuera de Fractos nada de esto está implementado, y escribirlo no lo da por adoptado.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -44,7 +44,7 @@ Lo que el v2 ofrece:
 - **Debe:** una app de la suite nombra la versión de receta que reproduce.
 - El v1 queda para iOS hasta que migre. Ninguna app nueva lo adopta.
 
-**Lo que esta página no pudo leer.** La receta canónica y más probada es la de la **web** (TypeScript), y ese repositorio no está en la máquina donde se escribió este contrato. Todo lo que aquí se dice del v2 sale del puerto de Swift y de los documentos de Fractos. Una sesión en la Mac, con `nu9ve.xyz` delante, debe confirmar la lista de gestos, los límites del reproductor y los niveles contra `packages/lib/src/audio/engine` antes de que este contrato deje de ser propuesta ([brief S19](../docs/audits/session-briefs-2026-11-10.md#s19--confirmar-el-contrato-de-sonido-contra-la-web)).
+**Lo que esta página no pudo leer.** La receta canónica y más probada es la de la **web** (TypeScript), y ese repositorio no está en la máquina donde se escribió este contrato. Todo lo que aquí se dice del v2 sale del puerto de Swift y de los documentos de Fractos. Una sesión en la Mac, con `nu9ve.xyz` delante, debe confirmar la lista de gestos, los límites del reproductor y los niveles contra `packages/lib/src/audio/engine` antes de que este contrato deje de ser propuesta (brief S19 (documento retirado)).
 
 **Niveles: una pregunta abierta para esa sesión.** Según `ios-fractos`: `docs/DESIGN_SYSTEM.md`, la tabla de niveles de la web se midió con un compresor que arranca hundido, así que en vivo los gestos cortos suenan hasta 12 dB por encima de su objetivo; el puerto nativo se calibró sin ese compresor. Si es así, la web y la Mac no suenan al mismo volumen relativo. Decidir cuál es el correcto y, si es el nativo, llevar la corrección a la web: es la única forma de que «todos usan los mismos sonidos» sea literal.
 
@@ -105,7 +105,7 @@ Fractos ya empareja cada tema con un material (`ios-fractos`: `docs/DESIGN_SYSTE
 
 - **Debe:** la voz la da el skin. No hay un selector de voz aparte.
 - **Debe:** si el usuario cambia de skin, el cambio suena `shift` en la voz nueva.
-- La diferencia de nombres (`y2k` ↔ `chrome`, y los tres skins de la suite que Fractos no tiene) debe resolverse en el [tema §5](nu9ve-theme-v1.md#5-catálogo-de-skins) ([auditoría C8](../docs/audits/fable-audit-2026-11-10.md#c8--tres-vocabularios-de-tema-y-dos-de-sonido)).
+- La diferencia de nombres (`y2k` ↔ `chrome`, y los tres skins de la suite que Fractos no tiene) debe resolverse en el [tema §5](nu9ve-theme-v1.md#5-catálogo-de-skins) (auditoría C8 (documento retirado)).
 
 ## 4. Cómo llegan los sonidos a cada app
 
@@ -118,14 +118,14 @@ Fractos ya empareja cada tema con un material (`ios-fractos`: `docs/DESIGN_SYSTE
 
 **Recomendación por plataforma:**
 
-- **Mac (nüün, SoundShop, nove, neuf, kyu):** el motor Swift. Es la misma decisión pendiente que `NuMacShell`: copiarlo con comentario de origen o mudarlo al repo común ([auditoría C9](../docs/audits/fable-audit-2026-11-10.md#c9--los-contratos-de-la-suite-viven-en-el-repo-de-una-app)). `FractosSoundV2` sólo depende de `FractosCore` para registrar.
+- **Mac (nüün, SoundShop, nove, neuf, kyu):** el motor Swift. Es la misma decisión pendiente que `NuMacShell`: copiarlo con comentario de origen o mudarlo al repo común (auditoría C9 (documento retirado)). `FractosSoundV2` sólo depende de `FractosCore` para registrar.
 - **Windows, primera adopción (nüün):** camino **A**. Sirve para resolver lo que no es DSP: señales en los controles, Ajustes, reglas de silencio, latencia y reproducción. Lo que el reproductor sí conserva con archivos: el lugar (paneo al reproducir), los límites de redisparo, el máximo de voces y la fatiga.
 - **Después:** camino **B**, cuando una segunda app que no es de Apple lo adopte o cuando la dirección y la duración importen. El método para medirlo ya existe en Fractos: la misma referencia y las mismas tolerancias que usó el puerto de Swift. Lo único de Apple en el motor es `Accelerate`.
 
 Para el camino A:
 
 - **Qué se exporta:** por voz y gesto, 3 variantes; para `tab` y `nav`, además las direcciones −1 y +1; para `expand` y `collapse`, la duración por defecto. Estéreo a 48 kHz.
-- **De qué motor sale.** El usuario quiere que toda la suite use los mismos sonidos, y el motor real y más probado es el de la web. Hay dos orígenes posibles y la sesión de la Mac elige uno ([S19](../docs/audits/session-briefs-2026-11-10.md#s19--confirmar-el-contrato-de-sonido-contra-la-web)):
+- **De qué motor sale.** El usuario quiere que toda la suite use los mismos sonidos, y el motor real y más probado es el de la web. Hay dos orígenes posibles y la sesión de la Mac elige uno (S19 (documento retirado)):
   - **La web** (canónico): `ios-fractos`: `scripts/generate-sound-reference.ts --wav` ya renderiza cada celda con el motor de la web en Chrome, pero **antes de normalizar** y con dos rarezas de Chrome que el puerto nativo evita. Para servir de paquete, cada archivo se lleva después a su objetivo de sonoridad (`FRACTOS_LEVEL_TARGETS`) midiéndolo, sin depender de ninguna de las dos tablas de niveles.
   - **El puerto de Swift:** `FractosSoundEngine.render` ya entrega el sonido calibrado y sin rarezas. Es el mismo sonido dentro de las tolerancias de sus pruebas, no bit a bit.
 - **Manifiesto:** versión de receta, commit del motor de origen, y por archivo la sonoridad y el pico medidos más su hash.
@@ -225,7 +225,7 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-sound-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-sound-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 

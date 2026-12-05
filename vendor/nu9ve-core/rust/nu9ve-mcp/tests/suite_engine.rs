@@ -1,5 +1,5 @@
 //! The agent as the `suite` engine, seen through `nu9ve mcp`: two QA machines share an exchange folder,
-//! the M4 has a fake engine with a catalog, the M1 serves its agent, and an MCP client asks the M1.
+//! the M2 has a fake engine with a catalog, the M1 serves its agent, and an MCP client asks the M1.
 //! The fake app takes its name and catalog from data/data-examples-v1.json, so this file names none.
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 
@@ -204,23 +204,23 @@ fn suite_record(engines: &Path) -> Option<Record> {
 fn the_suite_engine_through_nu9ve_mcp() {
     let tmp = tempfile::tempdir().unwrap();
     let exchange = tmp.path().join("exchange");
-    let (m1, m4) = (
+    let (m1, m2) = (
         Machine::new(tmp.path(), "m1"),
-        Machine::new(tmp.path(), "m4"),
+        Machine::new(tmp.path(), "m2"),
     );
     let id1 = m1.ok(&["init"])["device_id"].as_str().unwrap().to_owned();
-    let b = m4.ok(&["init"]);
+    let b = m2.ok(&["init"]);
     let id4 = b["device_id"].as_str().unwrap().to_owned();
-    m4.ok(&["name", "M4"]);
-    for m in [&m1, &m4] {
+    m2.ok(&["name", "M2"]);
+    for m in [&m1, &m2] {
         m.ok(&["exchange", exchange.to_str().unwrap()]);
         m.ok(&["publish"]);
     }
     m1.ok(&["pair", &id4, b["shown"].as_str().unwrap()]);
     let a = m1.ok(&["status"]);
-    m4.ok(&["pair", &id1, a["shown"].as_str().unwrap()]);
+    m2.ok(&["pair", &id1, a["shown"].as_str().unwrap()]);
 
-    // The M4: an app with a catalog, a disk mounted, the personal dataset shared between machines.
+    // The M2: an app with a catalog, a disk mounted, the personal dataset shared between machines.
     let (app, mut catalog) = catalog_with_personal();
     // Small enough to travel whole (the example's collection is larger than 64 MiB).
     let personal = catalog["datasets"]
@@ -242,7 +242,7 @@ fn the_suite_engine_through_nu9ve_mcp() {
         .to_owned();
     // Its app exports the personal dataset (nu9ve-export-v1): a small file, ready when asked.
     let exports = Exports::default();
-    let personal_file = m4.root.join("export/personal.ndjson");
+    let personal_file = m2.root.join("export/personal.ndjson");
     std::fs::create_dir_all(personal_file.parent().unwrap()).unwrap();
     std::fs::write(&personal_file, b"{\"turn\":1}\n{\"turn\":2}\n").unwrap();
     let local_id = personal["id"].as_str().unwrap();
@@ -251,7 +251,7 @@ fn the_suite_engine_through_nu9ve_mcp() {
         ready(local_id, &personal_file, "application/x-ndjson"),
     );
     let _engine = fake_engine(
-        &m4.engines(),
+        &m2.engines(),
         &tmp.path().join("sockets"),
         &app,
         catalog.clone(),
@@ -261,10 +261,10 @@ fn the_suite_engine_through_nu9ve_mcp() {
         .as_str()
         .unwrap()
         .to_owned();
-    std::fs::create_dir_all(m4.root.join("volumes/MEDIA501/.nu9ve")).unwrap();
-    std::fs::write(m4.root.join("volumes/MEDIA501/.nu9ve/volume.json"), marker).unwrap();
-    m4.ok(&["share", &personal_id]);
-    let written = m4.ok(&["publish"]);
+    std::fs::create_dir_all(m2.root.join("volumes/MEDIA501/.nu9ve")).unwrap();
+    std::fs::write(m2.root.join("volumes/MEDIA501/.nu9ve/volume.json"), marker).unwrap();
+    m2.ok(&["share", &personal_id]);
+    let written = m2.ok(&["publish"]);
     assert!(
         written["written"]
             .as_array()
@@ -315,7 +315,7 @@ fn the_suite_engine_through_nu9ve_mcp() {
     let other = &devices["devices"][0];
     assert_eq!(other["device_id"], id4.as_str());
     assert_eq!(other["paired"], true);
-    assert_eq!(other["name_untrusted"], "M4");
+    assert_eq!(other["name_untrusted"], "M2");
     assert_eq!(other["catalogs"][0]["app"], app.as_str());
     assert_eq!(other["volumes"], 1);
     assert!(
@@ -418,7 +418,7 @@ fn the_suite_engine_through_nu9ve_mcp() {
     );
     assert!(changes.contains("\"agent\":\"Prueba\""));
 
-    // A dataset its app exports: asked by MCP on the M1, exported by the engine on the M4, received.
+    // A dataset its app exports: asked by MCP on the M1, exported by the engine on the M2, received.
     // Shared between machines, the personal one goes whole; MCP never asks an engine for bytes itself.
     assert!(!client.names().iter().any(|n| n.contains("export")));
     assert!(exports.asked().is_empty());
@@ -426,7 +426,7 @@ fn the_suite_engine_through_nu9ve_mcp() {
         .call("suite_pull", json!({"from": id4, "dataset": personal_id}))
         .unwrap();
     assert_eq!(pulled["status"], "pending");
-    let answered = m4.ok(&["sync"]);
+    let answered = m2.ok(&["sync"]);
     assert_eq!(
         answered["trade"]["answered"].as_array().unwrap().len(),
         2,

@@ -4,7 +4,7 @@ description = "MIDI control reading, gesture detection, hardware profiles, light
 edition = "2024"
 rust-version = "1.89"
 version = "0.2.1"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]

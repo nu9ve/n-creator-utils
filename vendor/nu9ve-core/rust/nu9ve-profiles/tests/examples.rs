@@ -78,7 +78,7 @@ fn the_file_is_created_private_changed_and_never_overwritten_when_invalid() {
     let now = "2026-11-25T20:00:00Z";
     change_at(
         &path,
-        &create_profile_change("e64", "Erik", "person"),
+        &create_profile_change("e64", "Eva", "person"),
         Some(DEVICE),
         now,
     )
@@ -150,7 +150,7 @@ fn concurrent_writers_lose_nothing() {
     let now = "2026-11-25T20:00:00Z";
     change_at(
         &path,
-        &create_profile_change("e64", "Erik", "person"),
+        &create_profile_change("e64", "Eva", "person"),
         Some(DEVICE),
         now,
     )

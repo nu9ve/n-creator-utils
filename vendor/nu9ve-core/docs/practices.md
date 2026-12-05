@@ -1,6 +1,6 @@
 # Prácticas comunes de las apps
 
-Estado: **guía** (2026-11-22). Reúne lo que varias apps ya hacen igual, leído en sus repos ese día. Es la sesión U8 del [plan](suite-adoption.md#sesiones-de-unificación). No es un contrato y **no inventa reglas**: donde un contrato manda, enlaza a él, y donde las apps hacen cosas distintas, lo dice en «Diferencias» sin elegir. Si una app cambia cómo hace algo, cambia su fila aquí.
+Estado: **guía** (2026-11-22). Reúne lo que varias apps ya hacen igual, leído en sus repos ese día. Es la sesión U8 del plan (documento retirado). No es un contrato y **no inventa reglas**: donde un contrato manda, enlaza a él, y donde las apps hacen cosas distintas, lo dice en «Diferencias» sin elegir. Si una app cambia cómo hace algo, cambia su fila aquí.
 
 ## 1. QA aislada
 
@@ -9,7 +9,7 @@ La regla es de [macos-app-v1 §10](../contracts/macos-app-v1.md#10-validación):
 | App | Cómo se aísla | Dónde |
 | --- | --- | --- |
 | nüün | `NUUN_QA_ROOT` (y `NUUN_QA_SCRIPT`) | Motor y app |
-| nove | `NOVE_QA_ROOT`, más `NOVE_QA_ENGINE`, `NOVE_QA_MCP_CONFIRM` y `NOVE_QA_TOAST_LOG` | `dev-mac.sh` abre la app con su biblioteca en `.qa/` ([nove `docs/development.md`](../../nove/docs/development.md)) |
+| nove | `NOVE_QA_ROOT`, más `NOVE_QA_ENGINE`, `NOVE_QA_MCP_CONFIRM` y `NOVE_QA_TOAST_LOG` | `dev-mac.sh` abre la app con su biblioteca en `.qa/` |
 | SoundBender | `SOUNDSHOP_QA_ROOT`, más `SOUNDSHOP_QA_SHELL`, `SOUNDSHOP_QA_KEEP` y `SOUNDSHOP_QA_EXPECT_OPEN` | App; las copias de QA son otro bundle id («SoundBender QA.app») |
 | Stalker | `STALKER_QA_ROOT` (ruta absoluta), que hace de carpeta de inicio | README de Stalker |
 | neuf | `NEUF_QA_SERVICE_HOME` y `NEUF_QA_ENGINE_MODE` | Sus scripts `qa_*.py` |
@@ -34,7 +34,7 @@ Todas las apps se instalan con un script del repo, sin instalador, en la carpeta
 | SoundBender | `scripts/install.sh` | `~/Applications` (`SOUNDBENDER_INSTALL_DIR` para otra) | Se aparta en una carpeta de preparación y vuelve si falla | Se cierra por bundle id; las copias de QA no se tocan |
 | kyu | `scripts/install.sh` | `~/Applications` (`KYU_INSTALL_DIR`) | Se borra después de instalar | Nunca cierra un Kyū abierto |
 | Stalker | `scripts/install.sh` | `~/Applications` (`STALKER_INSTALL_DIR`) | No se guarda: se copia encima | Se cierra por bundle id |
-| nove | A mano ([nove `docs/development.md`](../../nove/docs/development.md)) | `/Applications/Nove.app` | Se respaldan antes **la app y su biblioteca**, en `~/Library/Application Support/nove-update-backups/<fecha>` | Se sustituye con la app cerrada |
+| nove | A mano | `/Applications/Nove.app` | Se respaldan antes **la app y su biblioteca**, en `~/Library/Application Support/nove-update-backups/<fecha>` | Se sustituye con la app cerrada |
 
 Lo que comparten casi todas:
 - **La copia nueva se prepara entera** (`ditto` o una copia de la carpeta) antes de tocar la instalada.
@@ -68,7 +68,7 @@ Cada app lo adopta en su sesión, en un cambio propio, y comprueba que su build 
 
 ## 3. El gate local
 
-Decisión del usuario del 2026-11-16 ([AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite), [CI sólo a mano](suite-adoption.md#ci-sólo-a-mano)): **el CI no corre en cada push**. Las pruebas se corren en local antes de cada commit, con un solo comando por repo:
+Decisión del usuario del 2026-11-16 ([AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite), [CI sólo a mano](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md#ci-sólo-a-mano)): **el CI no corre en cada push**. Las pruebas se corren en local antes de cada commit, con un solo comando por repo:
 
 | App | Gate | Incluye `sync-core.sh --check` |
 | --- | --- | --- |
@@ -87,12 +87,12 @@ Lo que comparten:
 
 ## 4. Lo compartido y su copia
 
-Las reglas son las de [AGENTS](../AGENTS.md) y [cómo se comparte](suite-sharing.md#4-cómo-lo-consume-una-app). Aquí, sólo cómo las cumplen las apps:
+Las reglas son las de [AGENTS](../AGENTS.md) y cómo se comparte (documento retirado). Aquí, sólo cómo las cumplen las apps:
 
 - **Fijar el core es un commit propio,** sin mezclar con otro trabajo. nüün y Clipper lo titulan «Fijar nu9ve/core en `<hash>`», y nove «Core fijado en `<hash>`».
 - **La copia no se edita.** Si algo compartido falla, el arreglo va al core y la app vuelve a fijar.
-- **Mudar una pieza al core:** el core recibe la pieza con su prueba y su línea en el CHANGELOG. La app de origen deja el enlace y fija la primera copia en el mismo paso (así se hizo con `nu9ve-json`, `NuMacShell`, `nu9ve-volumes` y `nu9ve-midi`).
-- **CHANGELOG por pieza** en el core. curado y SoundBender tienen además el suyo en `docs/CHANGELOG.md`.
+- **Mudar una pieza al core:** el core recibe la pieza con su prueba, en un commit que dice qué pieza y si rompe algo, y [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día. La app de origen deja el enlace y fija la primera copia en el mismo paso (así se hizo con `nu9ve-json`, `NuMacShell`, `nu9ve-volumes` y `nu9ve-midi`).
+- **Sin bitácora en el core:** el estado de hoy en [estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) y la historia en git. curado y SoundBender llevan su propio `docs/CHANGELOG.md`.
 - **Capas de ajustes: suite → app → perfil** (decisión del usuario, 2026-11-27). El core da el valor de la suite; una app lo sobrescribe para sí; un perfil de la persona lo sobrescribe dentro de esa app. Cada capa escribe sólo su archivo o su clave, como `controllers/suite.json` y `controllers/<perfil>/<app>.json` ([surface §6](../contracts/nu9ve-surface-v1.md#6-mapas-por-aparato-app-modo-y-perfil)).
 - **Lenguaje** (la misma decisión): la lógica que también necesita Windows va en Rust, una vez; lo propio del sistema va nativo en cada app. Si una pieza tiene versiones por lenguaje (`Nu9veMIDI`, `Nu9veRecording`), comparten vectores, y una versión que escribe un archivo compartido entre apps no escribe hasta pasar los mismos ejemplos que el crate. Ante la duda, lo más eficiente, robusto y confiable.
 
@@ -105,7 +105,7 @@ Lo pide [AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite) y lo hacen las 
 - las decisiones tomadas o abiertas;
 - qué falta.
 
-La sesión del core lo comprueba en el repo antes de registrarlo en [adopción](adoption.md). Por ejemplo, revisa los marcadores y los índices sobre los discos con la referencia del core.
+La sesión del core lo comprueba en el repo antes de registrarlo en [adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md). Por ejemplo, revisa los marcadores y los índices sobre los discos con la referencia del core.
 
 ## 6. Lo que hacen algunas apps y conviene replicar
 
@@ -126,7 +126,7 @@ Releído en los repos el 2026-11-28. Cada práctica, con quién ya la tiene; la 
 | `cargo deny` con el `deny.toml` del core en el gate | SoundBender (`validate.sh`) | Las demás con Rust: nüün, Clipper, nove, curado |
 | Respaldar la base antes de migrarla, y una copia diaria con `VACUUM INTO` | kyu (su decisión 9) | Las que migran una base SQLite: nüün, nove, Clipper |
 | `sys.dont_write_bytecode` para no dejar `__pycache__` dentro de `vendor/` | Clipper, nove y nüün | Las que corren Python de la copia |
-| Tipos de sesión (diseño, plan, aplicación, laboratorio, cierre) y una build por tanda | nove (`docs/workflow.md`) | Conviene leerlo antes de copiarlo: sirve en las apps con muchas sesiones a la vez |
+| Tipos de sesión (diseño, plan, aplicación, laboratorio, cierre) y una build por tanda | nove | Conviene leerlo antes de copiarlo: sirve en las apps con muchas sesiones a la vez |
 
 Dónde están hoy, app por app:
 
@@ -146,7 +146,7 @@ El CI está a mano en todas. nüün conserva un `.gitlab-ci.yml` sin remoto que 
 
 ## 7. Apps con controlador
 
-Lo que aprendió nüün en E2 ([efectos en el controlador](surface-effects-next.md)) al ser cliente de [`nu9ve-surface-v1`](../contracts/nu9ve-surface-v1.md) con el agente 0.5.0 y el Launchpad Pro, pedido por el usuario el 2026-11-30 para Stalker, SoundBender y las que vengan. El contrato dice qué se manda; esto, cómo lo hace bien una app.
+Lo que aprendió nüün en E2 (efectos en el controlador (documento retirado)) al ser cliente de [`nu9ve-surface-v1`](../contracts/nu9ve-surface-v1.md) con el agente 0.5.0 y el Launchpad Pro, pedido por el usuario el 2026-11-30 para Stalker, SoundBender y las que vengan. El contrato dice qué se manda; esto, cómo lo hace bien una app.
 
 - **Al salir, apagar y esperar antes del `bye`.** Acciones a `off`, efectos fuera, unos 350 ms y `bye`: `SurfaceClient.leave(after:then:)` de `Nu9veSurface`. En `applicationShouldTerminate`, `surface.leave { NSApp.reply(toApplicationShouldTerminate: true) }` y `return .terminateLater`. Desde la 0.5.1 el agente también apaga el aparato al irse la última app, pero así la app no depende de eso y otra app que siga conectada no hereda sus luces.
 - **La ventana cerrada, minimizada u oculta cuenta como «fuera».** La app apaga lo suyo (`off` y `stopAllEffects`) y lo vuelve a poner al volver. Escuchar `NSWindow.willCloseNotification`, `didMiniaturizeNotification` y `didDeminiaturizeNotification`, y `NSApplication.didHideNotification` y `didUnhideNotification`; `didBecomeActive` sigue siendo el `focus` (§5). Una app que se queda con la ventana cerrada (en la barra de menús) deja el aparato como si se hubiera ido.
@@ -159,4 +159,4 @@ Quién lo tiene hoy: nüün, todo (en su copia, con su `CatchupSurface.leave` y 
 
 ## 8. Mantener esta guía
 
-Una fila cambia cuando cambia lo que hace la app, con su línea en el CHANGELOG. Si una diferencia de las de arriba se vuelve un problema, la solución es una regla en un contrato (que sube de versión si rompe), no un cambio aquí.
+Una fila cambia cuando cambia lo que hace la app, y su commit. Si una diferencia de las de arriba se vuelve un problema, la solución es una regla en un contrato (que sube de versión si rompe), no un cambio aquí.

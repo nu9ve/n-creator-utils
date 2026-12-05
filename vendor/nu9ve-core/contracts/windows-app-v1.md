@@ -1,6 +1,6 @@
 # Apps de Windows de nu9ve v1
 
-Estado: **propuesta** (2026-11-07). Es el par de [apps de macOS v1](macos-app-v1.md): qué debe cumplir una app nativa de nu9ve en Windows 11 para sentirse de Windows, compartir motor y flujos con su versión de Mac y adoptar el [tema](nu9ve-theme-v1.md) y la [interacción](nu9ve-interaction-v1.md) de la suite. La referencia es **nove**, que ya tiene un cliente WinUI 3 sobre el mismo motor Rust que su app de Mac ([`apps/windows`](../../nove/apps/windows/README.md), decisiones [A14–A16](../../nove/docs/decisions.md#a14--windows-como-plataforma-activa-pocket-option-telegram-y-mcp-2026-11-05), [matriz de plataformas](../../nove/docs/native-platforms.md)). curado es el caso Tauri ([WINDOWS.md](../../curado/docs/WINDOWS.md)). Cumplirlo no declara una app lista para producción.
+Estado: **propuesta** (2026-11-07). Es el par de [apps de macOS v1](macos-app-v1.md): qué debe cumplir una app nativa de nu9ve en Windows 11 para sentirse de Windows, compartir motor y flujos con su versión de Mac y adoptar el [tema](nu9ve-theme-v1.md) y la [interacción](nu9ve-interaction-v1.md) de la suite. La referencia es **nove**, que ya tiene un cliente WinUI 3 sobre el mismo motor Rust que su app de Mac (`apps/windows` (nove), decisiones A14–A16 (nove), matriz de plataformas (nove)). curado es el caso Tauri ([WINDOWS.md](https://github.com/nu9ve/curado/blob/main/docs/WINDOWS.md)). Cumplirlo no declara una app lista para producción.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -163,7 +163,7 @@ El instalador nativo de MSIX (App Installer) no se puede personalizar. Para que 
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#windows-app-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#windows-app-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 

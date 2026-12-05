@@ -695,7 +695,7 @@ mod tests {
     #[test]
     fn finds_iteration_headings() {
         assert_eq!(
-            iteration_heading("## Iteración 39 · 2026-11-21: tus juicios"),
+            iteration_heading("## Iteración 39 · 2026-11-21: hito de prueba"),
             Some((39, "2026-11-21".to_owned()))
         );
         assert_eq!(iteration_heading("## Iteración 39 · 2026-11-211"), None);

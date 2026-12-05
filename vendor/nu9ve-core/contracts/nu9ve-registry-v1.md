@@ -1,6 +1,6 @@
 # Registro de motores v1
 
-Estado: **propuesta** (2026-11-19). Define cómo un motor que corre se anuncia a los demás procesos del mismo usuario, para que un cliente de la suite (hoy `nu9ve mcp`, [diseño](../docs/suite-mcp.md)) sepa qué apps están abiertas y cómo hablarles sin adivinar rutas. Nace de nove [data-hub §6](../../nove/docs/data-hub.md#6-una-sola-puerta-registro-de-motores-y-mcp-de-la-suite) y de lo que nove ya hace para publicar su pipe (`runtime/ipc-pipe.json`, [motor §9](nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario)). Ejemplos: [`data/registry-examples-v1.json`](../data/registry-examples-v1.json). Versión menor del 2026-11-28: las apps instaladas que no corren y cómo se lanza su motor ([§10](#10-apps-instaladas-versión-menor-del-2026-11-28)).
+Estado: **vigente** desde el 2026-12-04; la usan nove, nüün, Clipper, Kyū y Stalker ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define cómo un motor que corre se anuncia a los demás procesos del mismo usuario, para que un cliente de la suite (hoy `nu9ve mcp`, [diseño](../docs/suite-mcp.md)) sepa qué apps están abiertas y cómo hablarles sin adivinar rutas. Nace de nove data-hub §6 y de lo que nove ya hace para publicar su pipe (`runtime/ipc-pipe.json`, [motor §9](nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario)). Ejemplos: [`data/registry-examples-v1.json`](../data/registry-examples-v1.json). Versión menor del 2026-11-28: las apps instaladas que no corren y cómo se lanza su motor ([§10](#10-apps-instaladas-versión-menor-del-2026-11-28)).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Motor» y «cliente» como en [`nu9ve-engine-v1`](nu9ve-engine-v1.md). «Registro» es el archivo de un motor; «carpeta», donde viven todos.
 
@@ -126,7 +126,7 @@ Por cada `<app>.json`, uno de cuatro estados, que es lo que dicen las herramient
 
 ## 8. Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-registry-v1).
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-registry-v1).
 
 ## 9. Decisiones abiertas
 
@@ -135,7 +135,7 @@ Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-regis
 
 ## 10. Apps instaladas (versión menor del 2026-11-28)
 
-Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el registro, no por el checkout de su código** ([plan](../docs/suite-adoption.md#decisiones-tomadas-para-lo-que-sigue)). Lo esperaban Clipper (el worker de nüün), Kyū (su N2), Stalker (`nuun-engine` de la app instalada) y nüün (su F5 g). Hasta aquí el registro sólo tenía motores vivos; esta sección anota también la app **instalada que no corre** y dice cómo se lanza su motor sin ejecutar «un comando leído de un archivo» (decisión del 2026-11-19, [`nu9ve mcp` §4](../docs/suite-mcp.md#4-herramientas-de-cada-app)). Un cliente anterior no cambia: es otra carpeta.
+Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el registro, no por el checkout de su código** ([plan](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md)). Lo esperaban Clipper (el worker de nüün), Kyū (su N2), Stalker (`nuun-engine` de la app instalada) y nüün (su F5 g). Hasta aquí el registro sólo tenía motores vivos; esta sección anota también la app **instalada que no corre** y dice cómo se lanza su motor sin ejecutar «un comando leído de un archivo» (decisión del 2026-11-19, [`nu9ve mcp` §4](../docs/suite-mcp.md#4-herramientas-de-cada-app)). Un cliente anterior no cambia: es otra carpeta.
 
 ### 10.1 Dónde y qué
 

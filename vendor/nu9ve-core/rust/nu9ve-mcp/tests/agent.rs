@@ -123,13 +123,13 @@ fn file_state(read: &Value, device: &str, file: &str) -> String {
 fn two_machines_pair_read_and_reject_what_they_should() {
     let tmp = tempfile::tempdir().unwrap();
     let exchange = tmp.path().join("exchange");
-    let (m1, m4) = (
+    let (m1, m2) = (
         Machine::new(tmp.path(), "m1"),
-        Machine::new(tmp.path(), "m4"),
+        Machine::new(tmp.path(), "m2"),
     );
 
     let a = m1.ok(&["init"]);
-    let b = m4.ok(&["init"]);
+    let b = m2.ok(&["init"]);
     assert_eq!(a["outcome"], "created");
     assert_eq!(m1.ok(&["init"])["outcome"], "existing");
     let (id1, id4) = (
@@ -137,13 +137,13 @@ fn two_machines_pair_read_and_reject_what_they_should() {
         b["device_id"].as_str().unwrap().to_owned(),
     );
     m1.ok(&["name", "M1"]);
-    m4.ok(&["name", "M4"]);
-    for m in [&m1, &m4] {
+    m2.ok(&["name", "M2"]);
+    for m in [&m1, &m2] {
         m.ok(&["exchange", exchange.to_str().unwrap()]);
     }
-    // A disk with a marker mounted on the M4 (from the volume examples).
-    mount(&m4, "MEDIA501");
-    let written = m4.ok(&["publish"]);
+    // A disk with a marker mounted on the M2 (from the volume examples).
+    mount(&m2, "MEDIA501");
+    let written = m2.ok(&["publish"]);
     assert!(
         written["written"]
             .as_array()
@@ -153,7 +153,7 @@ fn two_machines_pair_read_and_reject_what_they_should() {
     );
     m1.ok(&["publish"]);
 
-    // Not paired yet: nothing of the M4 is trusted.
+    // Not paired yet: nothing of the M2 is trusted.
     let before = m1.ok(&["read"]);
     assert_eq!(file_state(&before, &id4, "device.json"), "untrusted");
 
@@ -167,25 +167,25 @@ fn two_machines_pair_read_and_reject_what_they_should() {
         "the error never gives away the right fingerprint: {wrong}"
     );
     let paired = m1.ok(&["pair", &id4, shown]);
-    assert_eq!(paired["name"], "M4");
+    assert_eq!(paired["name"], "M2");
 
     let after = m1.ok(&["read"]);
     assert_eq!(file_state(&after, &id4, "device.json"), "ok");
     assert_eq!(file_state(&after, &id4, "volumes.json"), "ok");
-    let m4_seen = after["devices"]
+    let m2_seen = after["devices"]
         .as_array()
         .unwrap()
         .iter()
         .find(|d| d["device_id"] == id4.as_str())
         .unwrap();
-    assert_eq!(m4_seen["name"], "M4");
-    let sighting = &m4_seen["seen"]["volumes"][0];
+    assert_eq!(m2_seen["name"], "M2");
+    let sighting = &m2_seen["seen"]["volumes"][0];
     assert_eq!(sighting["label"], "MEDIA501");
     assert_eq!(sighting["mounted"], true);
 
     // Nothing changed: nothing is rewritten, and reading again finds the same seq, now stale.
     assert!(
-        m4.ok(&["publish"])["written"]
+        m2.ok(&["publish"])["written"]
             .as_array()
             .unwrap()
             .is_empty()
@@ -193,25 +193,25 @@ fn two_machines_pair_read_and_reject_what_they_should() {
     // Unchanged since it was accepted: ok, not stale (stale is for an older copy brought back).
     assert_eq!(file_state(&m1.ok(&["read"]), &id4, "device.json"), "ok");
 
-    // A renamed M4 publishes a newer device.json, which is ok again.
+    // A renamed M2 publishes a newer device.json, which is ok again.
     let device_file = exchange.join("devices").join(&id4).join("device.json");
     let older = std::fs::read(&device_file).unwrap();
-    m4.ok(&["name", "M4 estudio"]);
-    m4.ok(&["publish"]);
+    m2.ok(&["name", "M2 estudio"]);
+    m2.ok(&["publish"]);
     assert_eq!(file_state(&m1.ok(&["read"]), &id4, "device.json"), "ok");
     // A transport brings the older copy back: stale, and the newer name stays.
     let newer = std::fs::read(&device_file).unwrap();
     std::fs::write(&device_file, &older).unwrap();
     let back = m1.ok(&["read"]);
     assert_eq!(file_state(&back, &id4, "device.json"), "stale");
-    let m4_entry = back["devices"]
+    let m2_entry = back["devices"]
         .as_array()
         .unwrap()
         .iter()
         .find(|d| d["device_id"] == id4.as_str())
         .unwrap()
         .clone();
-    assert_eq!(m4_entry["name"], "M4 estudio");
+    assert_eq!(m2_entry["name"], "M2 estudio");
     std::fs::write(&device_file, newer).unwrap();
 
     // A file changed by someone else is untrusted.
@@ -224,8 +224,8 @@ fn two_machines_pair_read_and_reject_what_they_should() {
         "untrusted"
     );
 
-    // The M1 never trusts its own folder as another device, and the M4 has not paired the M1.
-    let from_m4 = m4.ok(&["read"]);
+    // The M1 never trusts its own folder as another device, and the M2 has not paired the M1.
+    let from_m4 = m2.ok(&["read"]);
     assert_eq!(file_state(&from_m4, &id1, "device.json"), "untrusted");
 
     // Unpairing stops trusting.
@@ -265,11 +265,11 @@ fn qa_never_uses_the_persons_device_file() {
 fn serve_publishes_on_change_one_agent_per_machine_and_stops_in_order() {
     let tmp = tempfile::tempdir().unwrap();
     let exchange = tmp.path().join("exchange");
-    let m4 = Machine::new(tmp.path(), "m4");
-    let id = m4.ok(&["init"])["device_id"].as_str().unwrap().to_owned();
-    m4.ok(&["exchange", exchange.to_str().unwrap()]);
-    std::fs::create_dir_all(m4.volumes()).unwrap();
-    let mut serve = m4
+    let m2 = Machine::new(tmp.path(), "m2");
+    let id = m2.ok(&["init"])["device_id"].as_str().unwrap().to_owned();
+    m2.ok(&["exchange", exchange.to_str().unwrap()]);
+    std::fs::create_dir_all(m2.volumes()).unwrap();
+    let mut serve = m2
         .command(&["serve"])
         // A long interval: only a change can make it publish again.
         .env("NU9VE_AGENT_EVERY_SECS", "3600")
@@ -279,14 +279,14 @@ fn serve_publishes_on_change_one_agent_per_machine_and_stops_in_order() {
         .unwrap();
     let folder = exchange.join("devices").join(&id);
     assert!(eventually(10, || folder.join("device.json").exists()));
-    assert_eq!(m4.ok(&["status"])["serving_pid"], serve.id());
+    assert_eq!(m2.ok(&["status"])["serving_pid"], serve.id());
 
     // A second agent on the same machine refuses to serve.
-    let second = m4.run(&["serve"]).unwrap_err();
+    let second = m2.run(&["serve"]).unwrap_err();
     assert!(second.contains("already serving"), "{second}");
 
     // A disk mounts: the agent publishes it without waiting for its interval.
-    mount(&m4, "MEDIA501");
+    mount(&m2, "MEDIA501");
     assert!(eventually(10, || {
         read_json(&folder.join("volumes.json")).is_some_and(|r| {
             r["body"]["sightings"].as_array().is_some_and(|l| {
@@ -298,7 +298,7 @@ fn serve_publishes_on_change_one_agent_per_machine_and_stops_in_order() {
 
     // SIGTERM stops it in order: exit 0, and the lock is free again.
     assert!(stop(&mut serve).success());
-    assert!(m4.ok(&["status"])["serving_pid"].is_null());
+    assert!(m2.ok(&["status"])["serving_pid"].is_null());
 }
 
 #[cfg(unix)]
@@ -425,39 +425,39 @@ fn published(exchange: &Path, device: &str, file: &str) -> Value {
 fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
     let tmp = tempfile::tempdir().unwrap();
     let exchange = tmp.path().join("exchange");
-    let (m1, m4) = (
+    let (m1, m2) = (
         Machine::new(tmp.path(), "m1"),
-        Machine::new(tmp.path(), "m4"),
+        Machine::new(tmp.path(), "m2"),
     );
-    let (a, b) = (m1.ok(&["init"]), m4.ok(&["init"]));
+    let (a, b) = (m1.ok(&["init"]), m2.ok(&["init"]));
     let (id1, id4) = (
         a["device_id"].as_str().unwrap().to_owned(),
         b["device_id"].as_str().unwrap().to_owned(),
     );
-    m4.ok(&["name", "M4"]);
-    for m in [&m1, &m4] {
+    m2.ok(&["name", "M2"]);
+    for m in [&m1, &m2] {
         m.ok(&["exchange", exchange.to_str().unwrap()]);
         m.ok(&["publish"]);
     }
     m1.ok(&["pair", &id4, b["shown"].as_str().unwrap()]);
-    m4.ok(&["pair", &id1, a["shown"].as_str().unwrap()]);
+    m2.ok(&["pair", &id1, a["shown"].as_str().unwrap()]);
     let call = |m: &Machine, method: &str, args: Value| m.ok(&["call", method, &args.to_string()]);
 
     // --- Objects (§7): a small file is sent; a large one is answered with its disk; another is not found.
-    mount(&m4, "MEDIA501");
-    let small_path = tmp.path().join("m4/files/baches.geojson");
+    mount(&m2, "MEDIA501");
+    let small_path = tmp.path().join("m2/files/baches.geojson");
     std::fs::create_dir_all(small_path.parent().unwrap()).unwrap();
     let small: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).collect();
     std::fs::write(&small_path, &small).unwrap();
-    let sha = m4.ok(&["offer", small_path.to_str().unwrap()])["sha256"]
+    let sha = m2.ok(&["offer", small_path.to_str().unwrap()])["sha256"]
         .as_str()
         .unwrap()
         .to_owned();
-    let big_dir = m4.volumes().join("MEDIA501/001_raw/dron");
+    let big_dir = m2.volumes().join("MEDIA501/001_raw/dron");
     std::fs::create_dir_all(&big_dir).unwrap();
     let big = std::fs::File::create(big_dir.join("tanda.dng")).unwrap();
     big.set_len(64 * 1024 * 1024 + 1).unwrap();
-    let offered = m4.ok(&[
+    let offered = m2.ok(&[
         "offer",
         big_dir.join("tanda.dng").to_str().unwrap(),
         "--dataset",
@@ -465,7 +465,7 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
     ]);
     assert!(offered["sha256"].is_null(), "over 64 MiB is not hashed");
     assert!(
-        m4.run(&["offer", big_dir.join("tanda.dng").to_str().unwrap()])
+        m2.run(&["offer", big_dir.join("tanda.dng").to_str().unwrap()])
             .is_err()
     );
 
@@ -490,8 +490,8 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
         3
     );
 
-    let m4_pass = m4.ok(&["sync"]);
-    assert_eq!(m4_pass["trade"]["answered"].as_array().unwrap().len(), 3);
+    let m2_pass = m2.ok(&["sync"]);
+    assert_eq!(m2_pass["trade"]["answered"].as_array().unwrap().len(), 3);
     let object_file = exchange
         .join("devices")
         .join(&id4)
@@ -570,8 +570,8 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
             .iter()
             .any(|f| f["here"] == true)
     );
-    // Nobody asks any more: the M4 keeps its answers for a while (7 days), not forever.
-    m4.ok(&["sync"]);
+    // Nobody asks any more: the M2 keeps its answers for a while (7 days), not forever.
+    m2.ok(&["sync"]);
     assert_eq!(
         published(&exchange, &id4, "objects.json")["body"]["objects"]
             .as_array()
@@ -582,7 +582,7 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
 
     // --- Leases (§7.1): handed over without clocks, and a conflict when nobody handed it over.
     let lease = serde_json::json!({"app": "una-app", "project_key": "subaereo"});
-    assert_eq!(call(&m4, "lease_take", lease.clone())["taken"], true);
+    assert_eq!(call(&m2, "lease_take", lease.clone())["taken"], true);
     m1.ok(&["sync"]);
     let taken = call(&m1, "lease_take", lease.clone());
     assert_eq!(taken["from_device_id"], id4.as_str());
@@ -594,15 +594,15 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
             .all(|r| r["conflict"] == false && r["handing_over"] == true)
     );
     assert_eq!(
-        m4.ok(&["sync"])["trade"]["released"],
+        m2.ok(&["sync"])["trade"]["released"],
         serde_json::json!(["una-app/subaereo"])
     );
     m1.ok(&["sync"]);
     let rows = call(&m1, "leases", serde_json::json!({}))["leases"].clone();
     assert_eq!(rows.as_array().unwrap().len(), 1);
     assert_eq!(rows[0]["here"], true);
-    // And back: the M4 takes it again, and the M1 lets go.
-    call(&m4, "lease_take", lease.clone());
+    // And back: the M2 takes it again, and the M1 lets go.
+    call(&m2, "lease_take", lease.clone());
     assert_eq!(
         m1.ok(&["sync"])["trade"]["released"],
         serde_json::json!(["una-app/subaereo"])
@@ -610,7 +610,7 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
 
     let other = serde_json::json!({"app": "una-app", "project_key": "otro"});
     call(&m1, "lease_take", other.clone());
-    call(&m4, "lease_take", other.clone());
+    call(&m2, "lease_take", other.clone());
     m1.ok(&["sync"]);
     let rows = call(&m1, "leases", serde_json::json!({}))["leases"].clone();
     let otro: Vec<&Value> = rows
@@ -638,19 +638,19 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
         args
     };
     call(
-        &m4,
+        &m2,
         "app_publish",
         app(serde_json::json!({"file": "index.json", "body": {"projects": 1}})),
     );
     for n in [1, 2] {
         call(
-            &m4,
+            &m2,
             "app_append",
             app(serde_json::json!({"file": "decisions.ndjson", "body": {"n": n}})),
         );
     }
     assert!(
-        m4.run(&[
+        m2.run(&[
             "call",
             "app_publish",
             &app(serde_json::json!({"file": "../x.json", "body": {}})).to_string()
@@ -666,7 +666,7 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
         file("decisions.ndjson")["lines"].as_array().unwrap().len(),
         2
     );
-    assert_eq!(file("decisions.ndjson")["device_name_untrusted"], "M4");
+    assert_eq!(file("decisions.ndjson")["device_name_untrusted"], "M2");
 
     // A forged line is dropped; the ones signed before stay.
     let diary = exchange
@@ -679,14 +679,14 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
     forged["body"] = serde_json::json!({"n": 666});
     std::fs::write(&diary, format!("{text}{forged}\n")).unwrap();
     let read = m1.ok(&["read"]);
-    let m4_files = &read["devices"]
+    let m2_files = &read["devices"]
         .as_array()
         .unwrap()
         .iter()
         .find(|d| d["device_id"] == id4.as_str())
         .unwrap()["files"];
     assert_eq!(
-        m4_files["apps/una-app/decisions.ndjson"]["state"],
+        m2_files["apps/una-app/decisions.ndjson"]["state"],
         "untrusted"
     );
     let seen = call(
@@ -719,13 +719,13 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
     );
     assert!(!copy.exists());
     assert_eq!(
-        call(&m4, "unoffer", serde_json::json!({"path": small_path}))["unoffered"],
+        call(&m2, "unoffer", serde_json::json!({"path": small_path}))["unoffered"],
         true
     );
-    // A new request for it is now not found, and unpairing drops what is still pending with the M4.
+    // A new request for it is now not found, and unpairing drops what is still pending with the M2.
     call(&m1, "pull", serde_json::json!({"from": id4, "object": sha}));
     m1.ok(&["sync"]);
-    m4.ok(&["sync"]);
+    m2.ok(&["sync"]);
     m1.ok(&["sync"]);
     assert_eq!(
         call(&m1, "pull", serde_json::json!({"from": id4, "object": sha}))["refused"],
@@ -755,7 +755,7 @@ fn a_long_agent_folder_still_serves_the_suite_engine() {
     let deep = tmp
         .path()
         .join("una-carpeta-con-un-nombre-largo/y-otra-mas-para-pasar-el-limite/de-la-ruta");
-    let m = Machine::new(&deep, "m4");
+    let m = Machine::new(&deep, "m2");
     m.ok(&["init"]);
     let mut serve = m
         .command(&["serve"])
@@ -797,29 +797,29 @@ fn two_machines_pull_datasets_their_app_exports() {
 
     let tmp = tempfile::tempdir().unwrap();
     let exchange = tmp.path().join("exchange");
-    let (m1, m4) = (
+    let (m1, m2) = (
         Machine::new(tmp.path(), "m1"),
-        Machine::new(tmp.path(), "m4"),
+        Machine::new(tmp.path(), "m2"),
     );
-    let (a, b) = (m1.ok(&["init"]), m4.ok(&["init"]));
+    let (a, b) = (m1.ok(&["init"]), m2.ok(&["init"]));
     let id4 = b["device_id"].as_str().unwrap().to_owned();
-    for m in [&m1, &m4] {
+    for m in [&m1, &m2] {
         m.ok(&["exchange", exchange.to_str().unwrap()]);
         m.ok(&["publish"]);
     }
     m1.ok(&["pair", &id4, b["shown"].as_str().unwrap()]);
-    m4.ok(&[
+    m2.ok(&[
         "pair",
         a["device_id"].as_str().unwrap(),
         a["shown"].as_str().unwrap(),
     ]);
     let call = |m: &Machine, method: &str, args: Value| m.ok(&["call", method, &args.to_string()]);
 
-    // The M4: an app with a catalog (a small public table, a large raw on a disk, a personal one, one
+    // The M2: an app with a catalog (a small public table, a large raw on a disk, a personal one, one
     // without a size) that exports what it can. Nothing is offered by hand.
     let (app, catalog) = export_catalog();
     let ds = |id: &str| format!("{app}:{id}");
-    let files = tmp.path().join("m4/export");
+    let files = tmp.path().join("m2/export");
     std::fs::create_dir_all(&files).unwrap();
     let baches = files.join("baches.geojson");
     std::fs::write(&baches, br#"{"type":"FeatureCollection","features":[]}"#).unwrap();
@@ -836,20 +836,20 @@ fn two_machines_pull_datasets_their_app_exports() {
         json!({"contract": "nu9ve-export/1", "dataset": "sin-tamano", "status": "pending"}),
     );
     let _engine = fake_engine(
-        &m4.engines,
+        &m2.engines,
         &tmp.path().join("sockets"),
         &app,
         catalog,
         Some(exports.clone()),
     );
-    m4.ok(&["publish"]);
+    m2.ok(&["publish"]);
 
     let pull = |dataset: &str| call(&m1, "pull", json!({"from": id4, "dataset": dataset}));
     let wanted = ["baches-2026-11", "tanda-7", "notas", "sin-tamano", "otro"];
     for id in wanted {
         assert_eq!(pull(&ds(id))["status"], "pending");
     }
-    let pass = m4.ok(&["sync"]);
+    let pass = m2.ok(&["sync"]);
     assert_eq!(
         pass["trade"]["answered"].as_array().unwrap().len(),
         4,
@@ -883,14 +883,14 @@ fn two_machines_pull_datasets_their_app_exports() {
     wrong["sha256"] = json!("00".repeat(32));
     exports.set("sin-tamano", wrong);
     assert!(
-        m4.ok(&["sync"])["trade"]["answered"]
+        m2.ok(&["sync"])["trade"]["answered"]
             .as_array()
             .unwrap()
             .is_empty()
     );
     exports.set("sin-tamano", ready("sin-tamano", &tabla, "text/csv"));
     assert_eq!(
-        m4.ok(&["sync"])["trade"]["answered"]
+        m2.ok(&["sync"])["trade"]["answered"]
             .as_array()
             .unwrap()
             .len(),
@@ -904,26 +904,26 @@ fn two_machines_pull_datasets_their_app_exports() {
         b"a,b\n1,2\n"
     );
 
-    // The person shares the personal one on the M4: asked again, its app exports it.
-    call(&m4, "share", json!({"dataset": ds("notas")}));
+    // The person shares the personal one on the M2: asked again, its app exports it.
+    call(&m2, "share", json!({"dataset": ds("notas")}));
     assert_eq!(
-        call(&m4, "shared", json!({"app": app}))["shared"],
+        call(&m2, "shared", json!({"app": app}))["shared"],
         json!([ds("notas")])
     );
     assert!(
-        call(&m4, "shared", json!({"app": "otra-app"}))["shared"]
+        call(&m2, "shared", json!({"app": "otra-app"}))["shared"]
             .as_array()
             .unwrap()
             .is_empty()
     );
-    m4.ok(&["publish"]);
+    m2.ok(&["publish"]);
     call(
         &m1,
         "pull",
         json!({"from": id4, "dataset": ds("notas"), "drop": true}),
     );
     pull(&ds("notas"));
-    m4.ok(&["sync"]);
+    m2.ok(&["sync"]);
     m1.ok(&["sync"]);
     let got = pull(&ds("notas"));
     assert_eq!(got["status"], "received", "{got}");
@@ -937,15 +937,15 @@ fn two_machines_pull_datasets_their_app_exports() {
     let offline = files.join("notas-2.md");
     std::fs::write(&offline, b"# notas 2\n").unwrap();
     let offered = call(
-        &m4,
+        &m2,
         "offer",
         json!({"path": offline, "dataset": ds("notas")}),
     );
     assert_eq!(offered["offered"], true);
-    let unshared = call(&m4, "unshare", json!({"dataset": ds("notas")}));
+    let unshared = call(&m2, "unshare", json!({"dataset": ds("notas")}));
     assert_eq!(unshared["unoffered"], 1);
     assert!(
-        m4.run(&[
+        m2.run(&[
             "call",
             "share",
             &json!({"dataset": "sin-dueno"}).to_string()
@@ -953,12 +953,12 @@ fn two_machines_pull_datasets_their_app_exports() {
         .is_err()
     );
     let sha = call(
-        &m4,
+        &m2,
         "offer",
         json!({"path": offline, "dataset": ds("notas")}),
     )["sha256"]
         .clone();
-    m4.ok(&["publish"]);
+    m2.ok(&["publish"]);
     call(
         &m1,
         "pull",
@@ -966,7 +966,7 @@ fn two_machines_pull_datasets_their_app_exports() {
     );
     pull(&ds("notas"));
     call(&m1, "pull", json!({"from": id4, "object": sha}));
-    m4.ok(&["sync"]);
+    m2.ok(&["sync"]);
     m1.ok(&["sync"]);
     assert_eq!(pull(&ds("notas"))["refused"], "not_shared");
     assert_eq!(
@@ -987,7 +987,7 @@ fn two_machines_pull_datasets_their_app_exports() {
     );
     pull(&ds("baches-2026-11"));
     assert!(
-        m4.ok(&["sync"])["trade"]["answered"]
+        m2.ok(&["sync"])["trade"]["answered"]
             .as_array()
             .unwrap()
             .is_empty()

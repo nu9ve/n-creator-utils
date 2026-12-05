@@ -1,6 +1,6 @@
 # Apps de macOS de nu9ve v1
 
-Estado: **en adopción**. Su par para Windows, con la tabla de equivalencias, es [apps de Windows v1](windows-app-v1.md); el mapa de apps está en [la suite](../docs/suite.md). Qué debe cumplir una app nativa de nu9ve para sentirse de Mac y poder distribuirse, sin importar lo que haga. Igual que los demás contratos, separa la regla de quién la adoptó: ver [adopción](#adopción). Cumplirlo no declara una app lista para producción; eso lo dicen sus propios [requisitos de release](https://github.com/nu9ve/n-creator-utils/blob/master/docs/release.md).
+Estado: **vigente** desde el 2026-12-04; la usan Fractos, Kyū, SoundBender, nüün, neuf y Stalker ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Su par para Windows, con la tabla de equivalencias, es [apps de Windows v1](windows-app-v1.md); el mapa de apps está en [la suite](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md). Qué debe cumplir una app nativa de nu9ve para sentirse de Mac y poder distribuirse, sin importar lo que haga. Igual que los demás contratos, separa la regla de quién la adoptó: ver [adopción](#adopción). Cumplirlo no declara una app lista para producción; eso lo dicen sus propios [requisitos de release](https://github.com/nu9ve/n-creator-utils/blob/master/docs/release.md).
 
 Referencias: **SoundShop** para una app de documento en ciclo de vida SwiftUI (`Sources/SoundShop/WindowChrome.swift`, `AppCommands.swift`, `AboutWindow.swift`, `DocumentSession.swift`) y **nüün** para una app con ciclo de vida AppKit y barra de menús ([Application.swift](https://github.com/nu9ve/n-creator-utils/blob/master/native/Nuun/Sources/Nuun/Application.swift)).
 
@@ -95,8 +95,8 @@ Solo para apps que editan archivos propios.
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#macos-app-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#macos-app-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 
-Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](../docs/adoption.md#macos-app-v1) y avisar en cada app afectada. Las reglas no se dan por adoptadas por escribirlas.
+Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#macos-app-v1) y avisar en cada app afectada. Las reglas no se dan por adoptadas por escribirlas.

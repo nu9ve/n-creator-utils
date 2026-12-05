@@ -4,7 +4,7 @@ description = "MCP server of the suite: tools of every registered engine with it
 edition = "2024"
 rust-version = "1.89"
 version = "0.5.3"
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [[bin]]

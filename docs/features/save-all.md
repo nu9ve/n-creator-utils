@@ -29,7 +29,7 @@ Inicio completo usa el espacio libre y estado de los destinos del snapshot. Comp
 
 ## Desde el controlador · 2026-11-29
 
-Fase E2 de los [efectos del controlador](../../vendor/nu9ve-core/docs/surface-effects-next.md) (§5). nüün es cliente de [`nu9ve-surface-v1`](../../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md) en el Launchpad Pro, con su mapa `controllers/_/nuun.json` (se apaga en Controladores): `catchup.start` («Poner al día») en `pad-1-8`, el paso siguiente (`nuun.confirm`, verde) en `pad-8-8` y volver (`nuun.cancel`, rojo) en `pad-8-1`. Un mapa de la primera build gana verde y rojo sólo si esos pads están libres. El ciclo y el cliente viven en [`CatchupSurface`](../../native/Nuun/Sources/NuunCore/CatchupSurface.swift); lo que hace cada pulsación, en [`ControllerCatchup.swift`](../../native/Nuun/Sources/Nuun/ControllerCatchup.swift).
+Fase E2 de los [efectos del controlador](https://github.com/nu9ve/core-history/blob/29daad8/docs/surface-effects-next.md) (§5). nüün es cliente de [`nu9ve-surface-v1`](../../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md) en el Launchpad Pro, con su mapa `controllers/_/nuun.json` (se apaga en Controladores): `catchup.start` («Poner al día») en `pad-1-8`, el paso siguiente (`nuun.confirm`, verde) en `pad-8-8` y volver (`nuun.cancel`, rojo) en `pad-8-1`. Un mapa de la primera build gana verde y rojo sólo si esos pads están libres. El ciclo y el cliente viven en [`CatchupSurface`](../../native/Nuun/Sources/NuunCore/CatchupSurface.swift); lo que hace cada pulsación, en [`ControllerCatchup.swift`](../../native/Nuun/Sources/Nuun/ControllerCatchup.swift).
 
 Decidido por el usuario el 2026-11-29, tras probar la primera build (reemplaza la doble pulsación):
 

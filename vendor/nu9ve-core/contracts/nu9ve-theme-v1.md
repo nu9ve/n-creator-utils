@@ -1,6 +1,6 @@
 # Tema visual de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-06). Define cómo se ven las apps de nu9ve, lo que el usuario puede configurar y cómo cada app conserva su propia identidad dentro de un mismo lenguaje. Junto con [teclado e interacción v1](nu9ve-interaction-v1.md) (cómo se maneja) complementa a [apps de macOS v1](macos-app-v1.md), que trata el comportamiento: barra de título, menús, Acerca de, documentos y distribución. Igual que los demás contratos, una cosa es la regla y otra quién la adoptó: ver [adopción](#adopción). Escribir la regla no la da por adoptada.
+Estado: **vigente** desde el 2026-12-04; la usan nüün, Kyū, SoundBender, Stalker y nove ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define cómo se ven las apps de nu9ve, lo que el usuario puede configurar y cómo cada app conserva su propia identidad dentro de un mismo lenguaje. Junto con [teclado e interacción v1](nu9ve-interaction-v1.md) (cómo se maneja) complementa a [apps de macOS v1](macos-app-v1.md), que trata el comportamiento: barra de título, menús, Acerca de, documentos y distribución. Igual que los demás contratos, una cosa es la regla y otra quién la adoptó: ver [adopción](#adopción). Escribir la regla no la da por adoptada.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -254,7 +254,7 @@ El comportamiento está en [macos-app-v1](macos-app-v1.md). Aquí va solo el asp
 
   El activo va en semibold sobre `accentSoft`, con el mismo radio; los demás, sin relleno. Un original fuera del catálogo elige el estilo más cercano con `SkinSurface(style:…)`. En capturas fuera de pantalla, `navigationSurface(glass: false)`, porque el vidrio no se compone.
 - **Controles de ventana propios** (skins con ventana cuadrada): **deben** ir en el orden y lugar de macOS, es decir cerrar, minimizar y ampliar a la izquierda, con ×, − y + siempre visibles, para que quien nunca usó un Mac los entienda. La época cambia solo su dibujo (caja de 1 bit, bisel gris, losa gótica). Cada uno lleva nombre para VoiceOver y ayuda al pasar el puntero; Opción + ampliar entra a pantalla completa. Fractos conserva por ahora los glifos y lugares de cada época (Win9x a la derecha, cajas vacías en Macintosh) como excepción documentada.
-- **Una fila o dos en Macintosh y Windows 9x** (2026-11-26, [propuesta de nüün](../docs/period-single-bar-next.md)): **debe** usarse **una sola fila** en la ventana principal o en cualquiera con navegación, para no decir el nombre dos veces. × − +, el nombre una vez y la fila de la app van sobre la barra de la época: en Macintosh sobre las rayas, con el nombre y cada grupo en un margen de papel que las rayas no tocan; en Windows 9x sobre el degradado, con el nombre en blanco y cada grupo en un panel en relieve de la cara de la época. Las ventanas sin navegación (Ajustes, Acerca de, Ayuda) **deben** conservar las **dos filas**: la barra de la época con el nombre y, si la hay, la fila de sus acciones. Con «Con tu color», la cara de Windows 9x (botones y paneles) toma el tinte, como el resto. Terminal tiene siempre una sola fila. En `NuMacShell`: `PeriodWindowBar(singleRow: true)` y los modificadores `periodClearing()` y `periodPlate()`.
+- **Una fila o dos en Macintosh y Windows 9x** (2026-11-26, propuesta de nüün (documento retirado)): **debe** usarse **una sola fila** en la ventana principal o en cualquiera con navegación, para no decir el nombre dos veces. × − +, el nombre una vez y la fila de la app van sobre la barra de la época: en Macintosh sobre las rayas, con el nombre y cada grupo en un margen de papel que las rayas no tocan; en Windows 9x sobre el degradado, con el nombre en blanco y cada grupo en un panel en relieve de la cara de la época. Las ventanas sin navegación (Ajustes, Acerca de, Ayuda) **deben** conservar las **dos filas**: la barra de la época con el nombre y, si la hay, la fila de sus acciones. Con «Con tu color», la cara de Windows 9x (botones y paneles) toma el tinte, como el resto. Terminal tiene siempre una sola fila. En `NuMacShell`: `PeriodWindowBar(singleRow: true)` y los modificadores `periodClearing()` y `periodPlate()`.
 - **Botones:** un solo botón principal (relleno `accent`, texto `onAccent`) por vista. Los secundarios son claros sobre `surface`, con borde `line` tenue. El destructivo usa `danger`. Los radios salen del skin.
 - **Ajustes:** barra lateral con secciones; la sección activa en `accentSoft`. Apariencia e Idioma son secciones separadas.
 - **Menús (`NSMenu`) y menús contextuales:** nativos y sin tema. Los popovers propios siguen el skin.
@@ -285,7 +285,7 @@ Decisión (2026-11-06): **primero replicar, después extraer.** Todavía no hay 
 | Barra de título, arrastre y doble clic | nüün / SoundShop `TitleBarDragArea` | §8 |
 | `AppIdentity` y Acerca de | Fractos `NuMacShell` | [macos-app-v1 §5](macos-app-v1.md#5-acerca-de) |
 
-- **Más adelante:** cuando una pieza se repita igual, extraerla a un paquete (por ejemplo `NuTheme` / `NuMacShell`). Vive en `nu9ve/core/swift/` y cada app lo consume por su copia fijada ([cómo se comparte](../docs/suite-sharing.md)).
+- **Más adelante:** cuando una pieza se repita igual, extraerla a un paquete (por ejemplo `NuTheme` / `NuMacShell`). Vive en `nu9ve/core/swift/` y cada app lo consume por su copia fijada (cómo se comparte (documento retirado)).
 
 ## 11. Validación
 
@@ -307,11 +307,11 @@ Cada skin puede sonar a su época, como Fractos (`FractosSoundV2`, voces sinteti
 
 ## Adopción
 
-Quién adoptó qué está en [adopción por app](../docs/adoption.md#nu9ve-theme-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
+Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-theme-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 
-Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](../docs/adoption.md#nu9ve-theme-v1) y avisar en cada app afectada. Cambiar la medida de un skin la cambia en todas las apps que lo soportan.
+Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-theme-v1) y avisar en cada app afectada. Cambiar la medida de un skin la cambia en todas las apps que lo soportan.
 
 - **2026-11-22:** opción **Época** (§4 y [§5](#época-de-los-skins-de-época)) para Macintosh y Windows 9x: `original`, por omisión e igual que antes, o `tinted`, con el color y el modo de la persona. Campo `era` en el formato guardado; un valor desconocido toma el de la app. No rompe nada: sin `era`, todo se ve como antes.
 - **2026-11-29:** opción **Ícono** (§4), campo `icon` en el formato guardado: `bender` (por omisión) u `original`, según [nu9ve-icon-v1](nu9ve-icon-v1.md). Un valor desconocido es `bender`. No rompe nada: sin `icon`, la app muestra el Bender.

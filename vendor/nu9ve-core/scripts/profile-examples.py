@@ -31,7 +31,7 @@ def base(**changes):
         'contract': 'nu9ve-profile/1',
         'device_id': DEVICE,
         'profiles': [
-            {'profile_id': 'e64', 'display_name': 'Erik', 'kind': 'person', 'aliases': ['erikiado64'],
+            {'profile_id': 'e64', 'display_name': 'Eva', 'kind': 'person', 'aliases': ['eva64'],
              'default_space': None, 'account_link': None, 'created_at': '2026-11-25T18:00:00Z',
              'apps': {
                  'nuun': {'library': LIB_NUUN, 'last_used_at': '2026-11-25T18:00:00Z', 'default': True,
@@ -103,7 +103,7 @@ def build():
         ('device_id absent (it is null when there is no device)', text(base(device_id=None)), 'missing_field'),
         ('profiles is an object', text(base(profiles={})), 'wrong_type'),
         ('other contract', text(base(contract='nu9ve-profile/2')), 'unknown_contract'),
-        ('device_id not a UUID 4', text(base(device_id='M4')), 'bad_device_id'),
+        ('device_id not a UUID 4', text(base(device_id='M2')), 'bad_device_id'),
         ('updated_at with an offset', text(base(updated_at='2026-11-25T13:30:00-06:00')), 'bad_time'),
         ('more than 64 profiles', text(many_profiles), 'too_many_profiles'),
         ('profile_id with upper case', with_profile(0, profile_id='E64'), 'bad_profile_id'),
@@ -142,11 +142,11 @@ def build():
     t = ['2026-11-25T20:00:0%dZ' % i for i in range(10)]
     sequences = [
         ('nove adopts the personal library as e64, nüün already had it', text(base(profiles=[{
-            'profile_id': 'e64', 'display_name': 'Erik', 'kind': 'person', 'aliases': ['erikiado64'],
+            'profile_id': 'e64', 'display_name': 'Eva', 'kind': 'person', 'aliases': ['eva64'],
             'default_space': None, 'account_link': None, 'created_at': '2026-11-25T18:00:00Z',
             'apps': {'nuun': {'library': LIB_NUUN, 'last_used_at': '2026-11-25T18:00:00Z', 'default': True,
                               'ui': None, 'pinned': True}}}])), None, [
-            ({'op': 'create_profile', 'profile_id': 'e64', 'display_name': 'Erik', 'kind': 'person'}, t[0],
+            ({'op': 'create_profile', 'profile_id': 'e64', 'display_name': 'Eva', 'kind': 'person'}, t[0],
              'profile_exists'),
             ({'op': 'upsert_app_entry', 'profile_id': 'e64', 'app': 'nove', 'library': LIB_NOVE, 'default': True,
               'ui': 'full'}, t[1], None),
