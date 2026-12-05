@@ -24,7 +24,7 @@ Contrato aditivo de [cierre de proyectos](project-closeout-v1.md): decisiones, f
 
 ## Lectura vigente · 2026-11-06
 
-Clipper ya ofrece retiro editorial con desregistro en CLI/TUI; nüün conserva editables y observa deps frescos, sin invocar automáticamente retire. Atlas amplió su propuesta a A1–A10 (6 noviembre), todavía sin implementación nüün. Las filas y pedidos antiguos conservan su fecha: contrastar los «Pendiente» con los cierres posteriores antes de abrir trabajo nuevo. Prioridad operativa actual en [PLAN](../../PLAN.md); no confundir adopción en fixtures con aceptación física.
+Clipper ya ofrece retiro editorial con desregistro en CLI/TUI; nüün conserva editables y observa deps frescos, sin invocar automáticamente retire. Atlas amplió su propuesta a A1–A10 (6 noviembre), todavía sin implementación nüün. Las filas y pedidos antiguos conservan su fecha: contrastar los «Pendiente» con los cierres posteriores antes de abrir trabajo nuevo. Prioridad operativa actual en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md); no confundir adopción en fixtures con aceptación física.
 
 ## Cierre contractual vigente · 2026-10-29
 
@@ -133,7 +133,7 @@ Una sesión de Stalker o Clipper **puede editar `docs/contracts/*.md` de este re
 - Actualiza su fila de adopción, con fecha y commit de su repo.
 - Si toma o descubre una decisión que afecta a las tres apps (nombres, identidad, rutas, estados, señales), la registra en el contrato correspondiente con fecha, repo que la origina y compatibilidad. No reinterpreta en silencio.
 - Si necesita un cambio en el productor (un campo, un comando, un bug), lo agrega a «Pendientes para n-creator-utils» en vez de editar código de este repo.
-- Los textos de los prompts vigentes están en [next-sessions.md](next-sessions.md).
+- Los textos de los prompts vigentes están en [next-sessions.md](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/next-sessions.md).
 
 ### Pendientes para n-creator-utils
 

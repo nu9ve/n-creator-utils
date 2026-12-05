@@ -1,6 +1,6 @@
 # Motor de nüün en Rust
 
-**El único motor desde el 2026-11-29** (F5 g: se borró `media/*.py`; lo de abajo que nombra a Python es historia de la paridad, con el dorado congelado en git). Adoptado el 2026-11-09 ([análisis y ruta](../docs/platforms/rust-engine.md), [PLAN](../PLAN.md)). Habla el mismo protocolo que `python -S nu9ve.py media rpc-serve`: una línea JSON por petición `{id, method, params}` y una por respuesta, `{id, ok: true, data}` o `{id, ok: false, error: {code, message}}`. Python (`media/`) es el **oráculo** hasta que cada método llegue a paridad. Un método de lectura que todavía no está portado responde `not_ported` con un `reason`, y el cliente pregunta a otro motor.
+**El único motor desde el 2026-11-29** (F5 g: se borró `media/*.py`; lo de abajo que nombra a Python es historia de la paridad, con el dorado congelado en git). Adoptado el 2026-11-09 ([análisis y ruta](../docs/platforms/rust-engine.md), [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md)). Habla el mismo protocolo que `python -S nu9ve.py media rpc-serve`: una línea JSON por petición `{id, method, params}` y una por respuesta, `{id, ok: true, data}` o `{id, ok: false, error: {code, message}}`. Python (`media/`) es el **oráculo** hasta que cada método llegue a paridad. Un método de lectura que todavía no está portado responde `not_ported` con un `reason`, y el cliente pregunta a otro motor.
 
 | Crate | Qué tiene | Origen en Python |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ Los `nu9ve-*` son candidatos a compartirse con nove, curado y kyu ([§6 del aná
 
 **Cambio de identidad en Windows (2026-11-10):** `root_inode` es ahora el índice de la **carpeta registrada**, como Python usa el `stat` de la raíz que recibe (antes era el de la raíz de la unidad). Un destino registrado antes en Windows aparece fuera de línea (`volume_replaced`) y se registra de nuevo; sólo había registros de QA.
 
-La secuencia vigente está en [PLAN](../PLAN.md#motor-en-rust--ruta). Falta validar Ingreso en la ventana y con hardware. Un corte del proceso Rust puede dejar el job en el último estado registrado; el diario permite retomarlo con `resume`. Python ya abrió catálogos escritos por Rust en el sandbox de Mac.
+La secuencia vigente está en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#motor-en-rust--ruta). Falta validar Ingreso en la ventana y con hardware. Un corte del proceso Rust puede dejar el job en el último estado registrado; el diario permite retomarlo con `resume`. Python ya abrió catálogos escritos por Rust en el sandbox de Mac.
 
 ### Identidad de volumen en Windows (diseño nuevo)
 

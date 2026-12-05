@@ -72,4 +72,4 @@ Con 33.78 GB libres, una importación de 80 GB no debe empezar hacia EDICION. Pu
 
 Construir primero un motor de transferencias revisable y reanudable; luego una app macOS pequeña que lo invoque. Conservar rutas históricas y migrar por incorporación al catálogo, evitando reorganizar terabytes para estrenar la UI. La app debe mostrar por separado «disponible para editar», «archivado verificado», «redundancia» y «publicado».
 
-Los detalles están en [arquitectura y almacenamiento](media-architecture.md), [flujos e interfaz](media-experience.md), [contrato entre repos](contracts/README.md), [prueba Sony](sony-validation.md) y [plan incremental](../PLAN.md).
+Los detalles están en [arquitectura y almacenamiento](media-architecture.md), [flujos e interfaz](media-experience.md), [contrato entre repos](contracts/README.md), [prueba Sony](sony-validation.md) y [plan incremental](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).

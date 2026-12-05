@@ -1,6 +1,6 @@
 # Música: liberar, analizar, respaldar y organizar
 
-Flujos definidos a partir del [inventario de SONIDO](music-sonido-inventory-2026-11-09.md). M1 y M2 están implementados por CLI/RPC. M3 y M4 siguen en diseño. Prioridad en [PLAN](../../PLAN.md) y evidencia de corridas en [STATUS](../releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13).
+Flujos definidos a partir del [inventario de SONIDO](music-sonido-inventory-2026-11-09.md). M1 y M2 están implementados por CLI/RPC. M3 y M4 siguen en diseño. Prioridad en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) y evidencia de corridas en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13).
 
 ## Quién es dueño de qué
 
@@ -98,12 +98,12 @@ sonidos/
 
 ## Fases
 
-Cada fase cierra con pruebas en fixtures, docs al día (esta página, [STATUS](../STATUS.md), [PLAN](../../PLAN.md)) y un resumen. Las corridas sobre discos reales son operaciones que el usuario pide, con plan revisado.
+Cada fase cierra con pruebas en fixtures, docs al día (esta página, [STATUS](../STATUS.md), [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md)) y un resumen. Las corridas sobre discos reales son operaciones que el usuario pide, con plan revisado.
 
 | Fase | Entrega | Criterio de cierre | Estado |
 | --- | --- | --- | --- |
 | M1 · Liberar grabaciones | Liberación de una carpeta de un disco de colección (SONIDO) contra archivos registrados (MEDIA7/501/502) por hash, con lista de conservación (`.asd`, referencias `.als`, rutas elegidas) congelada en el digest; CLI/RPC | Pruebas: renombrado en el archivo, sin copia → no se libera, conservados intactos, cambio tras revisar → rechazo, Papelera + journal. Corrida real: el usuario conecta MEDIA7/501 y revisa el plan | **Código hecho 9 nov** ([detalle](#m1--liberar-una-colección-implementado-2026-11-09)); falta la corrida real |
-| M2 · Carpeta viva | Copia incremental verificada SONIDO/`~/Music` → MEDIA9 sin renombrar ni limpiar; bundles de Ableton completos; informe de referencias externas | Segunda corrida sólo copia lo nuevo; borrar en origen no borra en archivo | Piloto real `~/Music/03_final` completado con Rust, segundo plan sin cambios. [Evidencia](../releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13) |
+| M2 · Carpeta viva | Copia incremental verificada SONIDO/`~/Music` → MEDIA9 sin renombrar ni limpiar; bundles de Ableton completos; informe de referencias externas | Segunda corrida sólo copia lo nuevo; borrar en origen no borra en archivo | Piloto real `~/Music/03_final` completado con Rust, segundo plan sin cambios. [Evidencia](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13) |
 | M3 · Triage de audio | Contrato `audio-triage-v1` con Clipper (niveles 0–1 primero); filtros en la revisión | Fixture de silencio, ruido, voz y música clasificado; nunca borra | Pendiente |
 | M4 · Biblioteca | Deduplicar por hash y huella; reorganizar con curado mediante `music-library-v1` (mapa de rutas + ACK, `rekordbox.xml`) | Un lote movido sin perder cues ni playlists en curado/rekordbox | Pendiente |
 

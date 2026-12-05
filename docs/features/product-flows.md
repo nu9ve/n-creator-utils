@@ -1,6 +1,6 @@
 # Flujos de producto y cierre de trabajo · propuesta 2026-10-30
 
-**Propuesta: nada de esta página está implementado salvo donde se indica.** Lo vigente está en [STATUS](../STATUS.md); las prioridades, en [PLAN](../../PLAN.md). La vista de discos tiene su propia especificación: [mapa de almacenamiento](storage-map.md).
+**Propuesta: nada de esta página está implementado salvo donde se indica.** Lo vigente está en [STATUS](../STATUS.md); las prioridades, en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). La vista de discos tiene su propia especificación: [mapa de almacenamiento](storage-map.md).
 
 Base: `master` en `1f91256`, [landing](../../../../landings/nuun/app/LayerStory.tsx) en `aa0da14`, Kyū en `b14878f`. Se leyó código y documentación. Las cifras de discos y catálogo se tomaron el 2026-10-30 con `df`, `du` y SQLite `mode=ro`, sin escribir en los discos ni ejecutar flujos.
 
@@ -307,7 +307,7 @@ Propuesta del 30 nov. La vista de bloques de SwiftUI describe los recorridos med
 | Finales y «Poner al día» | e64 completó desde MIDI. Afinar los grupos bloqueados por falta de carpeta de publicados y las corridas mixtas y reanudadas. | Carpeta por perfil, criterio de publicación, acciones seleccionadas del lote y motivo por cada grupo bloqueado. |
 | Discos de trabajo, conversaciones y Acumulados | Vuelta entre equipos, sugerencias explicables y retiro revisado de acumulados con recibo. | Dirección y alcance de la copia, diferencia desde el último recibo y revisión de liberación como operación propia. |
 
-Para evidencia y puertas vigentes, consultar [STATUS](../STATUS.md#por-área) y [P2](../../PLAN.md#p2--siguientes-flujos-de-producto). El siguiente piloto operativo es una [carpeta viva de música](music-flows.md#m2--carpeta-viva-implementado-2026-11-09). Revisar novedades, versiones y referencias de Ableton en el plan, y comprobar que una segunda lectura queda al día. Para el editor, el primer caso es **un ingreso de cámara** y el segundo, **finales publicados**. El segundo obliga a representar condiciones por perfil y motivos de bloqueo fuera del recorrido de una tarjeta.
+Para evidencia y puertas vigentes, consultar [STATUS](../STATUS.md#por-área) y [P2](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#p2--siguientes-flujos-de-producto). El siguiente piloto operativo es una [carpeta viva de música](music-flows.md#m2--carpeta-viva-implementado-2026-11-09). Revisar novedades, versiones y referencias de Ableton en el plan, y comprobar que una segunda lectura queda al día. Para el editor, el primer caso es **un ingreso de cámara** y el segundo, **finales publicados**. El segundo obliga a representar condiciones por perfil y motivos de bloqueo fuera del recorrido de una tarjeta.
 
 #### Configuración y personalización
 

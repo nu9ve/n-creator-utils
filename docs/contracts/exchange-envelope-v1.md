@@ -1,6 +1,6 @@
 # Sobre común de intercambio v1 · propuesta 2026-12-03
 
-Estado: **propuesta, sin implementar.** Es el paso 4 de P1 ([PLAN](../../PLAN.md#p1--escalabilidad-del-motor-en-curso)). Ningún documento cambia todavía. Se aplica sólo cuando cada consumidor confirme que acepta los campos nuevos. La decisión de la forma la toma la sesión del core, porque Atlas, Clipper, Stalker y Kyū leen estos documentos.
+Estado: **propuesta, sin implementar.** Es el paso 4 de P1 ([PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#p1--escalabilidad-del-motor-en-curso)). Ningún documento cambia todavía. Se aplica sólo cuando cada consumidor confirme que acepta los campos nuevos. La decisión de la forma la toma la sesión del core, porque Atlas, Clipper, Stalker y Kyū leen estos documentos.
 
 No es la carpeta de intercambio entre máquinas del core ([`nu9ve-exchange-v1`](../../vendor/nu9ve-core/contracts/nu9ve-exchange-v1.md)), que lleva registros firmados por dispositivo. Tampoco es el sobre del protocolo RPC (`{id, ok, data | error}`), que ya es común. Aquí se trata de los documentos que una app deja para otra: quién los produjo, con qué forma, qué contenido exacto llevan y cómo responde quien los consume.
 

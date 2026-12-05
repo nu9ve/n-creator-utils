@@ -56,7 +56,7 @@ Biblioteca → **Proyectos** es el subtab por defecto: referencias y conteos, no
 
 Cada aviso de **Requiere atención** es una fila de «Poner al día» en Inicio ([layout desde el 2026-12-01](product-flows.md#inicio-alrededor-de-poner-al-día--2026-12-01)) y se descarta ahí o en Actividad. Descartar sólo apaga el recordatorio: el job conserva estado y acciones, y se puede volver a avisar.
 
-**Finales sin respaldar** es de sólo lectura: compara nombre y tamaño contra el mismo perfil en el respaldo porque ambos discos ordenan distinto, en un proceso propio, al abrir Inicio y como mucho cada 15 minutos. Requiere ambos discos conectados. No infiere proyecto y todavía no copia; ver [PLAN](../../PLAN.md).
+**Finales sin respaldar** es de sólo lectura: compara nombre y tamaño contra el mismo perfil en el respaldo porque ambos discos ordenan distinto, en un proceso propio, al abrir Inicio y como mucho cada 15 minutos. Requiere ambos discos conectados. No infiere proyecto y todavía no copia; ver [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
 
 ### Bandeja por proyecto
 

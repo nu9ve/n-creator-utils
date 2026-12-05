@@ -1,6 +1,6 @@
 # Arquitectura propuesta de media
 
-Documento de diseño. El motor `media/`, catálogo y app nativa ya tienen implementación; consulta [STATUS](STATUS.md) para límites/evidencia y [development](development.md) para ownership actual. Las secciones objetivo no implican que todo esté terminado. [PLAN](../PLAN.md).
+Documento de diseño. El motor `media/`, catálogo y app nativa ya tienen implementación; consulta [STATUS](STATUS.md) para límites/evidencia y [development](development.md) para ownership actual. Las secciones objetivo no implican que todo esté terminado. [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
 
 ## Responsabilidades
 

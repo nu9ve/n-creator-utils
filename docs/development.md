@@ -1,6 +1,6 @@
 # Desarrollo, modularidad y continuidad
 
-Lee [CONTEXT](CONTEXT.md) y [STATUS](STATUS.md) antes de cambiar código. [PLAN](../PLAN.md) fija prioridades; esta página describe cómo trabajar. No volver a auditar todos los repos para una mejora pequeña.
+Lee [CONTEXT](CONTEXT.md) y [STATUS](STATUS.md) antes de cambiar código. [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) fija prioridades; esta página describe cómo trabajar. No volver a auditar todos los repos para una mejora pequeña.
 
 ## Dónde implementar cada cambio
 
@@ -67,10 +67,10 @@ En otra sesión: leer CONTEXT → STATUS → tarea de PLAN → módulos relevant
 
 ## Prompt histórico: Ingreso compacto y expulsión de SD (implementado 2026-10-27)
 
-Conservado como contexto de la solicitud; no es la siguiente tarea. La evidencia y aceptación restante viven en [STATUS](STATUS.md) y la prioridad vigente en [PLAN](../PLAN.md).
+Conservado como contexto de la solicitud; no es la siguiente tarea. La evidencia y aceptación restante viven en [STATUS](STATUS.md) y la prioridad vigente en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
 
 ```text
-Trabaja en ~/code/nu9ve/n-creator-utils. Lee primero las instrucciones de AGENTS.md, docs/CONTEXT.md, docs/STATUS.md y la fila vigente de PLAN.md; luego docs/features/nuun-window.md y sólo los Swift/services necesarios. Conserva todo el trabajo staged, unstaged y untracked que ya existe. No lo limpies ni lo restages en bloque.
+Trabaja en ~/code/nu9ve/n-creator-utils. Lee primero las instrucciones de AGENTS.md, docs/CONTEXT.md, docs/STATUS.md y la fila vigente de PLAN (`apps/nuun/PLAN.md` en el repo privado `nu9ve/bitacora`); luego docs/features/nuun-window.md y sólo los Swift/services necesarios. Conserva todo el trabajo staged, unstaged y untracked que ya existe. No lo limpies ni lo restages en bloque.
 
 Objetivo: implementar el rediseño de Ingreso solicitado el 2026-10-27. La captura actual tiene un campo de path siempre visible y los controles se distribuyen en muchas filas.
 

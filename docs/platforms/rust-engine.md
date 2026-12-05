@@ -1,6 +1,6 @@
 # ¿Pasar el motor de nüün a Rust?
 
-Análisis del 2026-11-09, pedido por el usuario. **Adoptado por el usuario el 2026-11-09** (ver [PLAN](../../PLAN.md)). La implementación empieza en [`engine/`](../../engine/README.md). Mediciones hechas en esta máquina (Windows 11, AMD Ryzen 5 3550H). Lo que no se midió se dice.
+Análisis del 2026-11-09, pedido por el usuario. **Adoptado por el usuario el 2026-11-09** (ver [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md)). La implementación empieza en [`engine/`](../../engine/README.md). Mediciones hechas en esta máquina (Windows 11, AMD Ryzen 5 3550H). Lo que no se midió se dice.
 
 ## 1. Respuesta corta
 

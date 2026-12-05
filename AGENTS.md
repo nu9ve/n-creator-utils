@@ -1,6 +1,6 @@
 # Working in n-creator-utils
 
-Start with [docs/CONTEXT.md](docs/CONTEXT.md) and [docs/STATUS.md](docs/STATUS.md). Read [PLAN.md](PLAN.md) for priority, then only the relevant implementation/contract. These three files are the compact handoff; do not treat the whole historical audit as current implementation status.
+Start with [docs/CONTEXT.md](docs/CONTEXT.md) and [docs/STATUS.md](docs/STATUS.md). Read [PLAN.md](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) for priority (it lives in the private `nu9ve/bitacora` with the rest of nüün's operation logs: checkout `../bitacora` or `~/code/ai/bitacora`; if there is none, `git clone git@github.com:nu9ve/bitacora.git ~/code/ai/bitacora`; `git pull --ff-only` before reading), then only the relevant implementation/contract. These three files are the compact handoff; do not treat the whole historical audit as current implementation status.
 
 ## Boundaries
 
@@ -23,7 +23,7 @@ Start with [docs/CONTEXT.md](docs/CONTEXT.md) and [docs/STATUS.md](docs/STATUS.m
 1. Identify the smallest vertical change and its owner module; see [development](docs/development.md).
 2. Preserve existing staged/unstaged work; the current snapshot includes prior-session changes. Do not reset, clean, restage wholesale, commit or move media as a side effect of documentation work.
 3. Run focused checks appropriate to changed behavior. After a relevant pass, broaden only for unresolved risk/new changes. For docs-only changes, check links/consistency; no need to launch apps or run camera flows.
-4. Update [STATUS](docs/STATUS.md) with actual evidence and remaining gates; [PLAN](PLAN.md) for priorities; owner contract for changed semantics. Link rather than copying the same status into many files.
+4. Update [STATUS](docs/STATUS.md) with actual evidence and remaining gates; [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) for priorities, with its own commit in `nu9ve/bitacora` (only `apps/nuun/`); owner contract for changed semantics. Link rather than copying the same status into many files.
 5. Use [session handoff](docs/development.md#cerrar-y-retomar-una-sesión) when handing work to another chat. Do not send messages to other chats without user authorization.
 6. When a major feature or visible UI change makes product screenshots stale, ask the user whether to refresh them; follow the [screenshot workflow](docs/development.md#capturas-del-producto). Do not capture or replace them automatically.
 

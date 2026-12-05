@@ -1,6 +1,6 @@
 # Dashboard, launcher y mejoras de producto
 
-Backlog de diseño; varias filas ya tienen una entrega implementada (Inicio, Discos, progreso, finales/cierre). Reconciliar con PLAN/STATUS antes de tomarlas como nuevas tareas; no confundir con [implementado](../STATUS.md). Prioridad técnica global: [PLAN](../../PLAN.md). Toda superficie consume `media/service.py`; ni dashboard ni launcher hacen su propio copy/delete.
+Backlog de diseño; varias filas ya tienen una entrega implementada (Inicio, Discos, progreso, finales/cierre). Reconciliar con PLAN/STATUS antes de tomarlas como nuevas tareas; no confundir con [implementado](../STATUS.md). Prioridad técnica global: [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). Toda superficie consume `media/service.py`; ni dashboard ni launcher hacen su propio copy/delete.
 
 ## Qué debe responder el dashboard
 
@@ -53,4 +53,4 @@ Cada tarea debe declarar: problema concreto, fuente de datos, operación del ser
 
 ## Prioridades después de la aceptación de nüün
 
-El cierre local y la checklist del usuario están en [el registro de build](../releases/2026-10-26-local.md). Antes de extender más paneles: validar cambios rápidos de fuente/modo y reconexión con el mismo nombre; alinear selección/preview para todos los formatos del backend; confirmar fullscreen/pantallas/accesibilidad; medir idle y bibliotecas grandes. Después: planes globales multifuente, recuperación de configuración/perfiles y liberación Stalker con leases/ACK de consumidores. No interpretar la bandeja actual como un scheduler o una transacción de cleanup global.
+El cierre local y la checklist del usuario están en [el registro de build](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/2026-10-26-local.md). Antes de extender más paneles: validar cambios rápidos de fuente/modo y reconexión con el mismo nombre; alinear selección/preview para todos los formatos del backend; confirmar fullscreen/pantallas/accesibilidad; medir idle y bibliotecas grandes. Después: planes globales multifuente, recuperación de configuración/perfiles y liberación Stalker con leases/ACK de consumidores. No interpretar la bandeja actual como un scheduler o una transacción de cleanup global.

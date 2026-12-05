@@ -3,7 +3,7 @@
 Revisión de la app nativa (`native/Nuun`), su puente con el motor
 (`media/service.py`) y sus flujos de ventana, navegación, formularios, detección de SD,
 estilo, idiomas y plataformas. Es un **documento de propuestas**: no cambia
-comportamiento ni sustituye [STATUS](../STATUS.md) o [PLAN](../../PLAN.md). La experiencia
+comportamiento ni sustituye [STATUS](../STATUS.md) o [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). La experiencia
 objetivo por flujo ya está en [media-experience](../media-experience.md) y la ventana actual
 en [nuun-window](nuun-window.md); aquí se agrega cómo llegar a ella con una base más fluida.
 
@@ -13,7 +13,7 @@ en esta sesión.
 
 ## Implementado el 2026-10-29
 
-Evidencia y build en [STATUS](../releases/status-log-2026-10-25_2026-11-08.md#implementación-de-la-revisión--2026-10-29); flujo vigente en [nuun-window](nuun-window.md#ingreso-por-pasos-2026-10-29).
+Evidencia y build en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#implementación-de-la-revisión--2026-10-29); flujo vigente en [nuun-window](nuun-window.md#ingreso-por-pasos-2026-10-29).
 
 | Propuesta | Estado |
 | --- | --- |
@@ -313,7 +313,7 @@ eventos) como contrato. Con eso, una UI Tauri para Windows/Linux podría hablar 
 mismo motor manteniendo SwiftUI en macOS, y una UI web también serviría para un
 dashboard. El trabajo por OS que no se evita con ninguna opción es identidad de volumen,
 eventos de montaje, expulsión, E/S segura y empaquetado, tal como dice P3 del
-[plan](../../PLAN.md). La UI idéntica en todos los OS cuesta la sensación nativa que hoy
+[plan](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). La UI idéntica en todos los OS cuesta la sensación nativa que hoy
 es un valor del producto en Mac.
 
 Para que la lógica de pantallas no se duplique si llega una segunda UI: el motor puede

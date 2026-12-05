@@ -83,7 +83,7 @@ Reemplazan lo que diga lo contrario en las secciones de 2026-11-05/06 de abajo
    copiar otra vez. La SD no se libera mientras falte (A14).
 8. **Nada automático por ahora.** Ninguna copia empieza sola mientras los flujos no estén
    identificados y probados; siempre hay un plan revisado. Automatizar los flujos que se
-   puedan automatizar queda como prioridad futura de nüün ([PLAN](../../PLAN.md)).
+   puedan automatizar queda como prioridad futura de nüün ([PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md)).
 9. **Recetas, no código fijo.** Dispositivos, categorías, carpetas, proyecto por defecto,
    tolerancias de misión (±2 s, ≤ 40 m) y patrones de exports viven como datos de una
    **receta**, con la del usuario (`nu9ve-default`) como plantilla inicial. Otros usuarios
@@ -131,7 +131,7 @@ mismo nombre de la SD y posición a ≤ 40 m (la regla de
 En el sandbox de macOS, Rust ejecuta A13 y A16. A13 verifica el export descomprimido y la fuente antes de limpiar el buzón. A16 confirma SHA-256 y el stamp del respaldo antes de mover el DNG a la Papelera. El diario permite reanudar entre el renombre y el registro del evento, verificando el archivo en la Papelera. Los resultados de ambos flujos se comparan con Python en fixtures temporales.
 
 
-Implementado el 2026-11-08. Desde entonces `atlas/coverage_exports/` ya no existe (se movió a la Papelera a pedido del usuario): Atlas debe leer `_missions/history.json` ([pedido](next-sessions.md#pedido-para-atlas--2026-11-08--leer-misiones-del-registro-de-nüün)). Primera importación real el mismo día: los 20 exports de `atlas/coverage_exports` (no se borraron) y 4 de Descargas, 22 fuentes y 65 planes; registro y espejo verificados ([evidencia](../releases/status-log-2026-10-25_2026-11-08.md#dron-para-atlas-paso-2-registro-unificado-de-misiones--2026-11-08)). Rutas, patrones y reglas salen
+Implementado el 2026-11-08. Desde entonces `atlas/coverage_exports/` ya no existe (se movió a la Papelera a pedido del usuario): Atlas debe leer `_missions/history.json` ([pedido](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/next-sessions.md#pedido-para-atlas--2026-11-08--leer-misiones-del-registro-de-nüün)). Primera importación real el mismo día: los 20 exports de `atlas/coverage_exports` (no se borraron) y 4 de Descargas, 22 fuentes y 65 planes; registro y espejo verificados ([evidencia](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#dron-para-atlas-paso-2-registro-unificado-de-misiones--2026-11-08)). Rutas, patrones y reglas salen
 del flujo `missions` de la receta (`media/recipes.py`).
 
 | Lugar | Ruta |
@@ -234,12 +234,12 @@ no está todavía en el trabajo. `utc_basis: host_zone` significa que el EXIF de
 
 | Pedido | Estado | Evidencia |
 | --- | --- | --- |
-| A15/A1 identidad | Hecho: EXIF `Make+Model+Serial`, XMP de vuelo, receta `nu9ve-default`, `device-registry` | [STATUS](../releases/status-log-2026-10-25_2026-11-08.md#dron-para-atlas-paso-1-registro-de-dispositivos-y-receta--2026-11-08) |
-| A13 registro de misiones | Hecho y aplicado: 22 exports, 65 planes, espejo `_missions/`; Inicio avisa cuando cae un JSON en Descargas | [STATUS](../releases/status-log-2026-10-25_2026-11-08.md#dron-para-atlas-paso-2-registro-unificado-de-misiones--2026-11-08) |
-| A12 misión o no + trabajo JPG + `units.ndjson` | Hecho y aplicado: SD `MAVIC200` (job `cc8bd128`), 1,276 de misión en 25 sesiones | [STATUS](../releases/status-log-2026-10-25_2026-11-08.md#primer-ingreso-real-de-dron-aplicado-mavic200--2026-11-08) |
-| A11 copias únicas | Hecho: SD (6–7 nov) y `EDICION/101MEDIA` mayo–junio (job `77bdcb73`, 534 pares) | [STATUS](../releases/status-log-2026-10-25_2026-11-08.md#a11-aplicado-mayojunio-del-edicion-respaldado-en-media9--2026-11-08) |
+| A15/A1 identidad | Hecho: EXIF `Make+Model+Serial`, XMP de vuelo, receta `nu9ve-default`, `device-registry` | [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#dron-para-atlas-paso-1-registro-de-dispositivos-y-receta--2026-11-08) |
+| A13 registro de misiones | Hecho y aplicado: 22 exports, 65 planes, espejo `_missions/`; Inicio avisa cuando cae un JSON en Descargas | [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#dron-para-atlas-paso-2-registro-unificado-de-misiones--2026-11-08) |
+| A12 misión o no + trabajo JPG + `units.ndjson` | Hecho y aplicado: SD `MAVIC200` (job `cc8bd128`), 1,276 de misión en 25 sesiones | [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#primer-ingreso-real-de-dron-aplicado-mavic200--2026-11-08) |
+| A11 copias únicas | Hecho: SD (6–7 nov) y `EDICION/101MEDIA` mayo–junio (job `77bdcb73`, 534 pares) | [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#a11-aplicado-mayojunio-del-edicion-respaldado-en-media9--2026-11-08) |
 | A14 liberar la SD | Hecho: SD vacía tras verificar; un plan con limpieza se rechaza si alguna foto espera export (`mission_export_missing`). No hace falta formatear: la limpieza es `files` y el dron rehace su estructura (cuatro ingresos `completed` hasta el 26 nov, sin fotos repetidas) | idem |
-| A16 DNG a pedido | Hecho: muestra de 128 en trabajo y 999 liberados tras verificar (`dng-d9549817`); `dng-plan` con `keep` para pedir más | [STATUS](../releases/status-log-2026-10-25_2026-11-08.md#dng-del-edicion-muestra-conservada-y-el-resto-a-la-papelera-a16--2026-11-08) |
+| A16 DNG a pedido | Hecho: muestra de 128 en trabajo y 999 liberados tras verificar (`dng-d9549817`); `dng-plan` con `keep` para pedir más | [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md#dng-del-edicion-muestra-conservada-y-el-resto-a-la-papelera-a16--2026-11-08) |
 
 Pendiente del lado nüün:
 - **Reclasificar al llegar el export:** Flujos → Dron y misiones ofrece revisar las unidades archivadas como `pending_export`. Rust compara EXIF registrado con el historial actual y enumera coincidencias con copias presentes. Guardar verifica SHA-256 según los recibos y registra una asociación por asset con el hash del historial. Conserva los recibos y rutas. `sources` expone el dato en `mission_association`. El movimiento a `misiones/`, el ajuste de recibos y de mapas de rutas requieren un plan propio.
@@ -268,7 +268,7 @@ carpeta residual:
 | Árbol `MISC/GIS`, `MISC/THM`, `MISC/IDX` junto a `DCIM/1xxMEDIA` | pista de tarjeta de dron (`hint`), **no** clasificación | — |
 
 La identidad del dispositivo es `Make + Model + SerialNumber`. Con el registro
-de dispositivos pendiente en [PLAN](../../PLAN.md), basta guardar la decisión
+de dispositivos pendiente en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md), basta guardar la decisión
 confirmada `FC3170/1TCLH9N03BJ5N9 → dji-drone` para no volver a preguntar.
 `ExifTool -fast2` sobre 1,106 JPG tarda ~6 s: leer EXIF para clasificar es barato.
 

@@ -6,7 +6,7 @@ nüün es una app abierta ([decisión del 2026-12-04](https://github.com/nu9ve/i
 
 | § | Qué | Estado (2026-12-04) |
 | --- | --- | --- |
-| 1 | Quitar lo personal y lo que describe por dentro a las apps de pago | **Falta, y pide decisión.** Ver [lo personal](#lo-personal-y-lo-privado) |
+| 1 | Quitar lo personal y lo que describe por dentro a las apps de pago | **En curso.** Las bitácoras se mudaron al repo privado `nu9ve/bitacora`; falta `STATUS.md` y lo demás de [lo personal](#lo-personal-y-lo-privado) |
 | 2 | Secretos y datos personales en la historia | Sin secretos en `HEAD` (el único `secret-token` es un valor falso de `tests/test_commands.py`). La historia no se publica |
 | 3 | `LICENSE` | Hecho: `LICENSE-MIT` y `LICENSE-APACHE`, los mismos del core; sin `NOTICE`. `engine/Cargo.toml` y `pyproject.toml` declaran `MIT OR Apache-2.0`; el README lo dice, junto con que las marcas no entran |
 | 4 | Contribuciones | Hecho: [CONTRIBUTING](../CONTRIBUTING.md), con DCO y sin CLA, como el core |
@@ -18,14 +18,13 @@ nüün es una app abierta ([decisión del 2026-12-04](https://github.com/nu9ve/i
 
 Recuento sobre `HEAD` sin `vendor/`, el 2026-12-04:
 
-- **Bitácoras de operación con datos reales:** `docs/STATUS.md`, `PLAN.md`, `docs/releases/status-log-*`, `docs/suite-report-*`, `docs/contracts/next-sessions.md` y varios `docs/features/*`. Nombran los discos del usuario (MEDIA502, SUBSSD, EDICION…), sus máquinas, su Team ID de Apple, carpetas de su casa y, en `PLAN.md`, su usuario. No son secretos, pero son personales.
-- **Rutas `~/code`** (29 líneas en 15 archivos): la decisión de enlaces sólo las admite en el orden de búsqueda de `sync-core.sh`. Las de `AccumulationsView.swift` y su traducción son la carpeta por omisión de una función y se quedan.
-- **Enlaces relativos a repos hermanos** (`../../../../ai/clipper/…`, `…/stalker/…`, `…/kyu/…`, `…/nove/…`, `…/curado/…`; 24 en 7 archivos): en GitHub no llevan a ningún lado. Para Clipper, Kyū y curado (abiertas) pasan a su URL; para nove (de pago), sólo el nombre.
+- **Bitácoras de operación:** decidido por el usuario el 2026-12-04, van a `apps/nuun/` del repo privado [`nu9ve/bitacora`](https://github.com/nu9ve/bitacora), donde sí se admiten entradas fechadas y datos de la persona. Ya se mudaron `PLAN.md`, `docs/releases/` (las dos bitácoras y los dos cierres locales), los dos `docs/suite-report-*` y `docs/contracts/next-sessions.md`; sus enlaces desde aquí apuntan a ese repo. **Falta `docs/STATUS.md`**, que tenía cambios sin commit de otra sesión: su estado de hoy por área se queda aquí, sin datos personales, y su bitácora (builds instaladas, entradas fechadas) pasa a `bitacora`. Quedan además nombres de discos y máquinas en `docs/CONTEXT.md` y en varios `docs/features/*`.
+- **Rutas `~/code`** (16 líneas en 12 archivos): la decisión de enlaces sólo las admite en el orden de búsqueda de los checkouts, como el de `sync-core.sh` en `AGENTS.md`. Las de `AccumulationsView.swift` y su traducción son la carpeta por omisión de una función y se quedan.
+- **Enlaces relativos a repos hermanos** (`../../../../ai/clipper/…`, `…/stalker/…`, `…/kyu/…`, `…/nove/…`, `…/curado/…`; 22 en 5 archivos): en GitHub no llevan a ningún lado. Para Clipper, Kyū y curado (abiertas) pasan a su URL; para nove (de pago), sólo el nombre.
 - **Apps de pago por dentro:** nove aparece en código y pruebas como la app con la que nüün se integra (su socket, sus índices en los discos, su buzón de misiones). Nombrarla está permitido; los comentarios `origen: nove apps/windows/…` y el `docs/platforms/rust-engine.md` describen además su código por dentro.
 - **Enlaces a repos privados:** `inner-core` (27) y `core-history` (40) se quedan, como en el core: quien no tenga acceso ve un 404, no un dato. Stalker (5 enlaces) depende de si Stalker se abre, que está por decidir.
 - **Fixtures con nombres reales:** `QASnapshots.swift` y `ProtocolTests.swift` usan MEDIA502 como nombre de disco ficticio.
 
 ## Decisiones abiertas
 
-1. Qué hacer con las bitácoras de operación: limpiarlas en el repo, llevarlas a un lugar privado (por ejemplo `apps/nuun/` en inner-core) o dejarlas como están.
-2. Si Stalker se abre, para saber si sus enlaces se quedan.
+1. Si Stalker se abre, para saber si sus enlaces se quedan.

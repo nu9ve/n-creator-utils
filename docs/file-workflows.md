@@ -154,7 +154,7 @@ Un MP4 terminado no sustituye los originales o el proyecto si después se quiere
 | Media | Registro de procedencia de assets/stems | Relacionar descarga/original y derivados sin mover una fuente que otro proyecto sigue usando. |
 | Después | Automatizar llegada de sesiones terminadas | Detectar `completed`, pedir/asignar proyecto según el flujo acordado y registrar resultado. Detectar un MOV no basta para autorizar importación/archivo. |
 
-Estas propuestas se concretaron con los flujos del propietario en [media-experience.md](media-experience.md) y [PLAN](../PLAN.md). Watcher, motor verificado y relocalización siguen sin implementar; el inventario y el guard de paquetes sí se incorporaron.
+Estas propuestas se concretaron con los flujos del propietario en [media-experience.md](media-experience.md) y [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). Watcher, motor verificado y relocalización siguen sin implementar; el inventario y el guard de paquetes sí se incorporaron.
 
 ## Datos complementarios para las próximas pruebas
 

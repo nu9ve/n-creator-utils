@@ -1,6 +1,6 @@
 # Política de respaldo y disco de trabajo
 
-**Decisión del usuario, 2026-10-25:** MEDIA9 (HDD) es el respaldo; EDICION es el disco de trabajo. No hay segunda copia de archivo por ahora. Al terminar de editar un proyecto se eliminan sus copias de EDICION para seguir teniendo espacio; eso es el flujo normal, no una excepción. Prioridades en [PLAN](../../PLAN.md).
+**Decisión del usuario, 2026-10-25:** MEDIA9 (HDD) es el respaldo; EDICION es el disco de trabajo. No hay segunda copia de archivo por ahora. Al terminar de editar un proyecto se eliminan sus copias de EDICION para seguir teniendo espacio; eso es el flujo normal, no una excepción. Prioridades en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
 
 ## Reglas que se derivan
 

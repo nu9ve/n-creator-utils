@@ -2,7 +2,7 @@
 
 **Borrado el mismo día** (F5 g, [paso (g)](media-cli-callers.md#paso-g-hecho-el-2026-11-29)). El error de `reclaim` que salió en el hueco 7 quedó corregido antes de borrar: `replaced_rows_give_their_space_back` ya no está ignorada. Lo de abajo es la revisión que lo autorizó.
 
-Revisión de sólo lectura de F5 (g) ([PLAN](../../PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26), [quién llama a `media`](media-cli-callers.md)). Cada prueba de Python en `tests/` se comparó con las de Rust en `engine/`, buscando el mismo comportamiento y los mismos códigos de error. No se corrió nada. «Cubierto» quiere decir que hay una prueba de Rust que comprueba sustancialmente lo mismo; que el código exista no cuenta.
+Revisión de sólo lectura de F5 (g) ([PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#tras-la-semana-de-uso-pedido-del-usuario-2026-11-26), [quién llama a `media`](media-cli-callers.md)). Cada prueba de Python en `tests/` se comparó con las de Rust en `engine/`, buscando el mismo comportamiento y los mismos códigos de error. No se corrió nada. «Cubierto» quiere decir que hay una prueba de Rust que comprueba sustancialmente lo mismo; que el código exista no cuenta.
 
 ## Lo que cambia al borrar
 
@@ -41,7 +41,7 @@ Revisión de sólo lectura de F5 (g) ([PLAN](../../PLAN.md#tras-la-semana-de-uso
 
 ## Portado el 2026-11-29: huecos 1 a 6
 
-Sólo se añadieron pruebas de Rust; ningún cambio de comportamiento. En ningún caso Rust resultó menos seguro que Python. Las diferencias que siguen son seguras y se dicen en cada prueba. [STATUS](../releases/status-log-2026-11-09_2026-11-29.md#pruebas-de-seguridad-en-rust-antes-de-borrar-python--2026-11-29).
+Sólo se añadieron pruebas de Rust; ningún cambio de comportamiento. En ningún caso Rust resultó menos seguro que Python. Las diferencias que siguen son seguras y se dicen en cada prueba. [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-09_2026-11-29.md#pruebas-de-seguridad-en-rust-antes-de-borrar-python--2026-11-29).
 
 | Hueco | Archivo | Pruebas nuevas |
 | --- | --- | --- |

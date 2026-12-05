@@ -3,14 +3,14 @@
 | Need | Read |
 | --- | --- |
 | Understand the product in a few minutes | [CONTEXT](CONTEXT.md) |
-| Know what works today, per area | [STATUS](STATUS.md); history in the status logs [to 8 Nov](releases/status-log-2026-10-25_2026-11-08.md) and [9–29 Nov](releases/status-log-2026-11-09_2026-11-29.md) |
-| Pick the next task | [PLAN](../PLAN.md) |
+| Know what works today, per area | [STATUS](STATUS.md); history in the status logs [to 8 Nov](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-10-25_2026-11-08.md) and [9–29 Nov](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-09_2026-11-29.md) |
+| Pick the next task | [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) |
 | Install, run, register disks and debug | [Operations](operations.md) |
 | Change code or resume another session | [Development](development.md), root [AGENTS](../AGENTS.md) |
 | Assess a distribution build | [Release gates](release.md) |
 | Open the repo: license, contributions, what is still personal or private | [Abrir nüün](open-source.md) |
 | Understand the three-mode nüün window | [Window flow/limits](features/nuun-window.md) |
-| Review the final local artifact / manual acceptance | [2026-10-26 closeout](releases/2026-10-26-local.md) |
+| Review the final local artifact / manual acceptance | [2026-10-26 closeout](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/2026-10-26-local.md) |
 | Close the product loop: navigation, project lifecycle, per-type flows, recipes | [Product flows](features/product-flows.md) (proposal) |
 | Understand what fills the disks and what is safe to free | [Storage map](features/storage-map.md) |
 | Evolve dashboard/launcher | [Feature backlog](features/dashboard-launcher.md) |
