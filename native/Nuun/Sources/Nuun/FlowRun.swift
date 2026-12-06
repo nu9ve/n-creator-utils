@@ -51,6 +51,22 @@ struct FlowRun {
     var pageTitle = ""
     var pageReturn: Stage?
     var pageOnly = false
+    /// Finals steps already planned on their own in this run (2026-12-06): once, so a failure waits for the person.
+    var autoPrepared: Set<String> = []
+    /// At Aplicar: each step's state, which ones were quick, and the plan id and source kind of those in the batch,
+    /// so Resultado says what happened to every row (FlowRunGate.outcome).
+    var applyStates: [String: FlowRunGate.StepState] = [:]
+    var quickIDs: Set<String> = []
+    var batchPlans: [String: String] = [:]
+    var batchKinds: [String: String] = [:]
+    /// The step page open in Revisar («Paso 3 de 7»), the pages visited before it (for «Volver»), and the steps whose
+    /// release, retirement or Trash the person went on from (FlowRunSteps.swift).
+    var focus: String?
+    var visitTrail: [String] = []
+    var confirmed: Set<String> = []
+    /// A closeout prepared as a step: the choice behind its plan. Finals: keep the working copy, per step.
+    var closureChoices: [String: ClosureDefaults.Choice] = [:]
+    var finalsKeep: [String: Bool] = [:]
 
     static let plansStep = "flow-run-plans"
     static let ingestStep = "flow-run-ingest"
@@ -194,6 +210,10 @@ extension Model {
         let id = "closure:" + plan["closure_project_id"].string
         if !run.ids.contains(id) { run.ids.append(id) }
         run.details[id] = plan
+        // Reviewed in its sheet: confirmed, and not prepared again on its own.
+        run.confirmed.insert(id)
+        run.autoPrepared.insert(id)
+        run.closureChoices[id] = nil
         run.snapshot[id] = SaveAllItem(id: id, title: plan["project"].string,
             detail: String(localized: "Cierre revisado"), action: .closure(closureProject ?? .null))
         run.review = nil
@@ -224,6 +244,67 @@ extension Model {
         return saveAllItems(project: saveAllProject).filter { !ids.contains($0.id) }
     }
 
+    /// Each step as the gate sees it (FlowRunGate, 2026-12-06): a checked step is meant to run, so one without a plan
+    /// holds Aplicar until it is prepared.
+    func flowRunStepState(_ item: SaveAllItem) -> FlowRunGate.StepState {
+        let state = flowRunPlanState(item)
+        // What releases, retires or trashes stops for the person, once, on its page.
+        if state == .ready && flowRunStepReleases(item) && flowRun?.confirmed.contains(item.id) != true { return .toConfirm }
+        return state
+    }
+
+    private func flowRunPlanState(_ item: SaveAllItem) -> FlowRunGate.StepState {
+        if item.blocked != nil { return .blocked }
+        if case .job = item.action { return .outside }
+        if flowRun?.loading.contains(item.id) == true { return .loading }
+        if catchupQuick(item) { return catchupQuickReady(item) ? .ready : .loading }
+        if let plan = saveAllPlans[item.id], closureOverlaps(source: plan.display["source"].string) { return .outside }
+        if flowRunPlans.contains(where: { $0.key == item.id }) { return flowRun?.review == nil ? .loading : .ready }
+        // Finals and closeouts are prepared on their own as soon as the run reads its steps (FlowRunSteps.swift).
+        switch item.action {
+        case .finals, .closure:
+            if flowRun?.autoPrepared.contains(item.id) == false { return .loading }
+        default: break
+        }
+        return .needsPreparing
+    }
+
+    var flowRunSteps: [(id: String, state: FlowRunGate.StepState)] {
+        flowRunItems.map { (id: $0.id, state: flowRunStepState($0)) }
+    }
+
+    /// What happened to a step, for Resultado.
+    func flowRunOutcome(_ item: SaveAllItem) -> FlowRunGate.Outcome {
+        guard let run = flowRun else { return .notApplied(.stopped) }
+        let planID = run.batchPlans[item.id]
+        let row = planID.flatMap { id in run.batchResult?["results"].array.first { $0["id"].string == id } }
+        let error = row.flatMap { $0["error"] == .null ? nil : $0["error"]["message"].string }
+        return FlowRunGate.outcome(state: run.applyStates[item.id] ?? flowRunStepState(item),
+                                   quick: run.quickIDs.contains(item.id), quickOutcome: catchupOutcomes[item.id],
+                                   inBatch: planID != nil, batchState: row?["state"].string, batchError: error)
+    }
+
+    /// Finals of a profile (2026-12-06): the same plan as «Preparar plan», read here without leaving the run, with the
+    /// same setting for keeping the source. Its line in Revisar says what it copies and releases before Aplicar.
+    func prepareFinalsStep(_ item: SaveAllItem, group: JSONValue) async {
+        flowRun?.loading.insert(item.id)
+        catchupOutcomes[item.id] = nil
+        defer { flowRun?.loading.remove(item.id) }
+        do {
+            let keep = flowRun?.finalsKeep[item.id] ?? finalsKeepSource
+            let document = try await oneShot("plan_finals_document", [
+                "profile": group["profile"], "archive": .string(archive), "work": group["work"],
+                "release": .bool(!keep)
+            ]).string
+            // One plan per source: a plan of the same folder saved before under another key leaves the batch first.
+            let folder = group["folder"].string
+            for key in saveAllPlans.filter({ $0.key != item.id && $0.value.display["source"].string == folder }).map(\.key).sorted() {
+                try await saveDraft(["key": .string(key)])
+            }
+            try await saveDraft(["key": .string(item.id), "document": .string(document), "include": .bool(true)])
+        } catch { catchupOutcomes[item.id] = error.localizedDescription }
+    }
+
     /// Green and red of the controller on the run (the sheet's steps, 2026-11-29): green reads or prepares the next
     /// step without a plan, once per visit, then applies; red goes back and leaves from the first screen.
     func flowRunControllerStep(_ step: CatchupSurface.Step) {
@@ -231,6 +312,7 @@ extension Model {
         switch step {
         case .secondary:
             if run.stage == .applying { stopFlowRun(); return }
+            if run.stage == .review && run.focus != nil { backFlowRunStep(); return }
             if busy { cancel(); return }
             endFlowRun()
             leaveFromController()
@@ -238,14 +320,16 @@ extension Model {
             guard !busy, !saveAllUpdating else { return }
             if run.stage == .result { endFlowRun(); leaveFromController(); return }
             guard run.stage == .review else { return }
-            let items = flowRunItems.filter { $0.blocked == nil }
-            if let next = items.first(where: { !catchupQuick($0) && !saveAllPlanned($0) && !controllerVisited.contains($0.id) }) {
-                controllerVisited.insert(next.id)
-                prepareFlowRunStep(next)
-            } else if let unread = items.first(where: { if case .music = $0.action { return musicPlans[$0.id] == nil }; return false }) {
-                Task { await planMusic(unread) }
-            } else if items.contains(where: { catchupQuickReady($0) }) || (run.review != nil && !flowRunPlans.isEmpty) {
+            // The same main action as the button: prepare the next checked step without a plan, and apply only
+            // once all are ready (2026-12-06). A step visited and still without a plan comes back after the others.
+            if run.focus != nil { advanceFlowRunStep(); return }
+            switch FlowRunGate.primary(flowRunSteps) {
+            case .visit:
+                startFlowRunVisit()
+            case .apply:
                 if run.review?["volumes"].array.allSatisfy({ $0["fits"].bool }) ?? true { applyFlowRun() }
+            case .wait, .nothing:
+                break
             }
         }
     }
@@ -254,6 +338,14 @@ extension Model {
     func reviewFlowRun() async {
         for item in flowRunItems where item.blocked == nil {
             if case .music = item.action, musicPlans[item.id] == nil { await planMusic(item) }
+            if case .finals(let group) = item.action, saveAllPlans[item.id] == nil, flowRun?.autoPrepared.contains(item.id) == false {
+                flowRun?.autoPrepared.insert(item.id)
+                await prepareFinalsStep(item, group: group)
+            }
+            if case .closure(let project) = item.action, flowRun?.details[item.id] == nil, flowRun?.autoPrepared.contains(item.id) == false {
+                flowRun?.autoPrepared.insert(item.id)
+                await prepareClosureStep(item, project: project, choice: nil)
+            }
         }
         let plans = flowRunPlans
         guard !plans.isEmpty else { flowRun?.review = nil; return }
@@ -264,8 +356,14 @@ extension Model {
 
     func applyFlowRun() {
         guard var run = flowRun, run.stage == .review, !busy, !saveAllUpdating else { return }
+        // Never part of what was checked (2026-12-06): Aplicar waits until every checked step is ready.
+        guard case .apply = FlowRunGate.primary(flowRunSteps) else { return }
         let quick = flowRunItems.filter(catchupQuickReady)
         let plans = flowRunPlans
+        run.applyStates = Dictionary(flowRunItems.map { ($0.id, flowRunStepState($0)) }, uniquingKeysWith: { a, _ in a })
+        run.quickIDs = Set(quick.map(\.id))
+        run.batchPlans = Dictionary(plans.map { ($0.key, $0.value.display["id"].string) }, uniquingKeysWith: { a, _ in a })
+        run.batchKinds = Dictionary(plans.map { ($0.key, $0.value.display["source_kind"].string) }, uniquingKeysWith: { a, _ in a })
         let batch = run.review != nil && !plans.isEmpty
         run.stage = .applying; run.failure = nil; run.stopping = false
         run.batchResult = nil
@@ -466,6 +564,17 @@ struct FlowRunView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(20)
                 }
+            } else if run.stage == .review, let focus = run.focus, let item = items.first(where: { $0.id == focus }) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        PageHeader(title: LocalizedStringKey(run.title), subtitle: "Un paso a la vez. Nada se mueve hasta «Aplicar».") { EmptyView() }
+                        if let failure = run.failure {
+                            Label(failure, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
+                        }
+                        FlowRunStepPage(model: model, item: item, run: run).background(padMark(item.id))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                }
             } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -475,6 +584,11 @@ struct FlowRunView: View {
                     }
                     if let notice = run.notice {
                         Label(notice, systemImage: "checkmark.circle").font(.callout).foregroundStyle(.secondary)
+                    }
+                    let pending = FlowRunGate.pending(model.flowRunSteps).count
+                    if run.stage == .review && pending > 0 {
+                        Label("Faltan \(pending) pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×.",
+                              systemImage: "list.bullet.clipboard").font(.callout).foregroundStyle(.secondary)
                     }
                     if run.stage == .review {
                         // Fase 4: what the old sheet's «Más opciones…» had is here; a folder backup becomes a step.
@@ -515,24 +629,33 @@ struct FlowRunView: View {
                             .background(padMark(item.id))
                         }
                     }
-                    if run.stage == .result, let result = run.batchResult { FlowRunBatchResult(result: result) }
+                    if run.stage == .result, let result = run.batchResult {
+                        FlowRunBatchResult(result: result) { row in
+                            let key = run.batchPlans.first { $0.value == row["id"].string }?.key
+                            return model.stateLabel(row["state"].string, kind: key.flatMap { run.batchKinds[$0] } ?? "card")
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
             }
             Divider()
             HStack {
-                Button(run.stage == .result ? "Volver a Inicio" : "Cancelar") { model.endFlowRun() }
-                    .disabled(run.stage == .applying)
+                if run.stage == .review && run.focus != nil {
+                    // On a step page: Volver (Esc, red) and Saltar este; Avanzar is the main button.
+                    Button("Volver") { model.backFlowRunStep() }.keyboardShortcut(.cancelAction).disabled(model.busy)
+                    Button("Saltar este") { model.skipFlowRunStep() }.disabled(model.busy)
+                } else {
+                    Button(run.stage == .result ? "Volver a Inicio" : "Cancelar") { model.endFlowRun() }
+                        .disabled(run.stage == .applying)
+                }
                 Spacer()
                 if run.stage != .applying && model.busy {
                     ActionLine(snapshot: model.actionSnapshot(.action), idle: model.message)
                 }
                 if run.stage == .review {
-                    Button("Aplicar (\(ready(items)))", systemImage: "checkmark.shield") { model.applyFlowRun() }
-                        .buttonStyle(CreatorButtonStyle(prominent: true))
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(ready(items) == 0 || model.busy || model.saveAllUpdating)
+                    if let focus = run.focus, let item = items.first(where: { $0.id == focus }) { advanceButton(item) }
+                    else { primaryButton(items) }
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
@@ -556,9 +679,44 @@ struct FlowRunView: View {
             : "Detener cancela este paso en un punto recuperable cuando se puede, y no empieza los siguientes. Lo verificado se conserva."
     }
 
-    private func ready(_ items: [SaveAllItem]) -> Int {
-        let plans = Set(model.flowRunPlans.map(\.key))
-        return items.filter { model.catchupQuickReady($0) || (plans.contains($0.id) && model.flowRun?.review != nil) }.count
+    /// Revisar's main button is the gate's action (2026-12-06): prepare the next checked step while one has no plan,
+    /// then Aplicar with everything. Return presses it, as the green does on the controller.
+    @ViewBuilder private func primaryButton(_ items: [SaveAllItem]) -> some View {
+        let idle = !model.busy && !model.saveAllUpdating
+        switch FlowRunGate.primary(model.flowRunSteps) {
+        case .visit(_, let remaining):
+            Button("Revisar paso a paso · faltan \(remaining)", systemImage: "arrow.right.circle") { model.startFlowRunVisit() }
+                .buttonStyle(CreatorButtonStyle(prominent: true))
+                .keyboardShortcut(.defaultAction)
+                .disabled(!idle)
+        case .wait:
+            Button("Aplicar", systemImage: "checkmark.shield") {}
+                .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(true)
+        case .apply(let count):
+            Button("Aplicar (\(count))", systemImage: "checkmark.shield") { model.applyFlowRun() }
+                .buttonStyle(CreatorButtonStyle(prominent: true))
+                .keyboardShortcut(.defaultAction)
+                .disabled(!idle)
+        case .nothing:
+            Button("Aplicar", systemImage: "checkmark.shield") {}
+                .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(true)
+        }
+    }
+
+    /// The step page's main button (Return, green): what Avanzar does on this step.
+    @ViewBuilder private func advanceButton(_ item: SaveAllItem) -> some View {
+        let idle = !model.busy && !model.saveAllUpdating
+        let state = model.flowRunStepState(item)
+        Group {
+            switch state {
+            case .needsPreparing: Button("Preparar «\(item.title)»", systemImage: "arrow.right.circle") { model.advanceFlowRunStep() }
+            case .toConfirm: Button("Confirmar y seguir", systemImage: "checkmark.circle") { model.advanceFlowRunStep() }
+            default: Button("Avanzar", systemImage: "arrow.right.circle") { model.advanceFlowRunStep() }
+            }
+        }
+        .buttonStyle(CreatorButtonStyle(prominent: true))
+        .keyboardShortcut(.defaultAction)
+        .disabled(!idle || state == .loading)
     }
 
     private func subtitle(_ stage: FlowRun.Stage) -> LocalizedStringKey {
@@ -573,6 +731,7 @@ struct FlowRunView: View {
 /// One step: what it is, its reviewed plan (or what it still needs) and, after applying, its outcome.
 struct FlowRunStep: View {
     @Bindable var model: Model
+    @Environment(\.creatorPalette) private var palette
     let item: SaveAllItem
     let stage: FlowRun.Stage
     var run = FlowRun(ids: [], title: "")
@@ -621,27 +780,55 @@ struct FlowRunStep: View {
         return false
     }
 
+    /// In Revisar, what the step still needs; in Resultado, what happened to it. No row is left without a word.
     @ViewBuilder private var status: some View {
-        let quick = model.catchupQuick(item)
-        let planned = model.saveAllPlans[item.id] != nil
-        if item.blocked != nil {
+        if stage == .result {
+            outcome(model.flowRunOutcome(item))
+        } else if item.blocked != nil {
             Button("Resolver") { model.openSaveAllFix(item) }.controlSize(.small)
-        } else if run.loading.contains(item.id) {
-            ProgressView().controlSize(.small)
-        } else if stage == .result {
-            if quick {
-                let outcome = model.catchupOutcomes[item.id]
-                Label(outcome == "" ? "Hecho" : outcome == nil ? "Sin aplicar" : "Falló",
-                      systemImage: outcome == "" ? "checkmark.circle" : "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        } else if !quick && !planned {
-            Button(item.action.label) { model.prepareFlowRunStep(item) }.controlSize(.small)
-                .disabled(stage != .review || model.busy || model.saveAllUpdating || missionsOffline)
-        } else if quick && !model.catchupQuickReady(item) {
-            ProgressView().controlSize(.small)
         } else {
-            Label("Listo", systemImage: "checkmark.shield").font(.caption).foregroundStyle(.secondary)
+            switch model.flowRunStepState(item) {
+            case .loading:
+                ProgressView().controlSize(.small)
+            case .needsPreparing, .outside:
+                Button(item.action.label) { model.prepareFlowRunStep(item) }.controlSize(.small)
+                    .disabled(stage != .review || model.busy || model.saveAllUpdating || missionsOffline)
+            case .toConfirm:
+                if model.flowRun?.focus == item.id {
+                    Label("Por confirmar", systemImage: "hand.raised").font(.caption).foregroundStyle(palette.warning)
+                } else {
+                    Button("Revisar y confirmar") { model.openFlowRunStep(item.id) }.controlSize(.small)
+                        .disabled(stage != .review || model.busy)
+                }
+            case .ready:
+                Label("Listo", systemImage: "checkmark.shield").font(.caption).foregroundStyle(.secondary)
+            case .blocked:
+                EmptyView()
+            }
+        }
+    }
+
+    @ViewBuilder private func outcome(_ outcome: FlowRunGate.Outcome) -> some View {
+        switch outcome {
+        case .done:
+            Label("Hecho", systemImage: "checkmark.circle").font(.caption).foregroundStyle(.secondary)
+        case .applied(let state):
+            let kind = model.flowRun?.batchKinds[item.id] ?? ""
+            Label(model.stateLabel(state, kind: kind.isEmpty ? "card" : kind), systemImage: "checkmark.circle")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.trailing)
+        case .failed:
+            Label("Falló", systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(palette.warning)
+        case .notApplied(let reason):
+            Label(Self.reasonText(reason), systemImage: "minus.circle").font(.caption).foregroundStyle(palette.warning)
+        }
+    }
+
+    static func reasonText(_ reason: FlowRunGate.Reason) -> LocalizedStringKey {
+        switch reason {
+        case .notPrepared: "Sin aplicar · faltaba prepararlo"
+        case .blocked: "Sin aplicar · bloqueado"
+        case .stopped: "Sin aplicar · se detuvo antes"
+        case .outside: "Se atiende aparte"
         }
     }
 }
@@ -953,21 +1140,26 @@ struct FlowRunPlanLine: View {
 /// Resultado of the reviewed plans: how many applied, and each one that did not, with why (the old sheet's summary).
 struct FlowRunBatchResult: View {
     let result: JSONValue
+    /// The job state in words (`Model.stateLabel` with the plan's source kind).
+    let stateText: (JSONValue) -> String
     var body: some View {
         let rows = result["results"].array
         VStack(alignment: .leading, spacing: 6) {
             Text("Lote: \(rows.filter { $0["error"] == .null }.count) de \(Int(result["total"].double)) planes aplicados")
                 .font(.callout).foregroundStyle(.secondary)
+            // Every plan by name with what happened to it (2026-12-06), and what needs a look under it.
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 let notes = notes(row)
-                if !notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(URL(fileURLWithPath: row["source"].string).lastPathComponent).fontWeight(.medium)
-                        ForEach(notes, id: \.self) { Text($0) }
+                        Spacer(minLength: 6)
+                        if row["error"] == .null { Text(stateText(row)).foregroundStyle(.secondary) }
                     }
-                    .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                    .modifier(Panel())
+                    ForEach(notes, id: \.self) { Text($0) }
                 }
+                .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(Panel())
             }
         }
     }

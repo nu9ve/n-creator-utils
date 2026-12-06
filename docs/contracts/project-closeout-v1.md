@@ -1,5 +1,9 @@
 # Cierre de proyectos · primera entrega · 2026-11-04
 
+## El cierre como paso de «Poner al día» · 2026-12-06
+
+Sin cambios en el motor. La app prepara el cierre sin su hoja, con las mismas llamadas: `closure_candidates`, `closure_save` con las entregas de partida de la hoja y `closure_plan`. Los valores por omisión dependen del estado del proyecto: todas publicadas y declaradas → `release_work` con `retire_clipper` y `trash_editor`; declaradas con verticales sin publicar → `release_work` con `retire_clipper`; si no → `backup_only`. Un plan que libera, retira o manda a la Papelera se detiene en su página hasta que la persona sigue, y se aplica con `closure_apply` al final del recorrido. [Reglas](../features/flow-runner.md#lo-elegido-corre-completo--2026-12-06)
+
 ## Respaldo antes de publicar y retiro de Clipper · 2026-12-02
 
 - **Sólo respaldar** (`backup_only: true`, `release_work: false`) verifica las entregas elegidas, incluidas las pendientes de publicar, y conserva sus ubicaciones de trabajo. No declara el proyecto terminado ni retira fuentes o intermedios.

@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Lo elegido en «Poner al día» corre completo, paso a paso · 2026-12-06
+
+- El recorrido ya no aplica parte de lo elegido. Prepara solo los finales y los cierres, con valores por omisión según si el proyecto está publicado o terminado (Clipper y Papelera incluidos). Lo que necesita a la persona se recorre en páginas «Paso 3 de 7» con Avanzar, Volver, Saltar y sus opciones, iguales con mouse, teclado o cualquier controlador mapeado. «Aplicar» llega con todo listo. Resultado dice qué pasó con cada fila y nombra cada plan del lote. [Reglas](features/flow-runner.md#lo-elegido-corre-completo--2026-12-06) · [cierre](contracts/project-closeout-v1.md#el-cierre-como-paso-de-poner-al-día--2026-12-06)
+- Motivo: en el lote del 6 dic sólo corrieron la Handycam (job `5e643b39`: 68 archivos, 2,11 GB a MEDIA502, `source_retained`, sin copia de edición) y las conversaciones. Los finales de e64 y los cuatro cierres no tenían plan y quedaron en blanco.
+- Verificación: `swift test` 103 en verde (8 de `FlowRunGateTests`, 7 de `ClosureDefaultsTests`); `swift build`; `check_localization.py` sin faltantes. Sin build instalada; sin probar en ventana, con proyectos reales ni con el Launchpad.
+
 ### Plan desde un flujo, dorados en verde y sobre común propuesto · 2026-12-03
 
 - **Editor de Flujos, paso 1 cerrado en el motor.** `plan` (y `plan_document`) acepta `{"flow": id, …}`. [`flow_plan`](../engine/crates/nuun-media/src/flow_plan.rs) traduce los bloques del flujo y lo que elige la persona a los parámetros del recorrido manual, y rechaza lo que el flujo no ofrece (trabajo, limpieza, flujos que todavía no salen de tarjeta o Stalker). El plan es el mismo, digest incluido, para archivo con trabajo, sólo archivo confirmado y limpieza. La excepción sin confirmar falla con el mismo código. La revisión guardada anota el flujo y la receta. La app todavía no lo llama.

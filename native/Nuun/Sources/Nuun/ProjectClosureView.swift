@@ -636,26 +636,10 @@ struct ProjectClosureSheet: View {
     private func volumeName(_ value: JSONValue) -> String { model.volumes.first { $0["id"] == value["volume_id"] }?["name"].string ?? "" }
     private func load(_ config: JSONValue) {
         required = Set(config["required"].array.map(\.string)); noMore = config["no_more"].bool
-        picked = Dictionary(config["finals"].array.map { item in
-            var value = item.object
-            if value["published"] == nil { value["published"] = .bool(config["published"].bool) }
-            if let candidate = model.closureCandidates.first(where: { key($0) == key(item) }), candidate["publication_changed"].bool {
-                value["published"] = candidate["published"]
-            }
-            return (key(item), JSONValue.object(value))
-        }, uniquingKeysWith: { _, new in new })
-        // The same file moved into the published folder (engine-matched by name, size, mtime and inode): follow it.
-        for moved in model.closureDeliveries where moved["state"].string == "moved" {
-            guard let old = picked.removeValue(forKey: key(moved)) else { continue }
-            var value = old.object
-            value["path"] = moved["current_path"]; value["published"] = .bool(true)
-            picked[moved["volume_id"].string + "|" + moved["current_path"].string] = .object(value)
-        }
-        if config["updated_at"].string.isEmpty {
-            select(model.closureCandidates.filter {
-                $0["suggested"].bool && ($0["published"].bool || $0["role"].string == "vertical" && !$0["archived"].bool)
-            })
-        }
+        // The same starting finals as a closeout prepared as a run step (ClosureDefaults, 2026-12-06).
+        picked = Dictionary(ClosureDefaults.finals(settings: config, candidates: model.closureCandidates,
+                                                   deliveries: model.closureDeliveries).map { (key($0), $0) },
+                            uniquingKeysWith: { _, new in new })
     }
     private func save(review: Bool, releaseWork: Bool = true, backupOnly: Bool = false) {
         let mayRetire = releaseWork && retireClipper && (!waitForPublication || picked.values.allSatisfy { $0["published"].bool })

@@ -105,6 +105,8 @@ extension Model {
                                         checked: saveAllSelectable(item), blocked: item.blocked != nil)
             }
         }
+        // A step page (FlowRunSteps.swift): its options, then «Saltar este».
+        if let pads = controllerStepPads { return pads }
         guard controllerReviewVisible, let run = flowRun else {
             // A review opened again starts in the list's order.
             if !controllerPadOrder.isEmpty { controllerPadOrder = [] }
@@ -153,6 +155,9 @@ extension Model {
             var excluded = excludedSaveAllItems
             if excluded.contains(id) { excluded.remove(id) } else { excluded.insert(id) }
             updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
+        } else if id.hasPrefix("option:") {
+            guard controllerReviewVisible else { return }
+            pressStepOption(id)
         } else {
             guard controllerReviewVisible, let run = flowRun,
                   let item = (flowRunItems + flowRunOthers).first(where: { $0.id == id }), item.blocked == nil else { return }
