@@ -384,6 +384,14 @@ enum OperationScope { case ingest, library, space, settings, source }
     var ingestStep: IngestStep = .source
     var ingestInputRequest = 0
     var controllerPageFirstSource = ""
+    /// The pads' order of the review's rows: the list's order when it opened, then rows that joined, so a press does
+    /// not move the other pads (ControllerCatchup.swift).
+    @ObservationIgnored var controllerPadOrder: [String] = []
+    /// The row whose pad was just pressed, marked a moment in the list.
+    var controllerHighlight: String?
+    /// The page of pending pads the controller shows, and whether a controller is there (the rows' pad badges).
+    var controllerPadPage = 0
+    var controllerHasDevice = false
     var sourceScrollEdges: Set<Int> = []
     var sourceScrollRequest = 0
     var previewScrollEdges: Set<Int> = []

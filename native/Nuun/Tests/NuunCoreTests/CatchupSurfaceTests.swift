@@ -60,7 +60,9 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         cycle.screen = .home
         var states = byAction(cycle)
         #expect(states["catchup.start"]?.state == .available && states["catchup.start"]?.light?.motion == .solid)
-        #expect(states["nuun.confirm"]?.state == .off && states["nuun.cancel"]?.state == .off && cycle.effects.isEmpty)
+        // At Inicio red waits, dim, to close the window (2026-12-04).
+        #expect(states["nuun.confirm"]?.state == .off && cycle.effects.isEmpty)
+        #expect(states["nuun.cancel"]?.state == .available && states["nuun.cancel"]?.light?.dim == true)
         cycle.pending = 50
         #expect(byAction(cycle)["catchup.start"]?.light?.motion == .pulse)
         let sparks = cycle.effects.first
@@ -147,6 +149,95 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(CatchupSurface.moveFactorySourceRow(&previous))
         #expect(CatchupSurface.addMissing(&previous))
         #expect(Set(previous.devices[0].mappings) == Set(CatchupSurface.factoryMap().devices[0].mappings))
+    }
+
+    @Test func redAtInicioClosesTheWindowOnlyWhenNothingRuns() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var dismissed = 0, steps = 0
+        surface.onDismiss = { dismissed += 1 }
+        surface.onStep = { _ in steps += 1 }
+        surface.update(screen: .home, pending: 3, busy: false)
+        surface.press(CatchupCycle.cancel)
+        #expect(dismissed == 1 && steps == 0)
+        surface.update(screen: .home, pending: 3, busy: true)
+        surface.press(CatchupCycle.cancel)
+        #expect(dismissed == 1)
+        #expect(surface.cycle.states.first { $0.action == CatchupCycle.cancel }?.state == .off)
+        // On a screen with steps, red still goes back.
+        surface.update(screen: .panel, pending: 3, busy: false)
+        surface.press(CatchupCycle.cancel)
+        #expect(dismissed == 1 && steps == 1)
+    }
+
+    @Test func pendingRowsAreThePadsOfTheReview() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var toggled: [String] = []
+        surface.onPending = { toggled.append($0) }
+        var result: [CatchupCycle.ResultAction] = []
+        surface.onResult = { result.append($0) }
+        let pads = (0..<35).map { i in
+            CatchupCycle.PendingPad(id: "row\(i)", color: i == 0 ? .blue : .orange, checked: i % 2 == 0, blocked: i == 1)
+        }
+        surface.update(screen: .panel, pending: 0, busy: false, pendingPads: pads)
+        let states = Dictionary(uniqueKeysWithValues: surface.cycle.states.map { ($0.action, $0) })
+        // Slot 1 is pad-3-1, which the factory map gives to «Expulsar SD»: on the review it is the first row.
+        #expect(CatchupCycle.pendingControls[0] == "pad-3-1" && CatchupCycle.pendingControls[31] == "pad-6-8")
+        #expect(CatchupCycle.sharedPendingActions[CatchupCycle.ResultAction.eject.rawValue] == 0)
+        #expect(states[CatchupCycle.ResultAction.eject.rawValue]?.light?.color == .blue
+                && states[CatchupCycle.ResultAction.eject.rawValue]?.light?.dim == false)
+        #expect(states[CatchupCycle.ResultAction.library.rawValue]?.light == MIDILight(.red, dim: true))
+        #expect(states[CatchupCycle.pendingSlots[3]]?.light?.dim == true && states[CatchupCycle.pendingSlots[4]]?.light?.dim == false)
+        #expect(states[CatchupCycle.nextSources]?.light?.dim == false && states[CatchupCycle.previousSources]?.light?.dim == true)
+        // A press checks or unchecks; the shared pad never runs its other action; a blocked row only warns.
+        surface.press(CatchupCycle.ResultAction.eject.rawValue)
+        surface.press(CatchupCycle.pendingSlots[3])
+        surface.press(CatchupCycle.ResultAction.library.rawValue)
+        #expect(toggled == ["row0", "row3"] && result.isEmpty)
+        #expect(surface.cycle.warnedPad == "row1")
+        // Past 32: the next page shows the rest from the first pad.
+        surface.press(CatchupCycle.nextSources)
+        surface.press(CatchupCycle.ResultAction.eject.rawValue)
+        #expect(toggled.last == "row32" && surface.cycle.shownPads.count == 3)
+        let paged = Dictionary(uniqueKeysWithValues: surface.cycle.states.map { ($0.action, $0) })
+        #expect(paged[CatchupCycle.pendingSlots[5]]?.state == .off)
+        // Away from the review the pads go dark and the shared ones are theirs again.
+        surface.update(screen: .home, pending: 0, busy: false)
+        #expect(surface.cycle.states.filter { CatchupCycle.pendingSlots.contains($0.action) }.allSatisfy { $0.state == .off })
+        #expect(surface.cycle.pendingPage == 0)
+    }
+
+    @Test func inicioShowsItsListOnThePadsAndRingsTheSparks() {
+        let surface = CatchupSurface(agentFolder: nil, controllers: nil, opensMIDI: false)
+        var toggled: [String] = [], opened = 0
+        surface.onPending = { toggled.append($0) }
+        surface.onOpen = { opened += 1 }
+        surface.update(screen: .home, pending: 5, busy: false)
+        #expect(surface.cycle.effects.first { $0.id == CatchupCycle.sparks }?.region == .quadrant)
+        let pads = [CatchupCycle.PendingPad(id: "sd", color: .blue, checked: true),
+                    CatchupCycle.PendingPad(id: "finales", color: .orange, checked: false)]
+        surface.update(screen: .home, pending: 5, busy: false, pendingPads: pads)
+        #expect(surface.cycle.padsVisible)
+        #expect(surface.cycle.effects.first { $0.id == CatchupCycle.sparks }?.region == .ring)
+        let states = Dictionary(uniqueKeysWithValues: surface.cycle.states.map { ($0.action, $0) })
+        #expect(states[CatchupCycle.ResultAction.eject.rawValue]?.light == MIDILight(.blue, dim: false))
+        #expect(states[CatchupCycle.ResultAction.library.rawValue]?.light == MIDILight(.orange, dim: true))
+        #expect(states[CatchupCycle.action]?.state == .available && states[CatchupCycle.cancel]?.state == .available)
+        surface.press(CatchupCycle.ResultAction.library.rawValue)
+        surface.press(CatchupCycle.action)
+        #expect(toggled == ["finales"] && opened == 1)
+        // While something runs, the pads wait dark.
+        surface.update(screen: .home, pending: 5, busy: true, pendingPads: pads)
+        surface.press(CatchupCycle.ResultAction.eject.rawValue)
+        #expect(toggled == ["finales"])
+        #expect(surface.cycle.states.filter { CatchupCycle.pendingSlots.contains($0.action) }.allSatisfy { $0.state == .off })
+    }
+
+    @Test func factoryMapPutsPendingSlotsOnlyOnFreePads() {
+        let controls = CatchupSurface.factoryMappings.map(\.control)
+        #expect(Set(controls).count == controls.count)
+        let slots = CatchupSurface.factoryMappings.filter { CatchupCycle.pendingSlots.contains($0.action) }
+        #expect(slots.count == 32 - CatchupCycle.sharedPendingActions.count)
+        #expect(slots.allSatisfy { CatchupCycle.pendingControls.firstIndex(of: $0.control) == CatchupCycle.pendingSlots.firstIndex(of: $0.action) })
     }
 
     @Test func visibleStripScrollsAtItsEdgesAndStalkerHasItsOwnPad() {

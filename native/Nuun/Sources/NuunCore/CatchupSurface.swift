@@ -72,6 +72,55 @@ public struct CatchupCycle: Equatable, Sendable {
     }
     public var hasNextSources: Bool { (sourcePage + 1) * Self.sourceSlots.count < sources.count }
 
+    /// «Poner al día» on the pads (decided by the user, 2026-12-04): while its review is on screen, each pending row is
+    /// a pad of rows 3 to 6, in the list's order, colored by its kind; bright when checked, dim when not, dim red when
+    /// blocked. A press checks or unchecks it. `pad-2-7` and `pad-2-8` page past 32.
+    public struct PendingPad: Equatable, Sendable {
+        public var id: String
+        public var color: MIDIColor
+        public var checked: Bool
+        public var blocked: Bool
+        public init(id: String, color: MIDIColor, checked: Bool, blocked: Bool = false) {
+            self.id = id; self.color = color; self.checked = checked; self.blocked = blocked
+        }
+    }
+    public static let pendingSlots = (1...32).map { "nuun.pending.\($0)" }
+    /// Slot `i` is the pad at row `3 + i / 8`, column `1 + i % 8`.
+    public static let pendingControls = (0..<32).map { "pad-\(3 + $0 / 8)-\(1 + $0 % 8)" }
+    public var pendingPads: [PendingPad] = []
+    public var pendingPage = 0
+    /// A blocked pad that was pressed flashes amber for a moment.
+    public var warnedPad: String?
+    /// At Inicio (its «Poner al día» list) and on the review (decided by the user, 2026-12-04).
+    public var padsVisible: Bool { (screen == .panel || screen == .home) && !pendingPads.isEmpty }
+    public var shownPads: [PendingPad] {
+        Array(pendingPads.dropFirst(pendingPage * Self.pendingSlots.count).prefix(Self.pendingSlots.count))
+    }
+    public var hasNextPads: Bool { (pendingPage + 1) * Self.pendingSlots.count < pendingPads.count }
+
+    /// The slot a press stands for while the pads show: its own action or, on a pad the factory map gives to an action
+    /// of another screen (Resultado, the thumbnails), that action.
+    static func pendingSlot(_ action: String) -> Int? {
+        pendingSlots.firstIndex(of: action) ?? sharedPendingActions[action]
+    }
+
+    /// Actions of other screens that sit on the grid in the factory map: on the review they light and act as its pad.
+    static let sharedPendingActions: [String: Int] = {
+        var out: [String: Int] = [:]
+        for (control, action) in CatchupSurface.baseMappings {
+            if let index = pendingControls.firstIndex(of: control) { out[action] = index }
+        }
+        return out
+    }()
+
+    func padState(_ index: Int, action: String) -> SurfaceClient.State {
+        guard !busy, shownPads.indices.contains(index) else { return .init(action, .off) }
+        let pad = shownPads[index]
+        if pad.id == warnedPad { return .init(action, .warning, light: MIDILight(.orange, motion: .flash)) }
+        if pad.blocked { return .init(action, .available, light: MIDILight(.red, dim: true)) }
+        return .init(action, pad.checked ? .active : .available, light: MIDILight(pad.color, dim: !pad.checked))
+    }
+
     /// Effect ids. `catchup` goes from particles to converge by replacement, so the agent keeps its phase.
     public static let sparks = "catchup", glow = "catchup.glow", burst = "catchup.burst", done = "catchup.done"
     /// Green and red: medium sparks around each while they can be pressed, and a big burst from the one pressed
@@ -121,6 +170,12 @@ public struct CatchupCycle: Equatable, Sendable {
     public var canPressPrimary: Bool { stepping && !busy && !running && stepAdvance != .off }
 
     func canScroll(_ action: String) -> Bool {
+        if padsVisible {
+            guard !busy else { return false }
+            if action == Self.previousSources { return pendingPage > 0 }
+            if action == Self.nextSources { return hasNextPads }
+            return false
+        }
         guard screen == .panel, compact, !busy else { return false }
         switch action {
         case Self.previousSources: return sourcePage > 0 || scrollEdges.contains(-1)
@@ -150,8 +205,10 @@ public struct CatchupCycle: Equatable, Sendable {
         else if canPressPrimary { green = .init(Self.confirm, .available, light: MIDILight(.green, dim: stepAdvance == .blocked)) }
         else { green = .init(Self.confirm, .off) }
         // While it applies, red pauses: it pulses.
+        // At Inicio, red closes the compact window or hides nüün (asked by the user, 2026-12-04): dim, as it waits.
         let red = stepping && !(resultVisible && busy) ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, motion: busy ? .pulse : .solid))
-                           : SurfaceClient.State(Self.cancel, .off)
+            : canDismiss ? SurfaceClient.State(Self.cancel, .available, light: MIDILight(.red, dim: true))
+            : SurfaceClient.State(Self.cancel, .off)
         let resize = canResize && !busy
             ? SurfaceClient.State(Self.resize, .available, light: MIDILight(color, dim: true, rgb: rgb))
             : SurfaceClient.State(Self.resize, .off)
@@ -172,8 +229,25 @@ public struct CatchupCycle: Equatable, Sendable {
             guard resultVisible, !busy, action != .eject || canEject else { return SurfaceClient.State(action.rawValue, .off) }
             return SurfaceClient.State(action.rawValue, .available, light: MIDILight(action.color))
         }
-        return [start, green, red, resize] + navigation + cards + previewNavigation + result
+        let all = [start, green, red, resize] + navigation + cards + previewNavigation + result
+        guard padsVisible else {
+            return all + Self.pendingSlots.map { SurfaceClient.State($0, .off) }
+        }
+        // The review's pads: their own slots, the actions that share their pads, and paging on the sources' arrows.
+        let paging: [String: Bool] = [Self.previousSources: pendingPage > 0, Self.nextSources: hasNextPads]
+        let several = pendingPads.count > Self.pendingSlots.count
+        let replaced = all.map { state -> SurfaceClient.State in
+            if let index = Self.sharedPendingActions[state.action] { return padState(index, action: state.action) }
+            if let more = paging[state.action] {
+                return several && !busy ? .init(state.action, .available, light: MIDILight(color, dim: !more, rgb: rgb)) : .init(state.action, .off)
+            }
+            return state
+        }
+        return replaced + Self.pendingSlots.enumerated().map { padState($0.offset, action: $0.element) }
     }
+
+    /// At Inicio, with nothing running: red can close the window.
+    public var canDismiss: Bool { screen == .home && !busy && phase == .idle }
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
     public var effects: [SurfaceClient.Effect] {
@@ -194,7 +268,8 @@ public struct CatchupCycle: Equatable, Sendable {
             return [SurfaceClient.Effect(id: Self.glow, kind: .glow, anchor: screen == .sheet ? Self.confirmControl : Self.anchor, region: .all,
                                          color: color, rgb: rgb, level: Self.glowLevel(fraction))]
         case (.home, .idle) where !busy && pending > 0:
-            return [SurfaceClient.Effect(id: Self.sparks, kind: .particles, anchor: Self.anchor, region: .quadrant,
+            // With the pending rows on the grid, the sparks only ring the button so the pads read clean.
+            return [SurfaceClient.Effect(id: Self.sparks, kind: .particles, anchor: Self.anchor, region: padsVisible ? .ring : .quadrant,
                                          color: color, rgb: rgb, energy: Self.energy(pending))]
         case (.panel, _) where transferring:
             guard let transfer else { return [] }
@@ -227,6 +302,8 @@ public final class CatchupSurface {
     public private(set) var problem: String?
     /// The map file is on (the person can turn it off in «Controladores»).
     public private(set) var enabled = false
+    /// A controller is there to press: the agent has one in its mode, or direct mode opened one.
+    public private(set) var hasDevice = false
 
     /// `catchup.start` at Inicio: open «Poner al día» in front, as the app's button does.
     public var onOpen: (() -> Void)?
@@ -237,6 +314,10 @@ public final class CatchupSurface {
     public var onScrollSources: ((Int) -> Void)?
     public var onScrollPreviews: ((Int) -> Void)?
     public var onResult: ((CatchupCycle.ResultAction) -> Void)?
+    /// A pending row's pad on the review: check or uncheck it.
+    public var onPending: ((String) -> Void)?
+    /// Red at Inicio.
+    public var onDismiss: (() -> Void)?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
@@ -269,7 +350,12 @@ public final class CatchupSurface {
         mapFile = controllers?.appendingPathComponent("_/\(Self.app).json")
     }
 
-    static let factoryMappings: [(control: String, action: String)] = [
+    static let factoryMappings: [(control: String, action: String)] = baseMappings
+        + zip(CatchupCycle.pendingControls, CatchupCycle.pendingSlots).filter { control, _ in
+            !baseMappings.contains { $0.control == control }
+        }.map { ($0.0, $0.1) }
+
+    nonisolated static let baseMappings: [(control: String, action: String)] = [
         (CatchupCycle.anchor, CatchupCycle.action), (CatchupCycle.confirmControl, CatchupCycle.confirm),
         (CatchupCycle.cancelControl, CatchupCycle.cancel), ("pad-1-1", CatchupCycle.resize),
         ("pad-2-7", CatchupCycle.previousSources), ("pad-2-8", CatchupCycle.nextSources),
@@ -357,6 +443,9 @@ public final class CatchupSurface {
            SurfaceClient.Item(id: CatchupCycle.ResultAction.library.rawValue, title: "Abrir biblioteca", group: "Resultado", color: .blue),
            SurfaceClient.Item(id: CatchupCycle.ResultAction.activity.rawValue, title: "Abrir actividad", group: "Resultado", color: .blue),
            SurfaceClient.Item(id: CatchupCycle.ResultAction.home.rawValue, title: "Ir a Inicio", group: "Resultado", color: .green)]
+        + CatchupCycle.pendingSlots.enumerated().map {
+            SurfaceClient.Item(id: $0.element, title: "Pendiente \($0.offset + 1)", group: "Poner al día", color: .white)
+        }
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -407,8 +496,11 @@ public final class CatchupSurface {
                        compact: Bool = false, advance: CatchupCycle.Advance = .ready, transfer: Double? = nil,
                        sources: [String] = [], selectedSource: String = "", canResize: Bool = false, scrollEdges: Set<Int> = [],
                        previewsVisible: Bool = false, previewEdges: Set<Int> = [],
-                       resultVisible: Bool = false, canEject: Bool = false, transferUpward: Bool = false) {
+                       resultVisible: Bool = false, canEject: Bool = false, transferUpward: Bool = false,
+                       pendingPads: [CatchupCycle.PendingPad] = []) {
         var next = cycle
+        next.pendingPads = screen == .panel || screen == .home ? pendingPads : []
+        next.pendingPage = min(next.pendingPage, max(0, next.pendingPads.count - 1) / CatchupCycle.pendingSlots.count)
         next.screen = screen; next.pending = pending; next.busy = busy
         next.compact = compact; next.advance = advance; next.transfer = transfer.map { (($0 * 20).rounded() / 20) }
         next.resultVisible = screen == .panel && resultVisible; next.canEject = canEject
@@ -470,6 +562,16 @@ public final class CatchupSurface {
     /// A press from the agent or, in direct mode, from the controller.
     public func press(_ action: String) {
         log.info("pulsación \(action, privacy: .public) · pantalla \(String(describing: self.cycle.screen), privacy: .public) · fase \(String(describing: self.cycle.phase), privacy: .public) · ocupado \(self.cycle.busy)")
+        if cycle.padsVisible, let slot = CatchupCycle.pendingSlot(action) {
+            pressPad(slot)
+            return
+        }
+        if cycle.padsVisible, action == CatchupCycle.previousSources || action == CatchupCycle.nextSources {
+            guard !cycle.busy else { return }
+            if action == CatchupCycle.previousSources && cycle.pendingPage > 0 { cycle.pendingPage -= 1; apply() }
+            else if action == CatchupCycle.nextSources && cycle.hasNextPads { cycle.pendingPage += 1; apply() }
+            return
+        }
         switch action {
         case CatchupCycle.action:
             if cycle.resultVisible && !cycle.busy { onResult?(.newIngest) }
@@ -482,6 +584,12 @@ public final class CatchupSurface {
             }
             onStep?(.primary)
         case CatchupCycle.cancel:
+            if cycle.canDismiss {
+                client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.cancelControl,
+                                                    region: .all, color: .red, once: true))
+                onDismiss?()
+                return
+            }
             guard cycle.stepping, !(cycle.resultVisible && cycle.busy) else { return }
             client?.effect(SurfaceClient.Effect(id: CatchupCycle.pressed, kind: .burst, anchor: CatchupCycle.cancelControl,
                                                 region: .all, color: .red, once: true))
@@ -511,6 +619,24 @@ public final class CatchupSurface {
             guard !cycle.busy, let slot = CatchupCycle.sourceSlots.firstIndex(of: action),
                   cycle.shownSources.indices.contains(slot) else { return }
             onSource?(cycle.shownSources[slot])
+        }
+    }
+
+    private var warnTimer: Task<Void, Never>?
+
+    /// A pad of the review: checks or unchecks its row; a blocked one flashes amber and changes nothing.
+    private func pressPad(_ slot: Int) {
+        guard !cycle.busy, cycle.shownPads.indices.contains(slot) else { return }
+        let pad = cycle.shownPads[slot]
+        guard pad.blocked else { onPending?(pad.id); return }
+        cycle.warnedPad = pad.id
+        apply()
+        warnTimer?.cancel()
+        warnTimer = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self, self.cycle.warnedPad == pad.id else { return }
+            self.cycle.warnedPad = nil
+            self.apply()
         }
     }
 
@@ -622,6 +748,8 @@ public final class CatchupSurface {
             self?.log.info("página \(device, privacy: .public): \(has)")
         }
         client.onDevices = { [weak self] devices in
+            let present = devices.contains { $0.modeOK }
+            if self?.hasDevice != present { self?.hasDevice = present; self?.onChange?() }
             if let held = self?.heldScroll, !devices.contains(where: { $0.device == held.device && $0.modeOK }) {
                 self?.stopScroll()
             }
@@ -670,10 +798,13 @@ public final class CatchupSurface {
 
     private func directPort(_ port: MIDIConnection.Port?) {
         stopScroll()
-        guard let port, let device = map.device(port: port.name) else { board = nil; reader = MIDIReader(profile: nil); return }
+        guard let port, let device = map.device(port: port.name) else {
+            board = nil; reader = MIDIReader(profile: nil); hasDevice = false; onChange?(); return
+        }
         let profile = device.profile.flatMap { id in profiles.first { $0.id == id } } ?? profiles.first { $0.matches(port: port.name) }
         reader = MIDIReader(profile: profile)
         board = profile.map(MIDILightBoard.init)
+        hasDevice = board != nil
         if var board { connection?.send(board.forget()); self.board = board }
         paintDirect()
     }

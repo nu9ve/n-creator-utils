@@ -44,6 +44,25 @@ Decidido por el usuario el 2026-11-29, tras probar la primera build (reemplaza l
 - **Miniaturas en Entrada de la compacta:** en la columna derecha, `pad-3-8` sube y `pad-4-8` baja la galería, debajo de los controles de fuentes. Brillan mientras quede contenido en esa dirección y se atenúan al llegar al límite. El aviso de misión, las fuentes y el proyecto quedan fijos. Si hay un export listo para las fotos pendientes, la acción verde incorpora y relee. La siguiente pulsación enfoca el proyecto si falta o abre Flujo si ya está completo. El mapa anterior de fábrica se migra si los pads nuevos están libres.
 - Sin agente (modo directo), nüün abre el aparato y enciende sólo sus botones. Reinicio del agente, aparato que se va o cambia de modo, página y grabación de Stalker: los resuelven el agente y `SurfaceClient` (surface §4.1, §4.2 y §7).
 
+### Pendientes en los pads y rojo en Inicio · 2026-12-04
+
+Decidido por el usuario el 2026-12-04:
+
+- **Pendientes de «Poner al día».** Mientras se ve el Revisar del recorrido, cada fila (las marcadas y «Otros pendientes») es un pad de las filas 3 a 6, de izquierda a derecha y de arriba abajo. El orden es el de la lista al abrirla; al marcar o desmarcar, los demás pads no se mueven. Más de 32: `pad-2-7` y `pad-2-8` cambian de página y brillan si hay más en esa dirección.
+- **Color por tipo:** tarjetas azul, Stalker morado, finales naranja, copias para editar cian, cierres y liberaciones amarillo, música y conversaciones rosa, misiones, trabajos y planes sueltos blanco. Marcado a todo brillo, desmarcado atenuado, bloqueado en rojo tenue.
+- **Pulsar** marca o desmarca la fila (la misma selección que Inicio), y la fila se resalta un instante. Un pendiente bloqueado parpadea en ámbar y no cambia. La fila 7 queda libre para las chispas del verde y el rojo.
+- Los pads de la fila 3 y `pad-4-8` son del mapa de fábrica de Resultado y de las miniaturas; en el Revisar se iluminan y actúan como su pendiente, nunca con su otra acción. Los demás pads tienen su acción `nuun.pending.N`, que un mapa existente recibe sólo donde el control está libre.
+- **También en Inicio** (mismo día): la lista «Poner al día» de Inicio va a los mismos pads, en su orden, marcados con sus casillas. Ahí las chispas de pendientes se reducen a un anillo alrededor de `pad-1-8` para que la cuadrícula se lea; `pad-1-8` sigue abriendo «Poner al día».
+- **Qué pad es cuál:** con el Launchpad conectado, cada fila de Inicio y del Revisar lleva junto a su casilla un cuadrito del color de su pad con su posición (`3·2`, fila·columna), relleno si está marcada. Sólo para las filas de la página que muestra el aparato.
+- **Rojo en Inicio:** atenuado mientras no corre nada. Cierra la compacta o, en la ventana completa, oculta nüün y deja al frente la app anterior.
+
+| Pad | En el Revisar de «Poner al día» |
+| --- | --- |
+| `pad-3-1` … `pad-6-8` | Pendiente 1 a 32 de la página |
+| `pad-2-7` / `pad-2-8` | Página anterior / siguiente |
+| `pad-8-8` · verde | Siguiente paso, como antes |
+| `pad-8-1` · rojo | Volver, como antes |
+
 ### Resultado en el Launchpad · 2026-12-01
 
 | Pad | Acción en Resultado |

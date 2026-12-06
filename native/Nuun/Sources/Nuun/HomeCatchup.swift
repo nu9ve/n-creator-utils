@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Nu9veMIDI
 import NuunCore
 
 // Inicio around «Poner al día» (2026-12-01, asked by the user): every pending thing nüün can catch up on is one row of
@@ -368,6 +369,7 @@ struct CatchupPanel: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(items) { item in
                             CatchupRow(model: model, item: item).frame(height: rowHeight)
+                                .background(model.controllerHighlight == item.id ? palette.accentSoft : .clear)
                             if item.id != items.last?.id { Divider() }
                         }
                     }
@@ -401,6 +403,41 @@ struct CatchupPanel: View {
     }
 }
 
+/// Where a row is on the Launchpad (`3·2`, row·column) in its pad's color, filled when checked; only with a
+/// controller there (decided by the user, 2026-12-04).
+struct PadBadge: View {
+    @Bindable var model: Model
+    let id: String
+    var body: some View {
+        if let badge = model.controllerPadBadge(id) {
+            let color = padSwatch(badge.color)
+            let checked = badge.checked
+            Text(verbatim: badge.label)
+                .font(.caption2.monospacedDigit().weight(.semibold))
+                .foregroundStyle(checked ? Color.black.opacity(0.75) : color)
+                .frame(width: 30, height: 18)
+                .background(checked ? color : color.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(color.opacity(0.7), lineWidth: 1))
+                .help(Text("Pad \(badge.label) del Launchpad: fila·columna"))
+                .accessibilityLabel(Text("Pad \(badge.label) del Launchpad: fila·columna"))
+        }
+    }
+}
+
+func padSwatch(_ color: MIDIColor) -> Color {
+    switch color {
+    case .red: Color(red: 1, green: 0.25, blue: 0.25)
+    case .orange: Color(red: 1, green: 0.55, blue: 0.1)
+    case .yellow: Color(red: 0.95, green: 0.85, blue: 0.1)
+    case .green: Color(red: 0.2, green: 0.85, blue: 0.3)
+    case .cyan: Color(red: 0.1, green: 0.8, blue: 0.9)
+    case .blue: Color(red: 0.25, green: 0.45, blue: 1)
+    case .purple: Color(red: 0.6, green: 0.35, blue: 1)
+    case .pink: Color(red: 1, green: 0.4, blue: 0.75)
+    case .white: Color(white: 0.6)
+    }
+}
+
 struct CatchupRow: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
@@ -419,6 +456,7 @@ struct CatchupRow: View {
                 .toggleStyle(.checkbox).labelsHidden()
                 .disabled(item.blocked != nil || model.busy || model.saveAllUpdating)
                 .help("Incluir en «Poner al día»")
+            PadBadge(model: model, id: item.id)
             Image(systemName: item.action.symbol).foregroundStyle(.secondary).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).lineLimit(1).truncationMode(.middle)

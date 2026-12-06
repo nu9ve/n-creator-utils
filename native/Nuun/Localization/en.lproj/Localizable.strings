@@ -1644,6 +1644,7 @@
 "Nuevo preset" = "New preset";
 "Poner" = "Apply";
 "Por omisión" = "Default";
+"Pad %@ del Launchpad: fila·columna" = "Launchpad pad %@: row·column";
 "Pulsa el botón del puente; nüün lo espera" = "Press the bridge's button; nüün is waiting for it";
 "Pulsa el botón del puente; nüün vuelve a intentar mientras tanto" = "Press the bridge's button; nüün keeps trying meanwhile";
 "No se pulsó el botón del puente a tiempo; púlsalo y vuelve a emparejar." = "The bridge's button wasn't pressed in time; press it and pair again.";

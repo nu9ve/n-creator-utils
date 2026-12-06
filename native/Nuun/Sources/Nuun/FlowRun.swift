@@ -492,12 +492,15 @@ struct FlowRunView: View {
                         }.buttonStyle(.link).font(.caption).disabled(model.busy)
                     }
                     if items.isEmpty { Text("Nada que revisar. Agrega pendientes de abajo.").foregroundStyle(.secondary) }
-                    ForEach(items) { item in FlowRunStep(model: model, item: item, stage: run.stage, run: run) }
+                    ForEach(items) { item in
+                        FlowRunStep(model: model, item: item, stage: run.stage, run: run).background(padMark(item.id))
+                    }
                     let others = model.flowRunOthers
                     if run.stage == .review && !others.isEmpty {
                         SectionTitle("Otros pendientes").padding(.top, 6)
                         ForEach(others) { item in
                             HStack(spacing: 8) {
+                                PadBadge(model: model, id: item.id)
                                 Image(systemName: item.action.symbol).foregroundStyle(.secondary).frame(width: 18)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.title).lineLimit(1)
@@ -509,6 +512,7 @@ struct FlowRunView: View {
                                 else { Button("Agregar", systemImage: "plus") { model.includeInFlowRun(item, true) }.controlSize(.small) }
                             }
                             .padding(.horizontal, 12)
+                            .background(padMark(item.id))
                         }
                     }
                     if run.stage == .result, let result = run.batchResult { FlowRunBatchResult(result: result) }
@@ -539,6 +543,13 @@ struct FlowRunView: View {
 
     private func stepTitle(_ run: FlowRun) -> LocalizedStringKey? { run.stepTitle(model.flowRunCurrentTitle) }
 
+    /// The row whose Launchpad pad was just pressed (ControllerCatchup.swift).
+    @ViewBuilder private func padMark(_ id: String) -> some View {
+        if model.controllerHighlight == id {
+            RoundedRectangle(cornerRadius: 8).fill(palette.accentSoft).padding(-4)
+        }
+    }
+
     private func stopNote(_ run: FlowRun) -> LocalizedStringKey {
         run.stopping
             ? "Se detiene al terminar este paso; los siguientes no empiezan."
@@ -568,6 +579,7 @@ struct FlowRunStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
+                if stage == .review { PadBadge(model: model, id: item.id) }
                 Image(systemName: item.action.symbol).foregroundStyle(.secondary).frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).fontWeight(.medium).lineLimit(1)

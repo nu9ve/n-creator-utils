@@ -88,6 +88,89 @@ extension Model {
         return saveAllPlans.values.contains { $0.display["source"].string == source }
     }
 
+    /// The review of «Poner al día» is what the window shows: its rows are on the pads.
+    var controllerReviewVisible: Bool {
+        guard route == .ingest, let run = flowRun, !run.preparing, !run.ingest, run.stage == .review else { return false }
+        return !((workCopyRequest != nil || showClosure) && flowRunHostsPages)
+    }
+
+    /// Each row of the review as a pad (decided by the user, 2026-12-04): checked rows and the other pending ones, in a
+    /// stable order, colored by kind.
+    var controllerPendingPads: [CatchupCycle.PendingPad] {
+        // Inicio: its «Poner al día» list as it is, checked by the same selection as its checkboxes.
+        if route == .home && flowRun == nil {
+            if !controllerPadOrder.isEmpty { controllerPadOrder = [] }
+            return saveAllItems.map { item in
+                CatchupCycle.PendingPad(id: item.id, color: Self.padColor(item.action),
+                                        checked: saveAllSelectable(item), blocked: item.blocked != nil)
+            }
+        }
+        guard controllerReviewVisible, let run = flowRun else {
+            // A review opened again starts in the list's order.
+            if !controllerPadOrder.isEmpty { controllerPadOrder = [] }
+            return []
+        }
+        let rows = flowRunItems + flowRunOthers
+        let byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let order = controllerPadOrder.filter { byID[$0] != nil } + rows.map(\.id).filter { !controllerPadOrder.contains($0) }
+        if order != controllerPadOrder { controllerPadOrder = order }
+        let included = Set(run.ids)
+        return order.compactMap { byID[$0] }.map { item in
+            CatchupCycle.PendingPad(id: item.id, color: Self.padColor(item.action),
+                                    checked: included.contains(item.id) && item.blocked == nil, blocked: item.blocked != nil)
+        }
+    }
+
+    static func padColor(_ action: SaveAllItem.Action) -> MIDIColor {
+        switch action {
+        case .card: .blue
+        case .stalker: .purple
+        case .finals: .orange
+        case .work: .cyan
+        case .closure, .localRelease: .yellow
+        case .music, .suite: .pink
+        case .missions, .job, .plan: .white
+        }
+    }
+
+    /// Where a row's pad is, for the badge next to its checkbox: `3·2` (row·column) and its color, only with a
+    /// controller there and on the page it shows.
+    func controllerPadBadge(_ id: String) -> (label: String, color: MIDIColor, checked: Bool)? {
+        guard controllerHasDevice, catchupSurface?.enabled == true else { return nil }
+        let pads = controllerPendingPads
+        guard let index = pads.firstIndex(where: { $0.id == id }) else { return nil }
+        let slots = CatchupCycle.pendingSlots.count
+        guard index / slots == controllerPadPage else { return nil }
+        let slot = index % slots
+        return ("\(3 + slot / 8)·\(1 + slot % 8)", pads[index].color, pads[index].checked)
+    }
+
+    /// A pad of Inicio's list or of the review: checks or unchecks its row, and marks it a moment in the list.
+    func toggleFromController(_ id: String) {
+        guard !busy else { return }
+        if route == .home && flowRun == nil {
+            guard !saveAllUpdating, let item = saveAllItems.first(where: { $0.id == id }), item.blocked == nil else { return }
+            var excluded = excludedSaveAllItems
+            if excluded.contains(id) { excluded.remove(id) } else { excluded.insert(id) }
+            updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
+        } else {
+            guard controllerReviewVisible, let run = flowRun,
+                  let item = (flowRunItems + flowRunOthers).first(where: { $0.id == id }), item.blocked == nil else { return }
+            includeInFlowRun(item, !run.ids.contains(id))
+        }
+        controllerHighlight = id
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            if self.controllerHighlight == id { self.controllerHighlight = nil }
+        }
+    }
+
+    /// Red at Inicio: the compact window closes; the full one hides nüün, back to the app that was in front.
+    func dismissFromController() {
+        guard route == .home, !busy else { return }
+        if presentation == .compact, let dismissCompact { dismissCompact() } else { NSApp.hide(nil) }
+    }
+
     /// `catchup.start` at Inicio: nüün comes to the front on «Poner al día», as with its button.
     func openSaveAllFromController() {
         controllerVisited = []
@@ -209,6 +292,11 @@ extension AppDelegate {
                                      controllers: SurfaceMaps.folder(environment: env, home: home))
         surface.onOpen = { [weak self] in self?.model.openSaveAllFromController() }
         surface.onResult = { [weak self] action in self?.model.ingestResultAction(action) }
+        surface.onPending = { [weak self] id in self?.model.toggleFromController(id) }
+        surface.onDismiss = { [weak self] in
+            guard let self, self.controllerScreen == .home else { return }
+            self.model.dismissFromController()
+        }
         surface.onStep = { [weak self] step in
             guard let self else { return }
             if self.model.route == .ingest, let run = self.model.flowRun, !run.preparing { self.model.flowRunControllerStep(step) }
@@ -238,6 +326,10 @@ extension AppDelegate {
             guard let self else { return }
             let first = surface?.cycle.shownSources.first ?? ""
             if self.model.controllerPageFirstSource != first { self.model.controllerPageFirstSource = first }
+            let page = surface?.cycle.pendingPage ?? 0
+            if self.model.controllerPadPage != page { self.model.controllerPadPage = page }
+            let device = surface?.hasDevice ?? false
+            if self.model.controllerHasDevice != device { self.model.controllerHasDevice = device }
         }
         model.catchupSurface = surface
         surface.setColor(Self.controllerColor())
@@ -273,19 +365,21 @@ extension AppDelegate {
         withObservationTracking {
             let screen = controllerScreen
             // The compact ingest: «Transferir», with the plan waiting and the copy's progress.
+            let reviewing = screen == .panel && model.controllerReviewVisible
             let compact = screen == .panel && model.presentation == .compact
-            let result = model.ingestStep == .run && model.lastResult != nil
+            let result = !reviewing && model.ingestStep == .run && model.lastResult != nil
             let copying = model.busy && model.ingestStep == .run && !result
-            let sources = compact && [.source, .content].contains(model.ingestStep)
+            let sources = compact && !reviewing && [.source, .content].contains(model.ingestStep)
                 ? model.controllerIngestSources : []
             surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact,
                            advance: result ? .ready : model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
                            transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil,
                            sources: sources, selectedSource: model.sourceKind == "stalker" ? "stalker" : model.source,
                            canResize: [.home, .panel].contains(screen), scrollEdges: model.sourceScrollEdges,
-                           previewsVisible: compact && [.source, .content].contains(model.ingestStep) && !model.visibleUnits.isEmpty,
+                           previewsVisible: compact && !reviewing && [.source, .content].contains(model.ingestStep) && !model.visibleUnits.isEmpty,
                            previewEdges: model.previewScrollEdges, resultVisible: result, canEject: model.selectedCard != nil,
-                           transferUpward: model.plan?["source_kind"].string == "card")
+                           transferUpward: model.plan?["source_kind"].string == "card",
+                           pendingPads: reviewing || screen == .home ? model.controllerPendingPads : [])
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }
