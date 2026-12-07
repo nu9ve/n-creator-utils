@@ -135,6 +135,27 @@ extension Model {
         }
     }
 
+    // MARK: Green on the controller
+
+    /// Green during «Poner al día» (2026-12-06): what its main action would do, not the manual ingest's footer, which
+    /// can still be at «Transferir» from an earlier copy and turned green off inside the run.
+    var flowRunControllerAdvance: CatchupCycle.Advance {
+        guard let run = flowRun, !run.preparing else { return .off }
+        switch run.stage {
+        case .result: return .ready
+        case .review:
+            if busy || saveAllUpdating { return .off }
+            if run.focus != nil { return .ready }
+            switch FlowRunGate.primary(flowRunSteps) {
+            case .visit: return .ready
+            case .apply: return run.review?["volumes"].array.allSatisfy({ $0["fits"].bool }) ?? true ? .ready : .blocked
+            case .wait: return .blocked
+            case .nothing: return .off
+            }
+        default: return .off
+        }
+    }
+
     // MARK: Going through the steps
 
     /// The main action of the list: the first step that needs the person.

@@ -9,6 +9,7 @@ import Foundation
 /// - declared complete with verticals still awaiting publication: complete and release, and retire the Clipper edit;
 ///   the working copy of an unpublished final stays where it is (closeout contract, 2026-12-02);
 /// - not declared complete, or a required kind missing: only back up, which moves nothing.
+/// Every chosen delivery published and covering every required kind counts as declared complete (2026-12-06).
 /// A step that releases, retires or trashes stops in the run until the person goes on from it.
 public enum ClosureDefaults {
     public struct Choice: Equatable, Sendable {
@@ -88,6 +89,11 @@ public enum ClosureDefaults {
                             noMore: settings["no_more"].bool, release: false, retireClipper: false,
                             trashEditor: false, waitForPublication: false,
                             groupRoles: group.flatMap { $0["finals"].array.map { $0["role"].string } })
+        // Everything chosen is published and covers every required kind: the project is finished even if nobody
+        // pressed «Ya son todas» (asked by the user, 2026-12-06: what is uploaded, vertical and horizontal, releases).
+        var finished = choice
+        finished.noMore = true
+        if choice.allPublished && finished.canComplete { choice.noMore = true }
         applyState(&choice)
         return choice
     }

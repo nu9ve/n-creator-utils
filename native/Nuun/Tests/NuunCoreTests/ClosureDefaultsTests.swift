@@ -34,6 +34,23 @@ struct ClosureDefaultsTests {
         #expect(plan["backup_only"] == .bool(false) && plan["retire_clipper"] == .bool(true) && plan["trash_editor"] == .bool(true))
     }
 
+    @Test func everythingPublishedAndCoveredIsFinishedWithoutDeclaringIt() {
+        // el-repositorio-de-nu9ve on 6 dic: all uploaded, «Ya son todas» never pressed. It releases, retires and trashes.
+        let finals = [final("h.mp4", role: "horizontal", published: true), final("v.mp4", role: "vertical", published: true),
+                      final("t.png", role: "thumbnail", published: true)]
+        let choice = ClosureDefaults.choice(settings: settings(required: ["horizontal", "thumbnail", "vertical"], finals: finals, saved: true),
+                                            candidates: [], deliveries: [], group: [])!
+        #expect(choice.noMore && choice.release && choice.retireClipper && choice.trashEditor)
+        // A vertical still waiting, or a required kind missing, keeps it a backup.
+        let waiting = [final("h.mp4", role: "horizontal", published: true), final("v.mp4", role: "vertical", published: false)]
+        let backup = ClosureDefaults.choice(settings: settings(required: ["horizontal", "vertical"], finals: waiting, saved: true),
+                                            candidates: [], deliveries: [], group: [])!
+        #expect(!backup.noMore && !backup.release)
+        let missing = ClosureDefaults.choice(settings: settings(required: ["horizontal", "vertical"], finals: [finals[1]], saved: true),
+                                             candidates: [], deliveries: [], group: [])!
+        #expect(!missing.noMore && !missing.release)
+    }
+
     @Test func declaredWithVerticalsWaitingRetiresButKeepsTheEditorialFolder() {
         let finals = [final("h.mp4", role: "horizontal", published: true), final("v.mp4", role: "vertical", published: false)]
         let choice = ClosureDefaults.choice(settings: settings(required: ["horizontal"], noMore: true, finals: finals, saved: true),

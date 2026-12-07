@@ -377,7 +377,8 @@ extension AppDelegate {
             let sources = compact && !reviewing && [.source, .content].contains(model.ingestStep)
                 ? model.controllerIngestSources : []
             surface.update(screen: screen, pending: model.controllerPending, busy: model.busy, compact: compact,
-                           advance: result ? .ready : model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
+                           advance: screen == .panel && model.flowRun != nil ? model.flowRunControllerAdvance
+                               : result ? .ready : model.ingestStep == .run ? .off : model.canAdvanceIngest ? .ready : .blocked,
                            transfer: copying ? (model.actionMonitors[.ingest]?.snapshot.record?.fraction ?? 0) : nil,
                            sources: sources, selectedSource: model.sourceKind == "stalker" ? "stalker" : model.source,
                            canResize: [.home, .panel].contains(screen), scrollEdges: model.sourceScrollEdges,
