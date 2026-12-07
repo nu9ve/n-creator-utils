@@ -334,6 +334,7 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 - Core fijado en `a1453d6` (`ed5d851`): §6.5 del motor (ocupado y vencido), versión menor de `nu9ve-commands-v1`, la ranura `actions` de `PeriodWindowBar` (nüün no la usa) y `make-icons`. Los documentos de licencias pasaron a inner-core; el enlace de [Abrir nüün](open-source.md) se corrigió.
 - El gate estaba rojo antes de fijar, por cambios del 6 y 7 dic: `cargo fmt --check` (`closeout.rs`, `save_all.rs`), dos dorados `--ignored` (los renders que el cierre ya no hashea, `fafe0b7`, y `pinned`, `c15eeb0`) y 21 textos sin inglés (`check_localization.py`). Arreglado en `7933f7d` y `e74ec47`.
 - MCP (`fbe9bc7`): `serverInfo` es `nuun` con la versión de la app, las `instructions` dicen que los nombres son datos y una ausencia no es cero, y un error de herramienta empieza con su código. Falta `_untrusted` en los campos con nombres y pedir al lector persistente ([media-cli-callers](platforms/media-cli-callers.md)).
+- `engine_info` de `serve` (`dc3632e`, encargo de Stalker): `project_picks` estaba en `ported` y `native` y `Nu9veEngine` rechazaba el handshake; ahora sólo en `native`, con prueba. Falta reinstalar la app para que Stalker lo vea.
 - Sin probar a mano: nada de esto cambia la ventana.
 
 ### Stalker con proyecto va directo al plan en «Poner al día» · 2026-12-07
