@@ -264,6 +264,8 @@ extension Model {
         switch item.action {
         case .finals, .closure:
             if flowRun?.autoPrepared.contains(item.id) == false { return .loading }
+        case .stalker(let root) where stalkerSessionsTagged(root):
+            if flowRun?.autoPrepared.contains(item.id) == false { return .loading }
         default: break
         }
         return .needsPreparing
@@ -355,6 +357,11 @@ extension Model {
             if case .closure(let project) = item.action, flowRun?.details[item.id] == nil, flowRun?.autoPrepared.contains(item.id) == false {
                 flowRun?.autoPrepared.insert(item.id)
                 await prepareClosureStep(item, project: project, choice: nil)
+            }
+            if case .stalker(let root) = item.action, saveAllPlans[item.id] == nil, stalkerSessionsTagged(root),
+               flowRun?.autoPrepared.contains(item.id) == false {
+                flowRun?.autoPrepared.insert(item.id)
+                await prepareTaggedStalkerStep(item, root: root)
             }
         }
         let plans = flowRunPlans
@@ -486,6 +493,42 @@ extension Model {
     /// An ingest's own result action or «Volver a revisar» leaves its one-step run for Ingreso as it always was.
     func leaveIngestRun() {
         if flowRun?.ingest == true { flowRun = nil }
+    }
+
+    /// Stalker with every session tagged (2026-12-07): its plan is prepared as soon as the run reads its steps, like
+    /// finals, without leaving Revisar. It is the same plan as Ingreso's (`requestPlan`, the units' projects from their
+    /// tags), read in the background. Whatever blocks leaves the step «sin plan» with its reason, and visiting it
+    /// opens Ingreso as before.
+    func prepareTaggedStalkerStep(_ item: SaveAllItem, root: String) async {
+        flowRun?.loading.insert(item.id)
+        catchupOutcomes[item.id] = nil
+        defer { flowRun?.loading.remove(item.id) }
+        while busy || saveAllUpdating { try? await Task.sleep(for: .milliseconds(100)) }
+        guard flowRun != nil, flowRun?.preparing != true else { return }
+        if ingestDrafts[root] != nil { restoreIngestDraft(root) } else { prepareCaptureBatch(root) }
+        ingestFromSaveAll = true
+        let key = sourceKey
+        await discoverAndWait()
+        guard sourceKey == key, flowRun != nil else { return }
+        guard planBlockers.isEmpty, canEnterIngestFlow else {
+            catchupOutcomes[item.id] = planBlockers.first ?? String(localized: "Falta elegir algo en Ingreso")
+            return
+        }
+        if reviewedPlan == nil {
+            requestPlan()
+            while busy { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+        guard sourceKey == key, let reviewed = reviewedPlan, error.isEmpty else {
+            catchupOutcomes[item.id] = error.isEmpty ? String(localized: "No se pudo preparar el plan") : error
+            return
+        }
+        do {
+            // One plan per source, as «Agregar al recorrido»: an older plan of the same folder leaves the batch first.
+            for other in saveAllPlans.filter({ $0.key != item.id && $0.value.display["source"].string == reviewed.display["source"].string }).map(\.key).sorted() {
+                try await saveDraft(["key": .string(other)])
+            }
+            try await saveDraft(["key": .string(item.id), "document": .string(reviewed.document), "include": .bool(true)])
+        } catch { catchupOutcomes[item.id] = error.localizedDescription }
     }
 
     /// «Preparar plan» when nothing is left to choose (every Stalker session tagged); otherwise the row's own label.
