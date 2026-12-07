@@ -112,7 +112,7 @@ extension Model {
         for job in jobs where attentionIDs.contains(job["id"].string) || (resumable(job) && !job["dismissed"].bool) {
             let id = job["id"].string
             // A finals job that failed because a closeout took its files cannot resume (2026-12-07, 03_subidos).
-            let stale = job["state"].string == "failed" && job["source_kind"].string == "delivery" && job["error"].string == "source_changed"
+            let stale = staleFinalsJob(job)
             items.append(SaveAllItem(id: "job:" + id, title: jobLabel(job),
                                      detail: stale ? String(localized: "La carpeta cambió desde que se preparó; descártalo y Poner al día prepara los finales de nuevo")
                                          : stateLabel(job["state"].string), action: .job(id)))

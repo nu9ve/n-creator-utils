@@ -733,8 +733,13 @@ enum OperationScope { case ingest, library, space, settings, source }
         if !reasons.isEmpty { return reasons.joined(separator: " · ") }
         return job["error"].string
     }
+    /// A finals job that failed because a closeout took its files (2026-12-07, 03_subidos): resuming repeats the
+    /// same plan and fails the same way, so it is only dismissed.
+    func staleFinalsJob(_ job: JSONValue) -> Bool {
+        job["state"].string == "failed" && job["source_kind"].string == "delivery" && job["error"].string == "source_changed"
+    }
     func resumable(_ job: JSONValue) -> Bool {
-        guard !job["sony_removal_recorded"].bool else { return false }
+        guard !job["sony_removal_recorded"].bool, !staleFinalsJob(job) else { return false }
         return ["failed", "paused", "copying", "cleaning_source", "backup_verified"].contains(job["state"].string)
             || job["state"].string == "source_retained" && job["release_stalker_source"].bool
     }
