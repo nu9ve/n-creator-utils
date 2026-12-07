@@ -115,6 +115,9 @@ import Testing
     #expect(snapshot["volumes"].array.isEmpty)
     #expect(snapshot["defaults"] == .object([:]))  // a fresh library has no defaults; the code adds none
     #expect(suggestion["reason"].string == "no_registered_destinations")
+    // Project picks: answered by the server itself, empty on a fresh library.
+    #expect(try await reader.call("project_picks", ["query": .string("x")])["projects"].array.isEmpty)
+    #expect(reader.answeredBy["project_picks"] == "rpc-serve")
     do {
         _ = try await reader.call("defaults", ["project": .string("x")])
         Issue.record("A mutation unexpectedly reached the read-only server")
@@ -190,7 +193,8 @@ private let builtEngine: String? = ["debug", "release"]
     .map { repoRoot.appendingPathComponent("engine/target/\($0)/nuun-engine").path }
     .first { FileManager.default.isExecutableFile(atPath: $0) }
 
-/// A stand-in engine: `rpc-serve` keeps `snapshot` and `jobs`, `resolve` is a one-shot read, `defaults` a write.
+/// A stand-in engine: `rpc-serve` keeps `snapshot` and `jobs`, `resolve` is a one-shot read, `defaults` a write,
+/// and `project_picks` a one-shot read the server keeps too (`kept`).
 private let fakeEngine = #"""
 #!/usr/bin/python3
 import json, sys
@@ -199,9 +203,11 @@ for line in sys.stdin:
     request = json.loads(line)
     method = request['method']
     if method == 'engine_info':
-        out = {'ok': True, 'data': {'engine': 'rust', 'ported': ['snapshot', 'jobs'], 'once': ['resolve'], 'writes': ['defaults']}}
+        out = {'ok': True, 'data': {'engine': 'rust', 'ported': ['snapshot', 'jobs'], 'once': ['resolve', 'project_picks'], 'kept': ['project_picks'], 'writes': ['defaults']}}
     elif serve and method == 'snapshot':
         out = {'ok': True, 'data': {'from': 'rpc-serve'}}
+    elif method == 'project_picks':
+        out = {'ok': True, 'data': {'from': 'rpc-serve' if serve else 'rpc'}}
     elif serve and method == 'jobs':
         out = {'ok': False, 'error': {'code': 'unknown_project', 'message': 'Proyecto desconocido'}}
     elif serve:
@@ -235,6 +241,9 @@ private func fakeEngineFolder() throws -> (URL, String) {
     // A one-shot read the server does not keep: its own `rpc`.
     #expect(try await reader.call("resolve", ["asset_id": .string("a1")])["from"].string == "rpc")
     #expect(reader.answeredBy["resolve"] == "rpc")
+    // A kept one-shot read stays on the server: no process per keystroke.
+    #expect(try await reader.call("project_picks", ["query": .string("so")])["from"].string == "rpc-serve")
+    #expect(reader.answeredBy["project_picks"] == "rpc-serve")
     // An error of the method itself is the answer; there is nobody else to ask.
     do {
         _ = try await reader.call("jobs")

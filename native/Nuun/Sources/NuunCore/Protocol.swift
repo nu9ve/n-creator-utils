@@ -315,8 +315,10 @@ public final class PersistentReader: @unchecked Sendable {
         let info = try? await rust.send("engine_info", [:])
         let served = Set((info?["ported"].array ?? []).map(\.string))
         let writes = Set((info?["writes"].array ?? []).map(\.string))
+        // `kept`: light one-shot reads the server also answers (project picks, asked on every keystroke).
+        let kept = Set((info?["kept"].array ?? []).map(\.string))
         // A method that may write never goes to the one-shot process from here.
-        let methods = Set((info?["once"].array ?? []).map(\.string)).subtracting(served).subtracting(writes)
+        let methods = Set((info?["once"].array ?? []).map(\.string)).subtracting(served).subtracting(writes).subtracting(kept)
         lock.withLock { onceMethods = methods }
         return methods.contains(method)
     }

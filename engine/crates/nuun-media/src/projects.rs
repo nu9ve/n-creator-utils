@@ -1371,6 +1371,7 @@ pub fn overview(
         } else {
             "backed_up"
         };
+        let pinned = catalog.get(&crate::project_picks::pin_key(&key))?.is_some();
         let touched = catalog
             .get(&format!("project-touch:{key}"))?
             .and_then(|v| v.as_str().map(str::to_owned))
@@ -1432,6 +1433,7 @@ pub fn overview(
             "work_skipped": item.work[2], "preview": item.preview, "deliveries": deliveries, "released": released,
             "related": related, "link_suggestions": suggestions, "state": state, "stage": stage,
             "jobs": item.jobs.len(), "open_jobs": open_jobs, "aliases": aliases, "updated_at": updated,
+            "pinned": pinned,
         }));
     }
     let key = |e: &Value| {
@@ -1593,8 +1595,12 @@ mod tests {
         std::fs::create_dir_all(&published).unwrap();
         std::fs::write(published.join("a.mov"), b"final a").unwrap();
         std::fs::write(published.join("b.mov"), b"final b").unwrap();
-        let plan = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a", "release": false}))
-            .unwrap();
+        let plan = plan_finals(
+            &s.home,
+            &s.backend,
+            &json!({"profile": "canal-a", "release": false}),
+        )
+        .unwrap();
         let document = String::from_utf8(nu9ve_json::canonical(&plan)).unwrap();
         let request = json!({"plans": [document]});
         let reviewed = crate::save_all::review(&s.home, &s.backend, &request).unwrap();
@@ -1710,8 +1716,14 @@ mod tests {
             .unwrap();
         drop(db);
         let mut waiting: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
-        waiting.entry("canal-a").entry("terra_vertical_1.mov").insert("p1".into());
-        waiting.entry("canal-a").entry("luna_vertical_1.mov").insert("p2".into());
+        waiting
+            .entry("canal-a")
+            .entry("terra_vertical_1.mov")
+            .insert("p1".into());
+        waiting
+            .entry("canal-a")
+            .entry("luna_vertical_1.mov")
+            .insert("p2".into());
         let none: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
         let offered = |published: &Ordered<Ordered<BTreeSet<String>>>| -> Vec<String> {
             let catalog = Catalog::open(&state).unwrap();
@@ -1732,7 +1744,10 @@ mod tests {
             .unwrap();
         assert_eq!(offered(&none), ["p2"]);
         let mut published: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
-        published.entry("canal-a").entry("terra_vertical_2.mov").insert("p1".into());
+        published
+            .entry("canal-a")
+            .entry("terra_vertical_2.mov")
+            .insert("p1".into());
         assert_eq!(offered(&published), ["p1", "p2"]);
     }
 

@@ -222,6 +222,7 @@ pub fn rename_project(home: &Path, params: &Value) -> Result<Value> {
         retag(&catalog, &[old.to_owned()], &title)?;
         let new_key = key_for(&catalog, &title)?;
         catalog.set(&format!("project-touch:{new_key}"), &json!(now()))?;
+        crate::project_picks::move_pin(&catalog, &key, &new_key)?;
         return Ok(json!({"key": key_for(&catalog, &title)?, "title": title, "previous": old}));
     }
     let previous: Option<(String, String)> = catalog

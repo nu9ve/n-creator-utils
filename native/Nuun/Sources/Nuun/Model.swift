@@ -200,7 +200,11 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// Receipts only, until the first capture overview arrives.
     var snapshotProjects: [JSONValue] = []
     /// Every named project, drafts included, newest first.
-    var projectIndex: [JSONValue] = []
+    var projectIndex: [JSONValue] = [] {
+        didSet { if projectIndex != oldValue { projectPicksRevision &+= 1 } }
+    }
+    /// Project fields ask `project_picks` again when it changes: a pin, a rename, a new tag or overview.
+    var projectPicksRevision = 0
     var projectClosures: [JSONValue] = []
     var closureProject: JSONValue?
     var closureSettings: JSONValue = .object([:])
@@ -252,14 +256,6 @@ enum OperationScope { case ingest, library, space, settings, source }
         return (projectIndex.isEmpty ? snapshotProjects : projectIndex).filter { $0["stage"].string != "finished" && Array($0["kinds"].object.keys) != ["delivery"] && seen.insert($0["project"].string).inserted }
     }
     var sessionProjects: [String] = []
-    /// Suggestions across pending captures and drafts; selecting one remains explicit.
-    var ingestProjects: [JSONValue] {
-        let pending = pendingCaptures.map { $0["tag"]["name"].string.isEmpty ? $0["project_hint"]["name"].string : $0["tag"]["name"].string }
-        let draftNames = ingestDrafts.values.flatMap { [$0.project] + $0.units.map(\.project) }
-        var seen = Set<String>()
-        let names = sessionProjects + draftNames.sorted() + pending + recentProjects.map { $0["project"].string }
-        return names.filter { !$0.isEmpty && seen.insert($0).inserted }.map { .object(["project": .string($0)]) }
-    }
     var libraryQuery = ""
     /// The project just assigned from Inicio, offered to the sessions still without one.
     var lastTagged = ""

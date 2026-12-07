@@ -244,11 +244,6 @@ struct CaptureInboxRow: View {
     private var title: String { project.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var place: String { country.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSave: Bool { !title.isEmpty && !place.isEmpty && (title != savedProject || place != savedCountry) }
-    /// The recent ones to start with; while typing, whatever matches.
-    private var suggestions: [JSONValue] {
-        guard !title.isEmpty, title != savedProject else { return model.recentProjects }
-        return model.recentProjects.filter { $0["project"].string.localizedCaseInsensitiveContains(title) }
-    }
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             if let preview = model.capturePreviewURL(capture) {
@@ -285,23 +280,16 @@ struct CaptureInboxRow: View {
                 if !savedProject.isEmpty && !editing {
                     assigned
                 } else {
-                    HStack(spacing: 6) {
-                        TextField(capture["project_hint"]["name"].string.isEmpty || !savedProject.isEmpty ? "Proyecto" : "Proyecto (sugerido)", text: $project)
-                            .frame(minWidth: 120, maxWidth: 200).onSubmit(save)
+                    HStack(alignment: .top, spacing: 6) {
+                        // One click on a project assigns it: the same picks, pinned first, as Ingreso and Discos.
+                        ProjectPicker(model: model, text: $project,
+                                      placeholder: capture["project_hint"]["name"].string.isEmpty || !savedProject.isEmpty ? "Proyecto" : "Proyecto (sugerido)",
+                                      prefer: [capture["project_hint"]["name"].string, model.lastTagged].filter { !$0.isEmpty },
+                                      chips: 0,
+                                      onPick: { value in model.tagCaptures([capture], project: value, country: place.isEmpty ? model.country : place) },
+                                      onSubmit: save)
+                            .frame(minWidth: 140, maxWidth: 240)
                         TextField("País", text: $country).frame(width: 46).onSubmit(save)
-                        // One click assigns: the picks are the same list the other rows and Ingreso see.
-                        Menu {
-                            ForEach(Array(suggestions.prefix(8)), id: \.["project"].string) { item in
-                                let value = item["project"].string
-                                Button(value) {
-                                    project = value
-                                    model.tagCaptures([capture], project: value, country: place.isEmpty ? model.country : place)
-                                }
-                            }
-                        } label: { Image(systemName: "clock.arrow.circlepath") }
-                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                            .disabled(suggestions.isEmpty)
-                            .help("Proyectos recientes").accessibilityLabel("Proyectos recientes")
                         SquareIconButton("Guardar", systemImage: "checkmark", action: save).disabled(!canSave)
                         if !savedProject.isEmpty {
                             SquareIconButton("Cancelar", systemImage: "xmark") { project = savedProject; country = savedCountry; editing = false }

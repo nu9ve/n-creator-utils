@@ -104,7 +104,9 @@ import Nu9veTheme
         passed = passed && model.copyChoice == "all"
         fixture(model, media: folder)
         model.sessionProjects = ["proyecto-de-esta-sesion"]
-        passed = passed && model.ingestProjects.contains { $0["project"].string == "proyecto-de-esta-sesion" }
+        // The engine's picks put this window's names right after the pinned ones.
+        let picks = await model.projectPicks(query: "", prefer: model.contextProjectNames, limit: 10)
+        passed = passed && picks.projects.contains { $0["project"].string == "proyecto-de-esta-sesion" }
         model.project = "buscando baches con el dron"
         if let name = try? await model.reader?.call("project_preview", ["name": .string(model.project)]) {
             passed = passed && name["name"].string == "buscando-baches-con-el-dron"

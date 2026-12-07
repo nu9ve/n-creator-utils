@@ -411,21 +411,3 @@ struct UnitPreview: View {
         }
     }
 }
-
-struct RecentProjectChips: View {
-    let projects: [JSONValue]
-    @Binding var selection: String
-    var limit = 3
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 4) {
-                ForEach(Array(projects.prefix(limit)), id: \.["project"].string) { item in
-                    let title = item["project"].string
-                    Button(title) { selection = title }
-                        .buttonStyle(CreatorButtonStyle(prominent: selection == title))
-                        .controlSize(.small).lineLimit(1).help(title)
-                }
-            }
-        }.scrollIndicators(.hidden)
-    }
-}

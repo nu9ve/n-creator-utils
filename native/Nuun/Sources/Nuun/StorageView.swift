@@ -248,7 +248,7 @@ struct ReleaseSheet: View {
                     } else {
                         Picker("MEDIA", selection: $model.archive) { Text("Elegir").tag(""); ForEach(model.volumes.filter { $0["role"].string == "archive" }, id: \.["id"].string) { Text($0["name"].string).tag($0["id"].string) } }
                         Text(model.auditPath).font(.caption).textSelection(.enabled)
-                        TextField("Proyecto que vas a liberar", text: $model.releaseProject)
+                        ProjectPicker(model: model, text: $model.releaseProject, placeholder: "Proyecto que vas a liberar", chips: 5)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }

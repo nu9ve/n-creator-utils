@@ -329,6 +329,13 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Proyectos fijados y un solo campo de proyecto · 2026-12-07
+
+- Cada campo donde se escribe un proyecto usa ahora el mismo componente (`ProjectPicker`): Ingreso, «Proyecto de la selección», la bandeja de Stalker en Inicio y «Proyecto que vas a liberar» en Discos. Con el campo vacío ofrece botones o un menú. Al escribir muestra coincidencias por nombre o alias, sin importar mayúsculas, acentos ni separadores; ↑/↓ y Return eligen, Esc oculta la lista. Avisa cuando el nombre es nuevo.
+- Un proyecto se puede **fijar** desde Proyectos (menú «Fijar arriba»), desde el clic derecho en un botón o desde el alfiler de una coincidencia. Un fijado sale primero en todos los campos y en Proyectos, por viejo que sea su último toque; es el caso de un proyecto largo como `soundshop-tests`. Un terminado nunca se ofrece primero. Un proyecto con tres respaldos o más en tres semanas muestra su alfiler resaltado.
+- El orden lo decide el motor (`project_picks`, `pin_project`; [contrato](contracts/media-library-v1.md)), no Swift. El lector persistente lo responde sin abrir un proceso por tecla (`engine_info.kept`). `serve` también lo responde, así que Stalker puede adoptarlo sin cambios aquí. Si el motor no lo tiene, la ventana filtra localmente el índice.
+- Pruebas: 12 de Rust en `project_picks.rs` y la del modo en `main.rs`; workspace, fmt y Clippy en verde; Swift 107, incluido el enrutado de `kept` con el motor falso y el real. **Falta verlo en la ventana**: no se abrió la app ni se instaló esta build.
+
 ### La ventana de progreso no sobrevive a su recorrido · 2026-12-07
 
 - Tras «Actualizar copia» de conversaciones, la ventana quedó en la vista de progreso con «Preparando · Cerrando» y la barra quieta. El motor había terminado en un segundo (`action-progress:31653610…`, `complete`, 4 archivos a ESSD, 09:45:13 UTC). La vista sólo dice «Preparando» sin paso actual, que es como queda el recorrido al terminar: el recorrido acabó, pero la ventana no salió de `processing`. `leaveFlowRunProcessing` sólo volvía si tenía guardado el modo anterior (`returnMode`). Ahora, sin ese modo, va a la ventana completa, y `WindowRoot` sale de `processing` en cuanto no hay un recorrido aplicando, sea cual sea la causa. No se pudo ver la ventana en vivo (se negó el acceso a la app), así que no está confirmado qué dejó `returnMode` vacío; lo nuevo cubre cualquier camino. `swift test` 107 en verde.

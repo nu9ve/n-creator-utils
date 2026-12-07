@@ -422,46 +422,23 @@ struct ProjectField: View {
         if model.sourceKind == "stalker" { return "Proyecto para sesiones sin asignar (opcional)" }
         return model.contentLoaded && model.project.isEmpty && model.projectIsReady ? "Proyecto común (opcional)" : "Nombre del proyecto"
     }
+    /// The card's last project first, then what this window is working with; pinned ones still lead.
+    private var prefer: [String] { [hint["last_project"].string].filter { !$0.isEmpty } + model.contextProjectNames }
     private var input: some View {
-        TextField(projectPlaceholder, text: $model.project)
-            .font(compact ? .body : .title3)
-            .textFieldStyle(CreatorTextFieldStyle())
-            .focused(projectFocused)
-            .onSubmit { model.nextStep() }
+        ProjectPickerField(model: model, text: $model.project, focused: projectFocused, placeholder: projectPlaceholder,
+                           prefer: prefer, chips: compact ? 0 : 6, large: !compact,
+                           onPick: { title in
+                               if title == hint["last_project"].string, !hint["last_profile"].string.isEmpty { model.profile = hint["last_profile"].string }
+                           },
+                           onSubmit: { model.nextStep() })
     }
     var body: some View {
         if compact {
-            HStack(spacing: 8) {
-                input
-                Menu {
-                    if !hint["last_project"].string.isEmpty {
-                        Button("Usado antes con esta tarjeta: \(hint["last_project"].string)") {
-                            model.project = hint["last_project"].string
-                            if !hint["last_profile"].string.isEmpty { model.profile = hint["last_profile"].string }
-                        }
-                    }
-                    ForEach(model.ingestProjects, id: \.["project"].string) { item in
-                        Button(item["project"].string) { model.project = item["project"].string }
-                    }
-                } label: { Label("Proyectos recientes", systemImage: "clock") }
-                .labelStyle(.iconOnly).fixedSize()
-                .help("Proyectos recientes")
-                .disabled(model.ingestProjects.isEmpty && hint["last_project"].string.isEmpty)
-            }
+            input
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 input
                 ProjectNamePreview(model: model, name: model.project)
-                HStack(spacing: 6) {
-                    RecentProjectChips(projects: model.ingestProjects, selection: $model.project, limit: 6)
-                    if model.ingestProjects.count > 6 {
-                        Menu("Más") {
-                            ForEach(Array(model.ingestProjects.dropFirst(6)), id: \.["project"].string) { item in
-                                Button(item["project"].string) { model.project = item["project"].string }
-                            }
-                        }.fixedSize().controlSize(.small)
-                    }
-                }
                 if model.project.isEmpty, !hint["last_project"].string.isEmpty {
                     Button("Usado antes con esta tarjeta: \(hint["last_project"].string)") {
                         model.project = hint["last_project"].string
@@ -704,11 +681,10 @@ struct AssignPanel: View {
             } else if compact {
                 projectField
                 HStack(spacing: 6) { metadataMenus; Spacer(minLength: 0) }
-                HStack(spacing: 6) { chips; Spacer(minLength: 0); copyControls }
+                HStack(spacing: 6) { Spacer(minLength: 0); copyControls }
                 discardControls
             } else {
                 projectField
-                chips
                 Button("Usar el proyecto del lote") { model.updateTargets { $0.project = "" } }.buttonStyle(.link).font(.caption)
                 discardControls
                 HStack(spacing: 8) { metadataMenus }.controlSize(.small)
@@ -722,17 +698,15 @@ struct AssignPanel: View {
     }
     private var projectField: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                TextField("Proyecto de la selección", text: $title).onSubmit(applyTitle)
+            HStack(alignment: .top, spacing: 6) {
+                // A click on a project applies it at once, as the chips always did; typing waits for Aplicar.
+                ProjectPicker(model: model, text: $title, placeholder: "Proyecto de la selección",
+                              prefer: model.contextProjectNames, chips: compact ? 3 : 5,
+                              onPick: { _ in applyTitle() }, onSubmit: applyTitle)
                 Button("Aplicar", action: applyTitle).fixedSize().disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             ProjectNamePreview(model: model, name: title)
         }
-    }
-    private var chips: some View {
-        RecentProjectChips(projects: model.ingestProjects, selection: Binding(get: { "" }, set: { value in
-            title = value; applyTitle()
-        }), limit: compact ? 3 : 5)
     }
     @ViewBuilder private var metadataMenus: some View {
         Menu {

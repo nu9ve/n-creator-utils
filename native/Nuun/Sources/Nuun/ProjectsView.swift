@@ -21,10 +21,12 @@ struct ProjectsView: View {
         }
     }
     private func count(_ key: String) -> Int { model.projectIndex.filter { matches($0, key) }.count }
+    /// Pinned ones first, as in every project field; otherwise the index order (newest first).
     private var rows: [JSONValue] {
-        model.projectIndex.filter { item in
+        let found = model.projectIndex.filter { item in
             matches(item, filter) && (query.isEmpty || ([item["project"].string, item["profile"].string, model.profileName(item["profile"].string)] + item["aliases"].array.map(\.string)).contains { $0.localizedCaseInsensitiveContains(query) })
         }
+        return found.filter { $0["pinned"].bool } + found.filter { !$0["pinned"].bool }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -111,6 +113,10 @@ struct ProjectRow: View {
                         Image(systemName: symbol).font(.title3).foregroundStyle(palette.accentText).frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
+                                if item["pinned"].bool {
+                                    Image(systemName: "pin.fill").font(.caption).foregroundStyle(palette.accentText)
+                                        .help("Fijado: aparece primero al escribir un proyecto").accessibilityLabel("Fijado")
+                                }
                                 Text(title).fontWeight(.medium).lineLimit(1)
                                 ProjectStageBadge(item: item)
                             }
@@ -122,6 +128,12 @@ struct ProjectRow: View {
                 }.buttonStyle(.plain)
                 Menu {
                     Button("Usar en Ingreso", systemImage: "sdcard") { model.useProject(title) }.disabled(item["stage"].string == "finished")
+                    if item["pinned"].bool {
+                        Button("Quitar de fijados", systemImage: "pin.slash") { model.setProjectPinned(item["key"].string, false) }
+                    } else {
+                        Button("Fijar arriba", systemImage: "pin") { model.setProjectPinned(item["key"].string, true) }
+                            .disabled(item["state"].string == "finished")
+                    }
                     Button("Subir a recientes", systemImage: "arrow.up") { model.bumpProject(item) }
                     Button("Renombrar…", systemImage: "pencil") { newName = title; renaming = true; expanded = true }.disabled(model.busy)
                     if !item["project_id"].string.isEmpty {

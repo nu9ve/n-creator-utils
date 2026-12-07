@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 51] = [
+const NATIVE: [&str; 53] = [
     "download_batches",
     "download_batch_released",
     "download_batch_history",
@@ -162,6 +162,8 @@ const NATIVE: [&str; 51] = [
     "bookmark_download",
     "project_keys",
     "project_key_set",
+    "project_picks",
+    "pin_project",
     "suite_profiles",
     "suite_profiles_register",
     "storage_accumulations",
@@ -289,11 +291,12 @@ fn native(platform: Option<&dyn Backend>) -> Vec<&'static str> {
 
 /// The writes this engine performs on this platform (none without a volume backend).
 /// Writes that change only the catalog, never media (E1): every platform, through `rpc` only, as Python.
-const CATALOG_WRITES: [&str; 17] = [
+const CATALOG_WRITES: [&str; 18] = [
     "defaults",
     "integration_settings",
     "dismiss_job",
     "touch_project",
+    "pin_project",
     "set_project_state",
     "rename_project",
     "set_work_state",
@@ -455,8 +458,9 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 27] = [
+const ONCE_READS: [&str; 28] = [
     "download_batch_history",
+    "project_picks",
     "download_batches",
     "bookmarks",
     "project_keys",
@@ -488,14 +492,21 @@ const ONCE_READS: [&str; 27] = [
 /// One-shot reads that `serve` answers too: what another app asks nüün's engine when it finds it by the registry
 /// (nu9ve-registry-v1 §10; Clipper's `nuun.rs`: `projects`, `volumes`, `sources`, `resolve`; Kyū: `sources`).
 /// Python's `serve_reads` never had them, so `READ_METHODS` (its mirror) stays as it is.
-/// Stalker (its `NuunBackend`): `captures` and `retitle_operations` too.
-const SERVE_ONCE_READS: [&str; 5] = [
+/// Stalker (its `NuunBackend`): `captures` and `retitle_operations` too. `project_picks`: the same project
+/// suggestions as nüün's own fields, for any app that asks for a project name.
+const SERVE_ONCE_READS: [&str; 6] = [
+    "project_picks",
     "sources",
     "resolve",
     "handoff",
     "captures",
     "retitle_operations",
 ];
+
+/// One-shot reads light enough that the app's own reader (`rpc-serve`) keeps them: `engine_info.kept`, so the
+/// window asks them on every keystroke without starting a process. The others in `SERVE_ONCE_READS` keep going
+/// through the one-shot `rpc` from the app, as before.
+const KEPT_READS: [&str; 1] = ["project_picks"];
 
 /// The only writes another app's `serve` child answers (registry §10.3): Stalker renames its own session through
 /// nüün (docs/contracts/stalker-retitle-v1.md). Under the same writer lock and checks as the one-shot `rpc`.
@@ -1021,6 +1032,8 @@ impl Engine {
             }
             "dismiss_job" => nuun_media::settings::dismiss_job(&self.home(), params),
             "touch_project" => nuun_media::settings::touch_project(&self.home(), params),
+            "pin_project" => nuun_media::project_picks::pin_project(&self.home(), params),
+            "project_picks" => nuun_media::project_picks::picks(&self.catalog()?, params),
             "set_project_state" => nuun_media::settings::set_project_state(&self.home(), params),
             "rename_project" => nuun_media::settings::rename_project(&self.home(), params),
             "set_work_state" => nuun_media::settings::set_work_state(&self.home(), params),
@@ -1062,6 +1075,7 @@ impl Engine {
                 ("writes".into(), json!(ported_writes(platform))),
                 ("volume_backend".into(), json!(platform_backend_name())),
                 ("once".into(), json!(ONCE_READS)),
+                ("kept".into(), json!(KEPT_READS)),
                 (
                     "state_dir".into(),
                     json!(self.state_dir.as_ref().map(|p| p.display().to_string())),
@@ -1667,6 +1681,42 @@ mod tests {
             assert_eq!(volumes["error"]["code"], "not_ported");
         }
         assert!(!e.state_dir.as_ref().unwrap().exists());
+    }
+
+    /// Project picks: the app's reader and another app's `serve` answer them; pinning is a one-shot write only.
+    #[test]
+    fn project_picks_are_a_kept_read_and_pinning_is_a_write() {
+        // Its own state: it writes, and `engine()` is the shared «missing» home the other tests read.
+        let temp = tempfile::tempdir().unwrap();
+        let e = Engine {
+            state_dir: Some(temp.path().join("state")),
+        };
+        for mode in [Mode::Serve, Mode::Suite, Mode::Once] {
+            let reply = e.answer(
+                r#"{"id": 1, "method": "project_picks", "params": {"query": "x"}}"#,
+                mode,
+            );
+            assert_eq!(reply["data"]["projects"], json!([]), "{reply}");
+        }
+        for mode in [Mode::Serve, Mode::Suite] {
+            let reply = e.answer(
+                r#"{"id": 2, "method": "pin_project", "params": {"key": "draft:x", "pinned": true}}"#,
+                mode,
+            );
+            assert_eq!(reply["error"]["code"], "read_only");
+        }
+        let pinned = e.answer(
+            r#"{"id": 3, "method": "pin_project", "params": {"key": "draft:x", "pinned": true}}"#,
+            Mode::Once,
+        );
+        assert_eq!(pinned["data"]["pinned"], true, "{pinned}");
+        let picks = e.answer(r#"{"id": 4, "method": "project_picks"}"#, Mode::Serve);
+        assert_eq!(picks["data"]["projects"][0]["key"], "draft:x");
+        let info = e.answer(r#"{"id": 5, "method": "engine_info"}"#, Mode::Serve);
+        assert_eq!(info["data"]["kept"], json!(KEPT_READS));
+        for method in KEPT_READS {
+            assert!(SERVE_ONCE_READS.contains(&method) && ONCE_READS.contains(&method));
+        }
     }
 
     #[test]
