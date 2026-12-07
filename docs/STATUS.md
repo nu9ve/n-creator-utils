@@ -317,7 +317,7 @@ Python externo de miniforge; Rust 1.99.1. Por falta de espacio en el disco inter
 
 ## Límites conocidos (vigentes)
 
-1. El digest del plan no está autenticado: `apply` confía en verificaciones hechas al planear. Los jobs no tienen owner/lease, así que uno matado parece activo.
+1. El digest del plan no está autenticado. Desde el 6 dic, `apply` del cierre ya no confía en el hash del plan para el respaldo: lo hashea antes de retirar ([detalle](contracts/project-closeout-v1.md#planear-con-recibos-verificar-al-procesar--2026-12-06)); el retiro simple sigue comprobándolo por archivo. Los jobs no tienen owner/lease, así que uno matado parece activo.
 2. Los snapshots SQLite guardan decisiones humanas, pero no hay retención automática ni restauración completa desde la app. La recuperación por recibos no es un respaldo completo del catálogo.
 3. Clipper: relink/ACK adoptados por CLI/TUI; faltan leases de consumidor y aceptación cruzada amplia. Final Cut queda fuera.
 4. Sin firma Developer ID ni runtime portable en Mac. En Windows la ventana planea, respalda, pausa y reanuda con el motor de Rust, pero sólo se probó con carpetas locales en NTFS: nada con una tarjeta ni un disco USB reales, y nunca se liberó una tarjeta desde Windows. La relectura de verificación evita la caché (11 nov), probado sólo en NTFS. Linux no validado.
@@ -328,6 +328,11 @@ Python externo de miniforge; Rust 1.99.1. Por falta de espacio en el disco inter
 Esta página no autoriza operaciones sobre media real. Las pruebas automáticas usan fixtures temporales; cada corrida física es un plan revisado que el usuario pide.
 
 ## Entregas recientes
+
+### Preparar el cierre sin leer contenido · 2026-12-06
+
+- Preparar cada cierre de «Poner al día» tardaba unos 2 minutos por proyecto (6–8 minutos con varios) porque el plan hasheaba finales, raws en los dos discos y renders. Ahora el plan confía en los recibos verificados mientras el stamp del archivo no cambie, y deja el hash de un final sin recibo para cuando se copia. Aplicar hashea el respaldo una vez antes del primer retiro y ya no relee la fuente que retira. [Reglas](contracts/project-closeout-v1.md#planear-con-recibos-verificar-al-procesar--2026-12-06)
+- Evidencia: 4 pruebas nuevas del cierre (un raw y un render ilegibles se planean y se retiran; un recibo cuyo archivo se tocó se rehashea y bloquea; un final cambiado tras planear no se retira), 20 de 20 en `closeout::` y toda la suite de Rust en verde con `TMPDIR` físico; clippy limpio. **Sin medir con discos reales** ni instalado: falta ver en la app cuánto tarda ahora preparar los cierres.
 
 ### Lo elegido en «Poner al día» corre completo, paso a paso · 2026-12-06
 

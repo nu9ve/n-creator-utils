@@ -127,6 +127,61 @@ pub(crate) fn checked_hash(tree: &Root, path: &str) -> Result<Option<(String, Va
     Ok(Some((sha, stamp_json(&before))))
 }
 
+/// What verified copy receipts say about the files on one disk, by their path there.
+///
+/// Planning trusts a receipt only while the file keeps the exact stamp (size, mtime, ctime, inode) the copy left;
+/// anything else is hashed as before. This never protects a deletion by itself: applying hashes the archive copy
+/// again right before releasing its source.
+pub(crate) struct Receipts(HashMap<String, Vec<(String, Value)>>);
+
+impl Receipts {
+    pub(crate) fn load(catalog: &Catalog, volume_id: &str) -> Result<Self> {
+        let mut known: HashMap<String, Vec<(String, Value)>> = HashMap::new();
+        if let Some(db) = catalog.db() {
+            for copy in payloads(
+                db,
+                "SELECT payload FROM copies WHERE volume_id=?",
+                [volume_id],
+            )? {
+                if copy["stamp"].is_object() && copy["sha256"].is_string() {
+                    known
+                        .entry(text(&copy, "destination").to_owned())
+                        .or_default()
+                        .push((text(&copy, "sha256").to_owned(), copy["stamp"].clone()));
+                }
+            }
+        }
+        Ok(Self(known))
+    }
+
+    pub(crate) fn none() -> Self {
+        Self(HashMap::new())
+    }
+
+    /// The hash a receipt recorded for `path`, while the file still has the stamp the receipt saw.
+    pub(crate) fn known(&self, tree: &Root, path: &str) -> Result<Option<(String, Value)>> {
+        let Some(found) = self.0.get(path) else {
+            return Ok(None);
+        };
+        let Some(stamp) = tree.stat(path)? else {
+            return Ok(None);
+        };
+        let stamp = stamp_json(&stamp);
+        Ok(found
+            .iter()
+            .find(|(_, recorded)| *recorded == stamp)
+            .map(|(sha, _)| (sha.clone(), stamp)))
+    }
+
+    /// The receipt's hash when it still holds, else the file hashed now.
+    pub(crate) fn hash(&self, tree: &Root, path: &str) -> Result<Option<(String, Value)>> {
+        match self.known(tree, path)? {
+            Some(found) => Ok(Some(found)),
+            None => checked_hash(tree, path),
+        }
+    }
+}
+
 pub(crate) fn consumers(
     home: &Path,
     catalog: &Catalog,
@@ -421,11 +476,17 @@ fn build_review(
     }
     let mut legacy: Option<HashMap<u64, Vec<String>>> = None;
     let mut cache = HashMap::new();
+    let archived = Receipts::load(&catalog, text(&archive, "id"))?;
+    let worked = match work_id.as_str() {
+        Some(id) => Receipts::load(&catalog, id)?,
+        None => Receipts::none(),
+    };
     let mut entries = Vec::new();
     let mut replacements: Vec<(String, Option<String>)> = Vec::new();
     let mut bytes = 0;
     for path in paths {
-        let (sha, stamp) = checked_hash(&origin, &path)?
+        let (sha, stamp) = worked
+            .hash(&origin, &path)?
             .ok_or_else(|| Error::new("internal_error", format!("[FileNotFoundError] {path}")))?;
         let size = stamp["size"].as_u64().unwrap_or_default();
         let mut candidates = receipts.get(sha.as_str()).cloned().unwrap_or_default();
@@ -474,7 +535,7 @@ fn build_review(
             let found = match cache.entry(candidate.to_owned()) {
                 std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
                 std::collections::hash_map::Entry::Vacant(entry) => {
-                    let Some((hash, _)) = checked_hash(&target, candidate)? else {
+                    let Some((hash, _)) = archived.hash(&target, candidate)? else {
                         continue;
                     };
                     entry.insert(hash)
@@ -1039,12 +1100,19 @@ pub(crate) fn apply_reviewed(
                 "Clipper dependencies changed during release",
             )?;
             if closeout {
+                // verify_finals hashed every archive copy of this plan once; its guards recheck their stamps here
+                // and hash again only a copy that changed since.
                 crate::closeout::watch_finals(&target, &mut guards)?;
+            } else {
+                check_archive(&target, entry, "Archive changed during release")?;
             }
-            check_archive(&target, entry, "Archive changed during release")?;
-            if let Some((sha, stamp)) = checked_hash(&origin, path)? {
+            if let Some(stamp) = origin.stat(path)?.map(|stamp| stamp_json(&stamp)) {
+                // The source is about to go: what matters is that it is still the reviewed file (same stamp) and
+                // that its archive copy was just verified by hash. Reading it again would protect nothing.
                 require(
-                    entry["sha256"] == sha && entry["stamp"] == stamp,
+                    entry["stamp"] == stamp
+                        && (entry["category"] == "intermediate"
+                            || entry["sha256"].as_str().is_some_and(|sha| !sha.is_empty())),
                     "source_changed",
                     "Source changed before release",
                 )?;

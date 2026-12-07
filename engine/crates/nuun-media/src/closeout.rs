@@ -233,6 +233,11 @@ fn plan_with(
     }
     let mut originals = BTreeSet::new();
     let mut needed = 0u64;
+    // Receipts stand in for hashing while a file keeps the stamp its verified copy left. A final with no receipt is
+    // hashed while it is copied: applying fills its hash in from that copy's receipt (resolve_copied) and hashes the
+    // archive copy again right before releasing anything.
+    let archived = release::Receipts::load(&catalog, text(&archive, "id"))?;
+    let worked = release::Receipts::load(&catalog, text(&work, "id"))?;
     progress.meter.files_total = owned.len();
     progress.stage = "review_final";
     for (owner, item, published) in owned {
@@ -244,13 +249,36 @@ fn plan_with(
             .meter
             .holding(rel, text(&volume, "name"), "", "verify");
         progress.report()?;
-        let (sha, stamp) = checked_hash(&tree, rel)?
+        let receipts = if volume["id"] == archive["id"] {
+            &archived
+        } else {
+            &worked
+        };
+        let stamp = tree
+            .stat(rel)?
+            .map(|stamp| stamp_json(&stamp))
             .ok_or_else(|| Error::new("internal_error", format!("[FileNotFoundError] {rel}")))?;
         require(
             stamp == item["stamp"],
             "source_changed",
             "Un final cambió; vuelve a vincularlo",
         )?;
+        let mut known = receipts.known(&tree, rel)?.map(|(sha, _)| sha);
+        let hash_now = |known: &mut Option<String>| -> Result<String> {
+            if let Some(sha) = known {
+                return Ok(sha.clone());
+            }
+            let (sha, now) = checked_hash(&tree, rel)?.ok_or_else(|| {
+                Error::new("internal_error", format!("[FileNotFoundError] {rel}"))
+            })?;
+            require(
+                now == stamp,
+                "source_changed",
+                "Un final cambió; vuelve a vincularlo",
+            )?;
+            *known = Some(sha.clone());
+            Ok(sha)
+        };
         let mut copy_required = false;
         let keep_work = volume["role"] == "work" && (backup_only || !published);
         let mut archive_stamp = stamp.clone();
@@ -260,6 +288,7 @@ fn plan_with(
                 "invalid_volume",
                 "El final está en otro respaldo",
             )?;
+            hash_now(&mut known)?;
             rel.to_owned()
         } else {
             require(
@@ -287,7 +316,8 @@ fn plan_with(
                     .strip_prefix(archive_root)
                     .map_err(|_| Error::new("unsafe_path", "Archive path outside its root"))?
                     .to_string_lossy();
-                if let Some((found, candidate_stamp)) = checked_hash(&archive_tree, &path)?
+                let sha = hash_now(&mut known)?;
+                if let Some((found, candidate_stamp)) = archived.hash(&archive_tree, &path)?
                     && found == sha
                 {
                     archive_stamp = candidate_stamp;
@@ -325,9 +355,11 @@ fn plan_with(
                 let dest =
                     destination_path(&archive, &transfer, &transfer["units"][0], name, true)?
                         .ok_or_else(|| Error::new("invalid_plan", "Missing finals destination"))?;
-                if let Some((existing, _)) = checked_hash(&archive_tree, &dest)? {
+                if archive_tree.stat(&dest)?.is_some()
+                    && let Some((existing, _)) = archived.hash(&archive_tree, &dest)?
+                {
                     require(
-                        existing == sha,
+                        existing == hash_now(&mut known)?,
                         "destination_conflict",
                         "Ya existe otro final distinto en el destino elegido",
                     )?;
@@ -344,7 +376,7 @@ fn plan_with(
                     "overlapping_roots",
                     "Hay carpetas superpuestas; revisa las asociaciones",
                 )?;
-                inventory.entries.push(json!({"path": rel, "stamp": stamp, "sha256": sha, "archive_path": dest, "category": "final"}));
+                inventory.entries.push(json!({"path": rel, "stamp": stamp, "sha256": known, "archive_path": dest, "category": "final"}));
                 inventory.replacements.insert(
                     work_root.join(rel).to_string_lossy().into_owned(),
                     Some(archive_root.join(&dest).to_string_lossy().into_owned()),
@@ -352,11 +384,14 @@ fn plan_with(
             }
             dest
         };
+        let claim = known
+            .clone()
+            .unwrap_or_else(|| format!("pending:{}:{rel}", text(&volume, "id")));
         if let Some((previous, role)) =
-            claimed.insert(archive_path.clone(), (sha.clone(), item["role"].clone()))
+            claimed.insert(archive_path.clone(), (claim.clone(), item["role"].clone()))
         {
             require(
-                previous == sha,
+                previous == claim,
                 "destination_conflict",
                 "Dos archivos distintos llegarían al mismo destino",
             )?;
@@ -366,7 +401,7 @@ fn plan_with(
                 "La misma entrega no puede contar como dos tipos distintos",
             )?;
         }
-        inventory.finals.push(json!({"archive_path": archive_path, "sha256": sha, "role": item["role"], "owner": owner,
+        inventory.finals.push(json!({"archive_path": archive_path, "sha256": known, "role": item["role"], "owner": owner,
             "original": {"volume_id": item["volume_id"], "path": rel}, "original_stamp": stamp,
             "copy_required": copy_required, "keep_work": keep_work, "archive_stamp": archive_stamp}));
         progress
@@ -652,9 +687,19 @@ fn review_editorial(
             let stamp = match verified.entry((path.to_owned(), sha.to_owned())) {
                 std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
                 std::collections::btree_map::Entry::Vacant(entry) => {
-                    let (_, stamp) = checked_hash(&target, path)?
-                        .filter(|(found, _)| found == sha)
-                        .ok_or_else(|| Error::new("checksum_mismatch", "Respaldo raw alterado"))?;
+                    // The receipt's own stamp vouches for the copy it verified; a copy that moved or was touched
+                    // since is hashed. Applying hashes every archive copy again before releasing anything.
+                    let current = target.stat(path)?.map(|stamp| stamp_json(&stamp));
+                    let stamp = if current.is_some() && current.as_ref() == Some(&copy["stamp"]) {
+                        copy["stamp"].clone()
+                    } else {
+                        checked_hash(&target, path)?
+                            .filter(|(found, _)| found == sha)
+                            .ok_or_else(|| {
+                                Error::new("checksum_mismatch", "Respaldo raw alterado")
+                            })?
+                            .1
+                    };
                     entry.insert(stamp)
                 }
             };
@@ -671,15 +716,19 @@ fn review_editorial(
             .scopes
             .push(json!({"kind": "discard", "path": renders}));
         for path in editorial::folder_files(&origin, &renders)? {
-            let (sha, stamp) = checked_hash(&origin, &path)?.ok_or_else(|| {
-                Error::new(
-                    "source_changed",
-                    format!("Release source is missing: {path}"),
-                )
-            })?;
+            // Renders are discarded, not backed up: their stamp is enough to know they are the reviewed files.
+            let stamp = origin
+                .stat(&path)?
+                .map(|stamp| stamp_json(&stamp))
+                .ok_or_else(|| {
+                    Error::new(
+                        "source_changed",
+                        format!("Release source is missing: {path}"),
+                    )
+                })?;
             review
                 .entries
-                .push(json!({"path": path, "stamp": stamp, "sha256": sha,
+                .push(json!({"path": path, "stamp": stamp, "sha256": null,
                 "archive_path": null, "category": "intermediate"}));
             review
                 .replacements
@@ -778,12 +827,15 @@ fn apply_with(
     release::check_source(backend, &plan)?;
     let origin = Root::open(Path::new(text(&plan, "source_root")))?;
     release::validate_remaining(&origin, &plan)?;
+    let copies = plan["closure_copies"].clone();
+    let decisions = json!({"closure_project_id": plan["closure_project_id"],
+        "closure_settings_digest": plan["closure_settings_digest"]});
     let mut copy_finals = || -> Result<()> {
-        for copy in plan["closure_copies"].as_array().into_iter().flatten() {
+        for copy in copies.as_array().into_iter().flatten() {
             progress.stage = "copying_finals";
             progress.report()?;
             let _lock = writer_lock(home)?;
-            check_decisions(&Catalog::open(home)?, &plan)?;
+            check_decisions(&Catalog::open(home)?, &decisions)?;
             let catalog = WritableCatalog::open(home)?;
             crate::transfer::Transfer::new(home, &catalog, backend, &|_, _| Ok(()))
                 .apply(copy, text(copy, "digest"))?;
@@ -793,6 +845,7 @@ fn apply_with(
     let retire = truthy(&plan["clipper_retirements"]);
     if retire {
         copy_finals()?;
+        plan = resolve_copied(home, params)?;
         let archive = catalog.volume(text(&plan, "archive_id"))?;
         volumes::check(backend, &archive)?;
         let target = Root::open(Path::new(text(&archive, "root")))?;
@@ -828,6 +881,7 @@ fn apply_with(
         copy_finals()?;
     }
     drop(copy_finals);
+    plan = resolve_copied(home, params)?;
     if truthy(&consumers["relinks"])
         || catalog
             .get(&format!("release-relink-intent:{id}"))?
@@ -859,6 +913,70 @@ fn apply_with(
     trash_editors(home, backend, &mut result, &acquire)?;
     result["closure_settings"] = closure_settings(&Catalog::open(home)?, &project)?;
     Ok(result)
+}
+
+/// Fills in the hash of each final the plan left to be hashed while copying, from the verified receipt of its copy.
+///
+/// The source must still carry the stamp it had when the plan was reviewed; its archive copy is hashed again by
+/// verify_finals before anything is released.
+fn resolve_copied(home: &Path, params: &Value) -> Result<Value> {
+    let _lock = writer_lock(home)?;
+    let catalog = Catalog::open(home)?;
+    let mut plan = release::stored_plan(&catalog, params)?;
+    let pending: Vec<usize> = plan["closure_finals"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, final_)| final_["sha256"].is_null())
+        .map(|(index, _)| index)
+        .collect();
+    if pending.is_empty() {
+        return Ok(plan);
+    }
+    let origin = Root::open(Path::new(text(&plan, "source_root")))?;
+    let mut receipts = Vec::new();
+    for copy in plan["closure_copies"].as_array().into_iter().flatten() {
+        receipts.extend(catalog.json_rows(
+            "SELECT payload FROM copies WHERE job_id=? AND volume_id=?",
+            (text(copy, "id"), text(&plan, "archive_id")),
+        )?);
+    }
+    for index in pending {
+        let final_ = &plan["closure_finals"][index];
+        require(
+            final_["copy_required"] == true && final_["original"]["volume_id"] == plan["work_id"],
+            "invalid_plan",
+            "Un final sin huella no tiene copia en el plan",
+        )?;
+        let path = text(&final_["original"], "path").to_owned();
+        let sha = receipts
+            .iter()
+            .find(|receipt| receipt["destination"] == final_["archive_path"])
+            .and_then(|receipt| receipt["sha256"].as_str())
+            .ok_or_else(|| {
+                Error::new(
+                    "missing_receipt",
+                    format!("Falta el recibo de la copia del final {path}"),
+                )
+            })?
+            .to_owned();
+        require(
+            origin
+                .stat(&path)?
+                .is_some_and(|stamp| stamp_json(&stamp) == final_["original_stamp"]),
+            "source_changed",
+            "Un final cambió mientras se copiaba; revisa un plan nuevo",
+        )?;
+        plan["closure_finals"][index]["sha256"] = json!(sha);
+        for entry in plan["entries"].as_array_mut().into_iter().flatten() {
+            if entry["category"] == "final" && entry["path"] == path.as_str() {
+                entry["sha256"] = json!(sha);
+            }
+        }
+    }
+    WritableCatalog::open(home)?.set(&format!("release:{}", text(&plan, "id")), &plan)?;
+    Ok(plan)
 }
 
 fn trash_editors(
@@ -1581,6 +1699,142 @@ printf '%s\n' '{receipt}' ;;
             (action["action"].as_str(), action["state"].as_str()),
             (Some("closeout"), Some("complete"))
         );
+    }
+
+    fn unreadable(path: &Path, locked: bool) {
+        let mode = if locked { 0o000 } else { 0o644 };
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[test]
+    fn planning_reads_no_final_and_applying_takes_its_hash_from_the_copy() {
+        let s = fixture();
+        // A final without a receipt is only statted while planning: its hash stays open until it is copied.
+        let plan = review(&s);
+        assert_eq!(plan["closure_copies"].as_array().unwrap().len(), 1);
+        assert!(plan["entries"][0]["sha256"].is_null());
+        let published = plan["closure_finals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["original"]["path"] == PUBLISHED)
+            .unwrap();
+        assert!(published["sha256"].is_null());
+        let args =
+            json!({"plan_id": plan["id"], "digest": plan["digest"], "confirm_discard": true});
+        let done = run(&s, &args).unwrap();
+        assert_eq!(done["state"], "completed");
+        assert!(!s.work.join(PUBLISHED).exists());
+        let sha = checked_hash(
+            &Root::open(&s.archive).unwrap(),
+            text(&plan["entries"][0], "archive_path"),
+        )
+        .unwrap()
+        .unwrap()
+        .0;
+        let stored = Catalog::open(&s.home)
+            .unwrap()
+            .get(&format!("release:{}", text(&plan, "id")))
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored["entries"][0]["sha256"], sha);
+        assert_eq!(stored["digest"], plan["digest"]);
+    }
+
+    #[test]
+    fn a_final_changed_after_planning_is_never_released() {
+        let s = fixture();
+        let plan = review(&s);
+        assert!(plan["entries"][0]["sha256"].is_null());
+        std::fs::write(s.work.join(PUBLISHED), b"edited after the review").unwrap();
+        let args =
+            json!({"plan_id": plan["id"], "digest": plan["digest"], "confirm_discard": true});
+        assert!(run(&s, &args).is_err());
+        assert_eq!(
+            std::fs::read(s.work.join(PUBLISHED)).unwrap(),
+            b"edited after the review"
+        );
+    }
+
+    #[test]
+    fn editorial_planning_trusts_stamped_receipts_and_renders_by_stamp() {
+        let s = editorial_fixture();
+        let writer = WritableCatalog::open(&s.home).unwrap();
+        let sha = checked_hash(&Root::open(&s.archive).unwrap(), ARCHIVE_RAW)
+            .unwrap()
+            .unwrap()
+            .0;
+        // Neither raw copy nor the render can be read while planning (locked before their stamps are taken: a
+        // permission change moves ctime, which is part of the stamp).
+        for path in [
+            s.work.join(RAW),
+            s.archive.join(ARCHIVE_RAW),
+            s.work.join(RENDER),
+        ] {
+            unreadable(&path, true);
+        }
+        for (id, root, dest) in [
+            ("id-MEDIA", &s.archive, ARCHIVE_RAW),
+            ("id-EDICION", &s.work, RAW),
+        ] {
+            let stamp = stamp_json(&Root::open(root).unwrap().stat(dest).unwrap().unwrap());
+            writer
+                .db()
+                .execute(
+                    "UPDATE copies SET payload=? WHERE job_id='j1' AND volume_id=?",
+                    (
+                        json!({"path":"clip.mov","destination":dest,"sha256":sha,"stamp":stamp})
+                            .to_string(),
+                        id,
+                    ),
+                )
+                .unwrap();
+        }
+        let plan = full_review(&s);
+        unreadable(&s.archive.join(ARCHIVE_RAW), false);
+        let render = plan["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["path"] == RENDER)
+            .unwrap();
+        assert!(render["sha256"].is_null());
+        // Applying hashes the archive copy, never the sources it releases.
+        let args = json!({"plan_id":plan["id"],"digest":plan["digest"],"confirm_discard":true});
+        let done = run(&s, &args).unwrap();
+        assert_eq!(done["state"], "completed");
+        assert!(!s.work.join(RAW).exists());
+        assert!(!s.work.join(RENDER).exists());
+    }
+
+    #[test]
+    fn a_receipt_whose_copy_was_touched_is_hashed_again() {
+        let s = editorial_fixture();
+        let (sha, stamp) = checked_hash(&Root::open(&s.archive).unwrap(), ARCHIVE_RAW)
+            .unwrap()
+            .unwrap();
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .db()
+            .execute(
+                "UPDATE copies SET payload=? WHERE job_id='j1' AND volume_id='id-MEDIA'",
+                [
+                    json!({"path":"clip.mov","destination":ARCHIVE_RAW,"sha256":sha,"stamp":stamp})
+                        .to_string(),
+                ],
+            )
+            .unwrap();
+        std::fs::write(s.archive.join(ARCHIVE_RAW), b"rot").unwrap();
+        let error = plan_with(
+            &s.home,
+            &s.backend,
+            &json!({"project_id":"p1","archive":"MEDIA","work":"EDICION"}),
+            |_, _| Ok(json!({"blockers":[],"relinks":[],"dependencies":null})),
+        )
+        .unwrap_err();
+        // The stale receipt is not trusted: the copy is hashed, does not match, and nothing is released.
+        assert_eq!(error.code, "not_covered");
+        assert!(s.work.join(RAW).exists());
     }
 
     #[test]

@@ -161,6 +161,20 @@ Medido en el cierre de Terra: aplicar rehasheaba dos veces todas las fuentes y e
 - **Con retiros de nüün** se hashea cada copia del respaldo una vez antes del primer retiro, como exige «liberación con hash actual».
 - La verificación entra en la medida global (`verify_total`), con su archivo y su avance, así que la barra no se queda quieta.
 
+## Planear con recibos, verificar al procesar · 2026-12-06
+
+Preparar los cierres de «Poner al día» tardaba de 6 a 8 minutos porque el plan hasheaba los finales, cada raw en trabajo y su copia en el respaldo, y los renders que se iban a borrar. Aplicar volvía a hashear el respaldo y además releía cada fuente antes de retirarla. La verificación que protege algo es la del respaldo justo antes de liberar, así que el trabajo pesado se pasa a aplicar:
+
+- **Al planear no se lee contenido si hay recibo.** Un raw o un final cuyo recibo de copia verificado (`copies.payload.stamp`) coincide con su stamp actual (tamaño, mtime, ctime e inodo) toma el SHA-256 del recibo. Si el archivo se movió, cambió de permisos o se tocó, el stamp ya no coincide y se hashea como antes. Un recibo viejo nunca se acepta a ciegas.
+- **Un final de trabajo sin recibo** se compara por stamp con el que se guardó al vincularlo, y su `sha256` queda en `null` en `entries` y en `closure_finals`. Al aplicar, Transfer lo hashea mientras lo copia y verifica la copia. `resolve_copied` toma ese hash del recibo de la copia, exige que la fuente conserve el stamp revisado y lo guarda en el plan sin cambiar su `digest`. Si ya hay en MEDIA un candidato con el mismo nombre y tamaño, o algo en el destino, se hashea al planear para decidir.
+- **Los renders** (`category: "intermediate"`) se descartan y no se respaldan: el plan guarda su stamp y `sha256: null`.
+- **Al aplicar**, `verify_finals` hashea una vez cada copia del respaldo (finales, raws y transcripciones) antes del primer retiro. Antes de cada retiro se vigila por stamp (`watch_finals`), y una copia que cambió se rehashea. La fuente se retira si conserva su stamp revisado. Ya no se relee: está por desaparecer, y lo que importa es que su copia se acaba de verificar.
+- **Lecturas por archivo.** Un raw con recibo pasa de unas 5 lecturas completas (2 al planear, 2 del respaldo y 1 de la fuente al aplicar) a 1. Un final que se copia pasa de 6 a 3: leer la fuente al copiar, verificar la copia y verificar el respaldo antes de liberar.
+- El retiro simple (sin cierre) conserva su verificación del respaldo por archivo; sólo la relectura de la fuente pasa a ser por stamp.
+- Los dorados del motor de Python (ignorados desde F5 g) ya no describen la forma del plan para renders y finales sin recibo.
+
+Pruebas: `planning_reads_no_final_and_applying_takes_its_hash_from_the_copy`, `a_final_changed_after_planning_is_never_released`, `editorial_planning_trusts_stamped_receipts_and_renders_by_stamp` (raws y render ilegibles se planean y se retiran; sólo se lee la copia del respaldo) y `a_receipt_whose_copy_was_touched_is_hashed_again`.
+
 ## Revisión con medida global y proyecto ya completo · 2026-11-07
 
 **Preparar revisión…** ya no muestra el avance de cada paso. `closure.review_estimate` calcula al empezar, sólo con tamaños, los bytes y archivos que la revisión va a leer:
@@ -247,8 +261,8 @@ Owner: [closeout.rs](../../engine/crates/nuun-media/src/closeout.rs), boundary [
 retiro compartido [release.rs](../../engine/crates/nuun-media/src/release.rs).
 
 1. Resolver carpetas raw desde recibos, rutas congeladas, aliases y perfil.
-   Verificar SHA-256 de las fuentes en archivo, aunque su copia de trabajo ya
-   se retiró. Sin fuentes catalogadas, con operación pendiente o respaldo
+   Comprobar las fuentes en archivo por su recibo y stamp, o por SHA-256 si el
+   stamp cambió, aunque su copia de trabajo ya se retiró. Sin fuentes catalogadas, con operación pendiente o respaldo
    faltante/alterado, bloquear. No se repite un ingreso ya resuelto.
 2. Inventariar raws y `renders/` de las carpetas editoriales conocidas. Fuera
    de esos límites, incluidos editables, bibliotecas y material desconocido,
@@ -259,8 +273,8 @@ retiro compartido [release.rs](../../engine/crates/nuun-media/src/release.rs).
    Se conservan nombres y sólo se copian los archivos elegidos.
 4. Congelar decisiones, stamps, hashes, destinos y categorías en un plan
    registrado con digest. Confirmar descarte y dependencias externas.
-5. Bajo exclusión con Clipper: copiar/verificar finales, revalidar fuentes y
-   finales, reenlazar con ACK, snapshot de catálogo y retiro journalizado por
+5. Bajo exclusión con Clipper: copiar/verificar finales, completar sus hashes
+   desde los recibos de copia, hashear el respaldo una vez, revalidar fuentes por stamp, reenlazar con ACK, snapshot de catálogo y retiro journalizado por
    archivo. Los destinos verificados se vigilan por stamps; cambios obligan
    rehash. Colas o dependencias desconocidas conservan el origen.
 6. Cambios de archivos/configuración/identidad, corrupción o desconexión
