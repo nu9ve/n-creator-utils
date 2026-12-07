@@ -692,7 +692,7 @@ fn apply_with(
             )?;
             fs::rename_new(&src.join(name), &dst.join(trash_name))?;
             fs::sync_dir(&src)?;
-            fs::sync_dir(&dst)?;
+            crate::tree::sync_trash_dir(&dst)?;
             hook("after_trash_rename", item)?;
             finish_trash(&writer, &operation, event, &journal, item, intent)?;
             *count += 1;

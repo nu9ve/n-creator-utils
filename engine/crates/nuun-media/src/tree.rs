@@ -151,7 +151,12 @@ impl Root {
                                 let mode = std::fs::Permissions::from_mode(0o700);
                                 let _ = std::fs::set_permissions(&next, mode);
                             }
-                            fs::sync_dir(&dir)?;
+                            // `.Trashes` cannot be opened without Full Disk Access (see `sync_trash_dir`).
+                            if dir.file_name().is_some_and(|name| name == ".Trashes") {
+                                sync_trash_dir(&dir)?;
+                            } else {
+                                fs::sync_dir(&dir)?;
+                            }
                         }
                         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                         Err(e) => return Err(fs::io_error(e, &next)),
@@ -227,6 +232,17 @@ impl Root {
         }
         std::fs::remove_file(&path).map_err(|e| fs::io_error(e, &path))?;
         fs::sync_dir(&dir)
+    }
+
+    /// Rename into this volume's Trash (`.Trashes/<uid>/…`) without replacing anything. Only the folder it leaves
+    /// is synced: macOS lets an app without Full Disk Access move into and stat inside `.Trashes`, but not open it,
+    /// and syncing it failed after the move had already happened (7 dic, «[PermissionError] …/.Trashes/501»).
+    pub fn rename_into_trash(&self, from: &str, to: &str) -> Result<()> {
+        let (dir, from_name) = self.parent(from, false)?;
+        let (destination, to_name) = self.parent(to, false)?;
+        fs::rename_new(&dir.join(from_name), &destination.join(to_name))?;
+        fs::sync_dir(&dir)?;
+        sync_trash_dir(&destination)
     }
 
     /// Rename within this root without replacing a file, syncing both parent folders.
@@ -336,6 +352,39 @@ mod root_tests {
         assert!(root.stat("a/b/c").unwrap().is_none());
         assert_eq!(root.stat("a/b").unwrap_err().code, "unsafe_file");
     }
+
+    /// 7 dic: macOS lets an app without Full Disk Access move into `.Trashes/<uid>` and stat inside it, but not
+    /// open it. A folder without read permission refuses `open` the same way.
+    #[cfg(unix)]
+    #[test]
+    fn moving_into_a_trash_that_cannot_be_opened_still_succeeds() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = Root::open(dir.path()).unwrap();
+        std::fs::create_dir_all(dir.path().join("proyecto/renders")).unwrap();
+        std::fs::write(dir.path().join("proyecto/renders/a.mov"), b"x").unwrap();
+        let trash = dir.path().join(".Trashes/501");
+        std::fs::create_dir_all(&trash).unwrap();
+        let inode = root.stat("proyecto/renders/a.mov").unwrap().unwrap().inode;
+        std::fs::set_permissions(&trash, std::fs::Permissions::from_mode(0o300)).unwrap();
+        assert!(std::fs::File::open(&trash).is_err());
+        // The old way moved the folder and then failed syncing the Trash.
+        std::fs::create_dir_all(dir.path().join("otro")).unwrap();
+        assert!(root.rename_new("otro", ".Trashes/501/otro").is_err());
+        root.rename_into_trash("proyecto", ".Trashes/501/nuun-p-0")
+            .unwrap();
+        assert!(root.stat("proyecto/renders/a.mov").unwrap().is_none());
+        let moved = fs::stamp_opt(&trash.join("nuun-p-0")).unwrap().unwrap();
+        assert_eq!(moved.kind, EntryKind::Dir);
+        assert_eq!(
+            fs::stamp_opt(&trash.join("nuun-p-0/renders/a.mov"))
+                .unwrap()
+                .unwrap()
+                .inode,
+            inode
+        );
+        std::fs::set_permissions(&trash, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
 }
 
 #[cfg(test)]
@@ -370,5 +419,15 @@ mod tests {
             "unsafe_path"
         );
         assert_eq!(file_size(root.path(), "a/b/c.json").unwrap(), Some(2));
+    }
+}
+
+/// Sync a Trash folder after a rename into it, when macOS lets the app open it. Without Full Disk Access the open is
+/// refused (EPERM); the rename is already in the volume's journal and the folder it left was synced.
+pub(crate) fn sync_trash_dir(dir: &Path) -> Result<()> {
+    match std::fs::File::open(dir) {
+        Ok(file) => file.sync_all().map_err(|e| fs::io_error(e, dir)),
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => Ok(()),
+        Err(error) => Err(fs::io_error(error, dir)),
     }
 }

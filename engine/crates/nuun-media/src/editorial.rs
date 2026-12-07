@@ -586,7 +586,7 @@ pub(crate) fn trash_retired_folders(
                 "La carpeta editorial cambió al comprobar sus dependencias; se conserva",
             )?;
             writer.set(&key, &json!({"state":"intent","path":to}))?;
-            source.rename_new(folder, &to)?;
+            source.rename_into_trash(folder, &to)?;
         }
         let receipt = json!({"state":"trashed","source":folder,"path":to});
         writer.set(&key, &receipt)?;

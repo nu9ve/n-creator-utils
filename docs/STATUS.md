@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Mandar a la Papelera de un disco sin «Acceso total al disco» · 2026-12-07
+
+- Al reanudar, `el-repositorio-de-nu9ve` y `buscando-baches-con-el-dron` quedaron `completed`, pero el paso de la Papelera falló con «[PermissionError] /Volumes/ESSD/.Trashes/501: Operation not permitted». macOS deja a una app sin «Acceso total al disco» mover cosas a `.Trashes/<uid>` y consultar su información, pero no abrir esa carpeta. El motor movía la carpeta editorial (comprobado: `nuun-732097f3…-0` y `nuun-bed221e4…-0` están en la Papelera del ESSD con el inode revisado) y luego fallaba al sincronizar `.Trashes/501`, sin guardar el recibo (`closure-folder-trash:*` quedó en `intent`).
+- Ahora `Root::rename_into_trash` sincroniza sólo la carpeta de origen y `sync_trash_dir` no falla si macOS niega abrir la Papelera. Lo mismo en la liberación de colecciones, en la de DNG y al crear `.Trashes/<uid>`. La reanudación de un `intent` sólo consulta información (inode), así que termina sin abrir la Papelera.
+- Prueba nueva `moving_into_a_trash_that_cannot_be_opened_still_succeeds`: una Papelera sin permiso de lectura rechaza `open` como lo hace macOS. Con `rename_new` falla y con `rename_into_trash` pasa. Rust 325 en verde, clippy limpio.
+
 ### «Poner al día» reanuda los cierres que quedaron a medias · 2026-12-07
 
 - Al abrir «Poner al día» tras el fallo del 6 dic, el recorrido intentó planear de nuevo `el-repositorio-de-nu9ve` y `buscando-baches-con-el-dron`. Falló con `[FileNotFoundError]` porque buscaba los finales que el cierre anterior ya había liberado, y nunca habría registrado lo que ese cierre hizo. Ahora, si el proyecto tiene un cierre en `applying` que libera archivos o retira una edición de Clipper, el paso es ese mismo plan revisado (`ClosureDefaults.interrupted`, leído de `release_plans`), sin guardar elecciones ni planear de nuevo. «Aplicar» lo reanuda y no repite lo hecho. Uno que sólo respalda no movió nada y se planea de nuevo; el motor no deja reanudarlo una vez guardadas otra vez las elecciones (`plan_changed`).
