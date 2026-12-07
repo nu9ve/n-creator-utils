@@ -329,7 +329,7 @@ fn plan_with(
     inspect: impl FnOnce(&Catalog, &[(String, Option<String>)]) -> Result<Value>,
 ) -> Result<Value> {
     let plan = build_review(home, backend, params, inspect)?;
-    let _lock = writer_lock(home)?;
+    let _lock = crate::catalog::writer_lock_waiting(home)?;
     WritableCatalog::open(home)?.set(&format!("release:{}", text(&plan, "id")), &plan)?;
     Ok(plan)
 }
@@ -1425,6 +1425,30 @@ mod tests {
         let plan = plan.unwrap();
         let args = json!({"plan_id": plan["id"], "digest": plan["digest"]});
         (s, plan, args)
+    }
+
+    /// Two reviews saved at once (2026-12-06): the second waits for the first's short write instead of failing
+    /// the whole review with `job_busy`.
+    #[test]
+    fn a_review_waits_for_another_short_write_to_finish() {
+        let s = crate::volumes::test_backend::setup();
+        let scope = "001_proyectos/intro";
+        std::fs::create_dir_all(s.work.join(scope)).unwrap();
+        std::fs::write(s.work.join(scope).join("a.mov"), b"original").unwrap();
+        std::fs::write(s.archive.join("a.mov"), b"original").unwrap();
+        let held = writer_lock(&s.home).unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        });
+        let plan = plan_with(
+            &s.home,
+            &s.backend,
+            &json!({"archive": "MEDIA", "work": "EDICION", "path": scope, "project": "intro"}),
+            |_, paths| empty_consumers(paths),
+        );
+        release.join().unwrap();
+        assert_eq!(plan.unwrap()["state"], "review");
     }
 
     /// tests/test_action_progress.py `ReleaseProgressTests`: one overall measure, 2× the bytes (verify each archive

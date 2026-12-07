@@ -511,7 +511,7 @@ fn plan_with(
         value["clipper_retirements"] = json!(retirements);
     }
     value["digest"] = json!(digest(&value));
-    let _lock = writer_lock(home)?;
+    let _lock = crate::catalog::writer_lock_waiting(home)?;
     check_decisions(&Catalog::open(home)?, &value)?;
     WritableCatalog::open(home)?.set(&format!("release:{id}"), &value)?;
     Ok(value)

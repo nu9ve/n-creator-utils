@@ -336,6 +336,16 @@ extension Model {
 
     /// Reads what each step will do: music plans, and the engine's review of the ingest plans together.
     func reviewFlowRun() async {
+        guard !flowRunReviewing else { flowRunReviewAgain = true; return }
+        flowRunReviewing = true
+        defer { flowRunReviewing = false }
+        repeat {
+            flowRunReviewAgain = false
+            await reviewFlowRunOnce()
+        } while flowRunReviewAgain && flowRun != nil
+    }
+
+    private func reviewFlowRunOnce() async {
         for item in flowRunItems where item.blocked == nil {
             if case .music = item.action, musicPlans[item.id] == nil { await planMusic(item) }
             if case .finals(let group) = item.action, saveAllPlans[item.id] == nil, flowRun?.autoPrepared.contains(item.id) == false {

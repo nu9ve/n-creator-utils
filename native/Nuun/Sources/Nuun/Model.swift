@@ -213,6 +213,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     var actionStarted: [ActionSlot: Date] = [:]
     var actionNames: [ActionSlot: String] = [:]
     /// «Poner al día» on the suite's controller (ControllerCatchup.swift); nil in QA.
+    /// One review of the run at a time (2026-12-06): entering and every changed plan start one, and two of them
+    /// prepared closeouts side by side until the engine refused the second. A call during a review asks for one more pass.
+    @ObservationIgnored var flowRunReviewing = false
+    @ObservationIgnored var flowRunReviewAgain = false
     @ObservationIgnored var catchupSurface: CatchupSurface?
     /// Where nüün was when the controller opened a screen.
     @ObservationIgnored var controllerReturn: ControllerReturn?

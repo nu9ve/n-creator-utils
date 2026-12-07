@@ -531,7 +531,7 @@ pub fn closure_save(
         "save",
     )?;
     let project_id = text(params, "project_id")?;
-    let _lock = writer_lock(home)?;
+    let _lock = crate::catalog::writer_lock_waiting(home)?;
     let catalog = WritableCatalog::open(home)?;
     let reader = crate::catalog::Catalog::open(home)?;
     let (_, profile, _) = reads::project_record(&reader, project_id)?;

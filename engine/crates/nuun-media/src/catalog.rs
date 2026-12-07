@@ -441,6 +441,23 @@ pub fn writer_lock(home: &Path) -> Result<OperationLock> {
     )
 }
 
+/// The writer lock for a short catalog write that follows long read-only work (saving a reviewed plan or a
+/// closeout's choices, 2026-12-06): another such write lasts milliseconds, so this waits for it instead of failing
+/// the whole review. A long operation still holding it after `WRITE_WAIT` fails as `writer_lock` does.
+pub fn writer_lock_waiting(home: &Path) -> Result<OperationLock> {
+    let started = std::time::Instant::now();
+    loop {
+        match writer_lock(home) {
+            Err(error) if error.code == "job_busy" && started.elapsed() < WRITE_WAIT => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            other => return other,
+        }
+    }
+}
+
+const WRITE_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
 pub(crate) fn operation_lock(
     home: &Path,
     name: &str,
