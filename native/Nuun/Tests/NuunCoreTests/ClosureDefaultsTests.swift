@@ -106,4 +106,25 @@ struct ClosureDefaultsTests {
         #expect(finals.count == 1 && finals[0]["path"].string == "03_subidos/a.mp4" && finals[0]["published"].bool)
         #expect(ClosureDefaults.choice(settings: settings(), candidates: [], deliveries: [], group: []) == nil)
     }
+
+    @Test func aCloseoutLeftHalfwayIsTheOneTheRunResumes() {
+        // 7 dic: el-repositorio-de-nu9ve stopped in `applying` after removing its finals; planning again failed.
+        func plan(_ id: String, _ project: String, _ state: String, _ created: String, releases: Bool = true) -> JSONValue {
+            .object(["id": .string(id), "closure_project_id": .string(project), "state": .string(state),
+                     "created_at": .string(created),
+                     "entries": .array(releases ? [.object(["path": .string("a.mov")])] : [])])
+        }
+        let plans = [plan("old", "p", "applying", "2026-12-06T23:00:00Z"), plan("stuck", "p", "applying", "2026-12-07T06:13:00Z"),
+                     plan("done", "p", "completed", "2026-12-07T07:00:00Z"), plan("review", "p", "review", "2026-12-07T08:00:00Z"),
+                     plan("other", "q", "applying", "2026-12-07T09:00:00Z")]
+        #expect(ClosureDefaults.interrupted(plans, project: "p")?["id"].string == "stuck")
+        #expect(ClosureDefaults.interrupted(plans, project: "z") == nil)
+        #expect(ClosureDefaults.interrupted(plans, project: "") == nil)
+        // A backup-only closeout moved nothing: it is planned again (la-fabula-del-dron, 7 dic).
+        #expect(ClosureDefaults.interrupted([plan("backup", "b", "applying", "2026-12-07T06:03:00Z", releases: false)], project: "b") == nil)
+        // One that only retires a Clipper edit may have retired it already: resumed.
+        let retire: JSONValue = .object(["id": .string("r"), "closure_project_id": .string("c"), "state": .string("applying"),
+                                         "entries": .array([]), "clipper_retirements": .array([.object([:])])])
+        #expect(ClosureDefaults.interrupted([retire], project: "c")?["id"].string == "r")
+    }
 }

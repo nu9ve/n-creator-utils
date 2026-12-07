@@ -80,6 +80,20 @@ public enum ClosureDefaults {
         return picked.keys.sorted().compactMap { picked[$0] }
     }
 
+    /// A closeout of this project left halfway (2026-12-07): its reviewed plan stopped in `applying` and it releases
+    /// files or retires a Clipper edit, so part of it may be done. The run resumes that same plan instead of planning
+    /// again, which would look for the finals it already removed and could never record what the first pass did.
+    /// One that only backs up moved nothing: a new plan is the safe way, and the engine refuses to resume it once the
+    /// project's choices are saved again.
+    public static func interrupted(_ plans: [JSONValue], project: String) -> JSONValue? {
+        guard !project.isEmpty else { return nil }
+        return plans.filter {
+            $0["closure_project_id"].string == project && $0["state"].string == "applying"
+                && (!$0["entries"].array.isEmpty || !$0["clipper_retirements"].array.isEmpty)
+        }
+        .max { $0["created_at"].string < $1["created_at"].string }
+    }
+
     /// The step's starting choice, or nil when there is nothing to choose from (the sheet is needed to find finals).
     public static func choice(settings: JSONValue, candidates: [JSONValue], deliveries: [JSONValue],
                               group: [JSONValue]) -> Choice? {

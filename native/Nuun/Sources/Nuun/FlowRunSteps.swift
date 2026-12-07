@@ -50,6 +50,18 @@ extension Model {
         defer { flowRun?.loading.remove(item.id) }
         let projectID = project["project_id"].string.isEmpty ? project["id"] : project["project_id"]
         do {
+            // A closeout of this project left halfway (2026-12-07) is resumed with its same reviewed plan: planning
+            // again looked for the finals it had already removed and failed with «FileNotFoundError».
+            if given == nil {
+                let saved = (try? await oneShot("release_plans", [:])) ?? .null
+                let plans = saved.array.isEmpty ? saved["plans"].array : saved.array
+                if let stuck = ClosureDefaults.interrupted(plans + releaseHistory, project: projectID.string) {
+                    flowRun?.closureChoices[item.id] = nil
+                    flowRun?.confirmed.remove(item.id)
+                    flowRun?.details[item.id] = stuck
+                    return
+                }
+            }
             var choice = given
             if choice == nil {
                 let data = try await oneShot("closure_candidates", ["project_id": projectID])

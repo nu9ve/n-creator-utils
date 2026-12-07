@@ -632,9 +632,17 @@ pub fn closure_save(
             .ok_or_else(|| Error::new("not_ported", "No volume backend"))?;
         volumes::check(backend, &volume)?;
         let root = Path::new(volume["root"].as_str().unwrap_or_default());
-        let stamp = tree::Root::open(root)?
-            .stat(path)?
-            .ok_or_else(|| Error::new("internal_error", format!("[FileNotFoundError] {path}")))?;
+        // A chosen final that is gone (a closeout that already released it, 2026-12-07) says so in words instead
+        // of «[FileNotFoundError]», and nothing is saved.
+        let stamp = tree::Root::open(root)?.stat(path)?.ok_or_else(|| {
+            Error::new(
+                "final_missing",
+                format!(
+                    "Una entrega elegida ya no está en {}: {path}. Si un cierre ya la respaldó y la liberó, reanuda ese cierre; si no, elige de nuevo las entregas.",
+                    volume["name"].as_str().unwrap_or("su disco")
+                ),
+            )
+        })?;
         let stamp = tree::stamp_json(&stamp);
         let selection = (id.to_owned(), path.to_owned());
         require(

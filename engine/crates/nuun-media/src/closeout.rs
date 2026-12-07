@@ -1975,6 +1975,56 @@ printf '%s\n' '{receipt}' ;;
         assert!(s.work.join(UNPUBLISHED).exists());
     }
 
+    /// 7 dic: five closeouts released their files and then failed to record the closeout («database is locked»).
+    /// Resuming the same reviewed plan, as the app's «Reanudar» and «Poner al día» do, finishes it with the
+    /// published final already gone from the work disk.
+    #[test]
+    fn a_closeout_that_failed_after_releasing_everything_resumes_to_completed() {
+        let s = fixture();
+        let path = s.archive.join(PUBLISHED);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"published").unwrap();
+        let plan = review(&s);
+        let id = text(&plan, "id");
+        let args = json!({"plan_id": id, "digest": plan["digest"], "confirm_discard": true});
+        let writer = WritableCatalog::open(&s.home).unwrap();
+        writer
+            .set(
+                &format!("closure-consent:{id}"),
+                &json!({"digest": plan["digest"]}),
+            )
+            .unwrap();
+        let interrupted = release::apply_reviewed(
+            &s.home,
+            &s.backend,
+            &args,
+            |_| Ok(json!({"blockers": [], "relinks": []})),
+            &|stage, _| {
+                require(
+                    stage != "before_complete",
+                    "fixture_interrupted",
+                    "Interrupted before recording",
+                )
+            },
+            true,
+        )
+        .unwrap_err();
+        assert_eq!(interrupted.code, "fixture_interrupted");
+        let stuck = writer.get(&format!("release:{id}")).unwrap().unwrap();
+        assert_eq!(stuck["state"], "applying");
+        assert_eq!(stuck["cleaned"][PUBLISHED], "done");
+        assert!(!s.work.join(PUBLISHED).exists());
+        let done = run(&s, &args).unwrap();
+        assert_eq!(done["state"], "completed");
+        assert_eq!(done["cleaned"][PUBLISHED], "done");
+        assert_eq!(
+            done["closure_settings"]["finals"][0]["volume_id"],
+            plan["archive_id"]
+        );
+        assert!(s.work.join(UNPUBLISHED).exists());
+        assert_eq!(std::fs::read(&path).unwrap(), b"published");
+    }
+
     #[test]
     fn published_closeout_stops_for_corruption_and_changed_decisions() {
         let s = fixture();
