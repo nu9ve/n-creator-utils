@@ -1,6 +1,6 @@
 # Protocolo de un motor detrás de una app v1
 
-Estado: **vigente** desde el 2026-12-04; la usan Clipper, nüün y SoundBender; nove en transición ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Escribe como regla de la suite lo que ya hablan tres motores: `rpc-serve` y `rpc` de nüün (Python `media/cli.py` y Rust `nuun-engine`), `clipper-engine/1` de Clipper (Python `engine_rpc.py` y Rust `clipper-core serve`) y el IPC enmarcado de nove (`serve-stdio`, `serve-unix`, `serve-pipe`). Ninguno cambia por este documento; lo que cada uno hace distinto y cómo llega a v1 está en la [§12](#12-diferencias-por-app-y-camino-a-v1). Ejemplos para probar clientes y servidores: [`data/engine-examples-v1.json`](../data/engine-examples-v1.json).
+Estado: **vigente** desde el 2026-12-04, con una versión menor del 2026-12-07 (§6.5, ocupado y vencido); la usan Clipper, nüün y SoundBender. Cambia sólo por versión. Escribe como regla de la suite lo que ya hablan tres motores: `rpc-serve` y `rpc` de nüün (Python `media/cli.py` y Rust `nuun-engine`), `clipper-engine/1` de Clipper (Python `engine_rpc.py` y Rust `clipper-core serve`) y el IPC enmarcado de nove (`serve-stdio`, `serve-unix`, `serve-pipe`). Ninguno cambia por este documento; lo que cada uno hace distinto y cómo llega a v1 está en la [§12](#12-diferencias-por-app-y-camino-a-v1). Ejemplos para probar clientes y servidores: [`data/engine-examples-v1.json`](../data/engine-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Motor» es el proceso que responde; «cliente», la app (o la herramienta) que lo lanza y le pregunta; «oráculo», el motor de referencia contra el que se compara otro (hoy, el de Python).
 
@@ -169,6 +169,17 @@ Propuesta del 2026-11-22, tomada de las leases de reproducción de Clipper (M8, 
 - **Conviene:** la adquisición y la liberación dicen su fase en `data` (Clipper `phase: "ready"` y `"released"`) y lo que la app necesita para verificar lo retenido (una `revision`).
 - Qué se retiene y cómo se llaman los métodos es de la app.
 
+### 6.5 Ocupado y vencido (versión menor del 2026-12-07)
+
+Lo que nove aprendió en su build 37: un motor que tarda no es un motor caído. Vale para los motores persistentes con varios clientes a la vez (socket o pipe), que ponen las peticiones en una cola.
+
+- **Debe** al motor: `engine_busy` sólo cuando **no admite** la petición (la cola está llena), antes de ejecutarla. Una petición que recibió `engine_busy` no se ejecutó, así que se puede volver a mandar, también una escritura, con la misma clave de idempotencia. Lleva `retryable: true`.
+- **Debe** al motor: una petición que esperó en la cola más allá del plazo de su cliente **no se ejecuta**: el motor la salta al sacarla y no deja efecto. Así, un `response_timeout` de una petición que nunca empezó no ejecuta nada después a destiempo.
+- **Debe** al motor: `response_timeout` cuando la petición ya empezó y no terminó a tiempo. Una escritura pudo haber ocurrido: el cliente pregunta su estado (§6.3).
+- **Debe** al cliente: `engine_busy` y `response_timeout` **no son** «desconectado» (`connection_lost`, `engine_unavailable`). La app sigue conectada, dice que el motor está ocupado y, cuando una petición siguiente responde, vuelve a leer las vistas cuya lectura falló.
+- **Conviene** al cliente: volver a mandar tras `engine_busy` con una espera que crece (por ejemplo 0,5 s, 1 s, 2 s), y como mucho unas pocas veces antes de decirlo a la persona.
+- **Conviene:** una petición que tarda minutos no espera en el canal: corre como acción ([`nu9ve-action-v1`](nu9ve-action-v1.md), §6.2), como `recipe_run_async` en nove.
+
 ## 7. Códigos de error
 
 Un código es lo que el programa compara; por eso un error de transporte y uno del método no comparten nombre. Los de la tabla son de la suite; cada app suma los de su dominio (`project_not_found`, `queue_busy`, `read_only_volume`…).
@@ -185,8 +196,8 @@ Un código es lo que el programa compara; por eso un error de transporte y uno d
 | `not_ported` | §5 | nüün (sin `reason`), Clipper |
 | `read_only` | Escritura en un modo que sólo lee (`rpc-serve`) | nüün |
 | `protocol_version` | La petición pide otro mayor | nove |
-| `engine_busy` | La cola del motor está llena; `retryable` | nove |
-| `response_timeout` | El motor no terminó a tiempo; consultar el estado (§6.3) | nove |
+| `engine_busy` | La cola del motor está llena y no se admitió la petición; `retryable` (§6.5) | nove |
+| `response_timeout` | La petición empezó y no terminó a tiempo; consultar el estado (§6.3, §6.5) | nove |
 | `idempotency_key` | Escritura sin clave válida | nove |
 | `cancelled` | Se canceló (§6.2) | nüün (cliente), Clipper (trabajos) |
 | `internal_error` | Falla que el motor no clasificó. El mensaje no lleva trazas. `operation_failed` no es un código de la suite (§13, decisión 1) | Clipper; nüün usa `operation_failed` |
@@ -318,7 +329,7 @@ Desde el 2026-11-22 el paquete de Swift del core trae el cliente de este contrat
 | Ciclo de vida (§8) | Arranque perezoso; plazo vencido o caída cierran el proceso y fallan lo pendiente. El primer reinicio es inmediato y los siguientes esperan 10 s, el doble cada vez, hasta 320 s, con `engine_unavailable` y `retry_after_seconds` mientras tanto. Cierre: stdin, 0,5 s, `SIGTERM`, 0,5 s, `SIGKILL` |
 | Leases (§6.4) | `openLease(_:_:release:)`: un proceso propio, aviso si muere, `release()` y `close()` (EOF) |
 
-Lo prueban los 20 casos de motor de la §11, enviados crudos por el transporte del cliente a un motor de prueba del paquete y, con `NU9VE_ENGINE_LIVE_PROBE`, al motor real de una app; qué pasó dónde está en [adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-engine-v1). No cubre: marcos (nove), el modo de una vez (nüün `rpc`), la lectura de los dos sobres de nove y la sombra, que siguen en cada app.
+Lo prueban los 20 casos de motor de la §11, enviados crudos por el transporte del cliente a un motor de prueba del paquete y, con `NU9VE_ENGINE_LIVE_PROBE`, al motor real de una app. No cubre: marcos (nove), el modo de una vez (nüün `rpc`), la lectura de los dos sobres de nove y la sombra, que siguen en cada app.
 
 **Neuf** es su primer usuario previsto: fija `swift` con su `sync-core.sh`, abre `clipper-core serve` con `expectedProtocol: "clipper-engine/1"` y llama a las vistas de M8 (`review_item`, `preview_item`, `effective_timeline`, `effective_transcript`, `project_summary`) sin Python; con `not_ported`, la app avisa o usa su respaldo.
 
@@ -334,6 +345,3 @@ Del usuario. Todas están decididas; cada una es regla en la sección que nombra
 6. **Decidido (el usuario, 2026-11-16): nove retira su sobre viejo por hito, no por fecha,** en la primera versión en que todos sus clientes envían `id` (paso 4 de la §12.3).
 7. **Decidido (el usuario, 2026-11-16): el crate de servidor `nu9ve-engine` nace desde Clipper,** que ya pasa los 20 casos de motor en Rust. nüün lo adopta cuando cierre sus brechas de la §12.1 y cambie a `internal_error`.
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-engine-v1).

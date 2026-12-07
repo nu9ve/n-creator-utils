@@ -243,3 +243,12 @@ final class EndSignal: @unchecked Sendable {
     func set(_ value: String) { lock.withLock { code = value } }
     var value: String? { lock.withLock { code } }
 }
+
+@Test func busyIsNotDisconnected() {
+    let busy = EngineError(engine: ["code": .string("engine_busy"), "message": .string("IPC queue is full"), "retryable": .bool(true)])
+    #expect(busy.isBusy && busy.wasNotAdmitted && busy.retryable == true)
+    let late = EngineError(engine: ["code": .string("response_timeout"), "message": .string("Query run state")])
+    #expect(late.isBusy && !late.wasNotAdmitted)
+    #expect(!EngineError(client: EngineError.Code.connectionLost, "gone").isBusy)
+    #expect(!EngineError(client: "engine_busy", "a client never says busy").isBusy)
+}

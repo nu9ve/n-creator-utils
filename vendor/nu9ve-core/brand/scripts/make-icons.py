@@ -26,6 +26,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # sin __pycache__: en la copia fijada de una app sería un archivo de más
 sys.path.insert(0, HERE)  # con -I el directorio del script no está en sys.path
 
+
+
+def require_modules():
+    """Pillow y fontTools no vienen con Python: sin ellos, un mensaje claro en vez de una traza."""
+    import importlib.util
+
+    missing = [package for module, package in (("PIL", "Pillow"), ("fontTools", "fontTools"))
+               if importlib.util.find_spec(module) is None]
+    if missing:
+        sys.exit(f"make-icons: falta {' y '.join(missing)} en {sys.executable}. Instálalo en ese Python "
+                 f"(python3 -m pip install {' '.join(missing)}) o corre el script con el .venv de la app que lo tenga.")
+
+
+require_modules()
 import bender_icons as bender  # noqa: E402
 import original_icons as original  # noqa: E402
 

@@ -106,8 +106,6 @@ Cuando una máquina emparejada pide un dataset `owner:id` ([intercambio §7](nu9
 
 ## 7. Adopción
 
-[Adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-export-v1).
-
 ## 8. Decisiones
 
 1. **Contrato propio,** no una versión menor de [`nu9ve-data-v1`](nu9ve-data-v1.md): el catálogo describe sin leer contenido, y este método entrega contenido, con otras reglas de privacidad y otro cliente (sólo el agente).

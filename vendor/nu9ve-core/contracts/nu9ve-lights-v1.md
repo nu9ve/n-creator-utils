@@ -1,6 +1,6 @@
 # Luces de la suite v1
 
-Estado: **borrador** (2026-11-29), implementado en el core en L0 y L1: agente `nu9ve` 0.4.0 y cliente `Nu9veLights`. Desde el agente 0.5.3 (2026-12-04), tras la primera prueba con aparatos reales en la M1: escritura de Kasa con el protocolo antiguo, búsqueda en cada interfaz, `skipped` con su motivo y un estado que sólo dice lo que el aparato confirmó (§2, §8, §10). Dice cómo las apps de la suite controlan luces (Philips Hue y TP-Link Kasa primero; DMX después) a través del **agente `nu9ve`**, el único dueño de los puentes y aparatos de la máquina, como lo es del controlador MIDI ([`nu9ve-surface-v1`](nu9ve-surface-v1.md)). El plan, las fases y las decisiones del usuario están en [luces en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md); el diseño desde Stalker, en [luces y aparatos de la casa](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-29-luces-e-iot.md). Ejemplos: [`data/lights-examples-v1.json`](../data/lights-examples-v1.json).
+Estado: **borrador** (2026-11-29), implementado en el core en L0 y L1: agente `nu9ve` 0.4.0 y cliente `Nu9veLights`. Desde el agente 0.5.3 (2026-12-04), tras la primera prueba con aparatos reales en la M1: escritura de Kasa con el protocolo antiguo, búsqueda en cada interfaz, `skipped` con su motivo y un estado que sólo dice lo que el aparato confirmó (§2, §8, §10). Dice cómo las apps de la suite controlan luces (Philips Hue y TP-Link Kasa primero; DMX después) a través del **agente `nu9ve`**, el único dueño de los puentes y aparatos de la máquina, como lo es del controlador MIDI ([`nu9ve-surface-v1`](nu9ve-surface-v1.md)). El plan, las fases y las decisiones del usuario están en luces en la suite; el diseño desde Stalker, en [luces y aparatos de la casa](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-29-luces-e-iot.md). Ejemplos: [`data/lights-examples-v1.json`](../data/lights-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Agente» es el binario `nu9ve` como servicio ([`nu9ve-agent-v1`](nu9ve-agent-v1.md)). «Aparato» (*fixture*) es una luz o un enchufe. «Puente» es lo que habla por varios aparatos (el puente Hue); un aparato que se habla directo (un Kasa) no tiene puente. «*Look*» es un estado deseado con nombre. «Retención» (*hold*) es un *look* temporal que devuelve lo que había al soltarse.
 
@@ -170,7 +170,7 @@ Decisión del usuario (2026-11-29): las luces van por el **motor `suite`** del a
 - **Lectura:** TCP 9999 con largo de 4 bytes y el mismo XOR. Da modelo (`model`), firmware (`sw_ver`), nombre (`alias`), si es luz o enchufe, y su estado.
 - **Escritura** (protocolo antiguo): un enchufe, `{"system": {"set_relay_state": {"state": 0|1}}}`; una salida de una regleta, lo mismo con `"context": {"child_ids": ["<id del aparato><id de la salida>"]}` (el id completo, que es el nativo de la salida); un foco, `{"smartlife.iot.smartbulb.lightingservice": {"transition_light_state": {…}}}` con `on_off`, `brightness` (1–100), `transition_period` (ms), `ignore_default` y, en color, `hue` y `saturation` (desde xy, por los primarios de sRGB) con `color_temp: 0`, o en temperatura `color_temp` en kelvin (1 000 000 / mirek, dentro de lo que muestra el modelo: el KL125, de 2500 a 6500). Sin `on`, `on_off` queda como estaba. Un `err_code` distinto de 0 es `rejected`. Después de cada escritura, el agente vuelve a leer el aparato (§8).
 - **Debe:** cada aparato informa `model`, `firmware` y `needs_klap`. Uno con `needs_klap: true` aparece en el inventario sin estado (`reachable: false`), con `writable: false` y `read_only.code` `needs_klap`, y sus pedidos vuelven en `skipped` en v1.
-- **KLAP (después):** orden de intentos de [luces §7](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md#7-kasa-y-la-cuenta-tp-link): protocolo antiguo, KLAP con las credenciales de fábrica, y sólo si fallan la cuenta que la persona escribe en la app, al Llavero.
+- **KLAP (después):** orden de intentos de luces §7: protocolo antiguo, KLAP con las credenciales de fábrica, y sólo si fallan la cuenta que la persona escribe en la app, al Llavero.
 - Sin eventos: el agente lee los Kasa cada 30 s y después de mandarles algo.
 
 ## 10.1 Red local en macOS 15
@@ -193,8 +193,6 @@ macOS 15 pide el permiso «Red local» la primera vez que un proceso habla con o
 [`data/lights-examples-v1.json`](../data/lights-examples-v1.json): ids (§1), estados y lo que se manda (§3), archivos válidos e inválidos (§5), la vista de una app en un perfil (§5), retenciones paso a paso (§6) y colas (§7). `python3 -I scripts/lights-examples.py --check` los comprueba contra la referencia; las pruebas de `nu9ve-lights` leen el mismo archivo.
 
 ## 13. Adopción
-
-[Adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-lights-v1).
 
 ## 14. Decisiones
 

@@ -1,6 +1,6 @@
 # JSON canónico, digest, ids y sobre de errores v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nüün, Clipper y SoundBender ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Escribe como regla de la suite lo que ya hacen dos implementaciones de nüün: la de Python (`media/common.py`: `canonical`, `digest`, `uid`, `MediaError`) y el crate de Rust [`nu9ve-json`](../rust/nu9ve-json), que nüün consume desde su copia fijada. Mientras Python sea el oráculo del motor, «compatible con Python byte a byte» es una restricción; cuando Python se retire, este documento y sus [vectores](../data/json-vectors-v1.json) pasan a ser la especificación.
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Escribe como regla de la suite lo que ya hacen dos implementaciones de nüün: la de Python (`media/common.py`: `canonical`, `digest`, `uid`, `MediaError`) y el crate de Rust [`nu9ve-json`](../rust/nu9ve-json), que nüün consume desde su copia fijada. Mientras Python sea el oráculo del motor, «compatible con Python byte a byte» es una restricción; cuando Python se retire, este documento y sus [vectores](../data/json-vectors-v1.json) pasan a ser la especificación.
 
 **Debe** es obligatorio. **Conviene** es lo recomendado.
 
@@ -148,6 +148,3 @@ El protocolo de un motor detrás de una app usa este sobre: [nu9ve-engine-v1 §3
 
 Se regeneran aquí con `python3 -I scripts/json-vectors.py` (y `--check` comprueba que estén al día), nunca en una copia fijada. Un vector nuevo es un cambio de este contrato, en su propio commit.
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-json-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.

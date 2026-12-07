@@ -1,6 +1,6 @@
 # Windows en la suite nu9ve: guía, base reutilizable y aprendizajes
 
-Estado: **guía.** Las **reglas** están en [apps de Windows v1](../../contracts/windows-app-v1.md); esta página explica **cómo** cumplirlas, qué base de código ya existe (`Nu9ve.Core` y `Nu9ve.WinUI` en [`windows/`](../../windows/README.md)) y qué se aprendió en nove, curado y nüün. Lo que nove y nüün repiten y todavía no sube está en [Windows: qué subir](https://github.com/nu9ve/inner-core/blob/main/docs/windows-shared-next.md); el estado de cada app, en [estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md#las-apps). Nada de esto declara una app lista para producción.
+Estado: **guía.** Las **reglas** están en [apps de Windows v1](../../contracts/windows-app-v1.md); esta página explica **cómo** cumplirlas, qué base de código ya existe (`Nu9ve.Core` y `Nu9ve.WinUI` en [`windows/`](../../windows/README.md)) y qué se aprendió en nove, curado y nüün. Lo que nove y nüün repiten y todavía no sube está en Windows: qué subir; el estado de cada app, en estado. Nada de esto declara una app lista para producción.
 
 ## 1. Qué hay hoy
 
@@ -103,7 +103,7 @@ flowchart TB
 | `capture-window.ps1` | Captura con `PrintWindow` (sirve con WinUI y ventanas tapadas) | nove |
 | `ui-invoke.ps1` | Recorrer e invocar por UI Automation, el árbol de Narrador | nove |
 | `make-icons.ps1` | `.ico` y logos del MSIX desde vectores, mismo dibujo que `media_icon.swift` | nove (escritor de .ico) |
-| `package-msix.ps1` | `-NoSign` empaqueta y valida el manifiesto; `-Sign` firma con el certificado de desarrollo de la suite, `CN=nu9ve dev (local)` ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#windows)) | nove |
+| `package-msix.ps1` | `-NoSign` empaqueta y valida el manifiesto | nove |
 
 ## 9. Paquete e instalador con identidad
 

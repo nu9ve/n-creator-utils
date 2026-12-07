@@ -1,6 +1,6 @@
 # ADN de marca v1 (`nu9ve-brand/1`)
 
-Estado: **borrador** (2026-12-04). Decisión del usuario: el ADN de marca es de la suite, no de una app. Nace del borrador `jiu-dna/1` de jiu ([diseño y manufactura](https://github.com/nu9ve/inner-core/blob/main/docs/design-next.md)). Implementación: el crate [`rust/nu9ve-brand`](../rust/nu9ve-brand/), que es la referencia. Casos que toda implementación pasa: [`data/brand-examples-v1.json`](../data/brand-examples-v1.json).
+Estado: **borrador** (2026-12-04). Decisión del usuario: el ADN de marca es de la suite, no de una app. Nace del borrador `jiu-dna/1` de jiu. Implementación: el crate [`rust/nu9ve-brand`](../rust/nu9ve-brand/), que es la referencia. Casos que toda implementación pasa: [`data/brand-examples-v1.json`](../data/brand-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «ADN» es un archivo de este formato. «Biblioteca» es el conjunto de ADN contra el que se resuelve uno.
 

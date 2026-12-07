@@ -223,10 +223,6 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 - **Debe**, para un puerto del motor: las celdas de la referencia de Fractos con sus tolerancias, como `FractosSoundV2Tests`.
 - **Debe**, manual y registrado como tal: escuchar cada skin con bocinas y con audífonos; latencia percibida; que no suene al grabar con Stalker; comportamiento con el sistema en silencio. Fractos lo dice así: las medidas cuidan la jerarquía; el carácter lo decide el oído.
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-sound-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
-
 ## Cambios
 
 Regla nueva o más estricta: añadirla aquí, actualizar la tabla y avisar en cada app afectada. Cambiar una voz de §3 la cambia en todas las apps que tienen ese skin. Un cambio de receta en la web sube `FRACTOS_SOUND_RECIPE_VERSION` y obliga a regenerar todo paquete.

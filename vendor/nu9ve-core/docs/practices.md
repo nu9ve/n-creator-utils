@@ -68,7 +68,7 @@ Cada app lo adopta en su sesión, en un cambio propio, y comprueba que su build 
 
 ## 3. El gate local
 
-Decisión del usuario del 2026-11-16 ([AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite), [CI sólo a mano](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md#ci-sólo-a-mano)): **el CI no corre en cada push**. Las pruebas se corren en local antes de cada commit, con un solo comando por repo:
+Decisión del usuario del 2026-11-16 (CI sólo a mano): **el CI no corre en cada push**. Las pruebas se corren en local antes de cada commit, con un solo comando por repo:
 
 | App | Gate | Incluye `sync-core.sh --check` |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Decisión del usuario del 2026-11-16 ([AGENTS](../AGENTS.md#sesiones-que-trabaja
 Lo que comparten:
 - **Un comando por repo** que corre todo lo que el repo prueba.
 - **`sync-core.sh --check`,** en el gate o al lado.
-- **Rust con `clippy -D warnings`** y el toolchain del CI de cada repo, por su ruta ([AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite)).
+- **Rust con `clippy -D warnings`** y el toolchain del CI de cada repo, por su ruta.
 - **Un fallo ajeno al cambio** se reporta y no se arregla en el mismo commit.
 
 ## 4. Lo compartido y su copia
@@ -91,21 +91,21 @@ Las reglas son las de [AGENTS](../AGENTS.md) y cómo se comparte (documento reti
 
 - **Fijar el core es un commit propio,** sin mezclar con otro trabajo. nüün y Clipper lo titulan «Fijar nu9ve/core en `<hash>`», y nove «Core fijado en `<hash>`».
 - **La copia no se edita.** Si algo compartido falla, el arreglo va al core y la app vuelve a fijar.
-- **Mudar una pieza al core:** el core recibe la pieza con su prueba, en un commit que dice qué pieza y si rompe algo, y [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día. La app de origen deja el enlace y fija la primera copia en el mismo paso (así se hizo con `nu9ve-json`, `NuMacShell`, `nu9ve-volumes` y `nu9ve-midi`).
-- **Sin bitácora en el core:** el estado de hoy en [estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) y la historia en git. curado y SoundBender llevan su propio `docs/CHANGELOG.md`.
+- **Mudar una pieza al core:** el core recibe la pieza con su prueba, en un commit que dice qué pieza y si rompe algo, y el estado al día. La app de origen deja el enlace y fija la primera copia en el mismo paso (así se hizo con `nu9ve-json`, `NuMacShell`, `nu9ve-volumes` y `nu9ve-midi`).
+- **Sin bitácora en el core:** el estado de hoy en estado y la historia en git. curado y SoundBender llevan su propio `docs/CHANGELOG.md`.
 - **Capas de ajustes: suite → app → perfil** (decisión del usuario, 2026-11-27). El core da el valor de la suite; una app lo sobrescribe para sí; un perfil de la persona lo sobrescribe dentro de esa app. Cada capa escribe sólo su archivo o su clave, como `controllers/suite.json` y `controllers/<perfil>/<app>.json` ([surface §6](../contracts/nu9ve-surface-v1.md#6-mapas-por-aparato-app-modo-y-perfil)).
 - **Lenguaje** (la misma decisión): la lógica que también necesita Windows va en Rust, una vez; lo propio del sistema va nativo en cada app. Si una pieza tiene versiones por lenguaje (`Nu9veMIDI`, `Nu9veRecording`), comparten vectores, y una versión que escribe un archivo compartido entre apps no escribe hasta pasar los mismos ejemplos que el crate. Ante la duda, lo más eficiente, robusto y confiable.
 
 ## 5. Al cerrar una sesión
 
-Lo pide [AGENTS](../AGENTS.md#sesiones-que-trabajan-en-la-suite) y lo hacen las sesiones de las apps: un informe que la sesión del core pueda integrar. Lleva:
+Lo hacen las sesiones de las apps: un informe que la sesión del core pueda integrar. Lleva:
 - los commits, con su repo y su hash;
 - qué se verificó y con qué comando;
 - qué falló y si ya fallaba antes;
 - las decisiones tomadas o abiertas;
 - qué falta.
 
-La sesión del core lo comprueba en el repo antes de registrarlo en [adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md). Por ejemplo, revisa los marcadores y los índices sobre los discos con la referencia del core.
+La sesión del core lo comprueba en el repo de la app. Por ejemplo, revisa los marcadores y los índices sobre los discos con la referencia del core.
 
 ## 6. Lo que hacen algunas apps y conviene replicar
 

@@ -1,6 +1,6 @@
 # Identidad de volumen v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nüün y nove ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Es la segunda pieza de F0 en [varias máquinas, discos y nube](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#62-identidad-de-volumen--nu9ve-volume-v1-contrato-nuevo-cierra-a3s6) y responde a la auditoría A3 (documento retirado) (brief S6). Define cómo se reconoce un disco en cualquier máquina y sistema, aunque se monte con otro nombre, y cómo varias apps escriben en él sin pisarse. Las decisiones del usuario del 2026-11-22 están en la [§12](#12-decisiones). Ejemplos: [`data/volume-examples-v1.json`](../data/volume-examples-v1.json).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Es la segunda pieza de F0 en varias máquinas, discos y nube y responde a la auditoría A3 (documento retirado) (brief S6). Define cómo se reconoce un disco en cualquier máquina y sistema, aunque se monte con otro nombre, y cómo varias apps escriben en él sin pisarse. Las decisiones del usuario del 2026-11-22 están en la [§12](#12-decisiones). Ejemplos: [`data/volume-examples-v1.json`](../data/volume-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Volumen» o «disco» es un sistema de archivos montado (una partición). «Marcador» es `.nu9ve/volume.json`. «Observador» es el proceso que mira los discos conectados: una app, o el agente de la suite más adelante.
 
@@ -129,7 +129,7 @@ Ante `suspect` o `duplicate`, la app pregunta y la persona elige:
 | `other` | Igual que `work` |
 
 - **Debe:** una app no escribe ni borra en la carpeta de otra, ni en `.nu9ve/` fuera de la suya. Leer, sí.
-- **Debe:** dentro de su carpeta, una app escribe desde una sola máquina a la vez. Es así por construcción, porque el disco está montado en una sola máquina. Llevar una copia del proyecto a otra máquina por red es F3a ([varias máquinas §6.4](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#una-app-en-dos-máquinas)).
+- **Debe:** dentro de su carpeta, una app escribe desde una sola máquina a la vez. Es así por construcción, porque el disco está montado en una sola máquina. Llevar una copia del proyecto a otra máquina por red es F3a.
 - **No debe:** abrir por red (SMB, AFP) una base de datos SQLite de un disco. En el disco conectado a esta máquina, sí.
 
 ## 8. Carpeta de cada app e índice
@@ -169,8 +169,6 @@ Ante `suspect` o `duplicate`, la app pregunta y la persona elige:
 [`data/volume-examples-v1.json`](../data/volume-examples-v1.json): marcadores válidos e inválidos con su motivo; quién puede crear con qué rol; los estados de la §5 en escenarios (otro sistema, serial distinto, sin serial, dos montados, sin marcador, ilegible); nombres de carpeta de app; e índices válidos e inválidos. `python3 -I scripts/volume-examples.py --check` comprueba el archivo contra una implementación de referencia de §1 a §8. Para validar los índices usa la referencia de `scripts/data-examples.py`.
 
 ## 11. Adopción
-
-Quién registra, observa o escribe su carpeta está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-volume-v1).
 
 ## 12. Decisiones
 

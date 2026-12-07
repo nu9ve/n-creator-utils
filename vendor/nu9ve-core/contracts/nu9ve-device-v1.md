@@ -1,6 +1,6 @@
 # Identidad de dispositivo v1
 
-Estado: **vigente** desde el 2026-12-04; la usan el agente y nüün ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Es la primera pieza de F0 en [varias máquinas, discos y nube](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#61-identidad-de-dispositivo--nu9ve-device-v1-contrato-nuevo-local). Define cómo cada máquina de la persona recibe una identidad estable y local, para que la suite pueda decir «visto en la M2» sin usar el nombre del equipo, el usuario ni un número de serie. Ejemplos: [`data/device-examples-v1.json`](../data/device-examples-v1.json).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Es la primera pieza de F0 en varias máquinas, discos y nube. Define cómo cada máquina de la persona recibe una identidad estable y local, para que la suite pueda decir «visto en la M2» sin usar el nombre del equipo, el usuario ni un número de serie. Ejemplos: [`data/device-examples-v1.json`](../data/device-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Dispositivo» es una instalación de la suite para un usuario del sistema en una máquina. «Archivo» es `device.json`.
 
@@ -105,9 +105,7 @@ host_check = sha256_hex(utf8("nu9ve-device/1\n" + device_id + "\n" + platform_id
 
 ## 8. Adopción
 
-Quién crea o lee el archivo está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-device-v1).
-
 ## 9. Decisiones abiertas
 
 1. **La clave del dispositivo** (F1): algoritmo (Ed25519 en archivo protegido, o P-256 del Secure Enclave), y dónde se publica su huella. Este contrato deja libre un campo `key` para entonces; hoy ningún lector lo usa.
-2. **Quién lo crea en la práctica.** Hasta que exista el agente `nu9ve` ([decisión 9](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#12-preguntas-para-el-usuario)), lo crea la primera app que registra un disco, que hoy es nüün.
+2. **Quién lo crea en la práctica.** Hasta que exista el agente `nu9ve`, lo crea la primera app que registra un disco, que hoy es nüün.

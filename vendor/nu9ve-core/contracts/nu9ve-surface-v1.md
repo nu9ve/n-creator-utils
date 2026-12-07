@@ -1,6 +1,6 @@
 # Un controlador para toda la suite v1
 
-Estado: **vigente** desde el 2026-12-04; la usan el agente, con Stalker, SoundBender y nüün como clientes ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Transporte: un socket local con marcos (§2). Dice cómo un mismo controlador físico sirve a varias apps a la vez: el **agente `nu9ve`** ([`nu9ve-agent-v1`](nu9ve-agent-v1.md)) es el único que abre el aparato y pinta sus luces, y cada app le declara su catálogo, le avisa sus estados y recibe sus acciones. La pidió el usuario después de M0 de Stalker ([diseño §7](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#7-dirección-un-controlador-para-toda-la-suite)). El perfil del aparato y el mapa de cada app son de [`nu9ve-controller-map-v1`](nu9ve-controller-map-v1.md).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Transporte: un socket local con marcos (§2). Dice cómo un mismo controlador físico sirve a varias apps a la vez: el **agente `nu9ve`** ([`nu9ve-agent-v1`](nu9ve-agent-v1.md)) es el único que abre el aparato y pinta sus luces, y cada app le declara su catálogo, le avisa sus estados y recibe sus acciones. La pidió el usuario después de M0 de Stalker ([diseño §7](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#7-dirección-un-controlador-para-toda-la-suite)). El perfil del aparato y el mapa de cada app son de [`nu9ve-controller-map-v1`](nu9ve-controller-map-v1.md).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Superficie» es el aparato visto por la suite: sus controles, sus luces y quién manda en cada uno. «Página» es la app que el aparato controla ahora. «Zona» son controles que pertenecen a una app aunque no tenga la página.
 
@@ -223,10 +223,6 @@ Versión menor del 2026-11-29 (agente 0.5.0).
 | C3 | El agente como dueño del aparato (`surface_v1`, MIDI en Rust con el perfil v2), con Stalker como primer cliente y su modo directo | core: **C3a, C3b y C3c hechos el 2026-11-27** (`nu9ve-midi` con luces y CoreMIDI; el agente 0.3.0 con el socket). Falta C3d, Stalker |
 | C4 | Una segunda app (SoundBender o curado), las piezas comunes del configurador en `swift/` (la cara del aparato, la fila con «Aprender», la insignia de estado; el borrador es la página «Controles» de Stalker) y la vista de conjunto en nüün | core y cada app |
 
-## Adopción
-
-Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-surface-v1).
-
 ## 10. Decisiones abiertas
 
 1. ~~**Transporte (§2).**~~ Decidido el 2026-11-27: socket local con marcos.
@@ -241,4 +237,4 @@ Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-c
 - **2026-11-28, `nu9ve agent` 0.3.1:** `pinned` en `page`; el socket aparece ya privado; regla de los mapas sin `zones`. Lo encontró Stalker en su QA de C3d.
 - **2026-11-27, con C3c:** `focus` en lugar de `NSWorkspace` (decisión del usuario); `device` en `page`; `port` en `devices`; `color` en el catálogo y el orden de las luces; la ruta del socket en `engine_info`; `suite.json` en la raíz; una conexión por app. Sigue siendo `nu9ve-surface/1`: nadie la usaba.
 
-Un tipo de mensaje o un campo opcional nuevo es una versión menor, con [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día en su commit. Cambiar el significado de un mensaje o las reglas de dueño de la §1 es `nu9ve-surface/2`.
+Un tipo de mensaje o un campo opcional nuevo es una versión menor, con el estado al día en su commit. Cambiar el significado de un mensaje o las reglas de dueño de la §1 es `nu9ve-surface/2`.

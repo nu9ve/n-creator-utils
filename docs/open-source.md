@@ -1,6 +1,6 @@
 # Abrir nüün
 
-nüün es una app abierta ([decisión del 2026-12-04](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#público-privado-y-negocio)): MIT o Apache-2.0 y releases en GitHub. Esta página aplica a nüün la lista de [licencias §6](https://github.com/nu9ve/core/blob/main/docs/licensing.md#6-antes-de-hacer-público-nu9vecore) del core y dice qué falta antes de hacer público el repo. Como el core, el repo público empezará con una historia nueva de un solo commit y la completa se quedará privada, así que lo que importa es el estado de `HEAD` el día que se abra.
+nüün es una app abierta ([decisión del 2026-12-04](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#público-privado-y-negocio)): MIT o Apache-2.0 y releases en GitHub. Esta página aplica a nüün la lista de [licencias §6](https://github.com/nu9ve/inner-core/blob/main/docs/licensing.md#6-antes-de-hacer-público-nu9vecore) del core y dice qué falta antes de hacer público el repo. Como el core, el repo público empezará con una historia nueva de un solo commit y la completa se quedará privada, así que lo que importa es el estado de `HEAD` el día que se abra.
 
 ## La lista
 

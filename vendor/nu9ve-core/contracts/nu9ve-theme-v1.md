@@ -1,6 +1,6 @@
 # Tema visual de las apps de nu9ve v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nüün, Kyū, SoundBender, Stalker y nove ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define cómo se ven las apps de nu9ve, lo que el usuario puede configurar y cómo cada app conserva su propia identidad dentro de un mismo lenguaje. Junto con [teclado e interacción v1](nu9ve-interaction-v1.md) (cómo se maneja) complementa a [apps de macOS v1](macos-app-v1.md), que trata el comportamiento: barra de título, menús, Acerca de, documentos y distribución. Igual que los demás contratos, una cosa es la regla y otra quién la adoptó: ver [adopción](#adopción). Escribir la regla no la da por adoptada.
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Define cómo se ven las apps de nu9ve, lo que el usuario puede configurar y cómo cada app conserva su propia identidad dentro de un mismo lenguaje. Junto con [teclado e interacción v1](nu9ve-interaction-v1.md) (cómo se maneja) complementa a [apps de macOS v1](macos-app-v1.md), que trata el comportamiento: barra de título, menús, Acerca de, documentos y distribución. Escribir la regla no la da por adoptada.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -305,13 +305,9 @@ Cada skin puede sonar a su época, como Fractos (`FractosSoundV2`, voces sinteti
 - **Conviene:** respetar «Reproducir efectos de sonido de la interfaz» de macOS y el esquema de sonidos de Windows. Si el sistema los tiene apagados, Ajustes lo explica.
 - Origen para replicar: Fractos `Packages/FractosKit/Sources/FractosSoundV2` (motor) y `SoundCues`/`HapticPlayer` (puente con la UI), según [§10](#10-implementación-compartida).
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-theme-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
-
 ## Cambios
 
-Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-theme-v1) y avisar en cada app afectada. Cambiar la medida de un skin la cambia en todas las apps que lo soportan.
+Regla nueva o más estricta: añadirla y avisar a las apps que la usan. Cambiar la medida de un skin la cambia en todas las apps que lo soportan.
 
 - **2026-11-22:** opción **Época** (§4 y [§5](#época-de-los-skins-de-época)) para Macintosh y Windows 9x: `original`, por omisión e igual que antes, o `tinted`, con el color y el modo de la persona. Campo `era` en el formato guardado; un valor desconocido toma el de la app. No rompe nada: sin `era`, todo se ve como antes.
 - **2026-11-29:** opción **Ícono** (§4), campo `icon` en el formato guardado: `bender` (por omisión) u `original`, según [nu9ve-icon-v1](nu9ve-icon-v1.md). Un valor desconocido es `bender`. No rompe nada: sin `icon`, la app muestra el Bender.

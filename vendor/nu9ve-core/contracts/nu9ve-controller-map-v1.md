@@ -1,6 +1,6 @@
 # Controladores: perfil físico v2 y mapa v1
 
-Estado: **vigente** desde el 2026-12-04; la usan el agente, Stalker, SoundBender, nüün y curado ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Dice cómo se describe un controlador físico (qué manda cada control y cómo se encienden sus luces) y cómo una app guarda qué hace cada control. Nace de M0 de Stalker: el Launchpad Pro con sus LEDs, probado en el aparato ([diseño](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#2-m0-midi)). La forma del mapa es la del preset de curado, con la acción como id de catálogo. Lo implementan [`Nu9veMIDI`](../swift/README.md#nu9vemidi) en Swift y, desde el 2026-11-27, [`nu9ve-midi`](../rust/nu9ve-midi/README.md#perfil-físico-v2-y-luces) en Rust, con los mismos casos ([`data/midi/controller-vectors-v1.json`](../data/midi/controller-vectors-v1.json)).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Dice cómo se describe un controlador físico (qué manda cada control y cómo se encienden sus luces) y cómo una app guarda qué hace cada control. Nace de M0 de Stalker: el Launchpad Pro con sus LEDs, probado en el aparato ([diseño](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#2-m0-midi)). La forma del mapa es la del preset de curado, con la acción como id de catálogo. Lo implementan [`Nu9veMIDI`](../swift/README.md#nu9vemidi) en Swift y, desde el 2026-11-27, [`nu9ve-midi`](../rust/nu9ve-midi/README.md#perfil-físico-v2-y-luces) en Rust, con los mismos casos ([`data/midi/controller-vectors-v1.json`](../data/midi/controller-vectors-v1.json)).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Perfil» es el archivo de un modelo de aparato en [`data/midi/`](../data/midi/). «Mapa» es lo que guarda una app: control → acción. «Catálogo» es el de [interacción §1](nu9ve-interaction-v1.md#1-un-solo-catálogo).
 
@@ -127,10 +127,6 @@ Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warni
 
 `swift test --filter Nu9veMIDITests` valida los perfiles, comprueba que los embebidos son los mismos bytes que `data/midi/`, lee el mapa de ejemplo contra los perfiles y pasa los casos comunes; `cargo test -p nu9ve-midi` pasa los mismos casos.
 
-## Adopción
-
-Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-controller-map-v1).
-
 ## 6. Decisiones abiertas
 
 1. ~~**El perfil v2 en Rust.**~~ Hecho el 2026-11-27 (C3a): `nu9ve-midi` lee el v2 y pinta con `LightBoard`, con los mismos casos que `Nu9veMIDI`.
@@ -139,4 +135,4 @@ Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-c
 
 ## Cambios
 
-Un campo opcional nuevo en el perfil o en el mapa es una versión menor, con [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día en su commit. Un perfil que cambia de forma sube su `schemaVersion`; un mapa que cambia de significado es `nu9ve-controller-map-v2`.
+Un campo opcional nuevo en el perfil o en el mapa es una versión menor, con el estado al día en su commit. Un perfil que cambia de forma sube su `schemaVersion`; un mapa que cambia de significado es `nu9ve-controller-map-v2`.

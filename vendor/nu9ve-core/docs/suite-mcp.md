@@ -57,7 +57,7 @@ Para que el servidor no conozca apps, el **motor** publica su catálogo de herra
 - **Cambios:** el servidor vigila la carpeta del registro y, cuando una app se abre o se cierra, emite `notifications/tools/list_changed` (`capabilities.tools.listChanged: true`). Pide `mcp_tools` otra vez cuando el registro de una app cambia de `pid` o de `process_start_us`.
 - **Errores:** el `error.code` del motor llega como «`código`: explicación» con `isError: true` ([MCP v1 §1](../contracts/nu9ve-mcp-v1.md#1-protocolo)). Un motor que dejó de estar `live` entre `tools/list` y `tools/call` da «`not_running`: <app> no está abierta».
 
-Alternativa descartada ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#motor-registro-y-mcp)): lanzar el MCP de cada app como hijo y reenviar. Funciona sin tocar las apps, pero exige ejecutar un comando leído de un archivo y deja el catálogo fuera del motor.
+Alternativa descartada: lanzar el MCP de cada app como hijo y reenviar. Funciona sin tocar las apps, pero exige ejecutar un comando leído de un archivo y deja el catálogo fuera del motor.
 
 ## 5. Niveles y permiso por sesión
 
@@ -89,7 +89,7 @@ Origen: nove `core/src/mcp.rs` y el cliente de `local.rs` y `pipe.rs`. Según la
 | Lectura del registro, vida por pid y hora de inicio | `nu9ve-ipc` | Nuevo |
 | Lista de herramientas de nove, `INSTRUCTIONS`, `library_root` | Se quedan en nove | Pasan a su motor como `mcp_tools` cuando nove adopte `mcp_tools_v1` |
 
-`nu9ve-ipc` y `nu9ve-mcp` son la Ola 3 de [qué se extrae](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md). Su condición era que nüün portara su MCP a Rust; `nu9ve mcp` la cumple de otra manera: es el segundo usuario del cliente de IPC y del servidor MCP, al lado de nove.
+`nu9ve-ipc` y `nu9ve-mcp` son la Ola 3 de qué se extrae. Su condición era que nüün portara su MCP a Rust; `nu9ve mcp` la cumple de otra manera: es el segundo usuario del cliente de IPC y del servidor MCP, al lado de nove.
 
 ## 8. Pruebas
 
@@ -107,7 +107,7 @@ Más, como pide [MCP v1 §6](../contracts/nu9ve-mcp-v1.md#6-validación), una pr
 
 ## 9. Decisiones abiertas
 
-No queda ninguna. Las herramientas salen del motor (`mcp_tools`, §4), de lo `personal` sólo se da su forma ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#motor-registro-y-mcp)), y `nu9ve` se instala una vez por máquina como agente propio, desde un instalador o desde la app que lo traiga, empezando por nüün; gana la versión más nueva ([decisiones](https://github.com/nu9ve/inner-core/blob/main/docs/decisiones.md#máquinas-discos-y-red)). `nu9ve mcp` es el mismo binario.
+No queda ninguna. Las herramientas salen del motor (`mcp_tools`, §4), de lo `personal` sólo se da su forma, y `nu9ve` se instala una vez por máquina como agente propio, desde un instalador o desde la app que lo traiga, empezando por nüün. `nu9ve mcp` es el mismo binario.
 
 ## 10. Primer corte (2026-11-19)
 

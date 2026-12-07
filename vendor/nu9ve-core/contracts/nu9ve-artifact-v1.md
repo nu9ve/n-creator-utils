@@ -1,6 +1,6 @@
 # Artefactos de datos de la suite v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nove y Clipper ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Define el **paquete** con el que una app entrega una gráfica, un mapa, una tabla o una comparación ya resueltos para que otra los use sin recalcularlos: Clipper como overlay en su timeline, `ai/video` como datos para un video, neuf en su proyecto. Los significados (dataset, revisión, receta, linaje, privacidad) son los de nove modelo de datos v1 §8, §12 y §13; este contrato fija sólo lo que **viaja entre apps**. Ejemplos, un paquete real y su validador: [`data/artifact-examples-v1.json`](../data/artifact-examples-v1.json), [`data/artifact-example-v1/`](../data/artifact-example-v1/) y [`scripts/artifact-examples.py`](../scripts/artifact-examples.py). En Rust, [`rust/nu9ve-artifact`](../rust/nu9ve-artifact/).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Define el **paquete** con el que una app entrega una gráfica, un mapa, una tabla o una comparación ya resueltos para que otra los use sin recalcularlos: Clipper como overlay en su timeline, `ai/video` como datos para un video, neuf en su proyecto. Los significados (dataset, revisión, receta, linaje, privacidad) son los de nove modelo de datos v1 §8, §12 y §13; este contrato fija sólo lo que **viaja entre apps**. Ejemplos, un paquete real y su validador: [`data/artifact-examples-v1.json`](../data/artifact-examples-v1.json), [`data/artifact-example-v1/`](../data/artifact-example-v1/) y [`scripts/artifact-examples.py`](../scripts/artifact-examples.py). En Rust, [`rust/nu9ve-artifact`](../rust/nu9ve-artifact/).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Productor» es la app que escribe el paquete; «consumidor», la que lo lee.
 
@@ -196,8 +196,6 @@ Para quien vuelve a dibujar desde los datos exactos (`ai/video` con Remotion, a 
 - `rust/nu9ve-artifact`: `manifest_problem` y `open_package` con los mismos resultados. `Package::pdf` y `Package::documents` dan los archivos nuevos y `content_ok` la comprobación de firma.
 
 ## 11. Adopción
-
-Quién produce y quién consume está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-artifact-v1).
 
 ## 12. Decisiones abiertas
 

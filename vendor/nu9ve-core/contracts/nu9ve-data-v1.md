@@ -46,7 +46,7 @@ Algunos flujos los sugiere la suite a todas las personas, y conviene que todas l
 
 | Clave | Proyecto | Título por omisión | Desde |
 | --- | --- | --- | --- |
-| `conversaciones` | Las conversaciones de la persona con sus agentes (Claude Code, Codex, Claude Desktop…) en todas sus máquinas, juntas para analizarlas ([varias máquinas §6.5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)) | «Mis conversaciones» (en: «My conversations») | 2026-11-22 |
+| `conversaciones` | Las conversaciones de la persona con sus agentes (Claude Code, Codex, Claude Desktop…) en todas sus máquinas, juntas para analizarlas | «Mis conversaciones» (en: «My conversations») | 2026-11-22 |
 
 - **Debe:** la clave no se traduce: es un id. El título sí, y la persona puede cambiarlo como el de cualquier proyecto.
 - **Debe:** una clave conocida sigue todas las reglas de §2. Un proyecto con esa clave que la persona creó antes de que fuera conocida es el mismo proyecto.
@@ -190,11 +190,9 @@ Lo que hace quien junta (nove, `nu9ve mcp`), con un caso completo en los ejemplo
 
 ## 8. Adopción
 
-Quién sirve el catálogo está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-data-v1).
-
 ## 9. Decisiones
 
 1. **Decidido (el usuario, 2026-11-19): de lo `personal`, `nu9ve mcp` entrega sólo la forma** (§6), porque lo que pasa por MCP llega al proveedor del modelo. Las conversaciones de agentes quedan fuera del alcance de un agente salvo su tamaño y fechas. Esto difiere de nove modelo §14, que las deja leer con `_untrusted`: nove decide si su propio MCP sigue esta regla.
 2. **`files` como modalidad de la suite.** No está en nove modelo §6. nove puede mapearla a la suya o sumarla.
-3. **Versión menor del 2026-11-22**, decidida con [varias máquinas, discos y nube](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md) (F0): raíz en un disco (§3) y claves conocidas (§2.1), empezando por `conversaciones`. Sólo suma campos opcionales y un significado: `contract` sigue siendo `nu9ve-data/1` y ningún catálogo que ya era válido deja de serlo.
-4. **Decidido (el usuario, 2026-11-22): lo personal entre los dispositivos de la persona.** Sale del equipo sólo cuando la persona lo decide: subirlo, respaldarlo en un disco o verlo «en todas mis máquinas». Una vez decidido, se analiza junto desde todas ([varias máquinas §6.5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)). Cambia la regla de §6 aflojándola: un motor o un agregador que ya la cumplía la sigue cumpliendo, así que es una versión menor. Lo que entrega `nu9ve mcp` no cambia.
+3. **Versión menor del 2026-11-22**, decidida con varias máquinas, discos y nube (F0): raíz en un disco (§3) y claves conocidas (§2.1), empezando por `conversaciones`. Sólo suma campos opcionales y un significado: `contract` sigue siendo `nu9ve-data/1` y ningún catálogo que ya era válido deja de serlo.
+4. **Decidido (el usuario, 2026-11-22): lo personal entre los dispositivos de la persona.** Sale del equipo sólo cuando la persona lo decide: subirlo, respaldarlo en un disco o verlo «en todas mis máquinas». Una vez decidido, se analiza junto desde todas. Cambia la regla de §6 aflojándola: un motor o un agregador que ya la cumplía la sigue cumpliendo, así que es una versión menor. Lo que entrega `nu9ve mcp` no cambia.

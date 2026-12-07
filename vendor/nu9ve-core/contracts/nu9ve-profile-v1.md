@@ -1,13 +1,13 @@
 # Perfiles en esta máquina v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nove, nüün, SoundBender y neuf ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Es la pieza local de los perfiles del [modelo de la suite](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#5-modelo): un registro por máquina de los perfiles (las identidades de trabajo, como `e64` en nüün) y, por cada app, dónde vive la biblioteca de ese perfil. Así nüün sabe qué perfiles existen en la computadora y en qué apps, aunque un perfil exista sólo en una, y nove abre la biblioteca de otro perfil sin adivinar rutas. Nace del pedido A98 de nove. Ejemplos: [`data/profile-examples-v1.json`](../data/profile-examples-v1.json). Implementaciones: el crate `rust/nu9ve-profiles`, el ayudante [`scripts/nu9ve_profiles.py`](../scripts/nu9ve_profiles.py), que es la referencia, y desde el 2026-11-28 `Nu9veProfiles` en `swift/`, que pasa los mismos ejemplos y escribe a la vez que el crate sin perder cambios.
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Es la pieza local de los perfiles del modelo de la suite: un registro por máquina de los perfiles (las identidades de trabajo, como `e64` en nüün) y, por cada app, dónde vive la biblioteca de ese perfil. Así nüün sabe qué perfiles existen en la computadora y en qué apps, aunque un perfil exista sólo en una, y nove abre la biblioteca de otro perfil sin adivinar rutas. Nace del pedido A98 de nove. Ejemplos: [`data/profile-examples-v1.json`](../data/profile-examples-v1.json). Implementaciones: el crate `rust/nu9ve-profiles`, el ayudante [`scripts/nu9ve_profiles.py`](../scripts/nu9ve_profiles.py), que es la referencia, y desde el 2026-11-28 `Nu9veProfiles` en `swift/`, que pasa los mismos ejemplos y escribe a la vez que el crate sin perder cambios.
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Archivo» es `profiles.json`. «Perfil» es una identidad de trabajo de la persona en esta máquina. «App» es el nombre corto de [`nu9ve-registry-v1` §2](nu9ve-registry-v1.md#2-archivo) (`nove`, `nuun`).
 
 ## 0. Para qué y para qué no
 
 - **Para** decir, en esta máquina, qué perfiles hay, de qué tipo, y en qué apps tienen biblioteca y dónde. Una app lo lee para ofrecer cambiar de perfil o mostrar «otros perfiles en esta Mac»; nüün lo lee para saber en qué apps trabaja cada perfil.
-- **No** es una cuenta ni una credencial: no da acceso a nada y no paga nada. El vínculo con la cuenta de Fractos (F2) y el espacio (§6.13 de [suite-devices](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#613-espacios-lo-personal-y-los-equipos)) son campos opcionales que hoy nadie llena.
+- **No** es una cuenta ni una credencial: no da acceso a nada y no paga nada. El vínculo con la cuenta de Fractos (F2) y el espacio (§6.13 de suite-devices) son campos opcionales que hoy nadie llena.
 - **No** guarda datos de los perfiles: sólo nombres y rutas. Cada biblioteca sigue siendo de su app, con su propio formato.
 - **No** sale de la máquina: las rutas son personales (§7).
 
@@ -64,7 +64,7 @@ Cada perfil:
 | `display_name` | Sí | Lo que lee la persona: 1 a 64 caracteres, sin caracteres de control |
 | `kind` | Sí | `person` (una persona), `team` (trabajo de un equipo) o `viewer` («ver como»: una vista de cómo verá la app otra persona, como el perfil del padre en Windows) |
 | `aliases` | No | Otros nombres (`eva64`): hasta 16, sin repetir, con la regla de `display_name`. Falta = `[]` |
-| `default_space` | No | Espacio por omisión ([§6.13](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#613-espacios-lo-personal-y-los-equipos)): cadena de 1 a 128 o `null`. Hoy siempre `null` |
+| `default_space` | No | Espacio por omisión: cadena de 1 a 128 o `null`. Hoy siempre `null` |
 | `account_link` | No | Vínculo con la cuenta de Fractos (F2): cadena de 1 a 256 o `null`. Hoy siempre `null` |
 | `created_at` | Sí | RFC 3339 en UTC con `Z` |
 | `apps` | Sí | Objeto `{"<app>": entrada}`, como mucho **32** apps. Puede ir vacío: un perfil puede existir sin biblioteca en ninguna app |

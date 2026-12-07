@@ -1,6 +1,6 @@
 # Teclado e interacción de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-07). Es la base de interacción de la suite, al mismo nivel que el [tema visual](nu9ve-theme-v1.md) y el [comportamiento de Mac](macos-app-v1.md): todo se puede hacer con el teclado, las teclas se ven en el control que las usa, y cada app explica lo que el puntero o el foco tienen debajo. Cada app lo aplica según su UX (un editor de fotos no navega igual que un grabador), pero el vocabulario, los atajos comunes y las piezas (catálogo, badges, ayuda contextual y panel de atajos) son los mismos. Escribir la regla no la da por adoptada: ver [adopción](#adopción).
+Estado: **propuesta** (2026-11-07). Es la base de interacción de la suite, al mismo nivel que el [tema visual](nu9ve-theme-v1.md) y el [comportamiento de Mac](macos-app-v1.md): todo se puede hacer con el teclado, las teclas se ven en el control que las usa, y cada app explica lo que el puntero o el foco tienen debajo. Cada app lo aplica según su UX (un editor de fotos no navega igual que un grabador), pero el vocabulario, los atajos comunes y las piezas (catálogo, badges, ayuda contextual y panel de atajos) son los mismos.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -93,15 +93,15 @@ Una acción que tarda más de un par de segundos (copiar, verificar, liberar, in
 - En Windows aplica igual, con la barra y la animación dibujadas por el tema y el progreso también en la barra de tareas (`ITaskbarList3`), como conviene.
 - **Debe** (2026-11-26): la vista lee el registro común de [`nu9ve-action-v1`](nu9ve-action-v1.md) con `action_progress`, y sigue sus reglas de lectura (§4 de ese contrato): fracción que no retrocede, ETA tras 5 s y 2 %, «ETA pendiente» tras 15 s sin avance y «Sin señal» tras 60 s sin latido.
 
-**Tres tamaños de la misma vista** (2026-11-26, [propuesta de nüün](https://github.com/nu9ve/inner-core/blob/main/docs/actions-next.md)). Una acción se ve siempre, en el tamaño que toca, con la misma barra, la misma animación del skin y los mismos números:
+**Tres tamaños de la misma vista** (2026-11-26, propuesta de nüün). Una acción se ve siempre, en el tamaño que toca, con la misma barra, la misma animación del skin y los mismos números:
 
 1. **Pantalla:** la vista de arriba, cuando la acción se lanzó desde esa vista.
 2. **Compacta:** un panel flotante con la barra, el verbo, el porcentaje y la animación reducida, cuando la acción corre y la persona está en otra vista o en la ventana compacta. **Debe** expandirse a la pantalla con un clic y volver a compacta al salir de ella, sin cortar la acción. Con varias acciones a la vez, una fila por acción, la más reciente arriba.
-3. **Indicador:** un chip en la barra de título con el porcentaje (un clic abre la compacta), el progreso en el Dock o en la barra de tareas ([integración con el sistema](https://github.com/nu9ve/inner-core/blob/main/docs/platforms/os-integration.md)) y un aviso al terminar si la app no está al frente ([avisos v1](nu9ve-notifications-v1.md)). Una acción de fondo (un respaldo programado) usa sólo este tamaño.
+3. **Indicador:** un chip en la barra de título con el porcentaje (un clic abre la compacta), el progreso en el Dock o en la barra de tareas y un aviso al terminar si la app no está al frente ([avisos v1](nu9ve-notifications-v1.md)). Una acción de fondo (un respaldo programado) usa sólo este tamaño.
 
 - **Debe:** ninguna acción de más de un par de segundos corre sólo con un *spinner*. Preparar, contar y revisar (hashear lo que ya está en el destino) son etapas de la misma acción (`preparing`, `listing`, `reviewing`) y se ven en la barra.
 - **Debe:** un escaneo largo (acumulados, mapa de discos) es una acción más, con `unit` `items`, y usa la misma vista, no una animación propia.
-- **Debe:** lo que tarda menos de un par de segundos usa un estado de carga corto, sin barra (`Nu9veLoadingState`, [controles comunes](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md)).
+- **Debe:** lo que tarda menos de un par de segundos usa un estado de carga corto, sin barra (`Nu9veLoadingState`, controles comunes).
 
 **El cierre** es igual para todas, según el `state` y el `outcome` del registro:
 
@@ -145,13 +145,9 @@ Atajos de dominio que ya existen y conviene conservar entre apps del mismo tipo:
 - **Debe:** un recorrido de QA solo con teclado por app: abrir, navegar, seleccionar, variar, aplicar un preset o plan y cerrar, sin ratón. Se registra qué tareas lo lograron.
 - Lo que no se puede probar automáticamente (Full Keyboard Access, VoiceOver, teclados de otros idiomas) se anota como no verificado.
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-interaction-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
-
 ## Cambios
 
-Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-interaction-v1) y avisar en cada app afectada.
+Regla nueva o más estricta: añadirla y avisar a las apps que la usan.
 
 - **2026-11-27:** §1 suma los controladores: el mismo catálogo y confirmar en el aparato.
 - **2026-11-28:** §1 apunta a [`nu9ve-commands-v1`](nu9ve-commands-v1.md), el catálogo como datos. No cambia ninguna regla.

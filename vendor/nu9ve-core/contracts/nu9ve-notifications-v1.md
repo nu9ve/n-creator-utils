@@ -1,6 +1,6 @@
 # Avisos del sistema de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-10), parte de la auditoría Fable (documento retirado). Define cómo una app de la suite avisa por el sistema operativo (notificación de Windows, de macOS o de Linux) cuando pasa algo que la persona quiere saber con la ventana cerrada o en segundo plano. La base es **nove en Windows**, que ya lo hace con uso real. Escribir la regla no la da por adoptada: ver [adopción](#adopción).
+Estado: **propuesta** (2026-11-10), parte de la auditoría Fable (documento retirado). Define cómo una app de la suite avisa por el sistema operativo (notificación de Windows, de macOS o de Linux) cuando pasa algo que la persona quiere saber con la ventana cerrada o en segundo plano. La base es **nove en Windows**, que ya lo hace con uso real.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -123,10 +123,6 @@ Enlaza con el [sonido de tema](nu9ve-sound-v1.md). Una notificación puede sonar
   - un argumento de activación inválido no navega.
 - **Debe**, a mano y registrado como tal: un clic real con la app cerrada y con la ventana abierta; el aviso con «No molestar» activo; el contenido en la pantalla de bloqueo; el sistema con notificaciones bloqueadas para la app.
 - nove tiene pendiente justo esto último: «clic físico en la notificación» sigue sin registrar en su STATUS.
-
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-notifications-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 

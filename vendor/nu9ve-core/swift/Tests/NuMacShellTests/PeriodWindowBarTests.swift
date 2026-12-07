@@ -114,6 +114,23 @@ struct PeriodWindowBarTests {
         #expect(host.fittingSize.height == PeriodEra.win9x.captionHeight)
     }
 
+    /// The app's actions slot keeps every height, in one row and in two, and is on the caption.
+    @Test func actionsKeepTheHeights() {
+        for era in PeriodEra.allCases {
+            for singleRow in [true, false] {
+                let bar = PeriodWindowBar(title: "Documento", era: era, colors: colors, singleRow: singleRow) {
+                    Text(verbatim: "pestañas").periodPlate()
+                } actions: {
+                    Button("Ajustes") {}
+                }
+                let host = NSHostingView(rootView: bar.frame(width: 800))
+                host.layoutSubtreeIfNeeded()
+                let expected = singleRow ? era.singleRowHeight : era.height
+                #expect(host.fittingSize.height == expected, "\(era) singleRow \(singleRow)")
+            }
+        }
+    }
+
     /// Windows 9x's face is the era's canvas: silver and black in the original, the user's tint with «Con tu color».
     @Test func win9xFaceFollowsTheEra() {
         let seed = ThemeColor(0.2, 0.4, 0.9)

@@ -1,6 +1,6 @@
 # Registro de benchmarks v1
 
-Estado: **vigente** desde el 2026-12-04; la usan Clipper, nüün y nove ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Versiones menores: 2026-11-24 (§6.1, sólo calidad) y 2026-11-25 (§5.1 `resources` y §5.2 `soak`). Define cómo una app de la suite guarda lo que mide, para que las corridas se puedan comparar entre motores (Python ↔ Rust), commits, máquinas y apps, y para que nove las muestre como datos. Nace de nove data-hub §9b (su S10) y de lo que ya miden Atlas (`atlas_vision/engines/bench.py`), Clipper (`scripts/tui_flow_bench.py`), nüün, curado y SoundBender (dorados). Su primer usuario es la M0 del [cierre de la migración de Clipper](https://github.com/nu9ve/clipper/blob/main/docs/2026-11-21-rust-migration-closure.md#benchmark-de-referencia).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Versiones menores: 2026-11-24 (§6.1, sólo calidad) y 2026-11-25 (§5.1 `resources` y §5.2 `soak`). Define cómo una app de la suite guarda lo que mide, para que las corridas se puedan comparar entre motores (Python ↔ Rust), commits, máquinas y apps, y para que nove las muestre como datos. Nace de nove data-hub §9b (su S10) y de lo que ya miden Atlas (`atlas_vision/engines/bench.py`), Clipper (`scripts/tui_flow_bench.py`), nüün, curado y SoundBender (dorados). Su primer usuario es la M0 del [cierre de la migración de Clipper](https://github.com/nu9ve/clipper/blob/main/docs/2026-11-21-rust-migration-closure.md#benchmark-de-referencia).
 
 Ejemplos: [`data/bench-examples-v1.json`](../data/bench-examples-v1.json). Referencia en Python: [`scripts/nu9ve_bench.py`](../scripts/nu9ve_bench.py). En Rust: [`rust/nu9ve-bench`](../rust/nu9ve-bench/).
 
@@ -254,8 +254,6 @@ nove lee los registros como fuente «Benchmarks» (su S10): una suite es un data
 `python3 -I scripts/bench-examples.py --check` comprueba el archivo contra la referencia de `scripts/nu9ve_bench.py`.
 
 ## 13. Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-bench-v1).
 
 ## 14. Decisiones abiertas
 

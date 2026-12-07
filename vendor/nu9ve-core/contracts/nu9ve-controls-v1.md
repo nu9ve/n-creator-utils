@@ -1,10 +1,10 @@
 # Controles por tipo de dato v1
 
-Estado: **propuesta** (2026-11-22). Dice cómo se comportan los controles de la suite según el dato que manejan: números, fechas y tiempo, textos largos, listas, mapas e imágenes, la voz, el seguimiento y los gestos, los estados y la accesibilidad. Va al lado del [tema visual](nu9ve-theme-v1.md), que dice cómo se ven, y de [teclado e interacción](nu9ve-interaction-v1.md), que trata el catálogo de atajos, los badges y la ayuda. Vale igual en [macOS](macos-app-v1.md) y en [Windows](windows-app-v1.md). Es contrato propio por decisión del usuario del 2026-11-22. El inventario de lo que hace cada app, las librerías y el orden de extracción están en [controles comunes](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md). Escribir la regla no la da por adoptada: ver [adopción](#adopción).
+Estado: **propuesta** (2026-11-22). Dice cómo se comportan los controles de la suite según el dato que manejan: números, fechas y tiempo, textos largos, listas, mapas e imágenes, la voz, el seguimiento y los gestos, los estados y la accesibilidad. Va al lado del [tema visual](nu9ve-theme-v1.md), que dice cómo se ven, y de [teclado e interacción](nu9ve-interaction-v1.md), que trata el catálogo de atajos, los badges y la ayuda. Vale igual en [macOS](macos-app-v1.md) y en [Windows](windows-app-v1.md). Es contrato propio por decisión del usuario del 2026-11-22. El inventario de lo que hace cada app, las librerías y el orden de extracción están en controles comunes.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
-Referencias leídas en el código el 2026-11-22 (el detalle, con archivos, en [controles comunes §2](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md#2-inventario-por-tipo-de-interacción)):
+Referencias leídas en el código el 2026-11-22 (el detalle, con archivos, en controles comunes §2):
 
 | App | Qué toma este contrato |
 | --- | --- |
@@ -20,7 +20,7 @@ Referencias leídas en el código el 2026-11-22 (el detalle, con archivos, en [c
 
 ## 1. Vocabulario
 
-- **Debe:** un control se llama igual en documentos, código y ayuda, con los nombres de la tabla de [controles comunes §4](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md#4-vocabulario-común): Valor, Perilla, Deslizador, Plano XY, Campo numérico, Medidor, Código de tiempo, Regla de tiempo, Barra de posición, Fecha, Rango de fechas, Mes, Horario, Editor de texto, Buscar en el texto, Tabla de datos, Rejilla, Filtro, Mapa, Lienzo de imagen, Cargando, Vacío, Aviso, Sin conexión, Disco no conectado. En Swift llevan el prefijo `Nu9ve`; en `Nu9ve.WinUI`, `Nu`.
+- **Debe:** un control se llama igual en documentos, código y ayuda, con los nombres de la tabla de controles comunes §4: Valor, Perilla, Deslizador, Plano XY, Campo numérico, Medidor, Código de tiempo, Regla de tiempo, Barra de posición, Fecha, Rango de fechas, Mes, Horario, Editor de texto, Buscar en el texto, Tabla de datos, Rejilla, Filtro, Mapa, Lienzo de imagen, Cargando, Vacío, Aviso, Sin conexión, Disco no conectado. En Swift llevan el prefijo `Nu9ve`; en `Nu9ve.WinUI`, `Nu`.
 - **Debe:** donde el sistema tiene el control (`Slider`, `DatePicker`, `Table`, `NumberBox`, `CalendarDatePicker`, `InfoBar`), se usa el nativo con las reglas de este contrato. Sólo se dibuja uno propio cuando el sistema no lo tiene (perilla, plano XY, regla de tiempo, medidor, insignia de disco).
 
 ## 2. Tema y skins
@@ -171,14 +171,14 @@ El teclado está en [interacción](nu9ve-interaction-v1.md). Cada control public
 
 ## 11. Plataformas
 
-- **Mac:** los controles comunes viven en `swift/` (`Nu9veFormat` sin interfaz y `Nu9veControls`), según [controles comunes §5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md#5-dónde-va-cada-librería).
+- **Mac:** los controles comunes viven en `swift/` (`Nu9veFormat` sin interfaz y `Nu9veControls`), según controles comunes §5.
 - **iOS, control por control** (decisión del usuario, 2026-11-22):
   - compila también en iOS lo que es SwiftUI puro y sirve a una pantalla táctil, con zonas de toque de 44 pt;
   - lo que depende de AppKit queda en macOS hasta que haga falta su par táctil;
   - cada pieza dice en qué sistemas compila.
 - **Windows:** la lógica va en `Nu9ve.Core` y los controles en `Nu9ve.WinUI`. Los colores llegan a los controles nativos por sus claves ([Windows §3](windows-app-v1.md#3-tema)).
 - **Web** (curado, Atlas, la página de gráficas de nove): el core da este contrato y sus vectores, sin código (decisión del usuario, 2026-11-22). Si se muda la librería de la web de Fractos a un core de web, se decide allá.
-- **Gráficas:** este contrato fija lo que se ve (huecos, valores exactos, sin textura), no con qué se dibujan. La herramienta espera el estudio G1 de [controles comunes §7](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md#7-orden-de-extracción).
+- **Gráficas:** este contrato fija lo que se ve (huecos, valores exactos, sin textura), no con qué se dibujan. La herramienta espera el estudio G1 de controles comunes §7.
 
 ## 12. Validación
 
@@ -187,13 +187,9 @@ El teclado está en [interacción](nu9ve-interaction-v1.md). Cada control public
 - **Debe:** el recorrido sólo con teclado de [interacción §10](nu9ve-interaction-v1.md#10-validación) incluye variar un valor, elegir un rango de fechas, buscar en un texto y seleccionar varios elementos, donde la app los tenga.
 - Lo que no se puede probar automáticamente (Force Touch, háptica, VoiceOver, Narrador, cámara) se anota como no verificado.
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-controls-v1). Esa tabla cambia cuando una app avanza, sin tocar este contrato.
-
 ## Cambios
 
-Regla nueva o más estricta: añadirla, actualizar su tabla en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-controls-v1) y avisar en cada app afectada. Un cambio que rompe sube a `nu9ve-controls-v2`.
+Regla nueva o más estricta: añadirla y avisar a las apps que la usan. Un cambio que rompe sube a `nu9ve-controls-v2`.
 
 - **2026-11-22:** `Nu9veFormat` (C1) precisa cuatro reglas sin cambiarlas. El paso de una escala `log` es una fracción del recorrido. La cifra lleva U+2212, sin miles, y la unidad tras un espacio de no separación. Un instante lleva su zona. Los vectores prueban la hora de pared, no el texto localizado.
-- **2026-11-22:** primera versión, propuesta, desde [controles comunes §6](https://github.com/nu9ve/inner-core/blob/main/docs/suite-ui.md). Lleva las decisiones del usuario de ese día: ⌥ para el ajuste fino, fechas absolutas por omisión, iOS control por control, mapas de Windows lo más nativos posible y voz sólo documentada.
+- **2026-11-22:** primera versión, propuesta, desde controles comunes §6. Lleva las decisiones del usuario de ese día: ⌥ para el ajuste fino, fechas absolutas por omisión, iOS control por control, mapas de Windows lo más nativos posible y voz sólo documentada.

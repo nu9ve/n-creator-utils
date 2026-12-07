@@ -1,6 +1,6 @@
 # Servidores MCP de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-09). Define cómo una app de la suite expone su estado a un agente (Claude Code u otro cliente MCP) para que cada app pueda sumar su servidor con las mismas reglas de seguridad, nombres y permisos. La base es la **segunda iteración del MCP de nove**: el servidor de lectura de WN6 (A16 (nove)) más los cambios de agente con permiso por sesión (A25 (nove), A27 (nove), agent-v1 (nove)). Lo que en nove es su «v2» es aquí la **v1 de la suite**. Escribir la regla no la da por adoptada: ver [adopción](#adopción).
+Estado: **propuesta** (2026-11-09). Define cómo una app de la suite expone su estado a un agente (Claude Code u otro cliente MCP) para que cada app pueda sumar su servidor con las mismas reglas de seguridad, nombres y permisos. La base es la **segunda iteración del MCP de nove**: el servidor de lectura de WN6 (A16 (nove)) más los cambios de agente con permiso por sesión (A25 (nove), A27 (nove), agent-v1 (nove)). Lo que en nove es su «v2» es aquí la **v1 de la suite**.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -104,10 +104,6 @@ Regla de la suite ([tema §10](nu9ve-theme-v1.md#10-implementación-compartida))
 | Servidor de lectura | nüün [`media/mcp.py`](https://github.com/nu9ve/n-creator-utils/blob/master/media/mcp.py) (71 líneas) | Python |
 
 Candidato a crate común (`nu9ve-mcp`) cuando otra app con motor Rust lo necesite. Ver [motor en Rust](https://github.com/nu9ve/n-creator-utils/blob/master/docs/platforms/rust-engine.md#6-qué-compartir-en-rust-entre-las-apps).
-
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-mcp-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
 
 ## Cambios
 

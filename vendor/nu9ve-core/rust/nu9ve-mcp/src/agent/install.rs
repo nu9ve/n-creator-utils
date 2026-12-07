@@ -12,7 +12,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub const CONTRACT: &str = "nu9ve-agent/1";
-/// §2: `public` (no cloud) for every build of this repository. The cloud build comes from inner-core (F2).
+/// §2: `public` (no cloud) for every build of this repository. The cloud build adds a private module (F2).
 pub const BUILD: &str = "public";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// §1: the LaunchAgent label, and its file in `~/Library/LaunchAgents/`.

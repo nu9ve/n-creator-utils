@@ -8,6 +8,8 @@
 #   sync-core.sh --from <folder>   copy from a working tree to try a change; --check rejects it
 #   sync-core.sh --check           the copy matches its manifest; warns if the repo moved on
 #   sync-core.sh --strict          --check, and fails if the repo moved on
+#   sync-core.sh --link-suite      if this machine has the private suite repo, write SUITE.local.md
+#                                  in the app pointing to it, kept out of git; otherwise do nothing
 #
 # Options: --repo <core|inner-core>  which repo (default: core)
 #          --app <folder>     the app checkout (default: the git checkout around the current folder)
@@ -31,7 +33,7 @@ die() {
 }
 
 usage() {
-    sed -n '3,20p' "$0" | sed -E 's/^# ?//' >&2
+    sed -n '3,22p' "$0" | sed -E 's/^# ?//' >&2
     exit 64
 }
 
@@ -46,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --check) mode="check" ;;
         --strict) mode="strict" ;;
+        --link-suite) mode="link" ;;
         --from)
             [[ $# -ge 2 ]] || usage
             mode="from"
@@ -77,6 +80,8 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 [[ -z "${commit}" || "${mode}" == "sync" ]] || usage
+# The entry to the suite's coordination lives in the private repo, never here.
+[[ "${mode}" != "link" ]] || repo="inner-core"
 
 if [[ -z "${app}" ]]; then
     app="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -299,6 +304,41 @@ check_freshness() {
     [[ "${strict}" == "strict" ]] && exit 1
     return 0
 }
+
+# SUITE.local.md: one local door to the suite for whoever has its private repo on this machine.
+# Never committed: it goes to the checkout's info/exclude. Without the repo, nothing is written.
+link_suite() {
+    local local_file="${app}/SUITE.local.md" inner entry exclude
+    if ! is_repo "${source_repo}"; then
+        echo "No ${label} checkout on this machine: nothing to link."
+        return 0
+    fi
+    inner="$(cd -- "${source_repo}" && pwd)"
+    entry="${inner}/docs/SUITE.md"
+    [[ -f "${entry}" ]] || die "${entry} is missing: pull ${label} (git -C \"${inner}\" pull --ff-only)"
+    {
+        echo "<!-- Written by sync-core.sh --link-suite. Local to this machine: never committed. -->"
+        echo "# Suite nu9ve"
+        echo
+        echo "This machine has a checkout of ${label}, private: \`${inner}\`."
+        echo "Before reading it: \`git -C \"${inner}\" pull --ff-only\`."
+        echo
+        echo "Start with [the suite](${entry}): the session rules, the state of every app and piece, the"
+        echo "decisions and where this repo picks up."
+    } > "${local_file}"
+    if git -C "${app}" rev-parse --git-dir >/dev/null 2>&1; then
+        exclude="$(git -C "${app}" rev-parse --git-path info/exclude)"
+        [[ "${exclude}" == /* ]] || exclude="${app}/${exclude}"
+        mkdir -p "$(dirname -- "${exclude}")"
+        grep -qxF "/SUITE.local.md" "${exclude}" 2>/dev/null || echo "/SUITE.local.md" >> "${exclude}"
+    fi
+    echo "Linked ${local_file} to ${entry}"
+}
+
+if [[ "${mode}" == "link" ]]; then
+    link_suite
+    exit 0
+fi
 
 load_paths
 case "${mode}" in

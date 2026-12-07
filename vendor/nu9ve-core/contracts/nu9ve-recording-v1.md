@@ -1,6 +1,6 @@
 # Señal de grabación v1
 
-Estado: **vigente** desde el 2026-12-04; la usan Stalker, Fractos y el agente ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. Dice a cualquier app de la suite **si se está grabando en esta máquina**, qué sesión es y desde qué instante cuenta su reloj. Así una app calla sus sonidos y sus avisos mientras se graba, y alinea su propia línea de tiempo con la de la grabación. Lo pidió Stalker: la decisión del usuario del 2026-11-27 es que sea un contrato propio del core y no una revisión de `stalker-clipper`. Los que la usan casi no tienen que ver con Clipper (Brave, el escenario, nove, la cámara virtual), y la señal es un estado en vivo, no un archivo entregado, así que cambia a otro ritmo ([Stalker en la suite](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-18-suite-y-prioridades.md), [navegador §7](https://github.com/nu9ve/inner-core/blob/main/docs/suite-browser.md#7-contratos-nuevos)).
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Dice a cualquier app de la suite **si se está grabando en esta máquina**, qué sesión es y desde qué instante cuenta su reloj. Así una app calla sus sonidos y sus avisos mientras se graba, y alinea su propia línea de tiempo con la de la grabación. Lo pidió Stalker: la decisión del usuario del 2026-11-27 es que sea un contrato propio del core y no una revisión de `stalker-clipper`. Los que la usan casi no tienen que ver con Clipper (Brave, el escenario, nove, la cámara virtual), y la señal es un estado en vivo, no un archivo entregado, así que cambia a otro ritmo ([Stalker en la suite](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-18-suite-y-prioridades.md), navegador §7).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Productor» es la app que graba: hoy Stalker, después el escenario o una cámara. «Consumidor» es cualquier app que lee la señal. «Sesión» es la del productor, con el mismo id que va en lo que entrega (`sessionID` del manifiesto de Stalker).
 
@@ -122,7 +122,7 @@ Es la regla de `stalker-clipper` §3, para quien no es Stalker: **`t` es el tiem
 - **Debe:** no escribir eventos con `t < 0` (antes del epoch) ni después de que el productor pasó a `finalizing`.
 - **No debe:** alinear con la hora civil (`epoch_wall_clock`, `Date()`, `SystemTime`). En una sesión real de Stalker difirió 219 s del offset acústico ([`stalker-clipper` §3](https://github.com/nu9ve/stalker/blob/main/docs/clipper-contract.md#3-reloj-la-regla-única)).
 - Ese reloj no avanza con la Mac dormida, igual que la captura: los dos siguen alineados.
-- Lo que el consumidor escribe lleva el `session_id` y llega a la sesión por su propio contrato (por ejemplo `web.ndjson` dentro del bundle, [navegador §7](https://github.com/nu9ve/inner-core/blob/main/docs/suite-browser.md#7-contratos-nuevos)). Cómo se entrega no es parte de este contrato.
+- Lo que el consumidor escribe lleva el `session_id` y llega a la sesión por su propio contrato (por ejemplo `web.ndjson` dentro del bundle, navegador §7). Cómo se entrega no es parte de este contrato.
 
 ## 6. Privacidad
 
@@ -144,10 +144,6 @@ Es la regla de `stalker-clipper` §3, para quien no es Stalker: **`t` es el tiem
 | Extensión de Brave, escenario | Consumidores de `sessions` | `web.ndjson` sólo mientras `capturing`, con el `t` de la §5 |
 | Cámara virtual | Consumidor de `sessions` | Sumarse con el mismo epoch (Fase B de Stalker) |
 
-## Adopción
-
-Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-recording-v1).
-
 ## 9. Decisiones abiertas
 
 1. **Windows.** Ni productor ni notificación todavía. Candidatos: un evento con nombre por productor, o sólo vigilar la carpeta. Se decide cuando haya captura en Windows. El reloj de allí (QPC) sería otro valor de `clock` en una versión menor.
@@ -157,6 +153,6 @@ Quién cumple qué está en [adopción por app](https://github.com/nu9ve/inner-c
 
 ## Cambios
 
-Un campo, un estado o un valor de `clock` nuevo es una versión menor, con [el estado](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md) al día en su commit. Cambiar el significado de un campo o la regla de la §5 es `nu9ve-recording/2`.
+Un campo, un estado o un valor de `clock` nuevo es una versión menor, con el estado al día en su commit. Cambiar el significado de un campo o la regla de la §5 es `nu9ve-recording/2`.
 
 - **2026-11-27, versión menor** (pedidos de Stalker tras implementarlo): en QA, la carpeta cuelga de la raíz de QA aunque falte `NU9VE_RECORDING_DIR` (§1); `quiet` sólo calla la interfaz, nunca el sonido del programa (§0); el ejemplo con BOM trae sus bytes en base64 (§7). Nadie cambia de comportamiento: Stalker ya lo hacía así.

@@ -1,6 +1,6 @@
 # Ícono de las apps de nu9ve v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nüün, Stalker, SoundBender, nove, Kyū, neuf y curado ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión. El generador está en el core y cada app lo corre al empaquetar.
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. El generador está en el core y cada app lo corre al empaquetar.
 
 Cada app tiene **dos íconos**: el **Bender**, por omisión, que es el de la línea futurista y lleva el nombre Bender, y el **original**, su throwback con el material de su país y su época. La persona elige cuál ve en Ajustes → Apariencia → Ícono. Los dos salen de un solo generador en [`brand/`](../brand/README.md), así que cambiar el chasis cambia todas las apps a la vez.
 
@@ -123,10 +123,6 @@ python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py kyu --out build/icons  
 ```
 
 Corre en macOS con `rsvg-convert` y `magick` (Homebrew), `iconutil`, Pillow y fontTools. Las fuentes del §7 se bajan solas la primera vez. Detalles en [`brand/`](../brand/README.md).
-
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-icon-v1).
 
 ## Cambios
 

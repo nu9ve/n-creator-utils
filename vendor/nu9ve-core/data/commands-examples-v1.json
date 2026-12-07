@@ -4,8 +4,8 @@
   "note": "valid: the data of a commands reply (§2) and its faces (§4): mcp_tools (name without the app prefix, the method a call runs and whether the app confirms it), surface_catalog and flow_nodes (ids that can be a flow node); invalid: why each catalog is not valid (§2).",
   "valid": [
     {
-      "name": "every face: play, stems, a UI-only command, a gesture, presets, continuous, irreversible, extension",
-      "text": "{\"contract\":\"nu9ve-commands/1\",\"revision\":\"7\",\"commands\":[{\"id\":\"transport.play_pause\",\"title\":\"Reproducir o pausar\",\"group\":\"Reproducción\",\"kind\":\"trigger\",\"level\":\"edit\",\"short\":\"Play\",\"keys\":\"Espacio\",\"run\":{\"method\":\"transport_play_pause\"},\"mcp\":true},{\"id\":\"track.separate_stems\",\"title\":\"Separar en stems\",\"group\":\"Pistas\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"Stems\",\"keys\":\"⌥⌘S\",\"run\":{\"method\":\"track_separate_stems\"},\"mcp\":true,\"long\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"track\":{\"type\":\"string\"}},\"required\":[\"track\"],\"additionalProperties\":false},\"output_schema\":{\"type\":\"object\",\"properties\":{\"stems\":{\"type\":\"array\"}}}},{\"id\":\"view.fullscreen\",\"title\":\"Pantalla completa\",\"group\":\"Ver\",\"kind\":\"trigger\",\"level\":\"show\",\"short\":\"Pantalla\",\"keys\":\"⌃⌘F\"},{\"id\":\"gesture.pinch_zoom\",\"title\":\"Acercar con dos dedos\",\"group\":\"Gestos\",\"kind\":\"gesture\",\"level\":\"show\",\"keys\":\"Pellizcar\"},{\"id\":\"preset.select\",\"title\":\"Elegir preset\",\"group\":\"Presets\",\"kind\":\"trigger\",\"level\":\"edit\",\"short\":\"Preset\",\"run\":{\"method\":\"preset_select\"},\"mcp\":true,\"arguments\":[{\"value\":\"6f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"title\":\"Clean\"}],\"input_schema\":{\"type\":\"object\",\"properties\":{\"preset\":{\"type\":\"string\"}},\"required\":[\"preset\"],\"additionalProperties\":false}},{\"id\":\"scene.crossfade\",\"title\":\"Mezcla A/B\",\"group\":\"Escena\",\"kind\":\"continuous\",\"level\":\"edit\",\"short\":\"A/B\",\"run\":{\"method\":\"scene_crossfade\"}},{\"id\":\"card.release_originals\",\"title\":\"Liberar originales de la tarjeta\",\"group\":\"Tarjetas\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"Liberar\",\"run\":{\"method\":\"card_release\"},\"mcp\":false,\"irreversible\":true,\"long\":true},{\"id\":\"output.publish\",\"title\":\"Publicar la salida\",\"group\":\"Salidas\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"Publicar\",\"run\":{\"method\":\"output_publish\"},\"mcp\":true,\"irreversible\":true,\"long\":true},{\"id\":\"source.nasa_apod.read\",\"title\":\"Leer la imagen astronómica del día\",\"group\":\"Fuentes\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"NASA\",\"run\":{\"method\":\"source_read\"},\"mcp\":true,\"origin\":\"extension:nasa-apod\"}]}",
+      "name": "every face: play, stems, a UI-only command, a gesture, presets, continuous, irreversible, a saved toggle outside undo (show), extension",
+      "text": "{\"contract\":\"nu9ve-commands/1\",\"revision\":\"7\",\"commands\":[{\"id\":\"transport.play_pause\",\"title\":\"Reproducir o pausar\",\"group\":\"Reproducción\",\"kind\":\"trigger\",\"level\":\"edit\",\"short\":\"Play\",\"keys\":\"Espacio\",\"run\":{\"method\":\"transport_play_pause\"},\"mcp\":true},{\"id\":\"track.separate_stems\",\"title\":\"Separar en stems\",\"group\":\"Pistas\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"Stems\",\"keys\":\"⌥⌘S\",\"run\":{\"method\":\"track_separate_stems\"},\"mcp\":true,\"long\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"track\":{\"type\":\"string\"}},\"required\":[\"track\"],\"additionalProperties\":false},\"output_schema\":{\"type\":\"object\",\"properties\":{\"stems\":{\"type\":\"array\"}}}},{\"id\":\"view.fullscreen\",\"title\":\"Pantalla completa\",\"group\":\"Ver\",\"kind\":\"trigger\",\"level\":\"show\",\"short\":\"Pantalla\",\"keys\":\"⌃⌘F\"},{\"id\":\"gesture.pinch_zoom\",\"title\":\"Acercar con dos dedos\",\"group\":\"Gestos\",\"kind\":\"gesture\",\"level\":\"show\",\"keys\":\"Pellizcar\"},{\"id\":\"preset.select\",\"title\":\"Elegir preset\",\"group\":\"Presets\",\"kind\":\"trigger\",\"level\":\"edit\",\"short\":\"Preset\",\"run\":{\"method\":\"preset_select\"},\"mcp\":true,\"arguments\":[{\"value\":\"6f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"title\":\"Clean\"}],\"input_schema\":{\"type\":\"object\",\"properties\":{\"preset\":{\"type\":\"string\"}},\"required\":[\"preset\"],\"additionalProperties\":false}},{\"id\":\"scene.crossfade\",\"title\":\"Mezcla A/B\",\"group\":\"Escena\",\"kind\":\"continuous\",\"level\":\"edit\",\"short\":\"A/B\",\"run\":{\"method\":\"scene_crossfade\"}},{\"id\":\"card.release_originals\",\"title\":\"Liberar originales de la tarjeta\",\"group\":\"Tarjetas\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"Liberar\",\"run\":{\"method\":\"card_release\"},\"mcp\":false,\"irreversible\":true,\"long\":true},{\"id\":\"output.publish\",\"title\":\"Publicar la salida\",\"group\":\"Salidas\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"Publicar\",\"run\":{\"method\":\"output_publish\"},\"mcp\":true,\"irreversible\":true,\"long\":true},{\"id\":\"transport.loop\",\"title\":\"Repetir la selección\",\"group\":\"Reproducción\",\"kind\":\"trigger\",\"level\":\"show\",\"short\":\"Loop\",\"keys\":\"L\",\"run\":{\"method\":\"transport_loop_toggle\"}},{\"id\":\"source.nasa_apod.read\",\"title\":\"Leer la imagen astronómica del día\",\"group\":\"Fuentes\",\"kind\":\"trigger\",\"level\":\"act\",\"short\":\"NASA\",\"run\":{\"method\":\"source_read\"},\"mcp\":true,\"origin\":\"extension:nasa-apod\"}]}",
       "faces": {
         "mcp_tools": [
           {
@@ -133,6 +133,12 @@
             "kind": "trigger"
           },
           {
+            "id": "transport.loop",
+            "title": "Repetir la selección",
+            "group": "Reproducción",
+            "kind": "trigger"
+          },
+          {
             "id": "source.nasa_apod.read",
             "title": "Leer la imagen astronómica del día",
             "group": "Fuentes",
@@ -146,6 +152,7 @@
           "scene.crossfade",
           "card.release_originals",
           "output.publish",
+          "transport.loop",
           "source.nasa_apod.read"
         ]
       }

@@ -21,6 +21,12 @@ public struct EngineError: Error, Sendable, Equatable, CustomStringConvertible {
     public var retryable: Bool? { details["retryable"]?.boolValue }
     public var retryAfterSeconds: Int? { details["retry_after_seconds"]?.numberValue?.int }
     public var description: String { "\(code): \(message)" }
+    /// The engine is still there but busy (§6.5): `engine_busy` or `response_timeout` from the
+    /// engine. The app stays connected, says so, and reads again the views that failed once a later
+    /// request answers. Never «disconnected».
+    public var isBusy: Bool { origin == .engine && (code == "engine_busy" || code == "response_timeout") }
+    /// It was not admitted, so it did not run (§6.5): resending it, a write too, is safe.
+    public var wasNotAdmitted: Bool { origin == .engine && code == "engine_busy" }
 
     public init(engine error: EngineObject) {
         code = error["code"]?.stringValue ?? "internal_error"

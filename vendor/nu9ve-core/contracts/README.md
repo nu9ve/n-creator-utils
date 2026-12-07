@@ -1,6 +1,6 @@
 # Contratos
 
-Reglas que toda la suite sigue. Cada contrato dice la regla; qué cumple cada app está aparte, en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md). **Estados:** *vigente* es regla que ya cumplen varias apps y cambia sólo por versión; *propuesta*, escrita y en parte adoptada; *borrador*, todavía puede cambiar sin versión.
+Reglas que toda la suite sigue. Cada contrato dice la regla, no quién la cumple. **Estados:** *vigente* es regla que ya cumplen varias apps y cambia sólo por versión; *propuesta*, escrita y en parte adoptada; *borrador*, todavía puede cambiar sin versión.
 
 | Contrato | Qué define | Estado |
 | --- | --- | --- |
@@ -37,4 +37,4 @@ Reglas que toda la suite sigue. Cada contrato dice la regla; qué cumple cada ap
 
 Los contratos de media (Stalker, Clipper, Atlas, ingreso, nombres, cierre de proyectos) se quedan en [n-creator-utils](https://github.com/nu9ve/n-creator-utils/blob/master/docs/contracts/README.md): son entre nüün y otra app.
 
-Un cambio que rompe sube de versión (`-v2`) y las dos conviven mientras las apps migran. Un contrato cambia sólo cuando cambia su regla. Cada app actualiza su fila en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md) desde su propio repo, con un cambio aquí, y eso no deja atrás a las apps que fijan el contrato.
+Un cambio que rompe sube de versión (`-v2`) y las dos conviven mientras las apps migran. Un contrato cambia sólo cuando cambia su regla.

@@ -1,6 +1,6 @@
 # Escritura duradera y acceso a archivos de nu9ve v1
 
-Estado: **vigente** desde el 2026-12-04; la usan nüün, Clipper y curado ([adopción](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md)). Cambia sólo por versión.
+Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión.
 
 ## 1. Escritura atómica
 
@@ -85,4 +85,4 @@ estable y sus escrituras previas sincronizadas.
   archivo con `FILE_FLAG_NO_BUFFERING` y lee en bloques alineados. Si no
   admite esa lectura, vuelve a la lectura normal e informa `Os`.
 
-[Implementación en Rust](../rust/nu9ve-fs/) · [Adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-fs-v1)
+[Implementación en Rust](../rust/nu9ve-fs/)

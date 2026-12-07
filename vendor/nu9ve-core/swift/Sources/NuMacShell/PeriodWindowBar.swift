@@ -379,7 +379,11 @@ public struct PeriodCaption: View {
 ///
 /// The row gets no margins: the app pads its own content. Under a caption it starts at the window's
 /// edge; in Terminal it follows the controls.
-public struct PeriodWindowBar<Row: View>: View {
+///
+/// `actions` is the app's slot at the bar's right edge (profile, project, Settings…): the bar puts it on the
+/// caption, as a plate (`periodPlate()`), with the era's inset, so no app pads it by hand. In Terminal it closes
+/// the row. Without it, nothing changes.
+public struct PeriodWindowBar<Row: View, Actions: View>: View {
     let title: String
     let era: PeriodEra
     let colors: PeriodBarColors
@@ -390,6 +394,7 @@ public struct PeriodWindowBar<Row: View>: View {
     let singleRow: Bool
     let window: (@MainActor () -> NSWindow?)?
     let row: Row
+    let actions: Actions
 
     /// `showsRow` false leaves only the caption, for windows without global actions (About, Help).
     /// In Terminal the row stays, with the controls and `title`. `drawsRowBackground` false leaves the
@@ -410,7 +415,8 @@ public struct PeriodWindowBar<Row: View>: View {
         rowSpacing: CGFloat = 6,
         singleRow: Bool = false,
         window: (@MainActor () -> NSWindow?)? = nil,
-        @ViewBuilder row: () -> Row
+        @ViewBuilder row: () -> Row,
+        @ViewBuilder actions: () -> Actions
     ) {
         self.title = title
         self.era = era
@@ -422,6 +428,19 @@ public struct PeriodWindowBar<Row: View>: View {
         self.singleRow = singleRow
         self.window = window
         self.row = row()
+        self.actions = actions()
+    }
+
+    private var hasActions: Bool { Actions.self != EmptyView.self }
+
+    /// The app's actions at the right edge, on the caption.
+    @ViewBuilder private var trailingActions: some View {
+        if hasActions {
+            actions
+                .periodPlate()
+                .padding(.trailing, PeriodEra.inset)
+                .environment(\.periodBarPlacement, PeriodBarPlacement(era: era, colors: colors, onCaption: true))
+        }
     }
 
     public var body: some View {
@@ -454,6 +473,10 @@ public struct PeriodWindowBar<Row: View>: View {
                         .padding(.top, 2).padding(.bottom, 1).allowsHitTesting(false)
                 }
                 row.environment(\.periodBarPlacement, PeriodBarPlacement(era: era, colors: colors, onCaption: true))
+                if hasActions {
+                    Spacer(minLength: 8)
+                    trailingActions
+                }
             }
         }
         .frame(height: era.singleRowHeight)
@@ -465,13 +488,19 @@ public struct PeriodWindowBar<Row: View>: View {
     private func stacked(_ controls: PeriodWindowControls) -> some View {
         VStack(spacing: 0) {
             if era.captionHeight > 0 {
-                PeriodCaption(title: title, era: era, colors: colors, controls: controls).frame(height: era.captionHeight)
+                PeriodCaption(title: title, era: era, colors: colors, controls: controls)
+                    .overlay(alignment: .trailing) { trailingActions }
+                    .frame(height: era.captionHeight)
                 if showsRow { rowView { row } }
             } else {
                 rowView {
                     controls.padding(.leading, PeriodEra.inset)
                     if showsRow {
                         row
+                        if hasActions {
+                            Spacer(minLength: 8)
+                            trailingActions
+                        }
                     } else {
                         PeriodMark(tint: colors.accent)
                         Text(verbatim: title).font(.system(size: 12, weight: .bold, design: .monospaced))
@@ -491,6 +520,26 @@ public struct PeriodWindowBar<Row: View>: View {
                 if drawsRowBackground { PeriodRowBackground(era: era, colors: colors) }
             }
             .background(TitleBarDragArea())
+    }
+}
+
+extension PeriodWindowBar where Actions == EmptyView {
+    /// A bar without the app's actions slot; the same parameters as the full initializer.
+    public init(
+        title: String,
+        era: PeriodEra,
+        colors: PeriodBarColors,
+        zoomEnabled: Bool = true,
+        showsRow: Bool = true,
+        drawsRowBackground: Bool = true,
+        rowSpacing: CGFloat = 6,
+        singleRow: Bool = false,
+        window: (@MainActor () -> NSWindow?)? = nil,
+        @ViewBuilder row: () -> Row
+    ) {
+        self.init(title: title, era: era, colors: colors, zoomEnabled: zoomEnabled, showsRow: showsRow,
+                  drawsRowBackground: drawsRowBackground, rowSpacing: rowSpacing, singleRow: singleRow,
+                  window: window, row: row, actions: { EmptyView() })
     }
 }
 

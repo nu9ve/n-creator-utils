@@ -161,10 +161,6 @@ El instalador nativo de MSIX (App Installer) no se puede personalizar. Para que 
 
 `Nu9ve.Core` (tema puro, superficies por skin, reglas de atajos, ventana e instalador) y `Nu9ve.WinUI` (servicio de tema, controles con skin, cromo de ventana, `Storage` por app) viven hoy en `n-creator-utils/native/windows` como primera copia. Una app nueva los referencia o los copia con comentario de origen. Se extraen a un paquete cuando haya tres consumidores y se decida repo y versión. Detalle y aprendizajes: [Windows en la suite](../docs/platforms/windows.md).
 
-## Adopción
-
-Quién adoptó qué está en [adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#windows-app-v1). Cambia cuando una app avanza, sin tocar este contrato: así una app que lo fija no queda atrás por el avance de otra.
-
 ## Cambios
 
 Regla nueva o más estricta: añadirla aquí y, si tiene par en Mac, en [macos-app-v1](macos-app-v1.md), con la tabla de equivalencias al día.

@@ -1,13 +1,13 @@
 # Carpeta de intercambio v1
 
-Estado: **propuesta** (2026-11-22). Es el centro de F1 en [varias máquinas, discos y nube](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#65-carpeta-de-intercambio--nu9ve-exchange-v1-contrato-nuevo). Define una carpeta en la que **cada máquina escribe sólo la suya** y lee las de las demás: qué es, qué discos vio, qué datos tienen sus apps, de qué es dueña y qué pide. Es un formato de archivos, no un servicio: la carpeta puede viajar por Syncthing, por un disco o, más adelante, por el canal propio del agente o por la nube. Ejemplos: [`data/exchange-examples-v1.json`](../data/exchange-examples-v1.json).
+Estado: **propuesta** (2026-11-22). Es el centro de F1 en varias máquinas, discos y nube. Define una carpeta en la que **cada máquina escribe sólo la suya** y lee las de las demás: qué es, qué discos vio, qué datos tienen sus apps, de qué es dueña y qué pide. Es un formato de archivos, no un servicio: la carpeta puede viajar por Syncthing, por un disco o, más adelante, por el canal propio del agente o por la nube. Ejemplos: [`data/exchange-examples-v1.json`](../data/exchange-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Escritor» es el [agente](nu9ve-agent-v1.md) de una máquina, el único que escribe su carpeta. «Lector» es el agente de otra.
 
 ## 0. Para qué y para qué no
 
 - **Para** que la M1 sepa qué hay en la M2, de cuándo es, y pueda pedirle algo pequeño, sin red propia ni servidor. M1 y M2 son dos máquinas cualquiera de la persona, no modelos de Mac.
-- **No** es una base de datos con varios escritores. Nadie edita lo de otra máquina. Juntar decisiones de varias máquinas es de cada app (nüün, [§6.4 de la propuesta](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#nüün-en-dos-macs)).
+- **No** es una base de datos con varios escritores. Nadie edita lo de otra máquina. Juntar decisiones de varias máquinas es de cada app (nüün, §6.4 de la propuesta).
 - **No** lleva bytes grandes. Raw, fotos y derivados pesados viajan con su disco o con nüün.
 
 ## 1. Dónde y cómo se organiza
@@ -60,7 +60,7 @@ Todo archivo `.json` de la carpeta, y cada línea de un `.ndjson` en `apps/<app>
 | `device` | `device.json` | `name` (el de su `device.json`), `os`, `public_key` (32 bytes en base64) y `agent_version` |
 | `volumes` | `volumes.json` | `sightings`: lista de `{volume_id, os, serial, label, mounted, first_seen, last_seen}`, lo que el agente sabe de cada disco ([volumen §4](nu9ve-volume-v1.md#4-lo-que-recuerda-cada-observador)) |
 | `catalog` | `catalog/<app>.json` | `app` y `catalog`: una respuesta de `data_catalog` completa ([`nu9ve-data-v1` §3](nu9ve-data-v1.md#3-respuesta)), con lo personal tratado según §6 |
-| `leases` | `leases.json` | `leases`: lista de `{app, project_key, since}`, los proyectos de los que esta máquina es dueña ahora ([propuesta §6.4](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#64-el-disco-como-mensajero-y-una-dueña-por-proyecto)). Si la tomó de otra máquina, lleva además `from: {device_id, seq}`: de quién, y el `seq` del `leases.json` de esa máquina que leyó al tomarla (§7.1) |
+| `leases` | `leases.json` | `leases`: lista de `{app, project_key, since}`, los proyectos de los que esta máquina es dueña ahora. Si la tomó de otra máquina, lleva además `from: {device_id, seq}`: de quién, y el `seq` del `leases.json` de esa máquina que leyó al tomarla (§7.1) |
 | `requests` | `requests.json` | `requests`: lista de `{id, to, object}` (pide a la máquina `to` el objeto con ese SHA-256) o `{id, to, dataset}` (`owner:id` de su catálogo) |
 | `objects` | `objects.json` | `objects`: lista de `{sha256, bytes, media_type, request}`, los objetos que esta máquina publica, y a qué pedido responden, si a alguno; o `{request, refused}` para un pedido que no cumple (§7) |
 | `app` | `apps/<app>/*.json` o `*.ndjson` | Libre, de la app. El registro y su firma son los de siempre |
@@ -98,7 +98,7 @@ El lector, por cada archivo de otra máquina:
 
 ## 6. Privacidad
 
-- **Debe:** de un dataset `personal`, el catálogo publicado lleva sólo su forma (`owner`, `id`, `modality`, `privacy`, `size`, `state`, `axes.time`), como en [`nu9ve-data-v1` §6](nu9ve-data-v1.md#6-privacidad), **salvo** que la persona lo haya marcado «en todas mis máquinas». Esa decisión la guarda el agente por `owner:id`, y dura hasta que la quite (decisión del usuario, 2026-11-22, [propuesta §6.5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas)).
+- **Debe:** de un dataset `personal`, el catálogo publicado lleva sólo su forma (`owner`, `id`, `modality`, `privacy`, `size`, `state`, `axes.time`), como en [`nu9ve-data-v1` §6](nu9ve-data-v1.md#6-privacidad), **salvo** que la persona lo haya marcado «en todas mis máquinas». Esa decisión la guarda el agente por `owner:id`, y dura hasta que la quite (decisión del usuario, 2026-11-22, propuesta §6.5).
 - **Debe:** v1 **no cifra**. Por eso la raíz no debe estar en una carpeta que se sube a la nube de otro (iCloud Drive, Dropbox, Google Drive, OneDrive). El agente se niega a usarla si la ruta cae dentro de la carpeta de una de esas, y lo dice. El cifrado llega en una versión menor, con F2.
 - **Debe:** `nu9ve mcp` sigue entregando de lo personal sólo su forma, también lo que llega de otras máquinas.
 
@@ -140,11 +140,9 @@ Lo que hace una máquina con su lease después de leer el mismo de otra:
 
 ## 9. Adopción
 
-[Adopción por app](https://github.com/nu9ve/inner-core/blob/main/docs/adoption.md#nu9ve-exchange-v1).
-
 ## 10. Decisiones abiertas
 
-1. **Cifrado** (versión menor, con F2): la llave del espacio cifra `body`, y la firma cubre el texto cifrado ([propuesta §6.9](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#69-qué-guarda-la-nube) y [§6.13](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#613-espacios-lo-personal-y-los-equipos)).
+1. **Cifrado** (versión menor, con F2): la llave del espacio cifra `body`, y la firma cubre el texto cifrado.
 2. **Canal propio entre agentes:** el mismo formato, por TLS con las claves de dispositivo, en lugar de una carpeta. Decidido como meta (pregunta 2); su contrato llega con el código.
 3. **Palabras para la huella:** hoy se muestra en hexadecimal. Seis palabras serían más fáciles de comparar, pero hace falta elegir una lista de palabras en español.
 
