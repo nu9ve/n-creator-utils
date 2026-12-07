@@ -358,8 +358,10 @@ extension Model {
                 flowRun?.autoPrepared.insert(item.id)
                 await prepareClosureStep(item, project: project, choice: nil)
             }
-            if case .stalker(let root) = item.action, saveAllPlans[item.id] == nil, stalkerSessionsTagged(root),
-               flowRun?.autoPrepared.contains(item.id) == false {
+            // Only while reviewing: after Aplicar the sessions are gone (released), and planning again would only
+            // report a missing project on the result (2026-12-07).
+            if case .stalker(let root) = item.action, flowRun?.stage == .review, saveAllPlans[item.id] == nil,
+               stalkerSessionsTagged(root), flowRun?.autoPrepared.contains(item.id) == false {
                 flowRun?.autoPrepared.insert(item.id)
                 await prepareTaggedStalkerStep(item, root: root)
             }
@@ -504,12 +506,13 @@ extension Model {
         catchupOutcomes[item.id] = nil
         defer { flowRun?.loading.remove(item.id) }
         while busy || saveAllUpdating { try? await Task.sleep(for: .milliseconds(100)) }
-        guard flowRun != nil, flowRun?.preparing != true else { return }
+        guard flowRun?.stage == .review, flowRun?.preparing != true else { return }
         if ingestDrafts[root] != nil { restoreIngestDraft(root) } else { prepareCaptureBatch(root) }
         ingestFromSaveAll = true
         let key = sourceKey
         await discoverAndWait()
-        guard sourceKey == key, flowRun != nil else { return }
+        // Nothing left to plan (backed up and released meanwhile): no step, no warning.
+        guard sourceKey == key, flowRun?.stage == .review, !units.isEmpty else { return }
         guard planBlockers.isEmpty, canEnterIngestFlow else {
             catchupOutcomes[item.id] = planBlockers.first ?? String(localized: "Falta elegir algo en Ingreso")
             return
@@ -652,7 +655,7 @@ struct FlowRunView: View {
             if run.stage == .applying {
                 // nu9ve-interaction-v1 §7: the action replaces the review, with the step in hand and the order below.
                 VStack(spacing: 14) {
-                    FlowRunOverall(run: run, fraction: model.actionSnapshot(run.slot).fraction).frame(maxWidth: 560)
+                    FlowRunOverall(run: run, fraction: model.actionSnapshot(run.slot).fraction, bar: false).frame(maxWidth: 560)
                     ActionProgressScreen(model.actionSnapshot(run.slot), title: stepTitle(run), note: stopNote(run)) {
                         Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
                             .disabled(run.stopping)
@@ -1022,10 +1025,18 @@ struct FlowRunProcessing: View {
                 if let name = snapshot.record?.current?.name, !name.isEmpty {
                     Text(verbatim: name).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
-                ActionProgressBar(fraction: snapshot.fraction)
-                Text(verbatim: amounts(snapshot).isEmpty ? model.actionStageText(snapshot.record) : amounts(snapshot))
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
-                FlowRunOverall(run: run, fraction: snapshot.fraction).padding(.top, 4)
+                // One bar, the skin's (2026-12-07): with several steps it is the whole run, and the step in hand is
+                // its number and its own percentage in the line under it.
+                let overall = FlowRunOverall.shown(run) ? FlowRunOverall.value(position: run.position, count: max(run.count, run.position), fraction: snapshot.fraction) : nil
+                ActionProgressBar(fraction: overall ?? snapshot.fraction)
+                    .accessibilityLabel(overall == nil ? Text("Avance del paso") : Text("Avance del recorrido"))
+                HStack(spacing: 8) {
+                    Text(verbatim: stepLine(snapshot, overall: overall != nil))
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    if let overall { Text(verbatim: "Total \(Int((overall * 100).rounded(.down)))\u{00A0}%") }
+                }
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
@@ -1059,6 +1070,14 @@ struct FlowRunProcessing: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Under the bar: the step's own percentage when the bar is the run's, then its amounts (files, time left).
+    private func stepLine(_ snapshot: ActionSnapshot, overall: Bool) -> String {
+        let detail = amounts(snapshot).isEmpty ? model.actionStageText(snapshot.record) : amounts(snapshot)
+        guard overall, let fraction = snapshot.fraction else { return detail }
+        let step = String(localized: "Paso \(Int((min(max(fraction, 0), 1) * 100).rounded(.down)))\u{00A0}%")
+        return detail.isEmpty ? step : step + " · " + detail
     }
 
     /// The engine's short log of the step in hand, newest at the bottom, as the large view's «Detalle».
@@ -1294,6 +1313,9 @@ struct FlowRunBatchResult: View {
 struct FlowRunOverall: View {
     let run: FlowRun
     let fraction: Double?
+    /// Off where another bar is already on screen (the core's `ActionProgressScreen` draws the step's): then the run
+    /// is its line only, so there is one bar.
+    var bar = true
 
     static func value(position: Int, count: Int, fraction: Double?) -> Double {
         let count = max(count, position, 1)
@@ -1301,9 +1323,14 @@ struct FlowRunOverall: View {
         return min(done / Double(count), 1)
     }
 
+    /// Whether the run has a total to show: several steps, not an ingest on its own, not a page step.
+    static func shown(_ run: FlowRun) -> Bool {
+        max(run.count, run.position) > 1 && !run.ingest && run.current != FlowRun.pageStep
+    }
+
     var body: some View {
         let count = max(run.count, run.position)
-        if count > 1, !run.ingest, run.current != FlowRun.pageStep {
+        if Self.shown(run) {
             let value = Self.value(position: run.position, count: count, fraction: fraction)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -1312,8 +1339,11 @@ struct FlowRunOverall: View {
                     Text(verbatim: "\(Int((value * 100).rounded(.down)))\u{00A0}%")
                 }
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                ProgressView(value: value).progressViewStyle(.linear).controlSize(.small)
-                    .accessibilityLabel(Text("Avance del recorrido"))
+                // The skin's bar, as the step's (a system bar ignored the theme, 2026-12-07).
+                if bar {
+                    ActionProgressBar(fraction: value, height: 6)
+                        .accessibilityLabel(Text("Avance del recorrido"))
+                }
             }
         }
     }
