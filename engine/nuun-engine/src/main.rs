@@ -1203,7 +1203,13 @@ impl Engine {
         let platform = platform.as_deref();
         let mut ported = ported();
         if mode == Mode::Suite {
-            ported.extend(SERVE_ONCE_READS);
+            // A read only this engine has (`project_picks`) stays in `native`: a method listed in both is a
+            // handshake `Nu9veEngine` refuses (nu9ve-engine-v1 §4, `ported_and_native_overlap`).
+            ported.extend(
+                SERVE_ONCE_READS
+                    .into_iter()
+                    .filter(|method| !NATIVE.contains(method)),
+            );
             let writes = ported_writes(platform);
             ported.extend(
                 SUITE_WRITES
@@ -2085,8 +2091,20 @@ mod tests {
         let suite_info =
             engine().answer(r#"{"id": 1, "method": "engine_info"}"#, Mode::Suite)["data"].clone();
         let suite_ported = suite_info["ported"].as_array().unwrap();
+        let suite_native = suite_info["native"].as_array().unwrap();
         for method in SERVE_ONCE_READS {
-            assert!(suite_ported.contains(&json!(method)), "{method}");
+            // Each in exactly one list (§4): Stalker's `Nu9veEngine` refused `project_picks` in both (2026-12-07).
+            assert_ne!(
+                suite_ported.contains(&json!(method)),
+                suite_native.contains(&json!(method)),
+                "{method}"
+            );
+        }
+        for method in suite_native {
+            assert!(
+                !suite_ported.contains(method),
+                "{method} is ported and native in serve"
+            );
         }
         let suite_writes = suite_info["writes"].as_array().unwrap();
         assert_eq!(
