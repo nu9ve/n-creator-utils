@@ -329,6 +329,11 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Clipper: plazos por método y carpetas enlazadas borradas · 2026-12-06
+
+- El cierre de `el-repositorio-de-nu9ve` no armaba el plan que libera: `clipper library retire-plan` fallaba con «clipper-core did not answer in time». Clipper daba 2 s a su inventario de disco (unas 34 700 entradas, 1,5–1,8 s con el disco ya leído). Lo corrigió una sesión de Clipper, sin commit todavía en `~/code/ai/clipper`: `storage_inventory` 600 s, `library_deps` 120 s, `retirement_plan` 90 s. Comprobado en la M1: `retire-plan` del proyecto respondió en 3,3 s con `retire_editor_only`, más de lo que antes se aceptaba; `deps` sin proyectos desconectados.
+- **En nüün:** cada fila de `offline_projects` trae ahora `reason`. Con `missing` (la carpeta ya no existe en un disco montado) se sigue bloqueando, porque Clipper no distingue una carpeta borrada de una movida, pero el mensaje nombra la carpeta y `clipper library unlink <raíz>`. Un disco sin montar, o un Clipper sin `reason`, se muestra como antes. Prueba nueva `a_missing_clipper_folder_blocks_and_says_how_to_unlink_it`; Rust en verde (322) y clippy limpio. [Contrato](contracts/README.md)
+
 ### Preparar el cierre sin leer contenido · 2026-12-06
 
 - Preparar cada cierre de «Poner al día» tardaba unos 2 minutos por proyecto (6–8 minutos con varios) porque el plan hasheaba finales, raws en los dos discos y renders. Ahora el plan confía en los recibos verificados mientras el stamp del archivo no cambie, y deja el hash de un final sin recibo para cuando se copia. Aplicar hashea el respaldo una vez antes del primer retiro y ya no relee la fuente que retira. [Reglas](contracts/project-closeout-v1.md#planear-con-recibos-verificar-al-procesar--2026-12-06)

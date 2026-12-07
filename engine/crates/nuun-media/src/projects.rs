@@ -1752,6 +1752,36 @@ mod tests {
         no_finals_on_archive(&s);
     }
 
+    /// A linked folder that no longer exists (Clipper 2026-12-06, `reason: "missing"`) still blocks, and names the
+    /// folder and the command that unlinks it instead of «desconectados».
+    #[test]
+    fn a_missing_clipper_folder_blocks_and_says_how_to_unlink_it() {
+        let s = crate::volumes::test_backend::setup();
+        let report = clipper_report(
+            json!([]),
+            json!([{"clipper_root": "/tmp/gone", "reason": "missing"}]),
+        );
+        let deps = crate::clipper::inspect_dependencies(
+            &crate::integrations::Integrations::read(
+                &crate::catalog::Catalog::open(&s.home).unwrap(),
+            )
+            .unwrap(),
+            &[],
+            &s.home,
+            report,
+        )
+        .unwrap();
+        let blockers = deps["blockers"].to_string();
+        assert!(
+            blockers.contains("clipper library unlink /tmp/gone"),
+            "{blockers}"
+        );
+        assert!(
+            !blockers.contains(crate::clipper::OFFLINE_PROJECTS),
+            "{blockers}"
+        );
+    }
+
     /// finals.py `test_a_different_file_at_the_destination_blocks_and_nothing_is_written`.
     #[test]
     fn a_different_final_at_the_destination_blocks_and_nothing_is_written() {

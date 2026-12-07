@@ -11,6 +11,9 @@ use std::time::Duration;
 
 /// clipper.py `OFFLINE_PROJECTS`.
 pub const OFFLINE_PROJECTS: &str = "Hay proyectos Clipper desconectados; dependencias desconocidas";
+/// A linked Clipper project whose folder is gone from a mounted disk (Clipper's `reason: "missing"`).
+pub const MISSING_PROJECT: &str =
+    "Clipper tiene enlazada una carpeta que ya no existe; quítala si la borraste";
 
 /// `os.path.realpath`: links resolved as far as the path exists, the rest joined as written.
 pub(crate) fn realpath(value: &str) -> PathBuf {
@@ -462,10 +465,24 @@ pub(crate) fn inspect_dependencies(
     let base = integrations.clipper_base.clone();
     let mut blockers: Vec<String> = Vec::new();
     let mut relinks: Vec<Value> = Vec::new();
-    if data["offline_projects"]
+    // Clipper names why a linked project is offline (clipper-library-deps/1 `reason`, 2026-12-06). A folder that
+    // no longer exists on a mounted disk still blocks, because Clipper cannot tell it from one moved in Finder, but
+    // the message says which one and how to unlink it. An unmounted disk, or a Clipper without `reason`, reads as before.
+    let offline = data["offline_projects"]
         .as_array()
-        .is_some_and(|a| !a.is_empty())
-    {
+        .cloned()
+        .unwrap_or_default();
+    let missing: Vec<&str> = offline
+        .iter()
+        .filter(|row| row["reason"] == "missing")
+        .filter_map(|row| row["clipper_root"].as_str())
+        .collect();
+    for root in &missing {
+        blockers.push(format!(
+            "{MISSING_PROJECT}: {root} · clipper library unlink {root}"
+        ));
+    }
+    if offline.len() > missing.len() {
         blockers.push(OFFLINE_PROJECTS.into());
     }
     let active_queue = queue_ids(&base);
