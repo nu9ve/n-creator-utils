@@ -4,6 +4,12 @@ import Nu9veActionProgress
 import NuMacShell
 import NuunCore
 
+/// What decides whether the `processing` window still has a run to show.
+private struct ProcessingKey: Equatable {
+    let mode: WindowMode
+    let stage: FlowRun.Stage?
+}
+
 struct WindowRoot: View {
     @Bindable var model: Model
     var body: some View {
@@ -26,6 +32,11 @@ struct WindowRoot: View {
                         if model.flowRun != nil { FlowRunProcessing(model: model) } else { MainView(model: model) }
                     case .compact, .selection: IngestFlow(model: model)
                     }
+                }
+                // The progress window only lives while a run applies (2026-12-07: a conversations copy ended and the
+                // window kept «Preparando · Cerrando» with no step): any other state goes back to its window.
+                .task(id: ProcessingKey(mode: model.presentation, stage: model.flowRun?.stage)) {
+                    if model.presentation == .processing, model.flowRun?.stage != .applying { model.leaveFlowRunProcessing() }
                 }
             }
             .skinSheet(isPresented: $model.showRelease) { ReleaseSheet(model: model) }

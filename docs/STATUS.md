@@ -329,6 +329,11 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### La ventana de progreso no sobrevive a su recorrido · 2026-12-07
+
+- Tras «Actualizar copia» de conversaciones, la ventana quedó en la vista de progreso con «Preparando · Cerrando» y la barra quieta. El motor había terminado en un segundo (`action-progress:31653610…`, `complete`, 4 archivos a ESSD, 09:45:13 UTC). La vista sólo dice «Preparando» sin paso actual, que es como queda el recorrido al terminar: el recorrido acabó, pero la ventana no salió de `processing`. `leaveFlowRunProcessing` sólo volvía si tenía guardado el modo anterior (`returnMode`). Ahora, sin ese modo, va a la ventana completa, y `WindowRoot` sale de `processing` en cuanto no hay un recorrido aplicando, sea cual sea la causa. No se pudo ver la ventana en vivo (se negó el acceso a la app), así que no está confirmado qué dejó `returnMode` vacío; lo nuevo cubre cualquier camino. `swift test` 107 en verde.
+- La fila «Conversaciones por copiar» vuelve tras cada copia porque una de las conversaciones copiadas es la sesión de Claude Code en curso (`1c6cf7e8….jsonl`), que sigue cambiando.
+
 ### «Poner al día» sin cierres repetidos ni planes de finales viejos · 2026-12-07
 
 - Tras completar «Poner al día», volvían a salir los cierres de `es-tiempo-de-reescribir-todo-el-software`, `buscando-baches-en-hermosillo-con-el-dron` y `la-fabula-del-dron`. Cada uno tenía dos cierres `completed` de sólo respaldo, porque sus verticales siguen sin publicar. La sugerencia de cierre (`finals_status.closure_suggestions`) sólo se callaba con `project-released`. Ahora tampoco ofrece un proyecto que ya tiene un cierre `completed` (como proyecto principal o del grupo) mientras ninguna de sus verticales esté publicada. Cuando se publica una, vuelve a salir. Prueba `a_finished_closeout_is_not_offered_again_until_something_is_published`. Con el motor de desarrollo sobre el catálogo real (sólo lectura): `closure_suggestions` queda vacío.

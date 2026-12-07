@@ -421,10 +421,12 @@ extension Model {
     }
 
     /// At Resultado the window goes back to the mode it had, if it is still `processing`.
+    /// Without a mode to go back to it goes to the full window: the progress view never outlives its run
+    /// (2026-12-07: a conversations copy ended and the window kept «Preparando · Cerrando» with no step).
     func leaveFlowRunProcessing() {
-        let back = flowRun?.returnMode
+        let back = flowRun?.returnMode ?? .full
         flowRun?.returnMode = nil
-        if let back, presentation == .processing { changeMode?(back) }
+        if presentation == .processing { changeMode?(back == .processing ? .full : back) }
     }
 
     /// Fase 3: a card or Stalker ingest prepared on its own, in the full window, applies as a one-step run with the
