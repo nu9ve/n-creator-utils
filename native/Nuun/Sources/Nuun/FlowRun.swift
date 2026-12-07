@@ -350,7 +350,8 @@ extension Model {
         let plans = flowRunPlans
         guard !plans.isEmpty else { flowRun?.review = nil; return }
         do {
-            flowRun?.review = try await oneShot("save_all_review", ["plans": .array(plans.map { .string($0.value.document) })])
+            let review = try await oneShot("save_all_review", ["plans": .array(plans.map { .string($0.value.document) })])
+            flowRun?.review = review
         } catch { flowRun?.failure = error.localizedDescription }
     }
 
@@ -435,7 +436,8 @@ extension Model {
             run.pageOnly = true
             flowRun = run
         } else if flowRun?.stage == .applying { return }
-        flowRun?.pageReturn = flowRun?.stage
+        let stage = flowRun?.stage
+        flowRun?.pageReturn = stage
         flowRun?.pageTitle = title
         flowRun?.stage = .applying
         flowRun?.slot = slot
@@ -450,7 +452,8 @@ extension Model {
         guard flowRun?.current == FlowRun.pageStep else { return }
         leaveFlowRunProcessing()
         if flowRun?.pageOnly == true { flowRun = nil; return }
-        flowRun?.stage = flowRun?.pageReturn ?? .review
+        let back = flowRun?.pageReturn ?? .review
+        flowRun?.stage = back
         flowRun?.pageReturn = nil
         flowRun?.current = nil
         flowRun?.slot = .action
@@ -587,7 +590,9 @@ struct FlowRunView: View {
                     }
                     let pending = FlowRunGate.pending(model.flowRunSteps).count
                     if run.stage == .review && pending > 0 {
-                        Label("Faltan \(pending) pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×.",
+                        Label(pending == 1
+                              ? String(localized: "Falta 1 paso por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×.")
+                              : String(localized: "Faltan \(pending) pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×."),
                               systemImage: "list.bullet.clipboard").font(.callout).foregroundStyle(.secondary)
                     }
                     if run.stage == .review {

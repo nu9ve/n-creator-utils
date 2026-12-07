@@ -1531,6 +1531,7 @@
 "Sin aplicar · faltaba prepararlo" = "Not applied · it wasn't prepared";
 "Sin aplicar · se detuvo antes" = "Not applied · stopped before it";
 "Se atiende aparte" = "Handled separately";
+"Falta 1 paso por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×." = "1 step still needs a look. “Apply” comes once everything you chose is ready; remove with × what you don't want.";
 "Faltan %lld pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×." = "%lld steps still need a look. “Apply” comes once everything you chose is ready; remove with × what you don't want.";
 "Revisar paso a paso · faltan %lld" = "Review step by step · %lld to go";
 "Paso %lld de %lld" = "Step %lld of %lld";

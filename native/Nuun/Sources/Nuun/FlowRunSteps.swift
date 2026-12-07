@@ -127,7 +127,8 @@ extension Model {
             Task { await prepareClosureStep(item, project: project, choice: next) }
         case .finals(let group):
             guard id == "keepWork" else { return }
-            flowRun?.finalsKeep[item.id] = !(flowRun?.finalsKeep[item.id] ?? finalsKeepSource)
+            let keep = !(flowRun?.finalsKeep[item.id] ?? finalsKeepSource)
+            flowRun?.finalsKeep[item.id] = keep
             Task { await prepareFinalsStep(item, group: group) }
         default:
             break
@@ -139,8 +140,10 @@ extension Model {
     /// The main action of the list: the first step that needs the person.
     func startFlowRunVisit() {
         guard flowRun?.stage == .review else { return }
+        // Read first: `flowRun?.x = …` holds write access to flowRun while the right side runs (exclusivity crash, 2026-12-06).
+        let first = FlowRunGate.next(after: nil, flowRunSteps)
         flowRun?.visitTrail = []
-        flowRun?.focus = FlowRunGate.next(after: nil, flowRunSteps)
+        flowRun?.focus = first
     }
 
     func openFlowRunStep(_ id: String) {
@@ -173,7 +176,9 @@ extension Model {
     /// Volver: the page visited before, or the list.
     func backFlowRunStep() {
         guard flowRun?.focus != nil else { return }
-        flowRun?.focus = flowRun?.visitTrail.popLast()
+        let previous = flowRun?.visitTrail.last
+        if previous != nil { flowRun?.visitTrail.removeLast() }
+        flowRun?.focus = previous
     }
 
     /// Saltar este: the step leaves the run (unchecked, as with ×) and the next one opens.
