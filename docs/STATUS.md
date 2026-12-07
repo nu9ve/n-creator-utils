@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Stalker con proyecto va directo al plan en «Poner al día» · 2026-12-07
+
+- El usuario asignó proyecto a las 9 sesiones Stalker desde Inicio. Aun así, «Poner al día» lo llevaba a Entrada: un paso sin plan siempre abría Ingreso y pedía «Continuar al flujo» y luego «Agregar al recorrido». Ahora, si todas las sesiones de esa carpeta tienen proyecto, Avanzar (o el verde) lee la carpeta, prepara el plan y lo agrega al recorrido. Revisar vuelve a la lista con el plan, listo para Aplicar con el resto. El botón del paso dice «Preparar plan». Si algo bloquea, la persona se queda en Ingreso donde se habría detenido a mano: una sesión sin proyecto tras leer, el SSD desconectado o un error del plan.
+- El verde se apagaba al preparar un paso en Ingreso: su luz salía del recorrido (`preparing` → `off`), aunque la pulsación sí llegaba a Ingreso. Ahora se enciende como en Ingreso.
+- Swift 107 en verde. **Falta verlo con el Launchpad y con sesiones reales.**
+
 ### Proyectos fijados y un solo campo de proyecto · 2026-12-07
 
 - Cada campo donde se escribe un proyecto usa ahora el mismo componente (`ProjectPicker`): Ingreso, «Proyecto de la selección», la bandeja de Stalker en Inicio y «Proyecto que vas a liberar» en Discos. Con el campo vacío ofrece botones o un menú. Al escribir muestra coincidencias por nombre o alias, sin importar mayúsculas, acentos ni separadores; ↑/↓ y Return eligen, Esc oculta la lista. Avisa cuando el nombre es nuevo.

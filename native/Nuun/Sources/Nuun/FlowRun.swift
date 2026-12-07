@@ -488,6 +488,41 @@ extension Model {
         if flowRun?.ingest == true { flowRun = nil }
     }
 
+    /// «Preparar plan» when nothing is left to choose (every Stalker session tagged); otherwise the row's own label.
+    func flowRunPrepareLabel(_ item: SaveAllItem) -> LocalizedStringKey {
+        if case .stalker(let root) = item.action, stalkerSessionsTagged(root) { return "Preparar plan" }
+        return item.action.label
+    }
+
+    /// Every finished Stalker session waiting under `root` already has its project (assigned at Inicio): nothing is
+    /// left to choose in Entrada.
+    func stalkerSessionsTagged(_ root: String) -> Bool {
+        let sessions = pendingCaptures.filter { $0["root"].string == root }
+        return !sessions.isEmpty && sessions.allSatisfy { !$0["tag"]["name"].string.isEmpty }
+    }
+
+    /// A Stalker step with every session tagged goes straight to its plan and back to the run's Revisar, where the
+    /// plan is reviewed and applied with the rest (2026-12-07: assigning at Inicio and then pressing «Continuar» and
+    /// «Agregar al recorrido» was two steps with nothing to decide). Whatever blocks (a session without a project
+    /// after reading, an offline SSD, an error) stays in Ingreso, exactly where the manual path would stop.
+    func planTaggedStalkerStep(_ item: SaveAllItem) {
+        flowRun?.preparing = true
+        flowRun?.preparingID = item.id
+        openSaveAllItem(item)
+        let key = sourceKey
+        Task {
+            await discoverAndWait()
+            guard sourceKey == key, flowRun?.preparing == true, !busy else { return }
+            guard planBlockers.isEmpty, canEnterIngestFlow else { ingestInputRequest += 1; return }
+            goToStep(.destinations)
+            requestPlan()
+            // The plan is an operation: wait until it settles, then add it as «Agregar al recorrido» would.
+            while busy { try? await Task.sleep(for: .milliseconds(50)) }
+            guard sourceKey == key, flowRun?.preparing == true, reviewedPlan != nil, error.isEmpty else { return }
+            addToSaveAll()
+        }
+    }
+
     /// Elegir: back to Revisar without adding the step; what was chosen stays as the source's draft.
     func returnToFlowRun() {
         flowRun?.preparing = false
@@ -549,6 +584,8 @@ extension Model {
             Task { await prepareWorkStep(item, ids: ids) }
         case .missions:
             incorporateMissions(inBatch: true)
+        case .stalker(let root) where stalkerSessionsTagged(root):
+            planTaggedStalkerStep(item)
         case .card, .stalker, .finals:
             flowRun?.preparing = true
             flowRun?.preparingID = item.id
@@ -820,7 +857,7 @@ struct FlowRunStep: View {
             case .loading:
                 ProgressView().controlSize(.small)
             case .needsPreparing, .outside:
-                Button(item.action.label) { model.prepareFlowRunStep(item) }.controlSize(.small)
+                Button(model.flowRunPrepareLabel(item)) { model.prepareFlowRunStep(item) }.controlSize(.small)
                     .disabled(stage != .review || model.busy || model.saveAllUpdating || missionsOffline)
             case .toConfirm:
                 if model.flowRun?.focus == item.id {
