@@ -101,7 +101,8 @@ def homes():
 
 
 def environment():
-    return dict(os.environ, HOME=str(ROOT / 'user'))
+    # The app passes its bundle version to the engine; the MCP `serverInfo` says it (nu9ve-mcp-v1 §1).
+    return dict(os.environ, HOME=str(ROOT / 'user'), NUUN_APP_VERSION='0.2.0')
 
 
 def steady(value):

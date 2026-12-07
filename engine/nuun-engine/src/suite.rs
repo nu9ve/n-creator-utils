@@ -8,6 +8,15 @@ use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
 pub const APP: &str = "nuun";
+
+/// The app's version: the bundle's, which the app passes in `NUUN_APP_VERSION`, or the engine's own when
+/// something else launched it (an MCP client, a test).
+pub(crate) fn app_version() -> String {
+    std::env::var("NUUN_APP_VERSION")
+        .ok()
+        .filter(|v| !v.is_empty() && v.len() <= 64)
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned())
+}
 pub const PROTOCOL: &str = "nuun-suite/1";
 pub const CAPABILITIES: &[&str] = &[
     "data_catalog_v1",
@@ -306,10 +315,7 @@ pub fn start(home: PathBuf, isolated: bool) -> Option<Served> {
                 });
         }
     });
-    let version = std::env::var("NUUN_APP_VERSION")
-        .ok()
-        .filter(|v| !v.is_empty() && v.len() <= 64)
-        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
+    let version = app_version();
     let record = nu9ve_ipc::Record::for_current_process(
         APP,
         &version,
