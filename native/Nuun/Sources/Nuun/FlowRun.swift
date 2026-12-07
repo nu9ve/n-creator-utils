@@ -345,7 +345,7 @@ extension Model {
         } while flowRunReviewAgain && flowRun != nil
     }
 
-    private func reviewFlowRunOnce() async {
+    private func reviewFlowRunOnce(retried: Bool = false) async {
         for item in flowRunItems where item.blocked == nil {
             if case .music = item.action, musicPlans[item.id] == nil { await planMusic(item) }
             if case .finals(let group) = item.action, saveAllPlans[item.id] == nil, flowRun?.autoPrepared.contains(item.id) == false {
@@ -361,6 +361,17 @@ extension Model {
         guard !plans.isEmpty else { flowRun?.review = nil; return }
         do {
             let review = try await oneShot("save_all_review", ["plans": .array(plans.map { .string($0.value.document) })])
+            // A saved finals plan whose files a closeout already took (2026-12-07, 03_subidos): it leaves the batch
+            // and, if the folder still has something pending, its step prepares it again from what is there now.
+            let stale = Set(review["stale"].array.map(\.["id"].string))
+            if !stale.isEmpty, !retried {
+                for (key, plan) in plans where stale.contains(plan.display["id"].string) {
+                    try await saveDraft(["key": .string(key)])
+                    flowRun?.autoPrepared.remove(key)
+                }
+                await reviewFlowRunOnce(retried: true)
+                return
+            }
             flowRun?.review = review
         } catch { flowRun?.failure = error.localizedDescription }
     }
@@ -1163,7 +1174,7 @@ struct FlowRunBatchResult: View {
     var body: some View {
         let rows = result["results"].array
         VStack(alignment: .leading, spacing: 6) {
-            Text("Lote: \(rows.filter { $0["error"] == .null }.count) de \(Int(result["total"].double)) planes aplicados")
+            Text("Lote: \(rows.filter { $0["error"] == .null && $0["state"].string != "stale" }.count) de \(Int(result["total"].double)) planes aplicados")
                 .font(.callout).foregroundStyle(.secondary)
             // Every plan by name with what happened to it (2026-12-06), and what needs a look under it.
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -1186,6 +1197,7 @@ struct FlowRunBatchResult: View {
     private func notes(_ row: JSONValue) -> [String] {
         var notes: [String] = []
         if row["error"] != .null { notes.append(row["error"]["message"].string) }
+        if row["state"].string == "stale" { notes.append(row["message"].string) }
         if !row["metadata_backup_error"].string.isEmpty { notes.append(row["metadata_backup_error"].string) }
         if row["changed_since_review"].double > 0 {
             notes.append(String(localized: "\(Int(row["changed_since_review"].double)) archivos cambiaron y siguen pendientes."))

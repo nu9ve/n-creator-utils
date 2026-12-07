@@ -489,7 +489,7 @@ pub(crate) fn trash_retired_folders(
     crate::volumes::check(backend, &archive)?;
     let source = Root::open(Path::new(text(&work, "root")))?;
     let target = Root::open(Path::new(text(&archive, "root")))?;
-    crate::closeout::verify_finals(&target, &source, plan, false)?;
+    crate::closeout::verify_finals_by_stamp(&Catalog::open(home)?, &target, &source, plan)?;
     let device = std::fs::metadata(&source.path)
         .map_err(|e| fs::io_error(e, &source.path))?
         .dev();

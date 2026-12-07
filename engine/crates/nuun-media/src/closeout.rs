@@ -1150,6 +1150,45 @@ pub(crate) fn verify_finals(
     Ok(guards)
 }
 
+/// `verify_finals` for a step after the release already hashed them: a backup that keeps the exact stamp its copy or
+/// review left (size, mtime, ctime, inode) with the same hash is not read again; anything else is hashed as before.
+/// Moving editorial folders to the Trash re-read every final and sat with no progress near 99 % (2026-12-07).
+pub(crate) fn verify_finals_by_stamp(
+    catalog: &Catalog,
+    target: &Root,
+    origin: &Root,
+    plan: &Value,
+) -> Result<()> {
+    let receipts = release::Receipts::load(catalog, text(plan, "archive_id"))?;
+    let mut rest = plan.clone();
+    let mut unknown = Vec::new();
+    for final_ in plan["closure_finals"].as_array().into_iter().flatten() {
+        let path = final_["archive_path"].as_str().unwrap_or_default();
+        let stamp = target.stat(path)?.map(|stamp| stamp_json(&stamp));
+        let unchanged = !path.is_empty()
+            && stamp.is_some()
+            && (final_["archive_stamp"].is_object() && stamp.as_ref() == Some(&final_["archive_stamp"])
+                || receipts
+                    .known(target, path)?
+                    .is_some_and(|(sha, _)| final_["sha256"] == sha.as_str()));
+        if !unchanged {
+            unknown.push(final_.clone());
+            continue;
+        }
+        if truthy(&final_["keep_work"]) {
+            require(
+                origin
+                    .stat(text(&final_["original"], "path"))?
+                    .is_some_and(|stamp| stamp_json(&stamp) == final_["original_stamp"]),
+                "source_changed",
+                "Una entrega conservada cambió; revisa un plan nuevo",
+            )?;
+        }
+    }
+    rest["closure_finals"] = json!(unknown);
+    verify_finals(target, origin, &rest, false).map(|_| ())
+}
+
 pub(crate) fn watch_finals(target: &Root, guards: &mut [Value]) -> Result<()> {
     for guard in guards {
         let path = text(guard, "archive_path");

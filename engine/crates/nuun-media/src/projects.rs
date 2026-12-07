@@ -10,7 +10,7 @@ use crate::snapshot::kind_of;
 use crate::volumes::{self, Backend};
 use nu9ve_json::{Error, Result};
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub(crate) const OPAQUE: [&str; 4] = [".fcpbundle", ".stalker", ".app", ".photoslibrary"];
@@ -894,6 +894,32 @@ fn project_suggestions(
             }
         }
     }
+    // Projects a closeout already finished. Until one of their verticals is published there is nothing new to
+    // release, so «Poner al día» does not offer them again (2026-12-07: three projects kept in backup-only reappeared
+    // right after their closeouts completed).
+    let mut closed: HashSet<String> = HashSet::new();
+    {
+        let mut statement = db
+            .prepare(
+                "SELECT json_extract(value,'$.closure_project_id'),json_extract(value,'$.closure_group') \
+                 FROM metadata WHERE key LIKE 'release:%' AND json_extract(value,'$.state')='completed' \
+                 AND json_extract(value,'$.closure_project_id') IS NOT NULL",
+            )
+            .map_err(sql)?;
+        let rows = statement
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+            })
+            .map_err(sql)?;
+        for row in rows {
+            let (project, group) = row.map_err(sql)?;
+            closed.insert(project);
+            let group: Vec<String> = group
+                .and_then(|g| serde_json::from_str(&g).ok())
+                .unwrap_or_default();
+            closed.extend(group);
+        }
+    }
     let mut result = Vec::new();
     for project in &counts.keys {
         let released = catalog.get(&format!("project-released:{project}"))?;
@@ -902,6 +928,9 @@ fn project_suggestions(
         }
         let mut value = projects[project].clone();
         let [published, waiting] = counts.values[project];
+        if published == 0 && closed.contains(project) {
+            continue;
+        }
         value["published_verticals"] = json!(published);
         if waiting > 0 {
             value["unpublished_verticals"] = json!(waiting);
@@ -1555,6 +1584,30 @@ mod tests {
         }
     }
 
+    /// A saved finals plan whose files a closeout already took is skipped as stale, not failed, and leaves the
+    /// batch draft so the next catch-up prepares the folder again (2026-12-07, 03_subidos).
+    #[test]
+    fn a_saved_finals_plan_whose_files_left_is_skipped_as_stale() {
+        let s = crate::volumes::test_backend::setup();
+        let published = s.work.join("002_finales/canal-a/01_subidos");
+        std::fs::create_dir_all(&published).unwrap();
+        std::fs::write(published.join("a.mov"), b"final a").unwrap();
+        std::fs::write(published.join("b.mov"), b"final b").unwrap();
+        let plan = plan_finals(&s.home, &s.backend, &json!({"profile": "canal-a", "release": false}))
+            .unwrap();
+        let document = String::from_utf8(nu9ve_json::canonical(&plan)).unwrap();
+        let request = json!({"plans": [document]});
+        let reviewed = crate::save_all::review(&s.home, &s.backend, &request).unwrap();
+        assert_eq!(reviewed["stale"], json!([]));
+        std::fs::remove_file(published.join("b.mov")).unwrap();
+        let reviewed = crate::save_all::review(&s.home, &s.backend, &request).unwrap();
+        assert_eq!(reviewed["stale"][0]["id"], plan["id"], "{reviewed}");
+        let request = json!({"plans": [document], "digest": reviewed["digest"]});
+        let result = crate::save_all::apply(&s.home, &s.backend, &request).unwrap();
+        assert_eq!(result["results"][0]["state"], "stale", "{result}");
+        assert!(!s.archive.join("002_finales/canal-a").exists());
+    }
+
     /// A final moved by hand into the published folder is found by name, size, mtime and inode.
     #[test]
     fn published_finals_plan_uses_the_shared_review_and_retains_the_source() {
@@ -1642,6 +1695,45 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, b"final").unwrap();
         path
+    }
+
+    /// A project a closeout already finished (backup only, verticals still awaiting publication) is not offered
+    /// again until one of its verticals is published (2026-12-07).
+    #[test]
+    fn a_finished_closeout_is_not_offered_again_until_something_is_published() {
+        let root = tempfile::tempdir().unwrap();
+        let state = root.path().join("state");
+        let db = crate::catalog::fixture::create(&state);
+        db.execute("INSERT INTO projects VALUES('p1','canal-a','terra')", [])
+            .unwrap();
+        db.execute("INSERT INTO projects VALUES('p2','canal-a','luna')", [])
+            .unwrap();
+        drop(db);
+        let mut waiting: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
+        waiting.entry("canal-a").entry("terra_vertical_1.mov").insert("p1".into());
+        waiting.entry("canal-a").entry("luna_vertical_1.mov").insert("p2".into());
+        let none: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
+        let offered = |published: &Ordered<Ordered<BTreeSet<String>>>| -> Vec<String> {
+            let catalog = Catalog::open(&state).unwrap();
+            project_suggestions(&catalog, published, &waiting)
+                .unwrap()
+                .iter()
+                .map(|v| v["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        assert_eq!(offered(&none), ["p1", "p2"]);
+        crate::catalog::WritableCatalog::open(&state)
+            .unwrap()
+            .set(
+                "release:r1",
+                &json!({"state": "completed", "closure_project_id": "p1", "closure_group": ["p1"],
+                        "closure_backup_only": true}),
+            )
+            .unwrap();
+        assert_eq!(offered(&none), ["p2"]);
+        let mut published: Ordered<Ordered<BTreeSet<String>>> = Ordered::default();
+        published.entry("canal-a").entry("terra_vertical_2.mov").insert("p1".into());
+        assert_eq!(offered(&published), ["p1", "p2"]);
     }
 
     /// Nothing of this profile reached the archive's finals.

@@ -289,6 +289,7 @@ pub fn review(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Valu
     let mut release = BTreeMap::<String, u64>::new();
     #[allow(unused_mut)]
     let mut folder_targets = BTreeSet::<PathBuf>::new();
+    let mut stale = Vec::new();
     for document in documents {
         let plan = self::document(document)?;
         if plan["schema"] == "nuun-save-all-work/1" {
@@ -376,6 +377,14 @@ pub fn review(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Valu
             *total = total.saturating_add(allocated);
             sources.push(source);
             ids.push(json!({"id": stored["id"], "digest": stored["digest"], "source": stored["source"], "kind": "living"}));
+            continue;
+        }
+        // A saved finals plan goes stale when something else (a closeout) moves or releases its files; apply would
+        // only fail with «Source membership changed». Say which plan, so the app prepares it again (2026-12-07,
+        // 03_subidos after the closeouts).
+        if plan["source_kind"] == "delivery" && delivery_gone(&plan) {
+            stale.push(json!({"id": plan["id"], "source": plan["source"]}));
+            ids.push(json!({"id": plan["id"], "digest": plan["digest"], "source": plan["source"]}));
             continue;
         }
         planner::preflight(&catalog, &cached, &plan, false)?;
@@ -534,8 +543,17 @@ pub fn review(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Valu
     }
     Ok(
         json!({"digest": digest(&json!({"schema":"nuun-save-all/1","plans": ids})),
-              "plans": ids, "volumes": effects}),
+              "plans": ids, "volumes": effects, "stale": stale}),
     )
+}
+
+/// A planned final is no longer in its folder, or is no longer the same size.
+fn delivery_gone(plan: &Value) -> bool {
+    let source = Path::new(text(plan, "source"));
+    plan["files"].as_array().into_iter().flatten().any(|file| {
+        std::fs::metadata(source.join(text(file, "path")))
+            .map_or(true, |m| Some(m.len()) != file["stamp"]["size"].as_u64())
+    })
 }
 
 /// With `progress_id`, each card or Stalker plan of the batch reports into that one `nu9ve-action-v1` record
@@ -551,6 +569,12 @@ fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
     let _cancel = crate::interrupt::Cancel::install()?;
     let _batch = draft_lock(home)?;
     let reviewed = review(home, backend, params)?;
+    let stale: Vec<&Value> = reviewed["stale"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| &row["id"])
+        .collect();
     require(
         reviewed["digest"] == params["digest"],
         "plan_changed",
@@ -576,6 +600,13 @@ fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
         #[cfg(target_os = "macos")]
         if crate::interrupt::cancelled() {
             break;
+        }
+        // Skipped, not failed: what a closeout of this same run released is already safe, and the next catch-up
+        // prepares the folder again from what is in it now.
+        if stale.contains(&&item["id"]) {
+            results.push(json!({"id": item["id"], "source": item["source"], "state": "stale",
+                "message": format!("La carpeta {} cambió desde que se preparó su plan; se prepara de nuevo en el siguiente «Poner al día»", text(item, "source"))}));
+            continue;
         }
         let outcome = match item["kind"].as_str() {
             Some("work") => self::document(document).and_then(|plan| {
@@ -616,7 +647,7 @@ fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
             !self::document(value).is_ok_and(|plan| {
                 results
                     .iter()
-                    .any(|row| row["id"] == plan["id"] && row["state"] == "completed")
+                    .any(|row| row["id"] == plan["id"] && ["completed", "stale"].contains(&text(row, "state")))
             })
         });
     }

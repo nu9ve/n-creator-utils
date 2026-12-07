@@ -631,6 +631,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         case "source_has_new_material": return String(localized: "Respaldo verificado · aparecieron archivos nuevos en la SD; no están respaldados")
         case "paused": return String(localized: "Pausado; se puede reanudar")
         case "failed": return String(localized: "Fallo; revisa el job antes de reanudar")
+        case "stale": return String(localized: "Sin aplicar: la carpeta cambió desde su plan")
         default: return state
         }
     }
