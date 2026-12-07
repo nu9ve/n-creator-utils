@@ -1704,3 +1704,5 @@
 "apagada" = "off";
 "encendida" = "on";
 "macOS no deja al agente usar la red local: Ajustes del Sistema → Privacidad y seguridad → Red local → nu9ve." = "macOS does not let the agent use the local network: System Settings → Privacy & Security → Local Network → nu9ve.";
+"Avance del recorrido" = "Run progress";
+"Recorrido: paso %lld de %lld" = "Run: step %lld of %lld";

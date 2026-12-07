@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Cierres que fallaban al final con «database is locked» y avance del recorrido · 2026-12-06
+
+- En la M1 (06:13–06:27 UTC) los cinco cierres de «Poner al día» fallaron en `metadata_backup_after` con «database is locked». Causa: `finish_release` abría una transacción diferida, leía todos los assets del catálogo (unos 6 000, cada uno con su consulta de copias) y luego escribía; si entretanto el latido del progreso escribía en su propia conexión, SQLite no puede pasar esa lectura a escritura y falla de inmediato, sin esperar los 15 s. Ahora la transacción toma la escritura desde el inicio (`BEGIN IMMEDIATE`) y sólo lee los assets de los jobs con una copia que salió del disco de trabajo. Prueba nueva `a_release_finishes_while_another_connection_keeps_writing`, con 6 000 assets y otra conexión escribiendo cada milisegundo: con el código anterior falla con el mismo error (3 de 3), con el nuevo pasa (3 de 3). Rust en verde (323), clippy limpio.
+- **Quedaron a medias:** `el-repositorio-de-nu9ve` (10 archivos, 4,2 GB) y `buscando-baches-con-el-dron` (13 archivos, 5,6 GB) ya borraron sus archivos del disco de edición, con el respaldo verificado, pero el plan sigue en `applying` y el catálogo no registró el cierre. Los tres de respaldo no movieron nada. Retomar el mismo plan revisado lo completa (`published_closeout_recovers_interruption_after_unlink`).
+- **Avance del recorrido:** al procesar, la ventana chica y la grande muestran «Recorrido: paso N de M» con su porcentaje. Los pasos ya hechos cuentan completos y el actual por su propia fracción. Cuando un paso todavía no tiene porcentaje (un cierre copia y verifica antes de saber su total), se ve la etapa en lugar de una línea vacía. `swift test` 104 en verde; sin probar en ventana.
+
 ### Clipper: plazos por método y carpetas enlazadas borradas · 2026-12-06
 
 - El cierre de `el-repositorio-de-nu9ve` no armaba el plan que libera: `clipper library retire-plan` fallaba con «clipper-core did not answer in time». Clipper daba 2 s a su inventario de disco (unas 34 700 entradas, 1,5–1,8 s con el disco ya leído). Lo corrigió una sesión de Clipper, sin commit todavía en `~/code/ai/clipper`: `storage_inventory` 600 s, `library_deps` 120 s, `retirement_plan` 90 s. Comprobado en la M1: `retire-plan` del proyecto respondió en 3,3 s con `retire_editor_only`, más de lo que antes se aceptaba; `deps` sin proyectos desconectados.

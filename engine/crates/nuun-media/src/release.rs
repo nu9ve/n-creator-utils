@@ -1366,10 +1366,45 @@ fn finish_release(
     entries: &[Value],
     guards: &[Value],
 ) -> Result<()> {
-    let tx = catalog.db().unchecked_transaction().map_err(sql)?;
+    // Writer from the start (2026-12-06): a deferred transaction that reads first cannot become a writer once the
+    // progress heartbeat has committed on its own connection, and SQLite fails it at once with «database is locked»,
+    // without waiting. Five closeouts of 6 dic failed this way after releasing their files.
+    let tx = rusqlite::Transaction::new_unchecked(
+        catalog.db(),
+        rusqlite::TransactionBehavior::Immediate,
+    )
+    .map_err(sql)?;
     if let Some(work) = plan["work_id"].as_str() {
         let removed: BTreeSet<_> = entries.iter().map(|entry| text(entry, "path")).collect();
-        for asset in payloads(&tx, "SELECT payload FROM assets", [])? {
+        // Only the jobs with a copy that left the work disk, not every asset of the catalog: the heartbeat waits
+        // at most a second for this transaction.
+        let jobs: BTreeSet<String> = {
+            let mut statement = tx
+                .prepare("SELECT job_id, json_extract(payload,'$.destination') FROM copies WHERE volume_id=?")
+                .map_err(sql)?;
+            let rows = statement
+                .query_map([work], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+                })
+                .map_err(sql)?;
+            let mut jobs = BTreeSet::new();
+            for row in rows {
+                let (job, destination) = row.map_err(sql)?;
+                if destination.is_some_and(|d| removed.contains(d.as_str())) {
+                    jobs.insert(job);
+                }
+            }
+            jobs
+        };
+        let mut assets = Vec::new();
+        for job in &jobs {
+            assets.extend(payloads(
+                &tx,
+                "SELECT payload FROM assets WHERE job_id=?",
+                [job],
+            )?);
+        }
+        for asset in assets {
             let copies = payloads(
                 &tx,
                 "SELECT payload FROM copies WHERE job_id=? AND volume_id=?",
@@ -1449,6 +1484,60 @@ mod tests {
         );
         release.join().unwrap();
         assert_eq!(plan.unwrap()["state"], "review");
+    }
+
+    /// 6 dic: the progress heartbeat commits on its own connection while the release finishes. The last write must
+    /// wait for it instead of failing with «database is locked» after the files are already gone.
+    #[test]
+    fn a_release_finishes_while_another_connection_keeps_writing() {
+        let (s, plan, args) = release_fixture();
+        let path = s.home.join("catalog.sqlite3");
+        // A catalog the size of the M1's (about 6 000 assets), so reading it is not instant.
+        {
+            let db = rusqlite::Connection::open(&path).unwrap();
+            let tx = db.unchecked_transaction().unwrap();
+            for index in 0..6000 {
+                let job = format!("job-{index}");
+                tx.execute(
+                    "INSERT INTO assets VALUES(?,?,?)",
+                    (format!("asset-{index}"), &job, r#"{"paths":["x.mov"]}"#),
+                )
+                .unwrap();
+                tx.execute(
+                    "INSERT INTO copies VALUES(?,?,?,?,?)",
+                    (
+                        &job,
+                        text(&plan, "work_id"),
+                        "x.mov",
+                        "0",
+                        r#"{"path":"x.mov","destination":"elsewhere/x.mov"}"#,
+                    ),
+                )
+                .unwrap();
+            }
+            tx.commit().unwrap();
+        }
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let writer = {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                let db = rusqlite::Connection::open(&path).unwrap();
+                db.busy_timeout(std::time::Duration::from_secs(1)).unwrap();
+                let mut beats = 0u32;
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let _ = db.execute(
+                        "INSERT OR REPLACE INTO metadata VALUES('beat', ?)",
+                        [beats.to_string()],
+                    );
+                    beats += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+            })
+        };
+        let done = apply_with(&s.home, &s.backend, &args, empty_consumers, &|_, _| Ok(()));
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        writer.join().unwrap();
+        assert_eq!(done.unwrap()["state"], "completed");
     }
 
     /// tests/test_action_progress.py `ReleaseProgressTests`: one overall measure, 2× the bytes (verify each archive

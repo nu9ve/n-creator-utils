@@ -559,6 +559,7 @@ struct FlowRunView: View {
             if run.stage == .applying {
                 // nu9ve-interaction-v1 §7: the action replaces the review, with the step in hand and the order below.
                 VStack(spacing: 14) {
+                    FlowRunOverall(run: run, fraction: model.actionSnapshot(run.slot).fraction).frame(maxWidth: 560)
                     ActionProgressScreen(model.actionSnapshot(run.slot), title: stepTitle(run), note: stopNote(run)) {
                         Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
                             .disabled(run.stopping)
@@ -929,7 +930,9 @@ struct FlowRunProcessing: View {
                     Text(verbatim: name).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 ActionProgressBar(fraction: snapshot.fraction)
-                Text(verbatim: amounts(snapshot)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: amounts(snapshot).isEmpty ? model.actionStageText(snapshot.record) : amounts(snapshot))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                FlowRunOverall(run: run, fraction: snapshot.fraction).padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
@@ -1189,5 +1192,35 @@ struct FlowRunBatchResult: View {
         }
         notes += row["stalker_release"]["retained"].array.map(\.["reason"].string)
         return notes
+    }
+}
+
+/// How far the whole run is (asked by the user, 2026-12-06): «Paso 2 de 6» alone felt open-ended. The steps behind
+/// count whole and the one in hand by its own fraction, when it has one; a run of one step shows nothing extra.
+struct FlowRunOverall: View {
+    let run: FlowRun
+    let fraction: Double?
+
+    static func value(position: Int, count: Int, fraction: Double?) -> Double {
+        let count = max(count, position, 1)
+        let done = Double(max(position - 1, 0)) + min(max(fraction ?? 0, 0), 1)
+        return min(done / Double(count), 1)
+    }
+
+    var body: some View {
+        let count = max(run.count, run.position)
+        if count > 1, !run.ingest, run.current != FlowRun.pageStep {
+            let value = Self.value(position: run.position, count: count, fraction: fraction)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Recorrido: paso \(min(max(run.position, 1), count)) de \(count)")
+                    Spacer(minLength: 8)
+                    Text(verbatim: "\(Int((value * 100).rounded(.down)))\u{00A0}%")
+                }
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                ProgressView(value: value).progressViewStyle(.linear).controlSize(.small)
+                    .accessibilityLabel(Text("Avance del recorrido"))
+            }
+        }
     }
 }

@@ -103,6 +103,30 @@ extension Model {
         actionMonitors[slot]?.snapshot ?? .preparing
     }
 
+    /// What a step is doing when it has no percentage yet (a closeout copies and checks before it knows its total):
+    /// nüün's own stage names, then the common ones, never an empty line.
+    func actionStageText(_ record: ActionRecord?) -> String {
+        guard let record else { return String(localized: "Preparando") }
+        switch record.commonStage {
+        case .preparing: return String(localized: "Preparando")
+        case .listing: return String(localized: "Contando qué hay que hacer")
+        case .scanning: return String(localized: "Escaneando")
+        case .reviewing: return String(localized: "Revisando lo que ya está en el destino")
+        case .copying: return String(localized: "Copiando")
+        case .verifying: return String(localized: "Verificando")
+        case .rendering: return String(localized: "Renderizando")
+        case .analyzing: return String(localized: "Analizando")
+        case .releasing: return String(localized: "Liberando archivos originales")
+        case .writing: return String(localized: "Escribiendo el resultado")
+        case .finishing: return String(localized: "Cerrando")
+        case nil:
+            let stage = record.stage.hasPrefix("nuun.") ? String(record.stage.dropFirst(5)) : record.stage
+            let unknown = stageLabel("")
+            let label = stageLabel(stage)
+            return label == unknown ? String(localized: "Trabajando") : label
+        }
+    }
+
     /// The record's stage while it runs, for the one-line captions beside the dialogs' buttons.
     func actionStage(_ slot: ActionSlot) -> String {
         actionMonitors[slot]?.snapshot.record?.stage ?? ""
