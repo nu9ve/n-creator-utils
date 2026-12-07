@@ -162,6 +162,7 @@
 "Expulsar SD de forma segura" = "Safely eject card";
 "Fallo; revisa el job antes de reanudar" = "Failed; review the job before resuming";
 "Sin aplicar: la carpeta cambió desde su plan" = "Not applied: the folder changed since its plan";
+"El origen cambió desde su plan; descártalo y prepara un plan nuevo" = "The source changed since its plan; dismiss it and prepare a new plan";
 "La carpeta cambió desde que se preparó; descártalo y Poner al día prepara los finales de nuevo" = "The folder changed since it was prepared; dismiss it and Catch up prepares the finals again";
 "Falta respaldar el estado final del catálogo: " = "The final catalog state still needs a backup: ";
 "Flujo" = "Flow";

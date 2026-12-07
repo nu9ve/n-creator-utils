@@ -111,11 +111,12 @@ extension Model {
         let attentionIDs = Set(attentionJobs.map(\.["id"].string))
         for job in jobs where attentionIDs.contains(job["id"].string) || (resumable(job) && !job["dismissed"].bool) {
             let id = job["id"].string
-            // A finals job that failed because a closeout took its files cannot resume (2026-12-07, 03_subidos).
-            let stale = staleFinalsJob(job)
+            // A job whose origin no longer matches its plan cannot resume (2026-12-07, 03_subidos): the row says so.
+            let detail = !repeatsOnResume(job) ? nil : job["source_kind"].string == "delivery"
+                ? String(localized: "La carpeta cambió desde que se preparó; descártalo y Poner al día prepara los finales de nuevo")
+                : String(localized: "El origen cambió desde su plan; descártalo y prepara un plan nuevo")
             items.append(SaveAllItem(id: "job:" + id, title: jobLabel(job),
-                                     detail: stale ? String(localized: "La carpeta cambió desde que se preparó; descártalo y Poner al día prepara los finales de nuevo")
-                                         : stateLabel(job["state"].string), action: .job(id)))
+                                     detail: detail ?? stateLabel(job["state"].string), action: .job(id)))
         }
         return items
     }
