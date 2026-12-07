@@ -1167,7 +1167,8 @@ pub(crate) fn verify_finals_by_stamp(
         let stamp = target.stat(path)?.map(|stamp| stamp_json(&stamp));
         let unchanged = !path.is_empty()
             && stamp.is_some()
-            && (final_["archive_stamp"].is_object() && stamp.as_ref() == Some(&final_["archive_stamp"])
+            && (final_["archive_stamp"].is_object()
+                && stamp.as_ref() == Some(&final_["archive_stamp"])
                 || receipts
                     .known(target, path)?
                     .is_some_and(|(sha, _)| final_["sha256"] == sha.as_str()));
@@ -1963,7 +1964,23 @@ printf '%s\n' '{receipt}' ;;
                     .replace("id-EDICION", "EDICION"),
             )
             .unwrap();
-            assert_eq!(normalized, golden[case][key], "{case}: {key}");
+            // Since fafe0b7 (2026-12-06) the plan checks renders it will discard by stamp and no longer hashes
+            // them; Python hashed every entry.
+            fn unhashed(value: &mut Value) {
+                match value {
+                    Value::Object(fields) => {
+                        if fields.get("category") == Some(&json!("intermediate")) {
+                            fields.insert("sha256".into(), Value::Null);
+                        }
+                        fields.values_mut().for_each(unhashed);
+                    }
+                    Value::Array(items) => items.iter_mut().for_each(unhashed),
+                    _ => {}
+                }
+            }
+            let mut expected = golden[case][key].clone();
+            unhashed(&mut expected);
+            assert_eq!(normalized, expected, "{case}: {key}");
         }
     }
 

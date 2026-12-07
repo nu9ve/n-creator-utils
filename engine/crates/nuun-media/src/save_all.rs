@@ -645,9 +645,9 @@ fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
     if let Some(plans) = draft["plans"].as_object_mut() {
         plans.retain(|_, value| {
             !self::document(value).is_ok_and(|plan| {
-                results
-                    .iter()
-                    .any(|row| row["id"] == plan["id"] && ["completed", "stale"].contains(&text(row, "state")))
+                results.iter().any(|row| {
+                    row["id"] == plan["id"] && ["completed", "stale"].contains(&text(row, "state"))
+                })
             })
         });
     }

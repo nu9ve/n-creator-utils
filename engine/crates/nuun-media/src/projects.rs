@@ -1581,7 +1581,9 @@ mod tests {
         let projects = overview(&catalog, sessions, Some(&backend)).unwrap();
         let theirs = case["projects"].as_array().unwrap();
         assert_eq!(projects.len(), theirs.len());
-        for (mine, theirs) in projects.into_iter().zip(theirs) {
+        for (mut mine, theirs) in projects.into_iter().zip(theirs) {
+            // Native since c15eeb0 (2026-12-07): whether the person pinned the project; Python never had it.
+            mine.as_object_mut().unwrap().remove("pinned");
             assert_eq!(back(mine), *theirs, "{}", theirs["key"]);
         }
     }
