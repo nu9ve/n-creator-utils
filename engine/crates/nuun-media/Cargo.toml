@@ -20,6 +20,8 @@ nuun-recipe = { path = "../nuun-recipe" }
 nu9ve-time.workspace = true
 # The record of a long action (nu9ve-action-v1): action.rs keeps it in the catalog through its Store.
 nu9ve-progress.workspace = true
+# ffprobe con plazo (layout.rs `probe`); la lectura del JSON sigue siendo la de nüün, que decide los nombres.
+nu9ve-probe.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
 # The catalog is SQLite (media/catalog.py). `bundled`: the same version on every OS, as nove does.
@@ -27,8 +29,6 @@ rusqlite.workspace = true
 quick-xml.workspace = true
 # closure.py names (`delivery_title`, vertical suffixes, dates in a name) are regular expressions in Python.
 regex.workspace = true
-# `slug` en NFC, como Python (docs/contracts/examples/media-naming-vectors-v1.json).
-unicode-normalization.workspace = true
 
 # storage_index.py `_alive`: whether a scan's process still runs (`kill(pid, 0)`).
 [target.'cfg(unix)'.dependencies]

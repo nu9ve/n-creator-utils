@@ -1,40 +1,16 @@
 //! Validation rules from `media/common.py` that writes depend on.
 
-use nu9ve_json::{Result, require};
-use unicode_normalization::UnicodeNormalization;
+use nu9ve_fs::SlugError;
+use nu9ve_json::{Error, Result, require};
 
-/// Python `slug(value)`: at most 160 characters; runs of non-word characters become `-`, then `-`/`_` are
-/// stripped at both ends, and something must remain. Returns the cleaned form. NFC first, as Python: a name in NFD
-/// (`N` + combining tilde, as an HFS+ folder gives it) is `Ñandú`, not `N-andu`. The 160 are counted before.
+/// Python `slug(value)`, now the suite's `nu9ve_fs::slug_checked` (core `45a7345`, the same rule): at most 160
+/// characters counted before cleaning, NFC first (an HFS+ name in NFD is `Ñandú`, not `N-andu`), runs of non-word
+/// characters become `-`, `-`/`_` stripped at both ends, and something must remain. nüün's errors keep their code.
 pub fn slug(value: &str) -> Result<String> {
-    require(
-        value.chars().count() <= 160,
-        "invalid_tag",
-        "Invalid project/profile tag",
-    )?;
-    let mut cleaned = String::new();
-    let mut in_gap = false;
-    for c in value.nfc().collect::<String>().trim().chars() {
-        if c.is_alphanumeric() || c == '_' || c == '-' {
-            if in_gap {
-                cleaned.push('-');
-                in_gap = false;
-            }
-            cleaned.push(c);
-        } else {
-            in_gap = true;
-        }
-    }
-    if in_gap {
-        cleaned.push('-');
-    }
-    let cleaned = cleaned.trim_matches(|c| c == '-' || c == '_').to_owned();
-    require(
-        !cleaned.is_empty() && cleaned != "." && cleaned != "..",
-        "invalid_tag",
-        "Project/profile cannot be empty",
-    )?;
-    Ok(cleaned)
+    nu9ve_fs::slug_checked(value).map_err(|error| match error {
+        SlugError::TooLong => Error::new("invalid_tag", "Invalid project/profile tag"),
+        SlugError::Empty => Error::new("invalid_tag", "Project/profile cannot be empty"),
+    })
 }
 
 /// Python `relative(value)`: a path below a root, with `/`, no `\`, `:`, NUL, absolute start or `.`/`..` parts.
@@ -95,6 +71,8 @@ mod tests {
         for bad in ["", "-_-", "...", "  "] {
             assert_eq!(slug(bad).unwrap_err().code, "invalid_tag", "{bad:?}");
         }
+        assert_eq!(slug("N\u{303}andu\u{301}").unwrap(), "Ñandú");
+        assert_eq!(slug(&"a".repeat(160)).unwrap().len(), 160);
         assert!(slug(&"a".repeat(161)).is_err());
     }
 

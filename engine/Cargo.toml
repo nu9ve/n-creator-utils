@@ -35,6 +35,8 @@ nu9ve-profiles = { path = "../vendor/nu9ve-core/rust/nu9ve-profiles" }
 nu9ve-progress = { path = "../vendor/nu9ve-core/rust/nu9ve-progress" }
 # Registro de benchmarks (nu9ve-bench-v1): `nuun-engine bench` agrega corridas a bench/nuun.ndjson.
 nu9ve-bench = { path = "../vendor/nu9ve-core/rust/nu9ve-bench" }
+# Correr ffprobe con plazo sobre un archivo local (`file:`), del core desde 2026-12-07: layout.rs `probe`.
+nu9ve-probe = { path = "../vendor/nu9ve-core/rust/nu9ve-probe" }
 # Las mismas versiones que nove/core y curado (ya en la caché local; ninguna descarga nueva).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -49,9 +51,6 @@ quick-xml = "0.42"
 # IANA offsets for Stalker evidence, with bundled rules on Windows.
 jiff = { version = "=0.2.39", default-features = false, features = ["std", "tzdb-zoneinfo", "tzdb-concatenated", "tzdb-bundle-platform"] }
 libc = "0.2.191"
-# `slug` normaliza a NFC antes de limpiar, como `unicodedata.normalize('NFC')` de Python: un nombre en NFD
-# (una carpeta de HFS+) daba `N-andu` en vez de `Ñandú`. Lo encontraron los vectores de nombres (2026-11-27).
-unicode-normalization = "0.1.21"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

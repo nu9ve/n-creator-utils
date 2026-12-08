@@ -332,55 +332,22 @@ fn xml_elements(bytes: &[u8]) -> Option<Vec<(String, BTreeMap<String, String>)>>
 }
 
 /// Python `layout.probe`: optional ffprobe facts (duration, creation time, width); the copy never depends on it.
+/// Running ffprobe is the suite's `nu9ve_probe::probe` (`file:` input, 30 s deadline, killed past it); reading
+/// its JSON stays `probe_facts` below, because those facts name the file in the plan's digest. No binary, a
+/// timeout, a failure or bad JSON give no facts, as before.
 pub fn probe(path: &Path) -> Facts {
-    let Some(ffprobe) = which("ffprobe") else {
-        return Facts::default();
-    };
-    let Ok(mut child) = std::process::Command::new(ffprobe)
-        .args([
-            "-v",
-            "error",
-            "-print_format",
-            "json",
-            "-show_format",
-            "-show_streams",
-        ])
-        .arg(path)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-    else {
-        return Facts::default();
-    };
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    let mut stdout = child.stdout.take().expect("piped");
-    let reader = std::thread::spawn(move || {
-        use std::io::Read;
-        let mut out = Vec::new();
-        let _ = stdout.read_to_end(&mut out);
-        out
-    });
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if std::time::Instant::now() < deadline => {
-                std::thread::sleep(std::time::Duration::from_millis(20))
-            }
-            _ => {
-                // Python: TimeoutExpired → no facts.
-                let _ = child.kill();
-                let _ = child.wait();
-                return Facts::default();
-            }
-        }
-    }
-    let out = reader.join().unwrap_or_default();
-    let text: &[u8] = if out.is_empty() { b"{}" } else { &out };
-    match serde_json::from_slice::<Value>(text) {
-        Ok(data) => probe_facts(&data),
-        Err(_) => Facts::default(),
-    }
+    which("ffprobe")
+        .and_then(|ffprobe| {
+            nu9ve_probe::probe(
+                &ffprobe,
+                path,
+                nu9ve_probe::DEFAULT_ENTRIES,
+                std::time::Duration::from_secs(30),
+            )
+            .ok()
+        })
+        .map(|data| probe_facts(&data))
+        .unwrap_or_default()
 }
 
 /// The facts of an ffprobe JSON answer.

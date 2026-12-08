@@ -556,6 +556,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nu9ve-probe"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "nu9ve-profiles"
 version = "0.1.0"
 dependencies = [
@@ -623,6 +630,7 @@ dependencies = [
  "nu9ve-fs",
  "nu9ve-json",
  "nu9ve-mcp",
+ "nu9ve-probe",
  "nu9ve-profiles",
  "nu9ve-progress",
  "nu9ve-time",
@@ -634,7 +642,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
- "unicode-normalization",
  "windows-sys 0.61.2",
 ]
 
