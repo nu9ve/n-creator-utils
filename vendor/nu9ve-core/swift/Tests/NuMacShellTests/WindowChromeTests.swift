@@ -142,6 +142,35 @@ struct WindowChromeTests {
         }
     }
 
+    /// AppKit takes the view out of its window and puts it back when it rebuilds the frame view
+    /// (full screen, title bar changes); the bridge keeps listening to that window.
+    @Test func comingBackToTheSameWindowKeepsListening() async {
+        let shell = WindowShellState()
+        let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: shell)
+        var terminated = false
+        view.terminate = { terminated = true }
+        let window = window(with: view)
+        view.chrome = .init(title: "QA", background: .gray, isDark: true, usesSystemTitleBar: true,
+                            usesSquareCorners: false, showsToolbar: true, closingQuitsApp: true)
+        await settle()
+        window.contentView = NSView()
+        window.contentView = view
+        await settle()
+        #expect(window.toolbar?.isVisible == true)
+
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+        #expect(window.toolbar?.isVisible == false)
+        #expect(shell.isFullScreen)
+        NotificationCenter.default.post(name: NSWindow.willExitFullScreenNotification, object: window)
+        #expect(window.toolbar?.isVisible == true)
+        #expect(!shell.isFullScreen)
+
+        window.orderFront(nil)
+        window.close()
+        await settle()
+        #expect(terminated)
+    }
+
     @Test func theBarKeepsItsDefaultMinimumWidth() {
         let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: WindowShellState())
         let item = view.toolbar(NSToolbar(identifier: "qa"), itemForItemIdentifier: Self.barItem,

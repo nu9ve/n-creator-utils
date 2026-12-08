@@ -221,7 +221,16 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
 
     override public func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard let window, window !== installed else { return }
+        guard let window else { return }
+        // Entering full screen or changing the title bar rebuilds the frame view: the view leaves
+        // and comes back to the same window, and must listen to it again.
+        guard window !== installed else {
+            if observers.isEmpty {
+                observeFullScreen(of: window)
+                scheduleChrome()
+            }
+            return
+        }
         installed = window
         shell.window = window
         window.tabbingMode = .disallowed
