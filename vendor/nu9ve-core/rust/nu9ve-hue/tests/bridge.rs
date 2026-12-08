@@ -438,9 +438,18 @@ fn reads_writes_scenes_and_events() {
         xy: Some([0.3, 0.3]),
         mirek: None,
     };
+    let color_only = State {
+        brightness: None,
+        ..on.clone()
+    };
+    let standby = State {
+        on: Some(false),
+        brightness: Some(1.19),
+        ..State::default()
+    };
     hue.apply(&Change {
         target: Target::Fixture("hue:l1".into()),
-        state: on.clone(),
+        state: color_only.diff(&standby, &techo.capabilities),
         transition_ms: 300,
     })
     .unwrap();

@@ -68,7 +68,8 @@ Un estado es `{"on": bool, "brightness": 0–100, "xy": [x, y], "mirek": 153–5
   - **apagar es sólo apagar** (`{"on": false}`), y nada si ya está apagada;
   - el brillo igual a ±0,5 y cada coordenada xy a ±0,001 cuentan como iguales;
   - pedir color a una luz en temperatura (o al revés) siempre se manda;
-  - el brillo solo no prende una luz apagada: un *look* que quiere prenderla lo dice con `"on": true`.
+  - el brillo solo no prende una luz apagada: un *look* que quiere prenderla lo dice con `"on": true`;
+  - al encender un foco regulable con color o temperatura se envía el brillo incluso si coincide con la lectura. Gana el nivel explícito. Si falta, se usa el nivel leído entre 2 y 100 %, o 50 % si falta o el puente sólo indica su mínimo de reposo. Para encender un grupo así, se calcula por foco.
 - **Debe:** si un aparato no está al alcance, lo deseado se queda y se manda cuando vuelve (§7).
 
 ## 4. *Looks* y transiciones

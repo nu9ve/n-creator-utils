@@ -143,7 +143,18 @@ impl State {
         if wanted.on == Some(true) && read.on != Some(true) {
             out.on = Some(true);
         }
-        if let Some(b) = wanted.brightness
+        // A color/temperature write must carry brightness when it wakes a dimmable lamp.
+        // Some bridges report their standby minimum as the brightness of an off lamp.
+        if out.on == Some(true)
+            && (wanted.xy.is_some() || wanted.mirek.is_some())
+            && capabilities.contains(&Capability::Brightness)
+        {
+            out.brightness = Some(wanted.brightness.unwrap_or_else(|| {
+                read.brightness
+                    .filter(|b| (2.0..=100.0).contains(b))
+                    .unwrap_or(50.0)
+            }));
+        } else if let Some(b) = wanted.brightness
             && read
                 .brightness
                 .is_none_or(|r| (b - r).abs() > BRIGHTNESS_TOLERANCE)

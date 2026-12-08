@@ -213,6 +213,181 @@
       }
     },
     {
+      "name": "wake in color with the saved level",
+      "wanted": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ]
+      },
+      "read": {
+        "on": false,
+        "brightness": 80
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ],
+        "brightness": 80
+      }
+    },
+    {
+      "name": "Hue standby minimum is not a wake level",
+      "wanted": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ]
+      },
+      "read": {
+        "on": false,
+        "brightness": 1.19
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ],
+        "brightness": 50
+      }
+    },
+    {
+      "name": "wake in white with no previous level",
+      "wanted": {
+        "on": true,
+        "mirek": 366
+      },
+      "read": {
+        "on": false
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": true,
+        "mirek": 366,
+        "brightness": 50
+      }
+    },
+    {
+      "name": "explicit dim color on wake",
+      "wanted": {
+        "on": true,
+        "brightness": 1,
+        "xy": [
+          0.3,
+          0.3
+        ]
+      },
+      "read": {
+        "on": false,
+        "brightness": 1.19
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ],
+        "brightness": 1
+      }
+    },
+    {
+      "name": "color without dimming",
+      "wanted": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ]
+      },
+      "read": {
+        "on": false
+      },
+      "capabilities": [
+        "on",
+        "color"
+      ],
+      "send": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "color when already on keeps a dim level",
+      "wanted": {
+        "on": true,
+        "xy": [
+          0.3,
+          0.3
+        ]
+      },
+      "read": {
+        "on": true,
+        "brightness": 1.19
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "xy": [
+          0.3,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "power alone leaves the level to the bulb",
+      "wanted": {
+        "on": true
+      },
+      "read": {
+        "on": false,
+        "brightness": 1.19
+      },
+      "capabilities": [
+        "on",
+        "brightness",
+        "color",
+        "temperature"
+      ],
+      "send": {
+        "on": true
+      }
+    },
+    {
       "name": "off is only off",
       "wanted": {
         "on": false,
@@ -1464,7 +1639,8 @@
         {
           "sent": {
             "hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d": {
-              "on": true
+              "on": true,
+              "brightness": 40
             }
           },
           "reads": {

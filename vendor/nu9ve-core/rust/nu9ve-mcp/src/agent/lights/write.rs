@@ -135,6 +135,13 @@ impl Model {
         // A whole group of the bridge in one command, when every member ends wanting just that.
         let mut grouped: BTreeMap<String, (String, String, State)> = BTreeMap::new();
         for (target, state) in entries {
+            // When waking in a color, each member may need a different saved brightness.
+            if state.on == Some(true)
+                && state.brightness.is_none()
+                && (state.xy.is_some() || state.mirek.is_some())
+            {
+                continue;
+            }
             let Some(slot) = native_group(self, target) else {
                 continue;
             };
