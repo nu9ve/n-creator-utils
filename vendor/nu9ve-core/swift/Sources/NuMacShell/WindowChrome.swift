@@ -71,6 +71,9 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
     private let usesSquareCorners: Bool
     private let showsToolbar: Bool
     private let keepsWindowToolbar: Bool
+    private let document: URL?
+    private let isEdited: Bool
+    private let closingQuitsApp: Bool
     private let shell: WindowShellState
 
     /// With `usesSystemTitleBar` false the toolbar and the system window buttons are
@@ -86,6 +89,12 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
     /// scene: the bridge leaves that toolbar, its style, the window's title and its title bar as SwiftUI made
     /// them, and applies only the background, the appearance, the corners and the window buttons. Its own bar
     /// is not installed, so such a window passes `EmptyView()`.
+    ///
+    /// A document window passes its file as `document` (the window's `representedURL`, for the Window menu and
+    /// Mission Control; `nil` while unsaved) and `isEdited` (`isDocumentEdited`: the dot in the close button and the
+    /// confirmation when the system closes or quits). The title is hidden, so there is no proxy icon: the app's bar
+    /// offers rename, save and reveal itself. `closingQuitsApp` is for an app with one window and one session:
+    /// closing it ends the app, even with About or Help open. The window itself is `WindowShellState.window`.
     public init(
         title: String,
         background: Color,
@@ -94,6 +103,9 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
         usesSquareCorners: Bool = false,
         showsToolbar: Bool = true,
         keepsWindowToolbar: Bool = false,
+        document: URL? = nil,
+        isEdited: Bool = false,
+        closingQuitsApp: Bool = false,
         shell: WindowShellState,
         barHeight: CGFloat = 30,
         minimumBarWidth: CGFloat = 260,
@@ -106,6 +118,9 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
         self.usesSquareCorners = usesSquareCorners
         self.showsToolbar = showsToolbar
         self.keepsWindowToolbar = keepsWindowToolbar
+        self.document = document
+        self.isEdited = isEdited
+        self.closingQuitsApp = closingQuitsApp
         self.shell = shell
         self.barHeight = barHeight
         self.minimumBarWidth = minimumBarWidth
@@ -133,7 +148,10 @@ public struct WindowChromeBridge<Bar: View>: NSViewRepresentable {
             usesSystemTitleBar: usesSystemTitleBar,
             usesSquareCorners: usesSquareCorners,
             showsToolbar: showsToolbar,
-            keepsWindowToolbar: keepsWindowToolbar
+            keepsWindowToolbar: keepsWindowToolbar,
+            document: document,
+            isEdited: isEdited,
+            closingQuitsApp: closingQuitsApp
         )
     }
 }
@@ -147,6 +165,9 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
         var usesSquareCorners: Bool
         var showsToolbar: Bool
         var keepsWindowToolbar = false
+        var document: URL?
+        var isEdited = false
+        var closingQuitsApp = false
     }
 
     private static var barItem: NSToolbarItem.Identifier { NSToolbarItem.Identifier("xyz.nu9ve.shell.bar") }
@@ -171,6 +192,8 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
     private var observers: [any NSObjectProtocol] = []
     private weak var installed: NSWindow?
     private var minimumWidthConstraint: NSLayoutConstraint?
+    /// What `closingQuitsApp` does when the window closes; tests replace it.
+    var terminate: @MainActor () -> Void = { NSApp.terminate(nil) }
 
     /// The narrowest the toolbar may make the bar. Changing it updates the live constraint.
     public internal(set) var minimumBarWidth: CGFloat {
@@ -244,6 +267,15 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
                 MainActor.assumeIsolated {
                     self?.scheduleChrome()
                 }
+            },
+            // Read when the window closes, so a chrome that changes later still decides. The app ends on the next
+            // turn of the loop, once the window has finished closing.
+            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.chrome?.closingQuitsApp == true else { return }
+                    let terminate = self.terminate
+                    DispatchQueue.main.async { terminate() }
+                }
             }
         ]
     }
@@ -273,6 +305,9 @@ public final class WindowChromeView<Bar: View>: NSView, NSToolbarDelegate {
     private func applyChrome() {
         guard let window, let chrome else { return }
         if !chrome.keepsWindowToolbar { window.title = chrome.title }
+        // Setting the same URL again would make AppKit look the file up again.
+        if window.representedURL != chrome.document { window.representedURL = chrome.document }
+        window.isDocumentEdited = chrome.isEdited
         window.backgroundColor = NSColor(chrome.background)
         // nil inherits NSApp.appearance or the system's, and follows it when it changes.
         window.appearance = chrome.isDark.flatMap { NSAppearance(named: $0 ? .darkAqua : .aqua) }

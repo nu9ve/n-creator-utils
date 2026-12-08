@@ -1,0 +1,118 @@
+{
+  "contract": "nu9ve-theme-v1 §4",
+  "note": "Written by hand: a new rule of §4 brings its case.defaults: the app's skin, base and domain options; every other field takes its §4 default (mode system, contrast neutral, texture auto, typography auto, era tinted, icon bender). skins: the ids the app offers, the catalog when a case has none. stored: the saved text (null: nothing saved). written: the canonical bytes (nu9ve-json-v1) of the record read from it.",
+  "defaults": {
+    "skin": "glass",
+    "base": "#3366CC",
+    "app": {
+      "waveform": "bands"
+    }
+  },
+  "catalog": [
+    "glass",
+    "classicMac",
+    "win9x",
+    "terminal",
+    "gothic"
+  ],
+  "cases": [
+    {
+      "name": "nothing saved: the app's defaults",
+      "stored": null,
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "not JSON: the defaults",
+      "stored": "{not json",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "JSON that is not an object: the defaults",
+      "stored": "[1,2]",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "empty object: the defaults, era tinted",
+      "stored": "{}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "every field valid is kept; base in uppercase",
+      "stored": "{\"version\": 1, \"skin\": \"win9x\", \"base\": \"#d66154\", \"mode\": \"dark\", \"contrast\": \"high\", \"texture\": \"dither\", \"typography\": \"pixel\", \"era\": \"original\", \"icon\": \"original\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#D66154\",\"contrast\":\"high\",\"era\":\"original\",\"icon\":\"original\",\"mode\":\"dark\",\"skin\":\"win9x\",\"texture\":\"dither\",\"typography\":\"pixel\",\"version\":1}"
+    },
+    {
+      "name": "each bad field falls back alone; the valid ones stay",
+      "stored": "{\"version\": 1, \"skin\": \"dither\", \"base\": \"red\", \"mode\": \"sepia\", \"contrast\": 3, \"texture\": \"plasma\", \"typography\": \"mono\", \"era\": \"sepia\", \"icon\": \"retro\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"mono\",\"version\":1}"
+    },
+    {
+      "name": "a value of the wrong type is unknown",
+      "stored": "{\"skin\": [\"glass\"], \"base\": 3366204, \"mode\": null, \"era\": true, \"icon\": {\"id\": \"original\"}}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "base without # and with spaces is read",
+      "stored": "{\"base\": \" 2f5bd3 \"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#2F5BD3\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "an 8-digit hex is unknown",
+      "stored": "{\"base\": \"#2F5BD3FF\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "unknown keys are written back as they came, numbers exact",
+      "stored": "{\"version\":1,\"skin\":\"terminal\",\"future\":{\"b\":[1.0,2,\"x\"],\"a\":null},\"sounds\":true}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"future\":{\"a\":null,\"b\":[1.0,2,\"x\"]},\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"terminal\",\"sounds\":true,\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "a newer version is read field by field and written as 1",
+      "stored": "{\"version\": 2, \"mode\": \"light\", \"layout\": \"compact\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"layout\":\"compact\",\"mode\":\"light\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "a catalog skin the app does not offer takes the default",
+      "stored": "{\"skin\": \"gothic\", \"mode\": \"dark\"}",
+      "skins": [
+        "glass",
+        "classicMac",
+        "win9x",
+        "terminal"
+      ],
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"dark\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "an app's own skin it offers is kept",
+      "stored": "{\"skin\": \"paper\"}",
+      "skins": [
+        "paper",
+        "glass",
+        "classicMac",
+        "win9x",
+        "terminal"
+      ],
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"paper\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "a skin id the app does not offer is unknown",
+      "stored": "{\"skin\": \"paper\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "domain options merge over the app's: missing ones keep their default, new ones stay",
+      "stored": "{\"app\": {\"interfaceSounds\": true}}",
+      "written": "{\"app\":{\"interfaceSounds\":true,\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "app that is not an object keeps the app's defaults",
+      "stored": "{\"app\": \"bands\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"neutral\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"auto\",\"typography\":\"auto\",\"version\":1}"
+    },
+    {
+      "name": "an option an app hides is kept: smooth texture, system typography",
+      "stored": "{\"texture\": \"smooth\", \"typography\": \"system\", \"contrast\": \"tonal\"}",
+      "written": "{\"app\":{\"waveform\":\"bands\"},\"base\":\"#3366CC\",\"contrast\":\"tonal\",\"era\":\"tinted\",\"icon\":\"bender\",\"mode\":\"system\",\"skin\":\"glass\",\"texture\":\"smooth\",\"typography\":\"system\",\"version\":1}"
+    }
+  ]
+}

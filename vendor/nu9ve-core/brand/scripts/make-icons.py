@@ -112,10 +112,38 @@ def make_mark(folder, svg):
     with open(path, "w", encoding="utf-8") as f:
         f.write(svg + "\n")
     write_mark_pdf(svg, path, os.path.join(folder, "mark.pdf"))
+    write_stitch(svg, folder)
     for scale in (1, 2, 3):
         height = 20 * scale
         name = f"mark-20{'' if scale == 1 else f'@{scale}x'}.png"
         run("rsvg-convert", "-h", str(height), path, "-o", os.path.join(folder, name))
+
+
+STITCH_WIDTH_MM = 25    # el ancho de referencia de un bordado de pecho
+STITCH_MIN_LINE_MM = 0.4  # el trazo más fino que una máquina de bordar cose limpio a ese ancho
+
+
+def write_stitch(svg, folder):
+    """mark-stitch.svg y .pdf, la marca para bordado (nu9ve-icon-v1 §4): una sola tinta, sin máscara ni recortes,
+    con cada trazo de al menos STITCH_MIN_LINE_MM a STITCH_WIDTH_MM de ancho. Una marca que recorta con negro
+    (neuf, nove) no tiene versión para bordado: se salta."""
+    match = re.search(r"<mask[^>]*><rect[^>]*/>(<g transform=.*</g>)</mask>", svg, re.S)
+    inner = match.group(1) if match else None
+    if inner is None or "#000" in inner or "stroke-dasharray" in inner:
+        return
+    x0, y0, w, h = (float(v) for v in re.search(r'viewBox="([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"', svg).groups())
+    scale = float(re.search(r"scale\(([\d.]+)\)", inner).group(1))
+    floor = STITCH_MIN_LINE_MM * w / STITCH_WIDTH_MM / scale  # en unidades del glifo, antes de su escala
+    def thick(m):
+        return f'stroke-width="{max(float(m.group(1)), floor):.1f}"'
+    body = re.sub(r'stroke-width="([\d.]+)"', thick, inner).replace("#fff", "#000")
+    body = re.sub(r'\s(?:stroke-)?opacity="[\d.]+"', "", body)  # una sola tinta: sin medios tonos
+    head = svg[:svg.index("<defs>")]
+    stitch = head + body + "</svg>\n"
+    path = os.path.join(folder, "mark-stitch.svg")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(stitch)
+    run("rsvg-convert", "-f", "pdf", path, "-o", os.path.join(folder, "mark-stitch.pdf"))
 
 
 def write_mark_pdf(svg, path, pdf):

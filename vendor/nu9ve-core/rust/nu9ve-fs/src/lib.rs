@@ -1,11 +1,13 @@
-//! Durable file operations for the suite (nu9ve-fs-v1).
+//! Durable file operations for the suite (nu9ve-fs-v1), and the common slug of names.
 
 mod lock;
+mod name;
 mod publish;
 mod sync;
 mod verify;
 
 pub use lock::{LockMode, lock, lock_held};
+pub use name::{SLUG_MAX_CHARS, SlugError, slug, slug_checked};
 pub use publish::{Placement, publish_new_locked, rename_new_locked, replace};
 pub use sync::{SyncMode, sync_dir, sync_file};
 pub use verify::{Cache, VerifyFile, uncached, verify_read};

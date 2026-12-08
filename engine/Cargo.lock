@@ -467,6 +467,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nu9ve-json",
+ "unicode-normalization",
  "windows-sys 0.61.2",
 ]
 
@@ -531,10 +532,18 @@ dependencies = [
  "nu9ve-json",
  "nu9ve-kasa",
  "nu9ve-lights",
+ "nu9ve-mcp-server",
  "nu9ve-midi",
  "nu9ve-recording",
  "nu9ve-volumes",
  "security-framework",
+ "serde_json",
+]
+
+[[package]]
+name = "nu9ve-mcp-server"
+version = "0.1.0"
+dependencies = [
  "serde_json",
 ]
 

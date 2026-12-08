@@ -16,16 +16,19 @@ public typealias HapticPhrase = [(at: Double, touch: HapticTouch)]
 
 /// Plays phrases on a Force Touch trackpad. On anything else the system does nothing, so
 /// callers never need to ask. A motor cannot keep up with a pointer crossing a list, so
-/// touches closer than `minimumGap` are dropped.
+/// touches closer than `minimumGap` are dropped. While anything in `playback` plays, every
+/// touch is dropped (nu9ve-sound-v1 §6 and §8), also the later ones of a phrase begun before.
 @MainActor
 public final class HapticPlayer {
     private let perform: @MainActor (HapticTouch) -> Void
     private let minimumGap: Double
     private let clock: @MainActor () -> Double
+    private let playback: PlaybackRegistry?
     private var lastTouch = -Double.infinity
 
-    public convenience init() {
-        self.init(minimumGap: 0.05, clock: { ProcessInfo.processInfo.systemUptime }) { touch in
+    /// `playback` is what keeps it quiet: by default the app's registry; `nil` never stays quiet.
+    public convenience init(playback: PlaybackRegistry? = .shared) {
+        self.init(minimumGap: 0.05, clock: { ProcessInfo.processInfo.systemUptime }, playback: playback) { touch in
             let pattern: NSHapticFeedbackManager.FeedbackPattern
             switch touch {
             case .tick: pattern = .alignment
@@ -36,9 +39,15 @@ public final class HapticPlayer {
         }
     }
 
-    init(minimumGap: Double, clock: @escaping @MainActor () -> Double, perform: @escaping @MainActor (HapticTouch) -> Void) {
+    init(
+        minimumGap: Double,
+        clock: @escaping @MainActor () -> Double,
+        playback: PlaybackRegistry? = nil,
+        perform: @escaping @MainActor (HapticTouch) -> Void
+    ) {
         self.minimumGap = minimumGap
         self.clock = clock
+        self.playback = playback
         self.perform = perform
     }
 
@@ -56,6 +65,7 @@ public final class HapticPlayer {
     }
 
     func touch(_ kind: HapticTouch) {
+        guard playback?.isPlaying != true else { return }
         let now = clock()
         guard now - lastTouch >= minimumGap else { return }
         lastTouch = now

@@ -1,0 +1,1605 @@
+{
+ "automation": [
+  {
+   "inst": 3,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.8448,
+    0.7744,
+    0.9504,
+    1.105,
+    1.0166,
+    1.2376,
+    1.1492
+   ]
+  },
+  {
+   "inst": 4,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.9504,
+    0.88,
+    0.8096,
+    1.2376,
+    1.1492,
+    1.0608,
+    0.9724
+   ]
+  },
+  {
+   "inst": 5,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.8096,
+    0.9856,
+    0.9152,
+    1.0608,
+    0.9724,
+    1.1934,
+    1.105
+   ]
+  },
+  {
+   "inst": 6,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.9152,
+    0.8448,
+    0.7744,
+    1.1934,
+    1.105,
+    1.0166,
+    1.2376
+   ]
+  },
+  {
+   "inst": 7,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.7744,
+    0.9504,
+    0.88,
+    1.0166,
+    1.2376,
+    1.1492,
+    1.0608
+   ]
+  },
+  {
+   "inst": 13,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.9093,
+    0.8507,
+    0.792,
+    1.1787,
+    1.105,
+    1.0313,
+    1.2155
+   ]
+  },
+  {
+   "inst": 14,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.792,
+    0.9387,
+    0.88,
+    1.0313,
+    1.2155,
+    1.1418,
+    1.0682
+   ]
+  },
+  {
+   "inst": 15,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.88,
+    0.7861,
+    1.0208,
+    1.1639,
+    1.0461,
+    0.9282,
+    1.2229
+   ]
+  },
+  {
+   "inst": 16,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.968,
+    0.9093,
+    0.8507,
+    0.9945,
+    1.1787,
+    1.105,
+    1.0313
+   ]
+  },
+  {
+   "inst": 17,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.8331,
+    0.7392,
+    0.9739,
+    1.105,
+    0.9871,
+    1.2818,
+    1.1639
+   ]
+  },
+  {
+   "inst": 19,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.8213,
+    0.968,
+    0.9093,
+    1.0682,
+    0.9945,
+    1.1787,
+    1.105
+   ]
+  },
+  {
+   "inst": 20,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.9269,
+    0.8331,
+    0.7392,
+    1.2229,
+    1.105,
+    0.9871,
+    1.2818
+   ]
+  },
+  {
+   "inst": 21,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.7392,
+    0.9739,
+    0.88,
+    0.9871,
+    1.2818,
+    1.1639,
+    1.0461
+   ]
+  },
+  {
+   "inst": 21,
+   "param": "gain",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.95,
+    1.1,
+    1.0,
+    0.9,
+    1.05,
+    0.95,
+    1.1
+   ]
+  },
+  {
+   "inst": 22,
+   "param": "cutoff",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    0.88,
+    0.7861,
+    1.0208,
+    1.1639,
+    1.0461,
+    0.9282,
+    1.2229
+   ]
+  },
+  {
+   "inst": 22,
+   "param": "gain",
+   "t": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "v": [
+    1.0,
+    0.9,
+    1.05,
+    0.95,
+    1.1,
+    1.0,
+    0.9
+   ]
+  },
+  {
+   "inst": 8,
+   "param": "send:delay",
+   "t": [
+    0,
+    1.18,
+    1.22,
+    2.1,
+    2.6
+   ],
+   "v": [
+    1,
+    1,
+    2.2,
+    2.2,
+    1
+   ]
+  }
+ ],
+ "buses": {
+  "hall": {
+   "damp": 5200,
+   "predelay": 0.022,
+   "rt60": 2.6,
+   "size": 1
+  },
+  "room": {
+   "damp": 6500,
+   "rt60": 0.8,
+   "size": 0.5
+  },
+  "space": {
+   "damp": 4200,
+   "predelay": 0.045,
+   "rt60": 6.5,
+   "size": 1.6
+  }
+ },
+ "delay_segments": [
+  [
+   0,
+   0.375,
+   0.375,
+   0.36,
+   4200
+  ]
+ ],
+ "duration": 3,
+ "events": [
+  [
+   0.0,
+   0.15,
+   23,
+   50,
+   0.95,
+   0
+  ],
+  [
+   0.0,
+   0.4,
+   0,
+   36,
+   0.752,
+   -0.4
+  ],
+  [
+   0.0,
+   0.4,
+   20,
+   59,
+   0.752,
+   -0.4
+  ],
+  [
+   0.06,
+   0.4,
+   1,
+   41,
+   0.752,
+   -0.2
+  ],
+  [
+   0.06,
+   0.4,
+   21,
+   64,
+   0.752,
+   -0.2
+  ],
+  [
+   0.12,
+   0.4,
+   2,
+   46,
+   0.752,
+   0.0
+  ],
+  [
+   0.12,
+   0.4,
+   22,
+   57,
+   0.752,
+   0.0
+  ],
+  [
+   0.18,
+   0.4,
+   3,
+   58,
+   0.752,
+   0.2
+  ],
+  [
+   0.24,
+   0.4,
+   4,
+   63,
+   0.752,
+   0.4
+  ],
+  [
+   0.3,
+   0.4,
+   5,
+   56,
+   0.752,
+   -0.4
+  ],
+  [
+   0.36,
+   0.4,
+   6,
+   61,
+   0.752,
+   -0.2
+  ],
+  [
+   0.375,
+   0.15,
+   23,
+   50,
+   0.8,
+   0
+  ],
+  [
+   0.42,
+   0.4,
+   7,
+   66,
+   0.752,
+   0.0
+  ],
+  [
+   0.48,
+   0.4,
+   8,
+   59,
+   0.752,
+   0.2
+  ],
+  [
+   0.54,
+   0.4,
+   9,
+   64,
+   0.752,
+   0.4
+  ],
+  [
+   0.6,
+   0.4,
+   10,
+   57,
+   0.752,
+   -0.4
+  ],
+  [
+   0.66,
+   0.4,
+   11,
+   62,
+   0.752,
+   -0.2
+  ],
+  [
+   0.72,
+   0.4,
+   12,
+   55,
+   0.752,
+   0.0
+  ],
+  [
+   0.75,
+   0.15,
+   23,
+   50,
+   0.95,
+   0
+  ],
+  [
+   0.78,
+   0.4,
+   13,
+   60,
+   0.752,
+   0.2
+  ],
+  [
+   0.84,
+   0.4,
+   14,
+   65,
+   0.752,
+   0.4
+  ],
+  [
+   0.9,
+   0.4,
+   15,
+   58,
+   0.752,
+   -0.4
+  ],
+  [
+   0.96,
+   0.4,
+   16,
+   63,
+   0.752,
+   -0.2
+  ],
+  [
+   1.02,
+   0.4,
+   17,
+   56,
+   0.752,
+   0.0
+  ],
+  [
+   1.08,
+   0.4,
+   18,
+   61,
+   0.752,
+   0.2
+  ],
+  [
+   1.125,
+   0.15,
+   23,
+   50,
+   0.8,
+   0
+  ],
+  [
+   1.14,
+   0.06,
+   20,
+   64,
+   0.5712,
+   -0.4
+  ],
+  [
+   1.14,
+   0.4,
+   19,
+   66,
+   0.752,
+   0.4
+  ],
+  [
+   1.2,
+   0.06,
+   21,
+   57,
+   0.5712,
+   -0.2
+  ],
+  [
+   1.2,
+   0.9,
+   0,
+   43,
+   0.816,
+   -0.4
+  ],
+  [
+   1.2,
+   0.9,
+   20,
+   66,
+   0.816,
+   -0.4
+  ],
+  [
+   1.26,
+   0.06,
+   22,
+   62,
+   0.5712,
+   0.0
+  ],
+  [
+   1.26,
+   0.9,
+   1,
+   36,
+   0.816,
+   -0.2
+  ],
+  [
+   1.26,
+   0.9,
+   21,
+   59,
+   0.816,
+   -0.2
+  ],
+  [
+   1.32,
+   0.06,
+   3,
+   63,
+   0.5712,
+   0.2
+  ],
+  [
+   1.32,
+   0.9,
+   2,
+   41,
+   0.816,
+   0.0
+  ],
+  [
+   1.32,
+   0.9,
+   22,
+   64,
+   0.816,
+   0.0
+  ],
+  [
+   1.38,
+   0.06,
+   4,
+   56,
+   0.5712,
+   0.4
+  ],
+  [
+   1.38,
+   0.9,
+   3,
+   65,
+   0.816,
+   0.2
+  ],
+  [
+   1.44,
+   0.06,
+   5,
+   61,
+   0.5712,
+   -0.4
+  ],
+  [
+   1.44,
+   0.9,
+   4,
+   58,
+   0.816,
+   0.4
+  ],
+  [
+   1.5,
+   0.06,
+   6,
+   54,
+   0.5712,
+   -0.2
+  ],
+  [
+   1.5,
+   0.15,
+   23,
+   50,
+   0.95,
+   0
+  ],
+  [
+   1.5,
+   0.9,
+   5,
+   63,
+   0.816,
+   -0.4
+  ],
+  [
+   1.56,
+   0.06,
+   7,
+   59,
+   0.5712,
+   0.0
+  ],
+  [
+   1.56,
+   0.9,
+   6,
+   56,
+   0.816,
+   -0.2
+  ],
+  [
+   1.62,
+   0.06,
+   8,
+   64,
+   0.5712,
+   0.2
+  ],
+  [
+   1.62,
+   0.9,
+   7,
+   61,
+   0.816,
+   0.0
+  ],
+  [
+   1.68,
+   0.06,
+   9,
+   57,
+   0.5712,
+   0.4
+  ],
+  [
+   1.68,
+   0.9,
+   8,
+   66,
+   0.816,
+   0.2
+  ],
+  [
+   1.74,
+   0.06,
+   10,
+   62,
+   0.5712,
+   -0.4
+  ],
+  [
+   1.74,
+   0.9,
+   9,
+   59,
+   0.816,
+   0.4
+  ],
+  [
+   1.8,
+   0.06,
+   11,
+   55,
+   0.5712,
+   -0.2
+  ],
+  [
+   1.8,
+   0.9,
+   10,
+   64,
+   0.816,
+   -0.4
+  ],
+  [
+   1.86,
+   0.06,
+   12,
+   60,
+   0.5712,
+   0.0
+  ],
+  [
+   1.86,
+   0.9,
+   11,
+   57,
+   0.816,
+   -0.2
+  ],
+  [
+   1.875,
+   0.15,
+   23,
+   50,
+   0.8,
+   0
+  ],
+  [
+   1.92,
+   0.06,
+   13,
+   53,
+   0.5712,
+   0.2
+  ],
+  [
+   1.92,
+   0.9,
+   12,
+   62,
+   0.816,
+   0.0
+  ],
+  [
+   1.98,
+   0.06,
+   14,
+   58,
+   0.5712,
+   0.4
+  ],
+  [
+   1.98,
+   0.9,
+   13,
+   55,
+   0.816,
+   0.2
+  ],
+  [
+   2.04,
+   0.06,
+   15,
+   63,
+   0.5712,
+   -0.4
+  ],
+  [
+   2.04,
+   0.9,
+   14,
+   60,
+   0.816,
+   0.4
+  ],
+  [
+   2.1,
+   0.06,
+   16,
+   56,
+   0.5712,
+   -0.2
+  ],
+  [
+   2.1,
+   0.9,
+   15,
+   65,
+   0.816,
+   -0.4
+  ],
+  [
+   2.16,
+   0.06,
+   17,
+   61,
+   0.5712,
+   0.0
+  ],
+  [
+   2.16,
+   0.9,
+   16,
+   58,
+   0.816,
+   -0.2
+  ],
+  [
+   2.22,
+   0.06,
+   18,
+   54,
+   0.5712,
+   0.2
+  ],
+  [
+   2.22,
+   0.9,
+   17,
+   63,
+   0.816,
+   0.0
+  ],
+  [
+   2.25,
+   0.15,
+   23,
+   50,
+   0.95,
+   0
+  ],
+  [
+   2.28,
+   0.06,
+   19,
+   59,
+   0.5712,
+   0.4
+  ],
+  [
+   2.28,
+   0.9,
+   18,
+   56,
+   0.816,
+   0.2
+  ],
+  [
+   2.34,
+   0.9,
+   19,
+   61,
+   0.816,
+   0.4
+  ],
+  [
+   2.625,
+   0.15,
+   23,
+   50,
+   0.8,
+   0
+  ]
+ ],
+ "instruments": [
+  {
+   "gain_db": -6,
+   "id": "tuba-low",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "air": 0.45,
+    "attack": 0.05,
+    "body_hz": 170,
+    "body_mix": 0.55,
+    "brightness": 0.95,
+    "model": "horn",
+    "players": 1,
+    "release": 0.16,
+    "sub": 0.6,
+    "swell": 0.25,
+    "vibrato": 0.025,
+    "vibrato_delay": 0.55
+   },
+   "sends": {},
+   "stem": "bass"
+  },
+  {
+   "gain_db": -6,
+   "id": "tuba",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "air": 0.5,
+    "attack": 0.045,
+    "body_hz": 230,
+    "body_mix": 0.5,
+    "brightness": 0.8,
+    "model": "horn",
+    "players": 1,
+    "release": 0.14,
+    "sub": 0.35,
+    "swell": 0.2,
+    "vibrato": 0.03,
+    "vibrato_delay": 0.5
+   },
+   "sends": {},
+   "stem": "bass"
+  },
+  {
+   "gain_db": -6,
+   "id": "baritone",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "air": 0.35,
+    "attack": 0.035,
+    "body_hz": 430,
+    "body_mix": 0.5,
+    "brightness": 0.85,
+    "detune": 6,
+    "model": "horn",
+    "players": 2,
+    "release": 0.2,
+    "spread": 0.3,
+    "swell": 0.35,
+    "vibrato": 0.04,
+    "vibrato_delay": 0.5
+   },
+   "sends": {
+    "hall": 0.12,
+    "room": 0.15
+   },
+   "stem": "bass"
+  },
+  {
+   "gain_db": -6,
+   "id": "trumpet",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "air": 0.3,
+    "attack": 0.022,
+    "body_hz": 1250,
+    "body_mix": 0.45,
+    "brightness": 1.15,
+    "detune": 7,
+    "model": "horn",
+    "players": 2,
+    "release": 0.22,
+    "spread": 0.45,
+    "swell": 0.5,
+    "vibrato": 0.15,
+    "vibrato_delay": 0.26,
+    "vibrato_rate": 5.5
+   },
+   "sends": {
+    "hall": 0.34,
+    "room": 0.18,
+    "space": 0.1
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "reeds",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "air": 0.14,
+    "attack": 0.035,
+    "body_hz": 900,
+    "body_mix": 0.35,
+    "brightness": 0.85,
+    "chiff": 0.6,
+    "detune": 11,
+    "model": "horn",
+    "players": 3,
+    "release": 0.09,
+    "scoop": 0,
+    "spread": 0.35,
+    "swell": 0.55,
+    "vibrato": 0
+   },
+   "sends": {
+    "delay": 0.34,
+    "hall": 0.14,
+    "room": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "trombones",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "air": 0.35,
+    "attack": 0.03,
+    "body_hz": 520,
+    "body_mix": 0.5,
+    "brightness": 0.9,
+    "detune": 9,
+    "model": "horn",
+    "players": 3,
+    "release": 0.25,
+    "spread": 0.8,
+    "swell": 0.4,
+    "vibrato": 0.05,
+    "vibrato_delay": 0.5
+   },
+   "sends": {
+    "hall": 0.32,
+    "room": 0.2
+   },
+   "stem": "harmony"
+  },
+  {
+   "gain_db": -6,
+   "id": "horn-stab",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "attack": 0.018,
+    "body_hz": 520,
+    "model": "horn",
+    "players": 4,
+    "release": 0.16,
+    "swell": 0
+   },
+   "sends": {
+    "hall": 0.2,
+    "room": 0.22
+   },
+   "stem": "harmony"
+  },
+  {
+   "gain_db": -6,
+   "id": "brass",
+   "kind": "brass",
+   "pan": 0,
+   "params": {
+    "brightness": 0.6
+   },
+   "sends": {
+    "hall": 0.25,
+    "room": 0.2
+   },
+   "stem": "harmony"
+  },
+  {
+   "gain_db": -6,
+   "id": "lead",
+   "kind": "modal",
+   "pan": 0,
+   "params": {
+    "brightness": 0.6,
+    "decay": 1.2,
+    "material": "marimba",
+    "strike": 0.35
+   },
+   "sends": {
+    "delay": 0.14,
+    "hall": 0.25,
+    "room": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "vibes",
+   "kind": "modal",
+   "pan": 0,
+   "params": {
+    "brightness": 0.55,
+    "decay": 2.8,
+    "material": "vibes",
+    "strike": 0.2
+   },
+   "sends": {
+    "delay": 0.18,
+    "hall": 0.4,
+    "space": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "kalimba",
+   "kind": "modal",
+   "pan": 0,
+   "params": {
+    "brightness": 0.65,
+    "decay": 1.5,
+    "material": "kalimba",
+    "strike": 0.4
+   },
+   "sends": {
+    "delay": 0.22,
+    "hall": 0.3,
+    "room": 0.15
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "steel",
+   "kind": "modal",
+   "pan": 0,
+   "params": {
+    "brightness": 0.7,
+    "decay": 1.7,
+    "material": "steel",
+    "strike": 0.3
+   },
+   "sends": {
+    "delay": 0.16,
+    "hall": 0.3,
+    "room": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "harp",
+   "kind": "pluck",
+   "pan": 0,
+   "params": {
+    "body": 0.3,
+    "body_hz": 240,
+    "brightness": 0.6,
+    "decay": 1.6,
+    "lowpass": 6500
+   },
+   "sends": {
+    "delay": 0.2,
+    "hall": 0.3,
+    "room": 0.18
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "hollow",
+   "kind": "lead",
+   "pan": 0,
+   "params": {
+    "attack": 0.02,
+    "cutoff": 1900,
+    "env_amount": 0.6,
+    "f_decay": 0.35,
+    "release": 0.2,
+    "resonance": 0.1,
+    "vibrato": 0.16,
+    "vibrato_delay": 0.22,
+    "wave": "square"
+   },
+   "sends": {
+    "delay": 0.22,
+    "hall": 0.3
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "theremin",
+   "kind": "lead",
+   "pan": 0,
+   "params": {
+    "attack": 0.06,
+    "decay": 0.3,
+    "release": 0.35,
+    "sustain": 0.9,
+    "vibrato": 0.3,
+    "vibrato_delay": 0.12,
+    "vibrato_rate": 5.8,
+    "wave": "sine"
+   },
+   "sends": {
+    "delay": 0.25,
+    "hall": 0.45,
+    "space": 0.15
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "organ",
+   "kind": "pad",
+   "pan": 0,
+   "params": {
+    "attack": 0.015,
+    "cutoff": 3000,
+    "decay": 0.4,
+    "detune": 4,
+    "env_amount": 0.2,
+    "layer_mix": 0.22,
+    "layer_semi": -12,
+    "layer_wave": "sine",
+    "lfo2_pan": 0.3,
+    "lfo2_pitch": 7,
+    "lfo2_rate": 5.8,
+    "lfo_depth": 0,
+    "pwm": 0.12,
+    "release": 0.2,
+    "resonance": 0.05,
+    "sub": 0.2,
+    "sustain": 0.95,
+    "unison": 3,
+    "wave": "square",
+    "width": 0.8
+   },
+   "sends": {
+    "hall": 0.3,
+    "room": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "acid",
+   "kind": "lead",
+   "pan": 0,
+   "params": {
+    "attack": 0.004,
+    "cutoff": 700,
+    "drive": 0.5,
+    "env_amount": 2.6,
+    "f_decay": 0.16,
+    "release": 0.12,
+    "resonance": 0.72,
+    "vibrato": 0,
+    "wave": "saw"
+   },
+   "sends": {
+    "delay": 0.3,
+    "room": 0.1
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "voice",
+   "kind": "pad",
+   "pan": 0,
+   "params": {
+    "attack": 0.03,
+    "cutoff": 3000,
+    "decay": 0.2,
+    "detune": 8,
+    "drift": 9,
+    "lfo_depth": 0,
+    "release": 0.22,
+    "sustain": 0.7,
+    "unison": 2,
+    "vibrato": 0.2,
+    "vowel": "a",
+    "vowel_mix": 0.9,
+    "wave": "saw"
+   },
+   "sends": {
+    "delay": 0.2,
+    "hall": 0.35
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "rhodes",
+   "kind": "keys",
+   "pan": 0,
+   "params": {
+    "decay": 2.6,
+    "drive": 0.22,
+    "index": 1.7,
+    "tine": 0.4,
+    "tremolo": 0.16
+   },
+   "sends": {
+    "delay": 0.1,
+    "hall": 0.2,
+    "room": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "chip",
+   "kind": "lead",
+   "pan": 0,
+   "params": {
+    "attack": 0.006,
+    "decay": 0.3,
+    "duty": 0.25,
+    "release": 0.12,
+    "sustain": 0.75,
+    "vibrato": 0.2,
+    "vibrato_delay": 0.2,
+    "vibrato_rate": 5.6,
+    "wave": "chip"
+   },
+   "sends": {
+    "delay": 0.32,
+    "hall": 0.26,
+    "space": 0.1
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -6,
+   "id": "accordion",
+   "kind": "pad",
+   "pan": 0,
+   "params": {
+    "attack": 0.025,
+    "cutoff": 2400,
+    "decay": 0.3,
+    "detune": 16,
+    "drive": 0.15,
+    "env_amount": 0.5,
+    "f_attack": 0.02,
+    "f_decay": 0.3,
+    "f_sustain": 0.7,
+    "layer_mix": 0.14,
+    "layer_semi": 12,
+    "layer_wave": "saw",
+    "lfo2_pan": 0.08,
+    "lfo2_pitch": 4,
+    "lfo2_rate": 5.6,
+    "lfo_depth": 0,
+    "release": 0.12,
+    "resonance": 0.12,
+    "sustain": 0.9,
+    "unison": 3,
+    "vibrato": 0.05,
+    "wave": "square",
+    "width": 0.5
+   },
+   "sends": {
+    "delay": 0.38,
+    "room": 0.2
+   },
+   "stem": "lead"
+  },
+  {
+   "gain_db": -8,
+   "id": "pad",
+   "kind": "pad",
+   "pan": 0,
+   "params": {
+    "attack": 0.22,
+    "cutoff": 910,
+    "detune": 12,
+    "drift": 6,
+    "env_amount": 2.3,
+    "layer_mix": 0.14,
+    "layer_semi": 12,
+    "layer_wave": "square",
+    "release": 0.6,
+    "unison": 4,
+    "wave": "saw"
+   },
+   "sends": {
+    "hall": 0.3
+   },
+   "stem": "harmony"
+  },
+  {
+   "gain_db": -8,
+   "id": "strings",
+   "kind": "strings",
+   "pan": 0,
+   "params": {
+    "attack": 0.4,
+    "brightness": 0.55,
+    "release": 0.7,
+    "spiccato": 0,
+    "vibrato": 0.09
+   },
+   "sends": {
+    "hall": 0.45,
+    "space": 0.15
+   },
+   "stem": "harmony"
+  },
+  {
+   "gain_db": -9,
+   "id": "tambora",
+   "kind": "drum",
+   "pan": 0,
+   "params": {
+    "kind": "tambora"
+   },
+   "sends": {
+    "room": 0.15
+   },
+   "stem": "drums"
+  }
+ ],
+ "master": {
+  "ceiling_db": -1,
+  "drum_clip": 1,
+  "gain_db": -8,
+  "glue_ratio": 1.8,
+  "glue_threshold_db": -22,
+  "high_shelf_db": 1.5,
+  "low_shelf_db": 0,
+  "soft_clip": 0.25,
+  "tape": 0.15
+ },
+ "pump_release": 0.225,
+ "revision": 4,
+ "sample_rate": 48000,
+ "schema": "second-score-v1",
+ "seed": 13,
+ "space_duck": 0.22,
+ "stem_fx": {
+  "bass": {
+   "bell_db": -1.5,
+   "bell_hz": 260,
+   "drive": 0.5,
+   "drive_mix": 0.18,
+   "highpass": 30,
+   "mono_below": 150
+  },
+  "drums": {
+   "bell_db": -2,
+   "bell_hz": 380,
+   "bell_q": 1,
+   "drive": 0.6,
+   "drive_mix": 0.22,
+   "gain_db": -1.5,
+   "high_shelf_db": 1.5,
+   "high_shelf_hz": 9000,
+   "highpass": 28,
+   "low_shelf_db": -1,
+   "low_shelf_hz": 60
+  },
+  "fx": {
+   "highpass": 35
+  },
+  "harmony": {
+   "bell_db": -2.5,
+   "bell_hz": 320,
+   "bell_q": 0.8,
+   "gain_db": 2,
+   "high_shelf_db": 2,
+   "high_shelf_hz": 7000,
+   "highpass": 140,
+   "width": 1.2
+  },
+  "lead": {
+   "bell_db": 1.8,
+   "bell_hz": 2800,
+   "bell_q": 0.7,
+   "gain_db": 1,
+   "high_shelf_db": 1,
+   "high_shelf_hz": 9000,
+   "highpass": 170
+  },
+  "space": {
+   "bell_db": -2,
+   "bell_hz": 500,
+   "highpass": 220,
+   "width": 1.15
+  },
+  "texture": {
+   "gain_db": 2,
+   "highpass": 180,
+   "width": 1.25
+  }
+ }
+}

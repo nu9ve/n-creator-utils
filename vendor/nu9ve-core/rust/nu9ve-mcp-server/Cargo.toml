@@ -1,0 +1,18 @@
+[package]
+name = "nu9ve-mcp-server"
+description = "An app's own MCP server over stdio: JSON-RPC 2.0 lines, the four tool levels, untrusted text and bounded output (nu9ve-mcp-v1)"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# JSON-RPC messages, tool schemas and replies. Same version as the rest of the workspace. MIT or Apache-2.0.
+serde_json = "=1.0.157"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

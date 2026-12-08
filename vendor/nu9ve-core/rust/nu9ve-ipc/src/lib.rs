@@ -2,8 +2,10 @@
 //! nu9ve-engine-v1 frames on a socket.
 //!
 //! An engine announces itself with [`Registration::register`]; a client lists the
-//! folder with [`scan`] and talks to a live engine with [`request`].
+//! folder with [`scan`] and talks to a live engine with [`request`]. [`child`] launches an
+//! engine as a child that speaks lines, and routes to a live engine first when it can.
 
+pub mod child;
 mod client;
 pub mod installed;
 mod process;

@@ -1,6 +1,6 @@
 [package]
 name = "nu9ve-fs"
-description = "Durable file writes, exclusive publication, locks and verification reads (nu9ve-fs-v1)"
+description = "Durable file writes, exclusive publication, locks and verification reads (nu9ve-fs-v1), and the common slug"
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.0"
@@ -10,6 +10,8 @@ publish = false
 [dependencies]
 # Generador del sistema para los nombres de temporales, sin añadir otro generador.
 nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
+# NFC de `slug`, para que un nombre en NFD (HFS+) dé el mismo slug. MIT o Apache-2.0; arrastra tinyvec.
+unicode-normalization = "=0.1.26"
 
 [target.'cfg(unix)'.dependencies]
 # fsync, opciones de caché y rename exclusivo del sistema.

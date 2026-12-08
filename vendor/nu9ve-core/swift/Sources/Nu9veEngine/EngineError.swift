@@ -28,6 +28,29 @@ public struct EngineError: Error, Sendable, Equatable, CustomStringConvertible {
     /// It was not admitted, so it did not run (§6.5): resending it, a write too, is safe.
     public var wasNotAdmitted: Bool { origin == .engine && code == "engine_busy" }
 
+    /// What to tell the person when the engine is busy or late (§6.5), in Spanish or English, so each
+    /// app does not write its own: `engine_busy`, `response_timeout` and this client's own `timeout`.
+    /// `nil` for any other error. `language` is a BCP 47 tag; without one, the first preferred language.
+    public func busyExplanation(language: String? = nil) -> String? {
+        let spanish = (language ?? Locale.preferredLanguages.first ?? "es").lowercased().hasPrefix("es")
+        switch (origin, code) {
+        case (.engine, "engine_busy"):
+            return spanish
+                ? "El motor está ocupado con otra tarea. Se actualiza solo cuando termine."
+                : "The engine is busy with another task. This updates by itself when it is done."
+        case (.engine, "response_timeout"):
+            return spanish
+                ? "El motor empezó y todavía no termina. Revisa el resultado antes de repetirlo."
+                : "The engine started and has not finished yet. Check the result before trying again."
+        case (.client, Code.timeout):
+            return spanish
+                ? "El motor tarda en contestar. Sigue conectado; se actualiza solo cuando responda."
+                : "The engine is slow to answer. It is still connected; this updates once it replies."
+        default:
+            return nil
+        }
+    }
+
     public init(engine error: EngineObject) {
         code = error["code"]?.stringValue ?? "internal_error"
         message = error["message"]?.stringValue ?? ""

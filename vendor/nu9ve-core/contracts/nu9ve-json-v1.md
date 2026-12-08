@@ -87,11 +87,11 @@ Para bytes que no son un valor canónico (un archivo de esquema, un texto ya ser
 
 ## 7. Ids
 
-| Id | Forma | Python | Rust |
-| --- | --- | --- | --- |
-| Aleatorio | UUID versión 4, variante RFC 4122, en minúsculas con guiones (`8-4-4-4-12`), del generador del sistema | `str(uuid.uuid4())` | `uid()`: `/dev/urandom`, o `BCryptGenRandom` en Windows |
-| Por nombre | UUID versión 5 (SHA-1 del espacio de nombres más el nombre en UTF-8) | `str(uuid.uuid5(ns, name))` | `uuid5(&ns, name)` |
-| De contenido | UUID 5 en `NAMESPACE_URL` del **digest** del valor | `str(uuid.uuid5(uuid.NAMESPACE_URL, digest(value)))` | `uuid5(&NAMESPACE_URL, &digest(&value))` |
+| Id | Forma | Python | Rust | Swift (`Nu9veJSON`) |
+| --- | --- | --- | --- | --- |
+| Aleatorio | UUID versión 4, variante RFC 4122, en minúsculas con guiones (`8-4-4-4-12`), del generador del sistema | `str(uuid.uuid4())` | `uid()`: `/dev/urandom`, o `BCryptGenRandom` en Windows | `uid()`: `SystemRandomNumberGenerator` |
+| Por nombre | UUID versión 5 (SHA-1 del espacio de nombres más el nombre en UTF-8) | `str(uuid.uuid5(ns, name))` | `uuid5(&ns, name)` | `uuid5(namespace: ns, name: name)` |
+| De contenido | UUID 5 en `NAMESPACE_URL` del **digest** del valor | `str(uuid.uuid5(uuid.NAMESPACE_URL, digest(value)))` | `uuid5(&NAMESPACE_URL, &digest(&value))` | `contentID(value)` |
 
 - El espacio de nombres de la suite es `uuid.NAMESPACE_URL` (`6ba7b811-9dad-11d1-80b4-00c04fd430c8`). Otro espacio sólo cuando el id cuelga de otro id (nüün: una operación dentro de un plan usa el id del plan como espacio).
 - SHA-1 sirve aquí **sólo** para ids por nombre, porque así lo define el UUID 5. **No debe** usarse para integridad: para eso está el digest.
@@ -99,13 +99,13 @@ Para bytes que no son un valor canónico (un archivo de esquema, un texto ya ser
 
 ## 8. Límites conocidos
 
-Entradas en las que hoy las implementaciones **no** coinciden. Ningún productor de la suite **debe** escribirlas; están en `limits` de los vectores, y la prueba de Rust falla el día que coincidan, para pasarlas a `accepted`.
+Entradas en las que hoy las implementaciones **no** coinciden. Ningún productor de la suite **debe** escribirlas; están en `limits` de los vectores, y la prueba de Rust falla el día que coincidan, para pasarlas a `accepted`. La de Swift comprueba que ahí da lo mismo que Python.
 
-| Entrada | Python | `nu9ve-json` hoy | Por qué |
-| --- | --- | --- | --- |
-| `-0` (entero) | `0` | `-0.0` | `serde_json` lee `-0` como double |
-| Enteros fuera de `i64`/`u64` (`18446744073709551616`) | el entero exacto | un double (`1.8446744073709552e+19`) | `serde_json` sin `arbitrary_precision` |
-| Un decimal que cae justo entre dos doubles con más de 17 dígitos (`9007199254740993.0`, `12345678901234567.0`) | redondea al par | a veces al otro | `serde_json` sin `float_roundtrip` no siempre redondea bien |
+| Entrada | Python | `nu9ve-json` hoy | `Nu9veJSON` (Swift) | Por qué |
+| --- | --- | --- | --- | --- |
+| `-0` (entero) | `0` | `-0.0` | `0`, como Python | `serde_json` lee `-0` como double |
+| Enteros fuera de `i64`/`u64` (`18446744073709551616`) | el entero exacto | un double (`1.8446744073709552e+19`) | el entero exacto, como Python, hasta sus 4300 dígitos | `serde_json` sin `arbitrary_precision` |
+| Un decimal que cae justo entre dos doubles con más de 17 dígitos (`9007199254740993.0`, `12345678901234567.0`) | redondea al par | a veces al otro | redondea al par, como Python | `serde_json` sin `float_roundtrip` no siempre redondea bien |
 
 **Con `arbitrary_precision`.** Cargo une las features de `serde_json` en todo el binario, así que una app que las activa (Clipper: `arbitrary_precision` y `preserve_order`) compila `nu9ve-json` con ellas. Medido el 2026-11-16: todos los vectores `accepted` siguen dando los mismos bytes y digests que Python. Cambian dos cosas del lector: el entero `-0` se escribe `0`, como en Python, y `1e400` se lee en vez de rechazarse. Esa app **no debe** pasar a `canonical` ni a `digest` valores leídos de afuera sin rechazar antes los números que no caben en un double.
 
@@ -115,10 +115,10 @@ Lo que sí está garantizado: todo texto que escribe esta regla se relee igual. 
 
 Un error tiene un **código estable** en `snake_case` (`read_only`, `unsafe_path`, `random_unavailable`) y un **mensaje** para personas, en el idioma de la app. El código es lo que el programa compara; el mensaje puede cambiar.
 
-| Python | Rust |
-| --- | --- |
-| `MediaError(code, message)` | `nu9ve_json::Error { code, message }` |
-| `require(condition, code, message)` | `require(condition, code, message)?` |
+| Python | Rust | Swift |
+| --- | --- | --- |
+| `MediaError(code, message)` | `nu9ve_json::Error { code, message }` | `CodedError(code, message)` |
+| `require(condition, code, message)` | `require(condition, code, message)?` | `try require(condition, code, message)` |
 
 En el transporte de líneas (`rpc-serve` de nüün), cada respuesta es un objeto JSON en una línea, con el `id` de la petición (o `null`) y una de dos formas:
 
@@ -129,7 +129,7 @@ En el transporte de líneas (`rpc-serve` de nüün), cada respuesta es un objeto
 
 - **Debe** haber `ok`, y exactamente uno de `data` o `error`.
 - `error` tiene `code` y `message`, los dos cadenas. Detalles extra, si alguna vez hacen falta, van en un campo nuevo de `error`, nunca en el mensaje.
-- En Rust: `ok_envelope(&id, data)` y `error_envelope(&id, &error)`.
+- En Rust: `ok_envelope(&id, data)` y `error_envelope(&id, &error)`. En Swift: `okEnvelope(id:data:)` y `errorEnvelope(id:error:)`.
 - La línea en el cable no tiene por qué ser canónica. Cuando un sobre se guarda o se firma, sí: se escribe con §1.
 
 El protocolo de un motor detrás de una app usa este sobre: [nu9ve-engine-v1 §3](nu9ve-engine-v1.md#3-respuesta). Cómo llega a él una app que hoy responde con otro está en su §12.

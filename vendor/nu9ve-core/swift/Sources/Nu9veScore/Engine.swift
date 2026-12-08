@@ -242,7 +242,10 @@ public final class ScoreEngine {
         case "guitar": return GuitarVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
         case "piano": return PianoVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
         case "strings": return StringsVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
-        case "brass": return BrassVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
+        case "brass":
+            // ``model: "horn"`` is the acoustic player; anything else is the original synth section.
+            if spec.params.s("model", "") == "horn" { return HornVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed) }
+            return BrassVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
         case "growl": return GrowlVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
         case "logdrum": return LogDrumVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
         case "fx": return FxVoice(event: event, spec: spec, sampleRate: sampleRate, seed: seed)

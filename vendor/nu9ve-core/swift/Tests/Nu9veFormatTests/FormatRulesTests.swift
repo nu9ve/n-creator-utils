@@ -107,6 +107,28 @@ private let frequency = ParamSpec(id: "frequency", label: "Frecuencia", min: 20,
     #expect(!Instant.label("2026-11-22T18:30:00Z", locale: Locale(identifier: "es_MX")).isEmpty)
 }
 
+@Test func aDateReadsLikeTheTextItCameFrom() throws {
+    let zones = try ["UTC", "America/Hermosillo", "Europe/Madrid", "Asia/Kolkata"].map { try #require(TimeZone(identifier: $0)) }
+    let locales = ["es_MX", "en_US", "ja_JP"].map { Locale(identifier: $0) }
+    let raws = ["2026-11-22T18:30:00Z", "2026-03-29T01:00:00+01:00", "1970-01-01T00:00Z", "2026-12-31T23:59:59.999-0800"]
+    for raw in raws {
+        let date = try #require(Instant.date(raw))
+        for zone in zones {
+            for locale in locales {
+                #expect(Instant.label(date, locale: locale, timeZone: zone) == Instant.label(raw, locale: locale, timeZone: zone))
+                #expect(
+                    Instant.label(date, date: .complete, time: .omitted, locale: locale, timeZone: zone)
+                        == Instant.label(raw, date: .complete, time: .omitted, locale: locale, timeZone: zone)
+                )
+            }
+        }
+    }
+    let madrid = try #require(TimeZone(identifier: "Europe/Madrid"))
+    let summer = try #require(Instant.date("2026-03-29T01:00:00Z"))
+    #expect(Instant.label(summer, date: .omitted, time: .shortened, locale: Locale(identifier: "es_ES"), timeZone: madrid) == "3:00")
+    #expect(Instant.label(Date(timeIntervalSince1970: 0)) == Instant.label("1970-01-01T00:00:00Z"), "the viewer's zone and language by default")
+}
+
 @Test func aRangeIncludesItsStartAndNotItsEnd() {
     let range = InstantRange(start: 10, end: 20)
     #expect(range.isValid)

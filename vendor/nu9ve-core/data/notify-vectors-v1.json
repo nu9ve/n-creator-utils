@@ -1,0 +1,2017 @@
+{
+  "version": 1,
+  "about": "Vectores de nu9ve-notifications-v1 §2, §3, §4, §5 y §8: la cola de avisos, limpiar texto observado, el plan y el permiso. Los corren nu9ve-notify (Rust) y Nu9veNotify (Swift). t en segundos desde la época; limits cambia sólo lo que nombra.",
+  "defaults": {
+    "per_window": 30,
+    "window_s": 3600,
+    "expiry_s": 43200,
+    "retries_s": [
+      30,
+      120,
+      300,
+      900,
+      1800
+    ],
+    "history": 100
+  },
+  "queue": [
+    {
+      "name": "a waiting copy with the same identifier is replaced; one already sending is not",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "first",
+          "kind": "first",
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1,
+          "op": "offer",
+          "id": "app.a",
+          "title": "second",
+          "kind": "second",
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "replaced"
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": "second",
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            }
+          ]
+        },
+        {
+          "t": 1,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "second"
+          }
+        },
+        {
+          "t": 2,
+          "op": "offer",
+          "id": "app.a",
+          "title": "third",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": "second",
+              "status": "sending",
+              "reason": null,
+              "attempts": 1
+            },
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            }
+          ]
+        },
+        {
+          "t": 2,
+          "op": "finish",
+          "id": "app.a",
+          "fault": null
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": "second",
+              "status": "sent",
+              "reason": null,
+              "attempts": 1
+            },
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            }
+          ]
+        },
+        {
+          "t": 2,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "third"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the gate: channel off, then unwanted, then in front; none of them queues",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": false,
+            "wanted": false,
+            "frontmost": true
+          },
+          "expect": "channel_off"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": false,
+            "frontmost": true
+          },
+          "expect": "unwanted"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": true
+          },
+          "expect": "frontmost"
+        },
+        {
+          "op": "state",
+          "expect": []
+        },
+        {
+          "t": 0,
+          "op": "next_due",
+          "expect": null
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the limit per window withholds the rest and says so; withheld copies do not count",
+      "limits": {
+        "per_window": 3,
+        "window_s": 60
+      },
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.c",
+          "title": "t",
+          "kind": null,
+          "expect": "queued"
+        },
+        {
+          "t": 10,
+          "op": "offer",
+          "id": "app.d",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "withheld"
+        },
+        {
+          "t": 10,
+          "op": "withheld_in_window",
+          "reason": "limit",
+          "expect": 1
+        },
+        {
+          "t": 59,
+          "op": "offer",
+          "id": "app.e",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "withheld"
+        },
+        {
+          "t": 60,
+          "op": "offer",
+          "id": "app.f",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 61,
+          "op": "offer",
+          "id": "app.f",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "replaced"
+        },
+        {
+          "t": 60,
+          "op": "withheld_in_window",
+          "reason": "limit",
+          "expect": 2
+        },
+        {
+          "t": 70,
+          "op": "withheld_in_window",
+          "reason": "limit",
+          "expect": 1
+        },
+        {
+          "t": 70,
+          "op": "withheld_in_window",
+          "reason": "channel_off",
+          "expect": 0
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            },
+            {
+              "id": "app.b",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            },
+            {
+              "id": "app.c",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            },
+            {
+              "id": "app.d",
+              "kind": null,
+              "status": "withheld",
+              "reason": "limit",
+              "attempts": 0
+            },
+            {
+              "id": "app.e",
+              "kind": null,
+              "status": "withheld",
+              "reason": "limit",
+              "attempts": 0
+            },
+            {
+              "id": "app.f",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the default limit is 30 an hour",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.n0",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 60,
+          "op": "offer",
+          "id": "app.n1",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 120,
+          "op": "offer",
+          "id": "app.n2",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 180,
+          "op": "offer",
+          "id": "app.n3",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 240,
+          "op": "offer",
+          "id": "app.n4",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 300,
+          "op": "offer",
+          "id": "app.n5",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 360,
+          "op": "offer",
+          "id": "app.n6",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 420,
+          "op": "offer",
+          "id": "app.n7",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 480,
+          "op": "offer",
+          "id": "app.n8",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 540,
+          "op": "offer",
+          "id": "app.n9",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 600,
+          "op": "offer",
+          "id": "app.n10",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 660,
+          "op": "offer",
+          "id": "app.n11",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 720,
+          "op": "offer",
+          "id": "app.n12",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 780,
+          "op": "offer",
+          "id": "app.n13",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 840,
+          "op": "offer",
+          "id": "app.n14",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 900,
+          "op": "offer",
+          "id": "app.n15",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 960,
+          "op": "offer",
+          "id": "app.n16",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1020,
+          "op": "offer",
+          "id": "app.n17",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1080,
+          "op": "offer",
+          "id": "app.n18",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1140,
+          "op": "offer",
+          "id": "app.n19",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1200,
+          "op": "offer",
+          "id": "app.n20",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1260,
+          "op": "offer",
+          "id": "app.n21",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1320,
+          "op": "offer",
+          "id": "app.n22",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1380,
+          "op": "offer",
+          "id": "app.n23",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1440,
+          "op": "offer",
+          "id": "app.n24",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1500,
+          "op": "offer",
+          "id": "app.n25",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1560,
+          "op": "offer",
+          "id": "app.n26",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1620,
+          "op": "offer",
+          "id": "app.n27",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1680,
+          "op": "offer",
+          "id": "app.n28",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1740,
+          "op": "offer",
+          "id": "app.n29",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1799,
+          "op": "offer",
+          "id": "app.over",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "withheld"
+        },
+        {
+          "t": 3600,
+          "op": "offer",
+          "id": "app.n0",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "replaced"
+        },
+        {
+          "t": 3600,
+          "op": "offer",
+          "id": "app.next",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        }
+      ]
+    },
+    {
+      "name": "a retryable fault waits and tries again, then fails after the last wait",
+      "limits": {
+        "retries_s": [
+          30,
+          120
+        ]
+      },
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "queued",
+              "reason": "busy",
+              "attempts": 1
+            }
+          ]
+        },
+        {
+          "t": 0,
+          "op": "next_due",
+          "expect": 30
+        },
+        {
+          "t": 29,
+          "op": "due",
+          "expect": null
+        },
+        {
+          "t": 30,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 30,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 30,
+          "op": "next_due",
+          "expect": 150
+        },
+        {
+          "t": 149,
+          "op": "due",
+          "expect": null
+        },
+        {
+          "t": 150,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 150,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "failed",
+              "reason": "busy",
+              "attempts": 3
+            }
+          ]
+        },
+        {
+          "t": 150,
+          "op": "next_due",
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "the contract's retries: six attempts in all",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 30,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 30,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 150,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 150,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 450,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 450,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 1350,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 1350,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 3149,
+          "op": "due",
+          "expect": null
+        },
+        {
+          "t": 3150,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 3150,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "failed",
+              "reason": "busy",
+              "attempts": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a permanent fault is not retried; a success clears the reason",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "invalid_plan",
+            "retryable": false
+          }
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.b",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.b",
+          "fault": {
+            "code": "adapter_timeout",
+            "retryable": true
+          }
+        },
+        {
+          "t": 30,
+          "op": "due",
+          "expect": {
+            "id": "app.b",
+            "title": "t"
+          }
+        },
+        {
+          "t": 31,
+          "op": "finish",
+          "id": "app.b",
+          "fault": null
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "failed",
+              "reason": "invalid_plan",
+              "attempts": 1
+            },
+            {
+              "id": "app.b",
+              "kind": null,
+              "status": "sent",
+              "reason": null,
+              "attempts": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a copy that waited past the expiry is not sent late",
+      "limits": {
+        "expiry_s": 100
+      },
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 50,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 100,
+          "op": "due",
+          "expect": {
+            "id": "app.b",
+            "title": "t"
+          }
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "expired",
+              "reason": "expired",
+              "attempts": 1
+            },
+            {
+              "id": "app.b",
+              "kind": null,
+              "status": "sending",
+              "reason": null,
+              "attempts": 1
+            }
+          ]
+        },
+        {
+          "t": 100,
+          "op": "next_due",
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "the first copy due goes first; one waiting for its retry lets the next pass",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.b",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": null
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.b",
+          "fault": null
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": {
+            "code": "busy",
+            "retryable": true
+          }
+        },
+        {
+          "t": 10,
+          "op": "offer",
+          "id": "app.c",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 10,
+          "op": "next_due",
+          "expect": 10
+        },
+        {
+          "t": 10,
+          "op": "due",
+          "expect": {
+            "id": "app.c",
+            "title": "t"
+          }
+        },
+        {
+          "t": 10,
+          "op": "next_due",
+          "expect": 30
+        },
+        {
+          "t": 30,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        }
+      ]
+    },
+    {
+      "name": "withholding: one live copy, then everything waiting; finished copies stay as they are",
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "op": "withhold",
+          "id": "app.a",
+          "reason": "notifications_disabled"
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": null
+        },
+        {
+          "op": "withhold_waiting",
+          "reason": "channel_off"
+        },
+        {
+          "op": "withhold",
+          "id": "app.a",
+          "reason": "other"
+        },
+        {
+          "t": 1,
+          "op": "offer",
+          "id": "app.c",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 1,
+          "op": "due",
+          "expect": {
+            "id": "app.c",
+            "title": "t"
+          }
+        },
+        {
+          "t": 1,
+          "op": "finish",
+          "id": "app.c",
+          "fault": null
+        },
+        {
+          "op": "withhold_waiting",
+          "reason": "channel_off"
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.a",
+              "kind": null,
+              "status": "withheld",
+              "reason": "notifications_disabled",
+              "attempts": 1
+            },
+            {
+              "id": "app.b",
+              "kind": null,
+              "status": "withheld",
+              "reason": "channel_off",
+              "attempts": 0
+            },
+            {
+              "id": "app.c",
+              "kind": null,
+              "status": "sent",
+              "reason": null,
+              "attempts": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the history keeps the last finished copies and every live one",
+      "limits": {
+        "history": 2
+      },
+      "steps": [
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.c",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.a",
+          "fault": null
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.b",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.b",
+          "fault": null
+        },
+        {
+          "t": 0,
+          "op": "due",
+          "expect": {
+            "id": "app.c",
+            "title": "t"
+          }
+        },
+        {
+          "t": 0,
+          "op": "finish",
+          "id": "app.c",
+          "fault": null
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.d",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 0,
+          "op": "offer",
+          "id": "app.e",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.b",
+              "kind": null,
+              "status": "sent",
+              "reason": null,
+              "attempts": 1
+            },
+            {
+              "id": "app.c",
+              "kind": null,
+              "status": "sent",
+              "reason": null,
+              "attempts": 1
+            },
+            {
+              "id": "app.d",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            },
+            {
+              "id": "app.e",
+              "kind": null,
+              "status": "queued",
+              "reason": null,
+              "attempts": 0
+            }
+          ]
+        },
+        {
+          "op": "withhold_waiting",
+          "reason": "channel_off"
+        },
+        {
+          "op": "state",
+          "expect": [
+            {
+              "id": "app.d",
+              "kind": null,
+              "status": "withheld",
+              "reason": "channel_off",
+              "attempts": 0
+            },
+            {
+              "id": "app.e",
+              "kind": null,
+              "status": "withheld",
+              "reason": "channel_off",
+              "attempts": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a clock that goes back reads as no time passed",
+      "limits": {
+        "per_window": 1,
+        "window_s": 60
+      },
+      "steps": [
+        {
+          "t": 100,
+          "op": "offer",
+          "id": "app.a",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "queued"
+        },
+        {
+          "t": 50,
+          "op": "offer",
+          "id": "app.b",
+          "title": "t",
+          "kind": null,
+          "gate": {
+            "enabled": true,
+            "wanted": true,
+            "frontmost": false
+          },
+          "expect": "withheld"
+        },
+        {
+          "t": 50,
+          "op": "due",
+          "expect": null
+        },
+        {
+          "t": 100,
+          "op": "due",
+          "expect": {
+            "id": "app.a",
+            "title": "t"
+          }
+        }
+      ]
+    }
+  ],
+  "clean": [
+    {
+      "text": "a‮b\u0007c\nd",
+      "limit": 40,
+      "expect": "ab c d"
+    },
+    {
+      "text": "falló /Users/alguien/Música/tema.flac hoy",
+      "limit": 80,
+      "expect": "falló tema.flac hoy"
+    },
+    {
+      "text": "C:\\Users\\x\\a.mp3 y ~/b/c.wav",
+      "limit": 80,
+      "expect": "a.mp3 y c.wav"
+    },
+    {
+      "text": "\\\\servidor\\carpeta\\f.txt listo",
+      "limit": 80,
+      "expect": "f.txt listo"
+    },
+    {
+      "text": "/",
+      "limit": 80,
+      "expect": "…"
+    },
+    {
+      "text": "Análisis guardado ñ:",
+      "limit": 80,
+      "expect": "Análisis guardado ñ:"
+    },
+    {
+      "text": "  dos   espacios\t\ty tab  ",
+      "limit": 80,
+      "expect": "dos espacios y tab"
+    },
+    {
+      "text": "a bc d",
+      "limit": 80,
+      "expect": "a b c d"
+    },
+    {
+      "text": "⁦aislado⁩ ‏marca",
+      "limit": 80,
+      "expect": "aislado marca"
+    },
+    {
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "limit": 10,
+      "expect": "xxxxxxxxx…"
+    },
+    {
+      "text": "ñandú",
+      "limit": 5,
+      "expect": "ñandú"
+    },
+    {
+      "text": "ñandú",
+      "limit": 3,
+      "expect": "ña…"
+    },
+    {
+      "text": "café listo",
+      "limit": 5,
+      "expect": "cafe…"
+    },
+    {
+      "text": "café",
+      "limit": 5,
+      "expect": "café"
+    },
+    {
+      "text": "👍🏽 ok",
+      "limit": 2,
+      "expect": "👍…"
+    },
+    {
+      "text": "",
+      "limit": 10,
+      "expect": ""
+    },
+    {
+      "text": "abc",
+      "limit": 0,
+      "expect": ""
+    },
+    {
+      "text": "abc",
+      "limit": 1,
+      "expect": "…"
+    }
+  ],
+  "plan": [
+    {
+      "name": "a plan within its bounds",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": null
+    },
+    {
+      "name": "another version",
+      "plan": {
+        "version": 2,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "an empty identifier",
+      "plan": {
+        "version": 1,
+        "id": "",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "an empty title",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "an empty body",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "a control character in the identifier",
+      "plan": {
+        "version": 1,
+        "id": "app.\u0007a",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "a path with spaces is a valid identifier",
+      "plan": {
+        "version": 1,
+        "id": "session:/Volumes/Disco/Mi sesión",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": null
+    },
+    {
+      "name": "the longest identifier",
+      "plan": {
+        "version": 1,
+        "id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": null
+    },
+    {
+      "name": "an identifier too long",
+      "plan": {
+        "version": 1,
+        "id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "the longest title, in scalars",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "ññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññ",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": null
+    },
+    {
+      "name": "a title too long",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "a line break in the title",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "a\nb",
+        "body": "Stems de Canción listos",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "the longest body",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "sound": true
+      },
+      "expect": null
+    },
+    {
+      "name": "a body too long",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "a body with its note on a second line",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "tema.flac\n3 pistas",
+        "sound": true
+      },
+      "expect": null
+    },
+    {
+      "name": "a body with three lines",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "a\nb\nc",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "a carriage return in the body",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "a\rb",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "a bidi override in the body",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "a‮b",
+        "sound": true
+      },
+      "expect": "invalid_plan"
+    },
+    {
+      "name": "silent",
+      "plan": {
+        "version": 1,
+        "id": "app.a",
+        "title": "Listo",
+        "body": "Stems de Canción listos",
+        "sound": false
+      },
+      "expect": null
+    }
+  ],
+  "permission": [
+    {
+      "permission": "granted",
+      "expect": null
+    },
+    {
+      "permission": "denied",
+      "expect": "notifications_disabled"
+    },
+    {
+      "permission": "not_determined",
+      "expect": "permission_pending"
+    },
+    {
+      "permission": "unavailable",
+      "expect": "unavailable"
+    }
+  ]
+}

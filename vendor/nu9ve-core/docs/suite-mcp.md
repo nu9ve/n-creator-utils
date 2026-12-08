@@ -85,7 +85,7 @@ Origen: nove `core/src/mcp.rs` y el cliente de `local.rs` y `pipe.rs`. Según la
 | `text`, `clean`, tope de 200 KiB | `nu9ve-mcp` | Igual |
 | `confirm` (osascript en Mac, diálogo en Windows), ventana de 60 min, `<APP>_QA_MCP_CONFIRM` | `nu9ve-mcp` | Título y variable por parámetro |
 | Cliente de socket con `lstat` y uid del par (`local.rs` `call`, `validate_socket`, `same_user`) | `rust/nu9ve-ipc` | Ruta por parámetro, no `root/runtime/ipc` |
-| Cliente de pipe con PID y usuario del servidor (`pipe.rs`) | `nu9ve-ipc`, segundo corte | Windows; se prueba allá |
+| Cliente de pipe con PID y usuario del servidor (`pipe.rs`) | `nu9ve-ipc`, segundo corte | Windows; se prueba allá. En C# ya está en `Nu9ve.Core` (`EnginePipeClient`, con la vida del registro por `GetProcessTimes`) |
 | Lectura del registro, vida por pid y hora de inicio | `nu9ve-ipc` | Nuevo |
 | Lista de herramientas de nove, `INSTRUCTIONS`, `library_root` | Se quedan en nove | Pasan a su motor como `mcp_tools` cuando nove adopte `mcp_tools_v1` |
 

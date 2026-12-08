@@ -251,4 +251,9 @@ final class EndSignal: @unchecked Sendable {
     #expect(late.isBusy && !late.wasNotAdmitted)
     #expect(!EngineError(client: EngineError.Code.connectionLost, "gone").isBusy)
     #expect(!EngineError(client: "engine_busy", "a client never says busy").isBusy)
+    #expect(busy.busyExplanation(language: "es-MX")?.hasPrefix("El motor está ocupado") == true)
+    #expect(busy.busyExplanation(language: "en")?.hasPrefix("The engine is busy") == true)
+    #expect(late.busyExplanation(language: "es")?.contains("Revisa el resultado") == true)
+    #expect(EngineError(client: EngineError.Code.timeout, "late").busyExplanation(language: "en") != nil)
+    #expect(EngineError(client: EngineError.Code.connectionLost, "gone").busyExplanation() == nil)
 }

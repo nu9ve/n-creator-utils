@@ -30,6 +30,11 @@ rust/nu9ve-recording
 rust/nu9ve-lights
 rust/nu9ve-hue
 rust/nu9ve-kasa
+# Desde core 55a2ccd (2026-12-07): nu9ve-mcp pone su servidor MCP sobre nu9ve-mcp-server.
+rust/nu9ve-mcp-server
+
+# Correr ffprobe con plazo sobre un archivo local (core 0750325, 2026-12-07): layout.rs lo usa en `probe`.
+rust/nu9ve-probe
 
 # Los roles de tema de la app de macOS.
 swift

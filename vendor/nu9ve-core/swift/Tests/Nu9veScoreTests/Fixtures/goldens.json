@@ -1,8 +1,10 @@
 {
- "note": "SHA-256 of the samples (after the 44-byte header) that a Release build renders. Recorded on 2026-11-22 from the two engines Nu9veScore joined, built in Release from their own sources: v1.json with the first one, v2.json with the second. v2-layers.json on 2026-11-23, from the second engine once it had the parameters that fixture uses (still revision 2 here: they are off unless asked for). Debug builds round differently and are not compared. Checked by scripts/check-score.sh.",
+ "note": "SHA-256 of the samples (after the 44-byte header) that a Release build renders. Recorded on 2026-11-22 from the two engines Nu9veScore joined, built in Release from their own sources: v1.json with the first one, v2.json with the second. v2-layers.json on 2026-11-23, from the second engine once it had the parameters that fixture uses (still revision 2 here: they are off unless asked for). v2-sections.json and v2-performance.json on 2026-12-07, from the second engine at its commit 3b03213 (horn model, the manifests its writer sends at its revisions 3 and 4), also at engine revision 2. Debug builds round differently and are not compared. Checked by scripts/check-score.sh.",
  "renders": [
   {"manifest": "v1.json", "schema": "first-score-v1", "revision": 1, "samples_sha256": "7a98ca65d906adce3cc27ef7d54c6c04e7f960635a0119350a4d2f357d1cae50"},
   {"manifest": "v2.json", "schema": "second-score-v1", "revision": 2, "samples_sha256": "f421c37860e1206e85fb9e8e4e2c32b7b0d90ee9a783a61fb3a4d8952e6601e9"},
-  {"manifest": "v2-layers.json", "schema": "second-score-v1", "revision": 2, "samples_sha256": "d72e03c4435e8f1b7358d633e97ebedce6af3a7aa9365c66892d566fbca1abab"}
+  {"manifest": "v2-layers.json", "schema": "second-score-v1", "revision": 2, "samples_sha256": "d72e03c4435e8f1b7358d633e97ebedce6af3a7aa9365c66892d566fbca1abab"},
+  {"manifest": "v2-sections.json", "schema": "second-score-v1", "revision": 2, "samples_sha256": "023bda7c563cd54bd83f6a623120ec26a9d7525652f0ed2f15be709e6dba952c"},
+  {"manifest": "v2-performance.json", "schema": "second-score-v1", "revision": 2, "samples_sha256": "01d68b138cd012e550196904386f6a11c7822801fffd34f65b501b829cde8e98"}
  ]
 }

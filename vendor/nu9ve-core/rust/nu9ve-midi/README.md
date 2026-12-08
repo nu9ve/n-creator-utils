@@ -28,6 +28,23 @@ con el valor de cada control.
   incluido. `matches` compara alias de puerto sin distinguir mayúsculas.
   `control` busca por ID estable; `control_by_key` lo hace por dirección
   principal. `Control::key` convierte el canal del perfil a 0–15.
+- `Pickup` (recogida, *soft takeover*): un control absoluto cuya posición
+  no coincide con el valor que mueve no hace nada hasta alcanzarlo, para que
+  el valor no salte. `apply(posición, objetivo, tolerancia)`, todo de 0 a 1
+  (la app lleva su valor a ese tramo, su `range`): antes de recoger da
+  `None`; recoge al cruzar el objetivo entre dos posiciones o al quedar a
+  `tolerancia` o menos, y entonces da `Some(objetivo)`, que no mueve el
+  valor; recogido, da `Some(posición)` siempre, sin mirar el objetivo. Un
+  objetivo fuera de 0–1 no se alcanza nunca (a 1e-6 o menos de una punta,
+  por redondeo de `f32`, cuenta como la punta); una posición no finita se
+  ignora. `captured()` dice si ya mueve el valor (para mostrar que espera),
+  `reset()` lo olvida. `default_tolerance(bits)`: 0,008 en 7 bits, 0,004
+  en 14.
+- `Pickups<K, C>` guarda un `Pickup` por control con su contexto (qué valor,
+  qué tramo, la revisión del valor): `apply(control, contexto, …)` empieza
+  de nuevo si el contexto cambió. `release`, `release_where` y `clear`
+  olvidan controles. La app decide cuándo cambia el contexto: otro valor,
+  otro tramo o el valor movido por otra cosa que no es este control.
 
 ## Perfil físico v1
 

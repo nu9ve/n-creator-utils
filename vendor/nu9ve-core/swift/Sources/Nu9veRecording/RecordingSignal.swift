@@ -227,4 +227,3 @@ public enum RecordingSignal {
         return formatter.string(from: date)
     }
 }
-

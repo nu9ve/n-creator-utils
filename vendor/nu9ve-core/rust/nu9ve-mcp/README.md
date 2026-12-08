@@ -2,7 +2,7 @@
 
 El binario `nu9ve` de la suite, con dos órdenes:
 
-- **`nu9ve mcp [--allow-actions]`:** el servidor MCP de la suite ([diseño](../../docs/suite-mcp.md)).
+- **`nu9ve mcp [--allow-actions]`:** el servidor MCP de la suite ([diseño](../../docs/suite-mcp.md)). Los niveles con sus anotaciones, las versiones, el resultado con su tope de 200 KiB y la limpieza de `_untrusted` son los de [`nu9ve-mcp-server`](../nu9ve-mcp-server/); el bucle es propio, porque avisa `tools/list_changed` desde otro hilo y contesta cada mensaje de un lote en su línea.
 - **`nu9ve agent <orden>`:** el agente de la suite ([`nu9ve-agent-v1`](../../contracts/nu9ve-agent-v1.md)). Guarda la identidad del dispositivo y su clave, y escribe y lee la [carpeta de intercambio](../../contracts/nu9ve-exchange-v1.md).
 
 ## `nu9ve agent`

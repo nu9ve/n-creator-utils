@@ -820,7 +820,11 @@ impl Surface {
             // Unknown action: kept in the map, shown unavailable (map §3), dark here.
             return Light::OFF;
         };
-        let key = (mapping.action.clone(), mapping.argument.clone());
+        if matches!(mapping.argument, Some(nu9ve_midi::Argument::Object(_))) {
+            // An object argument is for the app's own reader: kept, not routed by the page (map §3).
+            return Light::OFF;
+        }
+        let key = (mapping.action.clone(), mapping.text_argument());
         let (state, asked) = app
             .states
             .get(&key)
@@ -1029,8 +1033,13 @@ impl Surface {
             let mut message = Map::new();
             message.insert("type".into(), json!("action"));
             message.insert("action".into(), json!(mapping.action));
-            if let Some(argument) = &mapping.argument {
-                message.insert("argument".into(), json!(argument));
+            match &mapping.argument {
+                // An object argument is for the app's own reader: the page does not route it (map §3).
+                Some(nu9ve_midi::Argument::Object(_)) => continue,
+                Some(nu9ve_midi::Argument::Text(argument)) => {
+                    message.insert("argument".into(), json!(argument));
+                }
+                None => {}
             }
             let mut coalesce = None;
             match (item.kind, reading.gesture) {
@@ -1044,7 +1053,7 @@ impl Surface {
                 }
                 (Kind::Trigger, Gesture::Press) => {}
                 (Kind::Continuous, Gesture::Press) => {
-                    let key = (mapping.action.clone(), mapping.argument.clone());
+                    let key = (mapping.action.clone(), mapping.text_argument());
                     let on = !app.toggles.get(&key).copied().unwrap_or(false);
                     app.toggles.insert(key, on);
                     message.insert("value".into(), json!(if on { 1.0 } else { 0.0 }));

@@ -70,7 +70,7 @@ Una sola implementación por plataforma, pura y probada:
 
 1. **Base:** un color que el usuario elige como preset, HSV o hex, y que se guarda como hex.
 2. **Secundario:** el matiz de la base desplazado lo que diga el skin, con S y V fijos por modo (`secondary.shift` en curado).
-3. **Superficies:** neutros del skin por modo, mezclados con la base según el contraste. Neutro 3 %, tonal 16 %, alto contraste 0 % y además más profundos. Son los valores de curado.
+3. **Superficies:** neutros del skin por modo, mezclados con la base según el contraste. Neutro 3 %, tonal 16 %, alto contraste 0 % y además más profundos. Son los valores de curado. En los skins del core, Tonal sólo existe en Cristal (el único cuyas superficies llevan el color) y Alto lleva tinta pura, con las superficies de Cristal más profundas; los demás skins ofrecen Neutro y Alto. En Swift lo da `ThemeContrast` con `ThemeRoles(…, contrast:)` en `Nu9veTheme`, y un skin propio usa `surfaceTint` para sus neutros.
 4. **Texto:** `readable(color, on: fondos, mínimo)`. Si el color ya cumple, no cambia. Si no, se mezcla hacia la polaridad con mejor contraste, buscando el punto mínimo por bisección (SoundShop).
 5. **Sobre el acento:** negro o blanco, el que dé más contraste.
 

@@ -28,8 +28,11 @@ public sealed record ThemePreferences(
     /// </summary>
     public string? AppSkin { get; init; }
 
-    /// <summary>nu9ve-theme-v1 §4 «Época»: the period skins' palette. Saved as `era`; only Macintosh and Windows 9x use it.</summary>
-    public ThemeEra Era { get; init; } = ThemeEra.Original;
+    /// <summary>
+    /// nu9ve-theme-v1 §4 «Época»: the period skins' palette. Saved as `era`; only Macintosh and Windows 9x use it. With
+    /// none saved it is Tinted (§5, since 2026-11-26); Original is the choice a person makes.
+    /// </summary>
+    public ThemeEra Era { get; init; } = ThemeEra.Tinted;
 
     /// <summary>nu9ve-icon-v1 §5: the app's icon, Bender (the default) or Original. Saved as `icon`.</summary>
     public AppIconStyle Icon { get; init; } = AppIconStyle.Bender;

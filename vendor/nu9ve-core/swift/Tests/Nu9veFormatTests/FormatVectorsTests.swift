@@ -188,5 +188,12 @@ private func close(_ a: Double?, _ b: Double?) -> Bool {
     #expect(stored.instants.count == generated.instants.count)
     for (w, g) in zip(stored.instants, generated.instants) {
         #expect(w.raw == g.raw && close(w.seconds, g.seconds) && w.wallClock == g.wallClock, "\(w.raw)")
+        // The label depends on the language and the system, so it is not in the file; from a Date it reads the same.
+        if let seconds = w.seconds {
+            for zone in (w.wallClock ?? [:]).keys.compactMap(TimeZone.init(identifier:)) {
+                let date = Date(timeIntervalSince1970: seconds)
+                #expect(Instant.label(date, timeZone: zone) == Instant.label(w.raw, timeZone: zone), "\(w.raw)")
+            }
+        }
     }
 }

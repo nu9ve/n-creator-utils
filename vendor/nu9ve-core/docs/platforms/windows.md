@@ -48,9 +48,9 @@ flowchart TB
 
 | Capa | Qué tiene | Qué **no** tiene |
 | --- | --- | --- |
-| `Nu9ve.Core` | `ThemeColor`, `ThemeRoles` (port literal de Swift), `ThemeSkin` con medidas, `ThemePreferences` (formato común, validación por campo), `SurfaceChrome` (cómo dibuja cada skin un panel, botón, píldora, tarjeta), `ShortcutRules`, `Layout` (canaleta, encaje en monitor), `Treemap`, `InstallerArguments`, `WindowShapes` | Nada de WinUI ni del motor de ninguna app |
+| `Nu9ve.Core` | `ThemeColor`, `ThemeRoles` (port literal de Swift), `ThemeSkin` con medidas, `ThemePreferences` (formato común, validación por campo), `SurfaceChrome` (cómo dibuja cada skin un panel, botón, píldora, tarjeta), `ShortcutRules`, `Layout` (canaleta, encaje en monitor), `Treemap`, `InstallerArguments`, `WindowShapes`; del motor, el sobre v1, el trabajador de una vez y el cliente de su named pipe (`EnginePipeClient`) | Nada de WinUI ni los métodos del motor de ninguna app |
 | `Nu9ve.WinUI` | `ThemeService` (roles → pinceles compartidos, alto contraste del sistema, Mica), controles con skin, franja de título de época, `WindowChrome` (esquinas DWM, botones del sistema teñidos), `Storage` configurable por app, constructores `UI.*`, animación de transferencia | Catálogos o rutas de una app |
-| `App.Core` | Lo propio: transporte con su motor, DTOs tolerantes, maqueta, catálogo de atajos, textos de los códigos | UI |
+| `App.Core` | Lo propio: los métodos de su motor, DTOs tolerantes, maqueta, catálogo de atajos, textos de los códigos | UI |
 
 - Las vistas **eligen un rol** (`SurfaceKind.Panel`, `TextRole.Heading`); el skin decide cómo se ve. Ningún `switch` de skin vive en una página ([tema §1](../../contracts/nu9ve-theme-v1.md#1-tres-capas)).
 - `Nu9ve.Core` y `Nu9ve.WinUI` viven en [`windows/`](../../windows/README.md) de `nu9ve/core`, y cada app los toma de su copia fijada. No traen colores ni textos de ninguna app: cada una pasa su identidad a `ThemeService.Install`.
@@ -118,6 +118,7 @@ flowchart TB
   - Sin paquete es una **demostración rotulada** y no escribe nada en el sistema.
 - Cada app elige su forma según su identidad ([tema §7](../../contracts/nu9ve-theme-v1.md#7-identidad-de-cada-app)), sin marcas protegidas. Propuestas por decidir: nove con la vela latina o la rosa de los vientos; curado con un disco o un cassette; kyu con el visor de una cámara.
 - Tauri (curado) usa NSIS: icono, cabecera, barra lateral, idiomas y plantilla propia. Ver [curado/docs/SUITE-WINDOWS.md](https://github.com/nu9ve/curado/blob/main/docs/SUITE-WINDOWS.md).
+- El tema de un instalador NSIS (paleta y tipografía por defines, alto contraste, la app abierta no se cierra a la fuerza, `/DEMO`) está en [`windows/installer`](../../windows/installer/README.md), con un ejemplo que compila cada macro. Entra en una plantilla de Tauri por su ranura `installerHooks`.
 
 ## 10. Aprendizajes con evidencia
 

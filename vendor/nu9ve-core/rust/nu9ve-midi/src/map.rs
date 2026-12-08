@@ -48,6 +48,31 @@ fn map_number<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
     Ok(n)
 }
 
+/// A mapping's argument (map §3): a text, or an object with the command's input. A continuous action leaves its
+/// value out: the control gives it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Argument {
+    Text(String),
+    Object(serde_json::Map<String, serde_json::Value>),
+}
+
+impl Argument {
+    /// The text, for a text argument.
+    pub fn as_text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::Object(_) => None,
+        }
+    }
+}
+
+impl From<&str> for Argument {
+    fn from(text: &str) -> Self {
+        Self::Text(text.to_owned())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Mapping {
     /// The control's id in the profile (the primary one for a mirror).
@@ -57,11 +82,22 @@ pub struct Mapping {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<Address>,
     pub action: String,
+    /// The action's input: a text (a preset's UUID) or an object, the command's input as its schema says (map §3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub argument: Option<String>,
+    pub argument: Option<Argument>,
     /// Its light's color, instead of the action's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+}
+
+impl Mapping {
+    /// The argument when it is a text: what the surface page routes (an object stays for the app's own reader).
+    pub fn text_argument(&self) -> Option<String> {
+        self.argument
+            .as_ref()
+            .and_then(Argument::as_text)
+            .map(str::to_owned)
+    }
 }
 
 /// Controls that belong to the app even without the page (nu9ve-surface-v1 §5).
@@ -239,6 +275,21 @@ mod tests {
                 .action,
             "mix.volume"
         );
+    }
+
+    #[test]
+    fn an_argument_is_a_text_or_an_object() {
+        let text = r#"{"schemaVersion":1,"enabled":true,"devices":[{"match":"DDJ","profile":null,
+          "mappings":[{"control":"play-a","action":"deck.play","argument":{"deck":"a"}},
+                      {"control":"tempo-a","action":"deck.tempo","argument":{"deck":"a"},"range":[0.9,1.1]},
+                      {"control":"pad-1","action":"preset.select","argument":"6f1c"}]}]}"#;
+        let file = MapFile::from_json(text).unwrap();
+        let m = &file.devices[0].mappings;
+        assert!(matches!(&m[0].argument, Some(Argument::Object(o)) if o["deck"] == "a"));
+        assert_eq!(m[0].text_argument(), None);
+        assert_eq!(m[2].text_argument().as_deref(), Some("6f1c"));
+        let again = serde_json::to_value(&m[0]).unwrap();
+        assert_eq!(again["argument"], serde_json::json!({"deck": "a"}));
     }
 
     #[test]

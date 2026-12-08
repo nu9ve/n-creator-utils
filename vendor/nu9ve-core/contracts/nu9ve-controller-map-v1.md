@@ -1,6 +1,6 @@
 # Controladores: perfil físico v2 y mapa v1
 
-Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Dice cómo se describe un controlador físico (qué manda cada control y cómo se encienden sus luces) y cómo una app guarda qué hace cada control. Nace de M0 de Stalker: el Launchpad Pro con sus LEDs, probado en el aparato ([diseño](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#2-m0-midi)). La forma del mapa es la del preset de curado, con la acción como id de catálogo. Lo implementan [`Nu9veMIDI`](../swift/README.md#nu9vemidi) en Swift y, desde el 2026-11-27, [`nu9ve-midi`](../rust/nu9ve-midi/README.md#perfil-físico-v2-y-luces) en Rust, con los mismos casos ([`data/midi/controller-vectors-v1.json`](../data/midi/controller-vectors-v1.json)).
+Estado: **vigente** desde el 2026-12-04, con una versión menor del 2026-12-07 (`range`, y `argument` como texto u objeto). Cambia sólo por versión. Dice cómo se describe un controlador físico (qué manda cada control y cómo se encienden sus luces) y cómo una app guarda qué hace cada control. Nace de M0 de Stalker: el Launchpad Pro con sus LEDs, probado en el aparato ([diseño](https://github.com/nu9ve/stalker/blob/main/docs/2026-11-27-diseno-m0-midi-y-e1-escena.md#2-m0-midi)). La forma del mapa es la del preset de curado, con la acción como id de catálogo. Lo implementan [`Nu9veMIDI`](../swift/README.md#nu9vemidi) en Swift y, desde el 2026-11-27, [`nu9ve-midi`](../rust/nu9ve-midi/README.md#perfil-físico-v2-y-luces) en Rust, con los mismos casos ([`data/midi/controller-vectors-v1.json`](../data/midi/controller-vectors-v1.json)).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Perfil» es el archivo de un modelo de aparato en [`data/midi/`](../data/midi/). «Mapa» es lo que guarda una app: control → acción. «Catálogo» es el de [interacción §1](nu9ve-interaction-v1.md#1-un-solo-catálogo).
 
@@ -96,9 +96,10 @@ Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warni
 | `mappings[].control` | Uno de los dos | Id del control en el perfil. De una copia (`mirrorOf`) se guarda el principal |
 | `mappings[].key` | Uno de los dos | Dirección cruda: `kind`, `channel` desde 1 y `number` en decimal o hex. Para un aparato sin perfil, o un control que el perfil no tiene |
 | `mappings[].action` | Sí | Id del catálogo de la app |
-| `mappings[].argument` | No | Argumento de la acción (el UUID de un preset, el id de una escena) |
+| `mappings[].argument` | No | La entrada de la acción: un texto (el UUID de un preset, el id de una escena) o un objeto con la entrada del comando tal como la describe su `input_schema` ([comandos §1](nu9ve-commands-v1.md)), por ejemplo `{"deck": "a"}`. Una acción continua deja fuera su valor: lo pone el control (§4). La página de surface sólo enruta los de texto; un mapeo con objeto es para el lector de la app, y la página lo conserva sin enrutarlo |
 | `mappings[].color` | No | Color de su luz, en lugar del de la acción |
-| `mappings[].range`, `curve` | No | Sólo acciones continuas: `[mín, máx]` y `linear` o `log`. Reservados; todavía nadie los escribe |
+| `mappings[].range` | No | Sólo acciones continuas: `[mín, máx]`, dos números con `mín` < `máx`. El valor de 0 a 1 de la §4 se lleva a ese tramo antes de mandarlo (un fader de tempo de ±10 % es `[0.9, 1.1]`). Sin `range`, la acción recibe de 0 a 1 |
+| `mappings[].curve` | No | Sólo acciones continuas: `linear` o `log`. Reservado; todavía nadie lo escribe |
 
 - **Debe:** un control (o una dirección) tiene **una sola** acción. Asignarle otra quita la anterior y la app dice cuál quitó. Una acción puede tener varios controles.
 - **Debe:** un mapeo con una acción o un control que no se conocen **se conserva** y se muestra «no disponible» ([controles §9](nu9ve-controls-v1.md#9-estados)). Nunca se borra solo.
@@ -131,7 +132,7 @@ Las luces siguen el estado de cada acción (`off`, `available`, `active`, `warni
 
 1. ~~**El perfil v2 en Rust.**~~ Hecho el 2026-11-27 (C3a): `nu9ve-midi` lee el v2 y pinta con `LightBoard`, con los mismos casos que `Nu9veMIDI`.
 2. **El DDJ-SB con luces.** Mixxx lo pinta con Note On `0x7F`/`0x00` en la misma dirección. Entra como `onOff` cuando se vea en el aparato.
-3. **`range` y `curve`** se fijan cuando una app tenga su primera acción continua mapeada (la escena de Stalker, E1a).
+3. ~~**`range`**~~ fijado en la versión menor del 2026-12-07, con su primer uso (el tempo de un controlador de DJ). **`curve`** se fija cuando alguien la necesite.
 
 ## Cambios
 

@@ -94,6 +94,18 @@ public enum Instant {
         timeZone: TimeZone = .current
     ) -> String {
         guard let date = date(raw) else { return raw }
+        return label(date, date: dateStyle, time: timeStyle, locale: locale, timeZone: timeZone)
+    }
+
+    /// The same label for an instant already read, such as a `Date` the app keeps: one style for the whole app,
+    /// whether the instant arrives as text or not.
+    public static func label(
+        _ date: Date,
+        date dateStyle: Date.FormatStyle.DateStyle = .abbreviated,
+        time timeStyle: Date.FormatStyle.TimeStyle = .shortened,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) -> String {
         var style = Date.FormatStyle(date: dateStyle, time: timeStyle)
         style.locale = locale
         style.timeZone = timeZone

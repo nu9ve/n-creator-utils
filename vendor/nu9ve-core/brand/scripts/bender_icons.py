@@ -258,6 +258,20 @@ def g_kyu(sw):
     return s
 
 
+def g_jiu(sw):
+    """PrintBender: la marca de registro de la imprenta y la segunda tinta corrida fuera de registro, con la trama
+    de puntos que crece hasta la tinta llena."""
+    s = f'<circle {L(sw)} cx="480" cy="480" r="250"/>'
+    s += f'<circle fill="#fff" cx="480" cy="480" r="72"/>'
+    for x1, y1, x2, y2 in ((480, 160, 480, 800), (160, 480, 800, 480)):
+        s += f'<line {L(sw*0.6)} x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>'
+    # la segunda tinta: el mismo círculo corrido abajo a la derecha, punteado
+    s += f'<circle {L(sw*0.45, DASH2)} cx="574" cy="574" r="250"/>'
+    for k, r in enumerate((5, 9, 13, 17, 21)):
+        s += f'<circle fill="#fff" cx="{236 + k * 50}" cy="{870}" r="{r}"/>'
+    return s
+
+
 # clave, nombre nueve (original, minúsculas), nombre Bender, acento del ícono, glifo
 APPS = [
     ("nuun", "nüün", "MediaBender", "#FFBB5C", g_nuun),
@@ -269,6 +283,7 @@ APPS = [
     ("curado", "curado", "BeatBender", "#FF6F9A", g_curado),
     ("neuf", "neuf", "FilmBender", "#E9E2D0", g_neuf),
     ("kyu", "kyū", "LightBender", "#FF7A3D", g_kyu),
+    ("jiu", "jiu", "PrintBender", "#5A6CFF", g_jiu),
 ]
 # las marcas de la casa y de la línea
 MASTERS = [

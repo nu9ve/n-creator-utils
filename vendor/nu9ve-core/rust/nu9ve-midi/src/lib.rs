@@ -4,7 +4,8 @@
 //! timestamped messages to [`Explorer`]; a capture can use [`parse_log`] and [`replay`].
 //! [`Profile`] describes hardware addresses and encodings, and from profile v2 its lights
 //! ([`Feedback`]): [`LightBoard`] sends only what changed. [`Reader`] turns live messages into
-//! presses, values and steps. Applications own binding policy and the actions triggered by the
+//! presses, values and steps. [`Pickup`] keeps an absolute control from making a value jump
+//! (soft takeover). Applications own binding policy and the actions triggered by the
 //! decoded values.
 
 #[cfg(target_os = "macos")]
@@ -15,6 +16,7 @@ pub mod feedback;
 pub mod input;
 pub mod map;
 pub mod message;
+pub mod pickup;
 pub mod port;
 pub mod profile;
 pub mod reader;
@@ -27,9 +29,11 @@ pub use feedback::{
 };
 pub use input::{Encoding, Gate, Mode, combine_cc14, normalize};
 pub use map::{
-    Address, DeviceMap, MapFile, Mapping, ModeMappings, Modes, Zone, ZoneWhen, bundled_profiles,
+    Address, Argument, DeviceMap, MapFile, Mapping, ModeMappings, Modes, Zone, ZoneWhen,
+    bundled_profiles,
 };
 pub use message::{Key, Kind, Message};
+pub use pickup::{Pickup, Pickups, default_tolerance};
 pub use port::{
     MAX_SYSEX, MidiSystem, NoMidi, Piece, PortEvent, Sink, Splitter, split_channel_messages,
 };

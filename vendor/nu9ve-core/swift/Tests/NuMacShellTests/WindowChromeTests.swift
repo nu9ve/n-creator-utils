@@ -109,6 +109,39 @@ struct WindowChromeTests {
         }
     }
 
+    /// A document window shows its file and its edited state; without them the window has neither, as before.
+    @Test func aDocumentWindowCarriesItsFileAndEditedState() async {
+        let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: WindowShellState())
+        let window = window(with: view)
+        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("qa-document.txt")
+        view.chrome = .init(title: "QA", background: .gray, isDark: true, usesSystemTitleBar: true,
+                            usesSquareCorners: false, showsToolbar: true, document: file, isEdited: true)
+        await settle()
+        #expect(window.representedURL == file)
+        #expect(window.isDocumentEdited)
+        view.chrome = chrome(isDark: true)
+        await settle()
+        #expect(window.representedURL == nil)
+        #expect(!window.isDocumentEdited)
+    }
+
+    /// With `closingQuitsApp` closing the window ends the app on the next turn of the loop; without it, nothing.
+    @Test func closingTheWindowQuitsOnlyWhenAsked() async {
+        for quits in [true, false] {
+            let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: WindowShellState())
+            var terminated = false
+            view.terminate = { terminated = true }
+            let window = window(with: view)
+            view.chrome = .init(title: "QA", background: .gray, isDark: true, usesSystemTitleBar: true,
+                                usesSquareCorners: false, showsToolbar: true, closingQuitsApp: quits)
+            await settle()
+            window.orderFront(nil)
+            window.close()
+            await settle()
+            #expect(terminated == quits)
+        }
+    }
+
     @Test func theBarKeepsItsDefaultMinimumWidth() {
         let view = WindowChromeView(bar: EmptyView(), barHeight: 30, shell: WindowShellState())
         let item = view.toolbar(NSToolbar(identifier: "qa"), itemForItemIdentifier: Self.barItem,

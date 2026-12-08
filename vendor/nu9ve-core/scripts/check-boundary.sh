@@ -4,8 +4,8 @@
 #
 #   1. Swift under swift/Sources imports only Apple's frameworks and the package's own
 #      targets. An app's module (FractosCore, NuunKit…) is rejected without naming it here.
-#   2. No code file under rust/, swift/ or windows/ names an app of the suite, not even in a
-#      comment. Apps pass their names as parameters (ShellWindowHost(frameAutosavePrefix:),
+#   2. No code file under rust/, swift/, windows/ (NSIS scripts included) or python/ names an app
+#      of the suite, not even in a comment. Apps pass their names as parameters (ShellWindowHost(frameAutosavePrefix:),
 #      Storage.Configure).
 #
 #   check-boundary.sh                 both rules on nu9ve/core
@@ -22,7 +22,7 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # Bash 3.2 (macOS) with set -u rejects an empty array, so the arguments are counted, never the array.
 if [[ $# -eq 0 ]]; then
     cd -- "${root}"
-    folders=(rust swift windows)
+    folders=(rust swift windows python)
 else
     folders=("$@")
 fi
@@ -37,7 +37,7 @@ fail() {
 }
 
 # Apple's modules the shared Swift may use. Add one here when a piece needs it.
-system_modules=" Foundation Darwin AppKit SwiftUI Combine Observation CoreGraphics CoreText QuartzCore os OSLog Dispatch Synchronization Vision CoreVideo AVFoundation CoreMIDI Security CryptoKit Testing XCTest "
+system_modules=" Foundation Darwin AppKit SwiftUI Combine Observation CoreGraphics CoreText QuartzCore os OSLog Dispatch Synchronization Vision CoreVideo AVFoundation CoreMIDI Security CryptoKit UserNotifications Testing XCTest "
 
 if [[ $# -eq 0 && -d swift/Sources ]]; then
     own_modules=" "
@@ -59,7 +59,7 @@ apps='fractos|nuun|nüün|n-creator-utils|nove|curado|kyu|soundbender|soundshop|
 code_files=()
 while IFS= read -r f; do
     code_files+=("${f}")
-done < <(find "${folders[@]}" -type f \( -name '*.swift' -o -name '*.rs' -o -name '*.cs' -o -name '*.xaml' -o -name '*.csproj' -o -name 'Cargo.toml' \) -not -path '*/.build/*' -not -path '*/target/*' -not -path '*/bin/*' -not -path '*/obj/*' 2>/dev/null)
+done < <(find "${folders[@]}" -type f \( -name '*.swift' -o -name '*.rs' -o -name '*.py' -o -name '*.cs' -o -name '*.xaml' -o -name '*.csproj' -o -name 'Cargo.toml' -o -name '*.nsh' -o -name '*.nsi' \) -not -path '*/.build/*' -not -path '*/target/*' -not -path '*/bin/*' -not -path '*/obj/*' 2>/dev/null)
 if [[ ${#code_files[@]} -gt 0 ]]; then
     if grep -nHiE "(^|[^[:alnum:]_])(${apps})([^[:alnum:]_]|\$)" "${code_files[@]}" >&2; then
         fail "the lines above name an app. Take the name as a parameter instead."

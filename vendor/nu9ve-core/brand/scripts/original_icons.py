@@ -284,6 +284,30 @@ def r_kyu():
     return frame("r-ky", b, 0.07, extra_defs=defs)
 
 
+# ---------- jiu: el 九 de un tipo móvil, en azul 青花 sobre porcelana ----------
+def r_jiu():
+    porcelain, cobalt, deep = "#F4F6F8", "#2F5BD3", "#1C3A8F"
+    b = f'<rect x="100" y="100" width="824" height="824" fill="url(#r-ji-glaze)"/>'
+    # el borde de un plato de 青花: dos líneas y una greca de nubes en la orilla
+    b += f'<rect x="150" y="150" width="724" height="724" rx="140" fill="none" stroke="{cobalt}" stroke-width="10" opacity="0.85"/>'
+    b += f'<rect x="176" y="176" width="672" height="672" rx="118" fill="none" stroke="{cobalt}" stroke-width="4" opacity="0.7"/>'
+    # nubes ruyi de 青花 en las cuatro esquinas, dentro del borde
+    for cx, cy, turn in ((262, 262, 0), (762, 262, 90), (762, 762, 180), (262, 762, 270)):
+        b += (f'<path d="M-34 10 a24 24 0 0 1 22 -40 a26 26 0 0 1 46 6 a22 22 0 0 1 -4 42" fill="none" stroke="{cobalt}" '
+              f'stroke-width="7" stroke-linecap="round" opacity="0.7" transform="translate({cx} {cy}) rotate({turn - 45})"/>')
+    # el tipo móvil: el bloque entintado, con su muesca, y el 九 impreso en blanco de porcelana
+    b += f'<g filter="url(#r-ji-ink)"><rect x="332" y="300" width="360" height="360" rx="20" fill="{cobalt}"/>'
+    b += f'<rect x="352" y="320" width="320" height="320" rx="10" fill="none" stroke="{porcelain}" stroke-width="5" opacity="0.6"/>'
+    b += tp.path("lxgw-wenkai-tc", "九", 270, 512, 582, porcelain, "middle") + '</g>'
+    b += tp.path("lxgw-wenkai-tc", "jiu", 60, 512, 762, deep, "middle", spacing=6)
+    defs = ('<radialGradient id="r-ji-glaze" cx="470" cy="420" r="640" gradientUnits="userSpaceOnUse">'
+            f'<stop offset="0" stop-color="#FFFFFF"/><stop offset="0.7" stop-color="{porcelain}"/><stop offset="1" stop-color="#DCE3EC"/></radialGradient>'
+            '<filter id="r-ji-ink" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse">'
+            '<feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="t"/>'
+            '<feDisplacementMap in="SourceGraphic" in2="t" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>')
+    return frame("r-ji", b, 0.06, extra_defs=defs)
+
+
 # ---------- nu9ve: el 9 del MNIST ----------
 def r_nu9ve():
     im = Image.open(N9V).convert("L").resize((28, 28), Image.BOX)
@@ -300,4 +324,5 @@ def r_nu9ve():
 
 
 ORIGINALS = [("nuun", r_nuun), ("nove", r_nove), ("stalker", r_stalker), ("soundbender", r_soundbender),
-         ("clipper", r_clipper), ("curado", r_curado), ("neuf", r_neuf), ("kyu", r_kyu), ("nu9ve", r_nu9ve)]
+         ("clipper", r_clipper), ("curado", r_curado), ("neuf", r_neuf), ("kyu", r_kyu), ("jiu", r_jiu),
+         ("nu9ve", r_nu9ve)]

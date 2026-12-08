@@ -839,7 +839,7 @@ fn recompute(
                     unknown + rest - derived_rest,
                 ))
                 .map_err(index_error)?;
-            Ok(())
+            Ok::<(), Error>(())
         })?;
     }
     tx.commit().map_err(index_error)

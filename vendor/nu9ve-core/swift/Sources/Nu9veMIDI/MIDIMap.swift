@@ -42,11 +42,41 @@ public enum MIDITarget: Hashable, Sendable {
     case address(MIDIAddress)
 }
 
+/// A JSON value inside an object argument (map §3): the command's input as its schema describes it.
+public indirect enum MIDIArgumentValue: Codable, Hashable, Sendable {
+    case string(String), number(Double), bool(Bool), null, array([MIDIArgumentValue]), object([String: MIDIArgumentValue])
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([MIDIArgumentValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: MIDIArgumentValue].self)) }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .string(let s): try c.encode(s)
+        case .number(let n): try c.encode(n)
+        case .bool(let b): try c.encode(b)
+        case .null: try c.encodeNil()
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+}
+
 public struct MIDIMapping: Codable, Hashable, Sendable {
     public var control: String?
     public var key: MIDIAddress?
     public var action: String
+    /// A text argument (a preset's UUID). The surface page routes only these.
     public var argument: String?
+    /// An object argument instead (map §3): the command's input, for the app's own reader. `argument` is nil then.
+    public var argumentObject: [String: MIDIArgumentValue]?
     /// The light's color for this mapping; the app chooses one when nil.
     public var color: MIDIColor?
 
@@ -61,6 +91,30 @@ public struct MIDIMapping: Codable, Hashable, Sendable {
     public var target: MIDITarget? {
         if let control { return .control(control) }
         return key.map(MIDITarget.address)
+    }
+
+    private enum Keys: String, CodingKey { case control, key, action, argument, color }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        control = try c.decodeIfPresent(String.self, forKey: .control)
+        key = try c.decodeIfPresent(MIDIAddress.self, forKey: .key)
+        action = try c.decode(String.self, forKey: .action)
+        color = try c.decodeIfPresent(MIDIColor.self, forKey: .color)
+        if let text = try? c.decodeIfPresent(String.self, forKey: .argument) {
+            argument = text
+        } else {
+            argumentObject = try c.decodeIfPresent([String: MIDIArgumentValue].self, forKey: .argument)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encodeIfPresent(control, forKey: .control)
+        try c.encodeIfPresent(key, forKey: .key)
+        try c.encode(action, forKey: .action)
+        if let argument { try c.encode(argument, forKey: .argument) } else { try c.encodeIfPresent(argumentObject, forKey: .argument) }
+        try c.encodeIfPresent(color, forKey: .color)
     }
 }
 

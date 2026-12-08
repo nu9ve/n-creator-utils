@@ -60,6 +60,20 @@ private func render(_ data: Data, revision: ScoreRevision) throws -> Data {
     #expect(try render(manifest(), revision: .v2) != render(quieter, revision: .v2))
 }
 
+/// `model: "horn"` turns a brass instrument into the horn players; without it the brass section sounds as before.
+@Test func theHornModelIsOnlyThereWhenAsked() throws {
+    func brass(_ params: String) -> Data {
+        Data("""
+        {"schema":"test-score-v1","sample_rate":48000,"duration":0.3,"seed":3,
+         "instruments":[{"id":"brass","kind":"brass","stem":"harmony","gain_db":-6,"params":{\(params)}}],
+         "events":[[0,0.25,0,55,0.8,0]],"master":{"gain_db":-6}}
+        """.utf8)
+    }
+    let section = try render(brass(#""brightness":0.6"#), revision: .v2)
+    #expect(try render(brass(#""brightness":0.6,"model":"synth""#), revision: .v2) == section)
+    #expect(try render(brass(#""brightness":0.6,"model":"horn","players":3"#), revision: .v2) != section)
+}
+
 @Test func stemFXNamesAKnownStem() {
     #expect(throws: ScoreError.self) {
         try ScoreManifest.parse(manifest(#","stem_fx":{"vocals":{"gain_db":-3}}"#), schemas: ["test-score-v1"], defaultRevision: .v2)

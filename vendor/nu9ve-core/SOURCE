@@ -1,6 +1,6 @@
 # Copia fijada de nu9ve/core. No se edita: el cambio va a nu9ve/core y se vuelve a sincronizar.
 repo=nu9ve/core
-commit=0ef9e1fcd65601214b380ca63876df3329a11846
+commit=d137ff2b3524a52e6d2acefec510e05910f5cb1e
 date=2026-12-07
 path=brand/fonts.json
 path=brand/scripts
@@ -19,7 +19,9 @@ path=rust/nu9ve-json
 path=rust/nu9ve-kasa
 path=rust/nu9ve-lights
 path=rust/nu9ve-mcp
+path=rust/nu9ve-mcp-server
 path=rust/nu9ve-midi
+path=rust/nu9ve-probe
 path=rust/nu9ve-profiles
 path=rust/nu9ve-progress
 path=rust/nu9ve-recording

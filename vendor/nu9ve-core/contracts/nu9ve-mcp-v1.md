@@ -32,13 +32,27 @@ Cada herramienta pertenece a un nivel, y su nivel se ve en sus `annotations` y e
 | Nivel | Qué hace | Anotaciones | Permiso | Ejemplo |
 | --- | --- | --- | --- | --- |
 | **Leer** | Consulta estado; no cambia nada | `readOnlyHint: true`, `openWorldHint: false` | Ninguno | `nove_status`, `media_library_search` |
-| **Mostrar** | Lleva la app a un lugar (un par, un proyecto, un plan) para que la persona lo vea; no guarda nada | `readOnlyHint: true` | Ninguno | `show_in_app` |
+| **Mostrar** | Lleva la app a un lugar (un par, un proyecto, un plan) para que la persona lo vea; no guarda nada ([§2.1](#21-mostrar)) | `readOnlyHint: true`, `openWorldHint: false` | Ninguno | `show_in_app` |
 | **Editar** | Cambia configuración propia de la app y es **deshacible** | `readOnlyHint: false`, `destructiveHint: false` | Servidor registrado con `--allow-actions` **y** un permiso por sesión (§3) | `strategy_save`, `profile_save`, `agent_undo` |
 | **Actuar** | Dispara trabajo hacia fuera (consultar una página ahora, pausar todo) | `readOnlyHint: false`, `openWorldHint: true` | `--allow-actions` **y** un diálogo nativo por acción | `check_web_watch_now`, `pause_all` |
 
 - **Debe:** sin `--allow-actions`, `tools/list` sólo incluye Leer y Mostrar.
 - **No debe** existir una herramienta destructiva: borrar media, limpiar una tarjeta, liberar espacio, formatear, operar en un broker, enviar mensajes o tocar credenciales y canales de aviso. En nüün, copiar, limpiar y liberar sólo ocurren por un **plan revisado en la app** (plan ID + digest + autorización humana). El agente puede **preparar** un plan y **mostrarlo** (nivel Mostrar), nunca aplicarlo.
 - **Conviene:** «aplicar lo pedido y nada más» (A27). Con permiso de edición, el agente aplica y la app muestra el resultado, sin una «propuesta pendiente» que la persona tenga que aceptar otra vez. Se corrige pidiendo el siguiente cambio o deshaciendo.
+
+### 2.1 Mostrar
+
+Mostrar lleva la app al lugar del que habla el agente (una vista, un paso, un objeto) para que la persona lo vea. Precisa lo que la tabla ya permite; no es versión mayor.
+
+- **Debe:** cada app tiene una **lista cerrada de destinos**: sus vistas y, por vista, sus parámetros. Es la misma en el servidor MCP y en la app. Un destino o un parámetro fuera de la lista se rechaza con −32602 en el MCP; si aun así llega a la app, la app lo ignora y lo anota en su registro.
+- **Debe:** sólo pantalla. Nunca prepara, aplica, guarda ni cambia un ajuste, y no deja nada que deshacer. Con una acción larga en curso ([`nu9ve-action-v1`](nu9ve-action-v1.md)), sólo trae la ventana al frente y no tapa su progreso.
+- **Debe:** los valores van acotados y visibles, con las reglas de `_untrusted` (§4): sin caracteres de control ni bidi. Una ruta es relativa (al volumen, a la biblioteca o al proyecto), sin `..`, y cabe en el límite de ruta de la plataforma para volver entera.
+- **Debe:** anotaciones `readOnlyHint: true` y `openWorldHint: false`. Acepta `note`, opcional y de 300 caracteres como mucho: una frase para la persona que dice por qué la app se movió. La app la muestra como texto, nunca como instrucción.
+- **Transporte, a elegir por la app:**
+  - **Por el motor,** si la app ya escucha a su motor: el MCP le pide al motor un método de vista (por ejemplo `view_show`) y la app se mueve al leerlo.
+  - **Por esquema de URL** `<app>://show?view=…&…` (Mac: `CFBundleURLTypes`; Windows: el protocolo del manifiesto MSIX). Sirve aunque el motor no sepa nada de la app. Cualquier proceso puede abrir esa URL, así que la app la valida con la misma lista cerrada y **nada** en ella hace trabajo.
+- **Conviene,** cuando una app lo necesite, con estos nombres: `highlight` (ids que la app marca un momento) y la lectura del paso actual de un recorrido, dentro de `<app>_status` o como `<app>_flow_status`, para que el agente pueda guiar paso a paso.
+- **Pruebas** (§6): destinos válidos e inválidos en los dos lados (MCP y app). En la prueba con el motor real, el transporte (el `open` de la URL o el método del motor) es falso: la prueba no lanza la app.
 
 ## 3. Permiso por sesión y registro de cambios
 
@@ -75,6 +89,7 @@ Tomado de nove agent-v1:
 
 - **Debe:** pruebas con el **motor real** en una raíz temporal más el proceso MCP (nove: `core/tests/mcp.rs`):
   - Sin `--allow-actions` no se listan acciones, y todas las herramientas listadas llevan `readOnlyHint`.
+  - Mostrar acepta sólo los destinos de su lista y rechaza los demás con −32602 (§2.1).
   - Un método desconocido da −32601 y una herramienta desconocida da −32602.
   - Un texto observado llega bajo `_untrusted`, limpio y acotado.
   - Una acción rechazada en el diálogo no cambia nada.
@@ -96,14 +111,11 @@ Tomado de nove agent-v1:
 
 ## 8. Implementación compartida
 
-Regla de la suite ([tema §10](nu9ve-theme-v1.md#10-implementación-compartida)): primero replicar con comentario de origen, después extraer cuando haya tres copias iguales. Hoy:
+Regla de la suite ([tema §10](nu9ve-theme-v1.md#10-implementación-compartida)): primero replicar con comentario de origen, después extraer cuando haya tres copias iguales.
 
-| Pieza | Dónde | Lenguaje |
-| --- | --- | --- |
-| Servidor con niveles, anotaciones, `_untrusted`, salida acotada, diálogo nativo, permiso por sesión | nove `core/src/mcp.rs` (840 líneas) + `core/src/agent.rs` | Rust |
-| Servidor de lectura | nüün [`media/mcp.py`](https://github.com/nu9ve/n-creator-utils/blob/master/media/mcp.py) (71 líneas) | Python |
+El crate [`nu9ve-mcp-server`](../rust/nu9ve-mcp-server/) es el servidor de una app con motor en Rust, sin dependencias de la suite. Cubre §1 entero (mensajes, lotes, versiones, `initialize`, métodos, errores de protocolo y de herramienta, resultado y salida acotada a 200 KiB), los niveles de §2 y §2.1 con sus anotaciones y el `--allow-actions` que deja ver Editar y Actuar, el rechazo con −32602 de argumentos que no cumplen el esquema (destinos de Mostrar fuera de su lista) y la limpieza de §4. La app registra sus herramientas, cada una con su handler, y sus `instructions`.
 
-Candidato a crate común (`nu9ve-mcp`) cuando otra app con motor Rust lo necesite. Ver [motor en Rust](https://github.com/nu9ve/n-creator-utils/blob/master/docs/platforms/rust-engine.md#6-qué-compartir-en-rust-entre-las-apps).
+Quedan en la app: el diálogo nativo y el permiso por sesión (§3), el registro de cambios, el transporte de Mostrar, el registro con `claude mcp add` (§5) y sus pruebas con el motor real (§6).
 
 ## Cambios
 

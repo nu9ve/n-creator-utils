@@ -1,0 +1,855 @@
+{
+ "contract": "contracts/nu9ve-stems-worker-v1.md",
+ "regenerate": "python3 -I scripts/stems-worker-examples.py",
+ "note": "requests: code null means the worker takes it, else the error code it answers with exit 2 (§1). probes: problem null means valid (§2). runs: stdout lines in order, exit null means ended by a signal, cancelled means the launcher sent SIGTERM, result is the text of result.json or null; expected is what the launcher reads (§7): stages without repeats, the highest valid fraction, outcome and error. results: problem null means valid for that engine and model (§5).",
+ "models": {
+  "htdemucs": [
+   "drums",
+   "bass",
+   "other",
+   "vocals"
+  ],
+  "htdemucs_ft": [
+   "drums",
+   "bass",
+   "other",
+   "vocals"
+  ],
+  "htdemucs_6s": [
+   "drums",
+   "bass",
+   "other",
+   "vocals",
+   "guitar",
+   "piano"
+  ],
+  "roformer-vocals": [
+   "vocals",
+   "instrumental"
+  ]
+ },
+ "engine_models": {
+  "demucs-mlx": [
+   "htdemucs",
+   "htdemucs_ft",
+   "htdemucs_6s"
+  ],
+  "demucs": [
+   "htdemucs",
+   "htdemucs_ft",
+   "htdemucs_6s"
+  ],
+  "mlx-audio-separator": [
+   "roformer-vocals"
+  ]
+ },
+ "requests": [
+  {
+   "argv": [
+    "--probe"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--probe",
+    "--devices"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs-mlx",
+    "--model",
+    "htdemucs",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs_ft",
+    "--device",
+    "cuda",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs_6s",
+    "--device",
+    "mps",
+    "--parent",
+    "4242",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--engine",
+    "mlx-audio-separator",
+    "--model",
+    "roformer-vocals",
+    "--watch-stdin",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs-mlx",
+    "--model",
+    "htdemucs",
+    "--device",
+    "cpu",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": null
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "mdx_extra",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "roformer-vocals",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "mlx-audio-separator",
+    "--model",
+    "htdemucs",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs",
+    "--device",
+    "tpu",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs",
+    "--devices",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs",
+    "--parent",
+    "0",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs",
+    "--group",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  },
+  {
+   "argv": [
+    "--engine",
+    "demucs",
+    "--model",
+    "htdemucs",
+    "--dev",
+    "cpu",
+    "--input",
+    "/work/job/input.wav",
+    "--output",
+    "/work/job/out",
+    "--cache",
+    "/data/models"
+   ],
+   "code": "bad_request"
+  }
+ ],
+ "probes": [
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs-mlx\":\"1.6.1\",\"mlx-audio-separator\":\"0.1.20\"},\"python\":\"3.10.13\",\"appleSilicon\":true,\"engines\":[\"demucs-mlx\",\"mlx-audio-separator\"]}",
+   "problem": null
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs\":\"4.0.1\",\"demucs-mlx\":\"1.6.1\"},\"python\":\"3.11.9\",\"appleSilicon\":true,\"engines\":[\"demucs-mlx\",\"demucs\"],\"mps\":true,\"cuda\":false}",
+   "problem": null
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs\":\"4.0.1\"},\"python\":\"3.12.4\",\"appleSilicon\":false,\"engines\":[\"demucs\"],\"mps\":false,\"cuda\":true}",
+   "problem": null
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{},\"python\":\"3.9.6\",\"appleSilicon\":false,\"engines\":[]}",
+   "problem": null
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs\":\"4.0.1\"},\"python\":\"3.12.4\",\"appleSilicon\":false,\"engines\":[\"demucs\"],\"extra\":{\"ignored\":true}}",
+   "problem": null
+  },
+  {
+   "text": "Traceback (most recent call last):",
+   "problem": "not_json"
+  },
+  {
+   "text": "[]",
+   "problem": "not_object"
+  },
+  {
+   "text": "{\"packages\":{},\"python\":\"3.9.6\",\"appleSilicon\":false,\"engines\":[]}",
+   "problem": "contract"
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs\":4},\"python\":\"3.9.6\",\"appleSilicon\":false,\"engines\":[\"demucs\"]}",
+   "problem": "packages"
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{},\"python\":\"3.9.6\",\"appleSilicon\":\"yes\",\"engines\":[]}",
+   "problem": "fields"
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs-mlx\":\"1.6.1\"},\"python\":\"3.9.6\",\"appleSilicon\":false,\"engines\":[\"demucs-mlx\"]}",
+   "problem": "engines"
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{},\"python\":\"3.9.6\",\"appleSilicon\":true,\"engines\":[\"demucs\"]}",
+   "problem": "engines"
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{\"demucs\":\"4.0.1\",\"demucs-mlx\":\"1.6.1\"},\"python\":\"3.9.6\",\"appleSilicon\":true,\"engines\":[\"demucs\",\"demucs-mlx\"]}",
+   "problem": "engines"
+  },
+  {
+   "text": "{\"contract\":\"nu9ve-stems-worker/1\",\"packages\":{},\"python\":\"3.9.6\",\"appleSilicon\":false,\"engines\":[],\"mps\":1}",
+   "problem": "devices"
+  }
+ ],
+ "runs": [
+  {
+   "name": "a bag of four, every stem",
+   "engine": "demucs",
+   "model": "htdemucs_ft",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":0.1}",
+    "{\"stage\":\"separating\",\"fraction\":0.25}",
+    "{\"stage\":\"separating\",\"fraction\":0.5}",
+    "{\"stage\":\"separating\",\"fraction\":0.75}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs_ft\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "complete",
+    "error": null
+   }
+  },
+  {
+   "name": "voice and instrumental",
+   "engine": "mlx-audio-separator",
+   "model": "roformer-vocals",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":0.5}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"mlx-audio-separator\",\"model\":\"roformer-vocals\",\"rate\":44100,\"stems\":[{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"instrumental\",\"file\":\"instrumental.wav\"}]}",
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "complete",
+    "error": null
+   }
+  },
+  {
+   "name": "six stems, unknown result fields ignored",
+   "engine": "demucs-mlx",
+   "model": "htdemucs_6s",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs-mlx\",\"model\":\"htdemucs_6s\",\"rate\":48000,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"guitar\",\"file\":\"guitar.wav\"},{\"name\":\"piano\",\"file\":\"piano.wav\"}],\"seconds\":12.5}",
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "complete",
+    "error": null
+   }
+  },
+  {
+   "name": "a line that is not an event, a fraction that goes down, an unknown stage",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "Downloading: \"https://example.invalid/htdemucs.th\"",
+    "{\"stage\":\"downloading\",\"fraction\":0.4}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":0.6}",
+    "{\"stage\":\"separating\",\"fraction\":0.4}",
+    "{\"stage\":\"separating\",\"fraction\":1.5}",
+    "{\"stage\":\"separating\"}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "complete",
+    "error": null
+   }
+  },
+  {
+   "name": "the engine is not installed",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"error\",\"code\":\"missing_engine\",\"message\":\"Engine demucs cannot load: No module named 'demucs'\"}"
+   ],
+   "exit": 1,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "error"
+    ],
+    "fraction": 0.0,
+    "outcome": "failed",
+    "error": {
+     "code": "missing_engine",
+     "message": "Engine demucs cannot load: No module named 'demucs'"
+    }
+   }
+  },
+  {
+   "name": "the input is not a WAV",
+   "engine": "demucs-mlx",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"error\",\"code\":\"bad_input\",\"message\":\"Input is not a WAV file\"}"
+   ],
+   "exit": 1,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "error"
+    ],
+    "fraction": 0.0,
+    "outcome": "failed",
+    "error": {
+     "code": "bad_input",
+     "message": "Input is not a WAV file"
+    }
+   }
+  },
+  {
+   "name": "a bad request",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"error\",\"code\":\"bad_request\",\"message\":\"Missing separation arguments: --cache\"}"
+   ],
+   "exit": 2,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "error"
+    ],
+    "fraction": 0.0,
+    "outcome": "failed",
+    "error": {
+     "code": "bad_request",
+     "message": "Missing separation arguments: --cache"
+    }
+   }
+  },
+  {
+   "name": "an error without a code",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":0.3}",
+    "{\"stage\":\"error\",\"message\":\"CUDA out of memory\"}"
+   ],
+   "exit": 1,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "error"
+    ],
+    "fraction": 0.3,
+    "outcome": "failed",
+    "error": {
+     "code": "failed",
+     "message": "CUDA out of memory"
+    }
+   }
+  },
+  {
+   "name": "killed without a word",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":0.3}"
+   ],
+   "exit": null,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "separating"
+    ],
+    "fraction": 0.3,
+    "outcome": "failed",
+    "error": {
+     "code": "crashed",
+     "message": ""
+    }
+   }
+  },
+  {
+   "name": "cancelled with SIGTERM",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":0.3}"
+   ],
+   "exit": null,
+   "cancelled": true,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "separating"
+    ],
+    "fraction": 0.3,
+    "outcome": "cancelled",
+    "error": null
+   }
+  },
+  {
+   "name": "cancelled while it was finishing",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": true,
+   "result": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "cancelled",
+    "error": null
+   }
+  },
+  {
+   "name": "the parent went away",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"error\",\"code\":\"parent_gone\",\"message\":\"The parent process ended\"}"
+   ],
+   "exit": 3,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "error"
+    ],
+    "fraction": 0.0,
+    "outcome": "failed",
+    "error": {
+     "code": "parent_gone",
+     "message": "The parent process ended"
+    }
+   }
+  },
+  {
+   "name": "exit 0 without complete",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing"
+    ],
+    "fraction": 1.0,
+    "outcome": "failed",
+    "error": {
+     "code": "incomplete",
+     "message": ""
+    }
+   }
+  },
+  {
+   "name": "complete without result.json",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": null,
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "failed",
+    "error": {
+     "code": "bad_result",
+     "message": "missing"
+    }
+   }
+  },
+  {
+   "name": "a result for another model",
+   "engine": "demucs",
+   "model": "htdemucs",
+   "lines": [
+    "{\"stage\":\"loading\"}",
+    "{\"stage\":\"separating\",\"fraction\":0.0}",
+    "{\"stage\":\"separating\",\"fraction\":1.0}",
+    "{\"stage\":\"writing\"}",
+    "{\"stage\":\"complete\"}"
+   ],
+   "exit": 0,
+   "cancelled": false,
+   "result": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs_6s\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"guitar\",\"file\":\"guitar.wav\"},{\"name\":\"piano\",\"file\":\"piano.wav\"}]}",
+   "expected": {
+    "stages": [
+     "loading",
+     "separating",
+     "writing",
+     "complete"
+    ],
+    "fraction": 1.0,
+    "outcome": "failed",
+    "error": {
+     "code": "bad_result",
+     "message": "request"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "engine": "demucs-mlx",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs-mlx\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "demucs-mlx",
+   "model": "htdemucs_ft",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs-mlx\",\"model\":\"htdemucs_ft\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "demucs-mlx",
+   "model": "htdemucs_6s",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs-mlx\",\"model\":\"htdemucs_6s\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"guitar\",\"file\":\"guitar.wav\"},{\"name\":\"piano\",\"file\":\"piano.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs_ft",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs_ft\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs_6s",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs_6s\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"guitar\",\"file\":\"guitar.wav\"},{\"name\":\"piano\",\"file\":\"piano.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "mlx-audio-separator",
+   "model": "roformer-vocals",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"mlx-audio-separator\",\"model\":\"roformer-vocals\",\"rate\":44100,\"stems\":[{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"instrumental\",\"file\":\"instrumental.wav\"}]}",
+   "problem": null
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "not json",
+   "problem": "not_json"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":2,\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[]}",
+   "problem": "version"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1.0,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": "version"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs-mlx\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": "request"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":0,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": "rate"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100.5,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": "rate"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"}]}",
+   "problem": "stems"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"drums.wav\"},{\"name\":\"bass\",\"file\":\"bass.wav\"},{\"name\":\"other\",\"file\":\"other.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"vocals\",\"file\":\"vocals.wav\"}]}",
+   "problem": "stems"
+  },
+  {
+   "engine": "mlx-audio-separator",
+   "model": "roformer-vocals",
+   "text": "{\"version\":1,\"contract\":\"nu9ve-stems-worker/1\",\"engine\":\"mlx-audio-separator\",\"model\":\"roformer-vocals\",\"rate\":44100,\"stems\":[{\"name\":\"vocals\",\"file\":\"vocals.wav\"},{\"name\":\"no_vocals\",\"file\":\"no_vocals.wav\"}]}",
+   "problem": "stems"
+  },
+  {
+   "engine": "demucs",
+   "model": "htdemucs",
+   "text": "{\"version\":1,\"engine\":\"demucs\",\"model\":\"htdemucs\",\"rate\":44100,\"stems\":[{\"name\":\"drums\",\"file\":\"../drums.wav\"},{\"name\":\"bass\",\"file\":\"../bass.wav\"},{\"name\":\"other\",\"file\":\"../other.wav\"},{\"name\":\"vocals\",\"file\":\"../vocals.wav\"}]}",
+   "problem": "file"
+  }
+ ]
+}

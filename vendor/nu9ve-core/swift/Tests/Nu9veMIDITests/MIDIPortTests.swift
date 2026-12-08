@@ -369,6 +369,15 @@ private var capture: [MIDIEvent] { MIDIDetect.parseLog(String(decoding: fixture(
         #expect(file.devices[0].mapping(for: key(.note, 0, 0x30), profile: nil)?.action == "preset.next")
     }
 
+    @Test func anArgumentIsATextOrAnObject() throws {
+        let json = #"{"schemaVersion":1,"enabled":true,"devices":[{"match":"DDJ","profile":null,"mappings":[{"control":"play-a","action":"deck.play","argument":{"deck":"a","value":3}},{"control":"pad-1","action":"preset.select","argument":"6f1c"}]}]}"#
+        let file = try MIDIMapFile.decode(Data(json.utf8))
+        let mappings = file.devices[0].mappings
+        #expect(mappings[0].argument == nil && mappings[0].argumentObject == ["deck": .string("a"), "value": .number(3)])
+        #expect(mappings[1].argument == "6f1c" && mappings[1].argumentObject == nil)
+        #expect(try MIDIMapFile.decode(file.encoded()) == file)
+    }
+
     @Test func theReaderGivesPressesOnceAndJoinsFourteenBits() {
         var reader = MIDIReader(profile: pad)
         let r7 = reader.read(m([0x90, 11, 1]), atMS: 0)

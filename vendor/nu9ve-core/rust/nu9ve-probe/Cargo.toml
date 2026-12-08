@@ -1,0 +1,15 @@
+[package]
+name = "nu9ve-probe"
+description = "A media file's metadata with ffprobe: finding the binary, running it with a timeout and typed errors, and a typed summary of its JSON"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# ffprobe answers in JSON (-of json); the raw value goes back to the app as is.
+serde_json = "=1.0.157"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

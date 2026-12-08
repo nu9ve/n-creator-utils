@@ -339,6 +339,139 @@ final class BrassVoice: Voice {
     }
 }
 
+// MARK: - horn (acoustic brass model)
+
+/// A brass player rather than a synth patch. Each player is a pulse whose
+/// width and low-pass follow the breath (louder is brighter, and the cutoff
+/// is counted in harmonics, so the timbre holds across the range), through
+/// the two body resonances of its horn. The lips scoop into the note, the
+/// breath chiffs at the attack and keeps hissing under it, held notes swell
+/// and get a late vibrato that also moves the brightness, and every player
+/// drifts on its own. ``players`` stacks 1–4 of them a few cents and a few
+/// milliseconds apart, spread in stereo: a section instead of a unison.
+/// Chosen with ``params.model == "horn"`` on a brass instrument; without it
+/// the BrassVoice above renders exactly as before.
+final class HornVoice: Voice {
+    struct Player {
+        var osc: Osc
+        var lowpass = SVF()
+        let detune: Float       // semitones
+        let delay: Int          // samples before this player speaks
+        let vibratoPhase: Float, vibratoRate: Float, driftPhase: Float
+        let left: Float, right: Float
+    }
+    var players: [Player] = []
+    var bodyAL = SVF(), bodyAR = SVF(), bodyBL = SVF(), bodyBR = SVF()
+    var air = SVF()
+    var sub = Osc()
+    var amp: ADSR
+    let brightness: Float, bodyMix: Float, vibrato: Float, vibratoDelay: Float
+    let airLevel: Float, attackTime: Float, subLevel: Float, swell: Float
+    /// ``scoop`` (semitones the lips start below the note; 0 for a reed, which has no lips) and
+    /// ``chiff`` (how much of the breath is spent on the attack). No two notes are alike:
+    /// each one is blown a little harder or softer and starts a little faster or slower.
+    let scoop: Float, chiff: Float, blow: Float
+
+    override init(event: EventSpec, spec: InstrumentSpec, sampleRate: Float, seed: UInt64) {
+        let p = spec.params
+        brightness = max(0, min(1.2, p.f("brightness", 0.7)))
+        bodyMix = max(0, min(1, p.f("body_mix", 0.45)))
+        vibrato = p.f("vibrato", 0.12)
+        vibratoDelay = p.f("vibrato_delay", 0.28)
+        airLevel = p.f("air", 0.3)
+        var each = Rng(seed: hash64(seed, UInt64(event.index), 0x4E07))
+        attackTime = max(0.004, p.f("attack", 0.025) * (0.8 + 0.45 * each.unit()))
+        blow = 0.93 + 0.14 * each.unit()
+        scoop = p.f("scoop", 0.3) * (0.7 + 0.6 * each.unit())
+        chiff = p.f("chiff", 1)
+        subLevel = p.f("sub", 0)
+        swell = p.f("swell", 0.3)
+        let count = max(1, min(4, Int(p.f("players", 2))))
+        let cents = p.f("detune", 7), spread = p.f("spread", 0.5), rate = p.f("vibrato_rate", 5.4)
+        var r = Rng(seed: hash64(seed, UInt64(event.index), 0x4072))
+        for k in 0..<count {
+            // The first player is on pitch and on time; the others sit around it.
+            let side: Float = count == 1 ? 0 : (Float(k) / Float(count - 1) * 2 - 1)
+            let pan = max(-1, min(1, side * spread + (r.unit() - 0.5) * 0.1))
+            players.append(Player(
+                osc: Osc(phase: r.unit()),
+                detune: k == 0 ? 0 : (r.unit() * 2 - 1) * cents / 100,
+                delay: k == 0 ? 0 : Int(r.unit() * 0.018 * sampleRate),
+                vibratoPhase: r.unit(), vibratoRate: rate * (0.94 + 0.12 * r.unit()), driftPhase: r.unit(),
+                left: cosf((pan + 1) * .pi / 4), right: sinf((pan + 1) * .pi / 4)))
+        }
+        amp = ADSR(attack: attackTime, decay: p.f("decay", 0.5), sustain: p.f("sustain", 0.82),
+                   release: p.f("release", 0.2), sampleRate: sampleRate)
+        super.init(event: event, spec: spec, sampleRate: sampleRate, seed: seed)
+        let body = p.f("body_hz", 1200)
+        bodyAL.set(cutoff: body, q: 2.4, sampleRate: sampleRate); bodyAR.set(cutoff: body * 1.012, q: 2.4, sampleRate: sampleRate)
+        bodyBL.set(cutoff: body * 2.1, q: 3, sampleRate: sampleRate); bodyBR.set(cutoff: body * 2.1 * 0.99, q: 3, sampleRate: sampleRate)
+        air.set(cutoff: min(body * 2.6, sampleRate * 0.4), q: 0.9, sampleRate: sampleRate)
+    }
+
+    override func render(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ count: Int, _ control: InstrumentControl) -> Bool {
+        let sr = sampleRate
+        let level = 0.24 / sqrtf(Float(players.count)) * (0.35 + 0.65 * velocity)
+        let force = brightness * (0.4 + 0.6 * velocity) * blow
+        var i = 0
+        while i < count {
+            let block = min(16, count - i)
+            let t = Float(elapsed) / sr
+            let basePitch = pitch()
+            // Per block: where each player is in its note.
+            var dts = [Float](repeating: 0, count: players.count)
+            var widths = [Float](repeating: 0.5, count: players.count)
+            var gains = [Float](repeating: 0, count: players.count)
+            var fundamental: Float = 0
+            for k in 0..<players.count {
+                let tk = t - Float(players[k].delay) / sr
+                if tk < 0 { continue }
+                let onVibrato = smoothstep((tk - vibratoDelay) / 0.35)
+                let wave = sinf(twoPi * (players[k].vibratoRate * tk + players[k].vibratoPhase))
+                let lips = -scoop * expf(-tk / 0.035)
+                let semis = basePitch + players[k].detune + vibrato * onVibrato * wave + lips
+                    + analogDrift(control.time + Float(i) / sr, k, cents: 5, phase: players[k].driftPhase)
+                let f = midiToHz(semis)
+                if k == 0 { fundamental = f }
+                // The breath: a quick push that settles, a slow swell on held notes, a shimmer with the vibrato.
+                let push = min(1, tk / attackTime) * (0.66 + 0.34 * expf(-tk / 0.22))
+                let bright = max(0.02, min(1.15, force * (push + swell * 0.3 * smoothstep((tk - 0.3) / 1.4)) * (1 + 0.1 * onVibrato * wave)))
+                dts[k] = f / sr
+                widths[k] = 0.5 - 0.34 * min(1, bright)
+                gains[k] = min(1, tk / 0.004)
+                players[k].lowpass.set(cutoff: f * (1.4 + 9 * bright) * control.cutoff, q: 0.75, sampleRate: sr)
+            }
+            let puff = chiff * expf(-t / 0.045)
+            for j in 0..<block {
+                if elapsed == gateSamples { amp.gateOff() }
+                var sl: Float = 0, srr: Float = 0
+                for k in 0..<players.count where gains[k] > 0 {
+                    let s = players[k].lowpass.lowpass(players[k].osc.pulse(dts[k], width: widths[k])) * gains[k]
+                    sl += s * players[k].left; srr += s * players[k].right
+                }
+                let a = amp.next()
+                // The horn itself: two resonances over the direct sound.
+                let al = bodyAL.tick(sl).bp * bodyAL.k, ar = bodyAR.tick(srr).bp * bodyAR.k
+                let bl = bodyBL.tick(sl).bp * bodyBL.k, br = bodyBR.tick(srr).bp * bodyBR.k
+                var yl = sl * (1 - bodyMix) + (al * 1.5 + bl * 0.9) * bodyMix
+                var yr = srr * (1 - bodyMix) + (ar * 1.5 + br * 0.9) * bodyMix
+                let breath = air.bandpass(rng.bipolar()) * airLevel * (0.05 + 0.3 * puff)
+                yl += breath; yr += breath
+                if subLevel > 0 {
+                    let low = sub.sine(fundamental / sr) * subLevel
+                    yl += low; yr += low
+                }
+                yl = saturate(yl, 0.12); yr = saturate(yr, 0.12)
+                l[i + j] += yl * a * level * panL * 1.414
+                r[i + j] += yr * a * level * panR * 1.414
+                elapsed += 1
+            }
+            i += block
+        }
+        return !amp.finished
+    }
+}
+
 // MARK: - growl / wobble bass
 
 /// Talking bass: FM through a wavefolder and a moving vowel band, synced to
