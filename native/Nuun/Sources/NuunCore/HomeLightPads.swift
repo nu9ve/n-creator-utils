@@ -3,7 +3,7 @@ import Nu9veLights
 import Nu9veMIDI
 import Nu9veSurface
 
-/// The bottom row in Inicio. Each press selects a target first, then one of its supported commands.
+/// The bottom row selects a target. The selected target temporarily takes the main grid.
 public struct HomeLightPads: Equatable, Sendable {
     public static let slots = (1...6).map { "nuun.lights.slot.\($0)" }
     public static let previous = "nuun.lights.previous"
@@ -16,7 +16,7 @@ public struct HomeLightPads: Equatable, Sendable {
 
     public struct Choice: Equatable, Sendable {
         public enum Label: Equatable, Sendable {
-            case on, off, brightness(Int), temperature(Int), color(MIDIColor), named(String)
+            case on, off, brightness(Int), temperature(Int), color(MIDIColor, pale: Bool = false), named(String)
         }
         public let label: Label
         public let command: Command
@@ -62,10 +62,23 @@ public struct HomeLightPads: Equatable, Sendable {
     private var listPage = 0
     private var choicePage = 0
     private var controls: [String: String] = [:]
+    private var grid: [(action: String, control: String)] {
+        CatchupCycle.pendingControls.compactMap { control in
+            guard let action = controls.first(where: { $0.value == control })?.key,
+                  CatchupCycle.pendingSlot(action) != nil else { return nil }
+            return (action, control)
+        }
+    }
     private var selection: Target? { targets.first { $0.id == selected } }
-    private var slots: [String] { Self.slots.filter { controls[$0] != nil } }
-    private var pageSize: Int { max(1, slots.count) }
+    private var listSlots: [String] { Self.slots.filter { controls[$0] != nil } }
+    private var pageSize: Int { max(1, listSlots.count) }
     private var paged: Bool { controls[Self.previous] != nil && controls[Self.next] != nil }
+    private var choices: [(action: String, control: String, choice: Choice)] {
+        guard let selection else { return [] }
+        return zip(grid, selection.choices.dropFirst(choicePage * grid.count)).map { slot, choice in
+            (slot.action, slot.control, choice)
+        }
+    }
 
     mutating func update(_ targets: [Target], controls: [String: String]) {
         if self.controls != controls || selection?.choices != targets.first(where: { $0.id == selected })?.choices {
@@ -79,26 +92,27 @@ public struct HomeLightPads: Equatable, Sendable {
     mutating func back() { selected = nil; choicePage = 0 }
 
     var panel: Panel {
-        guard !targets.isEmpty, !slots.isEmpty else { return Panel() }
+        guard !targets.isEmpty, !listSlots.isEmpty else { return Panel() }
         var output = Panel()
-        output.title = selection?.name
-        output.back = selection != nil
-        let page = selection == nil ? listPage : choicePage
-        let offset = page * pageSize
-        for (index, action) in slots.enumerated() {
-            guard let control = controls[action] else { continue }
-            if let selection, selection.choices.indices.contains(offset + index) {
-                let choice = selection.choices[offset + index]
-                output.buttons.append(Button(id: action, control: control, label: .choice(choice.label), light: choice.light))
-            } else if selection == nil, targets.indices.contains(offset + index) {
-                let target = targets[offset + index]
-                output.buttons.append(Button(id: action, control: control, label: .target(target.name, group: target.group), light: target.light))
+        let page: Int
+        let hasNext: Bool
+        if let selection {
+            output.title = selection.name
+            output.back = true
+            output.buttons = choices.map { Button(id: $0.action, control: $0.control, label: .choice($0.choice.label), light: $0.choice.light) }
+            page = choicePage
+            hasNext = !grid.isEmpty && (choicePage + 1) * grid.count < selection.choices.count
+        } else {
+            output.buttons = zip(listSlots, targets.dropFirst(listPage * pageSize)).compactMap { action, target in
+                controls[action].map { Button(id: action, control: $0, label: .target(target.name, group: target.group), light: target.light) }
             }
+            page = listPage
+            hasNext = (listPage + 1) * pageSize < targets.count
         }
         if paged && page > 0, let control = controls[Self.previous] {
             output.buttons.append(Button(id: Self.previous, control: control, label: .previous, light: MIDILight(.cyan)))
         }
-        if paged && offset + pageSize < (selection?.choices.count ?? targets.count), let control = controls[Self.next] {
+        if paged && hasNext, let control = controls[Self.next] {
             output.buttons.append(Button(id: Self.next, control: control, label: .next, light: MIDILight(.cyan)))
         }
         return output
@@ -111,12 +125,11 @@ public struct HomeLightPads: Equatable, Sendable {
             if selection == nil { listPage += direction } else { choicePage += direction }
             return nil
         }
-        guard let index = slots.firstIndex(of: action) else { return nil }
-        if let selection {
-            let command = selection.choices[choicePage * pageSize + index].command
+        if let selection, let choice = choices.first(where: { $0.action == action })?.choice {
             back()
-            return (selection.id, command)
+            return (selection.id, choice.command)
         }
+        guard !grid.isEmpty, let index = listSlots.firstIndex(of: action) else { return nil }
         selected = targets[listPage * pageSize + index].id
         return nil
     }
@@ -172,16 +185,7 @@ public struct HomeLightPads: Equatable, Sendable {
                            light: padColor(HomeLights.preview(LightState(on: true, mirek: $0), capabilities: fixture.capabilities)))
                 }
             }
-            if capabilities.contains("color") {
-                let palette: [(MIDIColor, Double, Double, Double)] = [
-                    (.red, 1, 0, 0), (.orange, 1, 0.4, 0), (.yellow, 1, 1, 0), (.green, 0, 1, 0),
-                    (.cyan, 0, 1, 1), (.blue, 0, 0, 1), (.purple, 0.6, 0, 1), (.pink, 1, 0.15, 0.5),
-                ]
-                choices += palette.map { color, red, green, blue in
-                    Choice(label: .color(color), command: .state(LightState(on: true, xy: HomeLights.xy(red: red, green: green, blue: blue))),
-                           light: MIDILight(color))
-                }
-            }
+
         }
         let targets = Set([fixture.id] + inventory.groups.filter { $0.members.contains(fixture.id) }.map(\.id))
         let presets = (view?.ordered ?? []).compactMap { look -> Choice? in
@@ -192,9 +196,22 @@ public struct HomeLightPads: Equatable, Sendable {
             return Choice(label: .named(look.title), command: .state(state, transition: look.transition),
                           light: padColor(look.color, fallback: .purple))
         }
-        // The first page keeps power (when supported) and at least one scene/preset close at hand.
-        choices.insert(contentsOf: presets, at: choices.first?.label == .on ? 2 : 0)
-        return choices
+        let colors = !capabilities.contains("switch") && capabilities.contains("color") ? colorChoices : []
+        return colors + choices + presets
+    }
+
+    /// Saturated and light variants occupy separate rows; RGB also specifies the exact LED color.
+    private static let colorChoices: [Choice] = [false, true].flatMap { pale in
+        let palette: [(MIDIColor, MIDILight.RGB)] = [
+            (.red, .init(255, 0, 0)), (.orange, .init(255, 96, 0)), (.yellow, .init(255, 215, 0)), (.green, .init(0, 255, 0)),
+            (.cyan, .init(0, 255, 255)), (.blue, .init(0, 50, 255)), (.purple, .init(150, 0, 255)), (.pink, .init(255, 15, 120)),
+        ]
+        return palette.map { hue, color in
+            func channel(_ value: UInt8) -> UInt8 { pale ? UInt8((Int(value) + 255) / 2) : value }
+            let rgb = MIDILight.RGB(channel(color.red), channel(color.green), channel(color.blue))
+            let xy = HomeLights.xy(red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
+            return Choice(label: .color(hue, pale: pale), command: .state(LightState(on: true, xy: xy)), light: MIDILight(hue, rgb: rgb))
+        }
     }
 
     private static func supported(_ state: LightState, capabilities: Set<String>) -> LightState? {

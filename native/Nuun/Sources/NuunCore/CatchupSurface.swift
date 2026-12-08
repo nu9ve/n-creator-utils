@@ -670,10 +670,17 @@ public final class CatchupSurface {
         lightDevice = device.device
         let profile = profiles.first { $0.id == deviceMap.profile }
         let actions = HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next]
-        let controls = actions.reduce(into: [String: String]()) { result, action in
+        var controls = actions.reduce(into: [String: String]()) { result, action in
             guard let mapping = deviceMap.mappings(action: action).first,
                   let control = mapping.control ?? mapping.key.flatMap({ profile?.control(key: $0.key)?.id }) else { return }
             result[action] = control
+        }
+        if let profile {
+            for control in CatchupCycle.pendingControls {
+                guard let key = profile.control(control)?.key, let mapping = deviceMap.mapping(for: key, profile: profile),
+                      CatchupCycle.pendingSlot(mapping.action) != nil, controls[mapping.action] == nil else { continue }
+                controls[mapping.action] = control
+            }
         }
         lights.update(lightTargets, controls: controls)
     }
@@ -699,7 +706,7 @@ public final class CatchupSurface {
     /// Older agents send no value, so the same pad still works as a single press.
     func control(_ action: String, value: Double?, device: String, control: String) {
         let lightAction = HomeLightPads.slots.contains(action) || action == HomeLightPads.previous || action == HomeLightPads.next
-        if lightAction || (action == CatchupCycle.cancel && lightDevice == device && lights.panel.back) {
+        if lightAction || lights.panel.back {
             if lightDevice == device, value != 0 { pressLightPad(action) }
             return
         }
@@ -752,15 +759,18 @@ public final class CatchupSurface {
     /// Sends the lights and the lasting effects; the client sends only what changed.
     private func apply() {
         refreshLightPads()
-        if let heldScroll, !cycle.canScroll(heldScroll.action) { stopScroll() }
+        if let heldScroll, lights.panel.back || !cycle.canScroll(heldScroll.action) { stopScroll() }
         if let client {
             let panel = lights.panel
-            let baseStates = cycle.states.map { state in
-                panel.back && state.action == CatchupCycle.cancel
-                    ? SurfaceClient.State(state.action, .available, light: MIDILight(.red)) : state
-            }
+            let baseStates = panel.back ? cycle.states.map { state -> SurfaceClient.State in
+                if state.action == CatchupCycle.cancel { return .init(state.action, .available, light: MIDILight(.red)) }
+                if let button = panel.buttons.first(where: { $0.id == state.action }) {
+                    return .init(state.action, .available, light: button.light)
+                }
+                return .init(state.action, .off)
+            } : cycle.states
             client.update(baseStates + lights.states)
-            let wanted = cycle.effects
+            let wanted = panel.back ? [] : cycle.effects
             for effect in client.effects where CatchupCycle.steady.contains(effect.id) && !wanted.contains(where: { $0.id == effect.id }) {
                 client.stopEffect(effect.id)
             }

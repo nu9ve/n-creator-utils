@@ -330,6 +330,10 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Selector de 16 colores del Launchpad · 2026-12-08
+
+Al elegir un foco desde Inicio, la selección de luces toma temporalmente las filas 3 a 6. Un foco a color muestra 16 muestras en las dos primeras filas del selector, con los demás ajustes admitidos debajo. Durante la selección se suspenden los comandos de Inicio, incluidos «Poner al día» y los pendientes. Un toque aplica y restaura el mapa de Inicio; rojo vuelve sin aplicar. Swift 120 en verde, incluida la prueba del agente falso que coteja las 16 muestras, las dos pulsaciones y el retorno de los pendientes. [Diseño y aceptación](features/home-lights.md#control-de-luces-desde-el-launchpad)
+
 ### Luces de Inicio desde el Launchpad · 2026-12-08
 
 Inicio muestra al pie las asignaciones de luces de la fila 7 cuando el Launchpad tiene la página de nüün y el recorrido está cerrado. Cada foco expone sus capacidades declaradas y los presets aplicables. Las escenas nativas se ofrecen en la entrada de su habitación. Seleccionar un foco sólo abre sus opciones, el rojo vuelve y aplicar devuelve el foco al listado. La fila se apaga al pasar a otra vista o proceso. [Diseño y aceptación física](features/home-lights.md#control-de-luces-desde-el-launchpad)

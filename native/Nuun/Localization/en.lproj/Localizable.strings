@@ -1749,3 +1749,4 @@
 "Morado" = "Purple";
 "Rosa" = "Pink";
 "Blanco" = "White";
+"%@ claro" = "Light %@";

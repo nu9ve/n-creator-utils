@@ -112,7 +112,7 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
             "reachable":true,"state":{"on":false}}],"groups":[],"scenes":[],"holds":{},"protocols":[]}
             """.utf8))
         let targets = HomeLightPads.targets(inventory, view: nil, suite: [], app: [])
-        let choose = HomeLightPads.slots[0], off = HomeLightPads.slots[1]
+        let choose = HomeLightPads.slots[0], off = CatchupCycle.ResultAction.library.rawValue
         var sent: [String] = []
         surface.onLight = { id, command in
             if command == .state(LightState(on: false)) { sent.append(id) }
@@ -165,17 +165,56 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
             {"revision":1,"bridges":[],"fixtures":[\(fixtures)],"groups":[],"scenes":[],"holds":{},"protocols":[]}
             """.utf8))
         var pads = HomeLightPads()
-        let controls = Dictionary(uniqueKeysWithValues: (HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next])
-            .enumerated().map { ($0.element, "pad-7-\($0.offset + 1)") })
+        let controls = Dictionary(uniqueKeysWithValues: CatchupSurface.factoryMappings.map { ($0.action, $0.control) })
         pads.update(HomeLightPads.targets(inventory, view: nil, suite: [], app: []), controls: controls)
         #expect(pads.panel.buttons.count == 7)
         #expect(pads.press(HomeLightPads.next) == nil)
         let first = try #require(HomeLightPads.slots.first)
         #expect(pads.press(first) == nil && pads.panel.title == "Plug")
-        let pressed = pads.press(first)
+        let pressed = pads.press(CatchupCycle.ResultAction.eject.rawValue)
         let action = try #require(pressed)
         #expect(action.target == "plug7" && action.command == .state(LightState(on: true)))
         #expect(pads.panel.buttons.map(\.label) == [.target("Plug", group: false), .previous])
+    }
+
+
+    @Test func aColorLightGetsSixteenSwatchesInTwoTapsAndSuspendsInicio() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { surface.stop(); agent.stop() }
+        agent.send(welcome05)
+        let inventory = try JSONDecoder().decode(LightsInventory.self, from: Data("""
+            {"revision":1,"bridges":[],"fixtures":[{"id":"hue:lamp","brand":"hue","name":"Lamp",
+            "capabilities":["on","brightness","color","temperature"],"reachable":true,"state":{"on":false}}],
+            "groups":[],"scenes":[],"holds":{},"protocols":[]}
+            """.utf8))
+        let targets = HomeLightPads.targets(inventory, view: nil, suite: [], app: [])
+        let pending = [CatchupCycle.PendingPad(id: "a", color: .blue, checked: true)]
+        var opened = 0, toggled: [String] = [], commands: [HomeLightPads.Command] = []
+        surface.onOpen = { opened += 1 }
+        surface.onPending = { toggled.append($0) }
+        surface.onLight = { id, command in if id == "hue:lamp" { commands.append(command) } }
+        surface.update(screen: .home, pending: 1, busy: false, pendingPads: pending, lightTargets: targets, lightsAvailable: true)
+        agent.send(["type": "page", "device": "lp-1", "page": true])
+        let lamp = HomeLightPads.slots[0]
+        #expect(await eventually { agent.state(lamp) == "available" })
+        press(agent, lamp)
+        #expect(await eventually { surface.lightPanel.back && agent.state(CatchupCycle.action) == "off" })
+        let colors = surface.lightPanel.buttons.filter { if case .choice(.color) = $0.label { return true }; return false }
+        #expect(colors.map(\.control) == Array(CatchupCycle.pendingControls.prefix(16)))
+        #expect(Set(colors.compactMap(\.light.rgb)).count == 16)
+        #expect(surface.lightPanel.buttons.contains { $0.label == .choice(.on) })
+        #expect(surface.lightPanel.buttons.contains { $0.label == .choice(.brightness(100)) })
+        #expect(surface.lightPanel.buttons.contains { $0.label == .choice(.temperature(450)) })
+        #expect(!surface.lightPanel.buttons.contains { $0.id == HomeLightPads.next })
+        press(agent, CatchupCycle.action)
+        let chosen = try #require(colors.first)
+        press(agent, chosen.id)
+        #expect(await eventually { commands.count == 1 && agent.state(CatchupCycle.action) == "available" })
+        #expect(opened == 0 && toggled.isEmpty && !surface.lightPanel.back)
+        press(agent, chosen.id)
+        #expect(await eventually { toggled == ["a"] })
     }
 
     // MARK: map
