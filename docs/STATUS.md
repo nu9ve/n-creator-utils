@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Discos: un solo «Analizar» para el mapa y los acumulados · 2026-12-08
+
+En Discos había cuatro botones para dos pasadas de sólo metadatos: «Actualizar» medía el disco, y «Escanear» en la hoja de Acumulados y «Volver a medir» en el detalle buscaban acumulados. Era fácil tener el mapa de un día y los acumulados de otro. Ahora «Analizar» (`Model.analyze()`, [`DisksView.swift`](../native/Nuun/Sources/Nuun/DisksView.swift)) mide el disco en pantalla y después busca acumulados. Con el disco desconectado o un escaneo ya en curso sólo busca acumulados, y si el escaneo se cancela o falla no sigue. «Volver a medir» se quitó; «Comprobar» queda aparte, con una ayuda que dice que lee contenido y puede tardar horas. Diseño en [storage-map](features/storage-map.md#cuándo-se-escanea).
+
+Evidencia: `swift test --package-path native/Nuun` 111 en verde y `check_localization.py` sin faltantes. Falta probarlo en la ventana con un disco real; no se instaló la app.
+
 ### MCP sobre `nu9ve-mcp-server` y `note` en `show_in_app` · 2026-12-08
 
 - Core fijado en `9ea23bd` (`WindowChromeBridge` vuelve a escuchar la ventana tras rehacerse el frame view).

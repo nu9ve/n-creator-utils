@@ -275,7 +275,7 @@ struct AccumulationsSheet: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
             HStack {
-                if model.accumulationsRunning { ProgressView().controlSize(.small); Text("Escaneando…").font(.caption) }
+                if model.analysisRunning { ProgressView().controlSize(.small); Text("Analizando…").font(.caption) }
                 Menu("Carpetas") {
                     Button("Elegir carpeta de código…") {
                         pickURL(message: String(localized: "Elige una carpeta donde guardas código")) { url in
@@ -288,8 +288,9 @@ struct AccumulationsSheet: View {
                 analysisMenu(model.accumulations)
                 Spacer()
                 Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Escanear", systemImage: "arrow.clockwise") { model.scanAccumulations() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.accumulationsRunning)
+                Button("Analizar", systemImage: "arrow.clockwise") { model.analyze() }
+                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.analysisRunning)
+                    .help("Busca acumulados y vuelve a medir el disco que tienes abierto en Discos. Sólo lee.")
             }
         }
         .padding(20)

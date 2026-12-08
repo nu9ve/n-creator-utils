@@ -57,15 +57,29 @@ extension Model {
         storagePath = path; storageSelection = nil
         Task { await loadStorageTree() }
     }
-    func scanStorage() {
+    func scanStorage(then next: (() -> Void)? = nil) {
         guard let target = storageTarget else { return }
-        runStorage("storage_scan", ["target": target["id"]], kind: "scan")
+        runStorage("storage_scan", ["target": target["id"]], kind: "scan", then: next)
     }
+    /// «Analizar» (2026-12-08): the two cheap, metadata-only passes behind one button, so the map and its
+    /// Acumulados never come from different days. The disk on screen first, then Acumulados, one after the other
+    /// so they never walk the same disk at once. A disk that is away, or a scan already running (for example
+    /// from the CLI), leaves only Acumulados. A cancelled or failed scan stops there. Comprobar stays apart: it
+    /// reads content and can take hours.
+    func analyze() {
+        guard !analysisRunning else { return }
+        if storageTarget?["online"].bool == true, !storageRunning, client?.configuration != nil {
+            scanStorage { [weak self] in self?.scanAccumulations() }
+        } else {
+            scanAccumulations()
+        }
+    }
+    var analysisRunning: Bool { storageRun?["kind"].string == "scan" || accumulationsRunning }
     func compareStorage() {
         guard let target = storageTarget else { return }
         runStorage("storage_compare", ["target": target["id"], "path": .string(storageActionPath)], kind: "compare")
     }
-    private func runStorage(_ method: String, _ params: [String: JSONValue], kind: String) {
+    private func runStorage(_ method: String, _ params: [String: JSONValue], kind: String, then next: (() -> Void)? = nil) {
         guard !storageRunning, let configuration = client?.configuration else { return }
         // Its own process: cancelling it can never reach a transfer, and a transfer can start meanwhile.
         let worker = BackendClient(configuration: configuration)
@@ -73,15 +87,17 @@ extension Model {
         storageRun = .object(["kind": .string(kind), "target_id": params["target"] ?? .null, "files": .integer(0), "allocated": .integer(0)])
         watchStorageRun()
         Task {
+            var succeeded = true
             do {
                 let result = try await worker.call(method, params)
                 if kind == "compare", result["skipped"].double > 0 {
-                    storageError = String(localized: "\(Int(result["skipped"].double)) archivos cambiaron desde el último análisis y no se compararon. Actualiza y vuelve a comprobar.")
+                    storageError = String(localized: "\(Int(result["skipped"].double)) archivos cambiaron desde el último análisis y no se compararon. Analiza y vuelve a comprobar.")
                 }
-            } catch { storageError = error.localizedDescription }
+            } catch { storageError = error.localizedDescription; succeeded = false }
             storageClient = nil; storageMonitor?.cancel(); storageMonitor = nil
             await loadStorage()
             storageRun = nil
+            if succeeded { next?() }
         }
     }
     func cancelStorage() { storageClient?.cancel() }
@@ -357,7 +373,7 @@ struct DisksView: View {
             }
         } actions: {
             if target["online"].bool {
-                Button("Analizar") { model.scanStorage() }.buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.storageRunning)
+                Button("Analizar") { model.analyze() }.buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.storageRunning || model.analysisRunning)
             }
         }
     }
@@ -408,12 +424,19 @@ struct DisksView: View {
                 ProgressView().controlSize(.small)
                 Text(model.storageRunLabel(run)).font(.caption).monospacedDigit().lineLimit(1)
                 if model.storageClient != nil { Button("Cancelar") { model.cancelStorage() } }
+            } else if model.accumulationsRunning {
+                ProgressView().controlSize(.small)
+                Text("Buscando acumulados…").font(.caption).lineLimit(1)
             } else {
                 if target?["observed"].bool == true, target?["builtin"].bool != true, let id = target?["id"].string {
                     Button("Olvidar carpeta") { model.forgetStorageFolder(id) }
                 }
+                // Not indexed and online, the page itself offers «Analizar».
+                if indexed || !online {
+                    Button("Analizar", systemImage: "arrow.clockwise") { model.analyze() }
+                        .help(online ? "Vuelve a medir este disco y busca acumulados. Sólo lee nombres, tamaños y fechas; no abre archivos." : "Busca acumulados. El disco está desconectado: su mapa queda como está.")
+                }
                 if indexed {
-                    Button("Actualizar", systemImage: "arrow.clockwise") { model.scanStorage() }.disabled(!online)
                     Button("Mostrar en Finder", systemImage: "folder") { model.revealStoragePath(path) }.disabled(!online)
                 }
             }
@@ -426,7 +449,7 @@ struct DisksView: View {
                 Button("Comprobar", systemImage: "checkmark.shield") { model.compareStorage() }
                     .buttonStyle(CreatorButtonStyle(prominent: true))
                     .disabled(!online || model.storageRunning || model.busy || !model.storageArchiveReady)
-                    .help(model.storageArchiveReady ? "Lee y compara el contenido con el respaldo. No modifica nada." : "Conecta y analiza el disco de respaldo para comparar.")
+                    .help(model.storageArchiveReady ? "Lee el contenido y lo compara con el respaldo; en una carpeta grande puede tardar horas. No modifica nada." : "Conecta y analiza el disco de respaldo para comparar.")
             }
         }
     }
@@ -606,7 +629,6 @@ struct SelectionDetail: View {
                     Label(String(localized: "\(bytesLabel(here.bytes)) acumulados en \(here.count) lugares"), systemImage: "shippingbox")
                         .font(.caption).foregroundStyle(palette.warning)
                     Button("Ver acumulados…") { model.showAccumulations = true }.buttonStyle(.link).font(.caption)
-                    Button("Volver a medir") { model.scanAccumulations() }.buttonStyle(.link).font(.caption).disabled(model.accumulationsRunning)
                 }
             }
             if let row, !row.isFolder {

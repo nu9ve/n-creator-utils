@@ -373,12 +373,18 @@
 "%@ %@" = "%1$@ %2$@";
 "%@ aún no se ha analizado" = "%@ hasn’t been analyzed yet";
 "%@ está desconectado" = "%@ is disconnected";
-"%lld archivos cambiaron desde el último análisis y no se compararon. Actualiza y vuelve a comprobar." = "%lld files changed since the last analysis and weren’t compared. Refresh and check again.";
+"%lld archivos cambiaron desde el último análisis y no se compararon. Analiza y vuelve a comprobar." = "%lld files changed since the last analysis and weren’t compared. Analyze and check again.";
 "Analiza el disco de respaldo para comparar." = "Analyze the backup disk to compare.";
 "Analizado %@ · %lld archivos" = "Analyzed %1$@ · %2$lld files";
 "Analizando %@ · %lld archivos · %@" = "Analyzing %1$@ · %2$lld files · %3$@";
 "Analizando disco · ver Discos" = "Analyzing disk · open Disks";
 "Analizar" = "Analyze";
+"Analizando…" = "Analyzing…";
+"Buscando acumulados…" = "Looking for accumulations…";
+"Vuelve a medir este disco y busca acumulados. Sólo lee nombres, tamaños y fechas; no abre archivos." = "Measures this disk again and looks for accumulations. Only reads names, sizes and dates; doesn’t open files.";
+"Busca acumulados. El disco está desconectado: su mapa queda como está." = "Looks for accumulations. The disk is disconnected: its map stays as it is.";
+"Busca acumulados y vuelve a medir el disco que tienes abierto en Discos. Sólo lee." = "Looks for accumulations and measures again the disk open in Disks. Only reads.";
+"Lee el contenido y lo compara con el respaldo; en una carpeta grande puede tardar horas. No modifica nada." = "Reads the content and compares it with the backup; a large folder can take hours. Changes nothing.";
 "Añadir carpeta…" = "Add folder…";
 "Cerrar" = "Close";
 "Comparando con el respaldo · %lld de %lld archivos · %@ leídos" = "Comparing with the backup · %1$lld of %2$lld files · %3$@ read";
@@ -1170,8 +1176,6 @@
 "Equipo" = "Team";
 "Es el mismo disco" = "It is the same disk";
 "Escaneado %@" = "Scanned %@";
-"Escaneando…" = "Scanning…";
-"Escanear" = "Scan";
 "Este dispositivo se llama %@" = "This device is called %@";
 "Guardando el nombre de este dispositivo" = "Saving this device's name";
 "Guardar nombre" = "Save name";
@@ -1253,7 +1257,6 @@
 "%@ acumulados" = "%@ accumulated";
 "%@ acumulados en %lld lugares" = "%@ accumulated in %lld places";
 "Ver acumulados…" = "View accumulations…";
-"Volver a medir" = "Measure again";
 "Ver el recibo" = "View the receipt";
 
 /* Controladores (suite controller maps, read only) */

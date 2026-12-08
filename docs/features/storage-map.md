@@ -61,7 +61,7 @@ Una huella rápida (tamaño + inicio/fin, como `q1` en Kyū) puede ordenar candi
 
 ### Cuándo se escanea
 
-- **Manual** con «Actualizar», con cancelación y progreso real.
+- **Manual** con «Analizar», con cancelación y progreso real. Desde el 2026-12-08 ese botón hace las dos pasadas de sólo metadatos, una tras otra: el disco en pantalla y después [Acumulados](#acumulados). Así el mapa y lo acumulado son del mismo momento. Con el disco desconectado, o con un escaneo ya en curso (por ejemplo desde la CLI), sólo busca acumulados; si el escaneo se cancela o falla, no sigue. «Comprobar» queda aparte porque lee contenido y puede tardar horas. El botón está en el pie de Discos, en la página de un disco sin índice y en la hoja de Acumulados.
 - **Opcional al conectar** un disco registrado, en Ajustes. Desactivado por defecto.
 - **Nunca** en reposo ni sobre SDs. Se mantiene sin sondeo periódico.
 - Los discos desconectados muestran su último índice con fecha, nunca como si fueran datos actuales.
@@ -120,7 +120,7 @@ Carpetas que no son media pero ocupan disco. La primera es **Agentes**: `~/.clau
 │                                                                   │
 │ 141 GB sin clasificar · 19 GB en catálogo · 0 GB liberables aún   │
 │                                                                   │
-│ Ver por: [Seguridad] Contenido Proyecto    Actualizar · Comprobar │
+│ Ver por: [Seguridad] Contenido Proyecto      Analizar · Comprobar │
 │ EDICION › 001_proyectos                                              │
 │ ┌ mapa ──────────────────┐  Carpeta          Tamaño  Estado       │
 │ │ visuales  │ atlas-der. │  visuales         83.7 GB Sin revisar  │
@@ -219,7 +219,7 @@ Pedido del usuario (2026-11-25): saber qué se acumula en disco, como builds, de
 - **Por disco.** Se agrupa por volumen. Hay aviso de casi lleno con un umbral del interno configurable, 20 GiB por omisión, y un 5 % en los externos.
 - **Revisiones.** Cada escaneo se guarda en `<catálogo>/accumulations/`, hasta 26. La vista compara contra el anterior para ver qué crece, y la suite recibe el más nuevo como dataset `storage-accumulations` (`table`, `personal`) por `data_catalog`/`data_export`.
 
-**En Discos (U2, primer corte del 2026-11-27).** Cada cuadro del mapa dice cuánto de lo que encontró el último escaneo de Acumulados está dentro de esa carpeta, y el detalle de la selección lo suma con «Ver acumulados…» y «Volver a medir». Cada hallazgo trae el remoto del repo (`repo_remote`, `origin` o el primero, sin usuario ni clave) y el icono del proyecto (`project_icon`: un favicon o icono de los lugares de siempre, sólo por su existencia), que la tabla muestra. **Grupos y tipo de análisis (U2, 2026-11-29).** El plan trae `selections`, grupos que la persona elige de una vez para revisar. Cada uno lleva los `ids` de sus hallazgos, los bytes, lo que dejó fuera por estar en uso (`held_in_use`) y cuántas confirmaciones pedirá. Nunca incluye un hallazgo `manual`, y los grupos pueden solaparse:
+**En Discos (U2, primer corte del 2026-11-27).** Cada cuadro del mapa dice cuánto de lo que encontró el último escaneo de Acumulados está dentro de esa carpeta, y el detalle de la selección lo suma con «Ver acumulados…». («Volver a medir», que sólo repetía Acumulados, se quitó el 2026-12-08: lo hace «Analizar» junto con el disco.) Cada hallazgo trae el remoto del repo (`repo_remote`, `origin` o el primero, sin usuario ni clave) y el icono del proyecto (`project_icon`: un favicon o icono de los lugares de siempre, sólo por su existencia), que la tabla muestra. **Grupos y tipo de análisis (U2, 2026-11-29).** El plan trae `selections`, grupos que la persona elige de una vez para revisar. Cada uno lleva los `ids` de sus hallazgos, los bytes, lo que dejó fuera por estar en uso (`held_in_use`) y cuántas confirmaciones pedirá. Nunca incluye un hallazgo `manual`, y los grupos pueden solaparse:
 
 - `previous_builds`: en cada carpeta que guarda builds o respaldos (`packaging`, `app-backups`), todas menos la más reciente. Un `dist/` solo en su proyecto es la más reciente, y lo de dentro de un mismo `dist/` no se separa.
 - `regenerable_caches`: lo que se regenera (`regenerates: yes`) salvo los modelos. Deja fuera lo que está en uso: el hallazgo, su repo o las conversaciones de agentes de su proyecto se movieron en los últimos 14 días (`in_use_days`). Eso es lo que usa el próximo build.
