@@ -51,7 +51,7 @@ Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la a
 
 ## Qué no está probado
 
-- Con un cliente real (Claude Code `/mcp`) ni `show_in_app` con la app instalada: las pruebas usan el motor real con un `open` falso, y la app sólo con `ShowRequestTests`.
+- Las pruebas automáticas usan el motor real con un `open` falso y la app sólo con `ShowRequestTests`. En vivo, con la app instalada (`ef74066af7a9`), el usuario probó `show_in_app` y funciona (2026-12-07).
 - El paso del recorrido actual no se puede leer: vive en la memoria de la app. Es el paso 3 propuesto abajo.
 
 ## Siguientes pasos
