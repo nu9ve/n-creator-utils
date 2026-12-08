@@ -257,6 +257,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     }
     var sessionProjects: [String] = []
     var libraryQuery = ""
+    /// Proyectos' search field; in the model so `nuun://show?view=projects&query=…` can fill it.
+    var projectsQuery = ""
     /// The project just assigned from Inicio, offered to the sessions still without one.
     var lastTagged = ""
     @ObservationIgnored var tagTask: Task<Void, Never>?

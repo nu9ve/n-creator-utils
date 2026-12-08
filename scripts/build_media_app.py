@@ -91,6 +91,8 @@ def main():
             'NSHumanReadableCopyright': '© 2026 nu9ve',
             'LSHasLocalizedDisplayName': True, 'Nu9veSearchAliases': ['nuun', 'nun', 'creator utils'],
             'NSHighResolutionCapable': True, 'NSRemovableVolumesUsageDescription': 'Respaldar y organizar media de tus tarjetas y discos elegidos.',
+            # nu9ve-mcp-v1 §2 «Mostrar»: `nuun://show?view=…` (ShowRequest.swift, docs/mcp.md).
+            'CFBundleURLTypes': [{'CFBundleURLName': 'app.nu9ve.media.show', 'CFBundleURLSchemes': ['nuun']}],
             'Nu9veBuildID': build_id, 'Nu9veBuildDate': datetime.datetime.now(datetime.timezone.utc).isoformat()}
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
     identity = args.identity or nu9ve_sign.AD_HOC

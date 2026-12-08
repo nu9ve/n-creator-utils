@@ -1,0 +1,62 @@
+# MCP de nüün
+
+El servidor MCP de nüün deja que un agente (Claude Code u otro cliente MCP) lea el catálogo de media y lleve la app a un lugar para que la persona lo vea. Sigue [`nu9ve-mcp-v1`](https://github.com/nu9ve/core/blob/main/contracts/nu9ve-mcp-v1.md). El código está en [`mcp.rs`](../engine/nuun-engine/src/mcp.rs); su historia y cómo se compara con el Python que reemplazó, en [media-cli-callers](platforms/media-cli-callers.md).
+
+## Conectar
+
+```bash
+claude mcp add nuun -- ~/Applications/nuun.app/Contents/Resources/backend/nuun-engine media mcp
+```
+
+Es stdio y JSON-RPC; no abre puertos. Lee el catálogo de la biblioteca personal (`--state-dir` elige otra; las pruebas usan carpetas temporales). No hay registro con `--allow-actions`: nüün no tiene herramientas de Editar ni de Actuar.
+
+## Herramientas por nivel
+
+| Nivel | Herramienta | Qué hace |
+| --- | --- | --- |
+| Leer | `media_library_search` | Biblioteca, filtrable por proyecto y estado de la copia para editar |
+| Leer | `media_asset_resolve` | Un elemento por id |
+| Leer | `media_jobs`, `media_job_status` | Operaciones recientes y una con su plan y avance |
+| Leer | `media_volumes` | Volúmenes registrados |
+| Leer | `media_storage_overview`, `media_storage_collections`, `media_storage_tree` | Discos indexados, colecciones y una carpeta del índice |
+| Mostrar | `show_in_app` | Lleva la app a un lugar; no guarda nada |
+
+Todas llevan `readOnlyHint: true`. Los nombres y rutas de discos y personas llegan bajo `*_untrusted`, sin caracteres de control ni bidi y acotados: 300 caracteres un nombre y 1024 una ruta (§4).
+
+## Mostrar: `show_in_app` y `nuun://show`
+
+`show_in_app` abre una URL `nuun://show?…` con `open`; la app la recibe (`application(_:open:)`), la valida con [`ShowRequest`](../native/Nuun/Sources/NuunCore/ShowRequest.swift) y cambia de pestaña, sección, búsqueda, disco o carpeta ([`ShowInApp.swift`](../native/Nuun/Sources/Nuun/ShowInApp.swift)). El esquema lo declara el `Info.plist` que arma [`build_media_app.py`](../scripts/build_media_app.py).
+
+| `view` | Lleva a | Parámetros |
+| --- | --- | --- |
+| `home`, `ingest`, `flows` | Inicio, Ingreso, Flujos | — |
+| `projects` | Biblioteca → Proyectos | `query`: la búsqueda (pone el filtro en «Todos») |
+| `files` | Biblioteca → Archivos | `query`: la búsqueda |
+| `disks` | Biblioteca → Discos | `target`: id de `media_storage_overview`; `path`: carpeta relativa a su raíz, como la da `media_storage_tree` |
+| `controllers`, `activity` | Biblioteca → Controladores, Actividad | — |
+| `settings` | Ajustes | — |
+
+Reglas, iguales en el MCP y en la app:
+
+- **Lista cerrada.** Otra vista, un parámetro desconocido o repetido, o uno que no corresponde a la vista se rechaza (`-32602` en el MCP; la app lo ignora y lo anota en el log).
+- **Texto acotado y visible.** `query` hasta 300 caracteres, `target` hasta 200, `path` hasta 1024; sin control ni bidi. `path` es relativa: sin `/` al inicio, sin `.` ni `..`.
+- **Sólo pantalla.** Nunca prepara, aplica, borra ni guarda nada; tampoco cambia un ajuste. Mientras un recorrido aplica (ventana de progreso), sólo trae la ventana al frente.
+- **Cualquier proceso de la Mac puede abrir `nuun://`.** Por eso nada en esa URL hace trabajo: lo peor que hace es cambiar lo que se ve.
+- Un disco que ya no existe cae al preferido, y una carpeta que salió del índice a la raíz del disco.
+- En pruebas, `NUUN_SHOW_OPENER` reemplaza a `open` para no lanzar la app.
+
+## Qué nunca hace
+
+Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la app (plan ID + digest + autorización de la persona). Tampoco expone contenido de media, tokens ni rutas de credenciales.
+
+## Qué no está probado
+
+- Con un cliente real (Claude Code `/mcp`) ni `show_in_app` con la app instalada: las pruebas usan el motor real con un `open` falso, y la app sólo con `ShowRequestTests`.
+- El paso del recorrido actual no se puede leer: vive en la memoria de la app. Es el paso 3 propuesto abajo.
+
+## Siguientes pasos
+
+1. **Hecho (2026-12-07):** `show_in_app` y `nuun://show`.
+2. Resaltar: `show_in_app` con los ids de lo que hay que señalar (assets, jobs, carpetas) y la app los marca un momento.
+3. Guía del paso actual: la app publica en el motor el estado del recorrido y una herramienta `media_flow_status` lo lee.
+4. Pedir al lector persistente (`rpc-serve`) en vez de abrir el catálogo en cada llamada.

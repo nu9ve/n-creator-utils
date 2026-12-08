@@ -6,7 +6,6 @@ import NuunCore
 struct ProjectsView: View {
     @Bindable var model: Model
     @AppStorage("projectFilter") private var filter = "progress"
-    @State private var query = ""
     @State private var expanded: String?
     private let filters: [(String, LocalizedStringKey)] = [("progress", "En progreso"), ("backed_up", "Respaldados"), ("awaiting", "Por publicar"), ("finished", "Terminados"), ("all", "Todos")]
     private func matches(_ item: JSONValue, _ key: String) -> Bool {
@@ -24,7 +23,7 @@ struct ProjectsView: View {
     /// Pinned ones first, as in every project field; otherwise the index order (newest first).
     private var rows: [JSONValue] {
         let found = model.projectIndex.filter { item in
-            matches(item, filter) && (query.isEmpty || ([item["project"].string, item["profile"].string, model.profileName(item["profile"].string)] + item["aliases"].array.map(\.string)).contains { $0.localizedCaseInsensitiveContains(query) })
+            matches(item, filter) && (model.projectsQuery.isEmpty || ([item["project"].string, item["profile"].string, model.profileName(item["profile"].string)] + item["aliases"].array.map(\.string)).contains { $0.localizedCaseInsensitiveContains(model.projectsQuery) })
         }
         return found.filter { $0["pinned"].bool } + found.filter { !$0["pinned"].bool }
     }
@@ -33,7 +32,7 @@ struct ProjectsView: View {
             PageHeader(title: "Proyectos", subtitle: "Qué tienes, en qué estado y cuánto tiene ligado")
             ErrorBanner(model: model)
             HStack {
-                TextField("Buscar proyecto", text: $query).frame(maxWidth: 260)
+                TextField("Buscar proyecto", text: $model.projectsQuery).frame(maxWidth: 260)
                 Picker("Estado", selection: $filter) {
                     ForEach(filters, id: \.0) { key, title in Text(title) + Text(" \(count(key))").foregroundStyle(.secondary) }
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()

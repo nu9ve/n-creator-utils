@@ -90,6 +90,17 @@ private extension NSToolbarItem.Identifier {
             Logger(subsystem: "app.nu9ve.media", category: "suite").error("installed record not written: \(String(describing: error), privacy: .public)")
         }
     }
+    /// `nuun://show?…` (ShowRequest.swift, docs/mcp.md): the MCP's `show_in_app` and any link take the app to a
+    /// place. Anything that is not a valid request is logged and ignored.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let request = ShowRequest(url: url) else {
+                Logger(subsystem: "app.nu9ve.media", category: "show").error("ignored url: \(url.absoluteString, privacy: .private)")
+                continue
+            }
+            model.show(request)
+        }
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let window, window.isVisible { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }
         else { present(model.presentation) }
