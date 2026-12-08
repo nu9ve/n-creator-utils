@@ -104,6 +104,21 @@ Desde el 2026-11-27 el crate lee también el **perfil v2** de [`nu9ve-controller
 - `coremidi::CoreMidi` (sólo macOS) es el adaptador, por **FFI directo** a CoreMIDI y CoreFoundation, sin crates: no suma dependencias ni licencias (`cargo deny` sigue igual). Desde 0.2.1 hay **un solo cliente por proceso**, creado la primera vez y nunca desechado (un proceso que desechaba su cliente y creaba otro recibía -2 para siempre); cada `CoreMidi` tiene su puerto de entrada en él, y soltarlo sólo desecha ese puerto. Un hilo propio crea el cliente y corre un `CFRunLoop`, donde CoreMIDI deja sus avisos; duerme en el kernel hasta que llega uno. Reintenta durante unos 3 s si el servidor MIDI está arrancando (`SERVER_STARTING`: -10839 y -304); otro fallo es un `ClientError` (`client_status` lo lee de un `io::Error`). `open` y `close` nunca llaman a `MIDIPortConnectSource` ni a `MIDIPortDisconnectSource` con el candado de los puertos abiertos tomado: esas llamadas esperan al hilo de entrada, que espera ese candado (el bloqueo mutuo del agente 0.5.0). `coremidi::VirtualPort` es un aparato virtual (fuente y destino con el mismo nombre) para las pruebas.
 - Prueba de punta a punta: `tests/coremidi.rs`, con un aparato virtual que aparece, toca dos notas en un paquete, recibe luces con un SysEx y se desconecta; un aparato que manda presión sin parar mientras otro puerto se abre y se cierra 300 veces (con el código de 0.2.0 se traba a la primera); y tres sistemas seguidos en el mismo proceso.
 
+## La vida de un aparato que abre la app
+
+Lo que manda una app que abre el aparato sola (modo directo de [surface §1](../../contracts/nu9ve-surface-v1.md#1-papeles)); la tabla entera, con el agente, está en [surface §7.1](../../contracts/nu9ve-surface-v1.md#71-la-vida-del-aparato). Con el agente sirviendo `surface_v1`, la app no abre el aparato: usa [`nu9ve-surface`](../nu9ve-surface/README.md).
+
+| Momento | Qué manda | Con qué |
+| --- | --- | --- |
+| Abrir, volver el puerto, volver al frente | `init` del perfil (Programmer en el Launchpad), todo apagado y lo que se quiere | `LightBoard::forget`; luego `Feedback::mode_queries` si el perfil las tiene |
+| Mientras corre | Sólo lo que cambió | `LightBoard::update`, y `blink` mientras `needs_blink` |
+| Aparece el agente, salir en orden (menú, barra, `SIGTERM`, `SIGINT`) | Un cuadro entero apagado, el último mensaje; después se cierra el puerto | `LightBoard::blackout` |
+| Caerse o `SIGKILL` | Nada | El próximo dueño abre con `forget` |
+
+- `blackout` y no `darken`: `darken` apaga lo que la app sabe encendido, y otro pudo pintar más. `blackout` manda el cuadro entero, en un mensaje si el perfil junta.
+- Una señal sólo marca una bandera (un `AtomicBool`, o `EVFILT_SIGNAL` en una cola de kqueue); el bucle de la app la ve y sale por el mismo camino que el menú, que hace el `blackout`. Mandar MIDI desde el manejador no es seguro: CoreMIDI toma candados y reserva memoria. Así lo hace `nu9ve agent serve`.
+- Esconder la ventana en la bandeja no es salir: el puerto sigue abierto.
+
 ## Fijar y verificar
 
 En `vendor/nu9ve-core.paths`, incluir estas rutas:

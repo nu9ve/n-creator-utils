@@ -100,10 +100,11 @@ Agente → app:
 - Una acción `trigger` con `"momentary":true` envía `value:1` al pulsar y `value:0` al soltar, mientras la app conserve el control. En agentes anteriores cae en una pulsación sin valor. La app termina un gesto al perder la página o el aparato y al cerrar la conexión. Disponible en el agente 0.5.2.
 - **Debe:** `focus` con `"active": true` cuando la app pasa al frente (§5). `"active": false` puede mandarse y no quita la página.
 - `welcome` y `devices` traen los aparatos abiertos: `device` (id del agente, estable mientras corre), `profile` (o `null`) y `port`. `page` dice de qué aparato es y, con `pinned`, si la página está fijada con el control de página: entonces `focus` no la mueve y el configurador puede decir «Página fijada en esta app» (pedido de Stalker, 2026-11-28).
-- **Debe:** `action` trae la acción del catálogo, su `argument` (siempre texto: un mapeo con un objeto de argumento, [mapa §3](nu9ve-controller-map-v1.md#3-mapa), no se enruta por la página), y `value` (0 a 1, ya normalizado y filtrado) si es continua o `delta` si es relativa ([mapa §4](nu9ve-controller-map-v1.md#4-lectura-en-vivo)). Un botón en una acción continua manda `value` 1 y 0, alternando. `control` es el id del control en el perfil o, para una dirección cruda, su etiqueta (`CH 1 · NOTE 0x30`). `via` es `page` o `zone` (§5). `host_ns` es el reloj de host del mensaje MIDI, el mismo de la [señal de grabación §5](nu9ve-recording-v1.md#5-reloj-alinear-otra-línea-de-tiempo), para que una acción caiga en el instante exacto de la sesión.
+- **Debe:** `action` trae la acción del catálogo, su `argument` (texto; un objeto sólo con `object_arguments`, abajo; sin él, un mapeo con un objeto de argumento, [mapa §3](nu9ve-controller-map-v1.md#3-mapa), no se enruta por la página), y `value` (0 a 1, ya normalizado y filtrado) si es continua o `delta` si es relativa ([mapa §4](nu9ve-controller-map-v1.md#4-lectura-en-vivo)). Un botón en una acción continua manda `value` 1 y 0, alternando. `control` es el id del control en el perfil o, para una dirección cruda, su etiqueta (`CH 1 · NOTE 0x30`). `via` es `page` o `zone` (§5). `host_ns` es el reloj de host del mensaje MIDI, el mismo de la [señal de grabación §5](nu9ve-recording-v1.md#5-reloj-alinear-otra-línea-de-tiempo), para que una acción caiga en el instante exacto de la sesión.
 - **Debe:** una acción de disparo nunca se pierde ni se junta con otra. De una continua, si la app va atrasada, el agente manda sólo el último valor de cada control.
 - **Debe:** `released` dice que el agente soltó el aparato (va a actualizarse o a salir). La app no abre el aparato por su cuenta mientras la conexión siga viva.
 - **Debe al lector:** ignorar campos y tipos que no conoce.
+- **Argumentos objeto** (versión menor del 2026-12-08, agente 0.6.1). Una app que los entiende pone `"features":["object_arguments"]` en su `hello`, y un agente que los enruta pone lo mismo en su `welcome`. Entre los dos, un mapeo con un objeto de argumento (`{"deck":"a","slot":1}`) se enruta como uno de texto: `action` trae el objeto en `argument`, y un estado de `states` puede traer el objeto como su `argument`. **Debe:** el agente compara objetos por su JSON canónico ([`nu9ve-json-v1`](nu9ve-json-v1.md)): el orden de las claves no cuenta, y un texto nunca es igual a un objeto. **Debe:** una app no manda un estado con objeto a un agente que no nombró `object_arguments` (lo leería como el estado sin argumento), y un agente ignora el estado con objeto de una app que no lo nombró. Sin `features` todo sigue como antes. `features` es una lista de cadenas: el lector ignora las que no conoce.
 - Cada aparato de `welcome` y `devices` puede traer `mode_ok`: `false` mientras el agente sabe que el aparato salió del modo que su perfil supone (el Launchpad fuera de Programmer, §4.2), y `true` en otro caso. El configurador lo dice («El Launchpad no está en modo Programmer»). Un agente sin §4.2 no lo manda. Versión menor del 2026-11-29 (agente 0.5.0).
 
 ### 4.1 Efectos
@@ -206,6 +207,24 @@ Versión menor del 2026-11-29 (agente 0.5.0).
 - **Si el agente vuelve** con la app en modo directo, la app suelta el aparato como en la §1.
 - **Debe:** la app nunca queda sin poder accionarse por un agente caído. Lo peor es un hueco de 2 s.
 
+### 7.1 La vida del aparato
+
+Versión menor del 2026-12-08. Vale para toda app con controlador: la que lo abre sola (modo directo, §1) y la que pasa por el agente. Lo pidió el usuario cuando una app y el agente pintaban a la vez el mismo Launchpad: la app lo abría sola mientras el agente servía `surface_v1` para otra, y sus botones parecían muertos. «Dueño» es quien pinta el aparato ahora: la app en modo directo o el agente.
+
+| Momento | Con el agente | En modo directo |
+| --- | --- | --- |
+| **Abrir** | La app no abre el aparato: `hello`. El agente lo abre si hace falta (§8) y manda `init`, todo apagado y el cuadro (§3) | `init` del perfil (el Launchpad pasa a Programmer) y todo apagado antes de la primera luz: `LightBoard::forget`, que hace las dos cosas. Luego las consultas de modo, si el perfil las tiene (§4.2) |
+| **Mientras corre** | `focus` al pasar al frente; el agente redibuja la página (§5) | Al volver al frente y al volver el puerto, el cuadro entero otra vez (`forget`), porque otro pudo pintar mientras tanto. Si el aparato sale de su modo, lo de §4.2, como mucho una vez cada 2 s |
+| **Tomar el aparato** (el agente aparece) | — | **Debe:** antes de conectar, la app apaga todo (`LightBoard::blackout`) y cierra su puerto (§1). Luego `hello` |
+| **Devolverlo** (`released` o el socket se cierra) | La app espera 2 s sin abrir el aparato (§7) | Pasados los 2 s, lo abre como en «Abrir»: `forget` limpia lo que el agente dejó pintado |
+| **Salir en orden** | `leave`: cada acción a `off`, los efectos fuera, unos 350 ms y `bye` ([prácticas §7](../docs/practices.md#7-apps-con-controlador)). El agente apaga lo que era de la app y, si no queda otra app con mapa para ese aparato, manda un cuadro entero apagado y lo cierra | **Debe:** `LightBoard::blackout` es el último mensaje, y después se cierran los puertos |
+| **Caerse** (un fallo, `SIGKILL`) | El socket se cierra solo; el agente hace lo mismo que con `bye` | No se puede mandar nada. **Debe:** el próximo dueño redibuja entero: la app al volver a abrir, con `forget`; el agente al abrir, con `init` y todo apagado |
+
+- **Debe — salir en orden** es salir del menú, salir desde el icono de la barra de menús o de la bandeja, el cierre del sistema y las señales `SIGTERM` y `SIGINT`. La señal sólo marca una bandera (o la recibe una cola de eventos, como `EVFILT_SIGNAL`); el camino normal de salida hace el trabajo. Nada de MIDI, candados ni memoria nueva en el manejador. Así lo hace el agente (`nu9ve agent serve`).
+- **Debe — esconder no es salir.** Cerrar la ventana y seguir en la barra de menús o en la bandeja no suelta el aparato: la conexión (o el puerto, en modo directo) sigue abierta. Una app cuyas acciones siguen sirviendo sin ventana (un reproductor que sigue sonando) deja sus luces; una cuyas acciones no sirven sin ventana las apaga (`off` y efectos fuera) y las vuelve a poner al volver ([prácticas §7](../docs/practices.md#7-apps-con-controlador)). Las dos siguen siendo dueñas.
+- **Debe:** el agente, al cerrarse la conexión de una app por cualquier motivo, olvida sus estados, sus efectos, su página y su fijación, y vuelve a calcular el aparato: la página pasa a otra app con mapa o, si no queda ninguna, el aparato recibe un cuadro entero apagado y se cierra (§8). Lo que la app había encendido se apaga porque el agente sabe qué pintó.
+- Una app no sabe si fue la última: por eso apaga lo suyo antes de `bye` y no deja ese trabajo al agente.
+
 ## 8. Reposo y eficiencia
 
 - **Debe:** el agente abre el sistema MIDI **sólo** si hay al menos una app conectada con un mapa encendido. Sin aparato, sólo espera las notificaciones del sistema.
@@ -221,6 +240,7 @@ Versión menor del 2026-11-29 (agente 0.5.0).
 | C1 | Perfil v2 y [`nu9ve-controller-map-v1`](nu9ve-controller-map-v1.md) | core, **hecho el 2026-11-27** |
 | C2 | Este contrato | core: propuesta, con el transporte decidido |
 | C3 | El agente como dueño del aparato (`surface_v1`, MIDI en Rust con el perfil v2), con Stalker como primer cliente y su modo directo | core: **C3a, C3b y C3c hechos el 2026-11-27** (`nu9ve-midi` con luces y CoreMIDI; el agente 0.3.0 con el socket). Falta C3d, Stalker |
+| C5 | El cliente en Rust, [`nu9ve-surface`](../rust/nu9ve-surface/README.md): socket, `hello`, estados, efectos, acciones, la espera de 2 s y el modo directo, los argumentos objeto y las páginas dentro de una app resueltas por la app (§11) | core, **hecho el 2026-12-08**; primera app, curado |
 | C4 | Una segunda app (SoundBender o curado), las piezas comunes del configurador en `swift/` (la cara del aparato, la fila con «Aprender», la insignia de estado; el borrador es la página «Controles» de Stalker) y la vista de conjunto en nüün | core y cada app |
 
 ## 10. Decisiones abiertas
@@ -229,9 +249,25 @@ Versión menor del 2026-11-29 (agente 0.5.0).
 2. ~~**El MIDI del agente.**~~ Decidido por el usuario el 2026-11-27: el agente hace el MIDI en Rust, dentro de `nu9ve-midi`, sin un ayudante en Swift (que sería un proceso más). El crate gana el perfil v2 y las luces (C3a) y el puerto con CoreMIDI por FFI directo, sin crates (C3b, [README](../rust/nu9ve-midi/README.md#abrir-el-aparato)).
 3. ~~**El control de cambiar de página** en el Launchpad Pro.~~ Decidido el 2026-11-27, con el pedido del usuario de tener uno por omisión: «Session» (`top-5`), como `pageControl` del perfil.
 4. **Windows:** named pipe y la API MIDI de Windows, cuando haya una app con controlador allí.
+5. **Páginas dentro de una app en el agente** (§11): si el agente lleva `pages` y `subpage`, o si la app las sigue resolviendo y reescribe su mapa.
+6. **De dónde salen las capacidades** de `when` y `unless` (§11): de cada app, como hoy, o un campo `provides` en el perfil v2 ([mapa §1](nu9ve-controller-map-v1.md#1-perfil-físico-v2)) que el agente lea de los aparatos conectados.
+7. **Esconderse en la barra de menús** (§7.1): hoy decide cada app si sus acciones sirven sin ventana. Falta decir si la persona puede elegirlo.
+
+## 11. Propuesta: páginas dentro de una app
+
+Estado: **propuesta**, no vigente. El cliente en Rust ya la cumple del lado de la app.
+
+Una app con varias tareas para el mismo aparato (un DJ: decks, mixer, FX, sampler) no tiene dónde ponerlas: un mapa da una sola acción por control. El control de página de §5 cambia de **app**; esto cambia de página **dentro** de la app.
+
+- **Cambiar de página es una acción del catálogo** de la app: `surface.page.next`, `surface.page.previous` y `surface.page.<id>`, que la persona mapea como cualquier otra. No hay un segundo control reservado ni pulsación larga. `next` y `previous` dan la vuelta por las páginas que se muestran.
+- **Mapa** (versión menor de §6 y de [mapa §3](nu9ve-controller-map-v1.md#3-mapa)): por aparato, `pages: [{"id":"mixer","title":"Mixer","when":"mixer","mappings":[…]}]`. Los `mappings` de arriba son de todas las páginas; los de una página reemplazan los de esos controles mientras se muestra. Orden: modo (`recording`) → página → mapeos comunes.
+- **Condiciones por capacidad:** una página o un mapeo puede llevar `when` (se muestra sólo si está conectado algo que da esa capacidad) y `unless` (sólo si no). Cada una es un nombre o una lista: en `when` hacen falta todas; en `unless`, una basta para esconder. Una capacidad es un nombre de lo que trae un aparato (`mixer`: un controlador de DJ con mixer propio), no el nombre del aparato. **Debe:** si la página que se muestra deja de cumplir su condición, se pasa a la primera que se muestra.
+- **Mientras el agente no la lleve:** la app resuelve la página y escribe en su archivo de §6 el mapa plano de la página que se muestra; el agente lo vuelve a leer por eventos. Las acciones `surface.page.*` le llegan a la app como cualquier otra. Es lo que hacen `Pages` y `PagedDeviceMap::device_map` de `nu9ve-surface`.
+- **Con el agente** (falta decidirlo, §10): el agente lleva la página de cada app por aparato, resuelve `surface.page.*` sin mandarlos y avisa con `{"type":"subpage","device":…,"page":"mixer"}`. La app la muestra y puede pedirla con `subpage` desde su interfaz. Al volver a la app, sigue en su última página. Las capacidades vienen de §10.6.
 
 ## Cambios
 
+- **2026-12-08, `nu9ve agent` 0.6.1:** argumentos objeto con `features: ["object_arguments"]` en `hello` y `welcome` (§4); la vida del aparato, con y sin agente (§7.1); la propuesta de páginas dentro de una app con condiciones por capacidad (§11); el cliente en Rust (C5). Versión menor: sin `features`, nada cambia.
 - **2026-11-30, `nu9ve agent` 0.5.1:** el efecto `sweep` (§4.1), pedido por el usuario para «Transferir» en la compacta de nüün. Versión menor: un agente que no lo conoce contesta `effect_unknown`, y una app lo manda sólo si está en `effects` del `welcome`.
 - **2026-11-29, `nu9ve agent` 0.5.0:** efectos (§4.1: `effect`, `effect_stop`, `effect_done`, `effect_unknown`, y `effects` y `fps` en `welcome`), sus capas, y el aparato que se va o sale de su modo (§4.2, `mode_ok` en `devices`). Versión menor: una app vieja no los ve, y una nueva sin `effects` en el `welcome` no los manda.
 - **2026-11-28, `nu9ve agent` 0.3.1:** `pinned` en `page`; el socket aparece ya privado; regla de los mapas sin `zones`. Lo encontró Stalker en su QA de C3d.

@@ -1,0 +1,34 @@
+[package]
+name = "nu9ve-surface"
+description = "The app side of nu9ve-surface-v1: the agent's socket, the app's catalog, states and effects, its actions, and pages inside an app with capability conditions"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# Colors, lights, action states, map mappings and arguments, and effect kinds: the same types the agent reads.
+nu9ve-midi = { path = "../nu9ve-midi", version = "=0.2.1" }
+# Canonical JSON: an object argument is one state whatever the order of its keys.
+nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
+# The current uid and this process's start time, for the socket check and `hello` (registry §4).
+nu9ve-ipc = { path = "../nu9ve-ipc", version = "=0.1.1" }
+# Page definitions in an app's own file.
+serde = { version = "=1.0.229", features = ["derive"] }
+# The frames are JSON.
+serde_json = "=1.0.157"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# In direct mode the client waits for the agent on kqueue: events on the runtime folder, no timer. MIT or Apache-2.0.
+libc = "=0.2.191"
+
+[dev-dependencies]
+# A fake agent on a socket in a temporary folder.
+tempfile = "=3.27.0"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

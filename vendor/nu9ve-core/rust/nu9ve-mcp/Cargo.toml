@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.6.0"
+version = "0.6.1"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -56,6 +56,8 @@ security-framework = "=3.7.0"
 [dev-dependencies]
 # Isolated registry folders and sockets.
 tempfile = "=3.27.0"
+# The app side of nu9ve-surface-v1, end to end against the agent's surface.
+nu9ve-surface = { path = "../nu9ve-surface", version = "=0.1.0" }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

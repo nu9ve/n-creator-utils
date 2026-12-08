@@ -79,3 +79,5 @@ scripts/test-nu9ve-sign.py
 brand/scripts
 brand/sources
 brand/fonts.json
+# Desde nu9ve-mcp 0.6.1 (core da1c0f5, 2026-12-08): sus pruebas de surface usan el cliente en Rust.
+rust/nu9ve-surface

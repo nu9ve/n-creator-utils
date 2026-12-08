@@ -1158,3 +1158,113 @@ fn the_last_app_leaving_darkens_every_pad_effects_included() {
         assert_eq!(after.get(&pad), Some(&false), "pad {pad} is still lit");
     }
 }
+
+fn hot_cue_map() -> Value {
+    launchpad(json!([
+        {"control":"pad-1-1","action":"deck.hot_cue","argument":{"deck":"a","slot":1},"color":"green"},
+        {"control":"pad-1-2","action":"deck.hot_cue","argument":{"deck":"b","slot":1},"color":"green"}
+    ]))
+}
+
+fn hot_cue_catalog() -> Value {
+    json!([{"id":"deck.hot_cue","title":"Hot cue","group":"Deck","kind":"trigger"}])
+}
+
+#[test]
+fn object_arguments_reach_only_an_app_that_names_them() {
+    let mut s = Setup::new();
+    s.map("old", hot_cue_map());
+    s.map("grid", hot_cue_map());
+    let socket = s.start();
+
+    // An app that did not name `object_arguments`: its object mappings stay dark and send nothing, and
+    // an object in its states is not read as the state without argument.
+    let mut old = App::connect(&socket);
+    let welcome = old.hello(
+        "old",
+        hot_cue_catalog(),
+        json!([{"action":"deck.hot_cue","argument":{"deck":"a","slot":1},"state":"active"}]),
+    );
+    assert_eq!(welcome["features"], json!(["object_arguments"]));
+    assert_eq!(old.next("page")["page"], true);
+    assert!(eventually(|| s.midi.is_open()));
+    std::thread::sleep(Duration::from_millis(100));
+    let lit = pads_after(&s.midi.sent());
+    assert_ne!(lit.get(&81), Some(&true));
+    assert_ne!(lit.get(&82), Some(&true));
+    s.midi.play([0x90, 81, 127], 1_000_000);
+    assert!(within(&mut old, "action", 300).is_none());
+    old.send(json!({"type":"bye"}));
+    assert!(eventually(|| !s.midi.is_open()));
+    s.midi.take_sent();
+
+    // One that named it: the light of each object by its canonical form, whatever the order of keys,
+    // and the object itself in the action.
+    let mut grid = App::connect(&socket);
+    grid.send(json!({"type":"hello","contract":"nu9ve-surface/1","app":"grid","pid":std::process::id(),
+        "process_start_us":1,"profile_id":null,"features":["object_arguments"],"catalog":hot_cue_catalog(),
+        "states":[{"action":"deck.hot_cue","argument":{"slot":1,"deck":"a"},"state":"active"}]}));
+    grid.next("welcome");
+    assert_eq!(grid.next("page")["page"], true);
+    assert!(eventually(|| {
+        let lit = pads_after(&s.midi.sent());
+        lit.get(&81) == Some(&true) && lit.get(&82) == Some(&true)
+    }));
+    s.midi.play([0x90, 81, 127], 2_000_000);
+    let action = grid.next("action");
+    assert_eq!(action["argument"], json!({"deck":"a","slot":1}));
+    assert_eq!(action["control"], "pad-1-1");
+    grid.send(json!({"type":"states","states":[{"action":"deck.hot_cue","argument":{"deck":"b","slot":1},"state":"off"}]}));
+    assert!(eventually(
+        || pads_after(&s.midi.sent()).get(&82) == Some(&false)
+    ));
+    assert_eq!(pads_after(&s.midi.sent()).get(&81), Some(&true));
+}
+
+/// The Rust client of `nu9ve-surface` through the lifecycle of contract §7.1, against this agent:
+/// connect, page, lights by object argument, an action, and leaving with every pad dark.
+#[test]
+fn the_rust_client_connects_acts_and_leaves_dark() {
+    use nu9ve_surface::{ActionState, Client, Config, Event, Item, Mode, Notice, Session, State};
+    let mut s = Setup::new();
+    s.map("grid", hot_cue_map());
+    let socket = s.start();
+    let heard: Arc<Mutex<Vec<Notice>>> = Arc::default();
+    let h = heard.clone();
+    let client = Client::start(
+        Config {
+            socket,
+            grace: Duration::from_millis(300),
+        },
+        Session::new(
+            "grid",
+            None,
+            vec![Item::trigger("deck.hot_cue", "Hot cue", "Deck")],
+        ),
+        move |n| h.lock().unwrap().push(n),
+    );
+    assert_eq!(client.mode(), Mode::Agent);
+    assert!(eventually(
+        || client.session(|x| x.object_arguments() && !x.pages().is_empty())
+    ));
+    let Value::Object(a) = json!({"deck":"a","slot":1}) else {
+        unreachable!()
+    };
+    client.update([State::new("deck.hot_cue", ActionState::Active)
+        .argument(nu9ve_surface::Argument::Object(a.clone()))]);
+    assert!(eventually(
+        || pads_after(&s.midi.sent()).get(&81) == Some(&true)
+    ));
+    s.midi.play([0x90, 81, 127], 3_000_000);
+    assert!(eventually(|| {
+        heard.lock().unwrap().iter().any(|n| matches!(n,
+        Notice::Event(Event::Action(x)) if x.argument == Some(nu9ve_surface::Argument::Object(a.clone())) && x.host_ns == 3_000_000))
+    }));
+
+    client.leave(nu9ve_surface::LEAVE_DELAY);
+    assert!(eventually(|| !s.midi.is_open()));
+    let after = pads_after(&s.midi.sent());
+    for pad in (1..=8).flat_map(|r| (1..=8).map(move |c| r * 10 + c)) {
+        assert_eq!(after.get(&pad), Some(&false), "pad {pad} is still lit");
+    }
+}

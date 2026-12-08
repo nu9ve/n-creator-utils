@@ -5,13 +5,15 @@
 
 use nu9ve_midi::effect::{self, Effect, Face, Pixel, Read};
 use nu9ve_midi::{
-    ActionState, Color, DeviceMap, FeedbackKind, Gesture, Key, Kind as KeyKind, Light, LightBoard,
-    MapFile, Mapping, Message, Motion, Profile, Reader, Rgb, ZoneWhen,
+    ActionState, Argument, Color, DeviceMap, FeedbackKind, Gesture, Key, Kind as KeyKind, Light,
+    LightBoard, MapFile, Mapping, Message, Motion, Profile, Reader, Rgb, ZoneWhen,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const CONTRACT: &str = "nu9ve-surface/1";
+/// §4: the feature an app names in `hello` (and the agent in `welcome`) to get object arguments.
+pub const OBJECT_ARGUMENTS: &str = "object_arguments";
 /// §4.2: the device is redrawn at most this often when it leaves its mode.
 pub const REDRAW_EVERY: f64 = 2.0;
 
@@ -62,6 +64,8 @@ struct App {
     pages: BTreeMap<String, bool>,
     /// §4.1: its live effects, in the order it asked for them.
     effects: Vec<Live>,
+    /// §4: it named `object_arguments` in `hello`: a mapping's object argument reaches it.
+    objects: bool,
 }
 
 /// An effect the agent draws: its own clock since it was asked for, and the one it replaced while they
@@ -204,8 +208,40 @@ fn state_from(text: &str) -> Option<ActionState> {
     serde_json::from_value(json!(text)).ok()
 }
 
-fn argument_of(v: &Value) -> Option<String> {
-    v.get("argument").and_then(Value::as_str).map(str::to_owned)
+/// The key of an argument in the states and toggles: a text is itself; an object is its canonical JSON
+/// (nu9ve-json-v1) after U+0001, a control character no catalog text starts with, so the two never meet.
+fn argument_key(argument: &Argument) -> String {
+    match argument {
+        Argument::Text(text) => text.clone(),
+        Argument::Object(o) => {
+            let canonical = nu9ve_json::canonical(&Value::Object(o.clone()));
+            format!("\u{1}{}", String::from_utf8_lossy(&canonical))
+        }
+    }
+}
+
+/// A state's argument as a key. `Err` for one to skip: an object from an app that did not name
+/// `object_arguments`, or neither a text nor an object.
+fn argument_of(v: &Value, objects: bool) -> Result<Option<String>, ()> {
+    match v.get("argument") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(t)) => Ok(Some(t.clone())),
+        Some(Value::Object(o)) if objects => Ok(Some(argument_key(&Argument::Object(o.clone())))),
+        Some(_) => Err(()),
+    }
+}
+
+/// The argument a mapping sends to `app`, as its key and its value. `None`: the page does not route it
+/// (an object to an app without `object_arguments`, map §3).
+fn mapping_argument(mapping: &Mapping, objects: bool) -> Option<(Option<String>, Option<Value>)> {
+    match &mapping.argument {
+        None => Some((None, None)),
+        Some(Argument::Text(t)) => Some((Some(t.clone()), Some(json!(t)))),
+        Some(a @ Argument::Object(o)) if objects => {
+            Some((Some(argument_key(a)), Some(Value::Object(o.clone()))))
+        }
+        Some(Argument::Object(_)) => None,
+    }
 }
 
 fn catalog_of(v: &Value) -> BTreeMap<String, Item> {
@@ -268,6 +304,10 @@ fn hello_app(v: &Value) -> Result<App, &'static str> {
         toggles: BTreeMap::new(),
         pages: BTreeMap::new(),
         effects: Vec::new(),
+        objects: v
+            .get("features")
+            .and_then(Value::as_array)
+            .is_some_and(|f| f.iter().any(|x| x.as_str() == Some(OBJECT_ARGUMENTS))),
     })
 }
 
@@ -567,7 +607,8 @@ impl Surface {
         out.push(send(
             conn,
             json!({"type":"welcome","contract":CONTRACT,"agent":super::super::install::VERSION,"devices":self.devices_json(),
-                "effects":effect::EffectKind::ALL.map(effect::EffectKind::name),"fps":effect::FPS}),
+                "effects":effect::EffectKind::ALL.map(effect::EffectKind::name),"fps":effect::FPS,
+                "features":[OBJECT_ARGUMENTS]}),
         ));
         out.extend(self.recompute());
         out
@@ -578,15 +619,16 @@ impl Surface {
             return;
         };
         for s in states.as_array().into_iter().flatten() {
-            let (Some(action), Some(state)) = (
+            let (Some(action), Some(state), Ok(argument)) = (
                 s.get("action").and_then(Value::as_str),
                 s.get("state").and_then(Value::as_str).and_then(state_from),
+                argument_of(s, app.objects),
             ) else {
                 continue;
             };
             let light = s.get("light").filter(|l| light_from(l).is_some()).cloned();
             app.states
-                .insert((action.to_owned(), argument_of(s)), (state, light));
+                .insert((action.to_owned(), argument), (state, light));
         }
     }
 
@@ -820,11 +862,12 @@ impl Surface {
             // Unknown action: kept in the map, shown unavailable (map §3), dark here.
             return Light::OFF;
         };
-        if matches!(mapping.argument, Some(nu9ve_midi::Argument::Object(_))) {
-            // An object argument is for the app's own reader: kept, not routed by the page (map §3).
+        // An object argument is for an app that named `object_arguments`; for any other it is kept in the
+        // map, not routed by the page (map §3).
+        let Some((argument, _)) = mapping_argument(&mapping, app.objects) else {
             return Light::OFF;
-        }
-        let key = (mapping.action.clone(), mapping.text_argument());
+        };
+        let key = (mapping.action.clone(), argument);
         let (state, asked) = app
             .states
             .get(&key)
@@ -1030,16 +1073,16 @@ impl Surface {
             let Some(item) = app.catalog.get(&mapping.action).cloned() else {
                 continue;
             };
+            // An object goes only to an app that named `object_arguments` (§4); otherwise the page does
+            // not route it (map §3).
+            let Some((argument_key, argument)) = mapping_argument(&mapping, app.objects) else {
+                continue;
+            };
             let mut message = Map::new();
             message.insert("type".into(), json!("action"));
             message.insert("action".into(), json!(mapping.action));
-            match &mapping.argument {
-                // An object argument is for the app's own reader: the page does not route it (map §3).
-                Some(nu9ve_midi::Argument::Object(_)) => continue,
-                Some(nu9ve_midi::Argument::Text(argument)) => {
-                    message.insert("argument".into(), json!(argument));
-                }
-                None => {}
+            if let Some(argument) = argument {
+                message.insert("argument".into(), argument);
             }
             let mut coalesce = None;
             match (item.kind, reading.gesture) {
@@ -1053,7 +1096,7 @@ impl Surface {
                 }
                 (Kind::Trigger, Gesture::Press) => {}
                 (Kind::Continuous, Gesture::Press) => {
-                    let key = (mapping.action.clone(), mapping.text_argument());
+                    let key = (mapping.action.clone(), argument_key.clone());
                     let on = !app.toggles.get(&key).copied().unwrap_or(false);
                     app.toggles.insert(key, on);
                     message.insert("value".into(), json!(if on { 1.0 } else { 0.0 }));
