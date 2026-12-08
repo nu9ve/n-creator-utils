@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UserNotifications
 import NuunCore
 import Nu9veAction
 import Nu9veActionProgress
@@ -1644,16 +1643,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     }
 
     func notifyCard(_ path: String) {
-        guard Bundle.main.bundleIdentifier != nil else { return }  // `swift run` has no bundle for notifications.
         let card = card(path)
-        Task {
-            let center = UNUserNotificationCenter.current()
-            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
-            let content = UNMutableNotificationContent()
-            content.title = card.map { cardKindLabel($0["hint"]) + " · " + $0["name"].string } ?? String(localized: "Tarjeta detectada")
-            content.body = card.map { cardRecommendation($0["hint"]) } ?? String(localized: "Abre nüün para revisar el plan")
-            try? await center.add(UNNotificationRequest(identifier: "card:" + path, content: content, trigger: nil))
-        }
+        NuunNotices.offer(kind: "card", id: NuunNotices.cardPrefix + path,
+                          title: card.map { cardKindLabel($0["hint"]) + " · " + $0["name"].string } ?? String(localized: "Tarjeta detectada"),
+                          body: card.map { cardRecommendation($0["hint"]) } ?? String(localized: "Abre nüün para revisar el plan"))
     }
     @ObservationIgnored private var pendingCardArrival: String?
 

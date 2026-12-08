@@ -259,9 +259,8 @@ import Nu9veTheme
         if visible { window.orderFront(nil) }
         defer { window.orderOut(nil) }
         for _ in 0..<12 { host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .milliseconds(150)) }
-        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+        // The PNG is the core's (ShellSnapshot, 2026-12-08); the settling above stays nüün's: its views load async.
+        try? ShellSnapshot.capture(window, to: url)
     }
 
     /// Real engine behind a fixture-only RPC: no personal disks, catalog or editor is a test input.
@@ -301,10 +300,7 @@ import Nu9veTheme
             if let window = delegate.window {
                 window.setContentSize(NSSize(width: 440, height: 700))
                 try? await Task.sleep(for: .milliseconds(700))
-                if let frame = window.contentView?.superview, let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) {
-                    frame.cacheDisplay(in: frame.bounds, to: bitmap)
-                    try bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("product-compact.png"))
-                }
+                try ShellSnapshot.capture(window, to: folder.appendingPathComponent("product-compact.png"))
             }
             let stalker = folder.appendingPathComponent("stalker-demo")
             for index in 0..<2 {
@@ -991,12 +987,8 @@ import Nu9veTheme
             }
             describe(root, 0)
             print("QA px window bg=\(barWindow.backgroundColor) transparentTitlebar=\(barWindow.titlebarAppearsTransparent) alpha=\(barWindow.alphaValue) style=\(barWindow.styleMask.rawValue)")
-            if let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) {
-                root.cacheDisplay(in: root.bounds, to: bitmap)
-                let out = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("nuun-fs-toolbar.png")
-                try? bitmap.representation(using: .png, properties: [:])?.write(to: out)
-                print("QA px png \(out.path)")
-            }
+            let out = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("nuun-fs-toolbar.png")
+            if (try? ShellSnapshot.capture(barWindow, to: out)) != nil { print("QA px png \(out.path)") }
         }
         if let bar = window.toolbar?.items.first?.view, let barWindow = bar.window {
             print("QA fs window \(type(of: barWindow)) bg=\(barWindow.backgroundColor.description) opaque=\(barWindow.isOpaque) appearance=\(barWindow.appearance?.name.rawValue ?? "nil") effective=\(barWindow.effectiveAppearance.name.rawValue) frame=\(barWindow.frame)")
@@ -1018,8 +1010,8 @@ import Nu9veTheme
     /// domain and puts the previous value back.
     static func skins(_ delegate: AppDelegate, _ folder: URL) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let previous = UserDefaults.standard.string(forKey: "skin")
-        defer { UserDefaults.standard.set(previous, forKey: "skin") }
+        let previous = NuunAppearance.load().skin
+        defer { NuunAppearance.update { $0.skin = previous } }
         delegate.show()
         // Let the window's own first refresh settle, then replace whatever it read with invented data,
         // as `snapshots` does: no personal capture or disk reaches these pictures.
@@ -1027,9 +1019,7 @@ import Nu9veTheme
         fixture(delegate.model, media: folder.appendingPathComponent("media"))
         try? await Task.sleep(for: .milliseconds(500))
         func capture(_ window: NSWindow, _ name: String) {
-            guard let root = window.contentView?.superview ?? window.contentView, let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { return }
-            root.cacheDisplay(in: root.bounds, to: bitmap)
-            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name))
+            try? ShellSnapshot.capture(window, to: folder.appendingPathComponent(name))
         }
         func size(_ rect: NSRect) -> String { "\(Int(rect.width))x\(Int(rect.height))" }
         // stdout is lost when the app terminates under a pipe; the processing round trip also goes to a file.
@@ -1045,7 +1035,7 @@ import Nu9veTheme
         let only = arguments.firstIndex(of: "--qa-skins-only").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
             .map { $0.split(separator: ",").compactMap { ThemeSkin(rawValue: String($0)) } }
         for skin in only ?? ThemeSkin.allCases {
-            UserDefaults.standard.set(skin.rawValue, forKey: "skin")
+            NuunAppearance.update { $0.skin = skin.rawValue }
             try? await Task.sleep(for: .milliseconds(900))
             guard let window = delegate.window else { break }
             let edge = window.contentView?.superview?.hitTest(NSPoint(x: 2, y: window.frame.height / 2)).map { String(describing: type(of: $0)) } ?? "nil"
@@ -1125,7 +1115,7 @@ import Nu9veTheme
             model.endFlowRun()
             try? await Task.sleep(for: .milliseconds(400))
         }
-        UserDefaults.standard.set(ThemeSkin.win9x.rawValue, forKey: "skin")
+        NuunAppearance.update { $0.skin = ThemeSkin.win9x.rawValue }
         try? await Task.sleep(for: .milliseconds(900))
         if let window = delegate.window {
             window.toggleFullScreen(nil)
@@ -1136,7 +1126,7 @@ import Nu9veTheme
             try? await Task.sleep(for: .seconds(3))
             print("QA skin fullscreen exited=\(!window.styleMask.contains(.fullScreen)) titledAfterExit=\(window.styleMask.contains(.titled))")
         }
-        UserDefaults.standard.set(ThemeSkin.glass.rawValue, forKey: "skin")
+        NuunAppearance.update { $0.skin = ThemeSkin.glass.rawValue }
         try? await Task.sleep(for: .milliseconds(900))
         if let window = delegate.window {
             print("QA skin back to glass titled=\(window.styleMask.contains(.titled)) toolbar=\(window.toolbar != nil) fullSize=\(window.styleMask.contains(.fullSizeContentView))")

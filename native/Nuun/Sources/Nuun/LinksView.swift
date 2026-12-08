@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -38,7 +39,7 @@ struct LinksView: View {
                     .onSubmit(saveInput)
                 if expanded {
                     Button("Guardar", systemImage: "plus") { saveInput() }
-                        .buttonStyle(CreatorButtonStyle(prominent: true))
+                        .buttonStyle(Nu9veButtonStyle(prominent: true))
                         .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } else {
                     SquareIconButton("Guardar", systemImage: "plus") { saveInput() }
@@ -198,7 +199,7 @@ struct LinksView: View {
             HStack {
                 Button("Volver") { reviewing = false }.disabled(busy)
                 Button("Descargar seleccionados", systemImage: "arrow.down") { download() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true))
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
                     .disabled(busy || batch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                               !decisions.contains { $0.value != "keep" && downloadResults[$0.key] != "" })
             }

@@ -398,13 +398,8 @@ extension AppDelegate {
 
     /// The theme's accent (nu9ve-theme-v1), bright as on a dark canvas, for the button and the effects.
     static func controllerColor() -> MIDILight.RGB {
-        let defaults = UserDefaults.standard
-        let hue = defaults.object(forKey: "accentHue") as? Double ?? CreatorPalette.defaultHue
-        let saturation = defaults.object(forKey: "accentSaturation") as? Double ?? CreatorPalette.defaultSaturation
-        let brightness = defaults.object(forKey: "accentBrightness") as? Double ?? 1
-        let skin = ThemeSkin(rawValue: defaults.string(forKey: "skin") ?? "") ?? .glass
-        let era = ThemeEra(rawValue: defaults.string(forKey: "era") ?? "") ?? .tinted
-        let accent = CreatorPalette(skin: skin, dark: true, hue: hue, saturation: saturation, brightness: brightness, era: era).roles.accent
+        let record = NuunAppearance.load()
+        let accent = CreatorPalette(skin: record.catalogSkin ?? .glass, dark: true, base: record.base, era: record.era).roles.accent
         func byte(_ value: Double) -> UInt8 { UInt8(max(0, min(255, (value * 255).rounded()))) }
         return MIDILight.RGB(byte(accent.red), byte(accent.green), byte(accent.blue))
     }

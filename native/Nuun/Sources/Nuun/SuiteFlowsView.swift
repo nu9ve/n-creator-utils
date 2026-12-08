@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import Nu9veActionProgress
 import NuunCore
@@ -296,9 +297,9 @@ struct WorkCopySheet: View {
                 if done == nil {
                     if let plan {
                         // U3: after a failed copy the same reviewed plan is tried again; nothing verified is copied twice.
-                        Button(copyFailed ? "Reintentar" : "Copiar y verificar") { apply(plan) }.buttonStyle(CreatorButtonStyle(prominent: true)).disabled(inFlight)
+                        Button(copyFailed ? "Reintentar" : "Copiar y verificar") { apply(plan) }.buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(inFlight)
                     } else {
-                        Button("Revisar") { review() }.buttonStyle(CreatorButtonStyle(prominent: true))
+                        Button("Revisar") { review() }.buttonStyle(Nu9veButtonStyle(prominent: true))
                             .disabled(inFlight || chosen.isEmpty || request.source.isEmpty || request.destination.isEmpty)
                     }
                 }
@@ -596,7 +597,7 @@ struct ConversationsSettings: View {
                 Spacer()
                 if model.conversationsRunning { ProgressView().controlSize(.small) }
                 Button(model.conversationsOutcome?.failure != nil ? "Reintentar" : "Respaldar ahora") { model.startConversationsBackupRun() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true))
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
                     .disabled(model.conversationsRunning || settings["archive"].string.isEmpty
                               || !(status?["collections"].array.contains { !$0["decided_at"].string.isEmpty } ?? false))
             }
@@ -677,7 +678,7 @@ struct ConversationsSettings: View {
                     model.conversationSettings(["working": .object(["root": preview["root"], "volume_id": preview["volume_id"]]),
                                                 "confirm_personal": .bool(true)])
                     workingPreview = nil
-                }.buttonStyle(CreatorButtonStyle(prominent: true))
+                }.buttonStyle(Nu9veButtonStyle(prominent: true))
             }
         }.modifier(Panel(padding: 10))
     }

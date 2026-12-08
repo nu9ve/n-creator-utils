@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -373,7 +374,7 @@ struct DisksView: View {
             }
         } actions: {
             if target["online"].bool {
-                Button("Analizar") { model.analyze() }.buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.storageRunning || model.analysisRunning)
+                Button("Analizar") { model.analyze() }.buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(model.storageRunning || model.analysisRunning)
             }
         }
     }
@@ -447,7 +448,7 @@ struct DisksView: View {
             }
             if indexed && !isArchive {
                 Button("Comprobar", systemImage: "checkmark.shield") { model.compareStorage() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true))
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
                     .disabled(!online || model.storageRunning || model.busy || !model.storageArchiveReady)
                     .help(model.storageArchiveReady ? "Lee el contenido y lo compara con el respaldo; en una carpeta grande puede tardar horas. No modifica nada." : "Conecta y analiza el disco de respaldo para comparar.")
             }

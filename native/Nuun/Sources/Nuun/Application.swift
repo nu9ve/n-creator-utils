@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import NuMacShell
-import UserNotifications
 import NuunCore
 import Nu9veTheme
 import Nu9veRegistry
@@ -11,7 +10,7 @@ private extension NSToolbarItem.Identifier {
     static let shellBar = NSToolbarItem.Identifier("nuun.shell")
 }
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, UNUserNotificationCenterDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
     let model = Model()
     var status: NSStatusItem!
     var window: NSWindow?
@@ -25,7 +24,14 @@ private extension NSToolbarItem.Identifier {
 
     /// nu9ve-icon-v1 §6: the chosen icon before any window shows, so the change is never seen.
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // nu9ve-theme-v1 §4: the first launch with the record builds it from the old keys, before any window reads it.
+        _ = NuunAppearance.load()
         AppIcons.apply()
+        // nu9ve-notifications-v1 §4: a click opens the exact place; before launch ends, so it works with nüün closed.
+        NuunNotices.install { [weak self] prefix, part in
+            guard let self else { return }
+            if prefix == NuunNotices.actionPrefix { model.open(.activity); present(.full) } else { showImporter() }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -62,11 +68,10 @@ private extension NSToolbarItem.Identifier {
                 Task { @MainActor in self?.model.mountChanged(arrival: arrival) }
             })
         }
-        // A skin with its own window changes the window itself; the content follows by @AppStorage.
+        // A skin with its own window changes the window itself; the content follows the record by @AppStorage.
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.applySkinChrome(); AppIcons.apply() }
         })
-        if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
         #if DEBUG
         if QASnapshots.run(self) { return }
         #endif
@@ -141,7 +146,7 @@ private extension NSToolbarItem.Identifier {
 
     // MARK: Skins
 
-    var currentSkin: ThemeSkin { ThemeSkin(rawValue: UserDefaults.standard.string(forKey: "skin") ?? "") ?? .glass }
+    var currentSkin: ThemeSkin { NuunAppearance.load().catalogSkin ?? .glass }
 
     /// nu9ve-theme-v1 §5: Macintosh, Windows 9x and Gótico own their window (square, their own bar);
     /// Cristal and Grano keep the system's, with nüün's bar in the native toolbar row.
@@ -469,10 +474,6 @@ private extension NSToolbarItem.Identifier {
     @objc func cancel() { model.cancel() }
     @objc func quit() { NSApp.terminate(nil) }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainActor.run { model.route = .ingest; showImporter() }
-    }
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner] }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         saveFrame()
         model.cancelStorage()

@@ -22,21 +22,7 @@ struct SkinAtmosphere: View {
     }
 }
 
-/// Terminal: static CRT scanlines over the whole window. Drawn once, no animation, no clicks.
-/// nu9ve-theme-v1 §5 · origen: ios-fractos FractosDesign ThemeChrome.swift `FractosScreenOverlay`.
-struct Scanlines: View {
-    var body: some View {
-        Canvas { context, size in
-            var y: CGFloat = 0
-            while y < size.height {
-                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.22)))
-                y += 3
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
+// Terminal's scanlines are the core's `Scanlines` (Nu9vePeriod, through NuMacShell) since 2026-12-08.
 
 // nu9ve-theme-v1 §5 y §8 · NuMacShell (F3, 2026-11-26): los tres comunes (Macintosh, Windows 9x y Terminal) usan
 // `PeriodWindowBar`, `PeriodGrowBox`, `Win9xBevel` y `ClassicPinstripes` del core, iguales en toda la suite. Gótico,

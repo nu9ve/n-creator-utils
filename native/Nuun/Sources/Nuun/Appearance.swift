@@ -15,8 +15,15 @@ struct CreatorPalette: Sendable {
     /// `era` matters only for Macintosh and Windows 9x (nu9ve-theme-v1 §4 «Época»): `tinted` takes the user's
     /// color for paper, lines and ink, and the user's mode.
     init(skin: ThemeSkin = .glass, dark: Bool, hue: Double, saturation: Double, brightness: Double, era: ThemeEra = .original) {
+        self.init(skin: skin, dark: dark, base: .hsv(hue, saturation, brightness), era: era)
+    }
+    init(skin: ThemeSkin, dark: Bool, base: ThemeColor, era: ThemeEra) {
         self.skin = skin
-        roles = ThemeRoles(skin: skin, dark: dark, base: .hsv(hue, saturation, brightness), era: era)
+        roles = ThemeRoles(skin: skin, dark: dark, base: base, era: era)
+    }
+    /// The palette a saved Apariencia draws (nu9ve-theme-v1 §4), with `systemDark` for the system's mode.
+    init(_ record: AppearanceRecord, systemDark: Bool) {
+        self.init(skin: record.catalogSkin ?? .glass, dark: record.isDark(systemDark: systemDark), base: record.base, era: record.era)
     }
     static func ns(_ color: ThemeColor) -> NSColor { NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1) }
     static func color(_ color: ThemeColor) -> Color { Color(.sRGB, red: color.red, green: color.green, blue: color.blue, opacity: 1) }
@@ -103,79 +110,8 @@ private struct WindowTheme: NSViewRepresentable {
     func updateNSView(_ view: ThemeWindowProbe, context: Context) { view.palette = palette; view.followsSystem = followsSystem; view.apply() }
 }
 
-/// One filled primary per view; secondary buttons stay light so the screen reads calmly.
-/// Each skin draws the button of its era with the same roles.
-struct CreatorButtonStyle: ButtonStyle {
-    @Environment(\.creatorPalette) private var palette
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.controlSize) private var size
-    var prominent = false
-    func makeBody(configuration: Configuration) -> some View {
-        let small = size == .small || size == .mini
-        let pressed = configuration.isPressed
-        let destructive = configuration.role == .destructive
-        let shape = palette.control
-        let label = configuration.label
-            .fontWeight(prominent ? .semibold : .regular)
-            .padding(.horizontal, small ? 8 : 11).padding(.vertical, small ? 3 : 5)
-            .contentShape(shape)
-        return Group {
-            switch palette.skin {
-            case .classicMac:
-                // Pressed inverts; the default button carries the period's heavy outer ring.
-                label
-                    .foregroundStyle(pressed ? Color.white : destructive ? palette.danger : (prominent ? palette.accentText : palette.ink))
-                    .background(pressed ? palette.ink : palette.surface, in: shape)
-                    .overlay(shape.stroke(palette.ink, lineWidth: 1))
-                    .padding(prominent ? 3 : 0)
-                    .overlay { if prominent { RoundedRectangle(cornerRadius: palette.skin.controlRadius + 3).stroke(palette.ink, lineWidth: 2) } }
-            case .win9x:
-                label
-                    .foregroundStyle(destructive ? palette.danger : palette.ink)
-                    .offset(x: pressed ? 1 : 0, y: pressed ? 1 : 0)
-                    .background(palette.canvas)
-                    .overlay(Win9xBevel(isRaised: !pressed))
-                    .overlay { if prominent { Rectangle().stroke(Color.black, lineWidth: 1).padding(-1) } }
-            case .gothic:
-                label
-                    .foregroundStyle(destructive ? palette.danger : (prominent ? palette.onAccent : palette.ink))
-                    .background(prominent ? palette.accent : (pressed ? palette.raised : palette.surface), in: shape)
-                    .overlay(shape.stroke(prominent ? palette.ink.opacity(0.35) : palette.line, lineWidth: 1))
-                    .overlay(RoundedRectangle(cornerRadius: palette.skin.controlRadius).inset(by: 2).stroke(palette.line.opacity(prominent ? 0 : 0.35), lineWidth: 0.5))
-                    .opacity(pressed ? 0.8 : 1)
-            case .terminal:
-                // Inverse video: the primary and a pressed button are lit with the signal.
-                let lit = prominent || pressed
-                label
-                    .foregroundStyle(destructive ? palette.danger : (lit ? palette.onAccent : palette.ink))
-                    .background(lit ? palette.accent : palette.canvas, in: shape)
-                    .overlay(shape.stroke(prominent ? palette.accent : palette.line, lineWidth: 1))
-            case .glass:
-                label
-                    .foregroundStyle(destructive ? palette.danger : (prominent ? palette.onAccent : palette.ink))
-                    .background(prominent ? palette.accent : (pressed ? palette.raised : palette.surface.opacity(0.75)), in: shape)
-                    .overlay(shape.stroke(palette.line.opacity(prominent ? 0.9 : 0.5), lineWidth: 1))
-                    .opacity(pressed ? 0.8 : 1)
-            }
-        }
-        .opacity(enabled ? 1 : 0.4)
-    }
-}
-
-struct CreatorTextFieldStyle: TextFieldStyle {
-    @Environment(\.creatorPalette) private var palette
-    func _body(configuration: TextField<Self._Label>) -> some View {
-        let field = configuration.textFieldStyle(.plain).padding(.horizontal, 8).padding(.vertical, 5)
-        return Group {
-            if palette.skin == .win9x {
-                field.background(Color.white).overlay(Win9xBevel(isRaised: false))
-            } else {
-                field.background(palette.skin == .glass ? palette.surface : palette.raised, in: palette.control)
-                    .overlay(palette.control.stroke(palette.line, lineWidth: 1))
-            }
-        }
-    }
-}
+// Buttons and text fields are the core's `Nu9veButtonStyle` and `Nu9veTextFieldStyle` (nu9ve-theme-v1 §8, Nu9vePeriod),
+// fed by `\.skinControls` at the root (`CreatorAppearance`). Until 2026-12-08 nüün drew its own copies here.
 
 /// Floating controls: Liquid Glass on Cristal (macOS 26), and each period skin's own surface.
 struct GlassSurface<S: Shape>: ViewModifier {
@@ -219,25 +155,18 @@ struct CreatorListSurface: ViewModifier {
 
 struct CreatorAppearance: ViewModifier {
     @Environment(\.colorScheme) private var systemScheme
-    @AppStorage("appearance") private var appearance = "light"
-    @AppStorage("skin") private var skinID = ThemeSkin.glass.rawValue
-    @AppStorage("accentHue") private var hue = CreatorPalette.defaultHue
-    @AppStorage("accentSaturation") private var saturation = CreatorPalette.defaultSaturation
-    @AppStorage("accentBrightness") private var brightness = 1.0
-    // nu9ve-theme-v1 §5 (2026-11-26): without a stored era, «Con tu color»; «Original» is chosen apart.
-    @AppStorage("era") private var eraID = ThemeEra.tinted.rawValue
+    // nu9ve-theme-v1 §4: the whole Apariencia in one record (`NuunAppearance`, 2026-12-08).
+    @AppStorage(NuunAppearance.key) private var saved = Data()
     func body(content: Content) -> some View {
-        let skin = ThemeSkin(rawValue: skinID) ?? .glass
-        let era = ThemeEra(rawValue: eraID) ?? .tinted
-        // Following the system is no choice for a period skin: it starts in its own mode (a tinted Macintosh in
-        // light paper, `defaultDark(era:)`). Light or dark chosen by hand still wins where the skin allows it.
-        let starting = appearance == "system" ? skin.defaultDark(era: era) : nil
-        let requested = starting ?? (appearance == "dark" || (appearance == "system" && systemScheme == .dark))
-        let palette = CreatorPalette(skin: skin, dark: requested, hue: hue, saturation: saturation, brightness: brightness, era: era)
-        let followsSystem = appearance == "system" && starting == nil && skin.forcedDark(era: era) == nil
+        let record = NuunAppearance.record(saved)
+        let skin = record.catalogSkin ?? .glass
+        // A skin that fixes its mode wins; in Sistema a period skin starts in its own (a tinted Macintosh in light
+        // paper). Light or dark chosen by hand still wins where the skin allows it (`AppearanceRecord.isDark`).
+        let palette = CreatorPalette(record, systemDark: systemScheme == .dark)
+        let followsSystem = record.followsSystem && skin.forcedDark(era: record.era) == nil
         content
-            .buttonStyle(CreatorButtonStyle())
-            .textFieldStyle(CreatorTextFieldStyle())
+            .buttonStyle(Nu9veButtonStyle())
+            .textFieldStyle(Nu9veTextFieldStyle())
             .tint(palette.accentText)
             .foregroundStyle(palette.ink)
             // Terminal sets every system text style in the monospaced design, not only headings.
@@ -248,6 +177,9 @@ struct CreatorAppearance: ViewModifier {
             .background(WindowTheme(palette: palette, followsSystem: followsSystem))
             .toolbarBackground(palette.canvas, for: .windowToolbar)
             .environment(\.creatorPalette, palette)
+            // nu9ve-theme-v1 §8: the core's buttons, fields and skin cards read these two.
+            .environment(\.skinControls, SkinControlColors(skin: skin, roles: palette.roles))
+            .environment(\.skinSurface, SkinSurface(skin: skin, roles: palette.roles))
             .environment(\.actionProgressStyle, ActionProgressStyle(palette))
             .preferredColorScheme(followsSystem ? nil : palette.dark ? .dark : .light)
     }
@@ -255,22 +187,37 @@ struct CreatorAppearance: ViewModifier {
 
 struct AppearanceSettings: View {
     @Environment(\.creatorPalette) private var palette
-    @AppStorage("appearance") private var appearance = "light"
-    @AppStorage("skin") private var skinID = ThemeSkin.glass.rawValue
-    @AppStorage("accentHue") private var hue = CreatorPalette.defaultHue
-    @AppStorage("accentSaturation") private var saturation = CreatorPalette.defaultSaturation
-    @AppStorage("accentBrightness") private var brightness = 1.0
-    // nu9ve-theme-v1 §5 (2026-11-26): without a stored era, «Con tu color»; «Original» is chosen apart.
-    @AppStorage("era") private var eraID = ThemeEra.tinted.rawValue
-    private var era: ThemeEra { ThemeEra(rawValue: eraID) ?? .tinted }
-    // nu9ve-icon-v1 §5: Bender by default; it changes the Dock icon only, never the skin or the color.
-    @AppStorage(AppIcons.key) private var iconID = AppIconStyle.default.rawValue
+    @AppStorage(NuunAppearance.key) private var saved = Data()
+    private var record: AppearanceRecord { NuunAppearance.record(saved) }
+    private func change(_ edit: (inout AppearanceRecord) -> Void) { var next = record; edit(&next); saved = next.data }
+    private func field<T>(_ path: WritableKeyPath<AppearanceRecord, T>) -> Binding<T> {
+        Binding(get: { record[keyPath: path] }, set: { value in change { $0[keyPath: path] = value } })
+    }
+    private var era: ThemeEra { record.era }
+    // The record keeps the color as #RRGGBB; the sliders keep their own exact position while they move.
+    @State private var hue = CreatorPalette.defaultHue
+    @State private var saturation = CreatorPalette.defaultSaturation
+    @State private var brightness = 1.0
+    private enum Channel { case hue, saturation, brightness }
+    private func slider(_ channel: Channel) -> Binding<Double> {
+        Binding(get: {
+            switch channel { case .hue: hue; case .saturation: saturation; case .brightness: brightness }
+        }, set: { new in
+            var (h, s, v) = (hue, saturation, brightness)
+            switch channel { case .hue: h = new; hue = new; case .saturation: s = new; saturation = new; case .brightness: v = new; brightness = new }
+            change { $0.base = .hsv(h, s, v) }
+        })
+    }
+    private func readColor() {
+        let hsv = record.base.hsv
+        hue = hsv.hue; saturation = hsv.saturation; brightness = max(0.15, hsv.value)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Apariencia", systemImage: "paintpalette").font(palette.heading(.title3))
             iconPicker
             Divider()
-            Picker("Tema", selection: $appearance) { Text("Claro").tag("light"); Text("Oscuro").tag("dark"); Text("Sistema").tag("system") }
+            Picker("Tema", selection: field(\.mode)) { Text("Claro").tag(AppearanceMode.light); Text("Oscuro").tag(AppearanceMode.dark); Text("Sistema").tag(AppearanceMode.system) }
                 .pickerStyle(.segmented).fixedSize()
                 .disabled(palette.skin.forcedDark(era: era) != nil)
             if let forced = palette.skin.forcedDark(era: era) {
@@ -298,20 +245,23 @@ struct AppearanceSettings: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            HStack { Text("Matiz (H)").frame(width: 105, alignment: .leading); Slider(value: $hue, in: 0...1) }
-            HStack { Text("Saturación (S)").frame(width: 105, alignment: .leading); Slider(value: $saturation, in: 0...1) }
-            HStack { Text("Brillo (V)").frame(width: 105, alignment: .leading); Slider(value: $brightness, in: 0.15...1) }
+            HStack { Text("Matiz (H)").frame(width: 105, alignment: .leading); Slider(value: slider(.hue), in: 0...1) }
+            HStack { Text("Saturación (S)").frame(width: 105, alignment: .leading); Slider(value: slider(.saturation), in: 0...1) }
+            HStack { Text("Brillo (V)").frame(width: 105, alignment: .leading); Slider(value: slider(.brightness), in: 0.15...1) }
             HStack {
                 palette.control.fill(palette.accent).frame(width: 32, height: 24)
-                Button("Restaurar claro · #FFBB5C") { appearance = "light"; skinID = ThemeSkin.glass.rawValue; hue = CreatorPalette.defaultHue; saturation = CreatorPalette.defaultSaturation; brightness = 1 }
+                Button("Restaurar claro · #FFBB5C") {
+                    change { $0.mode = .light; $0.skin = ThemeSkin.glass.rawValue; $0.base = NuunAppearance.defaults.base }
+                    readColor()
+                }
             }
             Divider()
-            SkinPicker(skinID: $skinID, hue: hue, saturation: saturation, brightness: brightness, dark: palette.dark, era: era)
+            SkinPicker(skinID: field(\.skin), base: record.base, dark: palette.dark, era: era)
             if palette.skin.hasEra {
                 // nu9ve-theme-v1 §4 «Época»: only Macintosh and Windows 9x; the skin's measures never change.
-                Picker("Época", selection: $eraID) {
-                    Text("Original").tag(ThemeEra.original.rawValue)
-                    Text("Con tu color").tag(ThemeEra.tinted.rawValue)
+                Picker("Época", selection: field(\.era)) {
+                    Text("Original").tag(ThemeEra.original)
+                    Text("Con tu color").tag(ThemeEra.tinted)
                 }
                 .pickerStyle(.segmented).fixedSize()
                 Text(era == .tinted ? "El papel, las reglas y la tinta salen de tu color, y sigue tu tema claro u oscuro."
@@ -319,17 +269,18 @@ struct AppearanceSettings: View {
                     .font(.caption).foregroundStyle(palette.muted)
             }
         }
+        .onAppear(perform: readColor)
     }
     /// Ícono: the two icons side by side, applied at once (§5). A build from source has neither image and
     /// shows the names only.
     private var iconPicker: some View {
-        let chosen = AppIconStyle(id: iconID)
+        let chosen = record.icon
         return VStack(alignment: .leading, spacing: 8) {
             Text("Ícono").font(palette.heading(.headline))
             HStack(spacing: 12) {
                 ForEach(AppIconStyle.allCases, id: \.self) { style in
                     let image = style == .original ? AppIcons.original : AppIcons.bender
-                    Button { iconID = style.id; AppIcons.apply() } label: {
+                    Button { change { $0.icon = style }; AppIcons.apply() } label: {
                         VStack(spacing: 4) {
                             if let image {
                                 Image(nsImage: image).resizable().interpolation(.high).frame(width: 56, height: 56)
@@ -355,6 +306,7 @@ struct AppearanceSettings: View {
     private func apply(_ preset: ThemePreset) {
         let hsv = preset.color.hsv
         hue = hsv.hue; saturation = hsv.saturation; brightness = max(0.15, hsv.value)
+        change { $0.base = preset.color }
     }
 }
 
@@ -362,7 +314,7 @@ struct AppearanceSettings: View {
 private struct SkinPicker: View {
     @Environment(\.creatorPalette) private var palette
     @Binding var skinID: String
-    let hue: Double, saturation: Double, brightness: Double, dark: Bool
+    let base: ThemeColor, dark: Bool
     var era: ThemeEra = .original
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -371,45 +323,14 @@ private struct SkinPicker: View {
                 .font(.caption).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
                 ForEach(ThemeSkin.allCases) { skin in
-                    let selected = skin.rawValue == skinID
-                    Button { skinID = skin.rawValue } label: { SkinCard(skin: skin, palette: CreatorPalette(skin: skin, dark: dark, hue: hue, saturation: saturation, brightness: brightness, era: era), selected: selected) }
-                        .buttonStyle(.plain)
-                        .help(Text(verbatim: skin.summary))
-                        .accessibilityLabel(Text(verbatim: skin.name))
-                        .accessibilityHint(Text(verbatim: skin.summary))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    // The core's card (NuMacShell, 2026-12-08): the skin's own palette inside, the window's frame
+                    // around it from `\.skinSurface`.
+                    let roles = CreatorPalette(skin: skin, dark: dark, base: base, era: era).roles
+                    SkinCard(LocalizedStringKey(skin.name), skin: skin, roles: roles, selected: skin.rawValue == skinID,
+                             summary: LocalizedStringKey(skin.summary)) { skinID = skin.rawValue }
                 }
             }
         }
-    }
-}
-
-private struct SkinCard: View {
-    @Environment(\.creatorPalette) private var current
-    let skin: ThemeSkin
-    let palette: CreatorPalette
-    let selected: Bool
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SkinBarBackground(skin: skin).frame(height: 14).environment(\.creatorPalette, palette)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: skin.name).font(palette.display(15)).foregroundStyle(palette.ink).lineLimit(1)
-                HStack(spacing: 5) {
-                    Text(verbatim: "Aa").font(.caption2.weight(.semibold)).foregroundStyle(palette.onAccent)
-                        .padding(.horizontal, 6).padding(.vertical, 2).background(palette.accent, in: palette.pill)
-                    Text(verbatim: "Aa").font(.caption2).foregroundStyle(palette.ink)
-                        .padding(.horizontal, 6).padding(.vertical, 2).background(palette.accentSoft, in: palette.pill)
-                    Text(verbatim: "Aa").font(.caption2).foregroundStyle(palette.muted)
-                }
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SkinAtmosphere().environment(\.creatorPalette, palette))
-            .background(palette.canvas)
-        }
-        .clipShape(palette.panel)
-        .overlay(palette.panel.stroke(selected ? current.accentText : current.line, lineWidth: selected ? 2.5 : 1))
-        .contentShape(Rectangle())
     }
 }
 

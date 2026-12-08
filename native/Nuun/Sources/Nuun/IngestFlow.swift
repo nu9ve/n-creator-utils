@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import Nu9veActionProgress
 import NuunCore
@@ -182,25 +183,25 @@ struct IngestFooter: View {
         case .source, .content:
             Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Continuar al flujo",
                    systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "arrow.right") { model.nextStep() }
-                .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
+                .buttonStyle(Nu9veButtonStyle(prominent: model.canAdvanceIngest))
                 .disabled(model.busy || model.discoveryLoading)
                 .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
         case .destinations, .review:
             if let plan = model.plan {
                 if model.ingestFromSaveAll {
                     Button(model.flowRun != nil ? "Agregar al recorrido" : "Agregar al lote", systemImage: "tray.and.arrow.down") { model.nextStep() }
-                        .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
+                        .buttonStyle(Nu9veButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
                 } else {
                     if model.presentation == .full {
                         Button("Agregar al lote") { model.addToSaveAll() }.disabled(model.busy || model.saveAllUpdating)
                     }
                     Button(plan["cleanup"].bool || plan["release_stalker_source"].bool ? "Respaldar y liberar origen" : "Respaldar y conservar origen", systemImage: "arrow.right.circle.fill") { model.nextStep() }
-                        .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
+                        .buttonStyle(Nu9veButtonStyle(prominent: model.canAdvanceIngest)).disabled(!model.canAdvanceIngest)
                 }
             } else {
                 Button(model.ingestPrimaryImportsMissions ? "Incorporar y volver a leer" : "Preparar plan",
                        systemImage: model.ingestPrimaryImportsMissions ? "tray.and.arrow.down" : "checklist") { model.nextStep() }
-                    .buttonStyle(CreatorButtonStyle(prominent: model.canAdvanceIngest))
+                    .buttonStyle(Nu9veButtonStyle(prominent: model.canAdvanceIngest))
                     .disabled(model.busy || model.discoveryLoading)
                     .help(model.ingestPrimaryImportsMissions ? "" : model.planBlockers.first ?? "")
             }
@@ -208,11 +209,11 @@ struct IngestFooter: View {
             if model.lastResult != nil {
                 Button("Cerrar") { model.ingestControllerStep(.secondary) }.disabled(model.busy)
                 Button("Terminar", systemImage: "checkmark") { model.ingestControllerStep(.primary) }
-                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy)
+                    .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(model.busy)
             } else if model.busy {
                 Button("Cancelar") { model.ingestControllerStep(.secondary) }
             } else {
-                Button("Nueva ingesta") { model.newIngest() }.buttonStyle(CreatorButtonStyle(prominent: true))
+                Button("Nueva ingesta") { model.newIngest() }.buttonStyle(Nu9veButtonStyle(prominent: true))
             }
         }
     }
@@ -587,7 +588,7 @@ struct ContentStep: View {
                                 Button { model.typeFilter = key; model.gridSelection = [] } label: {
                                     Label { Text(label) + Text(" \(total)").foregroundStyle(.secondary) } icon: { Image(systemName: symbol) }
                                 }
-                                .buttonStyle(CreatorButtonStyle(prominent: model.typeFilter == key)).controlSize(.small)
+                                .buttonStyle(Nu9veButtonStyle(prominent: model.typeFilter == key)).controlSize(.small)
                             }
                         }
                     }
@@ -639,7 +640,7 @@ struct ContentStep: View {
                         }
                         Spacer()
                         Button("Editar asignación", systemImage: "slider.horizontal.3") { assignmentOpen.toggle() }
-                            .buttonStyle(CreatorButtonStyle()).controlSize(.small)
+                            .buttonStyle(Nu9veButtonStyle()).controlSize(.small)
                             .popover(isPresented: $assignmentOpen) {
                                 ScrollView { AssignPanel(model: model, compact: false) }
                                     .frame(maxHeight: 350).frame(width: 320).modifier(CreatorAppearance())
@@ -795,7 +796,7 @@ struct DestinationsStep: View {
                 if !model.source.isEmpty {
                     TextField(model.projectIsReady && model.project.isEmpty ? "Proyecto común (opcional)" : "Nombre del proyecto",
                               text: $model.project)
-                        .textFieldStyle(CreatorTextFieldStyle())
+                        .textFieldStyle(Nu9veTextFieldStyle())
                         .accessibilityLabel("Nombre del proyecto")
                         .onSubmit { if model.plan == nil { model.nextStep() } }
                     ProjectNamePreview(model: model, name: model.project)
@@ -1028,7 +1029,7 @@ struct RunStep: View {
                 HStack {
                     // U3: the job that stopped picks up where it left off; what was verified is kept.
                     if let job = model.jobs.first(where: { $0["id"].string == model.activeJobID }), model.resumable(job) {
-                        Button("Reanudar") { model.resume(job["id"].string) }.buttonStyle(CreatorButtonStyle(prominent: true))
+                        Button("Reanudar") { model.resume(job["id"].string) }.buttonStyle(Nu9veButtonStyle(prominent: true))
                     }
                     Button("Volver a revisar") { model.goToStep(.review) }
                     Button("Abrir actividad") { model.open(.activity); model.changeMode?(.full) }

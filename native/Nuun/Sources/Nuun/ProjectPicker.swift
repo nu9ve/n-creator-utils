@@ -1,3 +1,4 @@
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -159,7 +160,7 @@ struct ProjectPickerField: View {
     private var field: some View {
         TextField(placeholder, text: $text)
             .font(large ? .title3 : .body)
-            .textFieldStyle(CreatorTextFieldStyle())
+            .textFieldStyle(Nu9veTextFieldStyle())
             .focused(focused)
             .onSubmit {
                 if showsMatches, let index = highlighted, matches.projects.indices.contains(index) {
@@ -235,7 +236,7 @@ struct ProjectPickerField: View {
                 Text(title).lineLimit(1)
             }
         }
-        .buttonStyle(CreatorButtonStyle(prominent: text == title))
+        .buttonStyle(Nu9veButtonStyle(prominent: text == title))
         .controlSize(.small).help(title)
         .contextMenu { pinButton(item) }
     }

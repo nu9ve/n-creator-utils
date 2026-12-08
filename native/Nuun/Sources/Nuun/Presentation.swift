@@ -418,7 +418,7 @@ struct LibraryView: View {
                 if model.runningAction == "deliver" { Button("Pausar") { model.client?.cancel() } }
                 else if model.busy { ProgressView().controlSize(.small); Text(model.message).font(.caption).lineLimit(1) }
                 Button("Copiar al SSD", systemImage: "externaldrive.badge.plus") { model.deliver() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.selected.isEmpty || model.work.isEmpty || model.busy)
+                    .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(model.selected.isEmpty || model.work.isEmpty || model.busy)
             }
         }
     }

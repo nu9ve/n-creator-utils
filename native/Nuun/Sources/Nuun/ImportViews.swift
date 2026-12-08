@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import AVFoundation
 import ImageIO
@@ -163,7 +164,7 @@ struct EditingChoice: View {
                         Button { select(key) } label: {
                             HStack { Image(systemName: symbol).accessibilityHidden(true); Text(label); Spacer(); Image(systemName: model.copyChoice == key ? "checkmark.circle.fill" : "circle").accessibilityHidden(true) }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                        }.buttonStyle(CreatorButtonStyle(prominent: model.copyChoice == key))
+                        }.buttonStyle(Nu9veButtonStyle(prominent: model.copyChoice == key))
                             .accessibilityLabel(Text(label)).accessibilityAddTraits(model.copyChoice == key ? .isSelected : [])
                     }
                 }
@@ -171,7 +172,7 @@ struct EditingChoice: View {
                 HStack(spacing: 6) {
                     ForEach(choices, id: \.0) { key, label, symbol in
                         Button { select(key) } label: { Label(label, systemImage: symbol).frame(maxWidth: .infinity) }
-                            .buttonStyle(CreatorButtonStyle(prominent: model.copyChoice == key))
+                            .buttonStyle(Nu9veButtonStyle(prominent: model.copyChoice == key))
                     }
                 }
             }

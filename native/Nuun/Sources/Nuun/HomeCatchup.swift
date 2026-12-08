@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import Nu9veMIDI
 import NuunCore
@@ -574,7 +575,7 @@ struct MusicBatchSheet: View {
                         if model.catchupOutcomes[request.item] == "" { dismiss() }
                     }
                 }
-                .buttonStyle(CreatorButtonStyle(prominent: true))
+                .buttonStyle(Nu9veButtonStyle(prominent: true))
                 .disabled(plan == nil || item == nil || model.busy)
             }
         }

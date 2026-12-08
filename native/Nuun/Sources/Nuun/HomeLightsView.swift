@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import Nu9veLights
 import NuunCore
@@ -234,7 +235,7 @@ struct HomeLightsSection: View {
                     Button("Guardar") {
                         Task { if await store.save(binding.wrappedValue) { draft = nil } }
                     }
-                    .buttonStyle(CreatorButtonStyle(prominent: true))
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
                     .disabled(store.busy || d.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || ((d.capture || d.id == nil) && d.fixtures.isEmpty))
                 }

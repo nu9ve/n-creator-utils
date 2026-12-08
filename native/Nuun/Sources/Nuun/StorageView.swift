@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import Nu9veActionProgress
 import NuunCore
@@ -267,12 +268,12 @@ struct ReleaseSheet: View {
                                 .disabled(!plan["consumers"]["blockers"].array.isEmpty || model.busy)
                         }
                         Button(ActionStop.applyTitle(model.releaseStop, state: plan["state"].string, otherwise: "Liberar copias verificadas"), role: .destructive) { model.applyRelease() }
-                            .buttonStyle(CreatorButtonStyle(prominent: true))
+                            .buttonStyle(Nu9veButtonStyle(prominent: true))
                             .disabled(!plan["consumers"]["blockers"].array.isEmpty || !plan["consumers"]["relinks"].array.isEmpty || model.busy)
                     }
                 } else {
                     Button("Revisar liberar trabajo") { model.prepareWorkRelease() }
-                        .buttonStyle(CreatorButtonStyle(prominent: true))
+                        .buttonStyle(Nu9veButtonStyle(prominent: true))
                         .disabled(model.auditPath.isEmpty || model.releaseProject.isEmpty || model.archive.isEmpty || model.work.isEmpty || model.busy)
                 }
             }

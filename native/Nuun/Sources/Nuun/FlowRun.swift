@@ -1,3 +1,4 @@
+import NuMacShell
 import SwiftUI
 import NuunCore
 import Nu9veAction
@@ -798,20 +799,20 @@ struct FlowRunView: View {
         switch FlowRunGate.primary(model.flowRunSteps) {
         case .visit(_, let remaining):
             Button("Revisar paso a paso · faltan \(remaining)", systemImage: "arrow.right.circle") { model.startFlowRunVisit() }
-                .buttonStyle(CreatorButtonStyle(prominent: true))
+                .buttonStyle(Nu9veButtonStyle(prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!idle)
         case .wait:
             Button("Aplicar", systemImage: "checkmark.shield") {}
-                .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(true)
+                .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(true)
         case .apply(let count):
             Button("Aplicar (\(count))", systemImage: "checkmark.shield") { model.applyFlowRun() }
-                .buttonStyle(CreatorButtonStyle(prominent: true))
+                .buttonStyle(Nu9veButtonStyle(prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!idle)
         case .nothing:
             Button("Aplicar", systemImage: "checkmark.shield") {}
-                .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(true)
+                .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(true)
         }
     }
 
@@ -826,7 +827,7 @@ struct FlowRunView: View {
             default: Button("Avanzar", systemImage: "arrow.right.circle") { model.advanceFlowRunStep() }
             }
         }
-        .buttonStyle(CreatorButtonStyle(prominent: true))
+        .buttonStyle(Nu9veButtonStyle(prominent: true))
         .keyboardShortcut(.defaultAction)
         .disabled(!idle || state == .loading)
     }

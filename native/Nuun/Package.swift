@@ -24,7 +24,9 @@ let package = Package(
                                                        .product(name: "Nu9veRecording", package: "swift"),
                                                        .product(name: "Nu9veSurface", package: "swift"),
                                                        .product(name: "Nu9veMIDI", package: "swift"),
-                                                       .product(name: "Nu9veLights", package: "swift")]),
+                                                       .product(name: "Nu9veLights", package: "swift"),
+                                                       // Nu9veNotify (nu9ve/core): the queue of system notifications.
+                                                       .product(name: "Nu9veNotify", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift"),

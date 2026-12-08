@@ -1,3 +1,4 @@
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -109,7 +110,7 @@ struct HomeFooter: View {
             Button(model.saveAllPlans.isEmpty ? (count > 0 ? "Poner al día · \(count)" : "Poner al día…") : "Retomar lote…", systemImage: "tray.full") {
                 model.openSaveAll()
             }
-            .buttonStyle(CreatorButtonStyle(prominent: true))
+            .buttonStyle(Nu9veButtonStyle(prominent: true))
             .disabled(model.busy)
         }
     }

@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -146,7 +147,7 @@ struct AccumulationReleaseReview: View {
                 Button(String(localized: "Mandar \(bytesLabel(plan["bytes"].double)) a la Papelera"), systemImage: "trash") {
                     if twice { confirmingTwice = true } else { model.applyAccumulationRelease(plan, confirmations: 1) }
                 }
-                .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.busy)
+                .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(model.busy)
             }
         }
         .confirmationDialog("¿Mandar también lo que no se regenera?", isPresented: $confirmingTwice) {
@@ -289,7 +290,7 @@ struct AccumulationsSheet: View {
                 Spacer()
                 Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Analizar", systemImage: "arrow.clockwise") { model.analyze() }
-                    .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(model.analysisRunning)
+                    .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(model.analysisRunning)
                     .help("Busca acumulados y vuelve a medir el disco que tienes abierto en Discos. Sólo lee.")
             }
         }

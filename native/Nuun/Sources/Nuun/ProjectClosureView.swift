@@ -1,3 +1,4 @@
+import NuMacShell
 import SwiftUI
 import NuunCore
 import Nu9veActionProgress
@@ -195,7 +196,7 @@ struct ProjectClosureSheet: View {
                             if model.flowRun?.stage == .review { model.addClosureToFlowRun(plan) }
                             else { model.applyProjectClosure() }
                         }
-                            .buttonStyle(CreatorButtonStyle(prominent: true))
+                            .buttonStyle(Nu9veButtonStyle(prominent: true))
                             .disabled(!plan["consumers"]["blockers"].array.isEmpty && plan["clipper_retirements"].array.isEmpty)
                     }
                 } else {
@@ -205,7 +206,7 @@ struct ProjectClosureSheet: View {
                     Button("Respaldar publicados…") { save(review: true, releaseWork: false) }
                         .disabled(required.isEmpty || !hasPublishedWork || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
                     Button("Preparar revisión…") { save(review: true) }
-                        .buttonStyle(CreatorButtonStyle(prominent: true)).disabled(!ready || retirementWaiting || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
+                        .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(!ready || retirementWaiting || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
                 }
             }
         }

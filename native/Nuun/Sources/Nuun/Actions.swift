@@ -2,9 +2,9 @@ import Foundation
 import Nu9veAction
 import Nu9veActionProgress
 import NuunCore
+import NuMacShell
 import SwiftUI
 import AppKit
-import UserNotifications
 
 // nu9ve-action-v1 (F4c, 2026-11-27): every long action the app launches gives the engine a `progress_id`
 // and reads its record with `action_progress` through the core's `ActionMonitor`. The view is the core's
@@ -267,7 +267,7 @@ struct ActionBarIndicator: View {
                 .environment(\.actionProgressStyle, ActionProgressStyle(palette))
                 // U1.8: the popover is its own window; it takes the skin's paper, ink and buttons, not the system's.
                 .environment(\.creatorPalette, palette)
-                .buttonStyle(CreatorButtonStyle())
+                .buttonStyle(Nu9veButtonStyle())
                 .foregroundStyle(palette.ink)
                 .tint(palette.accentText)
                 .presentationBackground(palette.canvas)
@@ -286,7 +286,7 @@ struct ActionBarIndicator: View {
 extension Model {
     /// nu9ve-notifications-v1: an action ended while nüün was not in front. Its closing in one sentence.
     func notifyActionEnded(_ snapshot: ActionSnapshot) {
-        guard Bundle.main.bundleIdentifier != nil, let record = snapshot.record else { return }
+        guard let record = snapshot.record else { return }
         let title: String = switch snapshot.display {
         case .complete: String(localized: "Listo")
         case .completeWithWarnings: String(localized: "Hecho, con avisos")
@@ -295,13 +295,6 @@ extension Model {
         default: String(localized: "Terminó")
         }
         let body = record.error?.message ?? record.outcome?.summary ?? ""
-        Task {
-            let center = UNUserNotificationCenter.current()
-            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            try? await center.add(UNNotificationRequest(identifier: "action:" + record.progressID, content: content, trigger: nil))
-        }
+        NuunNotices.offer(kind: "action", id: NuunNotices.actionPrefix + record.progressID, title: title, body: body)
     }
 }
