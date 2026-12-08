@@ -59,7 +59,7 @@ Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la a
 1. **Hecho (2026-12-07):** `show_in_app` y `nuun://show`.
 2. Resaltar: `show_in_app` con los ids de lo que hay que señalar (assets, jobs, carpetas) y la app los marca un momento.
 3. Guía del paso actual: la app publica en el motor el estado del recorrido y una herramienta `media_flow_status` lo lee.
-4. **Descartado (2026-12-07): un lector persistente del catálogo.** El servidor MCP ya es un proceso que vive toda la sesión; lo único que repite en cada llamada es abrir `catalog.sqlite3` en sólo lectura, y eso cuesta menos de 10 ms (20 aperturas con consulta del esquema en 0,19 s, con el catálogo real de 90 MB). Medido con la build `ef74066af7a9` contra el catálogo de la M1, primera y segunda llamada:
+4. **Aplazado (2026-12-07): un lector persistente del catálogo.** No es el momento de medirlo bien: estos tiempos se tomaron con otros procesos trabajando a la vez en la M1, así que valen para comparar herramientas entre sí, no como tiempos absolutos. El servidor MCP ya es un proceso que vive toda la sesión; lo único que repite en cada llamada es abrir `catalog.sqlite3` en sólo lectura, y eso cuesta menos de 10 ms (20 aperturas con consulta del esquema en 0,19 s, con el catálogo real de 90 MB). Medido con la build `ef74066af7a9` contra el catálogo de la M1, primera y segunda llamada:
 
    | Herramienta | Tiempo | Respuesta |
    |---|---|---|
@@ -69,5 +69,5 @@ Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la a
    | `media_storage_overview` | 0,7–0,8 s | 19 KB |
    | `media_storage_collections` | 1,9–5,1 s | 40 KB |
 
-   Lo que pesa es otra cosa: el tamaño de `media_library_search`, que no cabe en el contexto de un agente, y el recorrido de discos de `media_storage_collections`.
+   Con esa medida, lo que más pesa es otra cosa: el tamaño de `media_library_search`, que no cabe en el contexto de un agente, y el recorrido de discos de `media_storage_collections`. Se vuelve a medir con la máquina tranquila antes de decidir.
 5. Acotar `media_library_search`: un límite por omisión y un cursor, o un resumen por proyecto antes de la lista.
