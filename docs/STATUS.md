@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Captura del README y Apariencia por línea de comandos · 2026-12-08
+
+`docs/images/nuun-compacto.png` vuelve a salir de la ventana real con `--qa-simple` y el motor de fixture (MEDIA y EDICION en una carpeta temporal; nada de discos personales). Muestra Flujo como es hoy, con los destinos abiertos sobre el plan; el texto alternativo del README dice eso. Pasos en [desarrollo](development.md#capturas-del-producto).
+
+Con `AppearanceRecord`, los argumentos de QA `-skin`, `-appearance` y los demás nombres viejos sólo contaban en el primer arranque. Ahora ganan sobre el registro durante esa ejecución y nunca se guardan (`NuunAppearance.withArguments`, con su prueba). Swift 116.
+
 ### Las piezas Swift del core y core `2b7f026` · 2026-12-08
 
 nüün tenía copias propias de piezas que el core ya ofrece. Ahora usa las del core, todas ya en la copia fijada:

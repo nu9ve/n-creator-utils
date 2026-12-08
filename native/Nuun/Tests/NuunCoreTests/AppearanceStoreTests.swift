@@ -57,4 +57,13 @@ import Testing
         #expect(record.skin == "gothic" && record.base.hex == "#D52B1E" && record.mode == .dark)
         #expect(record.unknown["future"] != nil)
     }
+
+    @Test func commandLineNamesWinForTheRunOnly() {
+        let saved = AppearanceRecord(data: Data(##"{"version":1,"skin":"gothic","base":"#D52B1E","mode":"dark"}"##.utf8), reading: NuunAppearance.reading)
+        let run = NuunAppearance.withArguments(saved, ["skin": "win9x", "appearance": "light", "accentHue": "0.5"])
+        #expect(run.skin == "win9x" && run.mode == .light)
+        #expect(run.base.hsv.hue > 0.49 && run.base.hsv.hue < 0.51)
+        #expect(NuunAppearance.withArguments(saved, ["skin": "aero"]).skin == "gothic")
+        #expect(NuunAppearance.withArguments(saved, [:]) == saved)
+    }
 }

@@ -113,7 +113,13 @@ proyectos, ubicaciones y miniaturas antes de guardar cualquier imagen en el
 repositorio. Evita usar tarjetas o discos personales como fixtures y no ejecutes
 planes de copia o limpieza para obtener una captura. Guarda los archivos en
 `docs/images/`, enlázalos desde el README con texto alternativo y comprueba su
-presentación y los enlaces. Si no puede obtenerse una vista apropiada sin exponer
+presentación y los enlaces. La del README sale de `--qa-simple DIR` (`DIR/product-compact.png`,
+la ventana real con un plan de ejemplo) sobre el motor de fixture: `.venv/bin/python` con
+`nuun_fixture.EngineFixture(root=R)` registra MEDIA y EDICION en `R` y monta `R/out/card`; luego
+`HOME=R/home NU9VE_MEDIA_HOME=R/state NUUN_ENGINE=engine/target/fixture/debug/nuun-engine
+native/Nuun/.build/debug/Nuun --qa-simple R/out -appearance light -skin glass -enginePath <ese motor>`.
+Sin discos registrados el plan no se arma y la captura no sale. Lo que sigue a la captura en ese modo
+puede fallar sin afectarla. Si no puede obtenerse una vista apropiada sin exponer
 contenido privado, pide al usuario una vista segura antes de incorporarla.
 
 ### Documentos de referencia

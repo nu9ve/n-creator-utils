@@ -6,7 +6,7 @@ nüün es la app de este repositorio, `n-creator-utils`. En macOS está en uso d
 
 > **En desarrollo.** El motor de media y la app tienen pruebas y una instalación local de desarrollo, pero aún faltan validación física, endurecimiento y distribución. Consulta el [estado actual](docs/STATUS.md) y los [requisitos para una release](docs/release.md).
 
-<img src="docs/images/nuun-compacto.png" alt="Vista compacta de nüün en Flujo, con el plan agrupado de respaldo, copia de trabajo y liberación verificada" width="440">
+<img src="docs/images/nuun-compacto.png" alt="Vista compacta de nüün en Flujo, con el respaldo en MEDIA, la copia para editar en EDICION y la limpieza de la tarjeta después de verificar" width="440">
 
 *Entrada → Flujo → Resultado: destinos y plan juntos, con una autorización final para respaldar y liberar. Ventana nativa y datos ficticios.*
 
