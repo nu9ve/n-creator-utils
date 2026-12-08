@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "nu9ve-mcp"
-version = "0.5.3"
+version = "0.6.0"
 dependencies = [
  "base64",
  "if-addrs",
@@ -534,6 +534,7 @@ dependencies = [
  "nu9ve-lights",
  "nu9ve-mcp-server",
  "nu9ve-midi",
+ "nu9ve-models",
  "nu9ve-recording",
  "nu9ve-volumes",
  "security-framework",
@@ -552,6 +553,16 @@ name = "nu9ve-midi"
 version = "0.2.1"
 dependencies = [
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "nu9ve-models"
+version = "0.1.0"
+dependencies = [
+ "nu9ve-json",
+ "rustls",
+ "rustls-native-certs",
  "serde_json",
 ]
 
@@ -661,6 +672,12 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "openssl-probe"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "pkg-config"
@@ -810,6 +827,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustls-native-certs"
+version = "0.8.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a073f5dc7469f984c52ad2752b63b0807745133b6de880b7b64c1ac4c48aec4"
+dependencies = [
+ "openssl-probe",
+ "rustls-pki-types",
+ "schannel",
+ "security-framework",
+]
+
+[[package]]
 name = "rustls-pki-types"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -827,6 +856,15 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "schannel"
+version = "0.1.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9cb23c424d8ee841bb4d813677ca237e2a610067d594fec130f87d6093495ab5"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

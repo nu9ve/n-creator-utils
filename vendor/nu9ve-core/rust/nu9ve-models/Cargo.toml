@@ -1,0 +1,30 @@
+[package]
+name = "nu9ve-models"
+description = "Calls to language models for the suite: the usage entry and its money rules (nu9ve-usage-v1), the local usage folder, and the OpenRouter client with normalized errors"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# Requests, replies and usage entries are JSON. Without arbitrary_precision: a cost the provider sends as a
+# number is read by its shortest decimal form (nu9ve-usage-v1 §3.4). MIT or Apache-2.0.
+serde_json = "=1.0.157"
+# Random ids (UUID 4) for usage entries.
+nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
+# HTTPS to the provider, with ring as the only crypto provider (no aws-lc). Apache-2.0, ISC or MIT.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+# The system's trust roots for rustls: the keychain on macOS, the system store on Windows, the usual files on
+# Linux. No bundled root list (webpki-roots is CDLA). Apache-2.0, ISC or MIT.
+rustls-native-certs = "=0.8.5"
+
+[dev-dependencies]
+# Isolated usage folders.
+tempfile = "=3.27.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

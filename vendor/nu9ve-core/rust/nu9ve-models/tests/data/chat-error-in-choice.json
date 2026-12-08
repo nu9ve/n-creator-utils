@@ -1,0 +1,1 @@
+{"id":"gen-1765217100-Err0000000000000","provider":"Mistral","model":"mistralai/mistral-medium-3","object":"chat.completion","created":1765217100,"choices":[{"finish_reason":"error","native_finish_reason":"error","index":0,"error":{"code":502,"message":"Upstream error from Mistral: connection reset"},"message":{"role":"assistant","content":""}}]}

@@ -6,6 +6,9 @@ pub mod install;
 // nu9ve-lights-v1: the suite's lights, served by the suite engine.
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod lights;
+// nu9ve-usage-v1: calls to language models with the person's own key, and their usage entries.
+#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
+mod models;
 mod serve;
 // nu9ve-surface-v1: the controller of the whole suite. CoreMIDI, so macOS only for now (§10.4).
 #[cfg(target_os = "macos")]

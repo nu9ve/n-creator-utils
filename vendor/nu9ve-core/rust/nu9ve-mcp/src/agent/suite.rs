@@ -433,7 +433,12 @@ pub(super) fn call(
 
 /// A method by name, as an app calls it (no MCP grant), with the error as text.
 pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<Value, String> {
-    let result = if READ_TOOLS.contains(&method) || EDIT_TOOLS.contains(&method) {
+    let result = if super::models::owns(method) {
+        match super::models::Service::new(&a.dir, a.device_id()) {
+            Some(models) => models.method(method, args),
+            None => Err(RpcError::new("internal_error", "no usage folder")),
+        }
+    } else if READ_TOOLS.contains(&method) || EDIT_TOOLS.contains(&method) {
         call(a, method, args, None)
     } else {
         super::trade::method(a, method, args)
@@ -444,9 +449,20 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
 fn dispatch(
     agent: &Mutex<Agent>,
     lights: Option<&super::lights::Service>,
+    models: Option<&super::models::Service>,
     stopper: Stopper,
     request: Request<'_>,
 ) -> nu9ve_engine::Result {
+    // A model call waits on the provider for seconds: it never holds the agent's lock.
+    if super::models::owns(request.method) {
+        return match models {
+            Some(m) => m.method(request.method, request.params).map(Reply::Data),
+            None => Err(RpcError::new(
+                "unknown_method",
+                "This agent serves no models.",
+            )),
+        };
+    }
     // The lights do not need the agent: they never wait for its lock.
     if let Some(l) = lights {
         if super::lights::owns(request.method) {
@@ -522,6 +538,7 @@ impl Drop for Engine {
 
 fn native(lights: bool) -> Vec<&'static str> {
     let mut all = vec!["engine_shutdown", "mcp_tools", "mcp_call"];
+    all.extend(super::models::METHODS);
     all.extend(READ_TOOLS);
     all.extend(EDIT_TOOLS);
     all.extend(super::trade::METHODS);
@@ -570,6 +587,7 @@ pub(super) fn start(
     stopper: Stopper,
     surface: Option<PathBuf>,
     lights: Option<Arc<super::lights::Service>>,
+    models: Option<Arc<super::models::Service>>,
 ) -> io::Result<Option<Engine>> {
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
@@ -609,6 +627,9 @@ pub(super) fn start(
     if lights.is_some() {
         capabilities.push(super::lights::CAPABILITY);
     }
+    if models.is_some() {
+        capabilities.push(super::models::CAPABILITY);
+    }
     let record = nu9ve_ipc::Record::for_current_process(
         APP,
         install::VERSION,
@@ -634,9 +655,10 @@ pub(super) fn start(
             let Ok(reader) = stream.try_clone() else {
                 continue;
             };
-            let (agent, lights, methods, capabilities, extra, active) = (
+            let (agent, lights, models, methods, capabilities, extra, active) = (
                 shared.clone(),
                 lights.clone(),
+                models.clone(),
                 methods.clone(),
                 capabilities.clone(),
                 extra.clone(),
@@ -653,7 +675,7 @@ pub(super) fn start(
                 };
                 let _ =
                     nu9ve_engine::serve_frames(io::BufReader::new(reader), &stream, info, |r| {
-                        dispatch(&agent, lights.as_deref(), stopper, r)
+                        dispatch(&agent, lights.as_deref(), models.as_deref(), stopper, r)
                     });
             };
             use std::sync::atomic::Ordering;
@@ -689,6 +711,7 @@ pub(super) fn start(
     _: Stopper,
     _: Option<PathBuf>,
     _: Option<Arc<super::lights::Service>>,
+    _: Option<Arc<super::models::Service>>,
 ) -> io::Result<Option<Engine>> {
     log("the suite engine has no named pipe on this system yet");
     Ok(None)

@@ -560,8 +560,10 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     let lights = super::lights::Service::start(&agent.dir);
     // A QA agent whose test went away without stopping it (its temporary folder deleted) stops too.
     let qa_dir = super::qa().then(|| agent.dir.clone());
+    // nu9ve-usage-v1: model calls and their usage entries, served without the agent's lock.
+    let models = super::models::Service::new(&agent.dir, agent.device_id()).map(Arc::new);
     let agent = Arc::new(Mutex::new(agent));
-    let _engine = super::suite::start(agent.clone(), watcher.stopper(), socket, lights)?;
+    let _engine = super::suite::start(agent.clone(), watcher.stopper(), socket, lights, models)?;
     let every = every();
     cycle(&agent, true);
     let mut next_read = Instant::now() + every;

@@ -1,0 +1,1 @@
+{"id":"gen-1765217200-Neg0000000000000","model":"openai/gpt-5.6-terra","choices":[{"finish_reason":"stop","index":0,"message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2,"cost":-0.01}}

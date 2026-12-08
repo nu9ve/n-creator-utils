@@ -1,0 +1,589 @@
+{
+ "contract": "contracts/nu9ve-usage-v1.md",
+ "regenerate": "python3 -I scripts/usage-examples.py",
+ "note": "valid and invalid: one line each, as text; problem is the first one of §2. money: result is the text, error the code of §3. ledger: path under the usage folder, null when there is none (§4). totals: what a reader sums from these lines (§5).",
+ "valid": [
+  {
+   "why": "a call with its reported cost",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}"
+  },
+  {
+   "why": "a failed call: the provider said no, nothing was priced",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":null,\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":null,\"reasoning_effort\":\"medium\",\"generations\":0,\"finish\":null,\"latency_ms\":312,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache_read\":0,\"cache_write\":0},\"cost\":{\"status\":\"unpriced\",\"amount\":null,\"currency\":null},\"charge\":null,\"outcome\":\"failed\",\"error\":\"provider_balance\"}"
+  },
+  {
+   "why": "a cache hit of the app: zero cost, no generation",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":null,\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":null,\"reasoning_effort\":\"medium\",\"generations\":0,\"finish\":null,\"latency_ms\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache_read\":0,\"cache_write\":0},\"cost\":{\"status\":\"estimated\",\"amount\":\"0.000000000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"cache_hit\"}"
+  },
+  {
+   "why": "through the gateway, with its charge in the balance currency",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"3e4f5a6b-7c8d-4e9f-0a1b-2c3d4e5f6a7b\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"team-7f3a\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"gateway\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":{\"amount\":\"1.009500\",\"currency\":\"MXN\"},\"outcome\":\"ok\"}"
+  },
+  {
+   "why": "a retry of the same task, by the schedule, with no profile and a parent call",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"4f5a6b7c-8d9e-4f0a-1b2c-3d4e5f6a7b8c\",\"call_id\":\"5a6b7c8d-9e0f-4a1b-2c3d-4e5f6a7b8c9d\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":2,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":null,\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"summary\",\"trigger\":\"retry\",\"parent_call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":null,\"generations\":1,\"finish\":\"length\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}"
+  },
+  {
+   "why": "a correction of the first entry, with the cost from the invoice; local project_key",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"5b6c7d8e-9f0a-4b1c-2d3e-4f5a6b7c8d9e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2027-01-03T09:12:00.250Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"invoice_reconciled\",\"amount\":\"0.041300000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\",\"corrects\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"project_key\":\"p-2026-12\"}"
+  }
+ ],
+ "invalid": [
+  {
+   "why": "not JSON",
+   "text": "{\"contract\":",
+   "problem": "not_json"
+  },
+  {
+   "why": "not an object",
+   "text": "[1,2]",
+   "problem": "not_object"
+  },
+  {
+   "why": "never the content",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\",\"prompt\":\"Resume este video\"}",
+   "problem": "unknown_field:prompt"
+  },
+  {
+   "why": "another version",
+   "text": "{\"contract\":\"nu9ve-usage/2\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:contract"
+  },
+  {
+   "why": "uppercase id",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0B9E5D3C-1F2A-4B6C-8D7E-9F0A1B2C3D4E\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:id"
+  },
+  {
+   "why": "no call_id",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "missing_field:call_id"
+  },
+  {
+   "why": "a title in the task key",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"Example App: Mi video\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:task_key"
+  },
+  {
+   "why": "attempts start at 1",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":0,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:attempt"
+  },
+  {
+   "why": "a boolean is not a number",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":true,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:attempt"
+  },
+  {
+   "why": "no such day",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-02-30T00:00:00Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:occurred_at"
+  },
+  {
+   "why": "UTC only",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03-06:00\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:occurred_at"
+  },
+  {
+   "why": "empty space",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:space"
+  },
+  {
+   "why": "app names are lowercase",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"Example\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:app"
+  },
+  {
+   "why": "unknown purpose",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"chat\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:purpose"
+  },
+  {
+   "why": "unknown route",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"direct\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:route"
+  },
+  {
+   "why": "unknown effort",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"max\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:reasoning_effort"
+  },
+  {
+   "why": "all five token counts",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":1,\"output\":2,\"reasoning\":0,\"cache_read\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:tokens"
+  },
+  {
+   "why": "no negative tokens",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":-1,\"output\":2,\"reasoning\":0,\"cache_read\":0,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:tokens"
+  },
+  {
+   "why": "never a float",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":0.04123,\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:cost"
+  },
+  {
+   "why": "cost has exactly 12 decimals",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.04123\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:cost"
+  },
+  {
+   "why": "no exponent",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"4.123e-2\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:cost"
+  },
+  {
+   "why": "cost is never negative",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"-0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:cost"
+  },
+  {
+   "why": "unpriced is not zero",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"unpriced\",\"amount\":\"0.000000000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:cost"
+  },
+  {
+   "why": "a priced cost has its amount",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":null,\"currency\":null},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:cost"
+  },
+  {
+   "why": "no charge on byok",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":{\"amount\":\"1.009500\",\"currency\":\"MXN\"},\"outcome\":\"ok\"}",
+   "problem": "charge_on_byok"
+  },
+  {
+   "why": "charge has exactly 6 decimals",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"gateway\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":{\"amount\":\"1.0095\",\"currency\":\"MXN\"},\"outcome\":\"ok\"}",
+   "problem": "bad_field:charge"
+  },
+  {
+   "why": "a cache hit costs nothing",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"cache_hit\"}",
+   "problem": "cache_hit_cost"
+  },
+  {
+   "why": "a failure says why",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"failed\"}",
+   "problem": "failed_without_error"
+  },
+  {
+   "why": "an error on a call that went well",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\",\"error\":\"provider_timeout\"}",
+   "problem": "error_without_failure"
+  },
+  {
+   "why": "it cannot correct itself",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\",\"corrects\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\"}",
+   "problem": "corrects_itself"
+  },
+  {
+   "why": "too long a task key",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "problem": "bad_field:task_key"
+  },
+  {
+   "why": "over 4 KiB",
+   "text": "{\"contract\":\"nu9ve-usage/1\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+   "problem": "too_large"
+  }
+ ],
+ "money": [
+  {
+   "op": "parse",
+   "a": "0.041230000000",
+   "why": "a cost at 12 decimals",
+   "result": "0.041230000000"
+  },
+  {
+   "op": "parse",
+   "a": "17.12345678",
+   "why": "an exchange rate at 8",
+   "result": "17.12345678"
+  },
+  {
+   "op": "parse",
+   "a": "-3.5",
+   "why": "a negative difference",
+   "result": "-3.5"
+  },
+  {
+   "op": "parse",
+   "a": "0",
+   "why": "zero",
+   "result": "0"
+  },
+  {
+   "op": "parse",
+   "a": "1e-7",
+   "why": "no exponent",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "+1.5",
+   "why": "no plus sign",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "01.5",
+   "why": "no leading zeros",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "1,5",
+   "why": "the point is the separator",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": ".5",
+   "why": "a digit before the point",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "5.",
+   "why": "a digit after the point",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "-0",
+   "why": "zero has no sign",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "-0.000",
+   "why": "zero has no sign",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "0.1234567890123456789",
+   "why": "at most 18 decimals",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "parse",
+   "a": "1000000000000000000",
+   "why": "below 10^18",
+   "error": "out_of_range"
+  },
+  {
+   "op": "parse",
+   "a": "999999999999999999.999999999999999999",
+   "why": "the largest value",
+   "result": "999999999999999999.999999999999999999"
+  },
+  {
+   "op": "rescale",
+   "a": "0.0000005",
+   "scale": 6,
+   "round": "half_away",
+   "why": "a half goes up",
+   "result": "0.000001"
+  },
+  {
+   "op": "rescale",
+   "a": "-0.0000005",
+   "scale": 6,
+   "round": "half_away",
+   "why": "away from zero, also below",
+   "result": "-0.000001"
+  },
+  {
+   "op": "rescale",
+   "a": "0.00000049",
+   "scale": 6,
+   "round": "half_away",
+   "why": "below half goes down",
+   "result": "0.000000"
+  },
+  {
+   "op": "rescale",
+   "a": "2.5",
+   "scale": 0,
+   "round": "half_away",
+   "why": "not to even",
+   "result": "3"
+  },
+  {
+   "op": "rescale",
+   "a": "0.0000001",
+   "scale": 6,
+   "round": "ceiling",
+   "why": "any remainder goes up",
+   "result": "0.000001"
+  },
+  {
+   "op": "rescale",
+   "a": "-0.0000009",
+   "scale": 6,
+   "round": "ceiling",
+   "why": "toward +infinity",
+   "result": "0.000000"
+  },
+  {
+   "op": "rescale",
+   "a": "1.5",
+   "scale": 12,
+   "round": "half_away",
+   "why": "more decimals, exact",
+   "result": "1.500000000000"
+  },
+  {
+   "op": "rescale",
+   "a": "999999999999999999.9",
+   "scale": 0,
+   "round": "half_away",
+   "why": "the result too",
+   "error": "out_of_range"
+  },
+  {
+   "op": "rescale",
+   "a": "1",
+   "scale": 19,
+   "round": "half_away",
+   "why": "at most 18 decimals",
+   "error": "bad_scale"
+  },
+  {
+   "op": "mul",
+   "a": "0.041230000000",
+   "b": "17.12345678",
+   "scale": 6,
+   "round": "half_away",
+   "why": "a cost in USD to MXN at the rate frozen in the call",
+   "result": "0.706000"
+  },
+  {
+   "op": "mul",
+   "a": "0.000002500000",
+   "b": "18234",
+   "scale": 12,
+   "round": "half_away",
+   "why": "a price per token times the tokens",
+   "result": "0.045585000000"
+  },
+  {
+   "op": "mul",
+   "a": "-0.0000015",
+   "b": "1",
+   "scale": 6,
+   "round": "half_away",
+   "why": "sign kept",
+   "result": "-0.000002"
+  },
+  {
+   "op": "mul",
+   "a": "999999999999.999999999999",
+   "b": "999999.99999999",
+   "scale": 6,
+   "round": "half_away",
+   "why": "the exact product is wide, the result fits",
+   "result": "999999999999989999.999999"
+  },
+  {
+   "op": "mul",
+   "a": "999999999999",
+   "b": "9999999",
+   "scale": 6,
+   "round": "half_away",
+   "why": "out of range",
+   "error": "out_of_range"
+  },
+  {
+   "op": "div",
+   "a": "0.706000",
+   "b": "0.70",
+   "scale": 6,
+   "round": "ceiling",
+   "why": "charge = ceiling(cost / (1 - margin)), never below the cost",
+   "result": "1.008572"
+  },
+  {
+   "op": "div",
+   "a": "1",
+   "b": "3",
+   "scale": 6,
+   "round": "ceiling",
+   "why": "a repeating quotient, ceiling",
+   "result": "0.333334"
+  },
+  {
+   "op": "div",
+   "a": "1",
+   "b": "3",
+   "scale": 6,
+   "round": "half_away",
+   "why": "and half away",
+   "result": "0.333333"
+  },
+  {
+   "op": "div",
+   "a": "2",
+   "b": "3",
+   "scale": 6,
+   "round": "half_away",
+   "why": "up",
+   "result": "0.666667"
+  },
+  {
+   "op": "div",
+   "a": "-2",
+   "b": "3",
+   "scale": 6,
+   "round": "ceiling",
+   "why": "ceiling of a negative",
+   "result": "-0.666666"
+  },
+  {
+   "op": "div",
+   "a": "1",
+   "b": "0",
+   "scale": 6,
+   "round": "ceiling",
+   "why": "no division by zero",
+   "error": "division_by_zero"
+  },
+  {
+   "op": "div",
+   "a": "0.000000000001",
+   "b": "0.000000000003",
+   "scale": 18,
+   "round": "half_away",
+   "why": "small over small",
+   "result": "0.333333333333333333"
+  },
+  {
+   "op": "add",
+   "a": "0.041230000000",
+   "b": "0.000000000001",
+   "scale": 12,
+   "round": "half_away",
+   "why": "sum",
+   "result": "0.041230000001"
+  },
+  {
+   "op": "sub",
+   "a": "1.000000",
+   "b": "1.0000005",
+   "scale": 6,
+   "round": "half_away",
+   "why": "a difference, half away from zero",
+   "result": "-0.000001"
+  },
+  {
+   "op": "provider_number",
+   "a": "0.04123",
+   "why": "the number the provider sent, at 12 decimals",
+   "result": "0.041230000000"
+  },
+  {
+   "op": "provider_number",
+   "a": "1.2345e-7",
+   "why": "with an exponent in JSON",
+   "result": "0.000000123450"
+  },
+  {
+   "op": "provider_number",
+   "a": "0.0000000000005",
+   "why": "half away at the 12th decimal",
+   "result": "0.000000000001"
+  },
+  {
+   "op": "provider_number",
+   "a": "0.00000000000049",
+   "why": "below half",
+   "result": "0.000000000000"
+  },
+  {
+   "op": "provider_number",
+   "a": "0",
+   "why": "zero",
+   "result": "0.000000000000"
+  },
+  {
+   "op": "provider_number",
+   "a": "3",
+   "why": "an integer",
+   "result": "3.000000000000"
+  },
+  {
+   "op": "provider_number",
+   "a": "-0.01",
+   "why": "never negative",
+   "error": "bad_decimal"
+  },
+  {
+   "op": "provider_number",
+   "a": "\"0.01\"",
+   "why": "a number, not a string",
+   "error": "bad_decimal"
+  }
+ ],
+ "ledger": [
+  {
+   "folder": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f",
+   "occurred_at": "2026-12-08T18:00:03Z",
+   "path": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f/2026-12.jsonl"
+  },
+  {
+   "folder": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f",
+   "occurred_at": "2026-12-31T23:59:59.999Z",
+   "path": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f/2026-12.jsonl"
+  },
+  {
+   "folder": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f-example-app",
+   "occurred_at": "2027-01-01T00:00:00Z",
+   "path": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f-example-app/2027-01.jsonl"
+  },
+  {
+   "folder": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f-Example",
+   "occurred_at": "2027-01-01T00:00:00Z",
+   "path": null
+  },
+  {
+   "folder": "../6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f",
+   "occurred_at": "2027-01-01T00:00:00Z",
+   "path": null
+  },
+  {
+   "folder": "6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f",
+   "occurred_at": "2027-01-01T00:00:00+01:00",
+   "path": null
+  }
+ ],
+ "totals": {
+  "lines": [
+   "{\"contract\":\"nu9ve-usage/1\",\"id\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "{\"contract\":\"nu9ve-usage/1\",\"id\":\"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":null,\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":null,\"reasoning_effort\":\"medium\",\"generations\":0,\"finish\":null,\"latency_ms\":312,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache_read\":0,\"cache_write\":0},\"cost\":{\"status\":\"unpriced\",\"amount\":null,\"currency\":null},\"charge\":null,\"outcome\":\"failed\",\"error\":\"provider_balance\"}",
+   "{\"contract\":\"nu9ve-usage/1\",\"id\":\"2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":null,\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":null,\"reasoning_effort\":\"medium\",\"generations\":0,\"finish\":null,\"latency_ms\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache_read\":0,\"cache_write\":0},\"cost\":{\"status\":\"estimated\",\"amount\":\"0.000000000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"cache_hit\"}",
+   "{\"contract\":\"nu9ve-usage/1\",\"id\":\"3e4f5a6b-7c8d-4e9f-0a1b-2c3d4e5f6a7b\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"team-7f3a\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"gateway\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":{\"amount\":\"1.009500\",\"currency\":\"MXN\"},\"outcome\":\"ok\"}",
+   "{\"contract\":\"nu9ve-usage/1\",\"id\":\"4f5a6b7c-8d9e-4f0a-1b2c-3d4e5f6a7b8c\",\"call_id\":\"5a6b7c8d-9e0f-4a1b-2c3d-4e5f6a7b8c9d\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":2,\"occurred_at\":\"2026-12-08T18:00:03Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":null,\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"summary\",\"trigger\":\"retry\",\"parent_call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":null,\"generations\":1,\"finish\":\"length\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"provider_reported\",\"amount\":\"0.041230000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\"}",
+   "{\"contract\":\"nu9ve-usage/1\",\"id\":\"5b6c7d8e-9f0a-4b1c-2d3e-4f5a6b7c8d9e\",\"call_id\":\"6c1d8e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f\",\"task_key\":\"example-app:review:3f2a9c\",\"attempt\":1,\"occurred_at\":\"2027-01-03T09:12:00.250Z\",\"device_id\":\"6f0c2a1e-5b7d-4c3a-9e2f-1a2b3c4d5e6f\",\"space\":\"personal\",\"profile_id\":\"e64\",\"app\":\"example-app\",\"task\":\"semantic_review\",\"purpose\":\"app.task\",\"trigger\":\"user\",\"parent_call_id\":null,\"route\":\"byok\",\"provider\":\"openrouter\",\"provider_call_id\":\"gen-1765216803-AbCdEfGhIjKlMnOp\",\"model_requested\":\"openai/gpt-5.6-terra\",\"model_actual\":\"openai/gpt-5.6-terra\",\"reasoning_effort\":\"medium\",\"generations\":1,\"finish\":\"stop\",\"latency_ms\":8412,\"tokens\":{\"input\":18234,\"output\":912,\"reasoning\":640,\"cache_read\":12000,\"cache_write\":0},\"cost\":{\"status\":\"invoice_reconciled\",\"amount\":\"0.041300000000\",\"currency\":\"USD\"},\"charge\":null,\"outcome\":\"ok\",\"corrects\":\"0b9e5d3c-1f2a-4b6c-8d7e-9f0a1b2c3d4e\",\"project_key\":\"p-2026-12\"}",
+   "{\"contract\":\"nu9ve-usage/1\"}"
+  ],
+  "expected": {
+   "calls": 5,
+   "invalid_lines": 1,
+   "unpriced": 1,
+   "tokens": {
+    "input": 54702,
+    "output": 2736,
+    "reasoning": 1920,
+    "cache_read": 36000,
+    "cache_write": 0
+   },
+   "cost": {
+    "USD": "0.123760000000"
+   }
+  }
+ }
+}

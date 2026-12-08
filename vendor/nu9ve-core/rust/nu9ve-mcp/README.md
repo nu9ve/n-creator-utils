@@ -34,7 +34,7 @@ Los archivos del agente (`config.json`, `state.json` con el último `seq` y lo a
 
 ### El motor `suite`
 
-`serve` sirve `suite.sock` en la carpeta del agente y se registra como el motor `suite` (protocolo `nu9ve-suite/1`, capacidades `devices_v1`, `exchange_v1` y `mcp_tools_v1`). En `nu9ve mcp` aparecen:
+`serve` sirve `suite.sock` en la carpeta del agente y se registra como el motor `suite` (protocolo `nu9ve-suite/1`, capacidades `devices_v1`, `exchange_v1`, `mcp_tools_v1` y, desde 0.6.0, `models_v1`). En `nu9ve mcp` aparecen:
 
 | Herramienta | Nivel | Qué da |
 | --- | --- | --- |
@@ -49,6 +49,10 @@ Los archivos del agente (`config.json`, `state.json` con el último `seq` y lo a
 Una app llama los mismos métodos por su nombre (`devices`, `where`…), sin `grant`, y además `offer` y `unoffer`, `shared`, `share` y `unshare` ([exportar §5](../../contracts/nu9ve-export-v1.md#5-ofrecer-sola-lo-compartido)), y `app_publish`, `app_append` y `app_read` para su carpeta `apps/<app>/` en las otras máquinas.
 
 **Pedidos y dueñas** ([intercambio §7 y §7.1](../../contracts/nu9ve-exchange-v1.md#7-pedidos)): tras cada lectura, el agente responde lo que le piden (copia lo ofrecido de hasta 64 MiB a `objects/sha256/`, o lo que exporta el motor dueño con `data_export` si su registro dice `data_export_v1` ([exportar un dataset](../../contracts/nu9ve-export-v1.md)), o anota `too_large` con el disco, `not_shared` para lo personal que la persona no compartió, o `not_found`), recibe lo que pidió en `received/<hex>` si el hash coincide, y suelta la dueña de un proyecto que otra máquina le tomó. Lo que viene de otra máquina sale en campos `_untrusted`; de lo personal, sólo su forma. Cada edición queda en `changes.ndjson`. `engine_shutdown` para el agente en orden.
+
+### Modelos (`models_v1`)
+
+Desde 0.6.0 ([agente §5.1](../../contracts/nu9ve-agent-v1.md#51-modelos-models_v1)): `model_call`, `model_call_status`, `model_usage`, `model_catalog`, `model_key_set` y `model_key_state`, sólo para apps (sin herramientas MCP), con [`nu9ve-models`](../nu9ve-models/). La clave de OpenRouter va al llavero (`xyz.nu9ve.models.openrouter`, cuenta `api_key`); en QA, a `models-secrets.json` (`0600`) de la carpeta del agente. Cada llamada que sale deja su asiento en `usage/<device_id>/<AAAA-MM>.jsonl`, junto a la carpeta del agente (`NU9VE_USAGE_DIR` la cambia; en QA, sin ella, `<agente>/usage`). Las llamadas se atienden sin el candado del agente. En QA, `NU9VE_MODELS_OPENROUTER_URL` manda las llamadas a un proveedor falso; fuera de QA se ignora. `tests/models.rs` llama por el motor con un OpenRouter falso en 127.0.0.1: la clave, lo que se niega antes de llamar, la llamada con su costo, `call_id_used`, un 402, `model_call_status`, `model_usage` y el archivo `0600` sin contenido.
 
 ### El controlador de la suite (`surface_v1`)
 
