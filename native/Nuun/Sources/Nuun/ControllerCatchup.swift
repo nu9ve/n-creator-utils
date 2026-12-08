@@ -409,6 +409,8 @@ extension AppDelegate {
                            transferUpward: model.plan?["source_kind"].string == "card",
                            pendingPads: reviewing || screen == .home ? model.controllerPendingPads : [],
                            lightTargets: screen == .home ? model.homeLights.controllerTargets : [],
+                           lightPresets: screen == .home ? model.homeLights.controllerRoomPresets : [],
+                           lightLevelsAvailable: screen == .home && model.homeLights.controllerRoomLevelsAvailable,
                            lightsAvailable: homeAcceptsLightPads)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)

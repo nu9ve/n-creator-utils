@@ -1750,3 +1750,10 @@
 "Rosa" = "Pink";
 "Blanco" = "White";
 "%@ claro" = "Light %@";
+"Escenas" = "Scenes";
+"Cálida" = "Warm";
+"Neutra" = "Neutral";
+"Fría" = "Cool";
+"Apagar todo" = "Turn all off";
+"Todas al %lld%%" = "All lights to %lld%%";
+"Más focos" = "More lights";

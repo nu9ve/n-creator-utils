@@ -12,15 +12,28 @@ struct HomeLightPadStrip: View {
             Group {
                 if panel.back { selector(panel) }
                 else {
-                    HStack(spacing: 8) {
-                        Text("Luces").fontWeight(.medium)
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 6) {
-                                ForEach(panel.buttons) { listButton($0) }
+                    VStack(spacing: 4) {
+                        HStack(spacing: 8) {
+                            (panel.scenes ? Text("Escenas") : Text("Luces")).fontWeight(.medium)
+                            ScrollView(.horizontal) {
+                                HStack(spacing: 6) {
+                                    ForEach(panel.buttons.filter { button in
+                                        if case .all = button.label { return false }
+                                        return true
+                                    }) { listButton($0) }
+                                }
+                                .padding(.vertical, 2)
                             }
-                            .padding(.vertical, 2)
+                            .scrollIndicators(.automatic)
                         }
-                        .scrollIndicators(.automatic)
+                        if panel.buttons.contains(where: { if case .all = $0.label { return true }; return false }) {
+                            HStack(spacing: 6) {
+                                Text("Todas").fontWeight(.medium)
+                                ForEach(panel.buttons) { button in
+                                    if case .all = button.label { listButton(button) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -112,8 +125,15 @@ struct HomeLightPadStrip: View {
         case .choice(.brightness(let value)): Text("Brillo \(value)%")
         case .choice(.temperature(let value)): Text("Temperatura \(1_000_000 / value) K")
         case .choice(.color(let value, let pale)): pale ? Text("\(colorName(value)) claro") : colorName(value)
+        case .room(.warm): Text("Cálida")
+        case .room(.neutral): Text("Neutra")
+        case .room(.cool): Text("Fría")
+        case .all(0): Text("Apagar todo")
+        case .all(let level): Text("Todas al \(level)%")
         case .previous: Text("Luces: página anterior")
         case .next: Text("Luces: página siguiente")
+        case .moreLights: Text("Más focos")
+        case .scenes: Text("Escenas")
         }
     }
 

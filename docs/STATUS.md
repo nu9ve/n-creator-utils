@@ -330,6 +330,10 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Brillo global y escenas en Inicio · 2026-12-08
+
+Los pads `8·3` a `8·6` apagan o ajustan todos los focos alcanzables al 50, 75 o 100 %. `7·8` abre Escenas, con Cálida, Neutra, Fría y presets propios. El selector individual conserva el encendido y el brillo al cambiar color o temperatura. Core `539a48d` incorpora el agente 0.6.3, que conserva el brillo cuando una escena enciende un Hue o Kasa con color. Si sólo conoce el mínimo de reposo, usa 50 %. Swift 121 pruebas, incluidos los controles en las dos marcas y el color sin encendido. Core 82 pruebas, Clippy y ejemplos del contrato en verde. [Diseño y aceptación](features/home-lights.md#control-de-luces-desde-el-launchpad)
+
 ### Selector de 16 colores del Launchpad · 2026-12-08
 
 Al elegir un foco desde Inicio, la selección de luces toma temporalmente las filas 3 a 6. Un foco a color muestra 16 muestras en las dos primeras filas del selector, con los demás ajustes admitidos debajo. Durante la selección se suspenden los comandos de Inicio, incluidos «Poner al día» y los pendientes. Un toque aplica y restaura el mapa de Inicio; rojo vuelve sin aplicar. Instalado en la M1 como `b88fe55a4b59`. Swift 120 en verde, incluida la prueba del agente falso que coteja las 16 muestras, las dos pulsaciones y el retorno de los pendientes. [Diseño y aceptación](features/home-lights.md#control-de-luces-desde-el-launchpad)

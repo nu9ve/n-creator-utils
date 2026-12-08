@@ -8,10 +8,25 @@ public struct HomeLightPads: Equatable, Sendable {
     public static let slots = (1...6).map { "nuun.lights.slot.\($0)" }
     public static let previous = "nuun.lights.previous"
     public static let next = "nuun.lights.next"
+    static let levels = [0, 50, 75, 100]
+    static let levelActions = levels.map { "nuun.lights.all.\($0)" }
+    static var rowActions: [String] { slots + [previous, next] }
+    static var actions: [String] { rowActions + levelActions }
+
+    public enum RoomScene: CaseIterable, Equatable, Sendable {
+        case warm, neutral, cool
+
+        var mirek: Int { switch self { case .warm: 370; case .neutral: 285; case .cool: 180 } }
+        var level: Double { switch self { case .warm: 50; case .neutral: 75; case .cool: 100 } }
+        var light: MIDILight { switch self { case .warm: MIDILight(.orange); case .neutral: MIDILight(.white); case .cool: MIDILight(.cyan) } }
+    }
 
     public enum Command: Equatable, Sendable {
         case state(LightState, transition: String? = nil)
         case scene(String)
+        case look(String)
+        case all(Int)
+        case room(RoomScene)
     }
 
     public struct Choice: Equatable, Sendable {
@@ -33,7 +48,7 @@ public struct HomeLightPads: Equatable, Sendable {
 
     public struct Button: Identifiable, Equatable, Sendable {
         public enum Label: Equatable, Sendable {
-            case target(String, group: Bool), choice(Choice.Label), previous, next
+            case target(String, group: Bool), choice(Choice.Label), room(RoomScene), all(Int), previous, next, moreLights, scenes
         }
         public let id: String
         public let control: String
@@ -45,6 +60,7 @@ public struct HomeLightPads: Equatable, Sendable {
         public var title: String?
         public var buttons: [Button] = []
         public var back: Bool = false
+        public var scenes: Bool = false
         public init() {}
     }
 
@@ -60,6 +76,9 @@ public struct HomeLightPads: Equatable, Sendable {
     private(set) var targets: [Target] = []
     private var selected: String?
     private var listPage = 0
+    private var scenePage: Int?
+    private var presets: [HomeLights.Preset] = []
+    private var levelsAvailable = false
     private var choicePage = 0
     private var controls: [String: String] = [:]
     private var grid: [(action: String, control: String)] {
@@ -80,16 +99,28 @@ public struct HomeLightPads: Equatable, Sendable {
         }
     }
 
-    mutating func update(_ targets: [Target], controls: [String: String]) {
+    mutating func update(_ targets: [Target], controls: [String: String],
+                         presets: [HomeLights.Preset] = [], levelsAvailable: Bool = false) {
         if self.controls != controls || selection?.choices != targets.first(where: { $0.id == selected })?.choices {
             back()
         }
         self.targets = targets
         self.controls = controls
+        self.presets = presets
+        self.levelsAvailable = levelsAvailable
+        scenePage = paged && !sceneItems.isEmpty ? scenePage.map { min($0, (sceneItems.count - 1) / pageSize) } : nil
         listPage = paged ? min(listPage, max(0, targets.count - 1) / pageSize) : 0
     }
 
     mutating func back() { selected = nil; choicePage = 0 }
+
+    private var sceneItems: [(label: Button.Label, light: MIDILight, command: Command)] {
+        (levelsAvailable ? RoomScene.allCases : []).map { (.room($0), $0.light, .room($0)) }
+            + presets.compactMap { preset in
+                guard case .look(let id) = preset.source else { return nil }
+                return (.choice(.named(preset.title)), Self.padColor(preset.color, fallback: .purple, dim: !preset.active), .look(id))
+            }
+    }
 
     var panel: Panel {
         guard !targets.isEmpty, !listSlots.isEmpty else { return Panel() }
@@ -102,41 +133,76 @@ public struct HomeLightPads: Equatable, Sendable {
             output.buttons = choices.map { Button(id: $0.action, control: $0.control, label: .choice($0.choice.label), light: $0.choice.light) }
             page = choicePage
             hasNext = !grid.isEmpty && (choicePage + 1) * grid.count < selection.choices.count
+        } else if let scenePage {
+            output.scenes = true
+            output.buttons = zip(listSlots, sceneItems.dropFirst(scenePage * pageSize)).compactMap { action, scene in
+                controls[action].map { Button(id: action, control: $0, label: scene.label, light: scene.light) }
+            }
+            page = scenePage + 1
+            hasNext = (scenePage + 1) * pageSize < sceneItems.count
         } else {
             output.buttons = zip(listSlots, targets.dropFirst(listPage * pageSize)).compactMap { action, target in
                 controls[action].map { Button(id: action, control: $0, label: .target(target.name, group: target.group), light: target.light) }
             }
             page = listPage
-            hasNext = (listPage + 1) * pageSize < targets.count
+            hasNext = (listPage + 1) * pageSize < targets.count || !sceneItems.isEmpty
         }
-        if paged && page > 0, let control = controls[Self.previous] {
-            output.buttons.append(Button(id: Self.previous, control: control, label: .previous, light: MIDILight(.cyan)))
+        if selection == nil && levelsAvailable {
+            output.buttons += zip(Self.levelActions, Self.levels).compactMap { action, level in
+                controls[action].map { Button(id: action, control: $0, label: .all(level),
+                                              light: MIDILight(level == 0 ? .red : .white, dim: level == 50)) }
+            }
+        }
+        let opensScenes = selection == nil && scenePage == nil && !sceneItems.isEmpty
+        let moreLights = opensScenes && targets.count > pageSize
+        if paged && (page > 0 || moreLights), let control = controls[Self.previous] {
+            output.buttons.append(Button(id: Self.previous, control: control, label: moreLights ? .moreLights : .previous,
+                                         light: MIDILight(.cyan)))
         }
         if paged && hasNext, let control = controls[Self.next] {
-            output.buttons.append(Button(id: Self.next, control: control, label: .next, light: MIDILight(.cyan)))
+            output.buttons.append(Button(id: Self.next, control: control, label: opensScenes ? .scenes : .next,
+                                         light: MIDILight(.cyan)))
         }
         return output
     }
 
-    mutating func press(_ action: String) -> (target: String, command: Command)? {
+    mutating func press(_ action: String) -> (target: String?, command: Command)? {
         guard panel.buttons.contains(where: { $0.id == action }) else { return nil }
         if action == Self.previous || action == Self.next {
             let direction = action == Self.previous ? -1 : 1
-            if selection == nil { listPage += direction } else { choicePage += direction }
+            if selection != nil {
+                choicePage += direction
+            } else if let scenePage {
+                self.scenePage = scenePage + direction >= 0 ? scenePage + direction : nil
+            } else if !sceneItems.isEmpty {
+                if direction > 0 { scenePage = 0 }
+                else { listPage = (listPage + 1) % ((targets.count + pageSize - 1) / pageSize) }
+            } else {
+                listPage += direction
+            }
             return nil
+        }
+        if let level = Self.levelActions.firstIndex(of: action) {
+            return (nil, .all(Self.levels[level]))
         }
         if let selection, let choice = choices.first(where: { $0.action == action })?.choice {
             back()
             return (selection.id, choice.command)
         }
-        guard !grid.isEmpty, let index = listSlots.firstIndex(of: action) else { return nil }
+        guard let index = listSlots.firstIndex(of: action) else { return nil }
+        if let scenePage {
+            let scene = sceneItems[scenePage * pageSize + index]
+            self.scenePage = nil
+            return (nil, scene.command)
+        }
+        guard !grid.isEmpty else { return nil }
         selected = targets[listPage * pageSize + index].id
         return nil
     }
 
     var states: [SurfaceClient.State] {
         let lit = Dictionary(uniqueKeysWithValues: panel.buttons.map { ($0.id, $0.light) })
-        return (Self.slots + [Self.previous, Self.next]).map { action in
+        return Self.actions.map { action in
             lit[action].map { .init(action, .available, light: $0) } ?? .init(action, .off)
         }
     }
@@ -181,7 +247,7 @@ public struct HomeLightPads: Equatable, Sendable {
             }
             if capabilities.contains("temperature") {
                 choices += [200, 300, 450].map {
-                    Choice(label: .temperature($0), command: .state(LightState(on: true, mirek: $0)),
+                    Choice(label: .temperature($0), command: .state(LightState(mirek: $0)),
                            light: padColor(HomeLights.preview(LightState(on: true, mirek: $0), capabilities: fixture.capabilities)))
                 }
             }
@@ -210,7 +276,7 @@ public struct HomeLightPads: Equatable, Sendable {
             func channel(_ value: UInt8) -> UInt8 { pale ? UInt8((Int(value) + 255) / 2) : value }
             let rgb = MIDILight.RGB(channel(color.red), channel(color.green), channel(color.blue))
             let xy = HomeLights.xy(red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
-            return Choice(label: .color(hue, pale: pale), command: .state(LightState(on: true, xy: xy)), light: MIDILight(hue, rgb: rgb))
+            return Choice(label: .color(hue, pale: pale), command: .state(LightState(xy: xy)), light: MIDILight(hue, rgb: rgb))
         }
     }
 

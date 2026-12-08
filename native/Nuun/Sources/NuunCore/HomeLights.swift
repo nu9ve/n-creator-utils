@@ -341,6 +341,22 @@ public final class HomeLightsStore {
         return HomeLightPads.targets(inventory, view: view, suite: controllerSuiteLooks, app: controllerAppLooks)
     }
 
+    private var roomFixtures: [LightsFixture] {
+        (inventory?.fixtures ?? []).filter { HomeLights.isWritable($0) && !$0.capabilities.contains("switch") }
+    }
+
+    public var controllerRoomLevelsAvailable: Bool { !roomFixtures.isEmpty }
+
+    /// Configured looks with explicit states from the suite and this app. Bridge-native scenes
+    /// remain scoped to their own room.
+    public var controllerRoomPresets: [HomeLights.Preset] {
+        let looks = Set((view?.ordered ?? []).filter { $0.scene == nil }.map(\.id))
+        return presets.filter { preset in
+            guard case .look(let id) = preset.source else { return false }
+            return looks.contains(id)
+        }
+    }
+
     /// A skip in the person's words: the target's name and the agent's message, else its reason.
     public func skipText(_ skip: LightsSkip) -> (name: String, message: String?) {
         let name = inventory?.fixture(skip.target)?.name ?? inventory?.groups.first { $0.id == skip.target }?.name ?? skip.target
@@ -391,17 +407,75 @@ public final class HomeLightsStore {
     }
 
     /// The controller sends only a command still offered for this exact fixture or group.
-    public func applyController(_ command: HomeLightPads.Command, target: String) async {
-        guard !busy, controllerTargets.first(where: { $0.id == target })?.choices.contains(where: { $0.command == command }) == true
-        else { return }
-        await act { client in
-            switch command {
-            case .state(let state, let transition):
-                try await client.set(target, state, app: HomeLights.app, transition: transition.map(LightsTransition.id))
-            case .scene(let scene): try await client.recall(scene: scene, app: HomeLights.app)
+    public func applyController(_ command: HomeLightPads.Command, target: String?) async {
+        guard !busy else { return }
+        switch command {
+        case .all(let level):
+            guard HomeLightPads.levels.contains(level) else { return }
+            await applyRoom(level: Double(level), mirek: nil)
+        case .room(let scene):
+            await applyRoom(level: scene.level, mirek: scene.mirek)
+        case .look(let id):
+            guard let preset = controllerRoomPresets.first(where: { $0.source == .look(id) }) else { return }
+            await apply(preset)
+        case .state, .scene:
+            guard let target, controllerTargets.first(where: { $0.id == target })?.choices.contains(where: { $0.command == command }) == true
+            else { return }
+            await act { client in
+                switch command {
+                case .state(let state, let transition):
+                    try await client.set(target, state, app: HomeLights.app, transition: transition.map(LightsTransition.id))
+                case .scene(let scene): try await client.recall(scene: scene, app: HomeLights.app)
+                case .all, .room, .look: preconditionFailure("Expected a fixture or group command")
+                }
+            }
+            applied = nil
+        }
+    }
+
+    /// One Home action, fanned out through the agent so different bridges can work in parallel.
+    private func applyRoom(level: Double, mirek: Int?) async {
+        guard let client else { return }
+        let commands = roomFixtures.compactMap { fixture -> (String, LightState)? in
+            let capabilities = Set(fixture.capabilities)
+            let canSwitch = capabilities.contains("on")
+            if level == 0 { return canSwitch ? (fixture.id, LightState(on: false)) : nil }
+            var state = LightState(on: canSwitch ? true : nil)
+            if capabilities.contains("brightness") { state.brightness = level }
+            if let mirek {
+                if capabilities.contains("temperature") { state.mirek = mirek }
+                else if capabilities.contains("color") {
+                    let (r, g, b) = HomeLights.rgb(mirek: mirek)
+                    state.xy = HomeLights.xy(red: r, green: g, blue: b)
+                }
+            }
+            return state == LightState() ? nil : (fixture.id, state)
+        }
+        guard !commands.isEmpty else { return }
+        applied = nil
+        error = nil
+        skipped = []
+        busy = true
+        defer { busy = false }
+        await withTaskGroup(of: Result<LightsResult, LightsError>.self) { group in
+            var pending = commands.makeIterator()
+            func submit() {
+                guard let (id, state) = pending.next() else { return }
+                group.addTask {
+                    do { return .success(try await client.set(id, state, app: HomeLights.app)) }
+                    catch let failure as LightsError { return .failure(failure) }
+                    catch { return .failure(LightsError(code: "invalid_response", message: "\(error)")) }
+                }
+            }
+            for _ in 0..<min(8, commands.count) { submit() }
+            for await reply in group {
+                switch reply {
+                case .success(let result): skipped += result.skipped
+                case .failure(let failure): if error == nil { error = failure }
+                }
+                submit()
             }
         }
-        applied = nil
     }
 
     // MARK: acting (§8)
@@ -427,11 +501,11 @@ public final class HomeLightsStore {
     }
 
     public func color(_ target: String, red: Double, green: Double, blue: Double) async {
-        await set(target, LightState(on: true, xy: HomeLights.xy(red: red, green: green, blue: blue)))
+        await set(target, LightState(xy: HomeLights.xy(red: red, green: green, blue: blue)))
     }
 
     public func temperature(_ target: String, mirek: Int) async {
-        await set(target, LightState(on: true, mirek: min(500, max(153, mirek))))
+        await set(target, LightState(mirek: min(500, max(153, mirek))))
     }
 
     func set(_ target: String, _ state: LightState) async {

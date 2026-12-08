@@ -543,3 +543,49 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     let scenes = agent.params(of: "lights_look_set")
     #expect(scenes.count == 1 && scenes.first?["scene"] as? String == "hue:scene:leer")
 }
+
+@MainActor @Test func globalLevelsAndRoomScenesUseCompatibleControlsAcrossBrands() async throws {
+    let agent = try FakeLightsAgent { method, _ in
+        switch method {
+        case "lights":
+            return ["data": [
+                "revision": 1, "bridges": [], "groups": [], "scenes": [], "holds": [:], "protocols": [],
+                "fixtures": [
+                    ["id": "hue:light", "brand": "hue", "name": "Hue", "capabilities": ["on", "brightness", "temperature", "color"],
+                     "reachable": true, "state": ["on": false]],
+                    ["id": "kasa:light", "brand": "kasa", "name": "Kasa", "capabilities": ["on", "brightness", "temperature", "color"],
+                     "reachable": true, "state": ["on": false]],
+                    ["id": "kasa:plug", "brand": "kasa", "name": "Plug", "capabilities": ["switch"], "reachable": true,
+                     "state": ["on": false]],
+                    ["id": "kasa:offline", "brand": "kasa", "name": "Offline", "capabilities": ["switch"], "reachable": false,
+                     "state": ["on": true]],
+                ]]]
+        case "lights_set": return ["data": sent]
+        default: return ["data": [:] as [String: Any]]
+        }
+    }
+    defer { agent.stop() }
+    let store = HomeLightsStore(client: LightsClient(engines: agent.engines))
+    await store.reload()
+    await store.applyController(.all(75), target: nil)
+    await store.applyController(.room(.warm), target: nil)
+    await store.applyController(.all(0), target: nil)
+
+    let calls = agent.params(of: "lights_set")
+    let groups = stride(from: 0, to: calls.count, by: 2).map { Array(calls[$0..<min($0 + 2, calls.count)]) }
+    #expect(groups.count == 3)
+    for calls in groups {
+        #expect(Set(calls.compactMap { $0["target"] as? String }) == ["hue:light", "kasa:light"])
+    }
+    let brightness = groups.first?.first { $0["target"] as? String == "kasa:light" }?["state"] as? [String: Any]
+    #expect(brightness?["brightness"] as? Int == 75 && brightness?["on"] as? Bool == true)
+    if groups.count > 1 {
+        for write in groups[1] {
+            let state = try #require(write["state"] as? [String: Any])
+            #expect(state["mirek"] as? Int == 370 && state["brightness"] as? Int == 50)
+        }
+    }
+    #expect(groups.last?.allSatisfy {
+        ($0["state"] as? [String: Bool]) == ["on": false]
+    } == true)
+}

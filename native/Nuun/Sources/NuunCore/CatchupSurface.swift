@@ -318,11 +318,13 @@ public final class CatchupSurface {
     public var onPending: ((String) -> Void)?
     /// Red at Inicio.
     public var onDismiss: (() -> Void)?
-    public var onLight: ((String, HomeLightPads.Command) -> Void)?
+    public var onLight: ((String?, HomeLightPads.Command) -> Void)?
     public var lightPanel: HomeLightPads.Panel { lights.panel }
 
     private var lights = HomeLightPads()
     private var lightTargets: [HomeLightPads.Target] = []
+    private var lightPresets: [HomeLights.Preset] = []
+    private var lightLevelsAvailable = false
     private var lightsAvailable = false
     private var lightDevice: String?
     public var onChange: (() -> Void)?
@@ -361,8 +363,11 @@ public final class CatchupSurface {
         + zip(CatchupCycle.pendingControls, CatchupCycle.pendingSlots).filter { control, _ in
             !baseMappings.contains { $0.control == control }
         }.map { ($0.0, $0.1) }
-        + (HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next]).enumerated().map {
+        + HomeLightPads.rowActions.enumerated().map {
             ("pad-7-\($0.offset + 1)", $0.element)
+        }
+        + HomeLightPads.levelActions.enumerated().map {
+            ("pad-8-\($0.offset + 3)", $0.element)
         }
 
     nonisolated static let baseMappings: [(control: String, action: String)] = [
@@ -461,6 +466,9 @@ public final class CatchupSurface {
         }
         + [SurfaceClient.Item(id: HomeLightPads.previous, title: "Luces: página anterior", group: "Luces", color: .cyan),
            SurfaceClient.Item(id: HomeLightPads.next, title: "Luces: página siguiente", group: "Luces", color: .cyan)]
+        + zip(HomeLightPads.levelActions, HomeLightPads.levels).map { action, value in
+            SurfaceClient.Item(id: action, title: "Todas las luces · \(value) %", group: "Luces", color: value == 0 ? .red : .white)
+        }
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -514,7 +522,7 @@ public final class CatchupSurface {
                        previewsVisible: Bool = false, previewEdges: Set<Int> = [],
                        resultVisible: Bool = false, canEject: Bool = false, transferUpward: Bool = false,
                        pendingPads: [CatchupCycle.PendingPad] = [],
-                       lightTargets: [HomeLightPads.Target] = [], lightsAvailable: Bool = false) {
+                       lightTargets: [HomeLightPads.Target] = [], lightPresets: [HomeLights.Preset] = [], lightLevelsAvailable: Bool = false, lightsAvailable: Bool = false) {
         var next = cycle
         next.pendingPads = screen == .panel || screen == .home ? pendingPads : []
         next.pendingPage = min(next.pendingPage, max(0, next.pendingPads.count - 1) / CatchupCycle.pendingSlots.count)
@@ -534,9 +542,12 @@ public final class CatchupSurface {
         if next.screen != cycle.screen || next.busy != cycle.busy {
             log.info("pantalla \(String(describing: screen), privacy: .public) · ocupado \(busy) · pendientes \(pending)")
         }
-        let changed = next != cycle || self.lightTargets != lightTargets || self.lightsAvailable != lightsAvailable
+        let changed = next != cycle || self.lightTargets != lightTargets || self.lightPresets != lightPresets
+            || self.lightLevelsAvailable != lightLevelsAvailable || self.lightsAvailable != lightsAvailable
         cycle = next
         self.lightTargets = lightTargets
+        self.lightPresets = lightPresets
+        self.lightLevelsAvailable = lightLevelsAvailable
         self.lightsAvailable = lightsAvailable
         if changed { apply() }
     }
@@ -669,7 +680,7 @@ public final class CatchupSurface {
         if lightDevice != device.device { lights = HomeLightPads() }
         lightDevice = device.device
         let profile = profiles.first { $0.id == deviceMap.profile }
-        let actions = HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next]
+        let actions = HomeLightPads.actions
         var controls = actions.reduce(into: [String: String]()) { result, action in
             guard let mapping = deviceMap.mappings(action: action).first,
                   let control = mapping.control ?? mapping.key.flatMap({ profile?.control(key: $0.key)?.id }) else { return }
@@ -682,7 +693,7 @@ public final class CatchupSurface {
                 controls[mapping.action] = control
             }
         }
-        lights.update(lightTargets, controls: controls)
+        lights.update(lightTargets, controls: controls, presets: lightPresets, levelsAvailable: lightLevelsAvailable)
     }
 
     private var warnTimer: Task<Void, Never>?
@@ -705,7 +716,7 @@ public final class CatchupSurface {
 
     /// Older agents send no value, so the same pad still works as a single press.
     func control(_ action: String, value: Double?, device: String, control: String) {
-        let lightAction = HomeLightPads.slots.contains(action) || action == HomeLightPads.previous || action == HomeLightPads.next
+        let lightAction = HomeLightPads.actions.contains(action)
         if lightAction || lights.panel.back {
             if lightDevice == device, value != 0 { pressLightPad(action) }
             return
