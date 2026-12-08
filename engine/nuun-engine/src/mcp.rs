@@ -3,7 +3,7 @@
 //! The same JSON-RPC lines, the same eight tools and the same answers: `tests/test_media_mcp_rust.py` runs one
 //! conversation through both. Since 2026-12-07 three answers follow nu9ve-mcp-v1 instead of Python: `serverInfo`
 //! names the app (`nuun`) and its version, `instructions` say names are data (§4), and a tool error starts with its
-//! code. Since the same day names and paths from disks and people go under `*_untrusted` keys, cleaned and bounded
+//! code. `media_library_search` answers a page (`limit`, `cursor`, `total`; [`page`]). Since the same day names and paths from disks and people go under `*_untrusted` keys, cleaned and bounded
 //! (§4; [`untrusted`]). No HTTP listener and no tool that writes: the eight tools name eight reads, and
 //! only those reach [`Engine::dispatch`]. A ninth, `show_in_app` (§2 «Mostrar», 2026-12-07), opens
 //! `nuun://show?…` so the app shows a place; it never reaches the engine. It is [`Mode::Once`] because `resolve` and `job` are one-shot reads
@@ -43,6 +43,13 @@ const NAME_KEYS: [&str; 11] = [
     "name", "title", "project", "bundle", "camera", "make", "model", "label", "note", "notes",
     "volume",
 ];
+/// `media_library_search` answers a page: this many assets unless `limit` says otherwise, never more than
+/// `MAX_PAGE`. The whole library of the M1 (6153 assets) was 16 MB in one answer (docs/mcp.md, 2026-12-07).
+const DEFAULT_PAGE: usize = 50;
+const MAX_PAGE: usize = 500;
+const LIBRARY_DESCRIPTION: &str = "Read local media library: assets sorted by id, at most limit of them (50 by \
+default, 500 at most), with total (how many match the filters) and next_cursor. Pass next_cursor back as cursor \
+for the next page; it is null on the last one.";
 const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// `(tool, method, properties, required)`, Python's `TOOLS` in its order.
@@ -52,7 +59,8 @@ fn tools() -> Vec<(&'static str, &'static str, Value, Vec<&'static str>)> {
         (
             "media_library_search",
             "library",
-            json!({"project": text(), "work_state": {"enum": ["pending", "ready", "skipped"]}}),
+            json!({"project": text(), "work_state": {"enum": ["pending", "ready", "skipped"]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_PAGE}, "cursor": text()}),
             vec![],
         ),
         (
@@ -88,6 +96,28 @@ fn tools() -> Vec<(&'static str, &'static str, Value, Vec<&'static str>)> {
             vec!["target"],
         ),
     ]
+}
+
+/// One page of `library`: sorted by id, after `cursor` (the last id of the page before), at most `limit`.
+/// `total` counts every asset that matches the filters, so an agent knows how much there is without reading it.
+fn page(data: Value, args: &Value) -> Value {
+    let mut assets = match data {
+        Value::Array(assets) => assets,
+        other => return other,
+    };
+    let id = |asset: &Value| asset["id"].as_str().unwrap_or_default().to_owned();
+    assets.sort_by_key(id);
+    let total = assets.len();
+    let limit = args["limit"].as_u64().map_or(DEFAULT_PAGE, |n| n as usize);
+    let after = args["cursor"].as_str();
+    let mut rest: Vec<Value> = assets
+        .into_iter()
+        .filter(|asset| after.is_none_or(|after| id(asset).as_str() > after))
+        .collect();
+    let more = rest.len() > limit;
+    rest.truncate(limit);
+    let next = if more { rest.last().map(id) } else { None };
+    json!({"assets": rest, "total": total, "next_cursor": next})
 }
 
 /// Visible, bounded text: no control or bidirectional characters. Origin: nove `core/src/mcp.rs` `clean_untrusted`
@@ -251,7 +281,7 @@ fn handle(engine: &Engine, message: &Value, initialized: bool) -> Option<Value> 
         "tools/list" => result(
             json!({"tools": tools().into_iter().map(|(name, target, properties, required)| json!({
             "name": name,
-            "description": format!("Read local media {target}"),
+            "description": if target == "library" { LIBRARY_DESCRIPTION.to_owned() } else { format!("Read local media {target}") },
             "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": false},
             "annotations": {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
         })).chain(std::iter::once(json!({
@@ -297,15 +327,32 @@ fn handle(engine: &Engine, message: &Value, initialized: bool) -> Option<Value> 
             };
             let args = params.get("arguments").cloned().unwrap_or(json!({}));
             let valid = args.as_object().is_some_and(|args| {
-                args.iter()
-                    .all(|(key, value)| properties.get(key).is_some() && value.is_string())
-                    && required.iter().all(|key| args.contains_key(*key))
+                args.iter().all(|(key, value)| match properties.get(key) {
+                    Some(schema) if schema["type"] == "integer" => value
+                        .as_u64()
+                        .is_some_and(|n| (1..=MAX_PAGE as u64).contains(&n)),
+                    Some(_) => value
+                        .as_str()
+                        .is_some_and(|text| text.chars().count() <= MAX_PATH),
+                    None => false,
+                }) && required.iter().all(|key| args.contains_key(*key))
             });
             if !valid {
                 return Some(error(&id, -32602, "Invalid tool arguments"));
             }
-            match engine.dispatch(target, &args, Mode::Once) {
+            // The page is cut here; the engine's `library` read stays whole for the app and the CLI.
+            let mut query = args.clone();
+            if let Some(query) = query.as_object_mut() {
+                query.remove("limit");
+                query.remove("cursor");
+            }
+            match engine.dispatch(target, &query, Mode::Once) {
                 Ok(data) => {
+                    let data = if target == "library" {
+                        page(data, &args)
+                    } else {
+                        data
+                    };
                     // A structured object, even when the domain answer is an array.
                     let structured = json!({"data": untrusted(&data)});
                     result(json!({
@@ -389,6 +436,35 @@ mod tests {
         ] {
             assert_eq!(url(bad.clone()), None, "{bad}");
         }
+    }
+
+    /// The library arrives in pages sorted by id; the cursor walks them to the end, and the filters' total stays.
+    #[test]
+    fn the_library_arrives_in_pages() {
+        let assets = json!([{"id": "c"}, {"id": "a"}, {"id": "e"}, {"id": "b"}, {"id": "d"}]);
+        let ids = |answer: &Value| -> Vec<String> {
+            answer["assets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| a["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let first = page(assets.clone(), &json!({"limit": 2}));
+        assert_eq!(ids(&first), ["a", "b"]);
+        assert_eq!(first["total"], 5);
+        assert_eq!(first["next_cursor"], "b");
+        let second = page(assets.clone(), &json!({"limit": 2, "cursor": "b"}));
+        assert_eq!(ids(&second), ["c", "d"]);
+        let last = page(assets.clone(), &json!({"limit": 2, "cursor": "d"}));
+        assert_eq!(ids(&last), ["e"]);
+        assert_eq!(last["next_cursor"], Value::Null);
+        // Without a limit, 50: all five, and no next page.
+        let whole = page(assets.clone(), &json!({}));
+        assert_eq!(ids(&whole).len(), 5);
+        assert_eq!(whole["next_cursor"], Value::Null);
+        // A cursor past the end is an empty last page, not an error.
+        assert_eq!(ids(&page(assets, &json!({"cursor": "z"}))).len(), 0);
     }
 
     /// nu9ve-mcp-v1 §6: observed text arrives under `_untrusted`, cleaned and bounded.

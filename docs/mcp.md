@@ -14,7 +14,7 @@ Es stdio y JSON-RPC; no abre puertos. Lee el catálogo de la biblioteca personal
 
 | Nivel | Herramienta | Qué hace |
 | --- | --- | --- |
-| Leer | `media_library_search` | Biblioteca, filtrable por proyecto y estado de la copia para editar |
+| Leer | `media_library_search` | Biblioteca, filtrable por proyecto y estado de la copia para editar, por páginas (abajo) |
 | Leer | `media_asset_resolve` | Un elemento por id |
 | Leer | `media_jobs`, `media_job_status` | Operaciones recientes y una con su plan y avance |
 | Leer | `media_volumes` | Volúmenes registrados |
@@ -22,6 +22,10 @@ Es stdio y JSON-RPC; no abre puertos. Lee el catálogo de la biblioteca personal
 | Mostrar | `show_in_app` | Lleva la app a un lugar; no guarda nada |
 
 Todas llevan `readOnlyHint: true`. Los nombres y rutas de discos y personas llegan bajo `*_untrusted`, sin caracteres de control ni bidi y acotados: 300 caracteres un nombre y 1024 una ruta (§4).
+
+## Páginas de la biblioteca
+
+`media_library_search` no devuelve la biblioteca entera: responde `{"assets", "total", "next_cursor"}`, con los assets ordenados por id y como mucho `limit` (50 por omisión, 500 como máximo). `total` cuenta todos los que cumplen los filtros. Para la página siguiente se devuelve `next_cursor` como `cursor`; en la última es `null`. El cursor es el id del último asset de la página, así que un asset que entra o sale entre dos páginas no repite ni salta los demás. Un `limit` fuera de rango o de otro tipo es `-32602`. Las páginas se cortan en el MCP: el método `library` del motor sigue entero para la app y la CLI.
 
 ## Mostrar: `show_in_app` y `nuun://show`
 
@@ -70,4 +74,4 @@ Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la a
    | `media_storage_collections` | 1,9–5,1 s | 40 KB |
 
    Con esa medida, lo que más pesa es otra cosa: el tamaño de `media_library_search`, que no cabe en el contexto de un agente, y el recorrido de discos de `media_storage_collections`. Se vuelve a medir con la máquina tranquila antes de decidir.
-5. Acotar `media_library_search`: un límite por omisión y un cursor, o un resumen por proyecto antes de la lista.
+5. **Hecho (2026-12-07):** `media_library_search` por páginas ([arriba](#páginas-de-la-biblioteca)). Con el catálogo de la M1 la primera página pesa 130 KB en vez de 16 MB. Queda por ver si conviene un resumen por proyecto antes de la lista.

@@ -74,6 +74,33 @@ class MediaMcpTest(unittest.TestCase):
             # Only the valid request reached `open`.
             self.assertEqual(opened.read_text(encoding='utf-8').splitlines(), [url])
 
+    def test_the_library_arrives_in_pages(self):
+        """`media_library_search` answers pages of `limit` assets; `next_cursor` walks them all, once each."""
+        def ask(calls):
+            lines = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}}] + [
+                {'jsonrpc': '2.0', 'id': 2 + i, 'method': 'tools/call',
+                 'params': {'name': 'media_library_search', 'arguments': a}} for i, a in enumerate(calls)]
+            run = subprocess.run([rust_engine(), 'media', '--state-dir', str(self.homes['reads']), 'mcp'],
+                                 input='\n'.join(json.dumps(line) for line in lines) + '\n', capture_output=True,
+                                 text=True, cwd=REPO, env=A.environment(), timeout=60)
+            return [json.loads(line) for line in run.stdout.splitlines()][1:]
+
+        whole = ask([{}])[0]['result']['structuredContent']['data']
+        self.assertGreater(whole['total'], 1)
+        seen, cursor = [], None
+        while True:
+            page = ask([{'limit': 1} if cursor is None else {'limit': 1, 'cursor': cursor}])[0]
+            data = page['result']['structuredContent']['data']
+            self.assertEqual(data['total'], whole['total'])
+            seen += [asset['id'] for asset in data['assets']]
+            cursor = data['next_cursor']
+            if cursor is None:
+                break
+        self.assertEqual(seen, [asset['id'] for asset in whole['assets']])
+        self.assertEqual(seen, sorted(seen))
+        bad = ask([{'limit': 0}, {'limit': 501}, {'limit': '5'}, {'cursor': 3}])
+        self.assertEqual([a['error']['code'] for a in bad], [-32602] * 4)
+
     def test_nu9ve_py_hands_the_mcp_to_rust(self):
         home = self.homes['reads']
         nu9ve = [sys.executable, '-S', str(REPO / 'nu9ve.py'), 'media']
