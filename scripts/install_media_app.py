@@ -13,6 +13,8 @@ import uuid
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vendor' / 'nu9ve-core' / 'scripts'))
 import nu9ve_sign  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_media_app  # noqa: E402
 
 
 def install(app, destination):
@@ -82,6 +84,8 @@ def main():
     parser.add_argument('--ad-hoc', action='store_true', help='Sign ad-hoc even if a development identity exists')
     args = parser.parse_args()
     if not args.app:
+        # Before signing and the release build: a python3 without Pillow or fontTools fails here, not at the end.
+        build_media_app.require_icon_tools()
         # The core's rule (nu9ve_sign.choose_identity): --ad-hoc, --identity, NU9VE_SIGN_IDENTITY, the only
         # «Apple Development» identity in the keychain, else ad hoc. The note shows a SHA-1 prefix, never a name.
         identity, note = nu9ve_sign.choose_identity(explicit=args.identity, ad_hoc=args.ad_hoc)

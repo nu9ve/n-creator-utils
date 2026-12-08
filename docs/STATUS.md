@@ -329,6 +329,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### El empaquetado revisa Pillow y fontTools antes de compilar · 2026-12-08
+
+Instalar la app falló varias veces al final de la build porque el `python3` usado (el `.venv` o el de Xcode) no tenía Pillow ni fontTools, que pide el `make-icons.py` del core. Ahora `build_media_app.py` e `install_media_app.py` lo revisan antes de compilar, junto con `rsvg-convert` y `magick`, y si falta algo se detienen en menos de un segundo diciendo qué falta y qué `python3` del PATH sí lo tiene. Nota en [operaciones](operations.md#app-de-desarrollo-y-launcher).
+
+Evidencia: con `/usr/bin/python3` el instalador se detiene en 0.4 s y propone el de Miniforge; con el `.venv`, lo mismo; con el de Miniforge no reporta nada. `test_media_install` 8 en verde (3 nuevas) y Python 76 con `TMPDIR` físico.
+
 ### Discos: un solo «Analizar» para el mapa y los acumulados · 2026-12-08
 
 En Discos había cuatro botones para dos pasadas de sólo metadatos: «Actualizar» medía el disco, y «Escanear» en la hoja de Acumulados y «Volver a medir» en el detalle buscaban acumulados. Era fácil tener el mapa de un día y los acumulados de otro. Ahora «Analizar» (`Model.analyze()`, [`DisksView.swift`](../native/Nuun/Sources/Nuun/DisksView.swift)) mide el disco en pantalla y después busca acumulados. Con el disco desconectado o un escaneo ya en curso sólo busca acumulados, y si el escaneo se cancela o falla no sigue. «Volver a medir» se quitó; «Comprobar» queda aparte, con una ayuda que dice que lee contenido y puede tardar horas. Diseño en [storage-map](features/storage-map.md#cuándo-se-escanea).

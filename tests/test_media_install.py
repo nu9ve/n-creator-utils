@@ -11,6 +11,25 @@ installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
 
+builder = installer.build_media_app
+
+
+class IconToolPreflightTests(unittest.TestCase):
+    def test_everything_in_place_says_nothing(self):
+        self.assertEqual(builder.icon_tool_problems(find_spec=lambda _: object(), which=lambda _: '/bin/x', others=[]), [])
+
+    def test_missing_modules_name_the_interpreter_and_a_python_that_has_them(self):
+        problems = builder.icon_tool_problems(find_spec=lambda module: None if module == 'PIL' else object(),
+                                              which=lambda _: '/bin/x', python='/usr/bin/python3', others=['/opt/py/bin/python3'])
+        self.assertEqual(len(problems), 1)
+        self.assertIn('/usr/bin/python3 lacks Pillow', problems[0])
+        self.assertIn('run the script with /opt/py/bin/python3', problems[0])
+
+    def test_missing_tools_say_how_to_install_them(self):
+        problems = builder.icon_tool_problems(find_spec=lambda _: object(), which=lambda tool: None if tool == 'magick' else '/bin/x', others=[])
+        self.assertEqual(problems, ['magick is not on PATH (brew install imagemagick).'])
+
+
 class AppInstallTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

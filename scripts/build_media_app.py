@@ -3,7 +3,9 @@
 import argparse
 import datetime
 import hashlib
+import importlib.util
 import json
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -17,6 +19,50 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vendor' / 'nu9ve-core' / 'scripts'))
 import nu9ve_sign  # noqa: E402
 
+# What the core's make-icons.py needs (its header): two Python modules in *this* interpreter, since it runs with
+# sys.executable, and two Homebrew tools. Checked before building so a missing piece fails in a second with a
+# clear message, not at the end of a release build. Several python3 live on a Mac (the repo's .venv, Xcode's
+# /usr/bin/python3, Homebrew, Miniforge, pyenv) and not all have them; this happened more than once (2026-12-08).
+ICON_MODULES = {'PIL': 'Pillow', 'fontTools': 'fonttools'}
+ICON_TOOLS = {'rsvg-convert': 'librsvg', 'magick': 'imagemagick'}
+
+
+def icon_tool_problems(find_spec=importlib.util.find_spec, which=shutil.which, python=sys.executable, others=None):
+    """Plain sentences on what make-icons.py lacks here; empty when everything is in place."""
+    problems = []
+    modules = [package for module, package in ICON_MODULES.items() if find_spec(module) is None]
+    if modules:
+        candidates = others if others is not None else other_pythons(python)
+        line = python + ' lacks ' + ' and '.join(modules) + '. '
+        if candidates: line += 'This python3 on PATH has them: run the script with ' + candidates[0] + '. '
+        line += 'Or install them in this one: ' + python + ' -m pip install ' + ' '.join(modules) + '.'
+        problems.append(line)
+    for tool, formula in ICON_TOOLS.items():
+        if which(tool) is None:
+            problems.append(tool + ' is not on PATH (brew install ' + formula + ').')
+    return problems
+
+
+def other_pythons(current):
+    """python3 on PATH, in PATH order, other than this one, that have the icon modules."""
+    seen, found = {Path(current).resolve()}, []
+    for folder in os.environ.get('PATH', '').split(os.pathsep):
+        candidate = Path(folder) / 'python3'
+        if not candidate.is_file() or not os.access(candidate, os.X_OK): continue
+        resolved = candidate.resolve()
+        if resolved in seen: continue
+        seen.add(resolved)
+        probe = subprocess.run([str(candidate), '-I', '-c', 'import ' + ', '.join(ICON_MODULES)], capture_output=True)
+        if probe.returncode == 0: found.append(str(candidate))
+    return found
+
+
+def require_icon_tools():
+    problems = icon_tool_problems()
+    if problems:
+        sys.exit('Cannot build the app icons (vendor/nu9ve-core/brand/scripts/make-icons.py):\n  - '
+                 + '\n  - '.join(problems))
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -28,6 +74,7 @@ def main():
     repo = Path(__file__).resolve().parents[1]
     output = Path(args.output).absolute()
     if output.exists() or output.is_symlink(): parser.error('Output exists; choose a new artifact path')
+    require_icon_tools()
     if not args.skip_build:
         subprocess.run(['swift', 'build', '--package-path', str(repo / 'native/Nuun'), '-c', args.configuration], check=True)
     result = subprocess.run(['swift', 'build', '--package-path', str(repo / 'native/Nuun'), '-c', args.configuration, '--show-bin-path'],
