@@ -307,6 +307,8 @@ public enum HomeLights {
 public final class HomeLightsStore {
     public private(set) var inventory: LightsInventory?
     public private(set) var view: LightsView?
+    private var controllerSuiteLooks: [HomeLightPads.Look] = []
+    private var controllerAppLooks: [HomeLightPads.Look] = []
     /// The last preset nüün applied (`Preset.id`).
     public private(set) var applied: String?
     /// The last error the agent gave, for one line under the section.
@@ -334,6 +336,10 @@ public final class HomeLightsStore {
     public var cards: [HomeLights.Card] { inventory.map(HomeLights.cards) ?? [] }
     public var presets: [HomeLights.Preset] { inventory.map { HomeLights.presets($0, view: view, applied: applied) } ?? [] }
     public var transitions: [LightsTransitionInfo] { view?.transitions ?? [] }
+    public var controllerTargets: [HomeLightPads.Target] {
+        guard let inventory else { return [] }
+        return HomeLightPads.targets(inventory, view: view, suite: controllerSuiteLooks, app: controllerAppLooks)
+    }
 
     /// A skip in the person's words: the target's name and the agent's message, else its reason.
     public func skipText(_ skip: LightsSkip) -> (name: String, message: String?) {
@@ -370,7 +376,32 @@ public final class HomeLightsStore {
 
     func loadLooks() async {
         guard let client else { return }
+        async let suite = controllerLooks(client, layer: .suite)
+        async let app = controllerLooks(client, layer: .app(HomeLights.app))
         view = try? await client.looks(app: HomeLights.app)
+        controllerSuiteLooks = await suite
+        controllerAppLooks = await app
+    }
+
+    private func controllerLooks(_ client: LightsClient, layer: LightsLayer) async -> [HomeLightPads.Look] {
+        struct Document: Decodable { let looks: [HomeLightPads.Look] }
+        guard let response = try? await client.library(layer), response.problem == nil, let data = response.document,
+              let document = try? JSONDecoder().decode(Document.self, from: data) else { return [] }
+        return document.looks
+    }
+
+    /// The controller sends only a command still offered for this exact fixture or group.
+    public func applyController(_ command: HomeLightPads.Command, target: String) async {
+        guard !busy, controllerTargets.first(where: { $0.id == target })?.choices.contains(where: { $0.command == command }) == true
+        else { return }
+        await act { client in
+            switch command {
+            case .state(let state, let transition):
+                try await client.set(target, state, app: HomeLights.app, transition: transition.map(LightsTransition.id))
+            case .scene(let scene): try await client.recall(scene: scene, app: HomeLights.app)
+            }
+        }
+        applied = nil
     }
 
     // MARK: acting (§8)

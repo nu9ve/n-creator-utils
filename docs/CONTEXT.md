@@ -1,10 +1,10 @@
 # Compact project context
 
-Snapshot: 2026-12-07 (decisions from 2026-11-08 and earlier still apply). Start here, then [STATUS](STATUS.md) and [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). This is a handoff, not a claim of release readiness.
+Snapshot: 2026-12-08 (decisions from 2026-11-08 and earlier still apply). Start here, then [STATUS](STATUS.md) and [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). This is a handoff, not a claim of release readiness.
 
 ## Product and user workflow
 
-nüün is the macOS app in n-creator-utils, envisioned as a multitool for creative workflows. Its most developed area today is media: SD ingest, verified archive, working copies, discovery/catalog and retrieval. Stalker captures; Clipper edits/syncs/exports; Final Cut finishes manual edits; Atlas consumes drone images. Downloads/stems remain separate utility arms; the old embedded Clipper was removed. MIDI code is experimental; lighting, IoT and Raspberry Pi connections are future directions, not integrated app features.
+nüün is the macOS app in n-creator-utils, envisioned as a multitool for creative workflows. Its most developed area today is media: SD ingest, verified archive, working copies, discovery/catalog and retrieval. Stalker captures; Clipper edits/syncs/exports; Final Cut finishes manual edits; Atlas consumes drone images. Downloads/stems remain separate utility arms; the old embedded Clipper was removed. The Launchpad runs the catch-up and ingest flows. Home controls Hue and Kasa through the suite agent. The Launchpad also has fixture controls in Home when no workflow is open, with physical acceptance pending.
 
 Typical video flow: SD → MEDIA archive + EDICION working raw → Clipper → Final Cut → finals → published → MEDIA finals. Audio normally needs MEDIA + SONIDO. Projects/profiles can be mixed on one card; project/country/city/profile are independent fields. Preserve selection order, sidecars and complete Stalker bundles.
 
@@ -26,7 +26,7 @@ Ingreso vigente (2026-11-05): Entrada → Flujo → Resultado, proyecto general 
 
 ## Estado operativo · 2026-12-07
 
-Al 7 dic, «Poner al día» (`FlowRun`) se usa de punta a punta desde el Launchpad. Los pasos sin decisiones se preparan solos: finales, cierres y Stalker con todas sus sesiones etiquetadas. Sólo piden visita los que liberan o necesitan algo de la persona. Los campos de proyecto comparten un componente y un orden del motor (`project_picks`), y un proyecto largo se puede fijar arriba (`pin_project`). [STATUS](STATUS.md#entregas-recientes).
+Al 8 dic, «Poner al día» (`FlowRun`) está aceptado desde el Launchpad con una SD y Stalker grabando. Se copió la SD y la captura apareció como pendiente al terminar. Los pasos sin decisiones se preparan solos: finales, cierres y Stalker con todas sus sesiones etiquetadas. Sólo piden visita los que liberan o necesitan algo de la persona. Los campos de proyecto comparten un componente y un orden del motor (`project_picks`), y un proyecto largo se puede fijar arriba (`pin_project`). [STATUS](STATUS.md#entregas-recientes).
 
 Lo de abajo es del 1 dic y sigue vigente.
 

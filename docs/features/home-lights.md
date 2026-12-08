@@ -1,6 +1,6 @@
 # Casa / luces en Inicio
 
-Estado: **código hecho, sin probar con aparatos reales** (2026-12-03). Pedido del usuario: en Inicio, tarjetas por foco o por habitación y una galería horizontal de escenas para poner las luces con un toque; al expandir, la sección completa y configurable. Cliente del contrato [`nu9ve-lights-v1`](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) a través del agente `nu9ve` (capacidad `lights_v1`); el plan de la suite está en [luces en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md).
+Estado: **control desde Inicio en uso con Hue y Kasa** (prueba del usuario, 2026-12-04). El control desde el Launchpad está implementado; falta aceptarlo con el aparato y las luces reales. Pedido del usuario: en Inicio, tarjetas por foco o por habitación y una galería horizontal de escenas para poner las luces con un toque; al expandir, la sección completa y configurable. Cliente del contrato [`nu9ve-lights-v1`](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) a través del agente `nu9ve` (capacidad `lights_v1`); el plan de la suite está en [luces en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md).
 
 ## Qué se ve
 
@@ -23,6 +23,7 @@ Estado: **código hecho, sin probar con aparatos reales** (2026-12-03). Pedido d
 | Pieza | Dónde |
 | --- | --- |
 | Tarjetas, presets, eventos, colores, captura y edición del documento (puro, probado) | `native/Nuun/Sources/NuunCore/HomeLights.swift` (`HomeLights`) |
+| Selector y pads del Launchpad | `native/Nuun/Sources/NuunCore/HomeLightPads.swift` y `native/Nuun/Sources/Nuun/HomeLightPadStrip.swift` |
 | Estado y llamadas al agente | mismo archivo, `HomeLightsStore` (`@MainActor @Observable`) |
 | Vista compacta y expandida, editor | `native/Nuun/Sources/Nuun/HomeLightsView.swift` |
 | Dónde vive | `InboxView` (expandida) y `HomeQuickColumn` (compacta) |
@@ -38,9 +39,20 @@ Estado: **código hecho, sin probar con aparatos reales** (2026-12-03). Pedido d
 
 Lo que sí encaja como extensión más adelante: acciones `lights.look.select` en el catálogo de comandos de nüün (para el Launchpad o un flujo) y paquetes de *looks* para instalar.
 
+## Control de luces desde el Launchpad
+
+Controla un foco a la vez desde Inicio con el inventario y el estado del agente. En el mapa de fábrica, las primeras seis posiciones de la fila 7 eligen opciones y las dos últimas cambian de página. El indicador al pie de Inicio muestra los nombres y sus posiciones.
+
+1. Mostrar el listado de focos en la parte baja de Inicio y, si hay pads libres en la parte baja de su página del Launchpad, asignarlos a los focos alcanzables que admiten escritura. Mostrar junto a cada foco su pad y su estado. Si el agente carece de `lights_v1` o no hay focos controlables, no se asignan pads de luces. Usar posiciones libres también para paginar si hacen falta más.
+2. Los pads de luces se ofrecen sólo en Inicio, con la página de nüün activa y sin proceso en curso, hoja ni vista de flujo encima. Al abrir «Poner al día», Ingreso, Resultado u otra vista que use el controlador, se retiran los pads de luces y se cierra el cuadro del foco. Al volver a Inicio libre, reconstruir los pads desde el inventario actual. Respetar siempre los mapeos personalizados y las zonas de grabación de Stalker.
+3. Pulsar el pad de un foco abre sus opciones sin cambiar su estado. Ofrecer encendido y apagado, brillo, temperatura y color según las capacidades que declara el agente. Un enchufe sólo tiene encendido y apagado. Un foco regulable sin color ofrece únicamente sus ajustes compatibles. El rojo vuelve al listado sin aplicar. Los controles de gradiente quedan fuera mientras el contrato sólo informe esa capacidad.
+4. En la página del foco, mostrar también sus escenas o presets compatibles. Los presets con estado explícito para ese foco se aplican sólo a él mediante `lights_set`. Una escena Hue que el inventario identifica por habitación o grupo se ofrece en la vista de ese grupo. Para ofrecerla como escena del foco haría falta que el agente pudiera leer y aplicar su estado individual. Mostrar una sección de escenas sólo cuando haya opciones aplicables al foco.
+5. Al elegir una acción, volver al listado conservando su página. Volver a comprobar el ID, el alcance y los permisos del foco antes de enviar. Usar `HomeLightsStore` y el agente para reflejar el estado confirmado, el cambio en curso o un rechazo. Si el foco desaparece o se pierde la página del Launchpad, cerrar el cuadro y descartar la selección.
+
+Aceptación física pendiente: un foco a color con preset propio, un foco blanco regulable y un enchufe. Comprobar que la escena de grupo conserva su alcance, que actualizar un foco deja intactos los demás, y que al abrir «Poner al día» desaparecen los controles de luces y se mantiene la selección del lote.
+
 ## Pendiente
 
-- **Validación con el puente Hue y los Kasa del usuario**, a mano y cuando él lo decida, con el agente 0.5.3 instalado por la build. En la regleta, el nombre «izq» está en la salida 00 pero la lámpara está en «der» (02).
-- Mirar la sección en ventana (compacta y expandida, en los skins) e instalar la build; nada de eso se hizo.
+- Ver en ventana el editor de presets y la sección expandida en los skins. Investigar los KL125 ausentes.
 - **Para la sesión del core:** publicar el agente falso de `Nu9veLightsTests` como producto de prueba (como `Nu9veSurfaceTesting`): nüün lo copió en `HomeLightsTests.swift` con su origen. Que los eventos `state` traigan `preview` (hoy nüün lo calcula de `xy`/`mirek`, también para `expected`). `LightsLook` no decodifica `states`, por eso el editor lee el archivo de la capa.
 - Grupos de la suite (`suite:group:*`) se muestran pero no se crean desde nüün; ordenar favoritos (`selection` de `nuun.json`) tampoco.

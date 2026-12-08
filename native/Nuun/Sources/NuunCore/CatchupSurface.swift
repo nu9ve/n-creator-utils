@@ -318,6 +318,13 @@ public final class CatchupSurface {
     public var onPending: ((String) -> Void)?
     /// Red at Inicio.
     public var onDismiss: (() -> Void)?
+    public var onLight: ((String, HomeLightPads.Command) -> Void)?
+    public var lightPanel: HomeLightPads.Panel { lights.panel }
+
+    private var lights = HomeLightPads()
+    private var lightTargets: [HomeLightPads.Target] = []
+    private var lightsAvailable = false
+    private var lightDevice: String?
     public var onChange: (() -> Void)?
 
     public let mapFile: URL?
@@ -354,6 +361,9 @@ public final class CatchupSurface {
         + zip(CatchupCycle.pendingControls, CatchupCycle.pendingSlots).filter { control, _ in
             !baseMappings.contains { $0.control == control }
         }.map { ($0.0, $0.1) }
+        + (HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next]).enumerated().map {
+            ("pad-7-\($0.offset + 1)", $0.element)
+        }
 
     nonisolated static let baseMappings: [(control: String, action: String)] = [
         (CatchupCycle.anchor, CatchupCycle.action), (CatchupCycle.confirmControl, CatchupCycle.confirm),
@@ -446,6 +456,11 @@ public final class CatchupSurface {
         + CatchupCycle.pendingSlots.enumerated().map {
             SurfaceClient.Item(id: $0.element, title: "Pendiente \($0.offset + 1)", group: "Poner al día", color: .white)
         }
+        + HomeLightPads.slots.enumerated().map {
+            SurfaceClient.Item(id: $0.element, title: "Opción de luz \($0.offset + 1)", group: "Luces", color: .white)
+        }
+        + [SurfaceClient.Item(id: HomeLightPads.previous, title: "Luces: página anterior", group: "Luces", color: .cyan),
+           SurfaceClient.Item(id: HomeLightPads.next, title: "Luces: página siguiente", group: "Luces", color: .cyan)]
     }
 
     /// Reads the map (writing the factory one the first time) and connects if it is on. A map that does not
@@ -461,6 +476,7 @@ public final class CatchupSurface {
         client?.stop(); client = nil
         closeDirect()
         mode = nil
+        refreshLightPads()
     }
 
     /// On quit: `SurfaceClient.leave` (core, prácticas §7): everything off, effects stopped, a moment for the agent
@@ -497,7 +513,8 @@ public final class CatchupSurface {
                        sources: [String] = [], selectedSource: String = "", canResize: Bool = false, scrollEdges: Set<Int> = [],
                        previewsVisible: Bool = false, previewEdges: Set<Int> = [],
                        resultVisible: Bool = false, canEject: Bool = false, transferUpward: Bool = false,
-                       pendingPads: [CatchupCycle.PendingPad] = []) {
+                       pendingPads: [CatchupCycle.PendingPad] = [],
+                       lightTargets: [HomeLightPads.Target] = [], lightsAvailable: Bool = false) {
         var next = cycle
         next.pendingPads = screen == .panel || screen == .home ? pendingPads : []
         next.pendingPage = min(next.pendingPage, max(0, next.pendingPads.count - 1) / CatchupCycle.pendingSlots.count)
@@ -517,7 +534,11 @@ public final class CatchupSurface {
         if next.screen != cycle.screen || next.busy != cycle.busy {
             log.info("pantalla \(String(describing: screen), privacy: .public) · ocupado \(busy) · pendientes \(pending)")
         }
-        if next != cycle { cycle = next; apply() }
+        let changed = next != cycle || self.lightTargets != lightTargets || self.lightsAvailable != lightsAvailable
+        cycle = next
+        self.lightTargets = lightTargets
+        self.lightsAvailable = lightsAvailable
+        if changed { apply() }
     }
 
     public func setColor(_ rgb: MIDILight.RGB) {
@@ -622,6 +643,41 @@ public final class CatchupSurface {
         }
     }
 
+    /// Used by the on-screen labels and the agent. A device losing the page cannot commit an old selection.
+    public func pressLightPad(_ action: String) {
+        guard lightDevice != nil else { return }
+        if action == CatchupCycle.cancel {
+            lights.back()
+            apply()
+        } else if lights.panel.buttons.contains(where: { $0.id == action }) {
+            let change = lights.press(action)
+            apply()
+            if let change { onLight?(change.target, change.command) }
+        }
+    }
+
+    private func refreshLightPads() {
+        guard enabled, cycle.screen == .home, cycle.phase == .idle, !cycle.busy, lightsAvailable,
+              let client, mode == .agent,
+              let device = client.devices.first(where: { $0.modeOK && client.pages.contains($0.device)
+                  && map.device(port: $0.port)?.profile == "novation-launchpad-pro" }),
+              let deviceMap = map.device(port: device.port) else {
+            lightDevice = nil
+            lights = HomeLightPads()
+            return
+        }
+        if lightDevice != device.device { lights = HomeLightPads() }
+        lightDevice = device.device
+        let profile = profiles.first { $0.id == deviceMap.profile }
+        let actions = HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next]
+        let controls = actions.reduce(into: [String: String]()) { result, action in
+            guard let mapping = deviceMap.mappings(action: action).first,
+                  let control = mapping.control ?? mapping.key.flatMap({ profile?.control(key: $0.key)?.id }) else { return }
+            result[action] = control
+        }
+        lights.update(lightTargets, controls: controls)
+    }
+
     private var warnTimer: Task<Void, Never>?
 
     /// A pad of the review: checks or unchecks its row; a blocked one flashes amber and changes nothing.
@@ -642,6 +698,11 @@ public final class CatchupSurface {
 
     /// Older agents send no value, so the same pad still works as a single press.
     func control(_ action: String, value: Double?, device: String, control: String) {
+        let lightAction = HomeLightPads.slots.contains(action) || action == HomeLightPads.previous || action == HomeLightPads.next
+        if lightAction || (action == CatchupCycle.cancel && lightDevice == device && lights.panel.back) {
+            if lightDevice == device, value != 0 { pressLightPad(action) }
+            return
+        }
         guard CatchupCycle.scrollActions.contains(action), let value else { press(action); return }
         let input = HeldScroll(action: action, device: device, control: control)
         if value == 0 {
@@ -690,9 +751,15 @@ public final class CatchupSurface {
 
     /// Sends the lights and the lasting effects; the client sends only what changed.
     private func apply() {
+        refreshLightPads()
         if let heldScroll, !cycle.canScroll(heldScroll.action) { stopScroll() }
         if let client {
-            client.update(cycle.states)
+            let panel = lights.panel
+            let baseStates = cycle.states.map { state in
+                panel.back && state.action == CatchupCycle.cancel
+                    ? SurfaceClient.State(state.action, .available, light: MIDILight(.red)) : state
+            }
+            client.update(baseStates + lights.states)
             let wanted = cycle.effects
             for effect in client.effects where CatchupCycle.steady.contains(effect.id) && !wanted.contains(where: { $0.id == effect.id }) {
                 client.stopEffect(effect.id)
@@ -737,7 +804,7 @@ public final class CatchupSurface {
     private func engage() {
         guard client == nil else { return }
         guard let agentFolder else { modeChanged(.direct); return }
-        let client = SurfaceClient(app: Self.app, profileID: nil, catalog: Self.catalog(cycle.color), states: cycle.states,
+        let client = SurfaceClient(app: Self.app, profileID: nil, catalog: Self.catalog(cycle.color), states: cycle.states + lights.states,
                                    agentFolder: agentFolder)
         client.onMode = { [weak self] mode in self?.modeChanged(mode) }
         client.onAction = { [weak self] action in
@@ -746,17 +813,18 @@ public final class CatchupSurface {
         client.onPage = { [weak self] device, has in
             if !has, self?.heldScroll?.device == device { self?.stopScroll() }
             self?.log.info("página \(device, privacy: .public): \(has)")
+            self?.apply()
         }
         client.onDevices = { [weak self] devices in
             let present = devices.contains { $0.modeOK }
-            if self?.hasDevice != present { self?.hasDevice = present; self?.onChange?() }
+            self?.hasDevice = present
             if let held = self?.heldScroll, !devices.contains(where: { $0.device == held.device && $0.modeOK }) {
                 self?.stopScroll()
             }
             if let self, let client = self.client, self.cycle.lines != client.effectKinds.contains(.sweep) {
                 self.cycle.lines = client.effectKinds.contains(.sweep)
-                self.apply()
             }
+            self?.apply()
             self?.log.info("aparatos: \(devices.map { "\($0.port) modo \($0.modeOK)" }.joined(separator: ", "), privacy: .public)")
         }
         client.onEffectDone = { [weak self] id in
@@ -776,7 +844,7 @@ public final class CatchupSurface {
         case .waiting: break
         case .direct: openDirect()
         }
-        onChange?()
+        apply()
     }
 
     // MARK: direct mode: the buttons only

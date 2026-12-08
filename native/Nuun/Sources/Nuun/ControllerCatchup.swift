@@ -21,6 +21,14 @@ struct ControllerReturn {
 }
 
 extension Model {
+    /// Sheets and expanded panels can cover Inicio without changing its route.
+    var controllerLightsAvailable: Bool {
+        route == .home && presentation == .full && flowRun == nil && !busy && runningAction.isEmpty
+            && !showActionPanel && !showRelease && !showClosure && !showAccumulations && workCopyRequest == nil
+            && musicReview == nil && !showMusicDestinations && !homeLinksExpanded && !homeLightsExpanded
+            && homeDiscardReview == nil && quickLookURL == nil
+    }
+
     /// Files «Poner al día» would copy now: the units of the reviewed plans in the batch, plus one per selected item
     /// that has no plan yet (a card, a Stalker library), whose files are not known until it is planned.
     var controllerPending: Int {
@@ -298,6 +306,12 @@ extension AppDelegate {
         surface.onOpen = { [weak self] in self?.model.openSaveAllFromController() }
         surface.onResult = { [weak self] action in self?.model.ingestResultAction(action) }
         surface.onPending = { [weak self] id in self?.model.toggleFromController(id) }
+        surface.onLight = { [weak self] target, command in
+            Task { @MainActor in
+                guard let self, self.homeAcceptsLightPads else { return }
+                await self.model.homeLights.applyController(command, target: target)
+            }
+        }
         surface.onDismiss = { [weak self] in
             guard let self, self.controllerScreen == .home else { return }
             self.model.dismissFromController()
@@ -335,6 +349,8 @@ extension AppDelegate {
             if self.model.controllerPadPage != page { self.model.controllerPadPage = page }
             let device = surface?.hasDevice ?? false
             if self.model.controllerHasDevice != device { self.model.controllerHasDevice = device }
+            let lightPanel = surface?.lightPanel ?? HomeLightPads.Panel()
+            if self.model.homeLightPanel != lightPanel { self.model.homeLightPanel = lightPanel }
         }
         model.catchupSurface = surface
         surface.setColor(Self.controllerColor())
@@ -346,7 +362,8 @@ extension AppDelegate {
         })
         // The window's visibility is not observable: closing, minimizing or hiding nüün turns its buttons and effects off.
         for name in [NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
-                     NSWindow.didBecomeKeyNotification, NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
+                     NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didEndSheetNotification,
+                     NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 // After AppKit has finished closing or showing the window.
                 Task { @MainActor in self?.trackController() }
@@ -362,6 +379,10 @@ extension AppDelegate {
         guard let window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden else { return .other }
         if model.route == .ingest { return .panel }
         return model.route == .home ? .home : .other
+    }
+
+    private var homeAcceptsLightPads: Bool {
+        controllerScreen == .home && model.controllerLightsAvailable && window?.attachedSheet == nil
     }
 
     /// Feeds the cycle whenever what it reads changes (Observation, no timer).
@@ -386,7 +407,9 @@ extension AppDelegate {
                            previewsVisible: compact && !reviewing && [.source, .content].contains(model.ingestStep) && !model.visibleUnits.isEmpty,
                            previewEdges: model.previewScrollEdges, resultVisible: result, canEject: model.selectedCard != nil,
                            transferUpward: model.plan?["source_kind"].string == "card",
-                           pendingPads: reviewing || screen == .home ? model.controllerPendingPads : [])
+                           pendingPads: reviewing || screen == .home ? model.controllerPendingPads : [],
+                           lightTargets: screen == .home ? model.homeLights.controllerTargets : [],
+                           lightsAvailable: homeAcceptsLightPads)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)
             }

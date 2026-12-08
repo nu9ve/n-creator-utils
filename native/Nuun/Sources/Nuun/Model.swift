@@ -187,6 +187,11 @@ enum OperationScope { case ingest, library, space, settings, source }
     var downloadBatchHistory: [JSONValue] = []
     var musicPlans: [String: JSONValue] = [:]
     var musicReview: MusicReviewRequest?
+    var homeDiscardReview: DiscardReview?
+    var homeLinksExpanded = false
+    var homeLightsExpanded = false
+    let homeLights = HomeLightsStore()
+    var homeLightPanel = HomeLightPads.Panel()
     var showMusicDestinations = false
     var musicStatus = ""
     /// What each quick step of «Poner al día» ended with, by item id: empty when it went well.

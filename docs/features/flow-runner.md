@@ -1,6 +1,8 @@
-# Un solo recorrido para todos los flujos · propuesta 2026-12-01
+# Un solo recorrido para todos los flujos
 
-Propuesta para la siguiente sesión, que se retoma en otra computadora como prioridad. Viene del uso real del 1 dic, tras instalar `1ba069005a3e` ([STATUS](../STATUS.md#respaldo-vivo-de-mix-y-flujos-con-estado--2026-12-01)). Todavía no está implementada.
+Las fases 0 a 4b están implementadas. El usuario confirmó el 8 de diciembre que «Poner al día» funciona desde el Launchpad con una SD mientras Stalker graba. Se copió la tarjeta y la captura apareció como pendiente al terminar. [Estado vigente](../STATUS.md#por-área) · [Bitácora](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/2026-12-08-recorrido-launchpad.md)
+
+El diseño nació del uso real del 1 de diciembre. Las secciones fechadas conservan el detalle de cada entrega.
 
 ## 0 · Primero: «Respaldar mix» falla con «Invalid relative path»
 

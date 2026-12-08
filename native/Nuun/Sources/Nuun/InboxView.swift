@@ -21,21 +21,18 @@ struct JobStatusIcon: View {
 struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
-    @State private var linksExpanded = false
-    @State private var lightsExpanded = false
-    /// Casa / luces: follows the suite agent only while Inicio is on screen; without lights it shows nothing.
-    @State private var lights = HomeLightsStore()
+    private var lights: HomeLightsStore { model.homeLights }
     var body: some View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
                 PageHeader(title: "Inicio")
                 ErrorBanner(model: model)
                 CatchupPanel(model: model, maxListHeight: max(140, geometry.size.height * 0.36))
-                if linksExpanded {
-                    LinksView(model: model, expanded: $linksExpanded)
+                if model.homeLinksExpanded {
+                    LinksView(model: model, expanded: $model.homeLinksExpanded)
                         .frame(maxHeight: .infinity, alignment: .top)
-                } else if lightsExpanded && lights.isVisible {
-                    HomeLightsSection(store: lights, expanded: $lightsExpanded)
+                } else if model.homeLightsExpanded && lights.isVisible {
+                    HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded)
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     // Side by side from 860 points; narrower, one column that scrolls under the catch-up panel.
@@ -44,7 +41,7 @@ struct InboxView: View {
                             StalkerSection(model: model)
                                 .frame(maxWidth: .infinity, maxHeight: model.pendingCaptures.isEmpty ? nil : .infinity, alignment: .top)
                                 .frame(maxHeight: .infinity, alignment: .top)
-                            HomeQuickColumn(model: model, linksExpanded: $linksExpanded, lights: lights, lightsExpanded: $lightsExpanded)
+                            HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded)
                                 .frame(width: min(340, geometry.size.width * 0.32))
                                 .frame(maxHeight: .infinity, alignment: .top)
                         }
@@ -53,7 +50,7 @@ struct InboxView: View {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 12) {
                                 StalkerSection(model: model, scrolls: false)
-                                HomeQuickColumn(model: model, linksExpanded: $linksExpanded, lights: lights, lightsExpanded: $lightsExpanded, scrolls: false)
+                                HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded, scrolls: false)
                             }
                         }
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -63,7 +60,12 @@ struct InboxView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 20).padding(.top, 14)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { HomeFooter(model: model) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                HomeLightPadStrip(model: model)
+                HomeFooter(model: model)
+            }
+        }
         // Names and sizes only, and at most every 15 minutes; never a timer of its own.
         .onAppear { model.checkFinals(); model.saveAllHomeTarget = nil }
         .task { await model.checkConversationUpdates() }
@@ -72,7 +74,12 @@ struct InboxView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !model.busy { Task { await model.refreshMusic() } }
         }
-        .onDisappear { model.conversationUpdateResult = "" }
+        .onDisappear {
+            model.conversationUpdateResult = ""
+            model.homeLinksExpanded = false
+            model.homeLightsExpanded = false
+            model.homeDiscardReview = nil
+        }
         .skinSheet(item: $model.musicReview) { MusicBatchSheet(model: model, request: $0) }
     }
 }
@@ -133,7 +140,6 @@ struct StalkerSection: View {
     @Bindable var model: Model
     var scrolls = true
     @State private var showAll = false
-    @State private var discarding: DiscardReview?
     private let shown = 3
     private var unassigned: [JSONValue] { model.pendingCaptures.filter { $0["tag"]["name"].string.isEmpty } }
     private var roots: [String] { model.pendingCaptureRoots }
@@ -169,14 +175,14 @@ struct StalkerSection: View {
         }
         .modifier(Panel())
         .quickLookPreview($model.quickLookURL, in: previews)
-        .skinSheet(item: $discarding) { review in DiscardCaptureSheet(model: model, review: review.value) }
+        .skinSheet(item: $model.homeDiscardReview) { review in DiscardCaptureSheet(model: model, review: review.value) }
     }
 
     private var list: some View {
         let captures = showAll ? model.pendingCaptures : Array(model.pendingCaptures.prefix(shown))
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(captures, id: \.["path"].string) { value in
-                CaptureInboxRow(model: model, capture: value) { review in discarding = DiscardReview(value: review) }
+                CaptureInboxRow(model: model, capture: value) { review in model.homeDiscardReview = DiscardReview(value: review) }
                     .padding(.vertical, 6)
                 Divider()
             }

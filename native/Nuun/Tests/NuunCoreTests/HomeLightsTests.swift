@@ -495,3 +495,51 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     #expect(store.error?.code == "rejected" && store.error?.message == "Techo")
     #expect(store.inventory?.fixture("hue:techo")?.expected == nil && store.inventory?.fixture("hue:techo")?.shown.on == true)
 }
+
+@MainActor @Test func controllerUsesCapabilitiesAndScopesPresetsToTheSelectedTarget() async throws {
+    let agent = try FakeLightsAgent { method, params in
+        switch method {
+        case "lights":
+            var data = inventoryJSON()
+            var fixtures = data["fixtures"] as! [[String: Any]]
+            fixtures[2]["reachable"] = true
+            fixtures.append(["id": "kasa:plug", "brand": "kasa", "name": "Enchufe",
+                             "capabilities": ["switch"], "reachable": true, "state": ["on": false]])
+            data["fixtures"] = fixtures
+            return ["data": data]
+        case "lights_looks": return ["data": viewJSON()]
+        case "lights_library":
+            guard params["layer"] as? String == "suite" else { return ["data": [:] as [String: Any]] }
+            return ["data": ["document": ["looks": [["id": "relax", "states": [
+                ["target": "hue:room:sala", "state": ["on": true, "brightness": 25]],
+                ["target": "hue:techo", "state": ["on": true, "mirek": 400]],
+            ]]]]]]
+        case "lights_set", "lights_look_set": return ["data": sent]
+        default: return ["error": ["code": "not_found", "message": ""]]
+        }
+    }
+    defer { agent.stop() }
+    let store = HomeLightsStore(client: LightsClient(engines: agent.engines))
+    await store.reload()
+    let ceiling = try #require(store.controllerTargets.first { $0.id == "hue:techo" })
+    let desk = try #require(store.controllerTargets.first { $0.id == "hue:buro" })
+    let plug = try #require(store.controllerTargets.first { $0.id == "kasa:plug" })
+    let room = try #require(store.controllerTargets.first { $0.id == "hue:room:sala" })
+    #expect(!store.controllerTargets.contains { $0.id == "kasa:8006A1" })
+    #expect(ceiling.choices.contains { $0.label == .color(.red) })
+    #expect(ceiling.choices.contains { $0.label == .temperature(300) })
+    #expect(!ceiling.choices.contains { $0.label == .named("Leer") })
+    #expect(desk.choices.map(\.label) == [.on, .off, .brightness(25), .brightness(50), .brightness(75), .brightness(100)])
+    #expect(plug.choices.map(\.label) == [.on, .off])
+    let preset = try #require(ceiling.choices.first { $0.label == .named("Relax") })
+    await store.applyController(preset.command, target: ceiling.id)
+    await store.applyController(.scene("hue:scene:leer"), target: ceiling.id)
+    await store.applyController(.state(LightState(on: true, brightness: 50)), target: plug.id)
+    await store.applyController(.scene("hue:scene:leer"), target: room.id)
+    let states = agent.params(of: "lights_set")
+    let state = try #require(states.first)
+    #expect(states.count == 1 && state["target"] as? String == ceiling.id)
+    #expect((state["state"] as? [String: Any])?["mirek"] as? Int == 400)
+    let scenes = agent.params(of: "lights_look_set")
+    #expect(scenes.count == 1 && scenes.first?["scene"] as? String == "hue:scene:leer")
+}

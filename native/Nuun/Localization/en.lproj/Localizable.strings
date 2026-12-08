@@ -1735,3 +1735,17 @@
 "terminado" = "finished";
 "Nota del agente:" = "Note from the agent:";
 "Cerrar nota" = "Close note";
+"Escenas de %@" = "Scenes for %@";
+"Brillo %lld%%" = "Brightness %lld%%";
+"Temperatura %lld K" = "Color temperature %lld K";
+"Luces: página anterior" = "Lights: previous page";
+"Luces: página siguiente" = "Lights: next page";
+"Rojo" = "Red";
+"Naranja" = "Orange";
+"Amarillo" = "Yellow";
+"Verde" = "Green";
+"Cian" = "Cyan";
+"Azul" = "Blue";
+"Morado" = "Purple";
+"Rosa" = "Pink";
+"Blanco" = "White";

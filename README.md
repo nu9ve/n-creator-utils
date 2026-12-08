@@ -37,7 +37,7 @@ Las integraciones con Stalker y Clipper son opcionales para el funcionamiento b�
 
 El repositorio también conserva comandos para **descargar video, canciones o samples** y **separar audio en stems**. Son flujos anteriores con configuración y dependencias propias; todavía no comparten todo el ciclo del catálogo de media. [Comandos y límites](docs/commands.md#descargas-y-stems) · [Configuración](docs/configuration.md).
 
-Hay código experimental para **controladores MIDI**. Iluminación, IoT, Raspberry Pi y conexiones entre dispositivos son parte de la visión para explorar, no funciones integradas de la app hoy. La intención es que nüün pueda reunir utilidades distintas sin que cada idea tenga que convertirse en una función de media.
+El **Launchpad** permite recorrer el ingreso y «Poner al día». En Inicio, nüün controla **luces Hue y Kasa** mediante el agente de la suite. El [mapa de luces del Launchpad](docs/features/home-lights.md#control-de-luces-desde-el-launchpad) ofrece los controles disponibles para cada foco desde Inicio. La intención es que nüün pueda reunir utilidades distintas sin que cada idea tenga que convertirse en una función de media.
 
 ## Empezar
 

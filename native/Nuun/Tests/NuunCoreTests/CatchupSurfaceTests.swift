@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Nu9veLights
 import Nu9veMIDI
 import Nu9veSurface
 import Nu9veSurfaceTesting
@@ -97,6 +98,84 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(MIDIColor.nearest(MIDILight.RGB(0, 255, 255)) == .cyan)
         #expect(MIDIColor.nearest(MIDILight.RGB(200, 200, 200)) == .white)
         #expect(MIDIColor.nearest(MIDILight.RGB(255, 140, 0)) == .orange)
+    }
+
+
+    @Test func homeLightPadsRequireThePageAndYieldToTheFlow() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { surface.stop(); agent.stop() }
+        agent.send(welcome05)
+        let inventory = try JSONDecoder().decode(LightsInventory.self, from: Data("""
+            {"revision":1,"bridges":[],"fixtures":[{"id":"plug","brand":"kasa","name":"Plug","capabilities":["switch"],
+            "reachable":true,"state":{"on":false}}],"groups":[],"scenes":[],"holds":{},"protocols":[]}
+            """.utf8))
+        let targets = HomeLightPads.targets(inventory, view: nil, suite: [], app: [])
+        let choose = HomeLightPads.slots[0], off = HomeLightPads.slots[1]
+        var sent: [String] = []
+        surface.onLight = { id, command in
+            if command == .state(LightState(on: false)) { sent.append(id) }
+        }
+        surface.update(screen: .home, pending: 1, busy: false, lightTargets: targets, lightsAvailable: true)
+        #expect(await eventually { surface.mode == .agent && surface.hasDevice })
+        #expect(surface.lightPanel.buttons.isEmpty)
+        agent.send(["type": "page", "device": "lp-1", "page": true])
+        #expect(await eventually { agent.state(choose) == "available" })
+        press(agent, choose)
+        #expect(await eventually { surface.lightPanel.title == "Plug" })
+        press(agent, CatchupCycle.cancel)
+        #expect(await eventually { surface.lightPanel.title == nil })
+        #expect(sent.isEmpty)
+        press(agent, choose)
+        #expect(await eventually { surface.lightPanel.back })
+        surface.update(screen: .home, pending: 1, busy: false, lightTargets: targets, lightsAvailable: false)
+        #expect(await eventually { agent.state(choose) == "off" })
+        press(agent, off)
+        #expect(!surface.lightPanel.back)
+        surface.update(screen: .home, pending: 1, busy: false, lightTargets: targets, lightsAvailable: true)
+        press(agent, choose)
+        #expect(await eventually { surface.lightPanel.back })
+        agent.send(["type": "page", "device": "lp-1", "page": false])
+        #expect(await eventually { surface.lightPanel.buttons.isEmpty })
+        press(agent, off)
+        agent.send(["type": "page", "device": "lp-1", "page": true])
+        #expect(await eventually { surface.lightPanel.buttons.first?.label == .target("Plug", group: false) })
+        press(agent, choose)
+        #expect(await eventually { surface.lightPanel.back })
+        press(agent, off)
+        #expect(await eventually { sent == ["plug"] && !surface.lightPanel.back })
+        surface.update(screen: .panel, pending: 1, busy: true)
+        #expect(await eventually { agent.state(choose) == "off" })
+    }
+
+    @Test func lightMapKeepsCustomPadsAndTheLightListPaginates() throws {
+        var file = CatchupSurface.factoryMap()
+        let custom = MIDIMapping(.control("pad-7-1"), action: CatchupCycle.confirm)
+        file.devices[0].assign(.control("pad-7-1"), action: custom.action)
+        _ = CatchupSurface.addMissing(&file)
+        #expect(file.devices[0].mappings.contains(custom))
+        #expect(file.devices[0].mappings.allSatisfy { $0.action != HomeLightPads.slots[0] })
+
+        let fixture = """
+            {"id":"plug","brand":"kasa","name":"Plug","capabilities":["switch"],"reachable":true,"state":{"on":false}}
+            """
+        let fixtures = (1...7).map { fixture.replacingOccurrences(of: "plug", with: "plug\($0)") }.joined(separator: ",")
+        let inventory = try JSONDecoder().decode(LightsInventory.self, from: Data("""
+            {"revision":1,"bridges":[],"fixtures":[\(fixtures)],"groups":[],"scenes":[],"holds":{},"protocols":[]}
+            """.utf8))
+        var pads = HomeLightPads()
+        let controls = Dictionary(uniqueKeysWithValues: (HomeLightPads.slots + [HomeLightPads.previous, HomeLightPads.next])
+            .enumerated().map { ($0.element, "pad-7-\($0.offset + 1)") })
+        pads.update(HomeLightPads.targets(inventory, view: nil, suite: [], app: []), controls: controls)
+        #expect(pads.panel.buttons.count == 7)
+        #expect(pads.press(HomeLightPads.next) == nil)
+        let first = try #require(HomeLightPads.slots.first)
+        #expect(pads.press(first) == nil && pads.panel.title == "Plug")
+        let pressed = pads.press(first)
+        let action = try #require(pressed)
+        #expect(action.target == "plug7" && action.command == .state(LightState(on: true)))
+        #expect(pads.panel.buttons.map(\.label) == [.target("Plug", group: false), .previous])
     }
 
     // MARK: map
