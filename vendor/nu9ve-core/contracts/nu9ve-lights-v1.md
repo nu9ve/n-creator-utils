@@ -173,6 +173,8 @@ Decisión del usuario (2026-11-29): las luces van por el **motor `suite`** del a
 - **KLAP (después):** orden de intentos de luces §7: protocolo antiguo, KLAP con las credenciales de fábrica, y sólo si fallan la cuenta que la persona escribe en la app, al Llavero.
 - Sin eventos: el agente lee los Kasa cada 30 s y después de mandarles algo.
 
+Al cambiar el color o la temperatura de un foco regulable Kasa, el adaptador incluye el brillo explícito o el nivel del aparato. Al encenderlo usa el nivel guardado. Si el foco no proporciona un nivel válido, usa el 50 %. Encender sin otros cambios sigue usando el estado predeterminado del foco.
+
 ## 10.1 Red local en macOS 15
 
 macOS 15 pide el permiso «Red local» la primera vez que un proceso habla con otro aparato de la red (mDNS, el *broadcast* de Kasa, la conexión al puente). El agente es un LaunchAgent, no una app, así que:

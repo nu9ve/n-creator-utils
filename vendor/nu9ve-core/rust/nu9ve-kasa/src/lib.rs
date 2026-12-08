@@ -574,11 +574,33 @@ pub fn command(
             );
         }
         // Without `on`, it stays as it is: brightness alone does not turn on a light (§3).
-        let on = state
-            .on
-            .unwrap_or_else(|| light.get("on_off").and_then(Value::as_u64) == Some(1));
+        let was_on = light.get("on_off").and_then(Value::as_u64) == Some(1);
+        let on = state.on.unwrap_or(was_on);
         ls.insert("on_off".into(), json!(u8::from(on)));
-        if let Some(b) = state.brightness {
+        // Kasa color and temperature writes use ignore_default. Keep the active or saved
+        // level explicitly: otherwise a bulb can apply its minimum brightness.
+        let brightness = state.brightness.or_else(|| {
+            if !on
+                || info["is_dimmable"].as_u64() != Some(1)
+                || (state.xy.is_none() && state.mirek.is_none())
+            {
+                return None;
+            }
+            let reported = if was_on {
+                light.get("brightness")
+            } else {
+                light
+                    .get("dft_on_state")
+                    .and_then(|saved| saved.get("brightness"))
+            };
+            Some(
+                reported
+                    .and_then(Value::as_f64)
+                    .filter(|b| *b > 0.0)
+                    .unwrap_or(50.0),
+            )
+        });
+        if let Some(b) = brightness {
             ls.insert(
                 "brightness".into(),
                 json!(b.round().clamp(1.0, 100.0) as u8),

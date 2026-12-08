@@ -252,7 +252,7 @@ fn the_commands_of_plugs_outlets_and_bulbs() {
     };
     assert_eq!(
         command(&bulb, BULB, &red, 0).unwrap()[svc]["transition_light_state"],
-        json!({"on_off": 1, "color_temp": 0, "hue": 0, "saturation": 100, "transition_period": 0, "ignore_default": 1})
+        json!({"on_off": 1, "brightness": 40, "color_temp": 0, "hue": 0, "saturation": 100, "transition_period": 0, "ignore_default": 1})
     );
     // A KLAP device is never written.
     let mut klap = found(&kp303());
@@ -262,6 +262,49 @@ fn the_commands_of_plugs_outlets_and_bulbs() {
         "needs_klap"
     );
     assert_eq!(fixtures(&klap)[0].to_json()["writable"], false);
+}
+
+#[test]
+fn bulb_color_and_temperature_use_the_saved_level_when_turning_on() {
+    let svc = "smartlife.iot.smartbulb.lightingservice";
+    let mut off = kl125();
+    off["light_state"] = json!({"on_off": 0, "brightness": 1, "dft_on_state": {"brightness": 65}});
+    let color = State {
+        on: Some(true),
+        xy: Some(hs_to_xy(120.0, 100.0)),
+        ..State::default()
+    };
+    let temperature = State {
+        on: Some(true),
+        mirek: Some(300),
+        ..State::default()
+    };
+    for state in [color.clone(), temperature] {
+        let request = command(&found(&off), BULB, &state, 300).unwrap();
+        let light = &request[svc]["transition_light_state"];
+        assert_eq!(light["on_off"], 1);
+        assert_eq!(light["brightness"], 65);
+        assert_eq!(light["ignore_default"], 1);
+    }
+    let explicit = State {
+        brightness: Some(25.0),
+        ..color.clone()
+    };
+    let request = command(&found(&off), BULB, &explicit, 300).unwrap();
+    assert_eq!(request[svc]["transition_light_state"]["brightness"], 25);
+
+    off["light_state"]["dft_on_state"] = Value::Null;
+    let request = command(&found(&off), BULB, &color, 300).unwrap();
+    assert_eq!(request[svc]["transition_light_state"]["brightness"], 50);
+
+    let power = State {
+        on: Some(true),
+        ..State::default()
+    };
+    let request = command(&found(&off), BULB, &power, 300).unwrap();
+    let light = &request[svc]["transition_light_state"];
+    assert_eq!(light["ignore_default"], 0);
+    assert!(light.get("brightness").is_none());
 }
 
 #[test]
