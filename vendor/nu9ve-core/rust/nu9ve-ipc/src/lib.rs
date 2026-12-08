@@ -10,7 +10,9 @@ mod process;
 mod registry;
 mod time;
 
-pub use client::{DEFAULT_TIMEOUT, MAX_FRAME_BYTES, call, request};
+pub use client::{
+    BUSY_RETRY_DELAYS, DEFAULT_TIMEOUT, MAX_FRAME_BYTES, call, request, request_retrying_busy,
+};
 pub use process::{ProcessInfo, current_uid, process};
 pub use registry::{
     CONTRACT, ENV_DIR, EngineRef, Entry, MAX_RECORD_BYTES, Record, Registration, State, Transport,

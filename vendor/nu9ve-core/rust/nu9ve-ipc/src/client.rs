@@ -8,6 +8,12 @@ use crate::registry::{Record, Transport};
 
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
+/// The waits before sending again after `engine_busy` (engine §6.5): 0.5 s, 1 s and 2 s.
+pub const BUSY_RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_millis(500),
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+];
 
 /// Send one framed request to a registered engine and return the reply frame's bytes.
 pub fn call(record: &Record, request: &[u8], timeout: Duration) -> Result<Vec<u8>, Error> {
@@ -37,6 +43,11 @@ pub fn call(record: &Record, request: &[u8], timeout: Duration) -> Result<Vec<u8
 
 /// Send `method` with `params` and return `data`, or the engine's error as it came.
 /// The client checks the envelope and that the reply carries the id it sent (engine §2.1, §3).
+///
+/// When `timeout` passes without a reply the error is `timeout`, the client's own code (engine §7):
+/// the request may or may not have run. `response_timeout` only comes from the engine, when it
+/// started the request and did not finish in time. Neither means disconnected (§6.5). An
+/// `engine_busy` comes back as it is; [`request_retrying_busy`] sends it again.
 pub fn request(
     record: &Record,
     method: &str,
@@ -79,6 +90,29 @@ pub fn request(
             Err(Error::new(code, message))
         }
         _ => Err(invalid()),
+    }
+}
+
+/// [`request`], sent again after each `engine_busy` with the waits in `delays` (engine §6.5): a busy
+/// engine did not admit the request, so it is safe to resend, writes too with the same
+/// `idempotency_key`. Any other error, and the last `engine_busy`, comes back at once.
+pub fn request_retrying_busy(
+    record: &Record,
+    method: &str,
+    params: Option<Value>,
+    idempotency_key: Option<&str>,
+    timeout: Duration,
+    delays: &[Duration],
+) -> Result<Value, Error> {
+    let mut delays = delays.iter();
+    loop {
+        match request(record, method, params.clone(), idempotency_key, timeout) {
+            Err(error) if error.code == "engine_busy" => match delays.next() {
+                Some(delay) => std::thread::sleep(*delay),
+                None => return Err(error),
+            },
+            other => return other,
+        }
     }
 }
 

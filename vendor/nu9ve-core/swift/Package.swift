@@ -13,6 +13,10 @@ let strictSettings: [SwiftSetting] = [
     .enableUpcomingFeature("MemberImportVisibility")
 ] + warningSettings
 
+// Nu9veScore renders thousands of samples per note in tight loops: without bounds and overflow checks it runs
+// about twice as fast with the same samples (scripts/check-score.sh compares both). Only in Release.
+let scoreSettings: [SwiftSetting] = strictSettings + [.unsafeFlags(["-Ounchecked"], .when(configuration: .release))]
+
 let package = Package(
     name: "nu9ve-swift",
     platforms: [
@@ -54,7 +58,7 @@ let package = Package(
         // Apple Vision on one image: faces, bodies, heads from pose, person masks. Vision, CoreVideo, CoreGraphics.
         .target(name: "Nu9veVision", swiftSettings: strictSettings),
         // The offline music engine: synths, drums, world percussion, FX, buses and mastering, with revisions.
-        .target(name: "Nu9veScore", swiftSettings: strictSettings),
+        .target(name: "Nu9veScore", swiftSettings: scoreSettings),
         // nu9ve-action-v1: the record of a long action and what the view shows from its reads. Foundation only.
         .target(name: "Nu9veAction", swiftSettings: strictSettings),
         // The common view of a long action (nu9ve-interaction-v1 §7): screen, compact and indicator, drawn by the skin.

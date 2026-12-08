@@ -16,7 +16,7 @@ preserve_order = ["serde_json/preserve_order"]
 # The suite error and success envelopes.
 nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
 # Borrow request ids as JSON tokens and transmit already-serialized data without converting to Value.
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 # Serialize the envelope with its exact wire id.
 serde = "=1.0.229"
 

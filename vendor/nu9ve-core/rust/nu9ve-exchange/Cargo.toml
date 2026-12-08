@@ -18,7 +18,7 @@ base64 = "=0.22.1"
 # Key fingerprints: SHA-256 of the public key. RustCrypto, MIT or Apache-2.0.
 sha2 = "=0.10.9"
 # Records are JSON.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

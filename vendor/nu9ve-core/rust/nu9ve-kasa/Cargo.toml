@@ -11,7 +11,7 @@ publish = false
 # The domain: states, the Protocol trait and its errors.
 nu9ve-lights = { path = "../nu9ve-lights", version = "=0.1.0" }
 # The devices speak JSON. MIT or Apache-2.0.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # The XOR of the old protocol is not cryptography, and KLAP is not spoken in v1: no crypto crate.
 
 [lints.rust]

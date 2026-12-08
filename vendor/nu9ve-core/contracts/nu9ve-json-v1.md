@@ -147,4 +147,3 @@ El protocolo de un motor detrás de una app usa este sobre: [nu9ve-engine-v1 §3
 | `content_id` | `value`, `digest`, `uuid` | El mismo digest y su UUID 5 en `NAMESPACE_URL` |
 
 Se regeneran aquí con `python3 -I scripts/json-vectors.py` (y `--check` comprueba que estén al día), nunca en una copia fijada. Un vector nuevo es un cambio de este contrato, en su propio commit.
-

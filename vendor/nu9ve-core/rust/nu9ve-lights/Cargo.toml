@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # Library files, states and snapshots are JSON. MIT or Apache-2.0.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [lints.rust]
 unsafe_code = "forbid"

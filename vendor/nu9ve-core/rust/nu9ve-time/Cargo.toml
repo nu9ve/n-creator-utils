@@ -14,7 +14,7 @@ jiff = { version = "=0.2.39", default-features = false, features = ["std", "tzdb
 
 [dev-dependencies]
 # Reads the shared vectors in tests/vectors.rs. Same version as the rest of the workspace.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [target.'cfg(unix)'.dependencies]
 # localtime_r, the call CPython makes for astimezone() and fromtimestamp().

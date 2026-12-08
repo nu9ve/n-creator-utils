@@ -205,6 +205,25 @@ fn a_new_total_never_moves_the_bar_back() {
 }
 
 #[test]
+fn a_measure_without_a_total_counts_against_the_records_total() {
+    let record = apply(&started(), &measure(1000, 4000), &at(1)).unwrap();
+    let next = apply(
+        &record,
+        &Measure {
+            done: 3000,
+            ..Measure::default()
+        },
+        &at(2),
+    )
+    .unwrap();
+    assert_eq!(next["overall_total"], 4000);
+    assert_eq!(next["overall_done"], 3000);
+    assert_eq!(fraction(&next), Some(0.75));
+    assert_eq!(next["progressed_at"], at(2));
+    assert_eq!(step_problem(&record, &next), None);
+}
+
+#[test]
 fn without_a_total_the_bar_is_indeterminate_and_the_count_shows() {
     let record = open(&Start::new("scan-1", "scan", "scanning", "items"), &at(0)).unwrap();
     let counted = apply(

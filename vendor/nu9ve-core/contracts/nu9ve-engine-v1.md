@@ -176,7 +176,7 @@ Lo que nove aprendió en su build 37: un motor que tarda no es un motor caído. 
 - **Debe** al motor: `engine_busy` sólo cuando **no admite** la petición (la cola está llena), antes de ejecutarla. Una petición que recibió `engine_busy` no se ejecutó, así que se puede volver a mandar, también una escritura, con la misma clave de idempotencia. Lleva `retryable: true`.
 - **Debe** al motor: una petición que esperó en la cola más allá del plazo de su cliente **no se ejecuta**: el motor la salta al sacarla y no deja efecto. Así, un `response_timeout` de una petición que nunca empezó no ejecuta nada después a destiempo.
 - **Debe** al motor: `response_timeout` cuando la petición ya empezó y no terminó a tiempo. Una escritura pudo haber ocurrido: el cliente pregunta su estado (§6.3).
-- **Debe** al cliente: `engine_busy` y `response_timeout` **no son** «desconectado» (`connection_lost`, `engine_unavailable`). La app sigue conectada, dice que el motor está ocupado y, cuando una petición siguiente responde, vuelve a leer las vistas cuya lectura falló.
+- **Debe** al cliente: `engine_busy`, `response_timeout` y su propio plazo vencido (`timeout`, §7) **no son** «desconectado» (`connection_lost`, `engine_unavailable`). La app sigue conectada, dice que el motor está ocupado y, cuando una petición siguiente responde, vuelve a leer las vistas cuya lectura falló.
 - **Conviene** al cliente: volver a mandar tras `engine_busy` con una espera que crece (por ejemplo 0,5 s, 1 s, 2 s), y como mucho unas pocas veces antes de decirlo a la persona.
 - **Conviene:** una petición que tarda minutos no espera en el canal: corre como acción ([`nu9ve-action-v1`](nu9ve-action-v1.md), §6.2), como `recipe_run_async` en nove.
 
@@ -344,4 +344,3 @@ Del usuario. Todas están decididas; cada una es regla en la sección que nombra
 5. **Decidido (el usuario, 2026-11-16): no hay progreso ni eventos dentro del canal,** ni ahora ni en una v2 prevista. El progreso se sondea (§6.2). Si una app necesita un flujo de eventos, eso es de `nu9ve-jobs`, que ya los tiene en el supervisor de Clipper, no de este protocolo.
 6. **Decidido (el usuario, 2026-11-16): nove retira su sobre viejo por hito, no por fecha,** en la primera versión en que todos sus clientes envían `id` (paso 4 de la §12.3).
 7. **Decidido (el usuario, 2026-11-16): el crate de servidor `nu9ve-engine` nace desde Clipper,** que ya pasa los 20 casos de motor en Rust. nüün lo adopta cuando cierre sus brechas de la §12.1 y cambie a `internal_error`.
-

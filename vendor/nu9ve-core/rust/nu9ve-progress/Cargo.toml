@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # Records are JSON objects; unknown fields of the app ride along untouched.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

@@ -299,7 +299,7 @@ pub fn open(start: &Start, now: &str) -> Result<Value, &'static str> {
 #[derive(Clone, Debug, Default)]
 pub struct Measure {
     pub done: u64,
-    /// The whole action's size; `None` or 0 keeps what the record had.
+    /// The whole action's size; `None` or 0 keeps what the record had, and `done` counts against it.
     pub total: Option<u64>,
     pub stage: Option<String>,
     pub files_done: Option<u64>,
@@ -330,7 +330,12 @@ pub fn apply(record: &Value, measure: &Measure, now: &str) -> Result<Value, &'st
     let before = fraction(record);
     let done_before = record["overall_done"].as_u64().unwrap_or(0);
     let mut moved = false;
-    match measure.total.filter(|t| *t > 0) {
+    // A measure without a total measures against the record's own total, when it has one.
+    let total = measure
+        .total
+        .filter(|t| *t > 0)
+        .or_else(|| before.and(record["overall_total"].as_u64().filter(|t| *t > 0)));
+    match total {
         Some(total) => {
             let floor = before.map_or(0, |f| (f * total as f64).ceil() as u64);
             let done = measure

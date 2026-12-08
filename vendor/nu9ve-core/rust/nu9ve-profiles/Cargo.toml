@@ -11,7 +11,7 @@ publish = false
 # profiles.json is changed under a lock and replaced atomically (nu9ve-fs-v1).
 nu9ve-fs = { path = "../nu9ve-fs", version = "=0.1.0" }
 # profiles.json is JSON.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [dev-dependencies]
 # Isolated folders for the file tests.

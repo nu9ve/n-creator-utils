@@ -13,7 +13,7 @@ nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
 # Creación y publicación duraderas, sincronización y lectura de verificación (nu9ve-fs-v1).
 nu9ve-fs = { path = "../nu9ve-fs", version = "=0.1.0" }
 # El marcador y los índices de nu9ve-volume-v1 se leen como JSON en todos los sistemas.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [target.'cfg(windows)'.dependencies]
 # Identidad del volumen: GetVolumeInformationW, extents del disco y propiedades del dispositivo.
