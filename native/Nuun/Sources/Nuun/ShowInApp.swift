@@ -7,6 +7,8 @@ extension Model {
     func show(_ request: ShowRequest) {
         // While a run applies, its progress stays on screen: the window only comes forward.
         if presentation == .processing { changeMode?(.processing); return }
+        // The agent's sentence is data: shown verbatim and dismissible, never followed. A request without one clears it.
+        showNote = request.note.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
         switch request.view {
         case .home: route = .home
         case .ingest: route = .ingest

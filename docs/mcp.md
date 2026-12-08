@@ -1,6 +1,6 @@
 # MCP de nüün
 
-El servidor MCP de nüün deja que un agente (Claude Code u otro cliente MCP) lea el catálogo de media y lleve la app a un lugar para que la persona lo vea. Sigue [`nu9ve-mcp-v1`](https://github.com/nu9ve/core/blob/main/contracts/nu9ve-mcp-v1.md). El código está en [`mcp.rs`](../engine/nuun-engine/src/mcp.rs); su historia y cómo se compara con el Python que reemplazó, en [media-cli-callers](platforms/media-cli-callers.md).
+El servidor MCP de nüün deja que un agente (Claude Code u otro cliente MCP) lea el catálogo de media y lleve la app a un lugar para que la persona lo vea. Sigue [`nu9ve-mcp-v1`](https://github.com/nu9ve/core/blob/main/contracts/nu9ve-mcp-v1.md). El código está en [`mcp.rs`](../engine/nuun-engine/src/mcp.rs), sobre el bucle común [`nu9ve-mcp-server`](../vendor/nu9ve-core/rust/nu9ve-mcp-server/README.md) desde el 2026-12-08; su historia y cómo se compara con el Python que reemplazó, en [media-cli-callers](platforms/media-cli-callers.md).
 
 ## Conectar
 
@@ -9,6 +9,15 @@ claude mcp add nuun -- ~/Applications/nuun.app/Contents/Resources/backend/nuun-e
 ```
 
 Es stdio y JSON-RPC; no abre puertos. Lee el catálogo de la biblioteca personal (`--state-dir` elige otra; las pruebas usan carpetas temporales). No hay registro con `--allow-actions`: nüün no tiene herramientas de Editar ni de Actuar.
+
+## El bucle
+
+Lo pone `nu9ve-mcp-server` del core; nüün sólo registra sus herramientas, cada una con su nivel, su esquema y su handler. Lo que eso fija, igual que en las demás apps:
+
+- `initialize` acepta `2025-11-25`, `2025-06-18`, `2025-03-26` y `2024-11-05`; antes de él sólo responde `ping` (lo demás es `-32000`). Acepta lotes.
+- Los argumentos se comprueban contra el esquema antes de llegar al motor: una herramienta desconocida, una clave de más, un tipo equivocado o un texto de más de 1024 caracteres es `-32602`, con el motivo en el mensaje.
+- Una línea de más de 1 MiB es `-32600` y la sesión sigue.
+- Una respuesta de más de 200 KiB no sale: llega el error de herramienta `output_too_large` con su tamaño. Con el catálogo de la M1 (2026-12-08), la página de 50 assets de omisión pesa 63 KB y una de 200 pasa del tope (244 KB): caben unos 150.
 
 ## Herramientas por nivel
 
@@ -21,7 +30,7 @@ Es stdio y JSON-RPC; no abre puertos. Lee el catálogo de la biblioteca personal
 | Leer | `media_storage_overview`, `media_storage_collections`, `media_storage_tree` | Discos indexados, colecciones y una carpeta del índice |
 | Mostrar | `show_in_app` | Lleva la app a un lugar; no guarda nada |
 
-Todas llevan `readOnlyHint: true`. Los nombres y rutas de discos y personas llegan bajo `*_untrusted`, sin caracteres de control ni bidi y acotados: 300 caracteres un nombre y 1024 una ruta (§4).
+Todas llevan `readOnlyHint: true` y `openWorldHint: false`. Los nombres y rutas de discos y personas llegan bajo `*_untrusted`, sin caracteres de control ni bidi y acotados: 300 caracteres un nombre y 1024 una ruta (§4).
 
 ## Páginas de la biblioteca
 
@@ -40,10 +49,12 @@ Todas llevan `readOnlyHint: true`. Los nombres y rutas de discos y personas lleg
 | `controllers`, `activity` | Biblioteca → Controladores, Actividad | — |
 | `settings` | Ajustes | — |
 
+Cualquier vista acepta además `note` (§2.1): una frase del agente para la persona que dice por qué se movió la app, de 300 caracteres como mucho. La app la muestra tal cual, como texto, en una barra «Nota del agente» arriba de la vista, que se cierra con ×; una petición sin `note` la quita. Nada de lo que diga se ejecuta.
+
 Reglas, iguales en el MCP y en la app:
 
 - **Lista cerrada.** Otra vista, un parámetro desconocido o repetido, o uno que no corresponde a la vista se rechaza (`-32602` en el MCP; la app lo ignora y lo anota en el log).
-- **Texto acotado y visible.** `query` hasta 300 caracteres, `target` hasta 200, `path` hasta 1024; sin control ni bidi. `path` es relativa: sin `/` al inicio, sin `.` ni `..`.
+- **Texto acotado y visible.** `query` hasta 300 caracteres, `target` hasta 200, `path` hasta 1024, `note` hasta 300; sin control ni bidi. `path` es relativa: sin `/` al inicio, sin `.` ni `..`.
 - **Sólo pantalla.** Nunca prepara, aplica, borra ni guarda nada; tampoco cambia un ajuste. Mientras un recorrido aplica (ventana de progreso), sólo trae la ventana al frente.
 - **Cualquier proceso de la Mac puede abrir `nuun://`.** Por eso nada en esa URL hace trabajo: lo peor que hace es cambiar lo que se ve.
 - Un disco que ya no existe cae al preferido, y una carpeta que salió del índice a la raíz del disco.
@@ -55,7 +66,7 @@ Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la a
 
 ## Qué no está probado
 
-- Las pruebas automáticas usan el motor real con un `open` falso y la app sólo con `ShowRequestTests`. En vivo, con la app instalada (`ef74066af7a9`), el usuario probó `show_in_app` y funciona (2026-12-07).
+- Las pruebas automáticas usan el motor real con un `open` falso y la app sólo con `ShowRequestTests`. En vivo, con la app instalada (`ef74066af7a9`), el usuario probó `show_in_app` y funciona (2026-12-07). La barra de `note` (2026-12-08) y el bucle de `nu9ve-mcp-server` no se han visto en ventana ni con Claude Code.
 - El paso del recorrido actual no se puede leer: vive en la memoria de la app. Es el paso 3 propuesto abajo.
 
 ## Siguientes pasos
@@ -74,4 +85,4 @@ Importar, copiar, limpiar, liberar o expulsar. Eso pide el plan revisado en la a
    | `media_storage_collections` | 1,9–5,1 s | 40 KB |
 
    Con esa medida, lo que más pesa es otra cosa: el tamaño de `media_library_search`, que no cabe en el contexto de un agente, y el recorrido de discos de `media_storage_collections`. Se vuelve a medir con la máquina tranquila antes de decidir.
-5. **Hecho (2026-12-07):** `media_library_search` por páginas ([arriba](#páginas-de-la-biblioteca)). Con el catálogo de la M1 la primera página pesa 130 KB en vez de 16 MB. Queda por ver si conviene un resumen por proyecto antes de la lista.
+5. **Hecho (2026-12-07):** `media_library_search` por páginas ([arriba](#páginas-de-la-biblioteca)). Con el catálogo de la M1 la primera página pesa 130 KB en vez de 16 MB (63 KB el 2026-12-08, con el bucle común). Queda por ver si conviene un resumen por proyecto antes de la lista.

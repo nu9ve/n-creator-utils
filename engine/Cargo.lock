@@ -613,6 +613,7 @@ dependencies = [
  "nu9ve-engine",
  "nu9ve-ipc",
  "nu9ve-json",
+ "nu9ve-mcp-server",
  "nu9ve-time",
  "nuun-media",
  "nuun-recipe",

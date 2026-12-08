@@ -205,6 +205,13 @@ struct TitleBarDisks: View {
 struct MainView: View {
     @Bindable var model: Model
     var body: some View {
+        VStack(spacing: 0) {
+            if let note = model.showNote { ShowNoteBar(note: note) { model.showNote = nil } }
+            routeContent
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private var routeContent: some View {
         Group {
             switch model.route {
             case .ingest:
@@ -226,6 +233,24 @@ struct MainView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The `note` an agent sent with `show_in_app` (MCP §2.1): its own words, verbatim (no Markdown, no links), marked as
+/// the agent's and closable. Nothing in it is acted on.
+struct ShowNoteBar: View {
+    let note: String
+    let close: () -> Void
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text("Nota del agente:").font(.callout.weight(.semibold))
+            Text(verbatim: note).font(.callout).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
+            Spacer(minLength: 4)
+            Button(action: close) { Image(systemName: "xmark") }
+                .buttonStyle(.plain).help("Cerrar nota").accessibilityLabel(Text("Cerrar nota"))
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
     }
 }
 

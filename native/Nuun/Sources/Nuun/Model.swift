@@ -349,6 +349,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var busy: Bool { activeScope != nil }
     var ingestLocked: Bool { activeScope == .ingest }
     var message = String(localized: "Listo")
+    /// The `note` of the last `nuun://show` (MCP §2.1): why an agent moved the app, shown as text above the view.
+    var showNote: String?
     var suiteDeviceName = ""
     /// The suite agent (nu9ve-agent-v1 §5), as `nu9ve agent state` sees it.
     var suiteAgent = SuiteAgentStatus.unavailable

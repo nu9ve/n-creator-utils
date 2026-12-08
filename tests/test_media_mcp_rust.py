@@ -47,10 +47,11 @@ class MediaMcpTest(unittest.TestCase):
 
     def test_only_reads(self):
         tools = A.mcp_answers(self.mcp([rust_engine(), 'media'], self.homes['reads']).stdout)[3]['result']['tools']
-        # Eight reads and `show_in_app` (nu9ve-mcp-v1 §2 «Mostrar»): none of them stores anything.
+        # Eight reads and `show_in_app` (nu9ve-mcp-v1 §2 «Mostrar»): none of them stores anything. Since the loop is
+        # nu9ve-mcp-server (2026-12-08), Read and Show carry `readOnlyHint` and `openWorldHint: false` (§2.1).
         self.assertEqual(len(tools), 9)
         self.assertEqual(tools[-1]['name'], 'show_in_app')
-        self.assertTrue(all(t['annotations']['readOnlyHint'] and not t['annotations']['destructiveHint'] for t in tools))
+        self.assertTrue(all(t['annotations']['readOnlyHint'] and not t['annotations'].get('destructiveHint') for t in tools))
 
     def test_show_in_app_opens_only_the_apps_urls(self):
         """`show_in_app` opens `nuun://show?…` with `open`; here a script stands in for it, so no app launches."""
@@ -59,8 +60,10 @@ class MediaMcpTest(unittest.TestCase):
             opener = Path(folder) / 'open'
             opener.write_text(f'#!/bin/sh\nprintf "%s\\n" "$1" >> "{opened}"\n', encoding='utf-8')
             opener.chmod(0o755)
-            calls = [{'view': 'disks', 'target': 'w1', 'path': '001_proyectos/terra 6'}, {'view': 'trash'},
-                     {'view': 'home', 'query': 'x'}, {'view': 'files', 'path': 'a'}]
+            calls = [{'view': 'disks', 'target': 'w1', 'path': '001_proyectos/terra 6'},
+                     {'view': 'home', 'note': 'Tu cola de hoy'}, {'view': 'trash'},
+                     {'view': 'home', 'query': 'x'}, {'view': 'files', 'path': 'a'},
+                     {'view': 'home', 'note': 'a\u202eb'}, {'view': 'home', 'note': 'x' * 301}]
             lines = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}}] + [
                 {'jsonrpc': '2.0', 'id': 2 + i, 'method': 'tools/call', 'params': {'name': 'show_in_app', 'arguments': a}}
                 for i, a in enumerate(calls)]
@@ -69,10 +72,13 @@ class MediaMcpTest(unittest.TestCase):
                                  text=True, cwd=REPO, env=dict(A.environment(), NUUN_SHOW_OPENER=str(opener)), timeout=60)
             answers = [json.loads(line) for line in run.stdout.splitlines()]
             url = 'nuun://show?view=disks&target=w1&path=001_proyectos%2Fterra%206'
+            noted = 'nuun://show?view=home&note=Tu%20cola%20de%20hoy'
             self.assertEqual(answers[1]['result']['structuredContent'], {'data': {'shown': 'disks', 'url': url}})
-            self.assertEqual([a['error']['code'] for a in answers[2:]], [-32602, -32602, -32602])
-            # Only the valid request reached `open`.
-            self.assertEqual(opened.read_text(encoding='utf-8').splitlines(), [url])
+            # §2.1: `note` goes with any view, visible and at most 300 characters.
+            self.assertEqual(answers[2]['result']['structuredContent'], {'data': {'shown': 'home', 'url': noted}})
+            self.assertEqual([a['error']['code'] for a in answers[3:]], [-32602] * 5)
+            # Only the valid requests reached `open`.
+            self.assertEqual(opened.read_text(encoding='utf-8').splitlines(), [url, noted])
 
     def test_the_library_arrives_in_pages(self):
         """`media_library_search` answers pages of `limit` assets; `next_cursor` walks them all, once each."""

@@ -13,15 +13,18 @@ public struct ShowRequest: Equatable, Sendable {
     /// Disks: the indexed target's id and a folder inside it, relative to its root.
     public let target: String?
     public let path: String?
+    /// Any view (§2.1): one sentence from the agent saying why the app moved. Shown as plain text, never acted on.
+    public let note: String?
 
-    public init(view: View, query: String? = nil, target: String? = nil, path: String? = nil) {
-        self.view = view; self.query = query; self.target = target; self.path = path
+    public init(view: View, query: String? = nil, target: String? = nil, path: String? = nil, note: String? = nil) {
+        self.view = view; self.query = query; self.target = target; self.path = path; self.note = note
     }
 
     public static let scheme = "nuun"
     static let maxQuery = 300
     static let maxTarget = 200
     static let maxPath = 1024
+    static let maxNote = 300
 
     /// The request in a URL, or nil when it is not one: another scheme or host, an unknown view, a value that does
     /// not belong to the view, a repeated or unknown parameter, or text out of bounds.
@@ -31,18 +34,18 @@ public struct ShowRequest: Equatable, Sendable {
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
         var values: [String: String] = [:]
         for item in items {
-            guard ["view", "query", "target", "path"].contains(item.name), values[item.name] == nil,
+            guard ["view", "query", "target", "path", "note"].contains(item.name), values[item.name] == nil,
                   let value = item.value else { return nil }
             values[item.name] = value
         }
         guard let view = values["view"].flatMap(View.init(rawValue:)) else { return nil }
-        let query = values["query"], target = values["target"], path = values["path"]
+        let query = values["query"], target = values["target"], path = values["path"], note = values["note"]
         if query != nil, ![.projects, .files].contains(view) { return nil }
         if target != nil || path != nil, view != .disks { return nil }
         if path != nil, target == nil { return nil }
         guard Self.text(query, Self.maxQuery), Self.text(target, Self.maxTarget), Self.text(path, Self.maxPath),
-              path.map(Self.relative) ?? true else { return nil }
-        self.init(view: view, query: query, target: target, path: path)
+              Self.text(note, Self.maxNote), path.map(Self.relative) ?? true else { return nil }
+        self.init(view: view, query: query, target: target, path: path, note: note)
     }
 
     /// Visible text within its bound: no control or bidirectional characters (as the MCP's `_untrusted` fields).

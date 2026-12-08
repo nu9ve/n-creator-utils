@@ -23,6 +23,19 @@ struct ShowRequestTests {
         #expect(request("nuun://show?view=disks&path=a") == nil)
     }
 
+    /// §2.1: `note` goes with any view, as visible text of 300 characters at most.
+    @Test func aNoteGoesWithAnyView() {
+        #expect(request("nuun://show?view=home&note=Tu%20cola%20de%20hoy") == ShowRequest(view: .home, note: "Tu cola de hoy"))
+        #expect(request("nuun://show?view=files&query=terra&note=Aqu%C3%AD")
+                == ShowRequest(view: .files, query: "terra", note: "Aquí"))
+        for text in ["nuun://show?view=home&note=a%0Ab", "nuun://show?view=home&note=a%E2%80%AEb",
+                     "nuun://show?view=home&note=x&note=y",
+                     "nuun://show?view=home&note=\(String(repeating: "x", count: 301))"] {
+            #expect(request(text) == nil, "\(text)")
+        }
+        #expect(request("nuun://show?view=home&note=\(String(repeating: "x", count: 300))") != nil)
+    }
+
     @Test func anythingElseIsRefused() {
         for text in ["other://show?view=home", "nuun://apply?view=home", "nuun://show/x?view=home", "nuun://show",
                      "nuun://show?view=trash", "nuun://show?view=home&view=files", "nuun://show?view=home&plan=1",

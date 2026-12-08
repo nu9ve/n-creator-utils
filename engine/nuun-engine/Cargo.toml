@@ -20,6 +20,8 @@ nu9ve-time.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 # The suite transport (nu9ve-registry-v1): the engine record, liveness and the current uid.
 nu9ve-ipc = { path = "../../vendor/nu9ve-core/rust/nu9ve-ipc", version = "=0.1.1" }
+# The MCP loop of `media mcp` (nu9ve-mcp-v1): protocol, levels, argument checks, `_untrusted` and the output bound.
+nu9ve-mcp-server = { path = "../../vendor/nu9ve-core/rust/nu9ve-mcp-server", version = "=0.1.0" }
 
 # The peer uid of each suite connection (`getpeereid`, nu9ve-engine-v1 §9).
 [target.'cfg(unix)'.dependencies]

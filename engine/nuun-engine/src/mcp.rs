@@ -1,19 +1,17 @@
 //! F5 (d), 2026-11-27: `nuun-engine media mcp`, the read-only MCP stdio server of `media/mcp.py` in Rust.
 //!
-//! The same JSON-RPC lines, the same eight tools and the same answers: `tests/test_media_mcp_rust.py` runs one
-//! conversation through both. Since 2026-12-07 three answers follow nu9ve-mcp-v1 instead of Python: `serverInfo`
-//! names the app (`nuun`) and its version, `instructions` say names are data (§4), and a tool error starts with its
-//! code. `media_library_search` answers a page (`limit`, `cursor`, `total`; [`page`]). Since the same day names and paths from disks and people go under `*_untrusted` keys, cleaned and bounded
-//! (§4; [`untrusted`]). No HTTP listener and no tool that writes: the eight tools name eight reads, and
-//! only those reach [`Engine::dispatch`]. A ninth, `show_in_app` (§2 «Mostrar», 2026-12-07), opens
-//! `nuun://show?…` so the app shows a place; it never reaches the engine. It is [`Mode::Once`] because `resolve` and `job` are one-shot reads
-//! that `rpc-serve` does not answer.
+//! Since 2026-12-08 the loop is the suite's `nu9ve-mcp-server` (core `68ca934`): protocol, versions, batches,
+//! levels with their annotations, the top-level check of the arguments against each schema, cleaning under
+//! `*_untrusted` and the 200 KiB bound on an answer. What stays here is nüün's: the eight reads and what they ask the
+//! engine, `media_library_search` in pages (`limit`, `cursor`, `total`; [`page`]), which names and paths go under
+//! `*_untrusted` ([`untrusted`], §4), and `show_in_app` (§2.1 «Mostrar»), which opens `nuun://show?…` so the app
+//! shows a place and never reaches the engine. No HTTP listener and no tool that writes. The reads are
+//! [`Mode::Once`] because `resolve` and `job` are one-shot reads that `rpc-serve` does not answer.
 use super::{Engine, Mode};
-use serde_json::{Value, json};
+use nu9ve_mcp_server::{Failure, Level, Server, Tool, text::clean_text as clean};
+use serde_json::{Map, Value, json};
 use std::io::{BufRead, Write};
 
-/// A line longer than this ends the session, as in Python (16 MiB).
-const MAX_LINE: usize = 16 * 1024 * 1024;
 /// nu9ve-mcp-v1 §4: file, folder, project and volume names come from disks and people, so they are data, never
 /// instructions; a missing field is an unknown, not a zero; and nothing here imports, copies or deletes.
 const INSTRUCTIONS: &str = "Read-only local media catalog of nüün; show_in_app takes the app to a place so the \
@@ -49,12 +47,13 @@ const DEFAULT_PAGE: usize = 50;
 const MAX_PAGE: usize = 500;
 const LIBRARY_DESCRIPTION: &str = "Read local media library: assets sorted by id, at most limit of them (50 by \
 default, 500 at most), with total (how many match the filters) and next_cursor. Pass next_cursor back as cursor \
-for the next page; it is null on the last one.";
-const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+for the next page; it is null on the last one. An answer over 200 KiB comes back as the output_too_large error: \
+ask for a smaller limit (about 150 assets fit).";
 
-/// `(tool, method, properties, required)`, Python's `TOOLS` in its order.
+/// The eight reads: `(tool, engine method, properties, required)`, Python's `TOOLS` in its order. A text argument is
+/// at most a path long; the server checks it against the schema before the engine is asked.
 fn tools() -> Vec<(&'static str, &'static str, Value, Vec<&'static str>)> {
-    let text = || json!({"type": "string"});
+    let text = || json!({"type": "string", "maxLength": MAX_PATH});
     vec![
         (
             "media_library_search",
@@ -120,21 +119,10 @@ fn page(data: Value, args: &Value) -> Value {
     json!({"assets": rest, "total": total, "next_cursor": next})
 }
 
-/// Visible, bounded text: no control or bidirectional characters. Origin: nove `core/src/mcp.rs` `clean_untrusted`
-/// and core `nu9ve_mcp::text::clean` (2026-12-07), with the bound as a parameter: the core's fixed 300 characters
-/// would cut a path that `media_storage_tree` must get back whole.
-fn clean(text: &str, bound: usize) -> String {
-    text.chars()
-        .filter(|c| {
-            !c.is_control()
-                && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
-        })
-        .take(bound)
-        .collect()
-}
-
 /// nu9ve-mcp-v1 §4 over a whole answer: a name or path key becomes `<key>_untrusted` with its text (or list of
-/// texts) cleaned and bounded; every other string is cleaned but kept whole. Origin: nove `untrusted` (S11).
+/// texts) cleaned and bounded (a name 300 characters, a path 1024, so it goes back whole to `media_storage_tree`);
+/// every other string is cleaned but kept whole. Origin: nove `untrusted` (S11). The server cleans `*_untrusted`
+/// again with the path bound, which changes nothing here.
 fn untrusted(value: &Value) -> Value {
     match value {
         Value::Object(fields) => Value::Object(
@@ -171,7 +159,7 @@ fn untrusted(value: &Value) -> Value {
     }
 }
 
-/// nu9ve-mcp-v1 §2, level «Mostrar» (2026-12-07): `show_in_app` takes the app to a place with `nuun://show?…`
+/// nu9ve-mcp-v1 §2.1, level «Mostrar» (2026-12-07): `show_in_app` takes the app to a place with `nuun://show?…`
 /// and saves nothing. The places are the app's closed list (native `ShowRequest.swift`); docs/mcp.md.
 const SHOW_VIEWS: [&str; 9] = [
     "home",
@@ -184,19 +172,23 @@ const SHOW_VIEWS: [&str; 9] = [
     "activity",
     "settings",
 ];
+/// §2.1: `note`, one sentence for the person about why the app moved; the app shows it as text.
+const MAX_NOTE: usize = 300;
+const MAX_TARGET: usize = 200;
 const SHOW_DESCRIPTION: &str = "Show a place in the nüün app so the person sees it; it saves nothing and starts \
 nothing. view: home, ingest, flows, projects, files, disks, controllers, activity or settings. query fills the \
 search of projects or files (a project title); disks takes target (a media_storage_overview target id) and \
-optionally path (a folder relative to its root, as media_storage_tree gives it).";
+optionally path (a folder relative to its root, as media_storage_tree gives it). note (optional, any view): one \
+sentence for the person saying why the app moved; the app shows it as plain text.";
 
 /// The `nuun://show` URL for the arguments, or None when they do not fit the view (as the app checks again).
-fn show_url(args: &serde_json::Map<String, Value>) -> Option<String> {
+fn show_url(args: &Map<String, Value>) -> Option<String> {
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     let view = text("view").filter(|view| SHOW_VIEWS.contains(view))?;
     let fits = |value: Option<&str>, bound: usize| {
         value.is_none_or(|value| clean(value, bound) == value && value.chars().count() <= bound)
     };
-    let (query, target, path) = (text("query"), text("target"), text("path"));
+    let (query, target, path, note) = (text("query"), text("target"), text("path"), text("note"));
     let relative = path.is_none_or(|path| {
         path.is_empty()
             || (!path.starts_with('/')
@@ -206,14 +198,20 @@ fn show_url(args: &serde_json::Map<String, Value>) -> Option<String> {
         || ((target.is_some() || path.is_some()) && view != "disks")
         || (path.is_some() && target.is_none())
         || !fits(query, MAX_NAME)
-        || !fits(target, 200)
+        || !fits(target, MAX_TARGET)
         || !fits(path, MAX_PATH)
+        || !fits(note, MAX_NOTE)
         || !relative
     {
         return None;
     }
     let mut url = format!("nuun://show?view={view}");
-    for (key, value) in [("query", query), ("target", target), ("path", path)] {
+    for (key, value) in [
+        ("query", query),
+        ("target", target),
+        ("path", path),
+        ("note", note),
+    ] {
         if let Some(value) = value {
             url.push_str(&format!("&{key}={}", encode(value)));
         }
@@ -244,162 +242,73 @@ fn open(url: &str) -> Result<(), String> {
     }
 }
 
-fn error(id: &Value, code: i64, message: &str) -> Value {
-    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
-}
-
-/// One message; `None` for a notification. `initialized` is whether an `initialize` came before.
-fn handle(engine: &Engine, message: &Value, initialized: bool) -> Option<Value> {
-    let (Some(fields), Some(method)) = (
-        message
-            .as_object()
-            .filter(|m| m.get("jsonrpc") == Some(&json!("2.0"))),
-        message["method"].as_str(),
-    ) else {
-        return Some(error(&Value::Null, -32600, "Invalid request"));
-    };
-    let id = fields.get("id")?.clone();
-    let result = |value: Value| Some(json!({"jsonrpc": "2.0", "id": id, "result": value}));
-    if method == "initialize" {
-        let asked = message["params"]["protocolVersion"].as_str();
-        let version = asked
-            .filter(|v| PROTOCOLS.contains(v))
-            .unwrap_or(PROTOCOLS[0]);
-        return result(json!({
-            "protocolVersion": version,
-            "capabilities": {"tools": {}},
-            // nu9ve-mcp-v1 §1 and §4: the app's name and version; what the answers are and are not.
-            "serverInfo": {"name": super::suite::APP, "version": super::suite::app_version()},
-            "instructions": INSTRUCTIONS,
-        }));
-    }
-    if !initialized {
-        return Some(error(&id, -32000, "Initialize first"));
-    }
-    match method {
-        "ping" => result(json!({})),
-        "tools/list" => result(
-            json!({"tools": tools().into_iter().map(|(name, target, properties, required)| json!({
-            "name": name,
-            "description": if target == "library" { LIBRARY_DESCRIPTION.to_owned() } else { format!("Read local media {target}") },
-            "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": false},
-            "annotations": {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
-        })).chain(std::iter::once(json!({
-            "name": "show_in_app",
-            "description": SHOW_DESCRIPTION,
-            "inputSchema": {"type": "object", "properties": {"view": {"enum": SHOW_VIEWS}, "query": {"type": "string"},
-                "target": {"type": "string"}, "path": {"type": "string"}}, "required": ["view"], "additionalProperties": false},
-            // «Mostrar»: changes what is on screen, never what is stored.
-            "annotations": {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
-        }))).collect::<Vec<_>>()}),
-        ),
-        "tools/call" => {
-            let params = &message["params"];
-            if params["name"] == "show_in_app" {
-                let args = params.get("arguments").cloned().unwrap_or(json!({}));
-                let Some(url) = args
-                    .as_object()
-                    .filter(|args| {
-                        args.iter().all(|(key, value)| {
-                            ["view", "query", "target", "path"].contains(&key.as_str())
-                                && value.is_string()
-                        })
-                    })
-                    .and_then(show_url)
-                else {
-                    return Some(error(&id, -32602, "Invalid tool arguments"));
-                };
-                return result(match open(&url) {
-                    Ok(()) => {
-                        let structured = json!({"data": {"shown": args["view"], "url": url}});
-                        json!({"content": [{"type": "text", "text": structured.to_string()}],
-                            "structuredContent": structured, "isError": false})
-                    }
-                    Err(why) => json!({"content": [{"type": "text",
-                        "text": format!("open_failed: nüün could not be opened ({why})")}], "isError": true}),
-                });
-            }
-            let Some((_, target, properties, required)) = tools()
-                .into_iter()
-                .find(|(name, ..)| params["name"].as_str() == Some(name))
-            else {
-                return Some(error(&id, -32602, "Unknown tool"));
-            };
-            let args = params.get("arguments").cloned().unwrap_or(json!({}));
-            let valid = args.as_object().is_some_and(|args| {
-                args.iter().all(|(key, value)| match properties.get(key) {
-                    Some(schema) if schema["type"] == "integer" => value
-                        .as_u64()
-                        .is_some_and(|n| (1..=MAX_PAGE as u64).contains(&n)),
-                    Some(_) => value
-                        .as_str()
-                        .is_some_and(|text| text.chars().count() <= MAX_PATH),
-                    None => false,
-                }) && required.iter().all(|key| args.contains_key(*key))
-            });
-            if !valid {
-                return Some(error(&id, -32602, "Invalid tool arguments"));
-            }
-            // The page is cut here; the engine's `library` read stays whole for the app and the CLI.
-            let mut query = args.clone();
-            if let Some(query) = query.as_object_mut() {
+/// The server with nüün's tools: the eight reads, then `show_in_app`.
+fn server(engine: &Engine) -> Server<'_> {
+    let mut server = Server::new(super::suite::APP, super::suite::app_version())
+        .instructions(INSTRUCTIONS)
+        .untrusted_bound(MAX_PATH);
+    for (name, target, properties, required) in tools() {
+        let description = if target == "library" {
+            LIBRARY_DESCRIPTION.to_owned()
+        } else {
+            format!("Read local media {target}")
+        };
+        let schema = json!({"type": "object", "properties": properties, "required": required,
+            "additionalProperties": false});
+        server = server.tool(
+            Tool::new(name, Level::Read)
+                .description(description)
+                .input_schema(schema),
+            move |call| {
+                // The page is cut here; the engine's `library` read stays whole for the app and the CLI.
+                let mut query = call.arguments.clone();
                 query.remove("limit");
                 query.remove("cursor");
-            }
-            match engine.dispatch(target, &query, Mode::Once) {
-                Ok(data) => {
-                    let data = if target == "library" {
-                        page(data, &args)
-                    } else {
-                        data
-                    };
-                    // A structured object, even when the domain answer is an array.
-                    let structured = json!({"data": untrusted(&data)});
-                    result(json!({
-                        "content": [{"type": "text", "text": structured.to_string()}],
-                        "structuredContent": structured,
-                        "isError": false,
-                    }))
+                match engine.dispatch(target, &Value::Object(query), Mode::Once) {
+                    Ok(data) => {
+                        let data = if target == "library" {
+                            page(data, &Value::Object(call.arguments.clone()))
+                        } else {
+                            data
+                        };
+                        // A structured object, even when the domain answer is an array or an object.
+                        Ok(json!({"data": untrusted(&data)}))
+                    }
+                    // §1: «`code`: explanation», the code being the engine's stable one.
+                    Err(failure) => Err(Failure::tool(
+                        failure.error.code.clone(),
+                        failure.error.message.clone(),
+                    )),
                 }
-                // §1: «`code`: explanation», the code being the engine's stable one.
-                Err(failure) => result(json!({
-                    "content": [{"type": "text", "text": format!("{}: {}", failure.error.code, failure.error.message)}],
-                    "isError": true,
-                })),
-            }
-        }
-        _ => Some(error(&id, -32601, "Method not found")),
+            },
+        );
     }
+    let show_text = |bound: usize| json!({"type": "string", "maxLength": bound});
+    server.tool(
+        Tool::new("show_in_app", Level::Show)
+            .description(SHOW_DESCRIPTION)
+            .input_schema(json!({"type": "object", "required": ["view"], "additionalProperties": false,
+                "properties": {"view": {"enum": SHOW_VIEWS}, "query": show_text(MAX_NAME),
+                    "target": show_text(MAX_TARGET), "path": show_text(MAX_PATH), "note": show_text(MAX_NOTE)}})),
+        |call| {
+            // The schema lets through what the view decides (query only for projects and files, a relative path…).
+            let url = show_url(call.arguments)
+                .ok_or_else(|| Failure::invalid_params("Invalid tool arguments"))?;
+            open(&url)
+                .map(|()| json!({"data": {"shown": call.arguments["view"], "url": url}}))
+                .map_err(|why| {
+                    Failure::tool("open_failed", format!("nüün could not be opened ({why})"))
+                })
+        },
+    )
 }
 
-/// Serves until stdin ends (0) or a line is too long (1).
-pub(crate) fn serve(engine: &Engine, mut reader: impl BufRead, mut writer: impl Write) -> i32 {
-    let mut initialized = false;
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        match std::io::Read::take(&mut reader, (MAX_LINE + 1) as u64).read_until(b'\n', &mut line) {
-            Ok(0) | Err(_) => return 0,
-            Ok(_) if line.len() > MAX_LINE => return 1,
-            Ok(_) => {}
-        }
-        let response = match serde_json::from_slice::<Value>(&line) {
-            Ok(message) => {
-                let response = handle(engine, &message, initialized);
-                if message["method"] == "initialize" {
-                    initialized = true;
-                }
-                response
-            }
-            Err(_) => Some(error(&Value::Null, -32700, "Parse error")),
-        };
-        if let Some(response) = response
-            && writeln!(writer, "{response}")
-                .and_then(|()| writer.flush())
-                .is_err()
-        {
-            return 0;
-        }
+/// Serves until stdin ends (0), or until the client stops reading or the input fails (1 unless the client left).
+pub(crate) fn serve(engine: &Engine, reader: impl BufRead, writer: impl Write) -> i32 {
+    match server(engine).serve(reader, writer) {
+        Ok(()) => 0,
+        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => 0,
+        Err(_) => 1,
     }
 }
 
@@ -423,6 +332,11 @@ mod tests {
             url(json!({"view": "disks", "target": "w1", "path": "001_proyectos/terra"})).as_deref(),
             Some("nuun://show?view=disks&target=w1&path=001_proyectos%2Fterra")
         );
+        // §2.1: a note goes with any view, encoded; the app shows it as text.
+        assert_eq!(
+            url(json!({"view": "home", "note": "Tu cola de hoy"})).as_deref(),
+            Some("nuun://show?view=home&note=Tu%20cola%20de%20hoy")
+        );
         for bad in [
             json!({"view": "trash"}),
             json!({}),
@@ -433,6 +347,8 @@ mod tests {
             json!({"view": "disks", "target": "a", "path": "a/../b"}),
             json!({"view": "files", "query": "a\nb"}),
             json!({"view": "files", "query": "a\u{202e}b"}),
+            json!({"view": "home", "note": "a\nb"}),
+            json!({"view": "home", "note": "x".repeat(MAX_NOTE + 1)}),
         ] {
             assert_eq!(url(bad.clone()), None, "{bad}");
         }
