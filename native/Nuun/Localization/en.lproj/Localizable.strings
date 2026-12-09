@@ -1763,3 +1763,9 @@
 "Encendido" = "Power";
 "%lld%%" = "%lld%%";
 "%lld K" = "%lld K";
+"Volver a focos" = "Back to fixtures";
+"Configurar escenas" = "Configure scenes";
+"Launchpad activo" = "Launchpad active";
+"Pad del Launchpad" = "Launchpad pad";
+"Quitar de favoritos" = "Remove from favorites";
+"Añadir a favoritos" = "Add to favorites";

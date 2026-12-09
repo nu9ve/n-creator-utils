@@ -109,10 +109,10 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         agent.send(welcome05)
         let inventory = try JSONDecoder().decode(LightsInventory.self, from: Data("""
             {"revision":1,"bridges":[],"fixtures":[{"id":"plug","brand":"kasa","name":"Plug","capabilities":["switch"],
-            "reachable":true,"state":{"on":false}}],"groups":[],"scenes":[],"holds":{},"protocols":[]}
+            "reachable":true,"state":{"on":true}}],"groups":[],"scenes":[],"holds":{},"protocols":[]}
             """.utf8))
         let targets = HomeLightPads.targets(inventory, view: nil, suite: [], app: [])
-        let choose = HomeLightPads.slots[0], off = CatchupCycle.ResultAction.library.rawValue
+        let choose = HomeLightPads.slots[0]
         var sent: [String] = []
         surface.onLight = { id, command in
             if let id, command == .state(LightState(on: false)) { sent.append(id) }
@@ -124,6 +124,9 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(await eventually { agent.state(choose) == "available" })
         press(agent, choose)
         #expect(await eventually { surface.lightPanel.title == "Plug" })
+        #expect(surface.lightPanel.buttons.count == 1)
+        #expect(surface.lightPanel.buttons.first?.id == choose)
+        #expect(surface.lightPanel.buttons.first?.light.color == .red)
         press(agent, CatchupCycle.cancel)
         #expect(await eventually { surface.lightPanel.title == nil })
         #expect(sent.isEmpty)
@@ -131,19 +134,19 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(await eventually { surface.lightPanel.back })
         surface.update(screen: .home, pending: 1, busy: false, lightTargets: targets, lightsAvailable: false)
         #expect(await eventually { agent.state(choose) == "off" })
-        press(agent, off)
+        surface.pressLightPad(choose)
         #expect(!surface.lightPanel.back)
         surface.update(screen: .home, pending: 1, busy: false, lightTargets: targets, lightsAvailable: true)
         press(agent, choose)
         #expect(await eventually { surface.lightPanel.back })
         agent.send(["type": "page", "device": "lp-1", "page": false])
         #expect(await eventually { surface.lightPanel.buttons.isEmpty })
-        press(agent, off)
+        surface.pressLightPad(choose)
         agent.send(["type": "page", "device": "lp-1", "page": true])
         #expect(await eventually { surface.lightPanel.buttons.first?.label == .target("Plug", group: false) })
         press(agent, choose)
         #expect(await eventually { surface.lightPanel.back })
-        press(agent, off)
+        press(agent, choose)
         #expect(await eventually { sent == ["plug"] && !surface.lightPanel.back })
         surface.update(screen: .panel, pending: 1, busy: true)
         #expect(await eventually { agent.state(choose) == "off" })
@@ -171,7 +174,8 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(pads.press(HomeLightPads.previous) == nil)
         let first = try #require(HomeLightPads.slots.first)
         #expect(pads.press(first) == nil && pads.panel.title == "Plug")
-        let pressed = pads.press(CatchupCycle.ResultAction.eject.rawValue)
+        #expect(pads.panel.buttons.first?.light.color == .green)
+        let pressed = pads.press(first)
         let action = try #require(pressed)
         #expect(action.target == "plug7" && action.command == .state(LightState(on: true)))
         #expect(pads.panel.buttons.filter { $0.control.hasPrefix("pad-7-") }.map(\.label) == [.target("Plug", group: false), .moreLights, .scenes])

@@ -20,7 +20,7 @@ struct HomeQuickColumn: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             LinksView(model: model, expanded: $linksExpanded)
-            HomeLightsSection(store: lights, expanded: $lightsExpanded)
+            HomeLightsSection(store: lights, expanded: $lightsExpanded, padPanel: model.homeLightPanel)
             MusicQuickPanel(model: model)
             ConversationsQuickPanel(model: model)
         }

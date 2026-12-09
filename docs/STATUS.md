@@ -330,6 +330,10 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Favoritos, vista del Launchpad e interruptores · 2026-12-08
+
+Inicio muestra una sola sección Luces con insignias de pad y el nombre de la selección MIDI. La réplica 8 × 8 permanece centrada en Luces expandida. «Configurar escenas» gestiona favoritos de nüün, permite fijar una escena de Hue y abre el editor de presets de la suite. Los interruptores se confirman en el mismo pad que los selecciona; rojo en la esquina cancela. Swift 124 en verde, incluidos los favoritos de la app y los dos estados de confirmación. [Diseño](features/home-lights.md#control-de-luces-desde-el-launchpad)
+
 ### Vista expandida de Luces y color confirmado · 2026-12-08
 
 Luces expandida ocupa el contenido de la ventana. «Poner al día» y su pie salen de esa pantalla y ceden el Launchpad. Rojo vuelve de un foco a Luces y después a Inicio. Los controles visibles muestran porcentaje de brillo, temperatura en kelvin, color y encendido. La franja inferior se identifica como Launchpad. Al confirmar CIE xy la app usa la misma conversión a sRGB que el agente, incluido el rojo de Hue que se veía naranja tras el evento. Pasaron 123 pruebas Swift, incluidos la confirmación de Hue y el mapa expandido. Instalada `d6a9d82471b9`. [Diseño](features/home-lights.md#control-de-luces-desde-el-launchpad)

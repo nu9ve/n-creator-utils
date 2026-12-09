@@ -683,7 +683,7 @@ public final class CatchupSurface {
         if lightDevice != device.device { lights = HomeLightPads() }
         lightDevice = device.device
         let profile = profiles.first { $0.id == deviceMap.profile }
-        let actions = HomeLightPads.actions
+        let actions = HomeLightPads.actions + [CatchupCycle.cancel]
         var controls = actions.reduce(into: [String: String]()) { result, action in
             guard let mapping = deviceMap.mappings(action: action).first,
                   let control = mapping.control ?? mapping.key.flatMap({ profile?.control(key: $0.key)?.id }) else { return }

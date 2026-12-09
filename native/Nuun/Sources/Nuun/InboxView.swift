@@ -26,7 +26,7 @@ struct InboxView: View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
                 if model.homeLightsExpanded {
-                    HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded)
+                    HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded, padPanel: model.homeLightPanel)
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     PageHeader(title: "Inicio")
@@ -44,10 +44,8 @@ struct InboxView: View {
             .padding(.horizontal, 20).padding(.top, 14)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                HomeLightPadStrip(model: model)
-                if !model.homeLightsExpanded { HomeFooter(model: model) }
-            }
+            if model.homeLightsExpanded { HomeLightPadStrip(model: model) }
+            else { HomeFooter(model: model) }
         }
         // Names and sizes only, and at most every 15 minutes; never a timer of its own.
         .onAppear { model.checkFinals(); model.saveAllHomeTarget = nil }

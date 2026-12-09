@@ -107,12 +107,13 @@ public enum HomeLights {
     /// The looks in the order the view gives (favorites first), then the bridge scenes by room and name.
     /// `applied` is the last look nüün put, which the agent does not report as active.
     public static func presets(_ inventory: LightsInventory, view: LightsView?, applied: String? = nil) -> [Preset] {
-        let looks = (view?.ordered ?? []).map { look in
-            Preset(source: .look(look.id), title: look.title, detail: nil,
-                   color: look.color ?? look.scene.flatMap { s in inventory.scenes.first { $0.id == s } }.flatMap { previewOf(scene: $0, inventory) },
-                   active: applied == "look:" + look.id, editable: look.layer == "suite")
-        }
         let names = Dictionary(inventory.groups.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let looks = (view?.ordered ?? []).map { look in
+            let scene = look.scene.flatMap { id in inventory.scenes.first { $0.id == id } }
+            return Preset(source: .look(look.id), title: look.title, detail: scene?.group.flatMap { names[$0] },
+                          color: look.color ?? scene.flatMap { previewOf(scene: $0, inventory) },
+                          active: applied == "look:" + look.id || scene?.active == true, editable: look.layer == "suite")
+        }
         let scenes = inventory.scenes.sorted {
             let a = names[$0.group ?? ""] ?? "", b = names[$1.group ?? ""] ?? ""
             if a != b { return a.localizedStandardCompare(b) == .orderedAscending }
@@ -349,13 +350,68 @@ public final class HomeLightsStore {
 
     public var controllerRoomLevelsAvailable: Bool { !roomFixtures.isEmpty }
 
-    /// Configured looks with explicit states from the suite and this app. Bridge-native scenes
-    /// remain scoped to their own room.
-    public var controllerRoomPresets: [HomeLights.Preset] {
-        let looks = Set((view?.ordered ?? []).filter { $0.scene == nil }.map(\.id))
-        return presets.filter { preset in
-            guard case .look(let id) = preset.source else { return false }
-            return looks.contains(id)
+    public var favoritePresets: [HomeLights.Preset] {
+        let available = presets
+        return (view?.favorites ?? []).compactMap { id in available.first { $0.source == .look(id) } }
+    }
+
+    public var controllerRoomPresets: [HomeLights.Preset] { favoritePresets }
+
+    /// Scene look wrappers are represented by their native scene in the catalog.
+    public var sceneCatalog: [HomeLights.Preset] {
+        let available = presets
+        return available.filter { preset in
+            guard case .look(let id) = preset.source, let look = view?.look(id),
+                  look.layer == "app", let scene = look.scene else { return true }
+            return !available.contains { $0.id == scene }
+        }
+    }
+
+    public func isFavorite(_ preset: HomeLights.Preset) -> Bool {
+        switch preset.source {
+        case .look(let id): return view?.favorites.contains(id) == true
+        case .scene(let scene): return (view?.favorites ?? []).contains { view?.look($0)?.scene == scene }
+        }
+    }
+
+    public func toggleFavorite(_ preset: HomeLights.Preset) async {
+        guard !busy, let client else { return }
+        busy = true; defer { busy = false }
+        let layer = LightsLayer.app(HomeLights.app)
+        do {
+            let response = try await client.library(layer)
+            if let problem = response.problem {
+                error = LightsError(code: "invalid_library", message: problem)
+                return
+            }
+            var doc: [String: Any] = ["contract": "nu9ve-lights/1", "layer": "app", "app": HomeLights.app, "looks": [Any]()]
+            if let bytes = response.document {
+                guard let decoded = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { return }
+                doc = decoded
+            }
+            var selection = doc["selection"] as? [String: Any] ?? [:]
+            var favorites = selection["favorites"] as? [String] ?? []
+            let id: String
+            switch preset.source {
+            case .look(let look): id = look
+            case .scene(let scene):
+                let looks = doc["looks"] as? [[String: Any]] ?? []
+                if let existing = favorites.first(where: { view?.look($0)?.scene == scene })
+                    ?? looks.first(where: { $0["scene"] as? String == scene })?["id"] as? String {
+                    id = existing
+                } else {
+                    let taken = Set((view?.ordered ?? []).map(\.id) + looks.compactMap { $0["id"] as? String })
+                    id = HomeLights.lookID(title: "Escena " + preset.title, taken: taken)
+                    doc = HomeLights.upsert(look: ["id": id, "title": String(preset.title.prefix(80)), "scene": scene], in: doc)
+                }
+            }
+            if favorites.contains(id) { favorites.removeAll { $0 == id } }
+            else { favorites.append(id) }
+            selection["favorites"] = favorites
+            doc["selection"] = selection
+            _ = await write(doc, client, layer: layer)
+        } catch {
+            self.error = error as? LightsError ?? LightsError(code: "invalid_library", message: "\(error)")
         }
     }
 
@@ -609,11 +665,11 @@ public final class HomeLightsStore {
         return await write(HomeLights.remove(look: id, from: doc), client)
     }
 
-    private func write(_ doc: [String: Any], _ client: LightsClient) async -> Bool {
+    private func write(_ doc: [String: Any], _ client: LightsClient, layer: LightsLayer = .suite) async -> Bool {
         busy = true; defer { busy = false }
         do {
             let data = try JSONSerialization.data(withJSONObject: doc, options: [.sortedKeys])
-            try await client.writeLibrary(.suite, document: data)
+            try await client.writeLibrary(layer, document: data)
             error = nil
             await loadLooks()
             return true

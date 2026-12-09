@@ -11,6 +11,8 @@ struct HomeLightsSection: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var store: HomeLightsStore
     @Binding var expanded: Bool
+    var padPanel = HomeLightPads.Panel()
+    @State private var showCatalog = false
     @State private var draft: PresetDraft?
     @State private var showAllCards = false
     private let compactCards = 4
@@ -20,8 +22,14 @@ struct HomeLightsSection: View {
             VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
                 header
                 if store.isVisible {
-                    gallery
-                    if expanded { full } else { compactGrid }
+                    if !store.favoritePresets.isEmpty { gallery }
+                    if expanded { full }
+                    else {
+                        compactGrid
+                        if let title = padPanel.title {
+                            Label(title, systemImage: "square.grid.3x3").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 } else {
                     Text("No hay luces disponibles").foregroundStyle(.secondary)
                 }
@@ -32,7 +40,7 @@ struct HomeLightsSection: View {
             }
             .frame(maxHeight: expanded ? .infinity : nil, alignment: .top)
             .modifier(Panel())
-            .onChange(of: expanded) { _, open in if !open { draft = nil } }
+            .onChange(of: expanded) { _, open in if !open { draft = nil; showCatalog = false } }
         }
     }
 
@@ -64,9 +72,17 @@ struct HomeLightsSection: View {
             Spacer()
             if store.busy { ProgressView().controlSize(.small) }
             if expanded {
+                Button(showCatalog ? "Volver a focos" : "Configurar escenas", systemImage: "star") {
+                    showCatalog.toggle()
+                    draft = nil
+                }
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.reload() } }
                 Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
             } else {
+                if !padPanel.buttons.isEmpty {
+                    Image(systemName: "square.grid.3x3").foregroundStyle(.secondary)
+                        .help("Launchpad activo").accessibilityLabel("Launchpad activo")
+                }
                 SquareIconButton("Ver luces", systemImage: "arrow.up.left.and.arrow.down.right") { expanded = true }
             }
         }
@@ -78,7 +94,7 @@ struct HomeLightsSection: View {
     private var gallery: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(store.presets) { preset in
+                ForEach(store.favoritePresets) { preset in
                     PresetChip(preset: preset, editing: expanded && preset.editable && draft?.id == lookID(preset)) {
                         Task { await store.apply(preset) }
                     } edit: {
@@ -86,17 +102,6 @@ struct HomeLightsSection: View {
                         return { Task { draft = await store.draft(editing: id) } }
                     }
                     .disabled(store.busy)
-                }
-                if expanded {
-                    Button { Task { draft = await store.draft(editing: nil) } } label: {
-                        Label("Nuevo preset", systemImage: "plus").padding(.horizontal, 10).frame(height: 44)
-                    }
-                    .buttonStyle(.plain).background(palette.surface.opacity(0.5), in: palette.control)
-                    .overlay(palette.control.stroke(palette.line, style: StrokeStyle(lineWidth: 1, dash: [3])))
-                    .help("Guarda lo que muestran las luces ahora como un look de la suite")
-                }
-                if store.presets.isEmpty && !expanded {
-                    Text("Sin escenas ni looks").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 2)
@@ -117,7 +122,7 @@ struct HomeLightsSection: View {
         return VStack(alignment: .leading, spacing: 6) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                 ForEach(shown) { card in
-                    LightCardTile(card: card) { Task { await store.toggle(card.id, on: !card.on) } }
+                    LightCardTile(card: card, pad: padPanel.buttons.first(where: { $0.targetID == card.id })?.control) { Task { await store.toggle(card.id, on: !card.on) } }
                         .disabled(!card.writable || store.busy)
                 }
             }
@@ -133,15 +138,49 @@ struct HomeLightsSection: View {
     private var full: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 16) {
-                ScrollView { rooms }.frame(minWidth: draft == nil ? 320 : 470, maxWidth: .infinity, alignment: .leading)
+                ScrollView { expandedContent }.frame(minWidth: draft == nil ? 320 : 470, maxWidth: .infinity, alignment: .leading)
                 if draft != nil { ScrollView { editor }.frame(width: 300) }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if draft != nil { editor }
-                    rooms
+                    expandedContent
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var expandedContent: some View {
+        if showCatalog {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    SectionTitle("Escenas")
+                    Spacer()
+                    Button("Nuevo preset", systemImage: "plus") { Task { draft = await store.draft(editing: nil) } }
+                }
+                ForEach(store.sceneCatalog) { preset in
+                    HStack(spacing: 8) {
+                        PresetChip(preset: preset, editing: draft?.id == lookID(preset)) {
+                            Task { await store.apply(preset) }
+                        } edit: {
+                            guard preset.editable, let id = lookID(preset) else { return nil }
+                            return { Task { draft = await store.draft(editing: id) } }
+                        }
+                        Spacer()
+                        let favorite = store.isFavorite(preset)
+                        Button {
+                            Task { await store.toggleFavorite(preset) }
+                        } label: {
+                            Image(systemName: favorite ? "star.fill" : "star")
+                        }
+                        .help(favorite ? "Quitar de favoritos" : "Añadir a favoritos")
+                        .accessibilityLabel(favorite ? "Quitar de favoritos" : "Añadir a favoritos")
+                    }
+                    .disabled(store.busy)
+                }
+            }
+        } else {
+            rooms
         }
     }
 
@@ -295,6 +334,7 @@ private struct PresetChip: View {
 private struct LightCardTile: View {
     @Environment(\.creatorPalette) private var palette
     let card: HomeLights.Card
+    var pad: String? = nil
     let toggle: () -> Void
     var body: some View {
         Button(action: toggle) {
@@ -310,6 +350,13 @@ private struct LightCardTile: View {
                     Text(status).font(.caption2).foregroundStyle(card.reachable ? Color.secondary : palette.warning).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if let pad {
+                    Text(pad.hasPrefix("pad-") ? pad.dropFirst(4).replacingOccurrences(of: "-", with: "·") : pad)
+                        .font(.caption2.monospacedDigit())
+                        .padding(.horizontal, 3)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 3))
+                        .help("Pad del Launchpad")
+                }
             }
             .padding(7).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }

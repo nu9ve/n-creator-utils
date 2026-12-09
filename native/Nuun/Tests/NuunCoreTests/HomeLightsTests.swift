@@ -601,3 +601,56 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
         ($0["state"] as? [String: Bool]) == ["on": false]
     } == true)
 }
+
+@MainActor @Test func favoritesAreAppScopedAndNativeScenesCanBePinned() async throws {
+    final class Library: @unchecked Sendable {
+        let lock = NSLock()
+        var doc: [String: Any] = ["contract": "nu9ve-lights/1", "layer": "app", "app": "nuun",
+                                  "selection": ["show": ["foco"], "favorites": ["relax"]]]
+    }
+    let library = Library()
+    let agent = try FakeLightsAgent { method, params in
+        library.lock.withLock {
+            switch method {
+            case "lights": return ["data": inventoryJSON()]
+            case "lights_looks":
+                var view = viewJSON()
+                let favorites = (library.doc["selection"] as? [String: Any])?["favorites"] as? [String] ?? []
+                view["favorites"] = favorites
+                let wrappers = (library.doc["looks"] as? [[String: Any]] ?? []).map { look in
+                    var copy = look
+                    copy["layer"] = "app"
+                    return copy
+                }
+                view["looks"] = (view["looks"] as? [[String: Any]] ?? []) + wrappers
+                return ["data": view]
+            case "lights_library":
+                guard params["layer"] as? String == "app" else { return ["data": [:] as [String: Any]] }
+                return ["data": ["document": library.doc]]
+            case "lights_library_write":
+                library.doc = params["document"] as? [String: Any] ?? [:]
+                return ["data": ["written": true, "revision": 8]]
+            default: return ["error": ["code": "not_found", "message": ""]]
+            }
+        }
+    }
+    defer { agent.stop() }
+    let store = HomeLightsStore(client: LightsClient(engines: agent.engines))
+    await store.reload()
+    #expect(store.favoritePresets.map(\.id) == ["look:relax"])
+    let native = try #require(store.sceneCatalog.first { $0.source == .scene("hue:scene:leer") })
+    #expect(!store.isFavorite(native))
+    await store.toggleFavorite(native)
+    let write = try #require(agent.params(of: "lights_library_write").first)
+    #expect(write["layer"] as? String == "app" && write["app"] as? String == "nuun")
+    let document = try #require(write["document"] as? [String: Any])
+    let selection = try #require(document["selection"] as? [String: Any])
+    #expect(selection["show"] as? [String] == ["foco"])
+    #expect(store.isFavorite(native))
+    #expect(store.controllerRoomPresets.map(\.title) == ["Relax", "Leer"])
+    #expect(store.sceneCatalog.filter { $0.title == "Leer" }.count == 1)
+    await store.toggleFavorite(native)
+    #expect(!store.isFavorite(native))
+    #expect(store.favoritePresets.map(\.id) == ["look:relax"])
+    #expect(agent.params(of: "lights_look_set").isEmpty)
+}

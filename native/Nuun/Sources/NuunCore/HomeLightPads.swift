@@ -44,6 +44,7 @@ public struct HomeLightPads: Equatable, Sendable {
         public let group: Bool
         public let choices: [Choice]
         fileprivate let light: MIDILight
+        fileprivate var switchOn: Bool? = nil
     }
 
     public struct Button: Identifiable, Equatable, Sendable {
@@ -54,12 +55,14 @@ public struct HomeLightPads: Equatable, Sendable {
         public let control: String
         public let label: Label
         public let light: MIDILight
+        public var targetID: String? = nil
     }
 
     public struct Panel: Equatable, Sendable {
         public var title: String?
         public var buttons: [Button] = []
         public var back: Bool = false
+        public var cancelControl: String?
         public var scenes: Bool = false
         public init() {}
     }
@@ -75,6 +78,7 @@ public struct HomeLightPads: Equatable, Sendable {
 
     private(set) var targets: [Target] = []
     private var selected: String?
+    private var selectedAction: String?
     private var listPage = 0
     private var scenePage: Int?
     private var presets: [HomeLights.Preset] = []
@@ -101,7 +105,8 @@ public struct HomeLightPads: Equatable, Sendable {
 
     mutating func update(_ targets: [Target], controls: [String: String],
                          presets: [HomeLights.Preset] = [], levelsAvailable: Bool = false) {
-        if self.controls != controls || selection?.choices != targets.first(where: { $0.id == selected })?.choices {
+        let updated = targets.first(where: { $0.id == selected })
+        if self.controls != controls || selection?.choices != updated?.choices || selection?.switchOn != updated?.switchOn {
             back()
         }
         self.targets = targets
@@ -112,7 +117,7 @@ public struct HomeLightPads: Equatable, Sendable {
         listPage = paged ? min(listPage, max(0, targets.count - 1) / pageSize) : 0
     }
 
-    mutating func back() { selected = nil; choicePage = 0 }
+    mutating func back() { selected = nil; selectedAction = nil; choicePage = 0 }
 
     private var sceneItems: [(label: Button.Label, light: MIDILight, command: Command)] {
         (levelsAvailable ? RoomScene.allCases : []).map { (.room($0), $0.light, .room($0)) }
@@ -125,11 +130,17 @@ public struct HomeLightPads: Equatable, Sendable {
     var panel: Panel {
         guard !targets.isEmpty, !listSlots.isEmpty else { return Panel() }
         var output = Panel()
+        output.cancelControl = controls[CatchupCycle.cancel]
         let page: Int
         let hasNext: Bool
         if let selection {
             output.title = selection.name
             output.back = true
+            if let isOn = selection.switchOn, let action = selectedAction, let control = controls[action] {
+                output.buttons = [Button(id: action, control: control, label: .choice(isOn ? .off : .on),
+                                         light: MIDILight(isOn ? .red : .green), targetID: selection.id)]
+                return output
+            }
             output.buttons = choices.map { Button(id: $0.action, control: $0.control, label: .choice($0.choice.label), light: $0.choice.light) }
             page = choicePage
             hasNext = !grid.isEmpty && (choicePage + 1) * grid.count < selection.choices.count
@@ -142,7 +153,7 @@ public struct HomeLightPads: Equatable, Sendable {
             hasNext = (scenePage + 1) * pageSize < sceneItems.count
         } else {
             output.buttons = zip(listSlots, targets.dropFirst(listPage * pageSize)).compactMap { action, target in
-                controls[action].map { Button(id: action, control: $0, label: .target(target.name, group: target.group), light: target.light) }
+                controls[action].map { Button(id: action, control: $0, label: .target(target.name, group: target.group), light: target.light, targetID: target.id) }
             }
             page = listPage
             hasNext = (listPage + 1) * pageSize < targets.count || !sceneItems.isEmpty
@@ -185,6 +196,10 @@ public struct HomeLightPads: Equatable, Sendable {
         if let level = Self.levelActions.firstIndex(of: action) {
             return (nil, .all(Self.levels[level]))
         }
+        if let selection, let isOn = selection.switchOn, action == selectedAction {
+            back()
+            return (selection.id, .state(LightState(on: !isOn)))
+        }
         if let selection, let choice = choices.first(where: { $0.action == action })?.choice {
             back()
             return (selection.id, choice.command)
@@ -195,8 +210,10 @@ public struct HomeLightPads: Equatable, Sendable {
             self.scenePage = nil
             return (nil, scene.command)
         }
-        guard !grid.isEmpty else { return nil }
-        selected = targets[listPage * pageSize + index].id
+        let target = targets[listPage * pageSize + index]
+        guard target.switchOn != nil || !grid.isEmpty else { return nil }
+        selected = target.id
+        selectedAction = action
         return nil
     }
 
@@ -212,8 +229,13 @@ public struct HomeLightPads: Equatable, Sendable {
         let lights = fixtures.compactMap { fixture -> Target? in
             let choices = choices(fixture, inventory: inventory, view: view, suite: suite, app: app)
             guard !choices.isEmpty else { return nil }
+            let powerOnly = fixture.capabilities.contains("switch") || (
+                fixture.capabilities.contains("on")
+                    && Set(fixture.capabilities).isDisjoint(with: ["brightness", "color", "temperature"])
+            )
             return Target(id: fixture.id, name: fixture.name, group: false, choices: choices,
-                          light: padColor(HomeLights.shownPreview(fixture), fallback: .white, dim: fixture.shown.on != true))
+                          light: padColor(HomeLights.shownPreview(fixture), fallback: .white, dim: fixture.shown.on != true),
+                          switchOn: powerOnly ? fixture.shown.on : nil)
         }
         guard !lights.isEmpty else { return [] }
         let writable = Set(fixtures.map(\.id))
