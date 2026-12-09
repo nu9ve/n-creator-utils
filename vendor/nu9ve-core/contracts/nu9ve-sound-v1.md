@@ -1,10 +1,10 @@
 # Sonido de tema de las apps de nu9ve v1
 
-Estado: **propuesta** (2026-11-10), parte de la auditoría Fable (documento retirado). Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya. Fuera de Fractos nada de esto está implementado, y escribirlo no lo da por adoptado.
+Estado: **vigente en el core** desde el 2026-12-08: el motor, el reproductor, las señales, los ajustes y las reglas de silencio están en `Nu9veSound` (Swift, [README](../swift/README.md#nu9vesound-sonidos-de-interfaz)), con los ejemplos de [`sound-examples-v1.json`](../data/sound-examples-v1.json). Ninguna app lo usa todavía; cada una lo adopta en su sesión. Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
-Leído el 2026-11-10 en `ios-fractos` (`main`, `f1a7bcb`), sin compilar ni escuchar nada: `docs/DESIGN_SYSTEM.md` (Sonido y Háptica), `docs/AUDIO_ENGINE.md`, `Packages/FractosKit/Sources/FractosSoundV2`, `Sources/FractosDesign/FractosCue.swift`, `Sources/NuMacShell/HapticPlayer.swift`, `Apps/macOS/FractosMac/SoundCues.swift`, `scripts/generate-sound-reference.ts` y `scripts/calibrate-sound-engine.sh`.
+Escrito al principio (2026-11-10) leyendo `ios-fractos` (`main`, `f1a7bcb`), sin compilar ni escuchar nada: `docs/DESIGN_SYSTEM.md` (Sonido y Háptica), `docs/AUDIO_ENGINE.md`, `Packages/FractosKit/Sources/FractosSoundV2`, `Sources/FractosDesign/FractosCue.swift`, `Sources/NuMacShell/HapticPlayer.swift`, `Apps/macOS/FractosMac/SoundCues.swift`, `scripts/generate-sound-reference.ts` y `scripts/calibrate-sound-engine.sh`.
 
 ## 0. Principios
 
@@ -23,7 +23,7 @@ Fractos tiene dos motores. La suite usa el segundo.
 | | v1 · Sound Lab | **v2 · la fuente de la suite** |
 | --- | --- | --- |
 | Receta en la web (`nu9ve.xyz`) | `apps/fractos/lib/services/soundLabAudio.ts` | `packages/lib/src/audio/engine` (`themes.ts`, `levels.ts`); eventos en `packages/lib/src/audio/index.ts` (`UI_SOUND_EVENTS`) |
-| Puerto nativo (`ios-fractos`) | `FractosSound`, usado por iOS | `FractosSoundV2`, usado por la app de Mac |
+| Puerto nativo | `FractosSound` (`ios-fractos`), usado por iOS | `Nu9veSound` en el core, copiado de `FractosSoundV2` (`ios-fractos` `b704bf9`) |
 | Gestos | 11 | 26 (abajo) |
 | Formato | Mono 44.1 kHz | Estéreo 48 kHz |
 | Archivos de audio | 23 heredados en el bundle de iOS, sin licencia documentada | Ninguno: todo se sintetiza |
@@ -46,7 +46,7 @@ Lo que el v2 ofrece:
 
 **Lo que esta página no pudo leer.** La receta canónica y más probada es la de la **web** (TypeScript), y ese repositorio no está en la máquina donde se escribió este contrato. Todo lo que aquí se dice del v2 sale del puerto de Swift y de los documentos de Fractos. Una sesión en la Mac, con `nu9ve.xyz` delante, debe confirmar la lista de gestos, los límites del reproductor y los niveles contra `packages/lib/src/audio/engine` antes de que este contrato deje de ser propuesta (brief S19 (documento retirado)).
 
-**Niveles: una pregunta abierta para esa sesión.** Según `ios-fractos`: `docs/DESIGN_SYSTEM.md`, la tabla de niveles de la web se midió con un compresor que arranca hundido, así que en vivo los gestos cortos suenan hasta 12 dB por encima de su objetivo; el puerto nativo se calibró sin ese compresor. Si es así, la web y la Mac no suenan al mismo volumen relativo. Decidir cuál es el correcto y, si es el nativo, llevar la corrección a la web: es la única forma de que «todos usan los mismos sonidos» sea literal.
+**Niveles (2026-12-08): la tabla nativa es la de la suite.** La de la web se midió con un compresor que arranca hundido, así que en vivo sus gestos cortos suenan hasta 12 dB por encima de su objetivo; la nativa se calibró por el mismo método sin ese compresor (`NU9VE_SOUND_CALIBRATE` en las pruebas de `Nu9veSound`) y cae en los objetivos de cada gesto. **Debe:** la web lleva esa corrección a su tabla, para que «todos usan los mismos sonidos» sea literal; mientras no lo haga, la web suena más fuerte en los gestos cortos.
 
 ## 2. Señales y gestos
 
@@ -111,14 +111,14 @@ Fractos ya empareja cada tema con un material (`ios-fractos`: `docs/DESIGN_SYSTE
 
 | Camino | Qué es | A favor | En contra |
 | --- | --- | --- | --- |
-| **Motor Swift** | Usar `FractosSoundV2` y su reproductor | Ya existe y está calibrado; expresión completa | Sólo Apple. Vive dentro del paquete de Fractos |
+| **Motor Swift** | `Nu9veSound` y su reproductor, en el core | Ya existe y está calibrado; expresión completa | Sólo Apple |
 | **A. Paquete de archivos** | El motor nativo exporta cada voz, gesto, variante y dirección a archivos; la app los reproduce | Sin DSP nuevo; cualquier lenguaje reproduce un archivo; se puede escuchar y auditar | Pierde lo que Fractos llama «lo que un archivo fijo no podría»: dirección continua, duración atada a la animación, fuerza por presión y variantes sin fin |
 | **B. Puerto a Rust (`nu9ve-sound`)** | El motor en un crate para Windows, Linux y Tauri | Expresión completa en todo sistema; una implementación para todo lo que no es Apple | Tercera implementación de la receta (web, Swift, Rust). Unas 4 000 líneas de DSP que portar |
 | C. Cada app porta lo suyo | — | — | Rechazado |
 
 **Recomendación por plataforma:**
 
-- **Mac (nüün, SoundShop, nove, neuf, kyu):** el motor Swift. Es la misma decisión pendiente que `NuMacShell`: copiarlo con comentario de origen o mudarlo al repo común (auditoría C9 (documento retirado)). `FractosSoundV2` sólo depende de `FractosCore` para registrar.
+- **Mac (nüün, SoundShop, nove, neuf, kyu):** el motor Swift de `Nu9veSound`, en el core (2026-12-08). Sólo depende de Apple (`Accelerate`, `AVFoundation`, `Synchronization`, `os`).
 - **Windows, primera adopción (nüün):** camino **A**. Sirve para resolver lo que no es DSP: señales en los controles, Ajustes, reglas de silencio, latencia y reproducción. Lo que el reproductor sí conserva con archivos: el lugar (paneo al reproducir), los límites de redisparo, el máximo de voces y la fatiga.
 - **Después:** camino **B**, cuando una segunda app que no es de Apple lo adopte o cuando la dirección y la duración importen. El método para medirlo ya existe en Fractos: la misma referencia y las mismas tolerancias que usó el puerto de Swift. Lo único de Apple en el motor es `Accelerate`.
 
@@ -137,7 +137,7 @@ Para el camino A:
 
 | Plataforma | Cómo | Evitar |
 | --- | --- | --- |
-| macOS | `FractosSoundV2Player`: mezclador propio de 24 voces sobre `AVAudioEngine`, con la siguiente toma de cada gesto ya renderizada | Crear un nodo por evento |
+| macOS | `SoundPlayer` de `Nu9veSound`: mezclador propio de 24 voces sobre `AVAudioEngine`, con la siguiente toma de cada gesto ya renderizada | Crear un nodo por evento |
 | Windows (WinUI) | API de baja latencia con búferes precargados (XAudio2 o un grafo de audio en mínima latencia) | `MediaPlayer` por evento: arranca tarde y se nota |
 | Tauri (curado) | Desde el lado Rust, en un flujo aparte hacia la salida **predeterminada del sistema** | La salida de mezcla o de cue, y Web Audio como motor (invariante 3 de curado). Decidir con su mantenedor |
 | Linux | PipeWire o libcanberra con rol de **evento** | Abrir el dispositivo ALSA directamente |
@@ -152,9 +152,9 @@ Para el camino A:
 - **Debe** callar: mientras Stalker o cualquier captura de audio del sistema graba; mientras curado o SoundShop reproducen o graban; con video a pantalla completa; con la app en segundo plano, salvo `success` o `error` de un trabajo largo que termina.
 - **Debe** respetar al sistema: «Reproducir efectos de sonido de la interfaz» en macOS; el esquema de sonidos y el silencio del sistema en Windows; «No molestar» y modos de concentración. Si el sistema los tiene apagados, Ajustes lo explica.
 - **Conviene** bajar o apagar `hover` con un lector de pantalla activo: VoiceOver y Narrador ya tienen sus sonidos.
-- Para saber que **otra** app de la suite graba está la [señal de grabación](nu9ve-recording-v1.md) (propuesta, 2026-11-27): **conviene** callar mientras su `quiet` es verdadero, que empieza ya en la cuenta atrás. Mientras la app no la lea, aplica la regla sobre sí misma.
+- **Mientras se graba, lo decide la persona** (decisión del usuario, 2026-12-08): a veces quiere que se oiga lo que muestra, y a veces callar todo, avisos incluidos. **Debe:** Ajustes ofrece «Mientras se graba» con tres valores: **callar todo** (por omisión: la interfaz, los resultados y el sonido de los avisos del sistema), **callar la interfaz** (siguen los resultados de un trabajo y los avisos) y **seguir sonando**. Se lee de la [señal de grabación](nu9ve-recording-v1.md): **debe** tomar su `quiet`, que empieza ya en la cuenta atrás, y así vale para cualquier app de la suite que grabe, no sólo la propia.
 - Esta sección es sobre los sonidos de **interfaz**. El sonido del programa (un sampler, los pads, la mezcla que va a una grabación o a una llamada, como el de Stalker) es contenido: no calla con estas reglas ni con la señal de grabación.
-- La app de Mac de Fractos, que es la referencia, hoy sólo calla en modo QA: estas reglas también son un pendiente suyo.
+- El orden de las reglas, en `SoundDecision` y en `decide` de [`sound-examples.py`](../scripts/sound-examples.py): apagado; grabación según la política; y sólo para la interfaz y los resultados (el sonido de un aviso del sistema no los consulta), los efectos de interfaz del sistema apagados, la reproducción propia, el segundo plano (salvo `success` o `error` de un trabajo largo) y, con lector de pantalla, sin `hover`. Lo que pasa suena a `volumen × canal × nivel de la señal`; si da 0, calla.
 
 ## 7. Valor por defecto, ajustes y formato
 
@@ -174,16 +174,26 @@ Ajustes → Apariencia, después de Tipografía:
 | Opción | Valores | Por defecto |
 | --- | --- | --- |
 | Sonidos de interfaz | Encendido / Silenciado | Encendido |
-| Volumen | 0–100 % | 60 % |
+| Volumen general | 0–100 % | 60 % |
+| Mezcla | Un volumen por canal bajo el general: Interfaz, Resultados (`alerts`), Avisos (`notifications`) y los que la app sume (por ejemplo Música) | 100 % cada uno |
+| Mientras se graba | Callar todo / Callar la interfaz / Seguir sonando | Callar todo |
 | Háptica | Encendido / Apagado; sólo si el equipo la tiene | Encendido |
+
+- **Mezcla** (decisión del usuario, 2026-12-08): hay sonidos de distinta clase, así que hay un volumen general y uno por canal. Cada señal del §2 tiene su canal (`interface` o `alerts`); el sonido de un aviso del sistema es `notifications`. Un canal propio de la app se nombra en minúsculas, cifras y `_`, hasta 32.
 
 Se añade al formato del [tema §4](nu9ve-theme-v1.md#4-lo-que-el-usuario-configura), validado campo por campo:
 
 ```json
 {
-  "sound": { "enabled": true, "volume": 0.6, "haptics": true }
+  "sound": {
+    "enabled": true, "volume": 0.6, "haptics": true,
+    "mix": { "interface": 1, "alerts": 1, "notifications": 1 },
+    "while_recording": "quiet_all"
+  }
 }
 ```
+
+- Lo que falta o está mal toma su valor por defecto; los volúmenes se recortan a 0…1; una clave de `mix` que no es un nombre de canal se descarta; `while_recording` es `quiet_all`, `quiet_interface` o `keep_playing`. Los casos, en [`sound-examples-v1.json`](../data/sound-examples-v1.json).
 
 - **Claves que ya existen:** `Nu9ve.Core` (`ThemePreferences.cs`, nüün Windows) guarda `app.interfaceSounds` sin que nada suene; Fractos Mac guarda `fractos.sound.enabled.v1` y `fractos.haptics.enabled.v1` en `UserDefaults` y no tiene volumen. Al adoptar el contrato, cada app migra su clave leyéndola una vez.
 - La preferencia sobrevive a reinstalar, como el resto del tema.
@@ -203,12 +213,12 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 | Pieza | Dueño | Dónde |
 | --- | --- | --- |
 | Receta y eventos | Fractos, web | `nu9ve.xyz`: `packages/lib/src/audio/engine`, `packages/lib/src/audio/index.ts` |
-| Motor y reproductor Swift | Fractos | `ios-fractos`: `Packages/FractosKit/Sources/FractosSoundV2` |
-| Señales de componente | Fractos | `FractosDesign` `FractosCue.swift` |
-| Puente señal → gesto y tacto | Fractos | `Apps/macOS/FractosMac/SoundCues.swift` |
+| Motor y reproductor Swift | El core | `Nu9veSound` (`SoundEngine`, `SoundPlayer`), copiado de `FractosSoundV2` |
+| Señales de componente, ajustes y reglas de silencio | El core | `Nu9veSound` (`SoundCue`, `SoundSettings`, `SoundDecision`, `InterfaceSounds`); la referencia es [`sound-examples.py`](../scripts/sound-examples.py) |
+| Puente de los controles a `SoundCue` y al tacto | Cada app | Fractos: `FractosCue.swift` y `SoundCues.swift` |
 | Háptica | Fractos | `NuMacShell` `HapticPlayer.swift` |
-| Referencia medida y calibración | Fractos | `scripts/generate-sound-reference.ts`, `scripts/calibrate-sound-engine.sh`, `Tests/FractosSoundV2Tests` |
-| Exportador del paquete | Fractos | Por escribir |
+| Referencia medida y calibración | Fractos mide la web; el core la guarda y calibra | `ios-fractos` `scripts/generate-sound-reference.ts`; aquí [`sound/web-reference-v3.json`](../data/sound/web-reference-v3.json) y `SoundEngineTests` |
+| Exportador del paquete | El core | Por escribir, sobre `SoundEngine.render` |
 | Tablas de §2 y §3 | Este contrato | Aquí |
 | Reproductor C# | Primera app de Windows que lo adopte | `Nu9ve.WinUI` |
 | Motor en Rust | Cuando se justifique | Candidato a `nu9ve-sound` |
@@ -219,8 +229,8 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
   - la app declara su versión de receta, y un paquete nombra el commit y los hashes de donde salió;
   - cada archivo de un paquete cae en el objetivo de sonoridad y bajo el pico máximo de su gesto;
   - la tabla de §2 no deja una señal de la app sin decidir (o la marca «sin sonido» a propósito);
-  - los límites del reproductor y las reglas de silencio de §6 tienen prueba.
-- **Debe**, para un puerto del motor: las celdas de la referencia de Fractos con sus tolerancias, como `FractosSoundV2Tests`.
+  - los límites del reproductor y las reglas de silencio de §6 tienen prueba: las señales, voces, ajustes y decisiones de [`sound-examples-v1.json`](../data/sound-examples-v1.json), sin abrir el audio.
+- **Debe**, para un puerto del motor: las celdas de la referencia con sus tolerancias, como `SoundEngineTests`.
 - **Debe**, manual y registrado como tal: escuchar cada skin con bocinas y con audífonos; latencia percibida; que no suene al grabar con Stalker; comportamiento con el sistema en silencio. Fractos lo dice así: las medidas cuidan la jerarquía; el carácter lo decide el oído.
 
 ## Cambios

@@ -18,6 +18,9 @@ pub mod surface;
 mod suite;
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod trade;
+// Folder changes by kqueue, for the surface and the lights' recording trigger.
+#[cfg(target_os = "macos")]
+mod watch;
 
 use nu9ve_exchange::{Key, State};
 use serde_json::{Map, Value, json};

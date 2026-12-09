@@ -9,6 +9,7 @@ Every other method goes to the engine's one-shot `rpc` as it is.
 import hashlib
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 
@@ -52,6 +53,13 @@ if request['method'] == 'plan_document':
                                              'small': 1e-7, 'unsigned': 2**64 - 1}
         plan.pop('digest')
         plan['digest'] = hashlib.sha256(canonical(plan)).hexdigest()
+        # Since R1 (2026-12-08) `apply` takes only a plan the catalog reviewed with that digest: the fixture changed
+        # the document after `plan`, so it records the review of the changed one, as `plan` would have.
+        with sqlite3.connect(home / 'catalog.sqlite3') as db:
+            key = f"reviewed-plan:{plan['id']}"
+            reviewed = json.loads(db.execute('SELECT value FROM metadata WHERE key=?', (key,)).fetchone()[0])
+            reviewed['digest'] = plan['digest']
+            db.execute('UPDATE metadata SET value=? WHERE key=?', (canonical(reviewed).decode(), key))
         reply = {'ok': True, 'data': canonical(plan).decode()}
     print(json.dumps(reply))
 else:

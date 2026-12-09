@@ -14,11 +14,60 @@ use std::time::{Duration, Instant};
 
 pub const PORT: u16 = 9999;
 pub const NEW_PORT: u16 = 20002;
-/// The question of the new discovery: a fixed header of 16 bytes (as `python-kasa` sends it; to confirm
-/// with the person's devices).
+/// The second port of the new discovery, asked like 20002 (as `python-kasa` does).
+pub const NEW_PORT_2: u16 = 20004;
+/// The first question of the new discovery: a fixed header of 16 bytes, what `python-kasa` sent before it
+/// moved to [`probe_query`]. Some devices still answer only this one, so both are sent.
 pub const NEW_QUERY: [u8; 16] = [
     0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46, 0x3c, 0xb5, 0xd3,
 ];
+/// The RSA public key the probe carries. A device answers with it to encrypt what only an AES device
+/// needs (`encrypt_info`); discovery reads only the plain fields, so the private key was never kept.
+pub const PROBE_KEY: &str = "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApHtyNF4gh1yfxIxO9Om6\nxUnYkaQe83NWMKGWkbSELc9aR4XYNRZXRb4oMIoR3N76v0kSEbqV2vIhv6fYYV9w\nxTl3U5VqWTELHuqaRqRZzy37rEsqtr3nhSyHYAAIIm0lWTXCwYqCVncu3BArNbS8\noMFV+JAi49BUnnCB6qWTlyvgrXhoykaUC/sHNbo5aYs88+X9rNuPJN0SM+AvHLUI\nKggOM1t/wsZKBNVLX6IuM61GwHTiZKtN9h360MG/hX8xLRYOdTbhbiaQtyAYluhI\nTQIdrfP/9LpX4DcPmhBiwR/CspYxzDUeBS4JyicpD6yVBlXhM6agJuFb+3hx7QAv\ngQIDAQAB\n-----END PUBLIC KEY-----\n";
+/// The CRC field's value while the CRC is computed (TDP).
+const PROBE_CRC_SEED: u32 = 0x5A6B_7C8D;
+
+/// The probe of the new discovery that `python-kasa` sends today (TDP version 2): a 16-byte header
+/// (`version` 2, `msg_type` 0, `op_code` 1, the payload's length, `flags` 17, a zero byte, `serial` and the
+/// CRC-32 of the whole message, computed with [`PROBE_CRC_SEED`] in its place), then
+/// `{"params":{"rsa_key":"<PEM>"}}`. Newer firmware answers this one and not [`NEW_QUERY`].
+pub fn probe_query(serial: u32) -> Vec<u8> {
+    let payload = json!({"params": {"rsa_key": PROBE_KEY}}).to_string();
+    let size = u16::try_from(payload.len()).unwrap_or(u16::MAX);
+    let mut q = Vec::with_capacity(16 + payload.len());
+    q.extend_from_slice(&[2, 0, 0, 1]);
+    q.extend_from_slice(&size.to_be_bytes());
+    q.extend_from_slice(&[17, 0]);
+    q.extend_from_slice(&serial.to_be_bytes());
+    q.extend_from_slice(&PROBE_CRC_SEED.to_be_bytes());
+    q.extend_from_slice(payload.as_bytes());
+    let crc = crc32(&q);
+    q[12..16].copy_from_slice(&crc.to_be_bytes());
+    q
+}
+
+/// CRC-32 (IEEE 802.3, reflected, as zlib's `crc32`).
+pub fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for b in bytes {
+        crc ^= u32::from(*b);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// A serial for one probe, from the clock: it only has to differ between askings.
+fn probe_serial() -> u32 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos() ^ (d.as_secs() as u32))
+}
 pub const SYSINFO: &str = r#"{"system":{"get_sysinfo":{}}}"#;
 /// How often devices without events are read again.
 pub const POLL: Duration = Duration::from_secs(30);
@@ -187,7 +236,10 @@ impl Asking {
         Asking {
             local,
             old: to.iter().map(|a| SocketAddr::new(*a, PORT)).collect(),
-            new: to.iter().map(|a| SocketAddr::new(*a, NEW_PORT)).collect(),
+            new: [NEW_PORT, NEW_PORT_2]
+                .iter()
+                .flat_map(|p| to.iter().map(|a| SocketAddr::new(*a, *p)))
+                .collect(),
         }
     }
 }
@@ -197,13 +249,16 @@ fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
     let socket = UdpSocket::bind((asking.local, 0))?;
     socket.set_broadcast(true)?;
     let question = encrypt(SYSINFO.as_bytes());
+    let probe = probe_query(probe_serial());
     let mut sent = 0;
     let mut first_error = None;
+    // Each new port gets both questions: older firmware answers the fixed one, newer only the probe.
     let sends = asking
         .old
         .iter()
         .map(|t| (t, &question[..]))
-        .chain(asking.new.iter().map(|t| (t, &NEW_QUERY[..])));
+        .chain(asking.new.iter().map(|t| (t, &NEW_QUERY[..])))
+        .chain(asking.new.iter().map(|t| (t, &probe[..])));
     for (to, what) in sends {
         match socket.send_to(what, to) {
             Ok(_) => sent += 1,
@@ -219,7 +274,8 @@ fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
     }
     let deadline = Instant::now() + timeout;
     let mut answers = Vec::new();
-    let mut buf = [0u8; 4096];
+    // An answer to the probe can carry `encrypt_info`: room for it.
+    let mut buf = [0u8; 8192];
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -300,7 +356,7 @@ pub fn broadcast() -> (Vec<SocketAddr>, Vec<SocketAddr>) {
     let b = IpAddr::V4(Ipv4Addr::BROADCAST);
     (
         vec![SocketAddr::new(b, PORT)],
-        vec![SocketAddr::new(b, NEW_PORT)],
+        vec![SocketAddr::new(b, NEW_PORT), SocketAddr::new(b, NEW_PORT_2)],
     )
 }
 

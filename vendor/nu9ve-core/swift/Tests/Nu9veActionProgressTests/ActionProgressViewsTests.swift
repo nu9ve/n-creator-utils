@@ -89,3 +89,45 @@ private actor Replies {
     func next() -> Data { queue.count > 1 ? queue.removeFirst() : queue[0] }
 }
 #endif
+
+/// The bounding box of what is drawn over a white background, in points.
+@MainActor
+private func drawnBox(_ view: some View, width: Double, height: Double) throws -> CGRect {
+    let host = NSHostingView(rootView: view.background(Color.white))
+    host.frame = NSRect(x: 0, y: 0, width: width, height: height)
+    host.layoutSubtreeIfNeeded()
+    let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: rep)
+    var box = CGRect.null
+    let sx = Double(rep.pixelsWide) / width, sy = Double(rep.pixelsHigh) / height
+    for y in stride(from: 0, to: rep.pixelsHigh, by: 2) {
+        for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
+            guard let c = rep.colorAt(x: x, y: y), c.brightnessComponent < 0.9 else { continue }
+            box = box.union(CGRect(x: Double(x) / sx, y: Double(y) / sy, width: 1, height: 1))
+        }
+    }
+    return box
+}
+
+@MainActor
+@Test func theScreenIsCenteredAndNoWiderThanItsMaximum() throws {
+    let running = try #require(try snapshots().first)
+    let style = ActionProgressStyle(skin: .glass, roles: ThemeRoles(skin: .glass, dark: false, base: ThemeColor(hex: "#2F78D6")!))
+    let screen = ActionProgressScreen(running, title: "Copiando", run: ActionRun(position: 2, count: 6))
+        .environment(\.actionProgressStyle, style)
+    let box = try drawnBox(screen, width: 1400, height: 900)
+    #expect(!box.isNull)
+    // Everything inside the centered column, and the column's content reaching both halves of it.
+    let column = ActionProgressScreen<EmptyView>.maxContentWidth
+    #expect(box.minX >= 700 - column / 2 - 1 && box.maxX <= 700 + column / 2 + 1, "\(box)")
+    #expect(box.minX < 700 - column / 4 && box.maxX > 700 + column / 4, "\(box)")
+    #expect(abs(box.midY - 450) < 40, "\(box)")
+}
+
+@Test func aRunOfSeveralStepsSaysTheStepAndTheTotal() throws {
+    let snapshot = ActionSnapshot(display: .running, percent: 25, fraction: 0.25, eta: .none)
+    let run = ActionRun(position: 2, count: 6)
+    #expect(ActionProgressScreen<EmptyView>.runLine(run, snapshot) == "Paso 2 de 6 · este paso 25\u{00A0}% · total 20\u{00A0}%")
+    let noTotal = ActionSnapshot(display: .running, percent: nil, fraction: nil, eta: .none)
+    #expect(ActionProgressScreen<EmptyView>.runLine(ActionRun(position: 3, count: 2), noTotal) == "Paso 3 de 3 · total 66\u{00A0}%")
+}

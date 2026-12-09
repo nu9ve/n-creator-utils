@@ -34,7 +34,8 @@ private struct ThemeVectors: Decodable {
             "line": roles.line.hex, "ink": roles.ink.hex, "muted": roles.muted.hex,
             "accent": roles.accent.hex, "onAccent": roles.onAccent.hex, "accentText": roles.accentText.hex,
             "accentSoft": roles.accentSoft.hex, "danger": roles.danger.hex, "warning": roles.warning.hex,
-            "success": roles.success.hex, "info": roles.info.hex, "warningSoft": roles.warningSoft.hex
+            "success": roles.success.hex, "info": roles.info.hex, "warningSoft": roles.warningSoft.hex,
+            "dangerSoft": roles.dangerSoft.hex, "infoSoft": roles.infoSoft.hex
         ]
         #expect(roles.dark == vector.resolvedDark, "\(label)")
         #expect(Set(actual.keys) == Set(vector.roles.keys), "\(label)")

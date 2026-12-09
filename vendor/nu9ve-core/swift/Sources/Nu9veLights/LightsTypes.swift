@@ -103,6 +103,15 @@ public struct LightsLook: Codable, Sendable, Equatable {
     public var color: String?, transition: String?, origin: String?
     /// Set when the look recalls a scene of a bridge.
     public var scene: String?
+    /// Set when the look asks for states instead (§4): in order, a later one wins for the same fixture.
+    public var states: [LightsLookState]?
+}
+
+/// One entry of a look's `states` (§4): a fixture, room, zone or suite group, and what it should show.
+public struct LightsLookState: Codable, Sendable, Equatable {
+    public var target: String
+    public var state: LightState
+    public init(target: String, state: LightState) { self.target = target; self.state = state }
 }
 
 /// `lights_looks` (§5): in the order the app shows them.
@@ -162,10 +171,37 @@ public struct LightsEvent: Codable, Sendable, Equatable {
     public var look: String?, scene: String?, hold: String?, app: String?
     public var target: String?, code: String?
     public var transitionMS: Int?
+    /// For `state`, from agent 0.6.4: `#rrggbb` of the whole light after the event, with what is still on its
+    /// way; `nil` when it is left off. Before 0.6.4 the agent does not send it: `previewSent` says which.
+    public var preview: String?
+    /// The event brought `preview` (even `null`): `false` from an agent before 0.6.4, where the app works it out.
+    public var previewSent = false
     enum CodingKeys: String, CodingKey {
-        case seq, type, fixture, state, reachable, expected, bridge, look, scene, hold, app, target, code, error
+        case seq, type, fixture, state, reachable, expected, bridge, look, scene, hold, app, target, code, error, preview
         case bridgeState = "bridge_state"
         case transitionMS = "transition_ms"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        seq = try c.decode(UInt64.self, forKey: .seq)
+        type = try c.decode(String.self, forKey: .type)
+        fixture = try c.decodeIfPresent(String.self, forKey: .fixture)
+        state = try c.decodeIfPresent(LightState.self, forKey: .state)
+        reachable = try c.decodeIfPresent(Bool.self, forKey: .reachable)
+        expected = try c.decodeIfPresent(Bool.self, forKey: .expected)
+        bridge = try c.decodeIfPresent(String.self, forKey: .bridge)
+        bridgeState = try c.decodeIfPresent(String.self, forKey: .bridgeState)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        look = try c.decodeIfPresent(String.self, forKey: .look)
+        scene = try c.decodeIfPresent(String.self, forKey: .scene)
+        hold = try c.decodeIfPresent(String.self, forKey: .hold)
+        app = try c.decodeIfPresent(String.self, forKey: .app)
+        target = try c.decodeIfPresent(String.self, forKey: .target)
+        code = try c.decodeIfPresent(String.self, forKey: .code)
+        transitionMS = try c.decodeIfPresent(Int.self, forKey: .transitionMS)
+        preview = try c.decodeIfPresent(String.self, forKey: .preview)
+        previewSent = c.contains(.preview)
     }
 }
 

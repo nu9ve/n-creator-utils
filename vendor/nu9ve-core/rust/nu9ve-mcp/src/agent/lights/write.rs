@@ -91,17 +91,18 @@ impl Model {
     /// What is expected after sending `sent`, and its event (§8: `state` with `expected`). The fixture's
     /// own state waits for the device to say so.
     fn expect(&mut self, fixture: &str, sent: &State) {
-        if self.fixture_mut(fixture).is_none() {
+        let Some(read) = self.fixture_mut(fixture).map(|f| f.state.clone()) else {
             return;
-        }
+        };
         let next = self
             .expected
             .get(fixture)
             .map_or_else(|| sent.clone(), |(e, _)| e.merge(sent));
+        let preview = nu9ve_lights::state::preview(&read.merge(&next));
         self.expected
             .insert(fixture.to_owned(), (next, std::time::Instant::now()));
-        let e =
-            json!({"type": "state", "fixture": fixture, "state": sent.to_json(), "expected": true});
+        let e = json!({"type": "state", "fixture": fixture, "state": sent.to_json(),
+                       "expected": true, "preview": preview});
         self.event(e);
     }
 
@@ -347,6 +348,25 @@ impl Service {
             _ => return Err(invalid("Da look o scene, no los dos.")),
         };
         let ms = self.transition_ms(args, &default)?;
+        self.apply(
+            look_id,
+            body,
+            ms,
+            hold,
+            args.get("app").and_then(Value::as_str),
+        )
+    }
+
+    /// Puts a look's body (or a scene) with `ms`, under `hold` if any: what `lights_look_set` and the
+    /// recording trigger (§6.1) share.
+    pub(super) fn apply(
+        &self,
+        look_id: Option<String>,
+        body: Body,
+        ms: u32,
+        hold: Option<&str>,
+        app: Option<&str>,
+    ) -> Result<Value, RpcError> {
         let groups = self.suite_groups();
         let mut plan = Plan::default();
         let mut missing = false;
@@ -379,7 +399,7 @@ impl Service {
                     plan.commands.push((slot, Cmd::Recall(scene.clone(), ms)));
                 }
             }
-            let mut e = json!({"type": "look", "app": args.get("app").and_then(Value::as_str), "hold": hold, "transition_ms": ms});
+            let mut e = json!({"type": "look", "app": app, "hold": hold, "transition_ms": ms});
             match (&look_id, &body) {
                 (Some(l), _) => e["look"] = json!(l),
                 (None, Body::Scene(s)) => e["scene"] = json!(s),
@@ -405,6 +425,11 @@ impl Service {
     pub(super) fn release(&self, args: &Map<String, Value>) -> Result<Value, RpcError> {
         let hold = Self::hold_of(args)?.ok_or_else(|| invalid("Falta hold."))?;
         let ms = self.transition_ms(args, library::DEFAULT_RELEASE)?;
+        self.release_hold(hold, ms)
+    }
+
+    /// Gives back what each fixture of `hold` showed, with `ms` (§6).
+    pub(super) fn release_hold(&self, hold: &str, ms: u32) -> Result<Value, RpcError> {
         let mut plan = Plan::default();
         let (mut restored, mut kept) = (Vec::new(), Vec::new());
         let mut found = true;
@@ -474,6 +499,7 @@ impl Service {
             .ok_or_else(|| invalid("document es el archivo entero, un objeto."))?;
         let bytes = serde_json::to_vec(document).map_err(|e| invalid(e.to_string()))?;
         library::parse(&bytes, layer, app).map_err(|p| invalid(format!("document: {p}")))?;
+        let _writing = self.library_lock.lock().unwrap_or_else(|e| e.into_inner());
         let path = self
             .layer_path(layer, app, profile)
             .ok_or_else(|| invalid("Falta app o profile_id."))?;

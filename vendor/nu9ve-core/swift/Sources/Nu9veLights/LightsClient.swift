@@ -137,6 +137,27 @@ public final class LightsClient: Sendable {
         _ = try await raw("lights_library_write", p)
     }
 
+    /// `lights_group_set` (§5.1): creates a group of the suite (`suite:group:<name>`, members of any brand) or
+    /// replaces the one with `id` where it is. `true` when it was created.
+    @discardableResult
+    public func setGroup(id: String, title: String, members: [String]) async throws -> Bool {
+        let r = try await raw("lights_group_set", ["group": ["id": id, "title": title, "members": members]])
+        return r["created"] as? Bool ?? false
+    }
+
+    /// `lights_group_delete` (§5.1): `in_use`, with the looks that name it, if any look does.
+    public func deleteGroup(_ id: String) async throws {
+        _ = try await raw("lights_group_delete", ["group": id])
+    }
+
+    /// `lights_groups_order` (§5.1): every group of the suite, once, in the new order.
+    public func orderGroups(_ ids: [String]) async throws {
+        _ = try await raw("lights_groups_order", ["order": ids])
+    }
+
+    /// The hold the agent takes while this machine records (§6.1): no app can take or release it.
+    public static let recordingHold = "suite:recording"
+
     /// The events after `after`, waiting up to `wait` in the agent (at most 20 s).
     public func events(after: UInt64, wait: Duration = .seconds(15)) async throws -> LightsEvents {
         let ms = min(20_000, max(0, Int(wait.components.seconds * 1000 + wait.components.attoseconds / 1_000_000_000_000_000)))

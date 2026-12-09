@@ -36,6 +36,10 @@ public sealed record ThemeRoles
     public ThemeColor Info { get; }
     /// <summary>Background of a warning banner; ink stays at 7:1 and warning at 4.5:1 on it.</summary>
     public ThemeColor WarningSoft { get; }
+    /// <summary>Background of an error banner; ink stays at 7:1 and danger at 4.5:1 on it.</summary>
+    public ThemeColor DangerSoft { get; }
+    /// <summary>Background of an information banner; ink stays at 7:1 and info at 4.5:1 on it.</summary>
+    public ThemeColor InfoSoft { get; }
     /// <summary>Mica or a solid canvas (windows-app-v1 §3): the skin's, unless the app's own surfaces say otherwise.</summary>
     public WindowBackdrop Backdrop { get; }
 
@@ -101,6 +105,17 @@ public sealed record ThemeRoles
         Warning = State("#E8870E", banner);
         Success = State("#2E9E57");
         Info = State("#2F78D6");
+        // Error and information banners: the same tint, lowered until ink and the state read on it.
+        ThemeColor Soft(string hex, ThemeColor text)
+        {
+            var hue = ThemeColor.Hex(hex);
+            var tint = Surface.Mixed(hue, 0.14);
+            foreach (var amount in new[] { 0.12, 0.10, 0.08, 0.06, 0.04, 0.02, 0.0 })
+                if (ink.Contrast(tint) < 7 || text.Contrast(tint) < 4.5) tint = Surface.Mixed(hue, amount);
+            return tint;
+        }
+        DangerSoft = Soft("#E5372C", Danger);
+        InfoSoft = Soft("#2F78D6", Info);
     }
 
     /// <summary>The line color with the skin's opacity, as ARGB alpha 0…1.</summary>
@@ -113,7 +128,7 @@ public sealed record ThemeRoles
         ["ink"] = Ink, ["muted"] = Muted, ["accent"] = Accent, ["onAccent"] = OnAccent,
         ["accentText"] = AccentText, ["accentSoft"] = AccentSoft,
         ["danger"] = Danger, ["warning"] = Warning, ["success"] = Success, ["info"] = Info,
-        ["warningSoft"] = WarningSoft,
+        ["warningSoft"] = WarningSoft, ["dangerSoft"] = DangerSoft, ["infoSoft"] = InfoSoft,
     };
 
     /// <summary>

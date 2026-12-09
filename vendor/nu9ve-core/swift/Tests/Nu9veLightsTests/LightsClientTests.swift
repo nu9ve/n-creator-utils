@@ -2,86 +2,10 @@ import Darwin
 import Foundation
 import Testing
 @testable import Nu9veLights
+import Nu9veLightsTesting
 
-/// A fake agent: the `suite` engine's socket and its registry record, answering one frame per connection
-/// with what `answer` says for each method, and keeping every request it got.
-final class FakeAgent: @unchecked Sendable {
-    let folder: URL
-    let engines: URL
-    let path: String
-    private let listener: Int32
-    private let lock = NSLock()
-    private var requests: [[String: Any]] = []
-    private let answer: @Sendable (String, [String: Any]) -> [String: Any]
-
-    /// `answer` gives `["data": …]` or `["error": ["code": …, "message": …]]`.
-    init(capabilities: [String] = ["devices_v1", "lights_v1"], startUS: Int64? = nil, socketMode: mode_t = 0o600,
-         answer: @escaping @Sendable (String, [String: Any]) -> [String: Any]) throws {
-        folder = URL(fileURLWithPath: "/tmp/nu9ve-lights-\(UUID().uuidString.prefix(8))", isDirectory: true)
-        engines = folder.appendingPathComponent("engines")
-        try FileManager.default.createDirectory(at: engines, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        path = folder.appendingPathComponent("suite.sock").path
-        self.answer = answer
-        listener = socket(AF_UNIX, SOCK_STREAM, 0)
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes); $0[bytes.count] = 0 }
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        precondition(bound == 0 && listen(listener, 8) == 0)
-        chmod(path, socketMode)
-        let record: [String: Any] = [
-            "contract": "nu9ve-registry/1", "app": "suite", "app_version": "0.4.0", "pid": Int(getpid()),
-            "process_start_us": startUS ?? Self.ownStart(), "transport": ["kind": "unix", "path": path],
-            "engine": ["contract": "nu9ve-engine/1", "protocol": "nu9ve-suite/1", "engine": "rust", "version": "0.4.0"],
-            "capabilities": capabilities, "written_at": "2026-11-29T20:00:00Z"
-        ]
-        try JSONSerialization.data(withJSONObject: record).write(to: engines.appendingPathComponent("suite.json"))
-        Thread.detachNewThread { [self] in serve() }
-    }
-
-    static func ownStart() -> Int64 {
-        var info = proc_bsdinfo()
-        _ = proc_pidinfo(getpid(), PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size))
-        return Int64(info.pbi_start_tvsec) * 1_000_000 + Int64(info.pbi_start_tvusec)
-    }
-
-    private func serve() {
-        while true {
-            let fd = accept(listener, nil, nil)
-            if fd < 0 { return }
-            Thread.detachNewThread { [self] in
-                defer { close(fd) }
-                var header = [UInt8](repeating: 0, count: 4)
-                guard recv(fd, &header, 4, MSG_WAITALL) == 4 else { return }
-                let size = header.reduce(0) { $0 << 8 | Int($1) }
-                var payload = [UInt8](repeating: 0, count: size)
-                guard recv(fd, &payload, size, MSG_WAITALL) == size,
-                      let m = try? JSONSerialization.jsonObject(with: Data(payload)) as? [String: Any] else { return }
-                lock.withLock { requests.append(m) }
-                var reply = answer(m["method"] as? String ?? "", m["params"] as? [String: Any] ?? [:])
-                reply["id"] = m["id"]
-                reply["ok"] = reply["error"] == nil
-                let out = try! JSONSerialization.data(withJSONObject: reply)
-                let n = out.count
-                let frame = [UInt8(n >> 24), UInt8(n >> 16 & 0xff), UInt8(n >> 8 & 0xff), UInt8(n & 0xff)] + [UInt8](out)
-                _ = frame.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
-            }
-        }
-    }
-
-    var received: [[String: Any]] { lock.withLock { requests } }
-    func params(of method: String) -> [[String: Any]] {
-        received.filter { $0["method"] as? String == method }.map { $0["params"] as? [String: Any] ?? [:] }
-    }
-
-    func stop() {
-        shutdown(listener, SHUT_RDWR); close(listener)
-        try? FileManager.default.removeItem(at: folder)
-    }
-}
+/// The published fake agent, under the name these tests used.
+typealias FakeAgent = FakeLightsAgent
 
 func inventoryJSON() -> [String: Any] { [
     "contract": "nu9ve-lights/1", "revision": 7,
@@ -109,7 +33,7 @@ func inventoryJSON() -> [String: Any] { [
     defer { agent.stop() }
     #expect(LightsClient(engines: agent.engines).isAvailable)
     // A record whose process started at another time is from a process that is gone.
-    let stale = try FakeAgent(startUS: FakeAgent.ownStart() - 1) { _, _ in ["data": [:]] }
+    let stale = try FakeAgent(startUS: FakeAgent.ownStartUS() - 1) { _, _ in ["data": [:]] }
     defer { stale.stop() }
     #expect(!LightsClient(engines: stale.engines).isAvailable)
     // An agent before 0.4.0 serves no lights.
@@ -148,9 +72,11 @@ func inventoryJSON() -> [String: Any] { [
         case "lights_look_set", "lights_set": ["data": result]
         case "lights_look_release": ["data": ["hold": "rec", "transition_ms": 3000, "restored": [], "kept": ["hue:techo"], "queued": []]]
         case "lights_looks": ["data": ["favorites": ["recording"], "own": ["dim"], "chosen": [], "suite": ["relax"], "missing": [],
-                                       "looks": [["id": "recording", "title": "Grabación", "layer": "suite", "color": "#ff2020", "states": []],
+                                       "looks": [["id": "recording", "title": "Grabación", "layer": "suite", "color": "#ff2020",
+                                                  "states": [["target": "hue:room:sala", "state": ["on": true, "brightness": 100, "mirek": 233]],
+                                                             ["target": "kasa:8006A1", "state": ["on": true]]]],
                                                  ["id": "dim", "title": "Tenue", "layer": "app"],
-                                                 ["id": "relax", "title": "Relax", "layer": "suite"]],
+                                                 ["id": "relax", "title": "Relax", "layer": "suite", "scene": "hue:scene:leer"]],
                                        "transitions": [["id": "cut", "title": "Corte", "ms": 0]]]]
         default: ["error": ["code": "link_button", "message": "Pulsa el botón del puente Hue."]]
         }
@@ -160,6 +86,11 @@ func inventoryJSON() -> [String: Any] { [
     let view = try await lights.looks(app: "demo", profileID: "estudio")
     #expect(view.ordered.map(\.id) == ["recording", "dim", "relax"])
     #expect(view.look("recording")?.color == "#ff2020")
+    // A look's states come with it, so an editor needs no read of the layer's file (§4).
+    #expect(view.look("recording")?.states == [
+        LightsLookState(target: "hue:room:sala", state: LightState(on: true, brightness: 100, mirek: 233)),
+        LightsLookState(target: "kasa:8006A1", state: LightState(on: true))])
+    #expect(view.look("relax")?.states == nil && view.look("relax")?.scene == "hue:scene:leer")
     let r = try await lights.setLook("recording", app: "demo", transition: .fast, hold: "rec")
     #expect(r.queued == ["hue:techo"] && r.transitionMS == 300)
     // What the agent could not write comes back with its reason, to show it unchanged.
@@ -220,7 +151,8 @@ func inventoryJSON() -> [String: Any] { [
             if n == 1 {
                 usleep(100_000)   // the agent waits until something changes
                 return ["data": ["revision": after + 1, "reset": false, "events": [
-                    ["seq": after + 1, "type": "state", "fixture": "hue:techo", "state": ["on": false], "expected": true]]]]
+                    ["seq": after + 1, "type": "state", "fixture": "hue:techo", "state": ["on": false], "expected": true,
+                     "preview": NSNull()]]]]
             }
             if n == 2 { return ["data": ["revision": 99, "reset": true, "events": []]] }
             usleep(200_000)
@@ -234,12 +166,13 @@ func inventoryJSON() -> [String: Any] { [
     for await update in lights.watch() {
         switch update {
         case .inventory(let i): seen.append("inventory \(i.revision)")
-        case .events(let e): seen.append("events \(e.map(\.type).joined()) \(e.first?.expected == true)")
+        case .events(let e):
+            seen.append("events \(e.map(\.type).joined()) \(e.first?.expected == true) \(e.first?.previewSent == true)")
         case .unavailable: seen.append("unavailable")
         }
         if seen.count == 3 { break }
     }
-    #expect(seen == ["inventory 7", "events state true", "inventory 7"])
+    #expect(seen == ["inventory 7", "events state true true", "inventory 7"])
     let events = agent.params(of: "lights_events")
     #expect(events[0]["after"] as? Int == 7)
     #expect((events[0]["wait_ms"] as? Int ?? 0) > 0)
@@ -264,4 +197,52 @@ func inventoryJSON() -> [String: Any] { [
         #expect(e?.code == "engine_unavailable")
         break
     }
+}
+
+@Test func theFakeAgentGoesAwayCleanly() throws {
+    let agent = try FakeLightsAgent { _, _ in ["data": [:]] }
+    #expect(FileManager.default.fileExists(atPath: agent.engines.appendingPathComponent("suite.json").path))
+    agent.stop()
+    agent.stop()
+    #expect(!FileManager.default.fileExists(atPath: agent.folder.path))
+    #expect(!LightsClient(engines: agent.engines).isAvailable)
+    // A socket path past 104 bytes is refused, not cut.
+    let long = URL(fileURLWithPath: "/tmp/" + String(repeating: "x", count: 120), isDirectory: true)
+    #expect(throws: POSIXError.self) { try FakeLightsAgent(folder: long) { _, _ in [:] } }
+    try? FileManager.default.removeItem(at: long)
+}
+
+@Test func aStateEventSaysWhetherItBroughtItsColor() throws {
+    func event(_ json: String) throws -> LightsEvent { try JSONDecoder().decode(LightsEvent.self, from: Data(json.utf8)) }
+    let lit = try event(##"{"seq": 3, "type": "state", "fixture": "hue:techo", "state": {"mirek": 366}, "preview": "#ffc58f"}"##)
+    #expect(lit.preview == "#ffc58f" && lit.previewSent)
+    let off = try event(#"{"seq": 4, "type": "state", "fixture": "hue:techo", "state": {"on": false}, "preview": null}"#)
+    #expect(off.preview == nil && off.previewSent)
+    // An agent before 0.6.4: the app works the color out itself.
+    let old = try event(#"{"seq": 5, "type": "state", "fixture": "hue:techo", "state": {"on": true}}"#)
+    #expect(old.preview == nil && !old.previewSent)
+    #expect(try event(#"{"seq": 6, "type": "inventory"}"#).fixture == nil)
+}
+
+@Test func editsTheSuiteGroupsThroughTheAgent() async throws {
+    let agent = try FakeLightsAgent { method, params in
+        switch method {
+        case "lights_group_set": ["data": ["group": (params["group"] as? [String: Any])?["id"] ?? "", "created": true, "revision": 3]]
+        case "lights_group_delete": ["error": ["code": "in_use", "message": "Lo usan estos looks: suite.json:trabajo."]]
+        case "lights_groups_order": ["data": ["order": params["order"] ?? [], "revision": 4]]
+        default: ["error": ["code": "not_found", "message": ""]]
+        }
+    }
+    defer { agent.stop() }
+    let lights = LightsClient(engines: agent.engines)
+    let created = try await lights.setGroup(id: "suite:group:estudio", title: "Estudio", members: ["hue:techo", "kasa:8006A1"])
+    #expect(created)
+    let group = try #require(agent.params(of: "lights_group_set").first?["group"] as? [String: Any])
+    #expect(group["members"] as? [String] == ["hue:techo", "kasa:8006A1"] && group["title"] as? String == "Estudio")
+    try await lights.orderGroups(["suite:group:sala", "suite:group:estudio"])
+    #expect(agent.params(of: "lights_groups_order").first?["order"] as? [String] == ["suite:group:sala", "suite:group:estudio"])
+    await #expect(throws: LightsError(code: "in_use", message: "Lo usan estos looks: suite.json:trabajo.")) {
+        try await lights.deleteGroup("suite:group:estudio")
+    }
+    #expect(LightsClient.recordingHold == "suite:recording")
 }

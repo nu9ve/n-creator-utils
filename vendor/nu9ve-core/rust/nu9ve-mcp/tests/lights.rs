@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 pub struct Qa {
     pub root: PathBuf,
     pub world: PathBuf,
+    /// Every world, the first one being `world` (`NU9VE_QA_LIGHTS` lists them as PATH does).
+    worlds: Vec<PathBuf>,
     serve: Option<Child>,
 }
 
@@ -29,17 +31,39 @@ impl Qa {
             .env("NU9VE_DEVICE_FILE", self.root.join("device.json"))
             .env("NU9VE_ENGINES_DIR", self.engines())
             .env("NU9VE_VOLUMES_DIR", self.root.join("volumes"))
-            .env("NU9VE_QA_LIGHTS", &self.world);
+            .env(
+                "NU9VE_QA_LIGHTS",
+                std::env::join_paths(&self.worlds).unwrap(),
+            )
+            .env("NU9VE_RECORDING_DIR", self.root.join("recording"));
         c
     }
 
     pub fn start(root: &Path, world: &Value) -> Qa {
+        Self::start_worlds(root, std::slice::from_ref(world))
+    }
+
+    /// One fake protocol per world: a house with several brands.
+    pub fn start_worlds(root: &Path, worlds: &[Value]) -> Qa {
         std::fs::create_dir_all(root.join("volumes")).unwrap();
-        let path = root.join("lights-world.json");
-        std::fs::write(&path, world.to_string()).unwrap();
+        let paths: Vec<PathBuf> = worlds
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let name = if i == 0 {
+                    "lights-world.json".to_owned()
+                } else {
+                    format!("lights-world-{i}.json")
+                };
+                let path = root.join(name);
+                std::fs::write(&path, w.to_string()).unwrap();
+                path
+            })
+            .collect();
         let mut qa = Qa {
             root: root.to_path_buf(),
-            world: path,
+            world: paths[0].clone(),
+            worlds: paths,
             serve: None,
         };
         assert!(
@@ -99,9 +123,14 @@ impl Qa {
         writeln!(f, "{}", json!({"fixture": fixture, "state": state})).unwrap();
     }
 
-    /// What the fake protocol received: one JSON per command.
+    /// What the first fake protocol received: one JSON per command.
     pub fn sent(&self) -> Vec<Value> {
-        let mut sent = self.world.as_os_str().to_owned();
+        self.sent_to_world(0)
+    }
+
+    /// What the fake protocol of world `i` received.
+    pub fn sent_to_world(&self, i: usize) -> Vec<Value> {
+        let mut sent = self.worlds[i].as_os_str().to_owned();
         sent.push(".sent.ndjson");
         std::fs::read_to_string(PathBuf::from(sent))
             .unwrap_or_default()
@@ -319,6 +348,8 @@ fn the_agent_serves_lights_to_read() {
     assert_eq!(events["events"][0]["type"], "state");
     assert_eq!(events["events"][0]["fixture"], "hue:lampara");
     assert_eq!(events["events"][0]["state"], json!({"on": false}));
+    // Each `state` brings the color of what the light shows after it: none when off.
+    assert_eq!(events["events"][0]["preview"], Value::Null);
     assert_eq!(
         qa.ok("lights", json!({}))["fixtures"][1]["state"]["on"],
         false
@@ -509,6 +540,28 @@ fn the_agent_writes_states_looks_holds_and_scenes() {
     assert!(eventually(5, || fixture("hue:techo")["state"]
         == json!({"on": true, "brightness": 70, "mirek": 366})));
     assert!(eventually(5, || fixture("hue:techo")["expected"].is_null()));
+    // Both events, what is expected and what the bridge read, bring the color of the whole light (it was
+    // off, so nothing in `state` alone says it): the same `preview` the inventory gives once it lands.
+    let warm = nu9ve_lights::state::preview(&nu9ve_lights::State::read(
+        &json!({"on": true, "brightness": 70, "mirek": 366}),
+    ));
+    assert!(warm.is_some());
+    assert_eq!(fixture("hue:techo")["preview"], json!(warm));
+    let techo: Vec<Value> = qa.ok("lights_events", json!({"after": 0}))["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] == "state" && e["fixture"] == "hue:techo")
+        .cloned()
+        .collect();
+    let sent = techo.iter().rev().find(|e| e["expected"] == true).unwrap();
+    assert_eq!(sent["preview"], json!(warm));
+    let read = techo
+        .iter()
+        .rev()
+        .find(|e| e["expected"].is_null())
+        .unwrap();
+    assert_eq!(read["preview"], json!(warm));
     // The same again sends nothing.
     assert_eq!(
         qa.ok(
@@ -835,4 +888,321 @@ fn a_qa_agent_whose_folder_is_gone_stops() {
     }
     let _ = child.wait();
     assert!(stopped, "the orphan agent kept running");
+}
+
+/// Writes the recording signal of a producer (nu9ve-recording-v1 §2) as this test process: live while
+/// the test runs.
+fn recording_signal(qa: &Qa, state: &str, seq: u64) {
+    let dir = qa.root.join("recording");
+    std::fs::create_dir_all(&dir).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let me = nu9ve_recording::process(std::process::id()).unwrap();
+    let live = state != "idle";
+    let mut v = json!({"contract": "nu9ve-recording/1", "app": "demo", "app_version": "1.0", "pid": std::process::id(),
+        "process_start_us": me.start_us, "seq": seq, "state": state,
+        "session_id": if live { json!("ded6fcd1-7019-42e1-835e-c25896147a7f") } else { Value::Null },
+        "epoch": Value::Null, "epoch_wall_clock": Value::Null,
+        "captures": if live { json!(["screen"]) } else { json!([]) },
+        "ended_at": Value::Null, "written_at": "2026-12-08T18:00:00.000Z"});
+    if state == "recording" || state == "finalizing" {
+        v["epoch"] =
+            json!({"clock": "coremedia-host-clock", "value": 1, "timescale": 1_000_000_000});
+        v["epoch_wall_clock"] = json!("2026-12-08T18:00:00.000Z");
+    }
+    if state == "finalizing" {
+        v["ended_at"] = json!("2026-12-08T18:01:00.000Z");
+    }
+    let tmp = dir.join(".demo.json.tmp");
+    std::fs::write(&tmp, v.to_string()).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    std::fs::rename(&tmp, dir.join("demo.json")).unwrap();
+}
+
+fn mixed_worlds() -> [Value; 2] {
+    [
+        world(),
+        json!({"name": "kasa", "latency_ms": 5,
+            "fixtures": [{"id": "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F90", "name": "Letrero", "model": "KP125(US)",
+                          "capabilities": ["switch"], "state": {"on": false}}]}),
+    ]
+}
+
+#[test]
+fn the_agent_creates_orders_and_deletes_mixed_suite_groups() {
+    let tmp = tempfile::tempdir().unwrap();
+    let qa = Qa::start_worlds(tmp.path(), &mixed_worlds());
+    let letrero = "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F90";
+    let fixture = |id: &str| {
+        qa.ok("lights", json!({}))["fixtures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    assert!(eventually(5, || !fixture(letrero).is_null()
+        && !fixture("hue:techo").is_null()));
+
+    // A group of two brands, created by the agent: the inventory lists it and says so with an event.
+    let before = qa.ok("lights", json!({}))["revision"].as_u64().unwrap();
+    let r = qa.ok(
+        "lights_group_set",
+        json!({"group": {"id": "suite:group:estudio", "title": "Estudio",
+        "members": ["hue:techo", letrero]}}),
+    );
+    assert_eq!(
+        (r["group"].clone(), r["created"].clone()),
+        (json!("suite:group:estudio"), json!(true))
+    );
+    let groups = qa.ok("lights", json!({}))["groups"].clone();
+    assert!(
+        groups
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|g| g["id"] == "suite:group:estudio" && g["name"] == "Estudio")
+    );
+    let kinds: Vec<String> = qa.ok("lights_events", json!({"after": before}))["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["type"].as_str().map(str::to_owned))
+        .collect();
+    assert!(
+        kinds.contains(&"library".to_owned()) && kinds.contains(&"inventory".to_owned()),
+        "{kinds:?}"
+    );
+
+    // One command reaches both protocols.
+    let r = qa.ok(
+        "lights_set",
+        json!({"target": "suite:group:estudio", "state": {"on": true}}),
+    );
+    let mut queued: Vec<String> = r["queued"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q.as_str().unwrap().to_owned())
+        .collect();
+    queued.sort();
+    assert_eq!(queued, vec!["hue:techo".to_owned(), letrero.to_owned()]);
+    assert!(eventually(5, || fixture(letrero)["state"]["on"] == true
+        && fixture("hue:techo")["state"]["on"] == true));
+    assert!(qa.sent_to_world(1).iter().any(|c| c["target"] == letrero));
+
+    // A second group, then the order; a replacement keeps its place; other fields of the file stay.
+    qa.ok(
+        "lights_group_set",
+        json!({"group": {"id": "suite:group:sala", "title": "Sala", "members": ["hue:lampara"]}}),
+    );
+    let order = |qa: &Qa| -> Vec<String> {
+        qa.ok("lights_library", json!({"layer": "suite"}))["document"]["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|g| g["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(order(&qa), ["suite:group:estudio", "suite:group:sala"]);
+    qa.ok(
+        "lights_groups_order",
+        json!({"order": ["suite:group:sala", "suite:group:estudio"]}),
+    );
+    assert_eq!(order(&qa), ["suite:group:sala", "suite:group:estudio"]);
+    let r = qa.ok(
+        "lights_group_set",
+        json!({"group": {"id": "suite:group:estudio", "title": "Estudio grande",
+        "members": ["hue:techo", "hue:lampara", letrero]}}),
+    );
+    assert_eq!(r["created"], false);
+    assert_eq!(order(&qa), ["suite:group:sala", "suite:group:estudio"]);
+    assert_eq!(
+        qa.call(
+            "lights_groups_order",
+            json!({"order": ["suite:group:sala"]})
+        )
+        .unwrap_err()
+        .code,
+        "invalid_params"
+    );
+    assert_eq!(
+        qa.call(
+            "lights_group_set",
+            json!({"group": {"id": "hue:room:x", "title": "X", "members": ["hue:techo"]}})
+        )
+        .unwrap_err()
+        .code,
+        "invalid_params"
+    );
+    assert_eq!(
+        qa.call(
+            "lights_group_set",
+            json!({"group": {"id": "suite:group:x", "title": "X", "members": []}})
+        )
+        .unwrap_err()
+        .code,
+        "invalid_params"
+    );
+
+    // A group a look uses is not deleted; once no look uses it, it goes.
+    let mut doc = qa.ok("lights_library", json!({"layer": "suite"}))["document"].clone();
+    doc["looks"] = json!([{"id": "trabajo", "title": "Trabajo", "states": [{"target": "suite:group:estudio", "state": {"on": true}}]}]);
+    qa.ok(
+        "lights_library_write",
+        json!({"layer": "suite", "document": doc}),
+    );
+    let e = qa
+        .call(
+            "lights_group_delete",
+            json!({"group": "suite:group:estudio"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "in_use");
+    assert!(e.message.contains("suite.json:trabajo"), "{}", e.message);
+    qa.ok("lights_group_delete", json!({"group": "suite:group:sala"}));
+    assert_eq!(order(&qa), ["suite:group:estudio"]);
+    assert_eq!(
+        qa.call("lights_group_delete", json!({"group": "suite:group:sala"}))
+            .unwrap_err()
+            .code,
+        "not_found"
+    );
+
+    // An invalid suite file is never overwritten by a group edit.
+    std::fs::write(tmp.path().join("lights").join("suite.json"), b"{").unwrap();
+    assert_eq!(qa.call("lights_group_set", json!({"group": {"id": "suite:group:sala", "title": "Sala", "members": ["hue:lampara"]}})).unwrap_err().code, "invalid_params");
+    assert_eq!(
+        std::fs::read(tmp.path().join("lights").join("suite.json")).unwrap(),
+        b"{"
+    );
+}
+
+#[test]
+fn recording_puts_the_suite_look_and_stopping_gives_back_with_a_fade() {
+    let tmp = tempfile::tempdir().unwrap();
+    let qa = Qa::start_worlds(tmp.path(), &mixed_worlds());
+    let letrero = "kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F90";
+    let fixture = |id: &str| {
+        qa.ok("lights", json!({}))["fixtures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    assert!(eventually(5, || !fixture(letrero).is_null()
+        && !fixture("hue:techo").is_null()));
+    let suite = json!({"contract": "nu9ve-lights/1", "layer": "suite",
+        "looks": [{"id": "en-el-aire", "title": "EN EL AIRE", "color": "#ff2020",
+                   "states": [{"target": letrero, "state": {"on": true}},
+                              {"target": "hue:techo", "state": {"on": true, "brightness": 100, "mirek": 233}}]}],
+        "recording": {"look": "en-el-aire", "transition": "cut", "release": 1500}});
+    qa.ok(
+        "lights_library_write",
+        json!({"layer": "suite", "document": suite}),
+    );
+    let techo_before = fixture("hue:techo")["state"].clone();
+    assert_eq!(techo_before["on"], false);
+
+    // Preparing does not light it: only capturing does.
+    recording_signal(&qa, "preparing", 1);
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(
+        qa.ok("lights", json!({}))["holds"]
+            .get("suite:recording")
+            .is_none()
+    );
+
+    recording_signal(&qa, "recording", 2);
+    assert!(eventually(5, || fixture(letrero)["state"]["on"] == true));
+    assert!(eventually(5, || fixture("hue:techo")["state"]["mirek"] == 233));
+    let holds = qa.ok("lights", json!({}))["holds"].clone();
+    assert!(
+        holds["suite:recording"]
+            .as_array()
+            .is_some_and(|h| h.len() == 2),
+        "{holds}"
+    );
+    let put = qa
+        .sent()
+        .into_iter()
+        .rev()
+        .find(|c| c["target"] == "hue:techo")
+        .unwrap();
+    assert_eq!(put["transition_ms"], 0);
+
+    // An app cannot release the agent's hold.
+    assert_eq!(
+        qa.call("lights_look_release", json!({"hold": "suite:recording"}))
+            .unwrap_err()
+            .code,
+        "invalid_params"
+    );
+
+    // Finalizing is the end of capturing: everything goes back, with the release transition.
+    recording_signal(&qa, "finalizing", 3);
+    assert!(eventually(5, || fixture(letrero)["state"]["on"] == false));
+    assert!(eventually(5, || fixture("hue:techo")["state"]["on"] == false));
+    let back = qa
+        .sent()
+        .into_iter()
+        .rev()
+        .find(|c| c["target"] == "hue:techo")
+        .unwrap();
+    assert_eq!(back["transition_ms"], 1500);
+    assert_eq!(back["state"], json!({"on": false}));
+    assert!(
+        qa.ok("lights", json!({}))["holds"]
+            .get("suite:recording")
+            .is_none()
+    );
+    let events = qa.ok("lights_events", json!({"after": 0}))["events"].clone();
+    let events = events.as_array().unwrap();
+    assert!(events.iter().any(|e| e["type"] == "look"
+        && e["hold"] == "suite:recording"
+        && e["look"] == "en-el-aire"));
+    assert!(
+        events
+            .iter()
+            .any(|e| e["type"] == "released" && e["hold"] == "suite:recording")
+    );
+
+    // What the person changed by hand while recording stays as they left it.
+    recording_signal(&qa, "recording", 4);
+    assert!(eventually(5, || fixture("hue:techo")["state"]["on"]
+        == true
+        && fixture("hue:techo")["expected"].is_null()));
+    qa.by_hand("hue:techo", json!({"brightness": 40}));
+    assert!(eventually(
+        5,
+        || fixture("hue:techo")["state"]["brightness"] == 40
+    ));
+    recording_signal(&qa, "idle", 5);
+    assert!(eventually(5, || fixture(letrero)["state"]["on"] == false));
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(fixture("hue:techo")["state"]["on"], true);
+
+    // A suite file whose trigger names a look it does not have is not valid.
+    let bad = json!({"contract": "nu9ve-lights/1", "layer": "suite", "looks": [], "recording": {"look": "nada"}});
+    let e = qa
+        .call(
+            "lights_library_write",
+            json!({"layer": "suite", "document": bad}),
+        )
+        .unwrap_err();
+    assert!(
+        e.message.contains("unknown_recording_look"),
+        "{}",
+        e.message
+    );
 }

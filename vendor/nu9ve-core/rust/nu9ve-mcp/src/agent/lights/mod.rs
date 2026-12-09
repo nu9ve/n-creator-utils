@@ -5,6 +5,7 @@
 //! In QA (`NU9VE_AGENT_DIR`) nothing touches the network: only `NU9VE_QA_LIGHTS` (the fake protocol of
 //! nu9ve-lights) serves lights.
 
+mod groups;
 mod store;
 mod write;
 
@@ -27,7 +28,7 @@ use std::time::{Duration, Instant};
 
 pub const CAPABILITY: &str = "lights_v1";
 /// §8: the methods, and the level of each as an MCP tool (`None`: not a tool).
-pub const METHODS: [(&str, Option<&str>); 9] = [
+pub const METHODS: [(&str, Option<&str>); 12] = [
     ("lights", Some("read")),
     ("lights_events", None),
     ("lights_looks", Some("read")),
@@ -37,6 +38,9 @@ pub const METHODS: [(&str, Option<&str>); 9] = [
     ("lights_set", Some("act")),
     ("lights_pair", Some("act")),
     ("lights_library_write", Some("edit")),
+    ("lights_group_set", Some("edit")),
+    ("lights_group_delete", Some("edit")),
+    ("lights_groups_order", Some("edit")),
 ];
 const EVENTS_KEPT: usize = 256;
 const MAX_WAIT_MS: u64 = 20_000;
@@ -161,7 +165,13 @@ impl Model {
             self.expected.remove(fixture);
         }
         if changed {
-            let mut e = json!({"type": "state", "fixture": fixture, "state": state.to_json()});
+            // §8: the color of what it shows after this read, with what is still on its way.
+            let shown = match self.expected.get(fixture) {
+                Some((e, _)) => now.merge(e),
+                None => now,
+            };
+            let mut e = json!({"type": "state", "fixture": fixture, "state": state.to_json(),
+                               "preview": nu9ve_lights::state::preview(&shown)});
             if let Some(r) = reach {
                 e["reachable"] = json!(r);
             }
@@ -543,9 +553,15 @@ pub struct Service {
     shared: Arc<Shared>,
     dir: PathBuf,
     library: PathBuf,
+    /// One read-modify-write of a library file at a time (§5.1).
+    library_lock: Mutex<()>,
     drivers: Mutex<Vec<Driver>>,
     stop: Arc<AtomicBool>,
     discovery: Mutex<Option<JoinHandle<()>>>,
+    /// §6.1: the thread that follows the recording signal, and how to wake it to stop.
+    recording: Mutex<Option<JoinHandle<()>>>,
+    #[cfg(target_os = "macos")]
+    recording_stopper: Mutex<Option<super::watch::Stopper>>,
 }
 
 impl Drop for Service {
@@ -557,8 +573,33 @@ impl Drop for Service {
         if let Some(t) = self.discovery.lock().ok().and_then(|mut d| d.take()) {
             let _ = t.join();
         }
+        #[cfg(target_os = "macos")]
+        if let Some(s) = self
+            .recording_stopper
+            .lock()
+            .ok()
+            .and_then(|mut s| s.take())
+        {
+            s.stop();
+        }
+        if let Some(t) = self.recording.lock().ok().and_then(|mut r| r.take()) {
+            let _ = t.join();
+        }
     }
 }
+
+/// nu9ve-recording-v1 §1: `NU9VE_RECORDING_DIR` (absolute), or `recording/` beside the agent folder, as the
+/// surface reads it.
+pub fn recording_dir(agent_dir: &Path) -> Option<PathBuf> {
+    match std::env::var_os("NU9VE_RECORDING_DIR") {
+        Some(d) => Some(PathBuf::from(d)).filter(|p| p.is_absolute()),
+        None => Some(agent_dir.parent().unwrap_or(agent_dir).join("recording")),
+    }
+}
+
+/// While something records, the signal is read again this often too: a producer that dies leaves its
+/// file in `recording`, and no write says so (nu9ve-recording-v1 §4).
+const RECORDING_RECHECK: Duration = Duration::from_secs(5);
 
 /// §5: `NU9VE_LIGHTS_DIR` (absolute), or `lights/` beside the agent folder.
 pub fn library_dir(agent_dir: &Path) -> PathBuf {
@@ -584,17 +625,27 @@ impl Service {
             }),
             dir: agent_dir.to_path_buf(),
             library: library_dir(agent_dir),
+            library_lock: Mutex::new(()),
             drivers: Mutex::new(Vec::new()),
             stop: Arc::new(AtomicBool::new(false)),
             discovery: Mutex::new(None),
+            recording: Mutex::new(None),
+            #[cfg(target_os = "macos")]
+            recording_stopper: Mutex::new(None),
         });
-        if let Some(path) = fake.filter(|_| qa) {
-            match nu9ve_lights::fake::FakeProtocol::from_file(&path) {
-                Ok(p) => {
-                    let name = p.name().to_owned();
-                    service.add(format!("qa:{name}"), &name, None, Box::new(p));
+        if let Some(dir) = recording_dir(agent_dir) {
+            service.follow_recording(dir);
+        }
+        // One fake protocol per file; several, separated as in PATH, give a house with several brands.
+        if let Some(paths) = fake.filter(|_| qa) {
+            for path in std::env::split_paths(&paths) {
+                match nu9ve_lights::fake::FakeProtocol::from_file(&path) {
+                    Ok(p) => {
+                        let name = p.name().to_owned();
+                        service.add(format!("qa:{name}"), &name, None, Box::new(p));
+                    }
+                    Err(e) => log(&format!("lights: {e}")),
                 }
-                Err(e) => log(&format!("lights: {e}")),
             }
             return Some(service);
         }
@@ -625,6 +676,57 @@ impl Service {
             *d = thread;
         }
         Some(service)
+    }
+
+    /// §6.1: follows the recording signal in `dir` and tells `recording_changed` each time capturing
+    /// starts or stops. By kqueue on macOS (nothing polls while nothing records); elsewhere it reads the
+    /// folder every few seconds.
+    fn follow_recording(self: &Arc<Self>, dir: PathBuf) {
+        let weak = Arc::downgrade(self);
+        let stop = self.stop.clone();
+        #[cfg(target_os = "macos")]
+        let watcher = super::watch::Watcher::new(vec![dir.clone()]).ok();
+        #[cfg(target_os = "macos")]
+        if let (Some(w), Ok(mut s)) = (&watcher, self.recording_stopper.lock()) {
+            *s = Some(w.stopper());
+        }
+        let thread = std::thread::Builder::new()
+            .name("nu9ve lights recording".into())
+            .spawn(move || {
+                #[cfg(target_os = "macos")]
+                let mut watcher = watcher;
+                let mut capturing = false;
+                loop {
+                    if stop.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let now = nu9ve_recording::read_dir(&dir).capturing;
+                    if now != capturing {
+                        capturing = now;
+                        let Some(s) = weak.upgrade() else { return };
+                        s.recording_changed(now);
+                    }
+                    let limit = capturing.then_some(RECORDING_RECHECK);
+                    #[cfg(target_os = "macos")]
+                    if let Some(w) = watcher.as_mut() {
+                        if w.wait_for(limit) == super::watch::Wait::Stopped {
+                            return;
+                        }
+                        continue;
+                    }
+                    let until = Instant::now() + limit.unwrap_or(Duration::from_secs(2));
+                    while Instant::now() < until {
+                        if stop.load(Ordering::SeqCst) {
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_millis(200));
+                    }
+                }
+            })
+            .ok();
+        if let Ok(mut r) = self.recording.lock() {
+            *r = thread;
+        }
     }
 
     fn add(&self, key: String, name: &str, bridge: Option<Bridge>, p: Box<dyn Protocol>) {
@@ -1095,6 +1197,9 @@ impl Service {
             "lights_look_set" => self.look_set(args),
             "lights_look_release" => self.release(args),
             "lights_library_write" => self.library_write(args),
+            "lights_group_set" => self.group_set(args),
+            "lights_group_delete" => self.group_delete(args),
+            "lights_groups_order" => self.groups_order(args),
             _ => Err(RpcError::new("not_found", "No hay ese método.")),
         }
     }
@@ -1206,6 +1311,15 @@ pub fn tools() -> Vec<Value> {
         json!({"name": "lights_library_write", "title": "Guardar looks", "level": "edit",
             "description": "Escribe entero el archivo de una capa de la biblioteca de luces (suite, app o perfil). Se deshace escribiendo el anterior, que da lights_library.",
             "input_schema": {"type": "object", "properties": {"layer": {"enum": ["suite", "app", "profile"]}, "app": app, "profile_id": profile, "document": {"type": "object"}}, "required": ["layer", "document"], "additionalProperties": false}}),
+        json!({"name": "lights_group_set", "title": "Guardar un grupo de luces", "level": "edit",
+            "description": "Crea un grupo de la suite (suite:group:<nombre>) con su título y sus aparatos, de cualquier marca, o reemplaza el que tiene ese id, en su lugar. Se deshace con lights_group_delete o volviendo a guardar el anterior.",
+            "input_schema": {"type": "object", "properties": {"group": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^suite:group:[a-z0-9][a-z0-9-]{0,47}$"}, "title": {"type": "string"}, "members": {"type": "array", "items": {"type": "string"}}}, "required": ["id", "title", "members"], "additionalProperties": false}}, "required": ["group"], "additionalProperties": false}}),
+        json!({"name": "lights_group_delete", "title": "Borrar un grupo de luces", "level": "edit",
+            "description": "Borra un grupo de la suite que ningún look usa; si alguno lo usa, responde in_use con sus nombres.",
+            "input_schema": {"type": "object", "properties": {"group": {"type": "string"}}, "required": ["group"], "additionalProperties": false}}),
+        json!({"name": "lights_groups_order", "title": "Ordenar los grupos de luces", "level": "edit",
+            "description": "Pone los grupos de la suite en el orden dado: cada uno una vez.",
+            "input_schema": {"type": "object", "properties": {"order": {"type": "array", "items": {"type": "string"}}}, "required": ["order"], "additionalProperties": false}}),
         json!({"name": "lights_pair", "title": "Emparejar un puente Hue", "level": "act",
             "description": "Empareja un puente Hue encontrado en la red. La persona tiene que pulsar el botón del puente antes; si no, responde link_button y se puede reintentar.",
             "input_schema": {"type": "object", "properties": {"bridge": {"type": "string", "pattern": "^hue:bridge:[A-Za-z0-9._-]{1,64}$"}}, "required": ["bridge"], "additionalProperties": false}}),

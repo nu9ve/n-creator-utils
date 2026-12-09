@@ -1,6 +1,6 @@
 [package]
 name = "nu9ve-kasa"
-description = "TP-Link Kasa for the suite's lights (nu9ve-lights-v1): discovery on UDP 9999 and 20002, reading over TCP 9999, model, firmware and whether a device needs KLAP"
+description = "TP-Link Kasa for the suite's lights (nu9ve-lights-v1): discovery on UDP 9999, 20002 and 20004, reading over TCP 9999, model, firmware and whether a device needs KLAP"
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.0"

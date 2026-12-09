@@ -92,7 +92,7 @@ En `~/Library/Application Support/nu9ve/lights/` (en Windows, `%LOCALAPPDATA%\nu
 
 | Archivo | `layer` | Qué guarda |
 | --- | --- | --- |
-| `suite.json` | `suite` | *Looks*, transiciones y **grupos de la suite** (`groups`: `id`, `title`, `members` de 1 a 128 aparatos) de todas las apps |
+| `suite.json` | `suite` | *Looks*, transiciones, **grupos de la suite** (`groups`: `id`, `title`, `members` de 1 a 128 aparatos de cualquier marca) y el disparador de grabación (`recording`, §5.1) de todas las apps |
 | `<app>.json` | `app` | Los *looks* y transiciones propios de la app y su `selection`: `show` (los globales que muestra, en orden) y `favorites` (los que van primero, en el Launchpad y el menú) |
 | `<perfil>/<app>.json` | `profile` | Lo mismo para un perfil ([`nu9ve-profile-v1`](nu9ve-profile-v1.md)) |
 
@@ -111,6 +111,12 @@ En `~/Library/Application Support/nu9ve/lights/` (en Windows, `%LOCALAPPDATA%\nu
   4. La vista: `favorites` (en su orden), `own` (los propios que no son favoritos), `chosen` (los de la suite en `show` que no son favoritos) y `suite` («Todos los de la suite»: los demás, en el orden del archivo). Los ids de la selección que no existen se omiten y se listan en `missing`.
   5. Transiciones: las tres fijas, las de la suite y las propias (un id propio reemplaza al de la suite).
 - La app guarda **referencias por id**: cambiar «Relax» en la suite lo cambia en todas. Para una versión propia, se copia a la capa de la app con otro id y `origin`.
+### 5.1 Grupos de la suite y disparador de grabación en `suite.json`
+
+- **Grupos mixtos.** Un grupo de la suite junta aparatos de cualquier marca (`hue:…`, `kasa:…`, después `dmx:…`). Al pedirle un estado, el agente lo reparte por aparato a la cola de su protocolo (§7): un pedido, varios puentes. Sus ids no se repiten (`duplicate_group`).
+- **Debe — editarlos por el agente, uno a la vez** (desde el agente 0.6.6), para que una app no tenga que reescribir el archivo entero: `lights_group_set` crea un grupo o reemplaza el del mismo id **en su lugar**; `lights_group_delete` lo borra, y responde `in_use` con los *looks* de cualquier capa que lo nombran (`<archivo>:<look>`), porque un *look* con un destino que ya no existe quedaría en `skipped` sin que nadie lo vea; `lights_groups_order` los pone en el orden dado, cada uno una vez. Los tres conservan el resto del archivo, nunca sobrescriben un `suite.json` inválido y avisan con un evento `library` y uno `inventory` (el inventario lista los grupos de la suite en el orden del archivo).
+- **`recording`** (opcional, sólo en `suite.json`): `{"look": "<id>", "transition": <id o ms>, "release": <id o ms>}`, el disparador de grabación de §6.1. `look` es un *look* del mismo archivo (`unknown_recording_look`); `transition` (por omisión, la del *look* o `fast`) y `release` (por omisión `slow`) son ids de transición o milisegundos de 0 a 600 000 (`bad_recording`).
+
 - Un paquete de *looks* para instalar cabe como extensión de nivel 1 ([extensiones §0](nu9ve-extension-v1.md#0-para-qué-y-para-qué-no)), que el agente suma a la capa que diga; la biblioteca del día a día no es una extensión.
 
 ## 6. Retenciones: restaurar al soltar
@@ -123,6 +129,16 @@ Un disparador temporal (grabar, un destello) pone un *look* con `hold` (un nombr
 - Volver a apagado sólo apaga (§3): el brillo y el color que tenía apagada no se tocan.
 - Con una escena del puente no se sabe de antemano qué pide: su `applied` es desconocido y al soltar siempre restaura.
 - Las retenciones viven en la memoria del agente: si el agente se reinicia, se pierden y nada se restaura.
+
+### 6.1 Disparador de grabación
+
+Al grabar se enciende un *look* («EN EL AIRE») y al detener todo vuelve, con fundido. Lo hace el **agente**, no la app que graba, para que valga con cualquier productor de [`nu9ve-recording-v1`](nu9ve-recording-v1.md) y aunque la app que configuró las luces esté cerrada.
+
+- **Debe:** el agente sigue la señal de grabación (su carpeta, como la superficie: `NU9VE_RECORDING_DIR` o `recording/` junto a la del agente). Cuando `capturing` pasa a verdadero (algún archivo vivo en `recording`; `preparing` todavía no), pone el `look` de `recording` (§5.1) con su `transition` bajo la retención **`suite:recording`**; cuando pasa a falso (`finalizing`, `idle` o un productor que ya no vive), la suelta con `release`. Restaurar sigue la §6: lo que la persona cambió a mano mientras tanto se queda como lo dejó.
+- `suite:recording` lleva `:`, que no cabe en la retención de una app: ninguna puede tomarla ni soltarla por error (`lights_look_release` la rechaza con `invalid_params`). Sale en `holds` del inventario y en los eventos `look` y `released`, con `app: null`.
+- Sin `recording` en `suite.json`, grabar no cambia ninguna luz; si se quita mientras se graba, al detener igual se devuelve lo que se tomó.
+- En macOS el agente vigila la carpeta por kqueue: nada sondea mientras nadie graba. Mientras se graba la relee cada 5 s, porque un productor que muere deja su archivo en `recording` sin escribir nada más. Donde no hay kqueue, la relee cada 2 s.
+- La app que configura la grabación (Stalker) escribe `recording` en la capa suite con `lights_library_write`, y deja de poner y soltar el *look* por su cuenta.
 
 ## 7. Cola por puente
 
@@ -146,14 +162,17 @@ Decisión del usuario (2026-11-29): las luces van por el **motor `suite`** del a
 | `lights_set` | act | `target`, `state`, `transition` opcional, `hold` opcional | Como `lights_look_set` |
 | `lights_pair` | act | `bridge` | `{"bridge", "state": "paired"}` |
 | `lights_library_write` | edit | `layer`, `app`/`profile_id` según la capa, `document` | `{"written": true, "revision"}` |
+| `lights_group_set` | edit | `group` (`{"id", "title", "members"}`) | `{"group", "created", "revision"}` |
+| `lights_group_delete` | edit | `group` (id) | `{"group", "deleted": true, "revision"}`; `in_use` si un *look* lo nombra, `not_found` si no existe |
+| `lights_groups_order` | edit | `order` (todos los ids, cada uno una vez) | `{"order", "revision"}` |
 
 - `transition` es el id de una transición que la app ve (§5) o un entero de milisegundos (0–600 000). Sin ella: la del *look*, o `fast`; al soltar, `slow`.
 - `queued` son los aparatos, grupos o escenas a los que se mandó o se mandará algo; `unreachable`, los de `queued` que ahora no están al alcance (se les manda al volver, §7); `skipped`, los que no se pudo, cada uno `{"target", "reason"}` con su motivo (`not_found`; `unsupported`: no pueden nada de lo pedido, o el agente no puede escribirlos ahora). Para un aparato con `writable: false`, el elemento lleva además `code` y `message`, los de su `read_only` (§2). Ya estar como se pide no es `skipped`: simplemente no se manda nada. Un destino que no existe en absoluto es `not_found`.
 - **Debe:** lo que va en `skipped` no se manda, no se retiene y no cambia nada de lo que el agente publica de él. La app lo muestra como está, nunca como cambiado.
 - **Debe:** al encolar, el agente guarda lo que espera que muestre cada luz en `expected` (§2) y lo avisa con un evento `state` con `expected: true`: un pad pinta su LED sin esperar al aparato, y el *look* siguiente se compara con lo leído más lo que va en camino. `state` no cambia hasta que el aparato lo confirma: tras escribir, el agente lo vuelve a leer (Kasa) o espera su evento (Hue). La lectura gana: si el aparato no cambió, `state` lo dice y `expected` se borra. Un comando que no se pudo mandar después de sus reintentos borra su `expected` y da `failed`; lo esperado que nadie confirma en 15 s se olvida.
-- **Eventos.** El motor `suite` responde una vez por conexión, así que los eventos se piden: `lights_events` espera hasta `wait_ms` a que la revisión pase de `after` y devuelve los eventos desde ahí. Tipos: `state` (`fixture`, `state` con lo que cambió, `reachable`; `expected: true` cuando es lo que el agente espera tras mandar, antes de que el puente lo confirme), `bridge` (`bridge`, `bridge_state` y, si falla, `error` con su código), `inventory` (se agregó, quitó o renombró algo: leer `lights` de nuevo), `library` (`layer`, `app`, `profile_id`), `look` (`look`, `scene` o `target`, `app`, `hold`, `transition_ms`), `released` (`hold`) y `failed` (`target`, `code`: un comando que no se pudo mandar después de sus reintentos). El agente guarda los últimos 256; si `after` es más viejo, responde `reset: true` y el cliente vuelve a leer `lights`.
+- **Eventos.** El motor `suite` responde una vez por conexión, así que los eventos se piden: `lights_events` espera hasta `wait_ms` a que la revisión pase de `after` y devuelve los eventos desde ahí. Tipos: `state` (`fixture`, `state` con lo que cambió, `reachable`; `expected: true` cuando es lo que el agente espera tras mandar, antes de que el puente lo confirme; desde el agente 0.6.4, `preview`: el color de §2 de **toda** la luz tras el evento, con lo que sigue en camino, o `null` si queda apagada, para pintar un LED sin volver a leer `lights`), `bridge` (`bridge`, `bridge_state` y, si falla, `error` con su código), `inventory` (se agregó, quitó o renombró algo: leer `lights` de nuevo), `library` (`layer`, `app`, `profile_id`), `look` (`look`, `scene` o `target`, `app`, `hold`, `transition_ms`), `released` (`hold`) y `failed` (`target`, `code`: un comando que no se pudo mandar después de sus reintentos). El agente guarda los últimos 256; si `after` es más viejo, responde `reset: true` y el cliente vuelve a leer `lights`.
 - **Por MCP,** `nu9ve mcp` los muestra como `suite_lights`, `suite_lights_looks`, `suite_lights_library`, `suite_lights_look_set`… con su nivel: leer, actuar (una confirmación cada vez, `grant: "act"`) y editar (`grant: "edit"`, y queda en `changes.ndjson`). `lights_events` no es una herramienta.
-- **Errores** (código del sobre de [motor §5](nu9ve-engine-v1.md)): `invalid_params` (con el problema de §3 a §5 en el mensaje), `not_found` (*look*, escena, destino o puente que no existe), `unreachable` (el puente no contesta), `needs_pairing`, `link_button` (al emparejar: falta pulsar el botón del puente; se reintenta), `pin_mismatch` (el puente presentó otro certificado, §9), `unsupported` (el protocolo no puede: escribir un Kasa con KLAP en v1), `rejected` (sólo en `failed`: el aparato contestó que no, como el `err_code` de un Kasa) y `permission_denied` (por MCP sin el permiso del nivel).
+- **Errores** (código del sobre de [motor §5](nu9ve-engine-v1.md)): `invalid_params` (con el problema de §3 a §5 en el mensaje), `not_found` (*look*, escena, destino o puente que no existe), `unreachable` (el puente no contesta), `needs_pairing`, `link_button` (al emparejar: falta pulsar el botón del puente; se reintenta), `pin_mismatch` (el puente presentó otro certificado, §9), `unsupported` (el protocolo no puede: escribir un Kasa con KLAP en v1), `rejected` (sólo en `failed`: el aparato contestó que no, como el `err_code` de un Kasa), `in_use` (borrar un grupo que un *look* nombra, §5.1) y `permission_denied` (por MCP sin el permiso del nivel).
 - **Debe:** una app sin `lights_v1` en el registro del agente no muestra Luces; nunca le habla a un puente por su cuenta: dos dueños de un puente es justo lo que se evita.
 
 ## 9. Emparejado, certificado y secretos
@@ -165,7 +184,7 @@ Decisión del usuario (2026-11-29): las luces van por el **motor `suite`** del a
 
 ## 10. Kasa
 
-- **Descubrimiento:** `get_sysinfo` cifrado (XOR, clave inicial 171) por UDP al puerto 9999, y la consulta de 16 bytes del protocolo nuevo al 20002. El primero contesta en los aparatos con el protocolo antiguo; el segundo dice `device_model` y `encrypt_type` en los que usan KLAP.
+- **Descubrimiento:** `get_sysinfo` cifrado (XOR, clave inicial 171) por UDP al puerto 9999, y el protocolo nuevo (TDP) al 20002 y al 20004 con dos preguntas: la cabecera fija de 16 bytes y, desde el agente 0.6.5, la sonda de versión 2 que lleva una llave RSA pública (`{"params": {"rsa_key": …}}`, con su largo y el CRC-32 en la cabecera). El firmware nuevo sólo contesta la sonda con llave. El primer puerto contesta en los aparatos con el protocolo antiguo; el nuevo dice `device_model` y `encrypt_type`. Vectores: [`data/lights/kasa-discovery-v1.json`](../data/lights/kasa-discovery-v1.json).
 - **Debe:** se pregunta desde **cada interfaz IPv4 activa** (no la de bucle, ni enlace local, ni un punto a punto como una VPN), con un socket ligado a su dirección, a su propio *broadcast* y a `255.255.255.255`. Una sola pregunta a `255.255.255.255` sale por una interfaz y no ve los aparatos de la otra red. Una interfaz que no puede mandar no esconde a las demás.
 - **Debe:** en 20002 sólo cuentan los tipos `IOT.*` y `SMART.*`. Otros que contestan ahí (los nodos de un Deco, `HOMEWIFISYSTEM`) no son aparatos.
 - **Lectura:** TCP 9999 con largo de 4 bytes y el mismo XOR. Da modelo (`model`), firmware (`sw_ver`), nombre (`alias`), si es luz o enchufe, y su estado.
@@ -188,7 +207,7 @@ macOS 15 pide el permiso «Red local» la primera vez que un proceso habla con o
 
 ## 11. QA
 
-- **Debe:** en QA (`NU9VE_AGENT_DIR`) el agente **no** toca la red: sólo sirve luces si `NU9VE_QA_LIGHTS` nombra un archivo del protocolo falso de `nu9ve-lights` (aparatos, grupos, escenas, latencia). Cada comando que recibe va a `<archivo>.sent.ndjson`; una línea agregada a `<archivo>.hand.ndjson` (`{"fixture", "state"}`) es un cambio a mano.
+- **Debe:** en QA (`NU9VE_AGENT_DIR`) el agente **no** toca la red: sólo sirve luces si `NU9VE_QA_LIGHTS` nombra un archivo del protocolo falso de `nu9ve-lights` (aparatos, grupos, escenas, latencia), o varios separados como en `PATH`, uno por marca, para una casa con grupos mixtos. Cada comando que recibe va a `<archivo>.sent.ndjson`; una línea agregada a `<archivo>.hand.ndjson` (`{"fixture", "state"}`) es un cambio a mano.
 - Los crates de protocolo se prueban con un puente y un aparato falsos en `127.0.0.1`. El puente y los Kasa reales, a mano (los README de `nu9ve-hue` y `nu9ve-kasa`).
 
 ## 12. Ejemplos

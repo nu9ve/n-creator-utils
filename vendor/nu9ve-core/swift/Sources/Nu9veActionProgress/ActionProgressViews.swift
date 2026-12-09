@@ -9,58 +9,91 @@ import SwiftUI
 /// Size 1, the screen: it replaces the view the action started from. Running, it says what is done, the file
 /// in hand, one bar that is always visible and a short log behind a disclosure. Finished, it gives way to the
 /// closing (`ActionClosingView`).
+///
+/// It is centered both ways in the area it fills and never wider than `maxContentWidth`; when the detail does not
+/// fit, the area scrolls. With a `run` of several steps (§4.1) the one bar is the whole run's, and the line under
+/// it says the step and the total, so the screen never shows two bars.
 public struct ActionProgressScreen<Actions: View>: View {
+    /// The widest the screen's content gets, in points (nu9ve-action-v1 §4.1): the travel, the bar and the detail.
+    nonisolated public static var maxContentWidth: Double { 560 }
+
     @Environment(\.actionProgressStyle) private var style
     let snapshot: ActionSnapshot
     let title: LocalizedStringKey?
     let note: LocalizedStringKey?
+    let run: ActionRun?
     let actions: Actions
     @State private var showDetails = false
 
     /// `title`: a concrete verb («Copiando y verificando finales»); nil uses the record's `label`.
-    /// `note`: what happens if it is paused or cancelled. `actions`: the app's buttons (Cancelar, Pausar),
-    /// shown while it runs and, under the closing, once it ends.
+    /// `note`: what happens if it is paused or cancelled. `run`: the step and the count when this action is one step
+    /// of several. `actions`: the app's buttons (Cancelar, Pausar), shown while it runs and, under the closing, once
+    /// it ends.
     public init(_ snapshot: ActionSnapshot, title: LocalizedStringKey? = nil, note: LocalizedStringKey? = nil,
-                @ViewBuilder actions: () -> Actions) {
+                run: ActionRun? = nil, @ViewBuilder actions: () -> Actions) {
         self.snapshot = snapshot
         self.title = title
         self.note = note
+        self.run = run
         self.actions = actions()
     }
 
     public var body: some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 0)
-            if snapshot.display.isFinished {
-                ActionClosingView(snapshot)
-            } else {
-                running
+        GeometryReader { area in
+            ScrollView(.vertical) {
+                VStack(spacing: 18) {
+                    if snapshot.display.isFinished {
+                        ActionClosingView(snapshot)
+                    } else {
+                        running
+                    }
+                    actions
+                }
+                .frame(maxWidth: Self.maxContentWidth)
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: area.size.height)
             }
-            actions
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var running: some View {
+        let total = run.flatMap { $0.isShown ? $0 : nil }
         VStack(spacing: 6) {
-            headline.font(.title3.weight(.semibold)).foregroundStyle(style.ink)
+            headline.font(.title3.weight(.semibold)).foregroundStyle(style.ink).multilineTextAlignment(.center)
             ActionStatusLine(snapshot: snapshot).font(.callout)
         }
-        ActionTravel(record: snapshot.record).frame(height: 120).frame(maxWidth: 560)
+        ActionTravel(record: snapshot.record).frame(height: 120)
         VStack(spacing: 8) {
-            ActionProgressBar(fraction: snapshot.fraction).frame(maxWidth: 560)
+            if let total {
+                ActionProgressBar(fraction: total.fraction(step: snapshot.fraction))
+                    .accessibilityLabel(Text("Avance del recorrido"))
+                Text(verbatim: Self.runLine(total, snapshot))
+                    .font(.caption.monospacedDigit()).foregroundStyle(style.muted)
+            } else {
+                ActionProgressBar(fraction: snapshot.fraction)
+            }
             Text(verbatim: ActionText.summary(snapshot)).font(.caption.monospacedDigit()).foregroundStyle(style.muted)
         }
         if let note {
-            Text(note).font(.caption).foregroundStyle(style.muted).multilineTextAlignment(.center).frame(maxWidth: 520)
+            Text(note).font(.caption).foregroundStyle(style.muted).multilineTextAlignment(.center)
         }
         DisclosureGroup(isExpanded: $showDetails) { ActionDetails(record: snapshot.record) } label: {
             Text("Detalle").font(.callout).foregroundStyle(style.ink)
         }
         .tint(style.ink)
-        .frame(maxWidth: 560)
+    }
+
+    /// «Paso 2 de 6 · este paso 25 % · total 20 %»: the step's own percent only when it has a total. Public for an
+    /// app that says the run elsewhere (a compact panel, the title bar).
+    nonisolated public static func runLine(_ run: ActionRun, _ snapshot: ActionSnapshot) -> String {
+        var parts = [String(localized: "Paso \(min(max(run.position, 1), run.steps)) de \(run.steps)")]
+        if let step = snapshot.fraction {
+            parts.append(String(localized: "este paso \(Int(min(max(step, 0), 1) * 100))\u{00A0}%"))
+        }
+        parts.append(String(localized: "total \(run.percent(step: snapshot.fraction))\u{00A0}%"))
+        return parts.joined(separator: " · ")
     }
 
     private var headline: Text {
@@ -71,8 +104,9 @@ public struct ActionProgressScreen<Actions: View>: View {
 }
 
 extension ActionProgressScreen where Actions == EmptyView {
-    public init(_ snapshot: ActionSnapshot, title: LocalizedStringKey? = nil, note: LocalizedStringKey? = nil) {
-        self.init(snapshot, title: title, note: note) { EmptyView() }
+    public init(_ snapshot: ActionSnapshot, title: LocalizedStringKey? = nil, note: LocalizedStringKey? = nil,
+                run: ActionRun? = nil) {
+        self.init(snapshot, title: title, note: note, run: run) { EmptyView() }
     }
 }
 

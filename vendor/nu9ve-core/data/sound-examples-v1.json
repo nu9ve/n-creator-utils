@@ -1,0 +1,1044 @@
+{
+ "contract": "contracts/nu9ve-sound-v1.md",
+ "regenerate": "python3 -I scripts/sound-examples.py",
+ "note": "signals: §2, each component signal with the gesture it plays, its mix category and its level. skins: §3, the engine theme of each skin in light and dark (null: no voice yet, quiet). settings: §7, the `sound` object read field by field. decisions: §6 and §7, the gain a signal plays at (volume × category × level) or why it is quiet; `notification` is the theme sound of a system notice.",
+ "background": [
+  "jobFailed",
+  "jobSucceeded"
+ ],
+ "signals": [
+  {
+   "signal": "hover",
+   "gesture": "hover",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "press",
+   "gesture": "select",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "select",
+   "gesture": "select",
+   "category": "interface",
+   "level": 0.7
+  },
+  {
+   "signal": "step",
+   "gesture": "nav",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "tab",
+   "gesture": "tab",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "toggleOn",
+   "gesture": "toggleOn",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "toggleOff",
+   "gesture": "toggleOff",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "focus",
+   "gesture": "focus",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "expand",
+   "gesture": "expand",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "collapse",
+   "gesture": "collapse",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "popupOpen",
+   "gesture": "popupOpen",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "popupClose",
+   "gesture": "popupClose",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "link",
+   "gesture": "enter",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "brand",
+   "gesture": "discovery",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "spaceEntered",
+   "gesture": "shift",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "worldEntered",
+   "gesture": "portal",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "windowZoom",
+   "gesture": "expand",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "windowRestore",
+   "gesture": "collapse",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "windowMinimize",
+   "gesture": "collapse",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "windowClose",
+   "gesture": "close",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "fullScreenEnter",
+   "gesture": "enter",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "fullScreenExit",
+   "gesture": "back",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "formSend",
+   "gesture": "send",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "formSignedIn",
+   "gesture": "discovery",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "formFailed",
+   "gesture": "error",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "formBlocked",
+   "gesture": "warning",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "undo",
+   "gesture": "undo",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "drop",
+   "gesture": "drop",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
+   "signal": "jobSucceeded",
+   "gesture": "success",
+   "category": "alerts",
+   "level": 1.0
+  },
+  {
+   "signal": "jobFailed",
+   "gesture": "error",
+   "category": "alerts",
+   "level": 1.0
+  },
+  {
+   "signal": "attention",
+   "gesture": "warning",
+   "category": "alerts",
+   "level": 1.0
+  },
+  {
+   "signal": "arrived",
+   "gesture": "discovery",
+   "category": "alerts",
+   "level": 1.0
+  },
+  {
+   "signal": "milestone",
+   "gesture": "achievement",
+   "category": "alerts",
+   "level": 1.0
+  },
+  {
+   "signal": "startup",
+   "gesture": "startup",
+   "category": "alerts",
+   "level": 1.0
+  }
+ ],
+ "skins": [
+  {
+   "skin": "glass",
+   "dark": false,
+   "theme": "light"
+  },
+  {
+   "skin": "glass",
+   "dark": true,
+   "theme": "dark"
+  },
+  {
+   "skin": "classicMac",
+   "dark": false,
+   "theme": "pixel"
+  },
+  {
+   "skin": "classicMac",
+   "dark": true,
+   "theme": "pixel"
+  },
+  {
+   "skin": "win9x",
+   "dark": false,
+   "theme": "win99"
+  },
+  {
+   "skin": "win9x",
+   "dark": true,
+   "theme": "win99"
+  },
+  {
+   "skin": "terminal",
+   "dark": false,
+   "theme": "matrix"
+  },
+  {
+   "skin": "terminal",
+   "dark": true,
+   "theme": "matrix"
+  },
+  {
+   "skin": "gothic",
+   "dark": false,
+   "theme": "sangre"
+  },
+  {
+   "skin": "gothic",
+   "dark": true,
+   "theme": "sangre"
+  },
+  {
+   "skin": "y2k",
+   "dark": false,
+   "theme": "y2k"
+  },
+  {
+   "skin": "y2k",
+   "dark": true,
+   "theme": "y2k"
+  },
+  {
+   "skin": "chrome",
+   "dark": false,
+   "theme": "y2k"
+  },
+  {
+   "skin": "chrome",
+   "dark": true,
+   "theme": "y2k"
+  },
+  {
+   "skin": "pixel",
+   "dark": false,
+   "theme": "pixel"
+  },
+  {
+   "skin": "pixel",
+   "dark": true,
+   "theme": "pixel"
+  },
+  {
+   "skin": "dither",
+   "dark": false,
+   "theme": null
+  },
+  {
+   "skin": "dither",
+   "dark": true,
+   "theme": null
+  },
+  {
+   "skin": "minimal",
+   "dark": false,
+   "theme": null
+  },
+  {
+   "skin": "minimal",
+   "dark": true,
+   "theme": null
+  }
+ ],
+ "settings": [
+  {
+   "name": "nothing saved",
+   "text": "{}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "not JSON",
+   "text": "{\"enabled\":",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "silenced",
+   "text": "{\"enabled\":false}",
+   "settings": {
+    "enabled": false,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "a volume out of range is clamped",
+   "text": "{\"volume\":1.4}",
+   "settings": {
+    "enabled": true,
+    "volume": 1.0,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "a volume that is not a number",
+   "text": "{\"volume\":\"alto\"}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "the mix with a category of the app",
+   "text": "{\"mix\":{\"interface\":0.5,\"music\":0.3}}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 0.5,
+     "alerts": 1.0,
+     "notifications": 1.0,
+     "music": 0.3
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "a mix key that is not a name is left out",
+   "text": "{\"mix\":{\"Música\":0.3,\"alerts\":-1}}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 0.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "sounds while recording",
+   "text": "{\"while_recording\":\"keep_playing\"}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "keep_playing"
+   }
+  },
+  {
+   "name": "an unknown policy",
+   "text": "{\"while_recording\":\"sometimes\"}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   }
+  },
+  {
+   "name": "everything",
+   "text": "{\"enabled\":true,\"volume\":0.8,\"haptics\":false,\"mix\":{\"interface\":0.4,\"alerts\":0.9,\"notifications\":0},\"while_recording\":\"quiet_interface\"}",
+   "settings": {
+    "enabled": true,
+    "volume": 0.8,
+    "haptics": false,
+    "mix": {
+     "interface": 0.4,
+     "alerts": 0.9,
+     "notifications": 0.0
+    },
+    "while_recording": "quiet_interface"
+   }
+  }
+ ],
+ "decisions": [
+  {
+   "name": "a press at the default volume",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "a select is lighter than a press",
+   "signal": "select",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.42
+   }
+  },
+  {
+   "name": "silenced",
+   "signal": "press",
+   "settings": {
+    "enabled": false,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "off"
+   }
+  },
+  {
+   "name": "while recording, quiet by default",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "recording"
+   }
+  },
+  {
+   "name": "while recording, a job result is quiet by default too",
+   "signal": "jobSucceeded",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "recording"
+   }
+  },
+  {
+   "name": "while recording, a notification is quiet by default",
+   "signal": "notification",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "recording"
+   }
+  },
+  {
+   "name": "while recording, kept on to show the app",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "keep_playing"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "while recording, only the interface is quiet",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_interface"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "recording"
+   }
+  },
+  {
+   "name": "while recording, a result still sounds",
+   "signal": "jobFailed",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_interface"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "while recording, a notification still sounds",
+   "signal": "notification",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_interface"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": true,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "the system turned interface effects off",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "keep_playing"
+   },
+   "context": {
+    "active": true,
+    "system_effects": false,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "system"
+   }
+  },
+  {
+   "name": "a notification does not ask the interface setting",
+   "signal": "notification",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": false,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "the app plays its own audio",
+   "signal": "tab",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": true,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "playback"
+   }
+  },
+  {
+   "name": "in the background",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": false,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "background"
+   }
+  },
+  {
+   "name": "in the background, the end of a job",
+   "signal": "jobSucceeded",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": false,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "in the background, something arrived",
+   "signal": "arrived",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": false,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "background"
+   }
+  },
+  {
+   "name": "VoiceOver: no hover",
+   "signal": "hover",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": true
+   },
+   "decision": {
+    "plays": false,
+    "reason": "screen_reader"
+   }
+  },
+  {
+   "name": "VoiceOver: a press still sounds",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.6,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": true
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.6
+   }
+  },
+  {
+   "name": "the mix lowers the interface",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.8,
+    "haptics": true,
+    "mix": {
+     "interface": 0.5,
+     "alerts": 0.25,
+     "notifications": 0.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.4
+   }
+  },
+  {
+   "name": "the mix lowers results",
+   "signal": "jobSucceeded",
+   "settings": {
+    "enabled": true,
+    "volume": 0.8,
+    "haptics": true,
+    "mix": {
+     "interface": 0.5,
+     "alerts": 0.25,
+     "notifications": 0.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": true,
+    "gain": 0.2
+   }
+  },
+  {
+   "name": "a category at zero is muted",
+   "signal": "notification",
+   "settings": {
+    "enabled": true,
+    "volume": 0.8,
+    "haptics": true,
+    "mix": {
+     "interface": 0.5,
+     "alerts": 0.25,
+     "notifications": 0.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "muted"
+   }
+  },
+  {
+   "name": "the master at zero is muted",
+   "signal": "press",
+   "settings": {
+    "enabled": true,
+    "volume": 0.0,
+    "haptics": true,
+    "mix": {
+     "interface": 1.0,
+     "alerts": 1.0,
+     "notifications": 1.0
+    },
+    "while_recording": "quiet_all"
+   },
+   "context": {
+    "active": true,
+    "system_effects": true,
+    "recording": false,
+    "playback": false,
+    "screen_reader": false
+   },
+   "decision": {
+    "plays": false,
+    "reason": "muted"
+   }
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
   "contract": "nu9ve-theme-v1 §3",
   "input": "base hex → HSV (ThemeColor.hsv) → ThemeRoles(skin, dark, hue, saturation, value)",
-  "source": "n-creator-utils native/windows Nuun.Core (port of MediaMenuCore ThemeColor.swift)",
+  "source": "nu9ve/core windows/Nu9ve.Core (C#), the same recipe as Nu9veTheme (Swift)",
   "verified": [
     "csharp"
   ],
@@ -26,7 +26,9 @@
         "warning": "#9E5C0A",
         "success": "#287F46",
         "info": "#2E6DBE",
-        "warningSoft": "#FCEBD5"
+        "warningSoft": "#FCEBD5",
+        "dangerSoft": "#FDEFE9",
+        "infoSoft": "#EEF0F3"
       }
     },
     {
@@ -49,7 +51,9 @@
         "warning": "#905309",
         "success": "#236F3D",
         "info": "#2961AD",
-        "warningSoft": "#FAE3D2"
+        "warningSoft": "#FAE3D2",
+        "dangerSoft": "#F9D8D6",
+        "infoSoft": "#E0E1EE"
       }
     },
     {
@@ -72,7 +76,9 @@
         "warning": "#9B5B0B",
         "success": "#257944",
         "info": "#2B6ABB",
-        "warningSoft": "#F6E9D9"
+        "warningSoft": "#F6E9D9",
+        "dangerSoft": "#F6E9E9",
+        "infoSoft": "#E4ECF6"
       }
     },
     {
@@ -95,7 +101,9 @@
         "warning": "#9C5C0C",
         "success": "#267E47",
         "info": "#2B6DC0",
-        "warningSoft": "#F5EBDC"
+        "warningSoft": "#F5EBDC",
+        "dangerSoft": "#F6F0F1",
+        "infoSoft": "#E7F1FA"
       }
     },
     {
@@ -118,7 +126,9 @@
         "warning": "#97580B",
         "success": "#247642",
         "info": "#2A67B6",
-        "warningSoft": "#F5E8D7"
+        "warningSoft": "#F5E8D7",
+        "dangerSoft": "#F6E4E3",
+        "infoSoft": "#DFE8F3"
       }
     },
     {
@@ -141,7 +151,9 @@
         "warning": "#9F5E09",
         "success": "#2A8547",
         "info": "#2E6EBC",
-        "warningSoft": "#FCEED0"
+        "warningSoft": "#FCEED0",
+        "dangerSoft": "#FDF3E4",
+        "infoSoft": "#EAF2ED"
       }
     },
     {
@@ -164,7 +176,9 @@
         "warning": "#824B08",
         "success": "#1D6538",
         "info": "#23589D",
-        "warningSoft": "#EFE2D1"
+        "warningSoft": "#EFE2D1",
+        "dangerSoft": "#EFD6D5",
+        "infoSoft": "#D5DFED"
       }
     },
     {
@@ -187,7 +201,9 @@
         "warning": "#9F5E0D",
         "success": "#2A864B",
         "info": "#2D6EC0",
-        "warningSoft": "#FBEEDD"
+        "warningSoft": "#FBEEDD",
+        "dangerSoft": "#FDF2F2",
+        "infoSoft": "#EAF1FA"
       }
     },
     {
@@ -210,7 +226,9 @@
         "warning": "#94570B",
         "success": "#227342",
         "info": "#2865B4",
-        "warningSoft": "#F1E7DB"
+        "warningSoft": "#F1E7DB",
+        "dangerSoft": "#F1E0E4",
+        "infoSoft": "#D7E5F7"
       }
     },
     {
@@ -233,7 +251,9 @@
         "warning": "#97570A",
         "success": "#257541",
         "info": "#2B66B5",
-        "warningSoft": "#FAE6D4"
+        "warningSoft": "#FAE6D4",
+        "dangerSoft": "#FADFDD",
+        "infoSoft": "#E4E6F1"
       }
     },
     {
@@ -256,7 +276,9 @@
         "warning": "#92560A",
         "success": "#217240",
         "info": "#2764B2",
-        "warningSoft": "#F0E7D7"
+        "warningSoft": "#F0E7D7",
+        "dangerSoft": "#F0E0DF",
+        "infoSoft": "#D6E5F3"
       }
     },
     {
@@ -279,7 +301,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#412B0E"
+        "warningSoft": "#412B0E",
+        "dangerSoft": "#261C0E",
+        "infoSoft": "#261C0E"
       }
     },
     {
@@ -302,7 +326,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#3C1806"
+        "warningSoft": "#3C1806",
+        "dangerSoft": "#380C09",
+        "infoSoft": "#221622"
       }
     },
     {
@@ -325,7 +351,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#322718"
+        "warningSoft": "#322718",
+        "dangerSoft": "#21191A",
+        "infoSoft": "#171F28"
       }
     },
     {
@@ -348,7 +376,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#302C20"
+        "warningSoft": "#302C20",
+        "dangerSoft": "#131E23",
+        "infoSoft": "#132026"
       }
     },
     {
@@ -371,7 +401,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#312312"
+        "warningSoft": "#312312",
+        "dangerSoft": "#281716",
+        "infoSoft": "#171F2B"
       }
     },
     {
@@ -394,7 +426,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4F8CDB",
-        "warningSoft": "#413402"
+        "warningSoft": "#413402",
+        "dangerSoft": "#262600",
+        "infoSoft": "#262600"
       }
     },
     {
@@ -417,7 +451,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#221403"
+        "warningSoft": "#221403",
+        "dangerSoft": "#210907",
+        "infoSoft": "#08121F"
       }
     },
     {
@@ -440,7 +476,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4F8DDB",
-        "warningSoft": "#403322"
+        "warningSoft": "#403322",
+        "dangerSoft": "#252525",
+        "infoSoft": "#252525"
       }
     },
     {
@@ -463,7 +501,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#27221E"
+        "warningSoft": "#27221E",
+        "dangerSoft": "#261722",
+        "infoSoft": "#0C1E36"
       }
     },
     {
@@ -486,7 +526,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#3C1F0D"
+        "warningSoft": "#3C1F0D",
+        "dangerSoft": "#30120F",
+        "infoSoft": "#221B25"
       }
     },
     {
@@ -509,7 +551,9 @@
         "warning": "#E99429",
         "success": "#46A86A",
         "info": "#4687D9",
-        "warningSoft": "#242313"
+        "warningSoft": "#242313",
+        "dangerSoft": "#241717",
+        "infoSoft": "#0A212F"
       }
     },
     {
@@ -532,7 +576,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -555,7 +601,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -578,7 +626,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -601,7 +651,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -624,7 +676,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -647,7 +701,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -670,7 +726,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -693,7 +751,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -716,7 +776,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -739,7 +801,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -762,7 +826,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -785,7 +851,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -808,7 +876,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -831,7 +901,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -854,7 +926,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -877,7 +951,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -900,7 +976,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -923,7 +1001,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -946,7 +1026,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -969,7 +1051,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -992,7 +1076,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -1015,7 +1101,9 @@
         "warning": "#9E5C0A",
         "success": "#247B44",
         "info": "#296ABC",
-        "warningSoft": "#FCEEDD"
+        "warningSoft": "#FCEEDD",
+        "dangerSoft": "#FCEBEA",
+        "infoSoft": "#E2ECF9"
       }
     },
     {
@@ -1038,7 +1126,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1061,7 +1151,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1084,7 +1176,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1107,7 +1201,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1130,7 +1226,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1153,7 +1251,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1176,7 +1276,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1199,7 +1301,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1222,7 +1326,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1245,7 +1351,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1268,7 +1376,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1291,7 +1401,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1314,7 +1426,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1337,7 +1451,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1360,7 +1476,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1383,7 +1501,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1406,7 +1526,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1429,7 +1551,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1452,7 +1576,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1475,7 +1601,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1498,7 +1626,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1521,7 +1651,9 @@
         "warning": "#744407",
         "success": "#1A5A32",
         "info": "#1F4F8D",
-        "warningSoft": "#E0D3C2"
+        "warningSoft": "#E0D3C2",
+        "dangerSoft": "#E0C7C6",
+        "infoSoft": "#C6D1DE"
       }
     },
     {
@@ -1544,7 +1676,9 @@
         "warning": "#EB8F1D",
         "success": "#47A45D",
         "info": "#588DD1",
-        "warningSoft": "#372910"
+        "warningSoft": "#372910",
+        "dangerSoft": "#361E15",
+        "infoSoft": "#1C2628"
       }
     },
     {
@@ -1567,7 +1701,9 @@
         "warning": "#EB881D",
         "success": "#479C5D",
         "info": "#5383D0",
-        "warningSoft": "#30200D"
+        "warningSoft": "#30200D",
+        "dangerSoft": "#2C1510",
+        "infoSoft": "#191A1D"
       }
     },
     {
@@ -1590,7 +1726,9 @@
         "warning": "#E6932B",
         "success": "#42A76B",
         "info": "#4889DC",
-        "warningSoft": "#302814"
+        "warningSoft": "#302814",
+        "dangerSoft": "#2C1C18",
+        "infoSoft": "#152229"
       }
     },
     {
@@ -1613,7 +1751,9 @@
         "warning": "#DF922B",
         "success": "#3BA66B",
         "info": "#498DDD",
-        "warningSoft": "#302A18"
+        "warningSoft": "#302A18",
+        "dangerSoft": "#2F1F1C",
+        "infoSoft": "#152630"
       }
     },
     {
@@ -1636,7 +1776,9 @@
         "warning": "#EB952B",
         "success": "#47AA6B",
         "info": "#4888DB",
-        "warningSoft": "#302612"
+        "warningSoft": "#302612",
+        "dangerSoft": "#2B1B16",
+        "infoSoft": "#152026"
       }
     },
     {
@@ -1659,7 +1801,9 @@
         "warning": "#EB951D",
         "success": "#47AA5D",
         "info": "#5892D1",
-        "warningSoft": "#372D0C"
+        "warningSoft": "#372D0C",
+        "dangerSoft": "#362210",
+        "infoSoft": "#1D2B28"
       }
     },
     {
@@ -1682,7 +1826,9 @@
         "warning": "#EB952B",
         "success": "#47AA6B",
         "info": "#4888DB",
-        "warningSoft": "#2A200C"
+        "warningSoft": "#2A200C",
+        "dangerSoft": "#291510",
+        "infoSoft": "#101E28"
       }
     },
     {
@@ -1705,7 +1851,9 @@
         "warning": "#EB952B",
         "success": "#47AA6B",
         "info": "#5591DE",
-        "warningSoft": "#362C18"
+        "warningSoft": "#362C18",
+        "dangerSoft": "#36211D",
+        "infoSoft": "#1C2A34"
       }
     },
     {
@@ -1728,7 +1876,9 @@
         "warning": "#DC8D2B",
         "success": "#39A26B",
         "info": "#4386DD",
-        "warningSoft": "#2C2617"
+        "warningSoft": "#2C2617",
+        "dangerSoft": "#271A1B",
+        "infoSoft": "#11202B"
       }
     },
     {
@@ -1751,7 +1901,9 @@
         "warning": "#EB891D",
         "success": "#479D5D",
         "info": "#5786D1",
-        "warningSoft": "#302310"
+        "warningSoft": "#302310",
+        "dangerSoft": "#2C1813",
+        "infoSoft": "#1A1F24"
       }
     },
     {
@@ -1774,7 +1926,9 @@
         "warning": "#DC942B",
         "success": "#39A86B",
         "info": "#3A87DB",
-        "warningSoft": "#2B2613"
+        "warningSoft": "#2B2613",
+        "dangerSoft": "#261A16",
+        "infoSoft": "#102027"
       }
     },
     {
@@ -1797,7 +1951,9 @@
         "warning": "#EB8F1D",
         "success": "#47A45D",
         "info": "#588DD1",
-        "warningSoft": "#372910"
+        "warningSoft": "#372910",
+        "dangerSoft": "#361E15",
+        "infoSoft": "#1C2628"
       }
     },
     {
@@ -1820,7 +1976,9 @@
         "warning": "#EB881D",
         "success": "#479C5D",
         "info": "#5383D0",
-        "warningSoft": "#30200D"
+        "warningSoft": "#30200D",
+        "dangerSoft": "#2C1510",
+        "infoSoft": "#191A1D"
       }
     },
     {
@@ -1843,7 +2001,9 @@
         "warning": "#E6932B",
         "success": "#42A76B",
         "info": "#4889DC",
-        "warningSoft": "#302814"
+        "warningSoft": "#302814",
+        "dangerSoft": "#2C1C18",
+        "infoSoft": "#152229"
       }
     },
     {
@@ -1866,7 +2026,9 @@
         "warning": "#DF922B",
         "success": "#3BA66B",
         "info": "#498DDD",
-        "warningSoft": "#302A18"
+        "warningSoft": "#302A18",
+        "dangerSoft": "#2F1F1C",
+        "infoSoft": "#152630"
       }
     },
     {
@@ -1889,7 +2051,9 @@
         "warning": "#EB952B",
         "success": "#47AA6B",
         "info": "#4888DB",
-        "warningSoft": "#302612"
+        "warningSoft": "#302612",
+        "dangerSoft": "#2B1B16",
+        "infoSoft": "#152026"
       }
     },
     {
@@ -1912,7 +2076,9 @@
         "warning": "#EB951D",
         "success": "#47AA5D",
         "info": "#5892D1",
-        "warningSoft": "#372D0C"
+        "warningSoft": "#372D0C",
+        "dangerSoft": "#362210",
+        "infoSoft": "#1D2B28"
       }
     },
     {
@@ -1935,7 +2101,9 @@
         "warning": "#EB952B",
         "success": "#47AA6B",
         "info": "#4888DB",
-        "warningSoft": "#2A200C"
+        "warningSoft": "#2A200C",
+        "dangerSoft": "#291510",
+        "infoSoft": "#101E28"
       }
     },
     {
@@ -1958,7 +2126,9 @@
         "warning": "#EB952B",
         "success": "#47AA6B",
         "info": "#5591DE",
-        "warningSoft": "#362C18"
+        "warningSoft": "#362C18",
+        "dangerSoft": "#36211D",
+        "infoSoft": "#1C2A34"
       }
     },
     {
@@ -1981,7 +2151,9 @@
         "warning": "#DC8D2B",
         "success": "#39A26B",
         "info": "#4386DD",
-        "warningSoft": "#2C2617"
+        "warningSoft": "#2C2617",
+        "dangerSoft": "#271A1B",
+        "infoSoft": "#11202B"
       }
     },
     {
@@ -2004,7 +2176,9 @@
         "warning": "#EB891D",
         "success": "#479D5D",
         "info": "#5786D1",
-        "warningSoft": "#302310"
+        "warningSoft": "#302310",
+        "dangerSoft": "#2C1813",
+        "infoSoft": "#1A1F24"
       }
     },
     {
@@ -2027,7 +2201,9 @@
         "warning": "#DC942B",
         "success": "#39A86B",
         "info": "#3A87DB",
-        "warningSoft": "#2B2613"
+        "warningSoft": "#2B2613",
+        "dangerSoft": "#261A16",
+        "infoSoft": "#102027"
       }
     },
     {
@@ -2050,7 +2226,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4D8AD9",
-        "warningSoft": "#3A2716"
+        "warningSoft": "#3A2716",
+        "dangerSoft": "#351B1A",
+        "infoSoft": "#1F212B"
       }
     },
     {
@@ -2073,7 +2251,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4685D8",
-        "warningSoft": "#382214"
+        "warningSoft": "#382214",
+        "dangerSoft": "#301518",
+        "infoSoft": "#1E1B29"
       }
     },
     {
@@ -2096,7 +2276,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4A88D9",
-        "warningSoft": "#362519"
+        "warningSoft": "#362519",
+        "dangerSoft": "#2D191D",
+        "infoSoft": "#1B1F2E"
       }
     },
     {
@@ -2119,7 +2301,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4C8AD9",
-        "warningSoft": "#35271B"
+        "warningSoft": "#35271B",
+        "dangerSoft": "#311B1F",
+        "infoSoft": "#1A2130"
       }
     },
     {
@@ -2142,7 +2326,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4887D8",
-        "warningSoft": "#352518"
+        "warningSoft": "#352518",
+        "dangerSoft": "#2D181B",
+        "infoSoft": "#1B1E2C"
       }
     },
     {
@@ -2165,7 +2351,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#508CDA",
-        "warningSoft": "#3A2913"
+        "warningSoft": "#3A2913",
+        "dangerSoft": "#351D17",
+        "infoSoft": "#20252B"
       }
     },
     {
@@ -2188,7 +2376,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4685D8",
-        "warningSoft": "#312014"
+        "warningSoft": "#312014",
+        "dangerSoft": "#291417",
+        "infoSoft": "#171C2C"
       }
     },
     {
@@ -2211,7 +2401,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#518DDA",
-        "warningSoft": "#39291C"
+        "warningSoft": "#39291C",
+        "dangerSoft": "#351D20",
+        "infoSoft": "#1F2330"
       }
     },
     {
@@ -2234,7 +2426,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4786D8",
-        "warningSoft": "#33241B"
+        "warningSoft": "#33241B",
+        "dangerSoft": "#2A181E",
+        "infoSoft": "#171C2C"
       }
     },
     {
@@ -2257,7 +2451,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4887D8",
-        "warningSoft": "#382316"
+        "warningSoft": "#382316",
+        "dangerSoft": "#30171A",
+        "infoSoft": "#1E1D2B"
       }
     },
     {
@@ -2280,7 +2476,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4786D8",
-        "warningSoft": "#322418"
+        "warningSoft": "#322418",
+        "dangerSoft": "#29181B",
+        "infoSoft": "#161C29"
       }
     },
     {
@@ -2303,7 +2501,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4D8AD9",
-        "warningSoft": "#3A2716"
+        "warningSoft": "#3A2716",
+        "dangerSoft": "#351B1A",
+        "infoSoft": "#1F212B"
       }
     },
     {
@@ -2326,7 +2526,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4685D8",
-        "warningSoft": "#382214"
+        "warningSoft": "#382214",
+        "dangerSoft": "#301518",
+        "infoSoft": "#1E1B29"
       }
     },
     {
@@ -2349,7 +2551,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4A88D9",
-        "warningSoft": "#362519"
+        "warningSoft": "#362519",
+        "dangerSoft": "#2D191D",
+        "infoSoft": "#1B1F2E"
       }
     },
     {
@@ -2372,7 +2576,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4C8AD9",
-        "warningSoft": "#35271B"
+        "warningSoft": "#35271B",
+        "dangerSoft": "#311B1F",
+        "infoSoft": "#1A2130"
       }
     },
     {
@@ -2395,7 +2601,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4887D8",
-        "warningSoft": "#352518"
+        "warningSoft": "#352518",
+        "dangerSoft": "#2D181B",
+        "infoSoft": "#1B1E2C"
       }
     },
     {
@@ -2418,7 +2626,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#508CDA",
-        "warningSoft": "#3A2913"
+        "warningSoft": "#3A2913",
+        "dangerSoft": "#351D17",
+        "infoSoft": "#20252B"
       }
     },
     {
@@ -2441,7 +2651,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4685D8",
-        "warningSoft": "#312014"
+        "warningSoft": "#312014",
+        "dangerSoft": "#291417",
+        "infoSoft": "#171C2C"
       }
     },
     {
@@ -2464,7 +2676,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#518DDA",
-        "warningSoft": "#39291C"
+        "warningSoft": "#39291C",
+        "dangerSoft": "#351D20",
+        "infoSoft": "#1F2330"
       }
     },
     {
@@ -2487,7 +2701,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4786D8",
-        "warningSoft": "#33241B"
+        "warningSoft": "#33241B",
+        "dangerSoft": "#2A181E",
+        "infoSoft": "#171C2C"
       }
     },
     {
@@ -2510,7 +2726,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4887D8",
-        "warningSoft": "#382316"
+        "warningSoft": "#382316",
+        "dangerSoft": "#30171A",
+        "infoSoft": "#1E1D2B"
       }
     },
     {
@@ -2533,7 +2751,9 @@
         "warning": "#E99328",
         "success": "#45A768",
         "info": "#4786D8",
-        "warningSoft": "#322418"
+        "warningSoft": "#322418",
+        "dangerSoft": "#29181B",
+        "infoSoft": "#161C29"
       }
     }
   ]

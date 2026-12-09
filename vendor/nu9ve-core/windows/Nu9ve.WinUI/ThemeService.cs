@@ -38,7 +38,7 @@ public sealed class ThemeService
 
     static readonly string[] RoleNames =
         ["canvas", "surface", "raised", "line", "ink", "muted", "accent", "onAccent", "accentText", "accentSoft",
-         "danger", "warning", "success", "info", "warningSoft", "backdrop"];
+         "danger", "warning", "success", "info", "warningSoft", "dangerSoft", "infoSoft", "backdrop"];
 
     // WinUI keys that built-in controls (TextBox, Slider, ToggleSwitch, ComboBox, ContentDialog) read.
     // Overridden at the top of Application.Resources with the same brush instances. Best effort: a key that a
@@ -166,7 +166,7 @@ public sealed class ThemeService
         var gray = Sys(UIElementType.GrayText);
         var link = Sys(UIElementType.Hotlight);
         foreach (var name in RoleNames) brushes[name].Color = text;
-        foreach (var name in new[] { "canvas", "surface", "raised", "backdrop", "warningSoft", "accentSoft" }) brushes[name].Color = window;
+        foreach (var name in new[] { "canvas", "surface", "raised", "backdrop", "warningSoft", "dangerSoft", "infoSoft", "accentSoft" }) brushes[name].Color = window;
         brushes["muted"].Color = gray;
         brushes["accent"].Color = highlight;
         brushes["onAccent"].Color = highlightText;

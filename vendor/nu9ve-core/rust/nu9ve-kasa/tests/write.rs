@@ -171,7 +171,9 @@ fn an_interface_asks_its_own_broadcast_and_the_limited_one() {
         a.new,
         [
             "192.168.68.255:20002".parse::<SocketAddr>().unwrap(),
-            "255.255.255.255:20002".parse().unwrap()
+            "255.255.255.255:20002".parse().unwrap(),
+            "192.168.68.255:20004".parse().unwrap(),
+            "255.255.255.255:20004".parse().unwrap()
         ]
     );
 }

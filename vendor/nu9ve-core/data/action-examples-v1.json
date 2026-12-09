@@ -1,7 +1,7 @@
 {
  "contract": "contracts/nu9ve-action-v1.md",
  "regenerate": "python3 -I scripts/action-examples.py",
- "note": "requests: action_progress requests (§2) with the expected reply; valid and invalid: records (§3) for progress_id ingreso-2026-11-26-1, or why each invalid one is not valid; sequences: reads of one action at the instant `at`, what the common view shows after each (§4: display, percent truncated, eta none/shown/pending, the problem of a read it ignored) and, for each pair of valid records in a row, the §3.3 problem or null.",
+ "note": "requests: action_progress requests (§2) with the expected reply; valid and invalid: records (§3) for progress_id ingreso-2026-11-26-1, or why each invalid one is not valid; sequences: reads of one action at the instant `at`, what the common view shows after each (§4: display, percent truncated, eta none/shown/pending, the problem of a read it ignored) and, for each pair of valid records in a row, the §3.3 problem or null. runs: the total of a run of several steps (§4.1), with the count it shows, whether it is shown, its fraction and its truncated percent.",
  "requests": [
   {
    "name": "a progress id",
@@ -409,6 +409,92 @@
    "steps": [
     null
    ]
+  }
+ ],
+ "runs": [
+  {
+   "name": "one step: the total is the step",
+   "position": 1,
+   "count": 1,
+   "step_fraction": 0.5,
+   "total": {
+    "count": 1,
+    "shown": false,
+    "fraction": 0.5,
+    "percent": 50
+   }
+  },
+  {
+   "name": "second of six, a quarter in",
+   "position": 2,
+   "count": 6,
+   "step_fraction": 0.25,
+   "total": {
+    "count": 6,
+    "shown": true,
+    "fraction": 0.20833333333333334,
+    "percent": 20
+   }
+  },
+  {
+   "name": "the last step done",
+   "position": 6,
+   "count": 6,
+   "step_fraction": 1.0,
+   "total": {
+    "count": 6,
+    "shown": true,
+    "fraction": 1.0,
+    "percent": 100
+   }
+  },
+  {
+   "name": "a step without a total counts nothing yet",
+   "position": 3,
+   "count": 4,
+   "step_fraction": null,
+   "total": {
+    "count": 4,
+    "shown": true,
+    "fraction": 0.5,
+    "percent": 50
+   }
+  },
+  {
+   "name": "a step past the count makes the count grow",
+   "position": 5,
+   "count": 3,
+   "step_fraction": 0.5,
+   "total": {
+    "count": 5,
+    "shown": true,
+    "fraction": 0.9,
+    "percent": 90
+   }
+  },
+  {
+   "name": "a step fraction above one is one",
+   "position": 2,
+   "count": 4,
+   "step_fraction": 1.7,
+   "total": {
+    "count": 4,
+    "shown": true,
+    "fraction": 0.5,
+    "percent": 50
+   }
+  },
+  {
+   "name": "a third of three, truncated",
+   "position": 1,
+   "count": 3,
+   "step_fraction": 0.999,
+   "total": {
+    "count": 3,
+    "shown": true,
+    "fraction": 0.333,
+    "percent": 33
+   }
   }
  ]
 }

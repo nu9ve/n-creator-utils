@@ -641,6 +641,55 @@
       "app": "demo",
       "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"favorites\":[\"Relax\"]}}",
       "problem": "bad_selection"
+    },
+    {
+      "name": "a group of two brands",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:studio\",\"title\":\"Estudio\",\"members\":[\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": null
+    },
+    {
+      "name": "the same group twice",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]},{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}]}",
+      "problem": "duplicate_group"
+    },
+    {
+      "name": "the recording trigger",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}],\"recording\":{\"look\":\"recording\",\"transition\":\"cut\",\"release\":\"dawn\"}}",
+      "problem": null
+    },
+    {
+      "name": "a trigger in milliseconds",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}],\"recording\":{\"look\":\"recording\",\"release\":1500}}",
+      "problem": null
+    },
+    {
+      "name": "a trigger for a look the file does not have",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}],\"recording\":{\"look\":\"interview\"}}",
+      "problem": "unknown_recording_look"
+    },
+    {
+      "name": "a trigger with a bad transition",
+      "layer": "suite",
+      "app": null,
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"suite\",\"looks\":[{\"id\":\"recording\",\"title\":\"Grabación\",\"color\":\"#ff2020\",\"transition\":\"fast\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":100,\"mirek\":233}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":true}}]},{\"id\":\"relax\",\"title\":\"Relax\",\"color\":\"#ffb060\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":40,\"mirek\":454}}]},{\"id\":\"reading\",\"title\":\"Lectura\",\"scene\":\"hue:scene:9e8d7c6b-5a49-4382-a716-152433425160\"},{\"id\":\"off\",\"title\":\"Apagar\",\"transition\":\"slow\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":false}},{\"target\":\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\",\"state\":{\"on\":false}}]}],\"transitions\":[{\"id\":\"dawn\",\"title\":\"Amanecer\",\"ms\":60000}],\"groups\":[{\"id\":\"suite:group:desk\",\"title\":\"Escritorio\",\"members\":[\"hue:7a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d\",\"kasa:8006A1B2C3D4E5F60718293A4B5C6D7E8F901234\"]}],\"recording\":{\"look\":\"recording\",\"release\":700000}}",
+      "problem": "bad_recording"
+    },
+    {
+      "name": "a trigger only in the suite",
+      "layer": "app",
+      "app": "demo",
+      "text": "{\"contract\":\"nu9ve-lights/1\",\"layer\":\"app\",\"app\":\"demo\",\"looks\":[{\"id\":\"interview\",\"title\":\"Entrevista\",\"color\":\"#a0c0ff\",\"states\":[{\"target\":\"hue:3f1c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"state\":{\"on\":true,\"brightness\":80,\"xy\":[0.3127,0.329]}}]},{\"id\":\"relax-warm\",\"title\":\"Relax cálido\",\"origin\":\"suite:relax\",\"states\":[{\"target\":\"hue:room:5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f\",\"state\":{\"on\":true,\"brightness\":30,\"mirek\":500}}]}],\"selection\":{\"show\":[\"relax\",\"off\",\"gone\"],\"favorites\":[\"recording\",\"interview\"]},\"recording\":{\"look\":\"interview\"}}",
+      "problem": "unknown_field"
     }
   ],
   "layers": [

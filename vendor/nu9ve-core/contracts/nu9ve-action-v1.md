@@ -157,6 +157,11 @@ Lo que hace la vista común con los registros que lee. La referencia es `client_
 - **Debe:** un registro inválido (ver los inválidos de los ejemplos) no se muestra: la vista conserva el último válido y lo registra para el desarrollo.
 - **Debe:** los porcentajes en pantalla truncan, no redondean, y la barra y el texto usan el mismo número (Clipper). Sin total, no hay porcentaje.
 
+### 4.1 La pantalla y una ejecución de varios pasos
+
+- **Debe:** la pantalla de una acción (tamaño 1 de interacción §7) se centra en horizontal y en vertical en el área que llena, y su contenido (el recorrido, la barra y el detalle) no pasa de **560 pt** de ancho. Si el detalle no cabe, el área se desplaza. En Swift, `ActionProgressScreen` y `ActionProgressScreen.maxContentWidth`.
+- **Debe:** cuando una acción es un paso de una ejecución de varios (un recorrido de nüün, las etapas de un trabajo que lanzan acciones distintas), la pantalla muestra **una sola barra**: la de toda la ejecución. Debajo dice «Paso 2 de 6 · este paso 25 % · total 20 %»; «este paso» sólo si el paso tiene total. El total cuenta enteros los pasos de atrás y el actual por su fracción: `min((paso − 1 + fracción del paso) / pasos, 1)`, con la fracción entre 0 y 1 y 0 sin total; si el paso pasa de la cuenta, la cuenta crece hasta él. Un solo paso no muestra total propio. El porcentaje trunca, como el resto (§4). La referencia es `run_total` en el script de ejemplos (`runs` en los ejemplos); en Swift, `ActionRun` de `Nu9veAction` y `ActionProgressScreen(…, run:)`.
+
 ## 5. Privacidad
 
 - `current`, `log`, `label` y `outcome` llevan nombres de archivos y de discos. Son personales, como los datos `personal` de [data](nu9ve-data-v1.md#6-privacidad).

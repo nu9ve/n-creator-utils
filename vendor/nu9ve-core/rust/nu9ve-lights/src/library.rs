@@ -62,6 +62,17 @@ pub struct SuiteGroup {
     pub members: Vec<String>,
 }
 
+/// §6.1: what the agent does while this machine records (nu9ve-recording-v1): a look of the suite, the
+/// transition to put it and the one to give back what each light showed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecordingTrigger {
+    pub look: String,
+    /// An id of a transition or milliseconds; `None` is the look's own, or `fast`.
+    pub transition: Option<Value>,
+    /// The same for the release; `None` is `slow`.
+    pub release: Option<Value>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Selection {
     pub show: Vec<String>,
@@ -93,6 +104,8 @@ pub struct Doc {
     pub transitions: Vec<Transition>,
     pub groups: Vec<SuiteGroup>,
     pub selection: Option<Selection>,
+    /// Only in the suite layer (§6.1).
+    pub recording: Option<RecordingTrigger>,
 }
 
 impl Doc {
@@ -104,6 +117,7 @@ impl Doc {
             transitions: Vec::new(),
             groups: Vec::new(),
             selection: None,
+            recording: None,
         }
     }
 }
@@ -250,6 +264,38 @@ fn group(v: &Value) -> Result<SuiteGroup, &'static str> {
     })
 }
 
+fn transition_ref(v: Option<&Value>) -> Result<Option<Value>, &'static str> {
+    match v {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(t)) if id::name_ok(t) => Ok(Some(json!(t))),
+        Some(n) if n.as_u64().is_some_and(|ms| ms <= MAX_TRANSITION_MS) => Ok(Some(n.clone())),
+        Some(_) => Err("bad_recording"),
+    }
+}
+
+/// §6.1: `{"look", "transition"?, "release"?}`, with a look that the same file has.
+fn recording(v: &Value, looks: &[Look]) -> Result<RecordingTrigger, &'static str> {
+    let m = v.as_object().ok_or("bad_recording")?;
+    if m.keys()
+        .any(|k| !matches!(k.as_str(), "look" | "transition" | "release"))
+    {
+        return Err("bad_recording");
+    }
+    let look = m
+        .get("look")
+        .and_then(Value::as_str)
+        .filter(|l| id::name_ok(l))
+        .ok_or("bad_recording")?;
+    if !looks.iter().any(|l| l.id == look) {
+        return Err("unknown_recording_look");
+    }
+    Ok(RecordingTrigger {
+        look: look.to_owned(),
+        transition: transition_ref(m.get("transition"))?,
+        release: transition_ref(m.get("release"))?,
+    })
+}
+
 fn ids(v: &Value) -> Result<Vec<String>, &'static str> {
     let list = v
         .as_array()
@@ -288,7 +334,14 @@ pub fn parse(text: &[u8], layer: Layer, app: Option<&str>) -> Result<Doc, &'stat
         return Err("bad_app");
     }
     let allowed: &[&str] = match layer {
-        Layer::Suite => &["contract", "layer", "looks", "transitions", "groups"],
+        Layer::Suite => &[
+            "contract",
+            "layer",
+            "looks",
+            "transitions",
+            "groups",
+            "recording",
+        ],
         _ => &[
             "contract",
             "layer",
@@ -334,6 +387,15 @@ pub fn parse(text: &[u8], layer: Layer, app: Option<&str>) -> Result<Doc, &'stat
         Some(Value::Array(g)) => g.iter().map(group).collect::<Result<_, _>>()?,
         Some(_) => return Err("bad_group"),
     };
+    for (i, g) in groups.iter().enumerate() {
+        if groups[..i].iter().any(|o| o.id == g.id) {
+            return Err("duplicate_group");
+        }
+    }
+    let recording = match map.get("recording") {
+        None | Some(Value::Null) => None,
+        Some(r) => Some(recording(r, &looks)?),
+    };
     let selection = match map.get("selection") {
         None => None,
         Some(s) => {
@@ -354,6 +416,7 @@ pub fn parse(text: &[u8], layer: Layer, app: Option<&str>) -> Result<Doc, &'stat
         transitions,
         groups,
         selection,
+        recording,
     })
 }
 
@@ -383,6 +446,20 @@ impl Doc {
         }
         if let Some(s) = &self.selection {
             v["selection"] = json!({"show": s.show, "favorites": s.favorites});
+        }
+        if let Some(r) = self
+            .recording
+            .as_ref()
+            .filter(|_| self.layer == Layer::Suite)
+        {
+            let mut t = json!({"look": r.look});
+            if let Some(x) = &r.transition {
+                t["transition"] = x.clone();
+            }
+            if let Some(x) = &r.release {
+                t["release"] = x.clone();
+            }
+            v["recording"] = t;
         }
         v
     }

@@ -48,6 +48,20 @@ private struct Examples: Decodable {
     let valid: [Valid]
     let invalid: [Invalid]
     let sequences: [Sequence]
+    struct Run: Decodable {
+        struct Total: Decodable {
+            let count: Int
+            let shown: Bool
+            let fraction: Double
+            let percent: Int
+        }
+        let name: String
+        let position: Int
+        let count: Int
+        let step_fraction: Double?
+        let total: Total
+    }
+    let runs: [Run]
 }
 
 private func examples() throws -> Examples {
@@ -136,4 +150,16 @@ private func examples() throws -> Examples {
     #expect(actionInstant("2026-11-26T18:00:00+00:00") == nil)
     #expect(actionInstant("2026-02-30T18:00:00Z") == nil)
     #expect(actionInstant("2026-11-26 18:00:00Z") == nil)
+}
+
+@Test func runTotalsAreTheReference() throws {
+    let runs = try examples().runs
+    #expect(runs.count == 7)
+    for example in runs {
+        let run = ActionRun(position: example.position, count: example.count)
+        #expect(run.steps == example.total.count, "\(example.name)")
+        #expect(run.isShown == example.total.shown, "\(example.name)")
+        #expect(run.fraction(step: example.step_fraction) == example.total.fraction, "\(example.name)")
+        #expect(run.percent(step: example.step_fraction) == example.total.percent, "\(example.name)")
+    }
 }

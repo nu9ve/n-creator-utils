@@ -1,8 +1,10 @@
 //! Fake Kasa devices on 127.0.0.1: one plug and one bulb of the old protocol (UDP and TCP 9999), a power
-//! strip with outlets, and a newer plug that only answers on 20002 and says it needs KLAP.
+//! strip with outlets, a newer plug that only answers on 20002 and says it needs KLAP, and a KL125 that
+//! answers only the probe of today's discovery (`data/lights/kasa-discovery-v1.json`).
 
 use nu9ve_kasa::{
-    KasaDevices, NEW_QUERY, SYSINFO, decrypt, discover, encrypt, fixtures, hs_to_xy, parse_answer,
+    KasaDevices, NEW_QUERY, PROBE_KEY, SYSINFO, crc32, decrypt, discover, encrypt, fixtures,
+    hs_to_xy, parse_answer, probe_query,
 };
 use nu9ve_lights::{Capability, Change, Protocol, State, Target, Update};
 use serde_json::{Value, json};
@@ -204,4 +206,96 @@ fn the_protocol_reads_and_polls() {
         transition_ms: 0,
     };
     assert_eq!(kasa.apply(&change).unwrap_err().code, "unsupported");
+}
+
+fn vectors() -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/lights/kasa-discovery-v1.json");
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn unhex(h: &str) -> Vec<u8> {
+    (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// A probe as a device checks it: version 2, op 1, its length, and the CRC with the seed in its place.
+fn probe_ok(q: &[u8]) -> bool {
+    if q.len() < 16 || q[0] != 2 || q[3] != 1 {
+        return false;
+    }
+    let size = usize::from(u16::from_be_bytes([q[4], q[5]]));
+    let mut check = q.to_vec();
+    check[12..16].copy_from_slice(&0x5A6B_7C8Du32.to_be_bytes());
+    size == q.len() - 16 && crc32(&check).to_be_bytes() == q[12..16]
+}
+
+/// What newer firmware asks for: a valid probe that carries an RSA key.
+fn probe_with_key(q: &[u8]) -> bool {
+    probe_ok(q)
+        && serde_json::from_slice::<Value>(&q[16..]).is_ok_and(|v| {
+            v["params"]["rsa_key"]
+                .as_str()
+                .is_some_and(|k| k.starts_with("-----BEGIN PUBLIC KEY-----"))
+        })
+}
+
+#[test]
+fn discovery_vectors() {
+    let v = vectors();
+    for c in v["crc32"].as_array().unwrap() {
+        assert_eq!(
+            format!("{:08x}", crc32(c["ascii"].as_str().unwrap().as_bytes())),
+            c["crc"]
+        );
+    }
+    assert_eq!(hex(&NEW_QUERY), v["fixed_query_hex"]);
+    assert_eq!(PROBE_KEY, v["probe"]["rsa_key"]);
+    let serial = u32::try_from(v["probe"]["serial"].as_u64().unwrap()).unwrap();
+    let q = probe_query(serial);
+    assert_eq!(hex(&q), v["probe"]["hex"]);
+    assert!(probe_ok(&q));
+    // The fixed question is the same probe with no payload (its CRC holds): what it lacks is the key.
+    assert!(probe_ok(&NEW_QUERY) && !probe_with_key(&NEW_QUERY));
+    assert!(probe_with_key(&q));
+    for a in v["answers"].as_array().unwrap() {
+        let f = parse_answer(
+            &unhex(a["hex"].as_str().unwrap()),
+            "127.0.0.1".parse().unwrap(),
+        )
+        .unwrap();
+        let want = &a["found"];
+        assert_eq!(f.device_id, want["device_id"]);
+        assert_eq!(f.model.as_deref(), want["model"].as_str());
+        assert_eq!(f.kind.as_deref(), want["kind"].as_str());
+        assert_eq!(f.encryption.as_deref(), want["encryption"].as_str());
+        assert_eq!(f.needs_klap(), want["needs_klap"]);
+        assert_eq!(f.legacy(), want["legacy"]);
+    }
+}
+
+#[test]
+fn a_device_that_answers_only_the_probe_is_found() {
+    // Newer firmware ignores the fixed question; before the probe it was simply missing.
+    let answer = unhex(vectors()["answers"][0]["hex"].as_str().unwrap());
+    let new = responder(move |q| {
+        if probe_ok(q) {
+            vec![answer.clone()]
+        } else {
+            vec![]
+        }
+    });
+    let found = discover(&[], &[new], Duration::from_millis(300)).unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].model.as_deref(), Some("KL125(US)"));
+    let f = &fixtures(&found[0])[0];
+    assert_eq!(f.id, "kasa:f0e1d2c3b4a5968778695a4b3c2d1e0f");
+    assert_eq!(f.capabilities, vec![Capability::On]);
+    assert!(!f.reachable && f.read_only.as_ref().is_some_and(|e| e.code == "needs_klap"));
 }
