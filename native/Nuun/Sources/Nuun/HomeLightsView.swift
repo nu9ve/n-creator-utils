@@ -13,7 +13,7 @@ struct HomeLightsSection: View {
     @Binding var expanded: Bool
     var padPanel = HomeLightPads.Panel()
     @State private var showCatalog = false
-    @State private var draft: PresetDraft?
+    @State private var editorSession: LightPresetEditorSession?
     @State private var showAllCards = false
     private let compactCards = 4
 
@@ -40,7 +40,7 @@ struct HomeLightsSection: View {
             }
             .frame(maxHeight: expanded ? .infinity : nil, alignment: .top)
             .modifier(Panel())
-            .onChange(of: expanded) { _, open in if !open { draft = nil; showCatalog = false } }
+            .onChange(of: expanded) { _, open in if !open { editorSession = nil; showCatalog = false } }
         }
     }
 
@@ -74,7 +74,7 @@ struct HomeLightsSection: View {
             if expanded {
                 Button(showCatalog ? "Volver a focos" : "Configurar escenas", systemImage: "star") {
                     showCatalog.toggle()
-                    draft = nil
+                    editorSession = nil
                 }
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.reload() } }
                 Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
@@ -95,11 +95,11 @@ struct HomeLightsSection: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(store.favoritePresets) { preset in
-                    PresetChip(preset: preset, editing: expanded && preset.editable && draft?.id == lookID(preset)) {
+                    PresetChip(preset: preset, editing: expanded && preset.editable && editorSession?.draft.id == lookID(preset)) {
                         Task { await store.apply(preset) }
                     } edit: {
                         guard expanded, preset.editable, let id = lookID(preset) else { return nil }
-                        return { Task { draft = await store.draft(editing: id) } }
+                        return { Task { await openEditor(for: id) } }
                     }
                     .disabled(store.busy)
                 }
@@ -138,12 +138,12 @@ struct HomeLightsSection: View {
     private var full: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 16) {
-                ScrollView { expandedContent }.frame(minWidth: draft == nil ? 320 : 470, maxWidth: .infinity, alignment: .leading)
-                if draft != nil { ScrollView { editor }.frame(width: 300) }
+                ScrollView { expandedContent }.frame(minWidth: editorSession == nil ? 320 : 470, maxWidth: .infinity, alignment: .leading)
+                if editorSession != nil { ScrollView { editor }.frame(width: 300) }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if draft != nil { editor }
+                    if editorSession != nil { editor }
                     expandedContent
                 }
             }
@@ -151,20 +151,20 @@ struct HomeLightsSection: View {
     }
 
     @ViewBuilder private var expandedContent: some View {
-        if showCatalog {
+        if showCatalog && editorSession == nil {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     SectionTitle("Escenas")
                     Spacer()
-                    Button("Nuevo preset", systemImage: "plus") { Task { draft = await store.draft(editing: nil) } }
+                    Button("Nuevo preset", systemImage: "plus") { Task { await openEditor(for: nil) } }
                 }
                 ForEach(store.sceneCatalog) { preset in
                     HStack(spacing: 8) {
-                        PresetChip(preset: preset, editing: draft?.id == lookID(preset)) {
+                        PresetChip(preset: preset, editing: editorSession?.draft.id == lookID(preset)) {
                             Task { await store.apply(preset) }
                         } edit: {
                             guard preset.editable, let id = lookID(preset) else { return nil }
-                            return { Task { draft = await store.draft(editing: id) } }
+                            return { Task { await openEditor(for: id) } }
                         }
                         Spacer()
                         let favorite = store.isFavorite(preset)
@@ -234,49 +234,69 @@ struct HomeLightsSection: View {
 
     // MARK: editor
 
+    private func openEditor(for id: String?) async {
+        guard let draft = await store.draft(editing: id), expanded, editorSession?.isSaving != true else { return }
+        editorSession = LightPresetEditorSession(draft: draft)
+    }
+
     @ViewBuilder private var editor: some View {
-        if let binding = Binding($draft) {
-            let d = binding.wrappedValue
+        if let session = editorSession {
+            @Bindable var session = session
+            let d = session.draft
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(d.id == nil ? "Nuevo preset" : "Editar preset")
                 Text("Se guarda como look de la suite: lo ven Stalker y las demás apps.").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                TextField("Nombre", text: binding.title).textFieldStyle(.roundedBorder)
+                TextField("Nombre", text: $session.draft.title).textFieldStyle(.roundedBorder)
                 HStack {
                     ColorPicker("Color del botón", selection: Binding(
-                        get: { swatch(d.color) ?? .gray },
-                        set: { binding.wrappedValue.color = hexOf($0) }), supportsOpacity: false)
-                    if d.color != nil { Button("Sin color") { binding.wrappedValue.color = nil }.buttonStyle(.link).font(.caption) }
+                        get: { swatch(session.draft.color) ?? .gray },
+                        set: { session.draft.color = hexOf($0) }), supportsOpacity: false)
+                    if d.color != nil { Button("Sin color") { session.draft.color = nil }.buttonStyle(.link).font(.caption) }
                 }
-                Picker("Transición", selection: binding.transition) {
+                Picker("Transición", selection: $session.draft.transition) {
                     Text("Por omisión").tag(String?.none)
                     ForEach(store.transitions, id: \.id) { t in Text(verbatim: t.title).tag(Optional(t.id)) }
                 }
                 if d.id != nil {
-                    Toggle("Tomar lo que muestran las luces ahora", isOn: binding.capture)
+                    Toggle("Tomar lo que muestran las luces ahora", isOn: $session.draft.capture)
                     if d.scene != nil && !d.capture { Text("Recuerda una escena del puente.").font(.caption).foregroundStyle(.secondary) }
                 }
                 if d.capture || d.id == nil {
                     Text("Luces del preset").font(.caption.weight(.semibold))
+                    Text("Ajusta las luces antes de guardar. Se guardará el estado confirmado de las que marques: encendido, brillo y color o temperatura según el foco.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     ForEach(store.inventory?.fixtures.filter { !HomeLights.isReadOnly($0) && $0.state.on != nil } ?? [], id: \.id) { f in
-                        Toggle(isOn: Binding(get: { binding.wrappedValue.fixtures.contains(f.id) }, set: { on in
-                            if on { binding.wrappedValue.fixtures.insert(f.id) } else { binding.wrappedValue.fixtures.remove(f.id) }
+                        Toggle(isOn: Binding(get: { session.draft.fixtures.contains(f.id) }, set: { on in
+                            if on { session.draft.fixtures.insert(f.id) } else { session.draft.fixtures.remove(f.id) }
                         })) {
                             HStack(spacing: 6) {
                                 Circle().fill(swatch(f.preview) ?? Color.secondary.opacity(0.25)).frame(width: 10, height: 10)
                                 Text(verbatim: f.name).lineLimit(1)
                                 Text(f.state.on == true ? String(localized: "encendida") : String(localized: "apagada"))
                                     .font(.caption2).foregroundStyle(.secondary)
+                                if f.state.on == true, let level = f.state.brightness, f.capabilities.contains("brightness") {
+                                    Text(level / 100, format: .percent.precision(.fractionLength(0...1)))
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                }
                             }
                         }
                         .toggleStyle(.checkbox)
                     }
                 }
                 HStack {
-                    Button("Cancelar") { draft = nil }
+                    Button("Cancelar") { editorSession = nil }
                     Spacer()
                     Button("Guardar") {
-                        Task { if await store.save(binding.wrappedValue) { draft = nil } }
+                        guard !session.isSaving else { return }
+                        let submitted = session.draft
+                        session.isSaving = true
+                        Task {
+                            let saved = await store.save(submitted)
+                            session.isSaving = false
+                            if saved, editorSession === session { editorSession = nil }
+                        }
                     }
                     .buttonStyle(Nu9veButtonStyle(prominent: true))
                     .disabled(store.busy || d.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -284,14 +304,29 @@ struct HomeLightsSection: View {
                 }
                 if let id = d.id {
                     Button("Quitar preset", role: .destructive) {
-                        Task { if await store.delete(look: id) { draft = nil } }
+                        session.isSaving = true
+                        Task {
+                            let deleted = await store.delete(look: id)
+                            session.isSaving = false
+                            if deleted, editorSession === session { editorSession = nil }
+                        }
                     }
                     .disabled(store.busy)
                 }
             }
+            .disabled(session.isSaving)
             .modifier(Panel())
         }
     }
+}
+
+// SwiftUI controls may read their bindings while the editor is being removed.
+@MainActor @Observable
+private final class LightPresetEditorSession {
+    var draft: PresetDraft
+    var isSaving = false
+
+    init(draft: PresetDraft) { self.draft = draft }
 }
 
 // MARK: pieces

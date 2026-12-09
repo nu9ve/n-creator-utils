@@ -1769,3 +1769,5 @@
 "Pad del Launchpad" = "Launchpad pad";
 "Quitar de favoritos" = "Remove from favorites";
 "Añadir a favoritos" = "Add to favorites";
+
+"Ajusta las luces antes de guardar. Se guardará el estado confirmado de las que marques: encendido, brillo y color o temperatura según el foco." = "Adjust the lights before saving. This captures the confirmed power, brightness, and color or temperature of the selected lights, depending on what each light supports.";
