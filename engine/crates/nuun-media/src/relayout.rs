@@ -422,6 +422,81 @@ mod tests {
         )
     }
 
+    /// R5: a bundle Stalker already named (media-naming-v1 §4), planned with the same project and country,
+    /// keeps its name on the archive and the work disk, and relayout has nothing to rename. Needs
+    /// `TZ=America/Phoenix`, the zone the name was made in.
+    #[test]
+    fn a_bundle_stalker_already_named_is_archived_under_the_same_name() {
+        const NAME: &str = "26OCT24-195850_STALKER_03-48_MX-DEBLOATEANDO-MI-TELE[].stalker";
+        let s = crate::volumes::test_backend::setup();
+        crate::retitle::tests::producer_fixture(&s);
+        let bundle = s.card.join(NAME);
+        std::fs::create_dir(&bundle).unwrap();
+        let manifest = json!({
+            "producer": "stalker", "schemaVersion": 3, "sessionID": "6F1C2D3E-4B5A-4C6D-8E7F-9A0B1C2D3E4F",
+            "status": "completed", "createdAt": "2026-10-25T02:58:50Z", "captureTimeZone": "America/Phoenix",
+            "duration": {"value": 228000, "timescale": 1000},
+            "tracks": [{"id": "screen", "relativePath": "screen.mov"}],
+            "project": {"version": 1, "name": "debloateando mi tele", "country": "mx"}
+        });
+        std::fs::write(bundle.join("manifest.json"), manifest.to_string()).unwrap();
+        std::fs::write(bundle.join("screen.mov"), b"fixture video").unwrap();
+        let plan = crate::planner::build_plan(
+            &s.home,
+            &s.backend,
+            &json!({
+                "source": s.card, "source_kind": "stalker", "archive": "MEDIA", "work": "EDICION",
+                "project": "debloateando mi tele", "country": "mx", "cleanup": false,
+            }),
+        )
+        .unwrap();
+        for (path, places) in plan["layout"].as_object().unwrap() {
+            assert!(path.starts_with(&format!("{NAME}/")), "{path}");
+            assert!(
+                text(places, "archive").starts_with(&format!("stalker/2026/10/{NAME}/")),
+                "{places}"
+            );
+            assert!(
+                text(places, "work").contains(&format!("/{NAME}/")),
+                "{places}"
+            );
+        }
+        let id = text(&plan, "id").to_owned();
+        crate::transfer::apply(
+            &s.home,
+            &s.backend,
+            &plan,
+            text(&plan, "digest"),
+            &|_, _| Ok(()),
+        )
+        .unwrap();
+        let copies = Catalog::open(&s.home)
+            .unwrap()
+            .json_rows("SELECT payload FROM copies WHERE job_id=?", [&id])
+            .unwrap();
+        assert_eq!(copies.len(), 4, "manifest and screen on two disks");
+        for copy in &copies {
+            assert!(
+                text(copy, "destination").contains(&format!("/{NAME}/")),
+                "{copy}"
+            );
+        }
+        for (root, count) in [(&s.archive, 2), (&s.work, 2)] {
+            let on_disk = copies
+                .iter()
+                .filter(|c| root.join(text(c, "destination")).is_file())
+                .count();
+            assert_eq!(on_disk, count);
+        }
+        let result = relayout(&s, &id, &|_, _| Ok(())).unwrap();
+        let renamed = result["renamed"].as_array().unwrap();
+        assert_eq!(renamed.len(), 2);
+        for entry in renamed {
+            assert_eq!(entry["from"], entry["to"], "{entry}");
+            assert!(text(entry, "to").ends_with(&format!("/{NAME}")), "{entry}");
+        }
+    }
+
     /// R4: Finder opened the work bundle and left a `.DS_Store` (and an AppleDouble file) inside it. Relayout
     /// verifies the members, moves the whole folder with them, and does not count them as a membership change.
     #[test]

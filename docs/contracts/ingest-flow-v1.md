@@ -232,6 +232,17 @@ los miembros del recibo y mueve la carpeta con ellos. Una carpeta de destino de
 `restore`, de una entrega o de un job de esquema 1 que sólo tiene esos archivos
 cuenta como vacía y se reclama.
 
+## Bundles que Stalker ya nombró · 2026-12-08
+
+Un bundle con el nombre de Stalker
+(`26OCT24-195850_STALKER_03-48_MX-DEBLOATEANDO-MI-TELE[].stalker`), planeado con
+el mismo proyecto y país, se archiva en `stalker/2026/10/` y en la copia de
+trabajo con ese mismo nombre, y `relayout` no tiene nada que renombrar (prueba
+en `relayout.rs`). El nombre sale de `createdAt` en la zona del Mac que
+planea (media-naming v1 §4), no de `captureTimeZone`: si se ingresa en un Mac
+con otra zona que la de la captura, el nombre cambia y el bundle se archiva con
+otro.
+
 ## Pausa y reanudación en macOS
 
 En el sandbox, «Cancelar» envía SIGINT al motor Rust. `apply` y `resume`
