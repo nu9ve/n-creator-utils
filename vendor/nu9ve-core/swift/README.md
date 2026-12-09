@@ -26,6 +26,7 @@ Paquete de Swift (`Package.swift`, paquete `nu9ve-swift`), para las apps de Mac.
 | `Nu9veBench` | [`nu9ve-bench-v1`](../contracts/nu9ve-bench-v1.md) en Swift, para macOS e iOS: el validador con los mismos motivos que `run_problem` (`Bench.runProblem`, `Bench.lineProblem`), los tipos de la corrida (`BenchRun`, `BenchSubject`, `BenchMachine`, `BenchInput`, `BenchDistribution`, `BenchPeakMemory`, `BenchResources`, `BenchQuality`), el registro (`Bench.append` con `flock`, `Bench.read`), la medición en proceso (`Bench.measure`, `Bench.measureSoak`), la máquina y el muestreo del proceso. Foundation, Darwin, Synchronization y CryptoKit; su propio lector de JSON, porque `Nu9veEngine` no compila para iOS | Port de `scripts/nu9ve_bench.py` y `rust/nu9ve-bench`, 2026-12-03, encargo B0 de Fractos | Aquí. Pasa `data/bench-examples-v1.json` en macOS y en el simulador de iOS. Lo espera Fractos (B2, `bench/fractos-mac.ndjson`) |
 | `Nu9veCommands` | El [catálogo de comandos](../contracts/nu9ve-commands-v1.md) como datos, para macOS e iOS: `Command` (los campos de la §1, los opcionales como `nil` si faltan y los que el contrato no nombra en `extra`, que vuelven a salir), `CommandKind` y `CommandLevel`, `CommandCatalog` (`encoded()` con claves ordenadas, `revision(of:)`, `init(validating:)`), el validador `CommandCatalog.problem(_:)` con los mismos códigos y el mismo orden que `catalog_problem`, las caras de la §4 (`mcpTools`, `surfaceCatalog`, `flowNodes`) y el lado del que lee ([abajo](#nu9vecommands-el-lado-del-que-lee)): `KeyShortcut` (las teclas de `keys` como tecla y modificadores, de ida y vuelta, con SwiftUI y AppKit), `CommandSearch` (buscar en una paleta o en el panel de atajos) y `MenuLayout` (la barra de menús como ids del catálogo, con su prueba). Foundation y CryptoKit; SwiftUI y AppKit sólo para las conversiones | Port de `scripts/commands-examples.py`, 2026-12-07; el lado del que lee, de los `Shortcut`, `MenuLayout` y `matching` de jiu y del `KeyCatalog` de Kyū (2026-12-07) | Aquí. Pasa `data/commands-examples-v1.json` y compila para el simulador de iOS. Consumidores: ninguno todavía |
 | `Nu9veNotify` | [Avisos del sistema](../contracts/nu9ve-notifications-v1.md) con límites, las mismas reglas que el crate [`nu9ve-notify`](../rust/nu9ve-notify): `NotificationQueue` (la puerta de `NotificationGate`, 30 copias por hora que retiene y cuenta, el reemplazo de la que espera con el mismo identificador, reintentos, caducidad de 12 h e historial), `NotificationPlan` acotado, `NotificationText.clean` y `.activation`, el actor `Notifier`, que envía solo cuando toca con permiso y plazo de 15 s, y `UserNotificationAdapter`, el adaptador de `UNUserNotificationCenter` con el clic. Foundation, Synchronization y UserNotifications ([abajo](#nu9venotify-avisos-del-sistema-con-límites)) | Port de la cola de curado (`notify.rs`, `notify_macos.rs`), 2026-12-07, para nüün y Stalker, que publican sin límites | Aquí. Pasa `data/notify-vectors-v1.json`, igual que el crate. Consumidores: ninguno todavía; nüün y Stalker borran su publicación propia al adoptarlo |
+| `Nu9veWorkspace`, `Nu9veWorkspaceUI` | [Paneles configurables](../contracts/nu9ve-workspace-v1.md) ([abajo](#nu9veworkspace-paneles-configurables)): el árbol del mosaico con operaciones puras (`MosaicNode`, `MosaicEdge`), el protocolo `MosaicLayout` para la disposición de cualquier app, el registro `PanelLayout` en JSON canónico con campos desconocidos, el foco por dirección, los mínimos por tipo, los paneles ocultos y el plegado, los comandos `workspace.*` y la persistencia tras `WorkspacePersistence` (`DefaultsWorkspaces` para `UserDefaults`); y en SwiftUI, `MosaicTreeView`, `MosaicWorkspaceView` con `PanelRegistry`, `WorkspaceModel`, `SidePane` y `MosaicStyle`. Sólo macOS para las vistas | Mudado del mosaico de Datos de nove (`Workspace/Mosaic.swift`, `MosaicView.swift`, `SidePane`), 2026-12-08 | Aquí. Consumidores: nove (la capa sin vistas, `MosaicTreeView` y `SidePane`) |
 
 ## macOS mínimo: 15
 
@@ -288,6 +289,44 @@ barra.problems(in: catalog)                    // [] si cada ítem tiene su coma
 **Menús** (`MenuLayout`). La barra es una lista de menús con ids del catálogo: `"edit.undo"` es un comando, `.separator`, `.submenu("Calificación", […])` un submenú con título propio, `.commandMenu("file.open_recent", ["file.clear_recent"])` un comando cuyo ítem abre un submenú, y `.system("services")` lo que llena el sistema. `problems(in:everyCommand:sameGroup:)` da, en orden, los ids que el catálogo no tiene y los repetidos; con `everyCommand` (por omisión), los comandos que la barra no muestra; con `sameGroup`, los que están en un menú que no se llama como su grupo. `MenuLayout(groupsOf:)` arma una barra con un menú por grupo, en el orden del catálogo, y un separador donde cambia la primera parte del id. `CommandCatalog.groups` da los grupos así, para la vista «por tarea» del panel, y `command(_:)` busca un id.
 
 Lo que sigue en cada app: el alcance de las teclas (`scope`), las capas de un modificador y los keycaps son de su UX y de campos que el contrato no nombra; los lee de `Command.extra`.
+
+## `Nu9veWorkspace`: paneles configurables
+
+```swift
+import Nu9veWorkspace
+import Nu9veWorkspaceUI
+
+// Los tipos de panel son de la app: un renderer por kind.
+let registry = PanelRegistry([
+    PanelRenderer(kind: "viewer", title: "Visor", symbol: "play.rectangle", closable: false,
+                  minimumWidth: 520) { context in
+        Visor(panel: context.panel)
+    },
+    // Se pliega primero si la ventana no da para todos; vuelve solo cuando hay sitio.
+    PanelRenderer(kind: "inspector", title: "Inspector", symbol: "slider.horizontal.3",
+                  minimumWidth: 320, foldOrder: 0) { _ in Inspector() },
+    PanelRenderer(kind: "transcript", title: "Transcripción", symbol: "text.alignleft") { _ in Transcripcion() },
+])
+
+// Guardado en las preferencias de la app, una clave por espacio de trabajo.
+let model = WorkspaceModel(persistence: DefaultsWorkspaces<PanelLayout>(prefix: "mi-app.workspace.v1"))
+await model.open(scope: "stage", name: "design", preset: presetDeDiseno)
+
+MosaicWorkspaceView(model: model, registry: registry)
+    .environment(\.mosaicStyle, MosaicStyle(skin: skin, roles: roles))   // o el \.skinSurface de la barra
+
+// En el menú de la app, desde su catálogo (nu9ve-commands-v1): WorkspaceCommand.catalog()
+Button("Panel siguiente") { model.apply(.focusNext) }
+// Mostrar u ocultar sin perder su lugar; el comando es de la app (kind trigger, level show).
+Toggle("Inspector", isOn: Binding(get: { model.isShown("p3") }, set: { model.setHidden("p3", !$0) }))
+```
+
+- **Dos capas.** `Nu9veWorkspace` no tiene vistas: el árbol, la reparación de §3, el registro de §2 y §4, la geometría (`frames(in:)`, `neighbor(of:_:)`, `panel(after:)`) y `apply(_:maximized:newPanel:)` para los comandos. Una app con sus propios paneles conforma su disposición a `MosaicLayout` (sus `panels` a `MosaicPanel`) y usa sólo esta capa y `MosaicTreeView`, que dibuja el árbol con la vista que la app dé para cada id. Una app que se conforma con `kind`, `title` y `options` usa `PanelLayout`, `WorkspaceModel` y `MosaicWorkspaceView`, que ponen el marco y la cabecera comunes.
+- **Ocultos, mínimos y plegado (§3).** `hidden` deja el panel en el árbol con su fracción: `setHidden`, `toggleHidden` e `isShown` en `MosaicLayout` y en `WorkspaceModel`. Los mínimos van en el renderer (`minimumWidth`, `minimumHeight`) o en `MosaicTreeView(minimum:)`; `minimumLength(horizontal:gap:hiding:minimum:)` y `frames(in:…hiding:minimum:)` los usan. `folding(order:size:gap:hiding:minimum:)` dice qué plegar para un tamaño; `MosaicTreeView(foldOrder:onFold:)` lo aplica al dibujar y `WorkspaceModel.folded` lo publica, sin guardarlo. Una disposición propia que no guarda ocultos hereda un `hidden` vacío y no cambia. El foco por teclado salta ocultos y plegados (`apply(_:maximized:folded:newPanel:)`).
+- **Persistencia:** `WorkspacePersistence<Layout>` (listar por ámbito, leer, guardar con la revisión leída, borrar) para el motor de la app; `DefaultsWorkspaces` guarda `{"layout": …, "revision": n}` canónico bajo `<prefijo>.<ámbito>.<nombre>`, con `suiteName` para la QA. `WorkspaceModel` guarda 600 ms después del último cambio, en un conflicto vuelve a guardar sobre la revisión nueva, `flush()` antes de cerrar y `reset()` borra sólo el espacio abierto.
+- **Estilo:** `MosaicStyle` del entorno; si falta, el de `\.skinSurface`; si tampoco, el del sistema. Una app que ya resuelve sus colores pasa los suyos.
+- **Textos:** claves en español que la app traduce en su catálogo («Divisor», «Arrastra para cambiar el tamaño · doble clic iguala», «Maximizar el panel», «Restaurar el mosaico», «Cerrar el panel», «Sin paneles», los títulos de `WorkspaceCommand`).
+- **Probado:** las operaciones del árbol, la reparación y los bytes contra `data/workspace-examples-v1.json`, los vecinos por dirección, ocultos, mínimos y plegado, el catálogo de comandos con el validador de `Nu9veCommands`, `DefaultsWorkspaces` con una suite propia, `WorkspaceModel` contra un almacén en memoria (demora, conflicto, restablecer por espacio) y la maqueta fuera de pantalla de las vistas, plegado al estrechar incluido. Sin probar a mano: arrastrar divisores y paneles, VoiceOver y el teclado en una app.
 
 ## `Nu9veNotify`: avisos del sistema con límites
 
