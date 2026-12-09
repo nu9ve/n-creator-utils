@@ -73,11 +73,17 @@ struct FlowRun {
     static let ingestStep = "flow-run-ingest"
     static let pageStep = "flow-run-page"
 
-    /// «Paso N de M: …», or nil before the first step starts (the view then says «Preparando»).
-    func stepTitle(_ title: String) -> LocalizedStringKey? {
+    /// The whole-run total applies to multi-step batches, not to individual ingests or standalone pages.
+    var actionRun: ActionRun? {
+        let run = ActionRun(position: position, count: count)
+        return !ingest && current != Self.pageStep && run.isShown ? run : nil
+    }
+
+    /// The full view can show the step number below the progress bar instead of in the title.
+    func stepTitle(_ title: String, includePosition: Bool = true) -> LocalizedStringKey? {
         guard current != nil else { return nil }
         if ingest { return "Respaldando \(title)" }
-        if current == Self.pageStep { return LocalizedStringKey(title) }
+        if current == Self.pageStep || !includePosition { return LocalizedStringKey(title) }
         return "Paso \(position) de \(max(count, position)): \(title)"
     }
 }
@@ -656,12 +662,13 @@ struct FlowRunView: View {
             if run.stage == .applying {
                 // nu9ve-interaction-v1 §7: the action replaces the review, with the step in hand and the order below.
                 VStack(spacing: 14) {
-                    FlowRunOverall(run: run, fraction: model.actionSnapshot(run.slot).fraction, bar: false).frame(maxWidth: 560)
-                    ActionProgressScreen(model.actionSnapshot(run.slot), title: stepTitle(run), note: stopNote(run)) {
+                    let total = run.actionRun
+                    ActionProgressScreen(model.actionSnapshot(run.slot),
+                                         title: run.stepTitle(model.flowRunCurrentTitle, includePosition: total == nil),
+                                         note: stopNote(run), run: total) {
                         Button(run.stopping ? "Deteniendo…" : "Detener", systemImage: "stop.fill") { model.stopFlowRun() }
                             .disabled(run.stopping)
                     }
-                    .frame(minHeight: 380)
                     FlowRunTrail(model: model, items: items, run: run)
                 }
                 .padding(20)
@@ -776,8 +783,6 @@ struct FlowRunView: View {
         // A plan that joins or changes (copies to edit, a new DJI plan) is reviewed again with the rest.
         .task(id: run.ids + model.flowRunPlans.map { $0.value.display["digest"].string }) { await model.reviewFlowRun() }
     }
-
-    private func stepTitle(_ run: FlowRun) -> LocalizedStringKey? { run.stepTitle(model.flowRunCurrentTitle) }
 
     /// The row whose Launchpad pad was just pressed (ControllerCatchup.swift).
     @ViewBuilder private func padMark(_ id: String) -> some View {
@@ -1028,7 +1033,7 @@ struct FlowRunProcessing: View {
                 }
                 // One bar, the skin's (2026-12-07): with several steps it is the whole run, and the step in hand is
                 // its number and its own percentage in the line under it.
-                let overall = FlowRunOverall.shown(run) ? FlowRunOverall.value(position: run.position, count: max(run.count, run.position), fraction: snapshot.fraction) : nil
+                let overall = run.actionRun?.fraction(step: snapshot.fraction)
                 ActionProgressBar(fraction: overall ?? snapshot.fraction)
                     .accessibilityLabel(overall == nil ? Text("Avance del paso") : Text("Avance del recorrido"))
                 HStack(spacing: 8) {
@@ -1073,14 +1078,6 @@ struct FlowRunProcessing: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// Under the bar: the step's own percentage when the bar is the run's, then its amounts (files, time left).
-    private func stepLine(_ snapshot: ActionSnapshot, overall: Bool) -> String {
-        let detail = amounts(snapshot).isEmpty ? model.actionStageText(snapshot.record) : amounts(snapshot)
-        guard overall, let fraction = snapshot.fraction else { return detail }
-        let step = String(localized: "Paso \(Int((min(max(fraction, 0), 1) * 100).rounded(.down)))\u{00A0}%")
-        return detail.isEmpty ? step : step + " · " + detail
-    }
-
     /// The engine's short log of the step in hand, newest at the bottom, as the large view's «Detalle».
     @ViewBuilder private func log(_ snapshot: ActionSnapshot) -> some View {
         let lines = snapshot.record?.log ?? []
@@ -1101,9 +1098,12 @@ struct FlowRunProcessing: View {
         }
     }
 
-    private func amounts(_ snapshot: ActionSnapshot) -> String {
+    /// Under the bar: the current action's percentage, its file count and its estimated time left.
+    private func stepLine(_ snapshot: ActionSnapshot, overall: Bool) -> String {
         var parts: [String] = []
-        if let percent = snapshot.percent { parts.append("\(percent)\u{00A0}%") }
+        if let percent = snapshot.percent {
+            parts.append(overall ? String(localized: "Paso \(percent)\u{00A0}%") : "\(percent)\u{00A0}%")
+        }
         if let record = snapshot.record, let total = record.filesTotal, total > 0 {
             parts.append(String(localized: "\(record.filesDone ?? 0) de \(total) archivos"))
         }
@@ -1111,7 +1111,7 @@ struct FlowRunProcessing: View {
             let minutes = Int((left / 60).rounded(.up))
             parts.append(minutes <= 1 ? String(localized: "queda menos de un minuto") : String(localized: "quedan ~\(minutes) min"))
         }
-        return parts.joined(separator: " · ")
+        return parts.isEmpty ? model.actionStageText(snapshot.record) : parts.joined(separator: " · ")
     }
 }
 
@@ -1306,46 +1306,5 @@ struct FlowRunBatchResult: View {
         }
         notes += row["stalker_release"]["retained"].array.map(\.["reason"].string)
         return notes
-    }
-}
-
-/// How far the whole run is (asked by the user, 2026-12-06): «Paso 2 de 6» alone felt open-ended. The steps behind
-/// count whole and the one in hand by its own fraction, when it has one; a run of one step shows nothing extra.
-struct FlowRunOverall: View {
-    let run: FlowRun
-    let fraction: Double?
-    /// Off where another bar is already on screen (the core's `ActionProgressScreen` draws the step's): then the run
-    /// is its line only, so there is one bar.
-    var bar = true
-
-    static func value(position: Int, count: Int, fraction: Double?) -> Double {
-        let count = max(count, position, 1)
-        let done = Double(max(position - 1, 0)) + min(max(fraction ?? 0, 0), 1)
-        return min(done / Double(count), 1)
-    }
-
-    /// Whether the run has a total to show: several steps, not an ingest on its own, not a page step.
-    static func shown(_ run: FlowRun) -> Bool {
-        max(run.count, run.position) > 1 && !run.ingest && run.current != FlowRun.pageStep
-    }
-
-    var body: some View {
-        let count = max(run.count, run.position)
-        if Self.shown(run) {
-            let value = Self.value(position: run.position, count: count, fraction: fraction)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("Recorrido: paso \(min(max(run.position, 1), count)) de \(count)")
-                    Spacer(minLength: 8)
-                    Text(verbatim: "\(Int((value * 100).rounded(.down)))\u{00A0}%")
-                }
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                // The skin's bar, as the step's (a system bar ignored the theme, 2026-12-07).
-                if bar {
-                    ActionProgressBar(fraction: value, height: 6)
-                        .accessibilityLabel(Text("Avance del recorrido"))
-                }
-            }
-        }
     }
 }

@@ -121,7 +121,7 @@ Se hace en tres commits:
   - La tanda y el respaldo de mix se leen en `.action`, con el `progress_id` del paso a.
   - Las conversaciones, en `.conversations`.
   - Los planes de ingreso van juntos como un paso, «Planes revisados (N)», porque `save_all_apply` los aplica en una sola llamada.
-- El título dice «Paso N de M: …». El respaldo de mix que se encadena tras una tanda suma un paso al vuelo.
+- En la vista grande, `ActionProgressScreen` centra el contenido y muestra una sola barra. Para un recorrido de varios pasos, `ActionRun` calcula el total y la línea bajo la barra indica el paso en curso y ambos porcentajes cuando se conocen. El modo «procesando» usa el mismo cálculo. El ingreso individual y las páginas de copia o cierre muestran el avance de su propia acción. El respaldo de mix que se encadena tras una tanda suma un paso al vuelo.
 - Abajo, una fila de pasos: hecho, falló, en curso o en espera.
 - **Detener** y el rojo del Launchpad hacen lo mismo:
   - si el registro del paso dice `cancellable`, lo cancelan;
