@@ -330,6 +330,10 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Vista expandida de Luces y color confirmado · 2026-12-08
+
+Luces expandida ocupa el contenido de la ventana. «Poner al día» y su pie salen de esa pantalla y ceden el Launchpad. Rojo vuelve de un foco a Luces y después a Inicio. Los controles visibles muestran porcentaje de brillo, temperatura en kelvin, color y encendido. La franja inferior se identifica como Launchpad. Al confirmar CIE xy la app usa la misma conversión a sRGB que el agente, incluido el rojo de Hue que se veía naranja tras el evento. Pasaron 123 pruebas Swift. [Diseño](features/home-lights.md#control-de-luces-desde-el-launchpad)
+
 ### Brillo global y escenas en Inicio · 2026-12-08
 
 Los pads `8·3` a `8·6` apagan o ajustan todos los focos alcanzables al 50, 75 o 100 %. `7·8` abre Escenas, con Cálida, Neutra, Fría y presets propios. El selector individual conserva el encendido y el brillo al cambiar color o temperatura. Core `539a48d` incorpora el agente 0.6.3, que conserva el brillo cuando una escena enciende un Hue o Kasa con color. Si sólo conoce el mínimo de reposo, usa 50 %. Swift 121 pruebas, incluidos los controles en las dos marcas y el color sin encendido. Core 82 pruebas, Clippy y ejemplos del contrato en verde. Instalada `1d96b1d9bfca`; falta probar los gestos con luces reales. [Diseño y aceptación](features/home-lights.md#control-de-luces-desde-el-launchpad)

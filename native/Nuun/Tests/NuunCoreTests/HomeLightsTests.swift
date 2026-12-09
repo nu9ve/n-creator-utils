@@ -171,6 +171,18 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     #expect(HomeLights.preview(LightState(on: false, brightness: 50), capabilities: ["on"]) == nil)
 }
 
+@Test func aHueConfirmationKeepsRedInThePadPreview() throws {
+    let inventory = try decode(inventoryJSON(), as: LightsInventory.self)
+    let events = try decode(["revision": 9, "reset": false, "events": [
+        ["seq": 8, "type": "state", "fixture": "hue:techo", "state": ["xy": [0.7006, 0.2993]], "expected": true],
+        ["seq": 9, "type": "state", "fixture": "hue:techo", "state": ["xy": [0.6915, 0.3083]]],
+    ]], as: LightsEvents.self)
+    let sending = HomeLights.apply(Array(events.events.prefix(1)), to: inventory)
+    #expect(HomeLights.shownPreview(try #require(sending.fixture("hue:techo"))) == "#ff0000")
+    let confirmed = HomeLights.apply(Array(events.events.suffix(1)), to: sending)
+    #expect(HomeLights.shownPreview(try #require(confirmed.fixture("hue:techo"))) == "#ff0000")
+}
+
 @Test func aReadWinsAndAFailureDropsWhatWasExpected() throws {
     let inventory = try decode(inventoryJSON(), as: LightsInventory.self)
     let sentOff = try decode(["revision": 2, "reset": false, "events": [
@@ -219,7 +231,7 @@ private var sent: [String: Any] { ["transition_ms": 300, "queued": ["hue:techo"]
     #expect(abs(red[0] - 0.7006) < 0.001 && abs(red[1] - 0.2993) < 0.001)
     #expect(HomeLights.xy(red: 0, green: 0, blue: 0) == [0.3127, 0.3290])
     let back = HomeLights.rgb(x: red[0], y: red[1])
-    #expect(back.0 == 1 && back.1 < 0.2 && back.2 < 0.2)
+    #expect(abs(back.0 - 1) < 0.001 && back.1 < 0.2 && back.2 < 0.2)
     let warm = HomeLights.rgb(mirek: 500), cold = HomeLights.rgb(mirek: 153)
     #expect(warm.0 == 1 && warm.2 < 0.4 && cold.2 > 0.95 && cold.0 > 0.95)
     #expect(HomeLights.hex((1, 0.5, 0)) == "#ff8000")

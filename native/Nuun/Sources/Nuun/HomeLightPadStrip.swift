@@ -14,7 +14,7 @@ struct HomeLightPadStrip: View {
                 else {
                     VStack(spacing: 4) {
                         HStack(spacing: 8) {
-                            (panel.scenes ? Text("Escenas") : Text("Luces")).fontWeight(.medium)
+                            (panel.scenes ? Text("Escenas") : Text(verbatim: "Launchpad")).fontWeight(.medium)
                             ScrollView(.horizontal) {
                                 HStack(spacing: 6) {
                                     ForEach(panel.buttons.filter { button in

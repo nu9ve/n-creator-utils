@@ -25,35 +25,18 @@ struct InboxView: View {
     var body: some View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
-                PageHeader(title: "Inicio")
-                ErrorBanner(model: model)
-                CatchupPanel(model: model, maxListHeight: max(140, geometry.size.height * 0.36))
-                if model.homeLinksExpanded {
-                    LinksView(model: model, expanded: $model.homeLinksExpanded)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                } else if model.homeLightsExpanded && lights.isVisible {
+                if model.homeLightsExpanded {
                     HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded)
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
-                    // Side by side from 860 points; narrower, one column that scrolls under the catch-up panel.
-                    if geometry.size.width >= 860 {
-                        HStack(alignment: .top, spacing: 12) {
-                            StalkerSection(model: model)
-                                .frame(maxWidth: .infinity, maxHeight: model.pendingCaptures.isEmpty ? nil : .infinity, alignment: .top)
-                                .frame(maxHeight: .infinity, alignment: .top)
-                            HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded)
-                                .frame(width: min(340, geometry.size.width * 0.32))
-                                .frame(maxHeight: .infinity, alignment: .top)
-                        }
-                        .frame(maxHeight: .infinity, alignment: .top)
+                    PageHeader(title: "Inicio")
+                    ErrorBanner(model: model)
+                    CatchupPanel(model: model, maxListHeight: max(140, geometry.size.height * 0.36))
+                    if model.homeLinksExpanded {
+                        LinksView(model: model, expanded: $model.homeLinksExpanded)
+                            .frame(maxHeight: .infinity, alignment: .top)
                     } else {
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 12) {
-                                StalkerSection(model: model, scrolls: false)
-                                HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded, scrolls: false)
-                            }
-                        }
-                        .frame(maxHeight: .infinity, alignment: .top)
+                        homeColumns(width: geometry.size.width)
                     }
                 }
             }
@@ -63,7 +46,7 @@ struct InboxView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 HomeLightPadStrip(model: model)
-                HomeFooter(model: model)
+                if !model.homeLightsExpanded { HomeFooter(model: model) }
             }
         }
         // Names and sizes only, and at most every 15 minutes; never a timer of its own.
@@ -81,6 +64,28 @@ struct InboxView: View {
             model.homeDiscardReview = nil
         }
         .skinSheet(item: $model.musicReview) { MusicBatchSheet(model: model, request: $0) }
+    }
+
+    @ViewBuilder private func homeColumns(width: CGFloat) -> some View {
+        if width >= 860 {
+            HStack(alignment: .top, spacing: 12) {
+                StalkerSection(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: model.pendingCaptures.isEmpty ? nil : .infinity, alignment: .top)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded)
+                    .frame(width: min(340, width * 0.32))
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    StalkerSection(model: model, scrolls: false)
+                    HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded, scrolls: false)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
     }
 }
 

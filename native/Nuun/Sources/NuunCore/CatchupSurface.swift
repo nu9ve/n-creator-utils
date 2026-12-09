@@ -32,6 +32,8 @@ public struct CatchupCycle: Equatable, Sendable {
     public enum Screen: Equatable, Sendable {
         /// Inicio, with nothing open over it.
         case home
+        /// Luces expanded over Inicio, with only the light controls and Back.
+        case lights
         /// The «Poner al día» sheet.
         case sheet
         /// Another screen with a step to take on the controller (the ingest).
@@ -247,7 +249,7 @@ public struct CatchupCycle: Equatable, Sendable {
     }
 
     /// At Inicio, with nothing running: red can close the window.
-    public var canDismiss: Bool { screen == .home && !busy && phase == .idle }
+    public var canDismiss: Bool { (screen == .home || screen == .lights) && !busy && phase == .idle }
 
     /// The lasting effects for now; the moments (`burst`, `finish`) are sent by the transitions.
     public var effects: [SurfaceClient.Effect] {
@@ -668,7 +670,8 @@ public final class CatchupSurface {
     }
 
     private func refreshLightPads() {
-        guard enabled, cycle.screen == .home, cycle.phase == .idle, !cycle.busy, lightsAvailable,
+        guard enabled, cycle.screen == .home || cycle.screen == .lights,
+              cycle.phase == .idle, !cycle.busy, lightsAvailable,
               let client, mode == .agent,
               let device = client.devices.first(where: { $0.modeOK && client.pages.contains($0.device)
                   && map.device(port: $0.port)?.profile == "novation-launchpad-pro" }),

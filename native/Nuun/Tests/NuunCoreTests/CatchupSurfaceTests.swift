@@ -226,6 +226,43 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         #expect(await eventually { toggled == ["a"] })
     }
 
+
+    @Test func expandedLightsKeepsTheLightMapAndRedReturnsToInicio() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { surface.stop(); agent.stop() }
+        agent.send(welcome05)
+        let inventory = try JSONDecoder().decode(LightsInventory.self, from: Data("""
+            {"revision":1,"bridges":[],"fixtures":[{"id":"hue:lamp","brand":"hue","name":"Lamp",
+            "capabilities":["on","brightness","color"],"reachable":true,"state":{"on":false}}],
+            "groups":[],"scenes":[],"holds":{},"protocols":[]}
+            """.utf8))
+        let targets = HomeLightPads.targets(inventory, view: nil, suite: [], app: [])
+        let pending = [CatchupCycle.PendingPad(id: "one", color: .blue, checked: true)]
+        var exits = 0, opened = 0
+        surface.onOpen = { opened += 1 }
+        surface.onDismiss = {
+            exits += 1
+            surface.update(screen: .home, pending: 1, busy: false, pendingPads: pending,
+                           lightTargets: targets, lightLevelsAvailable: true, lightsAvailable: true)
+        }
+        surface.update(screen: .lights, pending: 1, busy: false, pendingPads: pending,
+                       lightTargets: targets, lightLevelsAvailable: true, lightsAvailable: true)
+        agent.send(["type": "page", "device": "lp-1", "page": true])
+        let lamp = HomeLightPads.slots[0]
+        #expect(await eventually { agent.state(lamp) == "available" && agent.state(CatchupCycle.action) == "off" })
+        #expect(agent.state(CatchupCycle.ResultAction.eject.rawValue) == "off")
+        press(agent, CatchupCycle.action)
+        press(agent, lamp)
+        #expect(await eventually { surface.lightPanel.back })
+        press(agent, CatchupCycle.cancel)
+        #expect(await eventually { !surface.lightPanel.back })
+        #expect(exits == 0 && opened == 0)
+        press(agent, CatchupCycle.cancel)
+        #expect(await eventually { exits == 1 && agent.state(CatchupCycle.action) == "available" })
+    }
+
     // MARK: map
 
     @Test func factoryMapIsWrittenOnceAndOnlyGrows() throws {

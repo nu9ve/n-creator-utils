@@ -25,7 +25,7 @@ extension Model {
     var controllerLightsAvailable: Bool {
         route == .home && presentation == .full && flowRun == nil && !busy && runningAction.isEmpty
             && !showActionPanel && !showRelease && !showClosure && !showAccumulations && workCopyRequest == nil
-            && musicReview == nil && !showMusicDestinations && !homeLinksExpanded && !homeLightsExpanded
+            && musicReview == nil && !showMusicDestinations && !homeLinksExpanded
             && homeDiscardReview == nil && quickLookURL == nil
     }
 
@@ -303,9 +303,15 @@ extension AppDelegate {
         let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory(), isDirectory: true)
         let surface = CatchupSurface(agentFolder: SurfaceClient.agentFolder(environment: env, home: home),
                                      controllers: SurfaceMaps.folder(environment: env, home: home))
-        surface.onOpen = { [weak self] in self?.model.openSaveAllFromController() }
+        surface.onOpen = { [weak self] in
+            guard let self, self.controllerScreen == .home else { return }
+            self.model.openSaveAllFromController()
+        }
         surface.onResult = { [weak self] action in self?.model.ingestResultAction(action) }
-        surface.onPending = { [weak self] id in self?.model.toggleFromController(id) }
+        surface.onPending = { [weak self] id in
+            guard let self, self.controllerScreen != .lights else { return }
+            self.model.toggleFromController(id)
+        }
         surface.onLight = { [weak self] target, command in
             Task { @MainActor in
                 guard let self, self.homeAcceptsLightPads else { return }
@@ -313,8 +319,9 @@ extension AppDelegate {
             }
         }
         surface.onDismiss = { [weak self] in
-            guard let self, self.controllerScreen == .home else { return }
-            self.model.dismissFromController()
+            guard let self else { return }
+            if self.controllerScreen == .lights { self.model.homeLightsExpanded = false }
+            else if self.controllerScreen == .home { self.model.dismissFromController() }
         }
         surface.onStep = { [weak self] step in
             guard let self else { return }
@@ -378,11 +385,13 @@ extension AppDelegate {
     private var controllerScreen: CatchupCycle.Screen {
         guard let window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden else { return .other }
         if model.route == .ingest { return .panel }
-        return model.route == .home ? .home : .other
+        guard model.route == .home else { return .other }
+        return model.homeLightsExpanded && model.presentation == .full ? .lights : .home
     }
 
     private var homeAcceptsLightPads: Bool {
-        controllerScreen == .home && model.controllerLightsAvailable && window?.attachedSheet == nil
+        let screen = controllerScreen
+        return (screen == .home || screen == .lights) && model.controllerLightsAvailable && window?.attachedSheet == nil
     }
 
     /// Feeds the cycle whenever what it reads changes (Observation, no timer).
@@ -390,6 +399,7 @@ extension AppDelegate {
         guard let surface = model.catchupSurface else { return }
         withObservationTracking {
             let screen = controllerScreen
+            let showsLights = screen == .home || screen == .lights
             // The compact ingest: «Transferir», with the plan waiting and the copy's progress.
             let reviewing = screen == .panel && model.controllerReviewVisible
             let compact = screen == .panel && model.presentation == .compact
@@ -408,9 +418,9 @@ extension AppDelegate {
                            previewEdges: model.previewScrollEdges, resultVisible: result, canEject: model.selectedCard != nil,
                            transferUpward: model.plan?["source_kind"].string == "card",
                            pendingPads: reviewing || screen == .home ? model.controllerPendingPads : [],
-                           lightTargets: screen == .home ? model.homeLights.controllerTargets : [],
-                           lightPresets: screen == .home ? model.homeLights.controllerRoomPresets : [],
-                           lightLevelsAvailable: screen == .home && model.homeLights.controllerRoomLevelsAvailable,
+                           lightTargets: showsLights ? model.homeLights.controllerTargets : [],
+                           lightPresets: showsLights ? model.homeLights.controllerRoomPresets : [],
+                           lightLevelsAvailable: showsLights && model.homeLights.controllerRoomLevelsAvailable,
                            lightsAvailable: homeAcceptsLightPads)
             if model.controllerRunning, let fraction = model.actionMonitors[.action]?.snapshot.record?.fraction {
                 surface.progress(fraction)

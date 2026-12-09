@@ -1757,3 +1757,9 @@
 "Apagar todo" = "Turn all off";
 "Todas al %lld%%" = "All lights to %lld%%";
 "Más focos" = "More lights";
+"No hay luces disponibles" = "No lights available";
+"Brillo" = "Brightness";
+"Temperatura" = "Temperature";
+"Encendido" = "Power";
+"%lld%%" = "%lld%%";
+"%lld K" = "%lld K";

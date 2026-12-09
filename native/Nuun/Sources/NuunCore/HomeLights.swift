@@ -221,17 +221,19 @@ public enum HomeLights {
         return [((x / sum) * 10_000).rounded() / 10_000, ((y / sum) * 10_000).rounded() / 10_000]
     }
 
-    /// CIE xy at full brightness back to sRGB, normalized so the brightest channel is 1.
+    /// Match nu9ve-lights' preview when a state event arrives instead of the full inventory.
     public static func rgb(x: Double, y: Double) -> (Double, Double, Double) {
         guard y > 0 else { return (1, 1, 1) }
-        let Y = 1.0, X = (Y / y) * x, Z = (Y / y) * (1 - x - y)
-        var r = X * 1.656492 - Y * 0.354851 - Z * 0.255038
-        var g = -X * 0.707196 + Y * 1.655397 + Z * 0.036152
-        var b = X * 0.051713 - Y * 0.121364 + Z * 1.011530
-        func gamma(_ c: Double) -> Double { c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055 }
-        r = gamma(max(0, r)); g = gamma(max(0, g)); b = gamma(max(0, b))
-        let top = max(r, g, b, 1e-9)
-        return (r / top, g / top, b / top)
+        let X = x / y, Z = (1 - x - y) / y
+        let red = max(0, 3.2406 * X - 1.5372 - 0.4986 * Z)
+        let green = max(0, -0.9689 * X + 1.8758 + 0.0415 * Z)
+        let blue = max(0, 0.0557 * X - 0.2040 + 1.0570 * Z)
+        let top = max(red, green, blue, Double.ulpOfOne)
+        func gamma(_ channel: Double) -> Double {
+            let value = channel / top
+            return value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1 / 2.4) - 0.055
+        }
+        return (gamma(red), gamma(green), gamma(blue))
     }
 
     /// A white temperature (mirek, 153–500) to sRGB, by the usual black body fit.

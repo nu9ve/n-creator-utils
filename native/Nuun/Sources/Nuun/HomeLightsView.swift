@@ -16,11 +16,15 @@ struct HomeLightsSection: View {
     private let compactCards = 4
 
     var body: some View {
-        if store.isVisible {
+        if store.isVisible || expanded {
             VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
                 header
-                gallery
-                if expanded { full } else { compactGrid }
+                if store.isVisible {
+                    gallery
+                    if expanded { full } else { compactGrid }
+                } else {
+                    Text("No hay luces disponibles").foregroundStyle(.secondary)
+                }
                 if let error = store.error {
                     Text(lightsErrorText(error)).font(.caption).foregroundStyle(palette.warning).textSelection(.enabled).lineLimit(3)
                 }
@@ -129,7 +133,7 @@ struct HomeLightsSection: View {
     private var full: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 16) {
-                ScrollView { rooms }.frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
+                ScrollView { rooms }.frame(minWidth: draft == nil ? 320 : 470, maxWidth: .infinity, alignment: .leading)
                 if draft != nil { ScrollView { editor }.frame(width: 300) }
             }
             ScrollView {
@@ -367,37 +371,65 @@ private struct LightControlRow: View {
         .onAppear { sync() }
         .onChange(of: brightness) { _, _ in sync() }
         .onChange(of: mirek) { _, _ in sync() }
+        .onDisappear { pending?.cancel() }
     }
 
-    @ViewBuilder private var controls: some View {
+    private var controls: some View {
+        HStack(alignment: .top, spacing: 12) {
             if capabilities.contains("brightness") {
-                Slider(value: $level, in: 1...100) { editing in
-                    if !editing { Task { await store.brightness(target, level) } }
+                VStack(alignment: .leading, spacing: 3) {
+                    controlLabel(Text("Brillo"), value: Text("\(Int(level.rounded()))%"))
+                    Slider(value: $level, in: 1...100) { editing in
+                        if !editing { Task { await store.brightness(target, level) } }
+                    }
+                    .controlSize(.small)
+                    .accessibilityLabel(Text("Brillo de \(title)"))
                 }
-                .frame(minWidth: 70, maxWidth: 140).controlSize(.small)
-                .accessibilityLabel(Text("Brillo de \(title)"))
+                .frame(width: 110)
             }
             if capabilities.contains("temperature") {
-                Slider(value: $warmth, in: 153...500) { editing in
-                    if !editing { Task { await store.temperature(target, mirek: Int(warmth.rounded())) } }
+                VStack(alignment: .leading, spacing: 3) {
+                    controlLabel(Text("Temperatura"), value: Text("\(1_000_000 / Int(warmth.rounded())) K"))
+                    Slider(value: $warmth, in: 153...500) { editing in
+                        if !editing { Task { await store.temperature(target, mirek: Int(warmth.rounded())) } }
+                    }
+                    .controlSize(.small)
+                    .help("Temperatura: fría a cálida")
+                    .accessibilityLabel(Text("Temperatura de \(title)"))
                 }
-                .frame(width: 70).controlSize(.small)
-                .help("Temperatura: fría a cálida").accessibilityLabel(Text("Temperatura de \(title)"))
+                .frame(width: 120)
             }
             if capabilities.contains("color") {
-                ColorPicker("Color", selection: Binding(get: { swatch(preview) ?? .white }, set: { color in
-                    guard let c = NSColor(color).usingColorSpace(.sRGB) else { return }
-                    let (r, g, b) = (Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent))
-                    pending?.cancel()
-                    pending = Task {
-                        try? await Task.sleep(for: .milliseconds(150))
-                        guard !Task.isCancelled else { return }
-                        await store.color(target, red: r, green: g, blue: b)
-                    }
-                }), supportsOpacity: false).labelsHidden().frame(width: 36)
+                VStack(alignment: .leading, spacing: 3) {
+                    controlLabel(Text("Color"))
+                    ColorPicker("Color", selection: Binding(get: { swatch(preview) ?? .white }, set: { color in
+                        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return }
+                        let (r, g, b) = (Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent))
+                        pending?.cancel()
+                        pending = Task {
+                            try? await Task.sleep(for: .milliseconds(150))
+                            guard !Task.isCancelled else { return }
+                            await store.color(target, red: r, green: g, blue: b)
+                        }
+                    }), supportsOpacity: false).labelsHidden().frame(width: 36)
+                }
             }
-            Toggle("Encendida", isOn: Binding(get: { on }, set: { value in Task { await store.toggle(target, on: value) } }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+            VStack(alignment: .leading, spacing: 3) {
+                controlLabel(Text("Encendido"))
+                Toggle("Encendida", isOn: Binding(get: { on }, set: { value in Task { await store.toggle(target, on: value) } }))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+            }
+        }
+    }
+
+    private func controlLabel(_ title: Text, value: Text? = nil) -> some View {
+        HStack(spacing: 4) {
+            title
+            if let value { Spacer(minLength: 0); value.monospacedDigit() }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 
     private func sync() {
