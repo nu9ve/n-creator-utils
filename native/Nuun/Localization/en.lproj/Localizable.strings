@@ -1819,3 +1819,4 @@
 "este paso %lld %%" = "this step %lld %%";
 "total %lld %%" = "total %lld %%";
 "¿Restaurar el catálogo de %@?" = "Restore the catalog from %@?";
+"Sin red local" = "No local network";

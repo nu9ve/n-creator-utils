@@ -3,8 +3,8 @@
 //! answers only the probe of today's discovery (`data/lights/kasa-discovery-v1.json`).
 
 use nu9ve_kasa::{
-    KasaDevices, NEW_QUERY, PROBE_KEY, SYSINFO, crc32, decrypt, discover, encrypt, fixtures,
-    hs_to_xy, parse_answer, probe_query,
+    KasaDevices, NEW_QUERY, PROBE_KEY, SYSINFO, crc32, decrypt, discover, encrypt, fixture_kind,
+    fixtures, hs_to_xy, parse_answer, probe_query,
 };
 use nu9ve_lights::{Capability, Change, Protocol, State, Target, Update};
 use serde_json::{Value, json};
@@ -264,13 +264,24 @@ fn discovery_vectors() {
     // The fixed question is the same probe with no payload (its CRC holds): what it lacks is the key.
     assert!(probe_ok(&NEW_QUERY) && !probe_with_key(&NEW_QUERY));
     assert!(probe_with_key(&q));
+    for k in v["kinds"].as_array().unwrap() {
+        assert_eq!(
+            fixture_kind(k["kind"].as_str().unwrap()),
+            k["fixture"],
+            "{k}"
+        );
+    }
     for a in v["answers"].as_array().unwrap() {
         let f = parse_answer(
             &unhex(a["hex"].as_str().unwrap()),
             "127.0.0.1".parse().unwrap(),
-        )
-        .unwrap();
+        );
         let want = &a["found"];
+        if want.is_null() {
+            assert!(f.is_none(), "{}", a["what"]);
+            continue;
+        }
+        let f = f.unwrap();
         assert_eq!(f.device_id, want["device_id"]);
         assert_eq!(f.model.as_deref(), want["model"].as_str());
         assert_eq!(f.kind.as_deref(), want["kind"].as_str());
@@ -298,4 +309,28 @@ fn a_device_that_answers_only_the_probe_is_found() {
     assert_eq!(f.id, "kasa:f0e1d2c3b4a5968778695a4b3c2d1e0f");
     assert_eq!(f.capabilities, vec![Capability::On]);
     assert!(!f.reachable && f.read_only.as_ref().is_some_and(|e| e.code == "needs_klap"));
+}
+
+#[test]
+fn a_known_device_that_did_not_answer_stays_listed() {
+    let v = vectors();
+    let klap = parse_answer(
+        &unhex(v["answers"][0]["hex"].as_str().unwrap()),
+        "127.0.0.1".parse().unwrap(),
+    )
+    .unwrap();
+    let saved = nu9ve_kasa::to_saved(&klap);
+    let known = nu9ve_kasa::from_saved(&saved).unwrap();
+    assert_eq!(known, klap);
+    // The system refused the local network: nothing answered, the known device stays (as unreachable).
+    let all = nu9ve_kasa::keep_known(vec![known.clone()], Vec::new());
+    assert_eq!(all, vec![known.clone()]);
+    assert!(fixtures(&all[0]).iter().all(|f| !f.reachable));
+    // It answered again: what it says now wins, and it is not listed twice.
+    let mut moved = known.clone();
+    moved.address = "127.0.0.2".parse().unwrap();
+    assert_eq!(
+        nu9ve_kasa::keep_known(vec![known], vec![moved.clone()]),
+        vec![moved]
+    );
 }

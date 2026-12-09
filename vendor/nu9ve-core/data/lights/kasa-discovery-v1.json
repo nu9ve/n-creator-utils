@@ -1,6 +1,6 @@
 {
   "contract": "nu9ve-lights/1",
-  "what": "Kasa discovery on UDP 20002 and 20004 (nu9ve-lights-v1 §10). Written by hand from python-kasa's discover.py; checked by rust/nu9ve-kasa/tests/devices.rs.",
+  "what": "Kasa discovery on UDP 20002 and 20004, and which kinds are fixtures (lights and plugs) (nu9ve-lights-v1 §10). Written by hand from python-kasa's discover.py; checked by rust/nu9ve-kasa/tests/devices.rs.",
   "crc32": [
     {
       "ascii": "123456789",
@@ -33,6 +33,90 @@
         "needs_klap": true,
         "legacy": false
       }
+    },
+    {
+      "what": "A Tapo C200 camera answers the probe: not a light, left out",
+      "hex": "020000010000000000000000000000007b226572726f725f636f6465223a20302c2022726573756c74223a207b226465766963655f6964223a20226330613162326333643465356636303731383239336134623563366437653866222c20226f776e6572223a2022222c20226465766963655f74797065223a2022534d4152542e495043414d455241222c20226465766963655f6d6f64656c223a202243323030222c20226970223a20223132372e302e302e31222c20226d6163223a202235432d45392d33312d30302d30302d3032222c202269735f737570706f72745f696f745f636c6f7564223a20747275652c20226f62645f737263223a202274706c696e6b222c2022666163746f72795f64656661756c74223a2066616c73652c20226d67745f656e63727970745f7363686d223a207b2269735f737570706f72745f6874747073223a20747275652c2022656e63727970745f74797065223a2022414553222c2022687474705f706f7274223a203434332c20226c76223a20327d7d7d",
+      "found": null
+    },
+    {
+      "what": "A Kasa hub answers the probe: not a light, left out",
+      "hex": "020000010000000000000000000000007b226572726f725f636f6465223a20302c2022726573756c74223a207b226465766963655f6964223a20226430613162326333643465356636303731383239336134623563366437653866222c20226f776e6572223a2022222c20226465766963655f74797065223a2022534d4152542e4b415341485542222c20226465766963655f6d6f64656c223a20224b4831303028555329222c20226970223a20223132372e302e302e31222c20226d6163223a202235432d45392d33312d30302d30302d3033222c20226d67745f656e63727970745f7363686d223a207b2269735f737570706f72745f6874747073223a2066616c73652c2022656e63727970745f74797065223a20224b4c4150222c2022687474705f706f7274223a2038302c20226c76223a20327d7d7d",
+      "found": null
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "IOT.SMARTBULB",
+      "fixture": true
+    },
+    {
+      "kind": "IOT.SMARTPLUGSWITCH",
+      "fixture": true
+    },
+    {
+      "kind": "IOT.SMARTPLUG",
+      "fixture": true
+    },
+    {
+      "kind": "IOT.SMARTSTRIP",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.KASAPLUG",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.KASASWITCH",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.KASABULB",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.TAPOBULB",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.TAPOPLUG",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.TAPOSWITCH",
+      "fixture": true
+    },
+    {
+      "kind": "SMART.IPCAMERA",
+      "fixture": false
+    },
+    {
+      "kind": "SMART.TAPODOORBELL",
+      "fixture": false
+    },
+    {
+      "kind": "SMART.KASAHUB",
+      "fixture": false
+    },
+    {
+      "kind": "SMART.TAPOHUB",
+      "fixture": false
+    },
+    {
+      "kind": "SMART.TAPOROBOVAC",
+      "fixture": false
+    },
+    {
+      "kind": "IOT.IPCAMERA",
+      "fixture": false
+    },
+    {
+      "kind": "HOMEWIFISYSTEM",
+      "fixture": false
+    },
+    {
+      "kind": "SMART.KASAPLUGX",
+      "fixture": false
     }
   ]
 }

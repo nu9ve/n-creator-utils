@@ -1,6 +1,7 @@
 //! What the agent keeps of each paired bridge (nu9ve-lights-v1 §9): `lights-bridges.json` in the agent
 //! folder (id, last address, the certificate's fingerprint; nothing secret) and the bridge's keys in the
-//! keychain (in QA, `lights-secrets.json`, `0600`).
+//! keychain (in QA, `lights-secrets.json`, `0600`). And the Kasa devices it has found (§10):
+//! `lights-kasa.json`, so they are listed after a restart even if the local network is refused.
 
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -66,6 +67,53 @@ pub fn save(dir: &Path, bridge: &Saved) -> io::Result<()> {
     nu9ve_fs::atomic_write(&bridges_file(dir), text.as_bytes()).map_err(io::Error::other)
 }
 
+fn kasa_file(dir: &Path) -> PathBuf {
+    dir.join("lights-kasa.json")
+}
+
+/// A Kasa device not seen for this long is forgotten (seconds).
+pub const KASA_FORGET_AFTER: u64 = 30 * 24 * 3600;
+
+/// The Kasa devices found before, with when each was last seen (Unix seconds), as the file has them.
+pub fn kasa(dir: &Path) -> Vec<(nu9ve_kasa::Found, u64)> {
+    let Ok(bytes) = fs::read(kasa_file(dir)) else {
+        return Vec::new();
+    };
+    let Ok(v) = serde_json::from_slice::<Value>(&bytes) else {
+        return Vec::new();
+    };
+    v["devices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|d| Some((nu9ve_kasa::from_saved(d)?, d["seen_at"].as_u64()?)))
+        .collect()
+}
+
+/// Writes the known devices, leaving out those not seen since `now - KASA_FORGET_AFTER`; returns what stays.
+pub fn save_kasa(
+    dir: &Path,
+    devices: Vec<(nu9ve_kasa::Found, u64)>,
+    now: u64,
+) -> io::Result<Vec<(nu9ve_kasa::Found, u64)>> {
+    let kept: Vec<_> = devices
+        .into_iter()
+        .filter(|(_, seen)| now.saturating_sub(*seen) <= KASA_FORGET_AFTER)
+        .collect();
+    let list: Vec<Value> = kept
+        .iter()
+        .map(|(f, seen)| {
+            let mut v = nu9ve_kasa::to_saved(f);
+            v["seen_at"] = json!(seen);
+            v
+        })
+        .collect();
+    let text = json!({"contract": "nu9ve-lights/1", "devices": list}).to_string();
+    fs::create_dir_all(dir)?;
+    nu9ve_fs::atomic_write(&kasa_file(dir), text.as_bytes()).map_err(io::Error::other)?;
+    Ok(kept)
+}
+
 fn secrets_file(dir: &Path) -> PathBuf {
     dir.join("lights-secrets.json")
 }
@@ -128,5 +176,61 @@ pub fn store_secret(dir: &Path, bridge: &str, value: &Value) -> io::Result<()> {
             io::ErrorKind::Unsupported,
             "the keychain of this system is not supported yet",
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(id: &str, kind: &str) -> nu9ve_kasa::Found {
+        nu9ve_kasa::Found {
+            device_id: id.into(),
+            address: "192.168.1.40".parse().unwrap(),
+            mac: Some("5C-E9-31-00-00-01".into()),
+            model: Some("KL125(US)".into()),
+            firmware: Some("1.0.9".into()),
+            alias: Some("Lámpara".into()),
+            kind: Some(kind.into()),
+            encryption: None,
+            sysinfo: Some(json!({"deviceId": id, "light_state": {"on_off": 1}})),
+        }
+    }
+
+    #[test]
+    fn known_kasa_devices_survive_a_restart_and_are_forgotten_after_a_month() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(kasa(dir.path()).is_empty());
+        let lamp = found("8006A1B2", "IOT.SMARTBULB");
+        let old = found("8006C3D4", "IOT.SMARTPLUGSWITCH");
+        let now = 2_000_000_000;
+        let kept = save_kasa(
+            dir.path(),
+            vec![(lamp.clone(), now), (old, now - KASA_FORGET_AFTER - 1)],
+            now,
+        )
+        .unwrap();
+        assert_eq!(kept, vec![(lamp.clone(), now)]);
+        assert_eq!(kasa(dir.path()), vec![(lamp, now)]);
+    }
+
+    #[test]
+    fn a_camera_saved_before_the_filter_is_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let camera = nu9ve_kasa::to_saved(&found("c0a1b2c3", "SMART.IPCAMERA"));
+        let mut lamp = nu9ve_kasa::to_saved(&found("8006A1B2", "IOT.SMARTBULB"));
+        lamp["seen_at"] = json!(1);
+        let mut cam = camera;
+        cam["seen_at"] = json!(1);
+        std::fs::write(
+            kasa_file(dir.path()),
+            json!({"devices": [cam, lamp]}).to_string(),
+        )
+        .unwrap();
+        let ids: Vec<String> = kasa(dir.path())
+            .into_iter()
+            .map(|(f, _)| f.device_id)
+            .collect();
+        assert_eq!(ids, ["8006A1B2"]);
     }
 }

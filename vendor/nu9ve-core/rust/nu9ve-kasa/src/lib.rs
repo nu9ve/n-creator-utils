@@ -143,10 +143,18 @@ fn id_ok(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
 }
 
-/// The kinds of the new discovery that are fixtures: `IOT.*` (Kasa) and `SMART.*` (Kasa and Tapo with the
-/// new protocol).
+/// The kinds that are fixtures: lights and plugs, never a camera, a hub, a doorbell, a vacuum or a mesh node
+/// that answers the same discovery. Kasa with the old protocol: `IOT.SMARTBULB`, `IOT.SMARTPLUGSWITCH` (plugs,
+/// strips and dimmers), `IOT.SMARTPLUG` and `IOT.SMARTSTRIP`; with the new one, Kasa and Tapo: `SMART.KASA*` and
+/// `SMART.TAPO*` ending in `BULB`, `PLUG`, `SWITCH` or `STRIP`.
 pub fn fixture_kind(kind: &str) -> bool {
-    kind.starts_with("IOT.") || kind.starts_with("SMART.")
+    match kind {
+        "IOT.SMARTBULB" | "IOT.SMARTPLUGSWITCH" | "IOT.SMARTPLUG" | "IOT.SMARTSTRIP" => true,
+        _ => kind
+            .strip_prefix("SMART.KASA")
+            .or_else(|| kind.strip_prefix("SMART.TAPO"))
+            .is_some_and(|rest| ["BULB", "PLUG", "SWITCH", "STRIP"].contains(&rest)),
+    }
 }
 
 /// One datagram of the old discovery (XOR) or the new one (16 bytes of header, then JSON).
@@ -156,6 +164,11 @@ pub fn parse_answer(bytes: &[u8], from: IpAddr) -> Option<Found> {
     {
         let info = Value::Object(info.clone());
         let id = text(&info["deviceId"]).filter(|i| id_ok(i))?;
+        let kind = text(&info["mic_type"]).or_else(|| text(&info["type"]));
+        // A kind that says it is not a light or a plug (a camera) is left out; without one it is a fixture.
+        if kind.as_deref().is_some_and(|k| !fixture_kind(k)) {
+            return None;
+        }
         return Some(Found {
             device_id: id,
             address: from,
@@ -163,14 +176,14 @@ pub fn parse_answer(bytes: &[u8], from: IpAddr) -> Option<Found> {
             model: text(&info["model"]),
             firmware: text(&info["sw_ver"]),
             alias: text(&info["alias"]),
-            kind: text(&info["mic_type"]).or_else(|| text(&info["type"])),
+            kind,
             encryption: None,
             sysinfo: Some(info),
         });
     }
     let v: Value = serde_json::from_slice(bytes.get(16..)?).ok()?;
     let r = &v["result"];
-    // Others answer on 20002 too (the nodes of a Deco mesh, `HOMEWIFISYSTEM`): only lights and plugs.
+    // Others answer on 20002 and 20004 too (Deco mesh nodes, a C200 camera since the probe): only lights and plugs.
     let kind = text(&r["device_type"]).filter(|k| fixture_kind(k))?;
     let id = text(&r["device_id"]).filter(|i| id_ok(i))?;
     let address = r["ip"]
@@ -211,6 +224,50 @@ pub fn merge(answers: Vec<Found>) -> Vec<Found> {
                     o.kind = o.kind.take().or(a.kind);
                 }
             }
+        }
+    }
+    out
+}
+
+/// What the agent keeps of a device it found, to list it again after a restart (as `reachable: false` until it
+/// answers): everything `Found` has, the `get_sysinfo` included.
+pub fn to_saved(found: &Found) -> Value {
+    json!({"device_id": found.device_id, "address": found.address.to_string(), "mac": found.mac,
+        "model": found.model, "firmware": found.firmware, "alias": found.alias, "kind": found.kind,
+        "encryption": found.encryption, "sysinfo": found.sysinfo})
+}
+
+/// A device saved with `to_saved`; `None` if its id or address is not valid, or its kind is not a light or a
+/// plug (a camera saved by an older agent is forgotten).
+pub fn from_saved(v: &Value) -> Option<Found> {
+    let kind = text(&v["kind"]);
+    if kind.as_deref().is_some_and(|k| !fixture_kind(k)) {
+        return None;
+    }
+    Some(Found {
+        device_id: text(&v["device_id"]).filter(|i| id_ok(i))?,
+        address: v["address"].as_str()?.parse().ok()?,
+        mac: text(&v["mac"]),
+        model: text(&v["model"]),
+        firmware: text(&v["firmware"]),
+        alias: text(&v["alias"]),
+        kind,
+        encryption: text(&v["encryption"]),
+        sysinfo: v["sysinfo"].as_object().map(|o| Value::Object(o.clone())),
+    })
+}
+
+/// What a discovery found, with the known devices it did not find kept after it: a device that did not answer
+/// this time (it is off, or the system refused the local network) stays listed instead of disappearing.
+pub fn keep_known(known: Vec<Found>, found: Vec<Found>) -> Vec<Found> {
+    let mut out = merge(found);
+    for k in known {
+        let seen = out.iter().any(|o| {
+            o.device_id == k.device_id
+                || matches!((&o.mac, &k.mac), (Some(x), Some(y)) if mac_key(x) == mac_key(y))
+        });
+        if !seen {
+            out.push(k);
         }
     }
     out

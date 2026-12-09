@@ -75,6 +75,12 @@ struct HomeLightsSection: View {
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.reload() } }
                 Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
             } else {
+                if store.inventory?.localNetworkRefused == true {
+                    // §10.1: a refused local network hides the Kasa it has not met yet; say so outside the panel too.
+                    Image(systemName: "network.slash").foregroundStyle(palette.warning)
+                        .help("macOS no deja al agente usar la red local: Ajustes del Sistema → Privacidad y seguridad → Red local → nu9ve.")
+                        .accessibilityLabel("Sin red local")
+                }
                 if !padPanel.buttons.isEmpty {
                     Image(systemName: "square.grid.3x3").foregroundStyle(.secondary)
                         .help("Launchpad activo").accessibilityLabel("Launchpad activo")

@@ -653,6 +653,14 @@ impl Service {
         for saved in store::bridges(agent_dir) {
             service.start_hue(&saved);
         }
+        // The Kasa devices found before, too: without the local network they are listed as unreachable
+        // instead of missing (§10).
+        let known: Vec<nu9ve_kasa::Found> =
+            store::kasa(agent_dir).into_iter().map(|(f, _)| f).collect();
+        if !known.is_empty() {
+            let p = nu9ve_kasa::KasaDevices::new(known, nu9ve_kasa::PORT);
+            service.add("kasa".into(), "kasa", None, Box::new(p));
+        }
         let weak = Arc::downgrade(&service);
         let stop = service.stop.clone();
         let thread = std::thread::Builder::new()
@@ -881,22 +889,7 @@ impl Service {
                 .collect()
         };
         match nu9ve_kasa::discover_from(&askings, Duration::from_secs(3)) {
-            Ok(found) if !found.is_empty() => {
-                let same = self.shared.lock().slots.iter().any(|s| {
-                    s.key == "kasa"
-                        && s.snapshot.fixtures.len() >= found.len()
-                        && found.iter().all(|f| {
-                            s.snapshot
-                                .fixtures
-                                .iter()
-                                .any(|x| x.id.starts_with(&format!("kasa:{}", f.device_id)))
-                        })
-                });
-                if !same {
-                    let p = nu9ve_kasa::KasaDevices::new(found, nu9ve_kasa::PORT);
-                    self.add("kasa".into(), "kasa", None, Box::new(p));
-                }
-            }
+            Ok(found) if !found.is_empty() => self.kasa_found(found),
             Ok(_) => {}
             Err(e) => problem = problem.or(Some(network_problem(&e))),
         }
@@ -910,6 +903,55 @@ impl Service {
 }
 
 use store::Saved;
+
+impl Service {
+    /// Joins what a Kasa discovery found with the devices known before, saves them, and starts the protocol
+    /// again only if a device was added or moved: one that did not answer this time stays listed (§10).
+    fn kasa_found(&self, found: Vec<nu9ve_kasa::Found>) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let before = store::kasa(&self.dir);
+        let known: Vec<nu9ve_kasa::Found> = before.iter().map(|(f, _)| f.clone()).collect();
+        let found_ids: Vec<String> = nu9ve_kasa::merge(found.clone())
+            .into_iter()
+            .map(|f| f.device_id)
+            .collect();
+        let all = nu9ve_kasa::keep_known(known, found);
+        let dated: Vec<(nu9ve_kasa::Found, u64)> = all
+            .into_iter()
+            .map(|f| {
+                let seen = if found_ids.contains(&f.device_id) {
+                    now
+                } else {
+                    before
+                        .iter()
+                        .find(|(b, _)| b.device_id == f.device_id)
+                        .map_or(now, |(_, s)| *s)
+                };
+                (f, seen)
+            })
+            .collect();
+        let kept = match store::save_kasa(&self.dir, dated.clone(), now) {
+            Ok(kept) => kept,
+            Err(e) => {
+                log(&format!("lights: no se guardaron los Kasa: {e}"));
+                dated
+            }
+        };
+        let place = |l: &[(nu9ve_kasa::Found, u64)]| -> Vec<(String, IpAddr)> {
+            l.iter()
+                .map(|(f, _)| (f.device_id.clone(), f.address))
+                .collect()
+        };
+        let running = self.shared.lock().slots.iter().any(|s| s.key == "kasa");
+        if !running || place(&kept) != place(&before) {
+            let devices = kept.into_iter().map(|(f, _)| f).collect();
+            let p = nu9ve_kasa::KasaDevices::new(devices, nu9ve_kasa::PORT);
+            self.add("kasa".into(), "kasa", None, Box::new(p));
+        }
+    }
+}
 
 /// This machine's IPv4 interfaces that are up and reach a network: each with its broadcast address. Not
 /// the loopback, link-local addresses or point-to-point links (a VPN), which have no lights.
