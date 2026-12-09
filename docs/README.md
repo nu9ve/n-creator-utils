@@ -40,7 +40,7 @@
 | Resume the current Sony/two-multicam acceptance | [Expected flow and pending evidence](sony-validation.md#aceptación-acompañada-sony-y-dos-multicams--2026-11-06) |
 | Run a Sony hardware trial | [Sony validation](sony-validation.md) |
 
-Suite contracts, the suite map, platform guides and the 2026-11-10 audit live in `nu9ve/core` since 2026-11-16. This repo carries a pinned copy in [vendor/nu9ve-core](../vendor/nu9ve-core/SOURCE): read it here, edit it there, then run `vendor/nu9ve-core/scripts/sync-core.sh --source ~/code/ai/core`. The gate checks it with `vendor/nu9ve-core/scripts/sync-core.sh --check`. The old paths under `docs/` keep a one-line note pointing to the copy.
+Suite contracts, the suite map, platform guides and the 2026-11-10 audit live in `nu9ve/core` since 2026-11-16. This repo carries a pinned copy in [vendor/nu9ve-core](../vendor/nu9ve-core/SOURCE): read it here, edit it there, then run `vendor/nu9ve-core/scripts/sync-core.sh --source <checkout del core>` (el que busca `sync-core.sh`: `NU9VE_CORE_REPO`, `../core` o `~/code/ai/core`). The gate checks it with `vendor/nu9ve-core/scripts/sync-core.sh --check`. The old paths under `docs/` keep a one-line note pointing to the copy.
 
 STATUS is the current snapshot. Architecture/experience contain design beyond shipped code. Historical pages retain their date/scope and link forward. Contracts say separately whether a producer, consumer, transport or schema is implemented.
 

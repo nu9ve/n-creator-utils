@@ -1,6 +1,6 @@
 # Discos de trabajo, conversaciones y sugerencias · diseño
 
-Actualizado: 2026-11-24. En la M4, Atlas procesa en SUBSSD. En la M1, nove explora con EDICION y MEDIA8/502 sirve de archivo. nüün copia entre discos y respalda conversaciones por dispositivo. Se apoya en el core: [volumen](../../vendor/nu9ve-core/contracts/nu9ve-volume-v1.md) §7–§8, [datos](../../vendor/nu9ve-core/contracts/nu9ve-data-v1.md) §2.1 y §6, [agente](../../vendor/nu9ve-core/contracts/nu9ve-agent-v1.md), [intercambio](../../vendor/nu9ve-core/contracts/nu9ve-exchange-v1.md) y [varias máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md) §6.4–§6.5; y en nove A70–A76. Estado y evidencia en [STATUS](../STATUS.md#discos-de-trabajo-y-conversaciones--2026-11-23).
+Actualizado: 2026-11-24. En la M4, Atlas procesa en SUBSSD. En la M1, nove explora con EDICION y MEDIA8/502 sirve de archivo. nüün copia entre discos y respalda conversaciones por dispositivo. Se apoya en el core: [volumen](../../vendor/nu9ve-core/contracts/nu9ve-volume-v1.md) §7–§8, [datos](../../vendor/nu9ve-core/contracts/nu9ve-data-v1.md) §2.1 y §6, [agente](../../vendor/nu9ve-core/contracts/nu9ve-agent-v1.md), [intercambio](../../vendor/nu9ve-core/contracts/nu9ve-exchange-v1.md) y [varias máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md) §6.4–§6.5; y en nove A70–A76. Estado y evidencia en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-22_2026-12-08.md#discos-de-trabajo-y-conversaciones--2026-11-23).
 
 ## Principios
 

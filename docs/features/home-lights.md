@@ -1,6 +1,6 @@
 # Casa / luces en Inicio
 
-Estado: **control desde Inicio en uso con Hue y Kasa** (prueba del usuario, 2026-12-04). El control desde el Launchpad está implementado; falta aceptarlo con el aparato y las luces reales. Pedido del usuario: en Inicio, tarjetas por foco o por habitación y una galería horizontal de escenas para poner las luces con un toque; al expandir, la sección completa y configurable. Cliente del contrato [`nu9ve-lights-v1`](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) a través del agente `nu9ve` (capacidad `lights_v1`); el plan de la suite está en [luces en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md).
+Estado: **control desde Inicio en uso con Hue y Kasa** (prueba del usuario, 2026-12-04). El control desde el Launchpad está implementado y el usuario lo aceptó con el aparato y las luces reales el 2026-12-08: el selector de 16 colores y los enchufes. Pedido del usuario: en Inicio, tarjetas por foco o por habitación y una galería horizontal de escenas para poner las luces con un toque; al expandir, la sección completa y configurable. Cliente del contrato [`nu9ve-lights-v1`](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) a través del agente `nu9ve` (capacidad `lights_v1`); el plan de la suite está en [luces en la suite](https://github.com/nu9ve/inner-core/blob/main/docs/lights-next.md).
 
 ## Qué se ve
 
@@ -55,10 +55,10 @@ En Inicio, los cuatro pads centrales de la fila 8 aplican **0 %, 50 %, 75 % y 10
 
 Si una escena o un preset pide encender un foco con color o temperatura, el agente envía también el brillo. Usa el nivel explícito del preset o, en su ausencia, el nivel válido guardado por el foco. Si sólo se conoce el mínimo de reposo o no hay lectura, usa 50 %. [Contrato de estados](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md#3-estados-y-lo-que-se-manda)
 
-Aceptación física pendiente: elegir un foco y un color en dos pulsaciones sin cambiar de página, probar un preset, un foco blanco regulable y un enchufe. Comprobar que la escena de grupo conserva su alcance, que actualizar un foco deja intactos los demás, y que al abrir «Poner al día» desaparecen los controles de luces y se mantiene la selección del lote.
+Aceptado por el usuario el 2026-12-08: elegir un foco y un color en dos pulsaciones sin cambiar de página, y un enchufe. Queda probar un preset y un foco blanco regulable desde el Launchpad. Comprobar que la escena de grupo conserva su alcance, que actualizar un foco deja intactos los demás, y que al abrir «Poner al día» desaparecen los controles de luces y se mantiene la selección del lote.
 
 ## Pendiente
 
-- Ver en ventana el editor de presets y la sección expandida en los skins. Investigar los KL125 ausentes.
+- Ver el editor de presets y la sección expandida en los skins (la sección expandida y «Configurar escenas» ya se vieron en ventana el 8 dic). Investigar los KL125 ausentes. Un guardado nuevo de preset con la biblioteca real.
 - **Para la sesión del core:** publicar el agente falso de `Nu9veLightsTests` como producto de prueba (como `Nu9veSurfaceTesting`): nüün lo copió en `HomeLightsTests.swift` con su origen. Que los eventos `state` traigan `preview` (hoy nüün lo calcula de `xy`/`mirek`, también para `expected`). `LightsLook` no decodifica `states`, por eso el editor lee el archivo de la capa.
 - Grupos de la suite (`suite:group:*`) se muestran pero no se crean desde nüün; ordenar favoritos (`selection` de `nuun.json`) tampoco.

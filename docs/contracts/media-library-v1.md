@@ -328,7 +328,7 @@ hash actual, confinamiento, límites, identidad y reintento durable. Sources y
 pegado conservan compatibilidad. A esa fecha delivery y adopción de revisión
 no estaban soportados; su extensión del 29 se describe abajo. Ubicaciones legacy
 múltiples ambiguas y adopción implícita por UUID siguen rechazadas.
-[Pruebas, matriz y pendientes](../../../../ai/clipper/docs/2026-10-28-cli-tui-contract-adoption.md).
+[Pruebas, matriz y pendientes](https://github.com/nu9ve/clipper/blob/main/docs/2026-10-28-cli-tui-contract-adoption.md).
 Esta nota sustituye sólo el estado histórico «Clipper pendiente» de las
 secciones de campos aditivos; no cambia semántica, schemas ni el productor.
 
@@ -360,13 +360,13 @@ La nueva adopción no autoriza retitle ni cambia el coordinador/locks de Stalker
 Audio por contribuciones y refinamiento PCM pertenecen a Clipper; no modifican
 reloj, eventos, captura ni bytes archivados. Corrección afín de drift, delivery
 multiarchivo, UI de adopción y aceptación larga/física siguen separados.
-Autoridad y evidencia: [entrega de Clipper](../../../../ai/clipper/docs/2026-10-29-contract-coordination.md).
+Autoridad y evidencia: [entrega de Clipper](https://github.com/nu9ve/clipper/blob/main/docs/2026-10-29-contract-coordination.md).
 
 ## Cierre productor CLI/TUI · 29 octubre 2026
 
 Esta sección sustituye los límites anteriores de delivery multiarchivo y registro
 simulado de revisiones. Autoridad del consumidor actual:
-[cierre Clipper CLI/TUI](../../../../ai/clipper/docs/2026-10-29-cli-tui-contract-closure.md).
+[cierre Clipper CLI/TUI](https://github.com/nu9ve/clipper/blob/main/docs/2026-10-29-cli-tui-contract-closure.md).
 La implementación de nüün no importa módulos de las otras apps ni escribe sus
 proyectos o manifests. Studio permanece fuera de este contrato.
 

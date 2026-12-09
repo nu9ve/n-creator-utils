@@ -2,7 +2,7 @@
 
 **Propuesta: nada de esta página está implementado salvo donde se indica.** Lo vigente está en [STATUS](../STATUS.md); las prioridades, en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). La vista de discos tiene su propia especificación: [mapa de almacenamiento](storage-map.md).
 
-Base: `master` en `1f91256`, [landing](../../../../landings/nuun/app/LayerStory.tsx) en `aa0da14`, Kyū en `b14878f`. Se leyó código y documentación. Las cifras de discos y catálogo se tomaron el 2026-10-30 con `df`, `du` y SQLite `mode=ro`, sin escribir en los discos ni ejecutar flujos.
+Base: `master` en `1f91256`, la landing de nüün (`landings/nuun/app/LayerStory.tsx`) en `aa0da14`, Kyū en `b14878f`. Se leyó código y documentación. Las cifras de discos y catálogo se tomaron el 2026-10-30 con `df`, `du` y SQLite `mode=ro`, sin escribir en los discos ni ejecutar flujos.
 
 Actualización 2026-11-04: [primera entrega del cierre de proyectos](../contracts/project-closeout-v1.md). El diagnóstico original es histórico donde esa entrega lo sustituye: ya existen estados y cierre revisado de raws/renders/finales. No incluye borrar editables Clipper ni operar sobre Final Cut.
 
@@ -26,7 +26,7 @@ El motor de ingreso está bastante adelantado. Lo que falta para cerrar el ciclo
 | --- | --- | --- |
 | Conecta la SD; muestra qué trae; no interrumpe sin discos | Implementado. Falta aceptar el popup de reconexión en físico | Aceptación física |
 | Varios proyectos por tarjeta; nombre, destino y espacio antes de copiar | Implementado | — |
-| «Fotos RAW y JPG viajan juntas» | nüün las agrupa como `camera_bundle`, pero [Kyū sólo importa `kind: file`](../../../../ai/kyu/core/crates/kyu-core/src/nuun.rs), así que los pares no llegan a Kyū | Corregir en Kyū ([fotos](#fotos-y-kyū)) |
+| «Fotos RAW y JPG viajan juntas» | nüün las agrupa como `camera_bundle`, pero [Kyū sólo importa `kind: file`](https://github.com/nu9ve/kyu/blob/main/core/crates/kyu-core/src/nuun.rs), así que los pares no llegan a Kyū | Corregir en Kyū ([fotos](#fotos-y-kyū)) |
 | «Si se desconecta un disco, se pausa» | Cubierto con fixtures; faltan las pruebas físicas de desconexión en ExFAT | Aceptación física |
 | «Tarjeta libre al terminar» | En Sony el job termina en `camera_action_required`: hay que formatear en la cámara | Decirlo en el copy |
 | «Sin duplicados» | Sólo adopta un archivo idéntico en la misma ruta de destino; no hay deduplicación global | Fase 1 lo hace visible; ajustar el copy mientras tanto |

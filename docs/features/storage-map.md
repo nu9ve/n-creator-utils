@@ -195,7 +195,7 @@ MCP expone `media_storage_overview`, `media_storage_tree` y `media_storage_colle
 
 ## Acumulados
 
-Pedido del usuario (2026-11-25): saber qué se acumula en disco, como builds, dependencias, cachés y respaldos, y decidir qué liberar sin riesgo. En la M1 se veían un `target/` de Rust de 36 GiB en nove, builds viejas en `dist/`, respaldos `nove-update-backups/` de unos 200 MB por instalación y discos internos con 169 y 303 MiB libres. Evidencia y estado en [STATUS](../STATUS.md#perfiles-y-acumulados--2026-11-25).
+Pedido del usuario (2026-11-25): saber qué se acumula en disco, como builds, dependencias, cachés y respaldos, y decidir qué liberar sin riesgo. En la M1 se veían un `target/` de Rust de 36 GiB en nove, builds viejas en `dist/`, respaldos `nove-update-backups/` de unos 200 MB por instalación y discos internos con 169 y 303 MiB libres. Evidencia y estado en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-22_2026-12-08.md#perfiles-y-acumulados--2026-11-25).
 
 **Fase 1, hecha: inventario y plan en sólo lectura.** Motor Rust ([`accumulations.rs`](../../engine/crates/nuun-media/src/accumulations.rs)), CLI [`scripts/suite_storage.py`](../../scripts/suite_storage.py) y Discos → **Acumulados…**.
 

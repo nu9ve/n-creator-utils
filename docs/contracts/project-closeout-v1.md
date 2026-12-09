@@ -126,7 +126,7 @@ Medido en EDICION, en sólo lectura: las carpetas `clipper/` de cuatro proyectos
 
 Decisión:
 - A largo plazo se conservan las transcripciones y lo necesario para recuperar la edición. Al retirar un proyecto no deben quedar archivos inaccesibles acumulándose.
-- **Qué es regenerable dentro de `clipper/` lo decide Clipper.** Pedido registrado en su repo: [retiro con limpieza](../../../../ai/clipper/docs/2026-11-07-retire-cleanup-from-nuun.md). Pide limpieza revisada al retirar, cerrar la fuga de temporales, una política de caché y una lista legible por máquina.
+- **Qué es regenerable dentro de `clipper/` lo decide Clipper.** Pedido registrado en su repo: [retiro con limpieza](https://github.com/nu9ve/clipper/blob/main/docs/2026-11-07-retire-cleanup-from-nuun.md). Pide limpieza revisada al retirar, cerrar la fuga de temporales, una política de caché y una lista legible por máquina.
 - **Excepción anterior (retirada el 7 nov):** nüün retiraba por su cuenta los `.wav` de `clipper/cache/stalker/` de un proyecto ya retirado en Clipper (`origin: clipper_cache`, grupo «Audio de caché de Clipper»). Ya no se ofrece. Esos archivos son ahora la categoría `project_cache` de la lista de Clipper. Un plan revisado antes del cambio con entradas `clipper_cache` se rechaza al aplicar (`plan_changed`) y hay que preparar la revisión otra vez.
 - **Lista de regenerables de Clipper (implementada en Clipper y consumida por nüün, 7 nov).** Clipper es la única fuente de lo regenerable dentro de `clipper/`:
   - `clipper library cleanup-plan <carpeta> --json` (proyecto activo o retirado) y la clave `regenerable` de `clipper library retire-plan --json` devuelven `schema: clipper-regenerable-files/1`, `project_root`, `project_state` (`active`/`retired`), `inventory_complete`, `categories[]` (`id`, `label`, `files`, `bytes`, `default_selected`), `preserved[]` y `entries[]` con `path`, `category`, `bytes`, `hardlink_duplicate` y `stamp` (`device`, `inode`, `size`, `mtime_ns`, `ctime_ns`), más `digest`. Generarla no borra nada.
@@ -320,7 +320,7 @@ de MEDIA sin devolverlos a EDICION ni reorganizar terabytes. No se localiza ni
 borra cualquier caché del disco ni carpetas editoriales arbitrarias.
 
 API de retiro Clipper disponible en su checkout CLI/TUI, con plan/digest,
-comprobación de uso/colas y desregistro propio. [Contrato y prueba real pendiente](../../../../ai/clipper/docs/2026-11-05-project-retirement.md).
+comprobación de uso/colas y desregistro propio. [Contrato y prueba real pendiente](https://github.com/nu9ve/clipper/blob/main/docs/2026-11-05-project-retirement.md).
 No se añade invocación automática desde el cierre de nüün ni notificación push;
 la coordinación sigue por deps frescos bajo exclusión. Publicación por canal está fuera por decisión del usuario. Recetas editables y registro de cámaras siguen pendientes; progreso global/agrupación de Ingreso ya se implementaron el 5 noviembre (ver contrato de ingreso).
 

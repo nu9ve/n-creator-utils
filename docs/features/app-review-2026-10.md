@@ -42,7 +42,7 @@ Lo que más afecta la sensación de fluidez **no es el lenguaje de la UI**, sino
    ([Application.swift:165](../../native/Nuun/Sources/Nuun/Application.swift)), y se
    ejecuta al terminar cada operación y en cada montaje. El progreso del job abre otro
    proceso cada 2 s (Application.swift:361). Cada `suggest` y `source_cards` además
-   ejecuta `diskutil` ([volumes.py:30](../../media/volumes.py)).
+   ejecuta `diskutil` (`media/volumes.py:30`, borrado el 2026-11-29; hoy [volumes.rs](../../engine/crates/nuun-media/src/volumes.rs)).
 2. **Un `ObservableObject` con ~70 propiedades `@Published`.** Cualquier cambio (incluido
    el mensaje de progreso cada 2 s) invalida `WindowRoot` completo, la grilla y sus
    `onChange(of: model.units)`. Con tarjetas grandes esto se nota.

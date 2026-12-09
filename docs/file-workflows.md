@@ -16,7 +16,7 @@ Se revisaron los checkouts de Clipper (`7075eb9`) y Stalker (`46161c7`), sus con
 | **[Stalker](https://github.com/nu9ve/stalker)** | Grabar pantalla y señales asociadas | La **carpeta `.stalker` completa**, con su manifest, pistas, voz derivada y eventos opcionales. |
 | **[Clipper](https://github.com/nu9ve/clipper)** | Editar, sincronizar, componer y producir entregas | `clipper-project.json`, artefactos editoriales y las fuentes externas a las que apunta. El proyecto por sí solo no es un backup de esos originales. |
 
-El propietario confirmó que el editor de `~/code/ai/clipper` reemplaza al `clipper/` antiguo de este repo. No hay que mejorar dos editores en paralelo. El código antiguo se retiró en la entrega posterior; `nu9ve clip` sólo informa el sucesor con error. Su JSON de rangos no es el contrato del editor nuevo.
+El propietario confirmó que el editor de [Clipper](https://github.com/nu9ve/clipper) reemplaza al `clipper/` antiguo de este repo. No hay que mejorar dos editores en paralelo. El código antiguo se retiró en la entrega posterior; `nu9ve clip` sólo informa el sucesor con error. Su JSON de rangos no es el contrato del editor nuevo.
 
 Stalker y Clipper ya tienen un intercambio implementado. Lo que falta aquí es integrar **ingreso, organización y archivo** alrededor de ese intercambio, conservando sus archivos y relaciones.
 

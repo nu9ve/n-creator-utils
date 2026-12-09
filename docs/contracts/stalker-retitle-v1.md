@@ -11,7 +11,7 @@ pendientes del productor.
 
 ## Recuperación pending adoptada por nüün · 2026-10-28
 
-Stalker ya implementó el productor/UI/CLI ([entrega](../../../../ai/stalker/docs/2026-10-28-coordinated-retitle.md)).
+Stalker ya implementó el productor/UI/CLI ([entrega](https://github.com/nu9ve/stalker/blob/main/docs/2026-10-28-coordinated-retitle.md)).
 El coordinador ahora acepta status pending con IDs coincidentes, proyecto exacto,
 hash anterior esperado, hash nuevo SHA-256 y destino absoluto `.stalker` en el
 mismo parent, sin traversal ni symlinks. Revalida archivo/jobs/planes y deps

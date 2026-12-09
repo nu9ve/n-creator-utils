@@ -2,12 +2,12 @@
 
 Estado: **propuesta 2026-11-05, actualizada 2026-11-08** (ver
 [«Primer ingreso real»](#actualización-2026-11-08--primer-ingreso-real-y-exports)), escrita desde una sesión de Atlas
-(`~/code/data/atlas`, working tree sobre `ba60ffa`) tras inventariar la
+(repo `nu9ve/atlas`, working tree sobre `ba60ffa`) tras inventariar la
 SD `MAVIC200`, el EDICION y MEDIA9. Lado nüün implementado y aplicado el 2026-11-08: ver
 [estado del lado nüün](#estado-del-lado-nüün--2026-11-08). Atlas es
 consumidor; subaereo (app iOS de vuelo) es productor de los exports JSON. Índice:
 [contratos](README.md). Contrato de captura del lado Atlas/subaereo:
-[`atlas/docs/contracts/subaereo-capture-v1.md`](../../../../data/atlas/docs/contracts/subaereo-capture-v1.md).
+[`atlas/docs/contracts/subaereo-capture-v1.md`](https://github.com/nu9ve/atlas/blob/main/docs/contracts/subaereo-capture-v1.md).
 
 ## Qué hay hoy (evidencia)
 
@@ -31,7 +31,7 @@ aplanar carpetas DCIM ni identificar por nombre.
 
 ## Actualización 2026-11-08 · primer ingreso real y exports
 
-Escrito desde Atlas (`~/code/data/atlas`, sobre `10ba32a`) tras leer la SD
+Escrito desde Atlas (repo `nu9ve/atlas`, sobre `10ba32a`) tras leer la SD
 montada (sólo lectura: EXIF y miniaturas en un directorio temporal; nada copiado ni
 escrito en la tarjeta), el EDICION y MEDIA9.
 
