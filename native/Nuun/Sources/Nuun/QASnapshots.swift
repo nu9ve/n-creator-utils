@@ -455,6 +455,11 @@ import Nu9veTheme
         let model = delegate.model
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? await Task.sleep(for: .seconds(2))  // let the isolated snapshot refresh settle first
+        if CommandLine.arguments.contains("--qa-accumulation-trash") {
+            await accumulationTrashSnapshots(model, folder: folder)
+            NSApp.terminate(nil)
+            return
+        }
         fixture(model, media: folder.appendingPathComponent("media"))
         let full = NSSize(width: 1180, height: 860), selection = NSSize(width: 780, height: 820), compact = NSSize(width: 440, height: 700)
         model.presentation = .full
@@ -622,6 +627,33 @@ import Nu9veTheme
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("empty-content.png"))
         print("QA snapshots written to \(folder.path)")
         NSApp.terminate(nil)
+    }
+
+    /// Render the same dialog host with a reviewed plan, a move in flight and a receipt. No Trash calls.
+    private static func accumulationTrashSnapshots(_ model: Model, folder: URL) async {
+        let entries: [JSONValue] = (1...6).map { index in
+            .object(["id": .string("folder-\(index)"), "path": .string("/qa/project-\(index)/target"),
+                     "label": .string("Rust target/"), "regenerates": .string("yes"),
+                     "stamp": .object(["bytes_on_disk": .integer(22_680_000_000)])])
+        }
+        let dialog = Color.clear.skinSheet(isPresented: .constant(true)) { AccumulationsSheet(model: model) }
+        let size = NSSize(width: 1180, height: 760)
+        model.accumulationRelease = .object(["entries": .array(entries), "selection": .string("everything"),
+                                              "bytes": .integer(136_080_000_000)])
+        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-review.png"))
+        model.accumulationTrashProgress = .moving(processed: 3, total: entries.count, folder: "project-4/target")
+        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-trash-progress.png"))
+        model.accumulationTrashProgress = nil
+        model.accumulationRelease = nil
+        model.accumulationReceipt = .object(["receipt": .object([
+            "moved": .array(entries), "moved_bytes": .integer(136_080_000_000), "kept": .array([]),
+        ])])
+        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-receipt.png"))
+        model.accumulationReceipt = .object(["receipt": .object([
+            "moved": .array(entries.dropLast()), "moved_bytes": .integer(125_000_000_000),
+            "kept": .array(Array(entries.suffix(1))),
+        ])])
+        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-partial-receipt.png"))
     }
 
     /// Three apps' maps on a Launchpad Pro: a zone two of them want, an action on the page control and a broken map.

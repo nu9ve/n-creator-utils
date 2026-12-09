@@ -1,5 +1,6 @@
 import AppKit
 import NuMacShell
+import Nu9veActionProgress
 import SwiftUI
 import NuunCore
 
@@ -9,6 +10,12 @@ import NuunCore
 // escribir en `~/.Trash`); el motor guarda el recibo. Nunca se borra en definitiva desde aquí.
 
 // MARK: Model
+
+enum AccumulationTrashProgress {
+    case checking
+    case moving(processed: Int, total: Int, folder: String)
+    case recording
+}
 
 extension Model {
     func loadAccumulations() async {
@@ -66,25 +73,56 @@ extension Model {
     /// Phase 2, steps 2 and 3: the engine checks the confirmations and that nothing changed since the review, the
     /// system Trash takes each folder, and the engine closes the receipt with what really left.
     func applyAccumulationRelease(_ plan: JSONValue, confirmations: Int) {
+        guard accumulationPendingReceipt == nil else { return }
         operation(String(localized: "Mandando a la Papelera"), scope: .settings) {
+            self.accumulationTrashProgress = .checking
+            defer { self.accumulationTrashProgress = nil }
             let reviewed: [String: JSONValue] = ["plan_id": plan["id"], "digest": plan["digest"]]
             let checked = try await self.oneShot("storage_accumulations_release_check",
                                                  reviewed.merging(["confirmations": .integer(Int64(confirmations))]) { $1 })
+            if checked["receipt"] != .null {
+                await self.showAccumulationReceipt(checked)
+                return
+            }
+            let entries = checked["release"].array
             var trashed: [JSONValue] = []
-            for entry in checked["release"].array {
-                var landed: NSURL?
-                // A folder that cannot move stays where it is; the receipt lists it under `kept`.
-                if (try? FileManager.default.trashItem(at: URL(fileURLWithPath: entry["path"].string), resultingItemURL: &landed)) != nil {
-                    trashed.append(.object(["path": entry["path"], "trash_path": .string(landed?.path ?? "")]))
+            for (index, entry) in entries.enumerated() {
+                let url = URL(fileURLWithPath: entry["path"].string)
+                let folder = url.pathComponents.suffix(2).joined(separator: "/")
+                self.accumulationTrashProgress = .moving(processed: index, total: entries.count, folder: folder)
+                // The receipt lists a folder that could not move under `kept`.
+                if let destination = await moveAccumulationToTrash(url) {
+                    trashed.append(.object(["path": entry["path"], "trash_path": .string(destination)]))
                 }
             }
-            let done = try await self.oneShot("storage_accumulations_released", reviewed.merging(["trashed": .array(trashed)]) { $1 })
-            self.accumulationRelease = nil
-            self.accumulationReceipt = done
-            self.message = String(localized: "\(bytesLabel(done["receipt"]["moved_bytes"].double)) en la Papelera; se liberan al vaciarla")
-            await self.loadAccumulations()
+            self.accumulationPendingReceipt = reviewed.merging(["trashed": .array(trashed)]) { $1 }
+            try await self.recordAccumulationReceipt()
         }
     }
+
+    func retryAccumulationReceipt() {
+        operation(String(localized: "Guardando el recibo"), scope: .settings) {
+            defer { self.accumulationTrashProgress = nil }
+            try await self.recordAccumulationReceipt()
+        }
+    }
+
+    private func recordAccumulationReceipt() async throws {
+        guard let params = accumulationPendingReceipt else { return }
+        accumulationTrashProgress = .recording
+        let done = try await oneShot("storage_accumulations_released", params)
+        accumulationPendingReceipt = nil
+        await showAccumulationReceipt(done)
+    }
+
+    private func showAccumulationReceipt(_ done: JSONValue) async {
+        accumulationRelease = nil
+        accumulationReceipt = done
+        accumulationTrashProgress = nil
+        message = String(localized: "\(bytesLabel(done["receipt"]["moved_bytes"].double)) en la Papelera; se liberan al vaciarla")
+        await loadAccumulations()
+    }
+
     func loadSuiteProfiles() async {
         suiteProfiles = try? await oneShot("suite_profiles", [:])
     }
@@ -93,6 +131,21 @@ extension Model {
         operation(String(localized: "Registrando perfiles en la suite"), scope: .settings) {
             self.suiteProfiles = try await self.oneShot("suite_profiles_register", ["confirm": .bool(true)])
             self.message = String(localized: "Perfiles de nüün registrados en esta Mac; las entradas de otras apps no cambiaron")
+        }
+    }
+}
+
+/// Finder's Trash call is synchronous. Move one checked folder at a time off the UI thread.
+private func moveAccumulationToTrash(_ url: URL) async -> String? {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async {
+            var destination: NSURL?
+            do {
+                try FileManager.default.trashItem(at: url, resultingItemURL: &destination)
+                continuation.resume(returning: destination?.path ?? "")
+            } catch {
+                continuation.resume(returning: nil)
+            }
         }
     }
 }
@@ -165,29 +218,77 @@ struct AccumulationReleaseReview: View {
     }
 }
 
-/// Phase 2: the receipt of the last release, what left and what stayed.
-struct AccumulationReceiptView: View {
-    @Bindable var model: Model
+private struct AccumulationTrashProgressView: View {
+    @Environment(\.creatorPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let progress: AccumulationTrashProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text(title).font(.headline)
+            } icon: {
+                Image(systemName: "trash").foregroundStyle(palette.warning)
+                    .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+            }
+            ActionProgressBar(fraction: fraction)
+                .accessibilityLabel(Text("Avance del envío a la Papelera"))
+            if case let .moving(processed, total, folder) = progress {
+                Text(folder).font(.callout).lineLimit(1).truncationMode(.middle).help(folder)
+                Text("\(processed) de \(total) carpetas procesadas")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch progress {
+        case .checking: "Comprobando las carpetas revisadas…"
+        case .moving: "Mandando a la Papelera"
+        case .recording: "Guardando el recibo"
+        }
+    }
+
+    private var fraction: Double? {
+        guard case let .moving(processed, total, _) = progress, total > 0 else { return nil }
+        return Double(processed) / Double(total)
+    }
+}
+
+/// Phase 2: a compact receipt with a bounded list if some folders stayed behind.
+private struct AccumulationReceiptView: View {
     let receipt: JSONValue
+    let finish: () -> Void
+
     var body: some View {
         let r = receipt["receipt"]
+        let kept = r["kept"].array
         VStack(alignment: .leading, spacing: 10) {
             Label(String(localized: "\(r["moved"].array.count) carpetas en la Papelera · \(bytesLabel(r["moved_bytes"].double))"), systemImage: "trash")
                 .font(.headline)
             Text("El espacio se libera al vaciar la Papelera. Hasta entonces puedes devolver cualquiera desde ahí.")
-                .font(.caption).foregroundStyle(.secondary)
-            if !r["kept"].array.isEmpty {
-                Text(String(localized: "Siguen en su sitio (\(r["kept"].array.count)): no se pudieron mover.")).font(.callout)
-                ForEach(r["kept"].array, id: \.["id"].string) { kept in
-                    Text(kept["path"].string).font(.caption).lineLimit(1).truncationMode(.head).textSelection(.enabled)
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !kept.isEmpty {
+                Text("Siguen en su sitio (\(kept.count)): no se pudieron mover.").font(.callout)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(kept, id: \.["id"].string) { entry in
+                            Text(entry["path"].string).font(.caption).lineLimit(1).truncationMode(.head)
+                                .textSelection(.enabled).help(entry["path"].string)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(height: min(144, CGFloat(kept.count) * 20))
+                .scrollBounceBehavior(.basedOnSize)
             }
             HStack {
                 Button("Abrir la Papelera") { NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")) }
                 Spacer()
-                Button("Listo") { model.accumulationReceipt = nil }.keyboardShortcut(.defaultAction)
+                Button("Listo", action: finish).keyboardShortcut(.defaultAction)
             }
-        }.modifier(Panel())
+        }
+        .onExitCommand(perform: finish)
     }
 }
 
@@ -257,15 +358,56 @@ struct AccumulationsSheet: View {
     @State var marked: Set<String> = []
     /// The table's own selection, to mark or unmark several rows at once from the context menu.
     @State private var highlighted: Set<String> = []
+
     var body: some View {
+        Group {
+            if let progress = model.accumulationTrashProgress {
+                compact { AccumulationTrashProgressView(progress: progress) }
+            } else if model.accumulationPendingReceipt != nil {
+                compact {
+                    Text("Recibo pendiente").font(.headline)
+                    ErrorBanner(model: model)
+                    HStack {
+                        Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
+                        Spacer()
+                        Button("Reintentar guardar el recibo") { model.retryAccumulationReceipt() }
+                            .keyboardShortcut(.defaultAction).disabled(model.busy)
+                    }
+                }
+            } else if let receipt = model.accumulationReceipt {
+                compact {
+                    AccumulationReceiptView(receipt: receipt) {
+                        dismiss()
+                        model.accumulationReceipt = nil
+                    }
+                }
+            } else {
+                browse
+            }
+        }
+        .presentationSizing(.fitted)
+        .interactiveDismissDisabled(model.accumulationTrashProgress != nil)
+        .task { await model.loadAccumulations() }
+        .onChange(of: model.accumulations) { _, data in
+            marked = AccumulationPick.kept(marked, findings: data?["findings"].array ?? [])
+            highlighted.formIntersection((data?["findings"].array ?? []).map(\.["id"].string))
+        }
+    }
+
+    private func compact<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12, content: content)
+            .padding(20)
+            .frame(idealWidth: 500, maxWidth: 500)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var browse: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Acumulados", subtitle: "Builds, dependencias, cachés y respaldos que crecen solos. Escanear sólo lee; un grupo va a la Papelera sólo después de revisarlo.")
             ErrorBanner(model: model)
             let data = model.accumulations
             if let release = model.accumulationRelease {
                 AccumulationReleaseReview(model: model, plan: release)
-            } else if let receipt = model.accumulationReceipt {
-                AccumulationReceiptView(model: model, receipt: receipt)
             } else if let data {
                 volumes(data["volumes"].array)
                 if data["state"].string == "none" {
@@ -312,11 +454,6 @@ struct AccumulationsSheet: View {
         }
         .padding(20)
         .frame(minWidth: 720, idealWidth: 920, minHeight: 520, idealHeight: 680)
-        .task { await model.loadAccumulations() }
-        .onChange(of: model.accumulations) { _, data in
-            marked = AccumulationPick.kept(marked, findings: data?["findings"].array ?? [])
-            highlighted.formIntersection((data?["findings"].array ?? []).map(\.["id"].string))
-        }
     }
     private func volumes(_ list: [JSONValue]) -> some View {
         VStack(alignment: .leading, spacing: 4) {

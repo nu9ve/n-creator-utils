@@ -1628,10 +1628,13 @@
 "%lld ya no estaban en su sitio y quedan fuera." = "%lld were no longer in place and are left out.";
 "A la Papelera: %@" = "To the Trash: %@";
 "Abrir la Papelera" = "Open the Trash";
+"Avance del envío a la Papelera" = "Trash progress";
 "Builds, dependencias, cachés y respaldos que crecen solos. Escanear sólo lee; un grupo va a la Papelera sólo después de revisarlo." = "Builds, dependencies, caches and backups that grow on their own. Scanning only reads; a group goes to the Trash only after you review it.";
+"Comprobando las carpetas revisadas…" = "Checking the reviewed folders…";
 "El espacio se libera al vaciar la Papelera. Hasta entonces puedes devolver cualquiera desde ahí." = "The space is freed when you empty the Trash. Until then you can put any of them back from there.";
 "Un grupo marca sus carpetas. En la tabla desmarca lo que sigas usando o marca otras; sólo lo marcado pasa a la revisión." = "A group marks its folders. In the table, unmark what you still use or mark others; only what is marked goes to the review.";
 "Grupo listo para revisar; no se movió nada" = "Group ready to review; nothing was moved";
+"Guardando el recibo" = "Saving the receipt";
 "Hay respaldos o builds que ninguna herramienta vuelve a crear. Quedan en la Papelera hasta que la vacíes." = "There are backups or builds that no tool creates again. They stay in the Trash until you empty it.";
 "Incluye %lld que no se regeneran solos. Se pedirá una segunda confirmación." = "Includes %lld that do not regenerate on their own. A second confirmation will be asked.";
 "La Papelera no libera espacio hasta vaciarla. Desde ahí puedes devolver cualquier carpeta." = "The Trash frees no space until you empty it. From there you can put any folder back.";
@@ -1640,6 +1643,9 @@
 "Mandar a la Papelera" = "Send to the Trash";
 "Medido otra vez justo ahora. Antes de mover se vuelve a medir: si algo cambió, no se mueve nada." = "Measured again just now. It is measured once more before moving: if anything changed, nothing moves.";
 "Nada se borra en definitiva desde aquí. Un grupo revisado va a la Papelera; lo que no se regenera pide dos confirmaciones." = "Nothing is permanently deleted from here. A reviewed group goes to the Trash; what does not regenerate asks for two confirmations.";
+"%lld de %lld carpetas procesadas" = "%lld of %lld folders processed";
+"Recibo pendiente" = "Receipt pending";
+"Reintentar guardar el recibo" = "Retry saving the receipt";
 "Revisando el grupo" = "Reviewing the group";
 "Revisar de nuevo" = "Review again";
 "Revisar para la Papelera…" = "Review for the Trash…";
