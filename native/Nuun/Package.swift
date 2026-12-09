@@ -11,7 +11,10 @@ let package = Package(
                                                  .product(name: "Nu9veSurface", package: "swift"),
                                                  .product(name: "Nu9veMIDI", package: "swift"),
                                                  // Nu9veLights (nu9ve/core): the suite's lights through the agent, for Inicio.
-                                                 .product(name: "Nu9veLights", package: "swift")]),
+                                                 .product(name: "Nu9veLights", package: "swift"),
+                                                 // Nu9veWorkspace (nu9ve/core): Inicio's two columns as a saved layout.
+                                                 .product(name: "Nu9veWorkspace", package: "swift"),
+                                                 .product(name: "Nu9veJSON", package: "swift")]),
         // NuMacShell (nu9ve/core): the square window, the bar of the three commons, About and the app's identity.
         // Nu9veAction and Nu9veActionProgress (nu9ve/core): the record of a long action and its common view.
         .executableTarget(name: "Nuun", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
@@ -26,7 +29,10 @@ let package = Package(
                                                        .product(name: "Nu9veMIDI", package: "swift"),
                                                        .product(name: "Nu9veLights", package: "swift"),
                                                        // Nu9veNotify (nu9ve/core): the queue of system notifications.
-                                                       .product(name: "Nu9veNotify", package: "swift")]),
+                                                       .product(name: "Nu9veNotify", package: "swift"),
+                                                       // Nu9veWorkspace(UI) (nu9ve/core): Inicio's layout and its saving.
+                                                       .product(name: "Nu9veWorkspace", package: "swift"),
+                                                       .product(name: "Nu9veWorkspaceUI", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift"),
@@ -34,7 +40,8 @@ let package = Package(
                                                           .product(name: "Nu9veMIDI", package: "swift"),
                                                           // The fake agent of the controller tests (core 946bd30).
                                                           .product(name: "Nu9veSurfaceTesting", package: "swift"),
-                                                          .product(name: "Nu9veLights", package: "swift")],
+                                                          .product(name: "Nu9veLights", package: "swift"),
+                                                          .product(name: "Nu9veWorkspace", package: "swift")],
                     exclude: ["Fixtures"])
     ]
 )

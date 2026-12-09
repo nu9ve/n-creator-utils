@@ -1,0 +1,667 @@
+{
+  "contract": "nu9ve-workspace/1",
+  "note": "Layouts of nu9ve-workspace-v1 (§2–§4). valid: what a reader gives back after repairing (§3), and whether writing it gives the same canonical bytes. invalid: text a reader refuses, with the first problem's code; the app shows its preset instead. Checked by swift/Tests/Nu9veWorkspaceTests.",
+  "valid": [
+    {
+      "name": "two_panels",
+      "note": "Canonical already: read and written back byte for byte.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            0.6,
+            0.4
+          ],
+          "children": [
+            {
+              "panel": "p1"
+            },
+            {
+              "panel": "p2"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "viewer"
+          },
+          {
+            "id": "p2",
+            "kind": "inspector",
+            "title": "Inspector"
+          }
+        ],
+        "pinned": [],
+        "focused": "p1"
+      },
+      "expect": {
+        "panels": [
+          "p1",
+          "p2"
+        ],
+        "tree": [
+          "p1",
+          "p2"
+        ],
+        "focused": "p1",
+        "depth": 1,
+        "same_bytes": true
+      }
+    },
+    {
+      "name": "unknown_keys_kept",
+      "note": "A key of the layout and of a panel this version does not read go back as they came (§4).",
+      "input": {
+        "version": 1,
+        "root": {
+          "panel": "p1"
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "timeline",
+            "options": {
+              "zoom": "2"
+            },
+            "lane": "a"
+          }
+        ],
+        "pinned": [
+          "p1"
+        ],
+        "focused": "p1",
+        "stage": "design"
+      },
+      "expect": {
+        "panels": [
+          "p1"
+        ],
+        "tree": [
+          "p1"
+        ],
+        "focused": "p1",
+        "depth": 0,
+        "same_bytes": true
+      }
+    },
+    {
+      "name": "tree_out_of_step",
+      "note": "A tree id without a panel goes; a panel missing from the tree joins below the last one.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            0.5,
+            0.5
+          ],
+          "children": [
+            {
+              "panel": "p1"
+            },
+            {
+              "panel": "ghost"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "viewer"
+          },
+          {
+            "id": "p2",
+            "kind": "transcript"
+          }
+        ],
+        "pinned": [
+          "ghost"
+        ],
+        "focused": "ghost"
+      },
+      "expect": {
+        "panels": [
+          "p1",
+          "p2"
+        ],
+        "tree": [
+          "p1",
+          "p2"
+        ],
+        "focused": "p1",
+        "depth": 1,
+        "same_bytes": false
+      }
+    },
+    {
+      "name": "single_child_split",
+      "note": "A split of one is its child.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "v",
+          "fractions": [
+            1
+          ],
+          "children": [
+            {
+              "panel": "p1"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "viewer"
+          }
+        ]
+      },
+      "expect": {
+        "panels": [
+          "p1"
+        ],
+        "tree": [
+          "p1"
+        ],
+        "focused": "p1",
+        "depth": 0,
+        "same_bytes": false
+      }
+    },
+    {
+      "name": "bad_fractions",
+      "note": "Fractions that do not fit their children become equal shares.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            0,
+            -1,
+            2
+          ],
+          "children": [
+            {
+              "panel": "a"
+            },
+            {
+              "panel": "b"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "a",
+            "kind": "viewer"
+          },
+          {
+            "id": "b",
+            "kind": "viewer"
+          }
+        ]
+      },
+      "expect": {
+        "panels": [
+          "a",
+          "b"
+        ],
+        "tree": [
+          "a",
+          "b"
+        ],
+        "focused": "a",
+        "depth": 1,
+        "fractions": [
+          0.5,
+          0.5
+        ],
+        "same_bytes": false
+      }
+    },
+    {
+      "name": "too_many_panels",
+      "note": "Past 12 panels the last ones go.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "children": [
+            {
+              "panel": "p1"
+            },
+            {
+              "panel": "p2"
+            },
+            {
+              "panel": "p3"
+            },
+            {
+              "panel": "p4"
+            },
+            {
+              "panel": "p5"
+            },
+            {
+              "panel": "p6"
+            },
+            {
+              "panel": "p7"
+            },
+            {
+              "panel": "p8"
+            },
+            {
+              "panel": "p9"
+            },
+            {
+              "panel": "p10"
+            },
+            {
+              "panel": "p11"
+            },
+            {
+              "panel": "p12"
+            },
+            {
+              "panel": "p13"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "viewer"
+          },
+          {
+            "id": "p2",
+            "kind": "viewer"
+          },
+          {
+            "id": "p3",
+            "kind": "viewer"
+          },
+          {
+            "id": "p4",
+            "kind": "viewer"
+          },
+          {
+            "id": "p5",
+            "kind": "viewer"
+          },
+          {
+            "id": "p6",
+            "kind": "viewer"
+          },
+          {
+            "id": "p7",
+            "kind": "viewer"
+          },
+          {
+            "id": "p8",
+            "kind": "viewer"
+          },
+          {
+            "id": "p9",
+            "kind": "viewer"
+          },
+          {
+            "id": "p10",
+            "kind": "viewer"
+          },
+          {
+            "id": "p11",
+            "kind": "viewer"
+          },
+          {
+            "id": "p12",
+            "kind": "viewer"
+          },
+          {
+            "id": "p13",
+            "kind": "viewer"
+          }
+        ]
+      },
+      "expect": {
+        "panels": [
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12"
+        ],
+        "tree": [
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12"
+        ],
+        "focused": "p1",
+        "depth": 1,
+        "same_bytes": false
+      }
+    },
+    {
+      "name": "too_deep",
+      "note": "Past 4 nested splits the deepest panels go until it fits.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            0.5,
+            0.5
+          ],
+          "children": [
+            {
+              "panel": "a"
+            },
+            {
+              "split": "v",
+              "fractions": [
+                0.5,
+                0.5
+              ],
+              "children": [
+                {
+                  "panel": "b"
+                },
+                {
+                  "split": "h",
+                  "fractions": [
+                    0.5,
+                    0.5
+                  ],
+                  "children": [
+                    {
+                      "panel": "c"
+                    },
+                    {
+                      "split": "v",
+                      "fractions": [
+                        0.5,
+                        0.5
+                      ],
+                      "children": [
+                        {
+                          "panel": "d"
+                        },
+                        {
+                          "split": "h",
+                          "fractions": [
+                            0.5,
+                            0.5
+                          ],
+                          "children": [
+                            {
+                              "panel": "e"
+                            },
+                            {
+                              "panel": "f"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "a",
+            "kind": "viewer"
+          },
+          {
+            "id": "b",
+            "kind": "viewer"
+          },
+          {
+            "id": "c",
+            "kind": "viewer"
+          },
+          {
+            "id": "d",
+            "kind": "viewer"
+          },
+          {
+            "id": "e",
+            "kind": "viewer"
+          },
+          {
+            "id": "f",
+            "kind": "viewer"
+          }
+        ]
+      },
+      "expect": {
+        "panels": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "tree": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "focused": "a",
+        "depth": 4,
+        "same_bytes": false
+      }
+    },
+    {
+      "name": "hidden_kept",
+      "note": "A hidden panel keeps its place and share in the tree (§3); hidden is written only when some panel is hidden.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            0.6,
+            0.4
+          ],
+          "children": [
+            {
+              "panel": "p1"
+            },
+            {
+              "panel": "p2"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "viewer"
+          },
+          {
+            "id": "p2",
+            "kind": "inspector"
+          }
+        ],
+        "pinned": [],
+        "hidden": [
+          "p2"
+        ],
+        "focused": "p1"
+      },
+      "expect": {
+        "panels": [
+          "p1",
+          "p2"
+        ],
+        "tree": [
+          "p1",
+          "p2"
+        ],
+        "focused": "p1",
+        "hidden": [
+          "p2"
+        ],
+        "depth": 1,
+        "same_bytes": true
+      }
+    },
+    {
+      "name": "hidden_repaired",
+      "note": "Hidden ids out of the tree and repeated ones go; with every panel hidden the focused one comes back, and the focus is never on a hidden panel.",
+      "input": {
+        "version": 1,
+        "root": {
+          "split": "h",
+          "fractions": [
+            0.6,
+            0.4
+          ],
+          "children": [
+            {
+              "panel": "p1"
+            },
+            {
+              "panel": "p2"
+            }
+          ]
+        },
+        "panels": [
+          {
+            "id": "p1",
+            "kind": "viewer"
+          },
+          {
+            "id": "p2",
+            "kind": "inspector"
+          }
+        ],
+        "hidden": [
+          "ghost",
+          "p1",
+          "p2",
+          "p2"
+        ],
+        "focused": "p2"
+      },
+      "expect": {
+        "panels": [
+          "p1",
+          "p2"
+        ],
+        "tree": [
+          "p1",
+          "p2"
+        ],
+        "focused": "p2",
+        "hidden": [
+          "p1"
+        ],
+        "depth": 1,
+        "same_bytes": false
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "not_json",
+      "text": "{",
+      "code": "not_json"
+    },
+    {
+      "name": "not_object",
+      "text": "[]",
+      "code": "not_object"
+    },
+    {
+      "name": "newer_version",
+      "text": "{\"panels\":[],\"root\":null,\"version\":2}",
+      "code": "bad_version"
+    },
+    {
+      "name": "no_version",
+      "text": "{\"panels\":[],\"root\":null}",
+      "code": "bad_version"
+    },
+    {
+      "name": "bad_axis",
+      "text": "{\"panels\":[],\"root\":{\"children\":[{\"panel\":\"a\"}],\"fractions\":[1],\"split\":\"x\"},\"version\":1}",
+      "code": "bad_root"
+    },
+    {
+      "name": "empty_split",
+      "text": "{\"panels\":[],\"root\":{\"children\":[],\"fractions\":[],\"split\":\"h\"},\"version\":1}",
+      "code": "bad_root"
+    },
+    {
+      "name": "panels_not_array",
+      "text": "{\"panels\":{},\"root\":null,\"version\":1}",
+      "code": "bad_panels"
+    },
+    {
+      "name": "panel_without_kind",
+      "text": "{\"panels\":[{\"id\":\"a\"}],\"root\":{\"panel\":\"a\"},\"version\":1}",
+      "code": "bad_panel"
+    },
+    {
+      "name": "panel_bad_id",
+      "text": "{\"panels\":[{\"id\":\"a b\",\"kind\":\"viewer\"}],\"root\":null,\"version\":1}",
+      "code": "bad_panel"
+    },
+    {
+      "name": "duplicate_id",
+      "text": "{\"panels\":[{\"id\":\"a\",\"kind\":\"viewer\"},{\"id\":\"a\",\"kind\":\"viewer\"}],\"root\":{\"panel\":\"a\"},\"version\":1}",
+      "code": "duplicate_id"
+    },
+    {
+      "name": "pinned_not_ids",
+      "text": "{\"panels\":[],\"pinned\":[1],\"root\":null,\"version\":1}",
+      "code": "bad_pinned"
+    },
+    {
+      "name": "hidden_not_ids",
+      "text": "{\"hidden\":\"p1\",\"panels\":[],\"root\":null,\"version\":1}",
+      "code": "bad_hidden"
+    },
+    {
+      "name": "focused_not_id",
+      "text": "{\"focused\":3,\"panels\":[],\"root\":null,\"version\":1}",
+      "code": "bad_focused"
+    }
+  ]
+}

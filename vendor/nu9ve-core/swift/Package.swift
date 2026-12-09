@@ -45,7 +45,9 @@ let package = Package(
         .library(name: "Nu9veProfilesUI", targets: ["Nu9veProfilesUI"]),
         .library(name: "Nu9veBench", targets: ["Nu9veBench"]),
         .library(name: "Nu9veCommands", targets: ["Nu9veCommands"]),
-        .library(name: "Nu9veNotify", targets: ["Nu9veNotify"])
+        .library(name: "Nu9veNotify", targets: ["Nu9veNotify"]),
+        .library(name: "Nu9veWorkspace", targets: ["Nu9veWorkspace"]),
+        .library(name: "Nu9veWorkspaceUI", targets: ["Nu9veWorkspaceUI"])
     ],
     targets: [
         // macOS-only code, compiled empty elsewhere. Knows no app: each passes its own names.
@@ -105,6 +107,17 @@ let package = Package(
         // nu9ve-notifications-v1: the queue of system notifications with its limits, the same rules as the crate
         // nu9ve-notify, and the UNUserNotificationCenter adapter. Foundation, Synchronization, UserNotifications.
         .target(name: "Nu9veNotify", swiftSettings: strictSettings),
+        // nu9ve-workspace-v1: the mosaic of panels as a tree with pure operations, the layout record (canonical JSON,
+        // unknown keys kept), the persistence protocol with a UserDefaults store, and the mosaic's commands.
+        // Foundation, CoreGraphics, Nu9veJSON and Nu9veCommands; no view.
+        .target(name: "Nu9veWorkspace", dependencies: ["Nu9veJSON", "Nu9veCommands"], swiftSettings: strictSettings),
+        // The mosaic drawn in SwiftUI (macOS): the tree with its dividers, the panels' frame painted by the skin,
+        // the app's registry of renderers, the side panes and a model that saves with a delay.
+        .target(
+            name: "Nu9veWorkspaceUI",
+            dependencies: ["Nu9veWorkspace", "Nu9veTheme", "NuMacShell"],
+            swiftSettings: strictSettings
+        ),
         // A renderer the score tests and the comparison with the apps' engines use. Not a product.
         .executableTarget(name: "Nu9veScoreFixture", dependencies: ["Nu9veScore"], swiftSettings: strictSettings),
         // A test engine the client's tests launch. Not a product.
@@ -140,6 +153,16 @@ let package = Package(
         .testTarget(name: "Nu9veSurfaceTests", dependencies: ["Nu9veSurface", "Nu9veSurfaceTesting", "Nu9veMIDI"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veBenchTests", dependencies: ["Nu9veBench"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veCommandsTests", dependencies: ["Nu9veCommands"], swiftSettings: strictSettings),
+        .testTarget(
+            name: "Nu9veWorkspaceTests",
+            dependencies: ["Nu9veWorkspace", "Nu9veJSON", "Nu9veCommands"],
+            swiftSettings: strictSettings
+        ),
+        .testTarget(
+            name: "Nu9veWorkspaceUITests",
+            dependencies: ["Nu9veWorkspaceUI", "Nu9veWorkspace", "Nu9veTheme", "NuMacShell"],
+            swiftSettings: strictSettings
+        ),
         .testTarget(name: "Nu9veNotifyTests", dependencies: ["Nu9veNotify"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veLightsTests", dependencies: ["Nu9veLights"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veVisionTests", dependencies: ["Nu9veVision"], swiftSettings: strictSettings),

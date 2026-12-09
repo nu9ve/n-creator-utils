@@ -15,9 +15,10 @@ struct JobStatusIcon: View {
     }
 }
 
-/// Inicio (2026-12-01): no page scroll. «Poner al día» on top, always in view and as tall as its list needs (up to a
-/// share of the window); below, Stalker and the quick access column scroll on their own; the footer keeps the disks
-/// and the batch button, which is also what the controller's green presses.
+/// Inicio (2026-12-01, one row and two columns since 2026-12-08): no page scroll. «Poner al día» on top, always in
+/// view and one row high, with the batch button the controller's green presses; below, the flows and the controls in
+/// two columns (HomeColumns); the footer has the source picker, and the disks in the compact window (the full one has
+/// them in its title bar).
 struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
@@ -25,23 +26,27 @@ struct InboxView: View {
     var body: some View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
+                // Luces and Enlaces expanded take the whole content, without the header or «Poner al día»; their
+                // «Volver», Esc or the controller's red go back.
                 if model.homeLightsExpanded {
                     HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded, padPanel: model.homeLightPanel)
                         .frame(maxHeight: .infinity, alignment: .top)
+                } else if model.homeLinksExpanded {
+                    LinksView(model: model, expanded: $model.homeLinksExpanded)
+                        .frame(maxHeight: .infinity, alignment: .top)
                 } else {
-                    PageHeader(title: "Inicio")
+                    PageHeader(title: "Inicio") { HomePanelsMenu(workspace: model.homeWorkspace) }
                     ErrorBanner(model: model)
-                    CatchupPanel(model: model, maxListHeight: max(140, geometry.size.height * 0.36))
-                    if model.homeLinksExpanded {
-                        LinksView(model: model, expanded: $model.homeLinksExpanded)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                    } else {
-                        homeColumns(width: geometry.size.width)
-                    }
+                    CatchupPanel(model: model)
+                    HomeColumns(model: model, workspace: model.homeWorkspace, width: geometry.size.width)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 20).padding(.top, 14)
+        }
+        .onExitCommand {
+            if model.homeLightsExpanded { model.homeLightsExpanded = false }
+            else if model.homeLinksExpanded { model.homeLinksExpanded = false }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.homeLightsExpanded { HomeLightPadStrip(model: model) }
@@ -52,6 +57,7 @@ struct InboxView: View {
         .task { await model.checkConversationUpdates() }
         .task { await model.refreshMusic() }
         .task { await lights.follow() }
+        .task { await model.openHomeWorkspace() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !model.busy { Task { await model.refreshMusic() } }
         }
@@ -60,68 +66,44 @@ struct InboxView: View {
             model.homeLinksExpanded = false
             model.homeLightsExpanded = false
             model.homeDiscardReview = nil
+            Task { await model.homeWorkspace.flush() }
         }
         .skinSheet(item: $model.musicReview) { MusicBatchSheet(model: model, request: $0) }
     }
-
-    @ViewBuilder private func homeColumns(width: CGFloat) -> some View {
-        if width >= 860 {
-            HStack(alignment: .top, spacing: 12) {
-                StalkerSection(model: model)
-                    .frame(maxWidth: .infinity, maxHeight: model.pendingCaptures.isEmpty ? nil : .infinity, alignment: .top)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded)
-                    .frame(width: min(340, width * 0.32))
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    StalkerSection(model: model, scrolls: false)
-                    HomeQuickColumn(model: model, linksExpanded: $model.homeLinksExpanded, lights: lights, lightsExpanded: $model.homeLightsExpanded, scrolls: false)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-        }
-    }
 }
 
-/// The disks with their free space, the source picker and «Poner al día» with how many rows it would take.
+/// The source picker and, in the compact window, the disks with their free space (the full window shows them in its
+/// title bar). The batch button is in «Poner al día»'s row.
 struct HomeFooter: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     var body: some View {
-        let count = model.saveAllItems.filter(model.saveAllSelectable).count
         ActionFooter {
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    if model.volumes.isEmpty { Text("Sin discos registrados").foregroundStyle(.secondary) }
-                    ForEach(model.volumes, id: \.["id"].string) { disk in
-                        let online = disk["online"].bool
-                        HStack(spacing: 4) {
-                            Image(systemName: online ? "externaldrive.fill" : "externaldrive.badge.xmark")
-                                .foregroundStyle(online ? palette.success : Color.secondary)
-                            Text(disk["name"].string).fontWeight(.medium)
-                            if online && disk["free"] != .null {
-                                Text(verbatim: bytesLabel(disk["free"].double)).foregroundStyle(.secondary).monospacedDigit()
-                            } else if !online {
-                                Text("Desconectado").foregroundStyle(.secondary)
+            if model.presentation == .compact {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        if model.volumes.isEmpty { Text("Sin discos registrados").foregroundStyle(.secondary) }
+                        ForEach(model.volumes, id: \.["id"].string) { disk in
+                            let online = disk["online"].bool
+                            HStack(spacing: 4) {
+                                Image(systemName: online ? "externaldrive.fill" : "externaldrive.badge.xmark")
+                                    .foregroundStyle(online ? palette.success : Color.secondary)
+                                Text(disk["name"].string).fontWeight(.medium)
+                                if online && disk["free"] != .null {
+                                    Text(verbatim: bytesLabel(disk["free"].double)).foregroundStyle(.secondary).monospacedDigit()
+                                } else if !online {
+                                    Text("Desconectado").foregroundStyle(.secondary)
+                                }
                             }
+                            .lineLimit(1).fixedSize()
                         }
-                        .lineLimit(1).fixedSize()
-                    }
-                }.font(.caption)
+                    }.font(.caption)
+                }
+                .scrollIndicators(.never)
             }
-            .scrollIndicators(.never)
             Spacer(minLength: 8)
             if model.busy { ProgressView().controlSize(.small); Text(model.message).font(.caption).lineLimit(1).frame(maxWidth: 200) }
             Button("Elegir fuente…", systemImage: "folder") { model.chooseSource() }
-            Button(model.saveAllPlans.isEmpty ? (count > 0 ? "Poner al día · \(count)" : "Poner al día…") : "Retomar lote…", systemImage: "tray.full") {
-                model.openSaveAll()
-            }
-            .buttonStyle(Nu9veButtonStyle(prominent: true))
-            .disabled(model.busy)
         }
     }
 }
@@ -142,38 +124,41 @@ struct StalkerSection: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     var scrolls = true
+    /// Folded to its header (Inicio's flows column); nil, it does not fold.
+    var collapsed: Binding<Bool>? = nil
     @State private var showAll = false
     private let shown = 3
     private var unassigned: [JSONValue] { model.pendingCaptures.filter { $0["tag"]["name"].string.isEmpty } }
     private var roots: [String] { model.pendingCaptureRoots }
     private var previews: [URL] { model.pendingCaptures.compactMap(model.capturePreviewURL) }
+    private var summary: Text {
+        if model.pendingCaptures.isEmpty { return Text("Sin sesiones pendientes") }
+        let pending = Text("\(model.pendingCaptures.count) pendientes")
+        guard !unassigned.isEmpty else { return pending }
+        return pending + Text(verbatim: " · ") + Text("\(unassigned.count) sin proyecto").foregroundColor(palette.warning)
+    }
     var body: some View {
+        let isCollapsed = collapsed?.wrappedValue ?? false
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                SectionTitle("Stalker")
-                if model.pendingCaptures.isEmpty {
-                    Text("Sin sesiones pendientes").foregroundStyle(.secondary)
-                } else {
-                    Text("\(model.pendingCaptures.count) pendientes").foregroundStyle(.secondary)
-                    if !unassigned.isEmpty { Text("\(unassigned.count) sin proyecto").foregroundStyle(palette.warning) }
-                }
-                Spacer()
+            HomeSectionHeader(symbol: "record.circle", title: "Stalker", detail: summary, collapsed: collapsed) {
                 ForEach(roots, id: \.self) { root in
                     Button(roots.count > 1 ? "Preparar lote · \(URL(fileURLWithPath: root).lastPathComponent) · \(model.pendingSessions(in: root))" : "Preparar lote · \(model.pendingSessions(in: root))") { model.prepareCaptureBatch(root) }
                         .controlSize(.small)
                 }
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.captureChanged([]) }
-            }.lineLimit(1)
-            if !model.captureError.isEmpty { Text(model.captureError).font(.caption).foregroundStyle(palette.warning) }
-            if !model.lastTagged.isEmpty && !unassigned.isEmpty {
-                Button("Usar «\(model.lastTagged)» en las \(unassigned.count) sin proyecto") {
-                    model.tagCaptures(unassigned, project: model.lastTagged, country: model.country)
-                }.buttonStyle(.link).font(.callout)
             }
-            if scrolls && !model.pendingCaptures.isEmpty {
-                ScrollView { list }.frame(maxHeight: .infinity)
-            } else if !model.pendingCaptures.isEmpty {
-                list
+            if !isCollapsed {
+                if !model.captureError.isEmpty { Text(model.captureError).font(.caption).foregroundStyle(palette.warning) }
+                if !model.lastTagged.isEmpty && !unassigned.isEmpty {
+                    Button("Usar «\(model.lastTagged)» en las \(unassigned.count) sin proyecto") {
+                        model.tagCaptures(unassigned, project: model.lastTagged, country: model.country)
+                    }.buttonStyle(.link).font(.callout)
+                }
+                if scrolls && !model.pendingCaptures.isEmpty {
+                    ScrollView { list }.frame(maxHeight: .infinity)
+                } else if !model.pendingCaptures.isEmpty {
+                    list
+                }
             }
         }
         .modifier(Panel())

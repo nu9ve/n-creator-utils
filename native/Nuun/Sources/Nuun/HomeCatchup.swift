@@ -5,7 +5,8 @@ import Nu9veMIDI
 import NuunCore
 
 // Inicio around «Poner al día» (2026-12-01, asked by the user): every pending thing nüün can catch up on is one row of
-// the same list, with its own action, and the batch button acts on what is checked. Tandas en Descargas and the
+// the same list, and the batch button acts on what is checked. Since 2026-12-08 Inicio shows that list as one row of
+// chips by kind (CatchupPanel); each row's own actions live in its chip's menu. Tandas en Descargas and the
 // suite's suggestions (conversations, copies between work disks) join cards, Stalker, missions and finals there.
 // Music batches and conversations are quick steps: they run from the batch without an ingest plan, and a music batch
 // still shows its reviewed plan (what is already on the SSD, what is copied) before anything moves.
@@ -336,71 +337,256 @@ struct SquareIconButton: View {
     }
 }
 
-/// The first thing on Inicio and always in view: everything nüün can catch up on, one line each.
+/// The first thing on Inicio and always in view: one row of fixed height (2026-12-08). Its state, how many rows
+/// prepare on their own, need a look or are blocked, one chip per kind of row, and the batch button.
 struct CatchupPanel: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
-    let maxListHeight: CGFloat
-    @State private var below = 0
-    private let rowHeight: CGFloat = 46
+    static let height: CGFloat = 44
     var body: some View {
         let items = model.saveAllItems
-        let checked = items.filter(model.saveAllSelectable).count
-        let blocked = items.filter { $0.blocked != nil }.count
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: items.isEmpty ? "checkmark.circle" : "tray.full")
-                    .foregroundStyle(items.isEmpty ? palette.success : palette.accentText)
-                SectionTitle("Poner al día")
-                if items.isEmpty {
-                    Text("Todo al día").foregroundStyle(.secondary)
-                } else {
-                    Text(summary(total: items.count, checked: checked, blocked: blocked)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                if model.saveAllUpdating || model.finalsChecking { ProgressView().controlSize(.small) }
-                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.refreshCatchup() }
-                    .disabled(model.busy)
-            }
-            if items.isEmpty {
+        let entries = model.catchupEntries(items)
+        let chips = CatchupChips.chips(entries)
+        let summary = CatchupChips.summary(entries)
+        let checked = entries.filter(\.checked).count
+        HStack(spacing: 8) {
+            Image(systemName: stateSymbol(summary))
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(stateColor(summary))
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            if summary.isEmpty {
+                Text("Todo al día").fontWeight(.medium)
                 Text("Conecta una SD, termina una sesión de Stalker o deja una tanda en Descargas para verla aquí.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 6)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(items) { item in
-                            CatchupRow(model: model, item: item).frame(height: rowHeight)
-                                .background(model.controllerHighlight == item.id ? palette.accentSoft : .clear)
-                            if item.id != items.last?.id { Divider() }
-                        }
+                Text(summaryText(summary)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .fixedSize()
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(chips) { chip in CatchupChipView(model: model, chip: chip, items: items) }
                     }
+                    .padding(.vertical, 2)
                 }
-                .frame(height: min(CGFloat(items.count) * (rowHeight + 1) - 1, maxListHeight))
-                .onScrollGeometryChange(for: Int.self) { geometry in
-                    // Rows still below the visible part of the list.
-                    let hidden = geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height
-                    return max(0, Int((hidden / (rowHeight + 1)).rounded(.up)))
-                } action: { _, rows in below = rows }
-                if below > 0 {
-                    Label("\(below) más abajo", systemImage: "chevron.down").font(.caption).foregroundStyle(.secondary)
-                }
+                .scrollIndicators(.never)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if model.saveAllUpdating || model.finalsChecking { ProgressView().controlSize(.small) }
+            SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.refreshCatchup() }
+                .disabled(model.busy)
+            Button(model.saveAllPlans.isEmpty ? (checked > 0 ? "Poner al día · \(checked)" : "Poner al día…") : "Retomar lote…",
+                   systemImage: "tray.full") { model.openSaveAll() }
+                .buttonStyle(Nu9veButtonStyle(prominent: true))
+                .disabled(model.busy)
+                .fixedSize()
         }
-        .padding(12)
+        .padding(.horizontal, 10)
+        .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(items.isEmpty ? palette.raised.opacity(0.35) : palette.accentSoft.opacity(0.55), in: palette.panel)
-        .overlay(palette.panel.stroke(items.isEmpty ? Color.clear : palette.accent.opacity(0.6), lineWidth: 1))
-        // A row that appears while Inicio is open (a card, a batch) gets its default check as in the sheet: an
-        // unclear one starts unchecked.
+        .background(summary.isEmpty ? palette.raised.opacity(0.35) : palette.accentSoft.opacity(0.55), in: palette.panel)
+        .overlay(palette.panel.stroke(summary.isEmpty ? Color.clear : palette.accent.opacity(0.6), lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Poner al día"))
+        // A row that appears while Inicio is open (a card, a batch) gets its default check as in the run: an unclear
+        // one starts unchecked.
         .onChange(of: items.map(\.id)) { _, _ in if !model.saveAllUpdating { model.applyDefaultSelection() } }
     }
 
-    private func summary(total: Int, checked: Int, blocked: Int) -> String {
-        var parts = [String(localized: "\(checked) en el lote")]
-        let undecided = total - checked - blocked
-        if undecided > 0 { parts.append(String(localized: "\(undecided) por decidir")) }
-        if blocked > 0 { parts.append(String(localized: "\(blocked) bloqueadas")) }
+    private func stateSymbol(_ summary: CatchupChips.Summary) -> String {
+        if summary.isEmpty { return "checkmark.circle" }
+        if summary.blocked > 0 { return "exclamationmark.octagon" }
+        if summary.review > 0 { return "tray.full" }
+        return "wand.and.stars"
+    }
+
+    private func stateColor(_ summary: CatchupChips.Summary) -> Color {
+        if summary.isEmpty { return palette.success }
+        if summary.blocked > 0 { return palette.danger }
+        if summary.review > 0 { return palette.warning }
+        return palette.success
+    }
+
+    private func summaryText(_ summary: CatchupChips.Summary) -> String {
+        var parts: [String] = []
+        if summary.auto > 0 { parts.append(String(localized: "\(summary.auto) se preparan solos")) }
+        if summary.review > 0 { parts.append(String(localized: "\(summary.review) por revisar")) }
+        if summary.blocked > 0 { parts.append(String(localized: "\(summary.blocked) bloqueados")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// One kind of row: its symbol, name and count in its state's color, and where each of its rows is on the Launchpad.
+/// A click opens the run at this kind; the menu keeps what the old rows did one by one (check, open, eject, dismiss).
+struct CatchupChipView: View {
+    @Environment(\.creatorPalette) private var palette
+    @Bindable var model: Model
+    let chip: CatchupChips.Chip
+    let items: [SaveAllItem]
+    private var rows: [SaveAllItem] { chip.ids.compactMap { id in items.first { $0.id == id } } }
+    var body: some View {
+        let color = statusColor
+        let highlighted = model.controllerHighlight.map(chip.ids.contains) ?? false
+        Button { model.openCatchupChip(chip) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: chip.kind.symbol).font(.system(size: 11, weight: .semibold))
+                Text(catchupKindName(chip.kind)).lineLimit(1)
+                Text(verbatim: chip.checked == chip.count || chip.checked == 0 ? "\(chip.count)" : "\(chip.checked)/\(chip.count)")
+                    .monospacedDigit().fontWeight(.semibold)
+                ForEach(chip.ids.prefix(3), id: \.self) { id in PadBadge(model: model, id: id) }
+            }
+            .font(.callout)
+            .foregroundStyle(palette.ink)
+            .padding(.horizontal, 8).frame(height: 26)
+            .background(highlighted ? palette.accentSoft : color.opacity(chip.checked > 0 ? 0.18 : 0.08), in: palette.pill)
+            .overlay(palette.pill.stroke(color.opacity(highlighted ? 1 : 0.7), lineWidth: highlighted ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.busy)
+        .help(Text(verbatim: helpText))
+        .accessibilityLabel(Text(verbatim: "\(catchupKindName(chip.kind)), \(chip.count)"))
+        .accessibilityHint(Text(verbatim: helpText))
+        .contextMenu { menu }
+    }
+
+    private var statusColor: Color {
+        switch chip.status {
+        case .auto: palette.success
+        case .review: palette.warning
+        case .blocked: palette.danger
+        }
+    }
+
+    private var helpText: String {
+        rows.map { item in
+            let note = item.blocked ?? model.catchupOutcomes[item.id].flatMap { $0.isEmpty ? nil : $0 } ?? item.detail
+            return note.isEmpty ? item.title : "\(item.title) · \(note)"
+        }.joined(separator: "\n")
+    }
+
+    @ViewBuilder private var menu: some View {
+        ForEach(rows) { item in
+            Section(item.title) {
+                Toggle("Incluir en «Poner al día»", isOn: Binding(
+                    get: { model.saveAllSelectable(item) },
+                    set: { included in
+                        var excluded = model.excludedSaveAllItems
+                        if included { excluded.remove(item.id) } else { excluded.insert(item.id) }
+                        model.updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
+                    }))
+                    .disabled(item.blocked != nil || model.busy || model.saveAllUpdating)
+                Button(item.blocked != nil ? catchupFixLabel(item) : catchupRowLabel(item)) { model.openCatchupItem(item) }
+                    .disabled(model.busy || (item.blocked != nil && !catchupFixable(item)))
+                switch item.action {
+                case .card(let path):
+                    Button("Ver contenido") { model.previewCard(path) }
+                    Button("Expulsar SD de forma segura") { model.eject(path) }.disabled(model.busy)
+                case .suite(let suggestion):
+                    Button("Ahora no") { model.hideSuggestion(suggestion["key"].string) }
+                    Button("No volver a preguntar") { model.silenceSuggestion(suggestion["key"].string) }
+                case .job(let id):
+                    Button("Descartar aviso; la operación sigue en Actividad") { model.dismissJob(id) }
+                default:
+                    EmptyView()
+                }
+            }
+        }
+    }
+}
+
+/// The name of a kind on its chip.
+func catchupKindName(_ kind: CatchupChips.Kind) -> String {
+    switch kind {
+    case .card: String(localized: "SD")
+    case .stalker: "Stalker"
+    case .missions: String(localized: "Misiones")
+    case .finals: String(localized: "Finales")
+    case .work: String(localized: "Copias")
+    case .closure: String(localized: "Cierres")
+    case .music: String(localized: "Tandas")
+    case .conversations: String(localized: "Conversaciones")
+    case .workCopy: String(localized: "Entre discos")
+    case .plan: String(localized: "Planes")
+    case .job: String(localized: "Actividad")
+    }
+}
+
+/// A blocked row that can be fixed from here (finals folder in Flujos, music destinations); a missing disk cannot.
+func catchupFixable(_ item: SaveAllItem) -> Bool {
+    switch item.action {
+    case .finals, .music: true
+    default: false
+    }
+}
+
+func catchupFixLabel(_ item: SaveAllItem) -> LocalizedStringKey {
+    if case .finals = item.action { return "Abrir Flujos" }
+    return "Destinos…"
+}
+
+func catchupRowLabel(_ item: SaveAllItem) -> LocalizedStringKey {
+    switch item.action {
+    case .missions: "Incorporar"
+    case .card: "Preparar"
+    case .stalker: "Preparar lote"
+    case .finals: "Mover al respaldo…"
+    default: item.action.label
+    }
+}
+
+extension Model {
+    /// The chip a row goes in.
+    func catchupKind(_ item: SaveAllItem) -> CatchupChips.Kind {
+        switch item.action {
+        case .card: .card
+        case .stalker, .localRelease: .stalker
+        case .missions: .missions
+        case .finals: .finals
+        case .work: .work
+        case .closure: .closure
+        case .music: .music
+        case .suite(let suggestion): suggestion["flow"].string.hasPrefix("conversations_") ? .conversations : .workCopy
+        case .plan: .plan
+        case .job: .job
+        }
+    }
+
+    /// Before the run: what prepares on its own in it (quick steps, plans already in the batch, finals, closeouts
+    /// and Stalker with every session tagged), what needs the person, and what cannot go (blocked, or its last try
+    /// failed).
+    func catchupStatus(_ item: SaveAllItem) -> CatchupChips.Status {
+        if item.blocked != nil { return .blocked }
+        if let outcome = catchupOutcomes[item.id], !outcome.isEmpty { return .blocked }
+        if catchupQuick(item) || saveAllPlans[item.id] != nil { return .auto }
+        switch item.action {
+        case .finals, .closure: return .auto
+        case .stalker(let root): return stalkerSessionsTagged(root) ? .auto : .review
+        case .suite(let suggestion): return suggestion["flow"].string.hasPrefix("conversations_") ? .auto : .review
+        case .job(let id): return jobs.first { $0["id"].string == id }?["state"].string == "failed" ? .blocked : .review
+        default: return .review
+        }
+    }
+
+    func catchupEntries(_ items: [SaveAllItem]) -> [CatchupChips.Entry] {
+        items.map { CatchupChips.Entry(id: $0.id, kind: catchupKind($0), status: catchupStatus($0), checked: saveAllSelectable($0)) }
+    }
+
+    /// A chip opens «Poner al día» at its kind: the run with what is checked, at the page of its first row (checked
+    /// first). A row that was not checked joins the run there, where «Saltar este» takes it out again. A chip whose
+    /// rows are all blocked opens the fix, and activity opens Actividad, as their rows did.
+    func openCatchupChip(_ chip: CatchupChips.Chip) {
+        let items = saveAllItems
+        let entries = catchupEntries(items)
+        guard let target = CatchupChips.target(chip, in: entries), let item = items.first(where: { $0.id == target }) else {
+            if let first = items.first(where: { chip.ids.contains($0.id) }) { openCatchupItem(first) }
+            return
+        }
+        if case .job = item.action { open(.activity); return }
+        saveAllProject = nil
+        startFlowRun(items.filter(saveAllSelectable), title: String(localized: "Poner al día"))
+        if flowRun?.ids.contains(target) == false { includeInFlowRun(item, true) }
+        openFlowRunStep(target)
     }
 }
 
@@ -436,111 +622,6 @@ func padSwatch(_ color: MIDIColor) -> Color {
     case .purple: Color(red: 0.6, green: 0.35, blue: 1)
     case .pink: Color(red: 1, green: 0.4, blue: 0.75)
     case .white: Color(white: 0.6)
-    }
-}
-
-struct CatchupRow: View {
-    @Environment(\.creatorPalette) private var palette
-    @Bindable var model: Model
-    let item: SaveAllItem
-    @State private var confirmingUpdate = false
-    var body: some View {
-        let outcome = model.catchupOutcomes[item.id]
-        HStack(spacing: 8) {
-            Toggle(isOn: Binding(
-                get: { model.saveAllSelectable(item) },
-                set: { included in
-                    var excluded = model.excludedSaveAllItems
-                    if included { excluded.remove(item.id) } else { excluded.insert(item.id) }
-                    model.updateSaveAll(["excluded": .array(excluded.sorted().map(JSONValue.string))])
-                })) { Text(item.title) }
-                .toggleStyle(.checkbox).labelsHidden()
-                .disabled(item.blocked != nil || model.busy || model.saveAllUpdating)
-                .help("Incluir en «Poner al día»")
-            PadBadge(model: model, id: item.id)
-            Image(systemName: item.action.symbol).foregroundStyle(.secondary).frame(width: 18)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).lineLimit(1).truncationMode(.middle)
-                HStack(spacing: 6) {
-                    if let blocked = item.blocked {
-                        Text(blocked).foregroundStyle(palette.warning)
-                    } else if let outcome, !outcome.isEmpty {
-                        Label(outcome, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)
-                    } else {
-                        Text(item.detail).foregroundStyle(.secondary)
-                    }
-                    if model.saveAllPlanned(item) && !model.catchupQuick(item) {
-                        Text("Plan en el lote").foregroundStyle(palette.accentText)
-                    }
-                }.font(.caption).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            trailing
-            Button(item.blocked != nil ? fixLabel : rowLabel) {
-                if case .suite(let suggestion) = item.action, suggestion["flow"].string == "conversations_update" { confirmingUpdate = true }
-                else { model.openCatchupItem(item) }
-            }
-            .controlSize(.small)
-            .disabled(model.busy || model.conversationsRunning && isConversations || (item.blocked != nil && !fixable))
-        }
-        .padding(.vertical, 4)
-        .confirmationDialog(String(localized: "¿Actualizar la copia de conversaciones?"), isPresented: $confirmingUpdate) {
-            Button("Sí, actualizar") { model.openCatchupItem(item) }
-        } message: { Text(item.detail) }
-    }
-
-    private var isConversations: Bool {
-        if case .suite(let suggestion) = item.action { return suggestion["flow"].string.hasPrefix("conversations_") }
-        return false
-    }
-
-    /// A blocked row that can be fixed from here (finals folder in Flujos, music destinations); a missing disk cannot.
-    private var fixable: Bool {
-        switch item.action {
-        case .finals: return true
-        case .music: return true
-        default: return false
-        }
-    }
-
-    private var fixLabel: LocalizedStringKey {
-        if case .finals = item.action { return "Abrir Flujos" }
-        return "Destinos…"
-    }
-
-    private var rowLabel: LocalizedStringKey {
-        switch item.action {
-        case .missions: "Incorporar"
-        case .card: "Preparar"
-        case .stalker: "Preparar lote"
-        case .finals: "Mover al respaldo…"
-        default: item.action.label
-        }
-    }
-
-    @ViewBuilder private var trailing: some View {
-        switch item.action {
-        case .card(let path):
-            SquareIconButton("Ver contenido", systemImage: "eye") { model.previewCard(path) }
-            SquareIconButton("Expulsar SD de forma segura", systemImage: "eject") { model.eject(path) }.disabled(model.busy)
-        case .suite(let suggestion):
-            if isConversations && model.conversationsRunning {
-                ActionLine(snapshot: model.actionSnapshot(.conversations), idle: conversationPhase(model.actionStage(.conversations)))
-                    .frame(maxWidth: 180)
-            }
-            SquareIconButton("Ahora no", systemImage: "xmark") { model.hideSuggestion(suggestion["key"].string) }
-                .contextMenu {
-                    Button("No volver a preguntar") { model.silenceSuggestion(suggestion["key"].string) }
-                }
-        case .job(let id):
-            if let job = model.jobs.first(where: { $0["id"].string == id }) {
-                JobStatusIcon(state: job["state"].string)
-                JobActions(model: model, job: job).controlSize(.small)
-            }
-            SquareIconButton("Descartar aviso; la operación sigue en Actividad", systemImage: "xmark") { model.dismissJob(id) }
-        default:
-            EmptyView()
-        }
     }
 }
 
