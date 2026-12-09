@@ -234,6 +234,18 @@ Pedido del usuario: con la data real Inicio crecía sin control (ocho sesiones S
 
 Siguen igual las secciones de Ingreso, la revisión de planes y el contrato del lote (`save_all_*`). El agrupado de las copias entre discos en una tarjeta por par (U1.2) pasa a una fila por dirección.
 
+La lista de filas y el botón del pie quedaron reemplazados el 8 dic por una sola fila de chips ([abajo](#inicio-en-una-fila-y-dos-columnas--2026-12-08)). Las reglas de qué entra marcado y de los pasos rápidos siguen.
+
+### Inicio en una fila y dos columnas · 2026-12-08
+
+Pedido del usuario: «Poner al día» crecía mucho y variaba de alto; todos los avisos son el mismo catchup con distintos íconos o flujos y deben ir en una sola fila para dejar espacio al contenido.
+
+- **Una fila de alto fijo** (`CatchupPanel`, 44 pt). Ícono de estado (verde si todo se prepara solo, ámbar si algo pide revisión, rojo si hay bloqueados), un resumen «N se preparan solos · N por revisar · N bloqueados», un chip por tipo (SD, Stalker, misiones, finales, copias para editar, cierres, tandas, conversaciones, copias entre discos, planes guardados, actividad) y el botón «Poner al día · N» (o «Retomar lote…»), que es lo que presiona el verde. El agrupado y el resumen son puros y probados: [`CatchupChips`](../../native/Nuun/Sources/NuunCore/CatchupChips.swift).
+- **Cada chip** lleva su ícono, nombre y conteo (`2/3` si sólo una parte va en el lote), el color del peor estado de sus filas y la `PadBadge` de cada fila (hasta tres) con el Launchpad conectado; se resalta cuando un pad toca una de sus filas (`controllerHighlight`). «Se prepara solo» es lo que el recorrido arma sin visita: pasos rápidos, planes ya en el lote, finales, cierres y Stalker con todas sus sesiones etiquetadas. Bloqueado incluye un paso cuyo último intento falló.
+- **Un clic abre el recorrido en ese tipo**: la página de su primera fila marcada (o la primera sin bloquear, que entra al recorrido; «Saltar este» la saca). Lo que corre o no se decide dentro, como antes. Si todas sus filas están bloqueadas abre el arreglo (Flujos, destinos de música); actividad abre Actividad.
+- **El menú del chip** conserva lo que hacía cada fila: incluir o no, su acción propia, ver y expulsar una tarjeta, «Ahora no» y «No volver a preguntar» en las sugerencias de la suite, descartar el aviso de una operación. La actualización de la copia de conversaciones ya no pide un diálogo aparte: es un chip y se revisa en el recorrido.
+- **Pie.** Ya no repite «Poner al día». En la ventana completa los discos van en la barra de título, así que el pie los muestra sólo en la compacta; queda «Elegir fuente…».
+
 ### Por acomodar
 
 `0000_acomodar` es un cajón de cosas que aún no tienen lugar. No se reorganiza ni se respalda por defecto. Se revisa desde [Discos](storage-map.md#por-acomodar), carpeta por carpeta, con tres salidas:

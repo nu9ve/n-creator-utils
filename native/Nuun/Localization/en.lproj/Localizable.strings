@@ -1412,11 +1412,10 @@
 "Volver a Inicio" = "Back to Home";
 "scdl" = "scdl";
 "yt-dlp" = "yt-dlp";
-"%lld bloqueadas" = "%lld blocked";
-"%lld en el lote" = "%lld in the batch";
-"%lld más abajo" = "%lld more below";
+"%lld bloqueados" = "%lld blocked";
+"%lld por revisar" = "%lld to review";
+"%lld se preparan solos" = "%lld prepare on their own";
 "%lld pistas → %@/%@" = "%1$lld tracks → %2$@/%3$@";
-"%lld por decidir" = "%lld to decide";
 "%lld sesiones · %lld con proyecto · %@" = "%1$lld sessions · %2$lld with a project · %3$@";
 "%lld sin proyecto" = "%lld without a project";
 "%lld ya presentes · %lld por copiar · después, Descargas a la Papelera" = "%1$lld already there · %2$lld to copy · then Downloads to the Trash";
@@ -1445,6 +1444,11 @@
 "Sin sesiones pendientes" = "No pending sessions";
 "Sin terminar" = "Unfinished";
 "Tandas" = "Batches";
+"Cierres" = "Closeouts";
+"Copias" = "Copies";
+"Entre discos" = "Between disks";
+"Planes" = "Plans";
+"SD" = "SD";
 "Trabajo nuevo o cambiado entre discos" = "New or changed work between disks";
 "Trabajo por copiar entre discos" = "Work to copy between disks";
 "Ver las %lld" = "See all %lld";

@@ -15,9 +15,10 @@ struct JobStatusIcon: View {
     }
 }
 
-/// Inicio (2026-12-01): no page scroll. «Poner al día» on top, always in view and as tall as its list needs (up to a
-/// share of the window); below, Stalker and the quick access column scroll on their own; the footer keeps the disks
-/// and the batch button, which is also what the controller's green presses.
+/// Inicio (2026-12-01, one row since 2026-12-08): no page scroll. «Poner al día» on top, always in view and one row
+/// high, with the batch button the controller's green presses; below, Stalker and the quick access column scroll on
+/// their own; the footer has the source picker, and the disks in the compact window (the full one has them in its
+/// title bar).
 struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
@@ -31,7 +32,7 @@ struct InboxView: View {
                 } else {
                     PageHeader(title: "Inicio")
                     ErrorBanner(model: model)
-                    CatchupPanel(model: model, maxListHeight: max(140, geometry.size.height * 0.36))
+                    CatchupPanel(model: model)
                     if model.homeLinksExpanded {
                         LinksView(model: model, expanded: $model.homeLinksExpanded)
                             .frame(maxHeight: .infinity, alignment: .top)
@@ -87,41 +88,38 @@ struct InboxView: View {
     }
 }
 
-/// The disks with their free space, the source picker and «Poner al día» with how many rows it would take.
+/// The source picker and, in the compact window, the disks with their free space (the full window shows them in its
+/// title bar). The batch button is in «Poner al día»'s row.
 struct HomeFooter: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     var body: some View {
-        let count = model.saveAllItems.filter(model.saveAllSelectable).count
         ActionFooter {
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    if model.volumes.isEmpty { Text("Sin discos registrados").foregroundStyle(.secondary) }
-                    ForEach(model.volumes, id: \.["id"].string) { disk in
-                        let online = disk["online"].bool
-                        HStack(spacing: 4) {
-                            Image(systemName: online ? "externaldrive.fill" : "externaldrive.badge.xmark")
-                                .foregroundStyle(online ? palette.success : Color.secondary)
-                            Text(disk["name"].string).fontWeight(.medium)
-                            if online && disk["free"] != .null {
-                                Text(verbatim: bytesLabel(disk["free"].double)).foregroundStyle(.secondary).monospacedDigit()
-                            } else if !online {
-                                Text("Desconectado").foregroundStyle(.secondary)
+            if model.presentation == .compact {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        if model.volumes.isEmpty { Text("Sin discos registrados").foregroundStyle(.secondary) }
+                        ForEach(model.volumes, id: \.["id"].string) { disk in
+                            let online = disk["online"].bool
+                            HStack(spacing: 4) {
+                                Image(systemName: online ? "externaldrive.fill" : "externaldrive.badge.xmark")
+                                    .foregroundStyle(online ? palette.success : Color.secondary)
+                                Text(disk["name"].string).fontWeight(.medium)
+                                if online && disk["free"] != .null {
+                                    Text(verbatim: bytesLabel(disk["free"].double)).foregroundStyle(.secondary).monospacedDigit()
+                                } else if !online {
+                                    Text("Desconectado").foregroundStyle(.secondary)
+                                }
                             }
+                            .lineLimit(1).fixedSize()
                         }
-                        .lineLimit(1).fixedSize()
-                    }
-                }.font(.caption)
+                    }.font(.caption)
+                }
+                .scrollIndicators(.never)
             }
-            .scrollIndicators(.never)
             Spacer(minLength: 8)
             if model.busy { ProgressView().controlSize(.small); Text(model.message).font(.caption).lineLimit(1).frame(maxWidth: 200) }
             Button("Elegir fuente…", systemImage: "folder") { model.chooseSource() }
-            Button(model.saveAllPlans.isEmpty ? (count > 0 ? "Poner al día · \(count)" : "Poner al día…") : "Retomar lote…", systemImage: "tray.full") {
-                model.openSaveAll()
-            }
-            .buttonStyle(Nu9veButtonStyle(prominent: true))
-            .disabled(model.busy)
         }
     }
 }
