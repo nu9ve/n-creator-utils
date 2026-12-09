@@ -51,11 +51,15 @@ extension Model {
             } catch { self.error = error.localizedDescription }
         }
     }
-    /// Phase 2, step 1: the group measured again now, as a plan with its id and digest. Nothing moves.
-    func planAccumulationRelease(_ selection: String) {
-        operation(String(localized: "Revisando el grupo"), scope: .settings) {
+    /// Phase 2, step 1: the group, or the folders marked by hand (`ids`), measured again now, as a plan with its id
+    /// and digest. Nothing moves.
+    func planAccumulationRelease(_ selection: String, ids: [String]? = nil) {
+        operation(ids == nil ? String(localized: "Revisando el grupo") : String(localized: "Revisando las carpetas elegidas"), scope: .settings) {
             self.accumulationReceipt = nil
-            self.accumulationRelease = try await self.oneShot("storage_accumulations_release_plan", ["selection": .string(selection)])
+            var params: [String: JSONValue] = ["selection": .string(selection)]
+            if let ids { params["ids"] = .array(ids.map(JSONValue.string)) }
+            self.accumulationRelease = try await self.oneShot("storage_accumulations_release_plan", params)
+            self.accumulationReleasePicked = ids != nil
             self.message = String(localized: "Grupo listo para revisar; no se movió nada")
         }
     }
@@ -105,7 +109,7 @@ struct AccumulationReleaseReview: View {
         let twice = plan["confirmations"].double >= 2
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(String(localized: "A la Papelera: \(selectionTitle(plan["selection"].string))")).font(.headline)
+                Text(String(localized: "A la Papelera: \(model.accumulationReleasePicked ? String(localized: "carpetas elegidas") : selectionTitle(plan["selection"].string))")).font(.headline)
                 Spacer()
                 Text(String(localized: "\(entries.count) carpetas · \(bytesLabel(plan["bytes"].double))")).monospacedDigit()
             }
@@ -141,7 +145,9 @@ struct AccumulationReleaseReview: View {
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Cancelar") { model.accumulationRelease = nil }.keyboardShortcut(.cancelAction)
-                Button("Revisar de nuevo") { model.planAccumulationRelease(plan["selection"].string) }.disabled(model.busy)
+                Button("Revisar de nuevo") {
+                    model.planAccumulationRelease(plan["selection"].string, ids: model.accumulationReleasePicked ? entries.map(\.["id"].string) : nil)
+                }.disabled(model.busy)
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 Button(String(localized: "Mandar \(bytesLabel(plan["bytes"].double)) a la Papelera"), systemImage: "trash") {
@@ -246,6 +252,11 @@ struct AccumulationsSheet: View {
     @State private var group = ""
     /// U2: a group from plan.selections; the table shows only its findings. Exclusive with `group`.
     @State private var selection = ""
+    /// The folders marked by hand (AccumulationPick): a group marks its own, the person unmarks what they still use
+    /// or marks others in any view of the table. Only these go to the review.
+    @State var marked: Set<String> = []
+    /// The table's own selection, to mark or unmark several rows at once from the context menu.
+    @State private var highlighted: Set<String> = []
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Acumulados", subtitle: "Builds, dependencias, cachés y respaldos que crecen solos. Escanear sólo lee; un grupo va a la Papelera sólo después de revisarlo.")
@@ -267,8 +278,13 @@ struct AccumulationsSheet: View {
                             selections(data["plan"])
                             plan(data["plan"]["groups"].array)
                         }.frame(minWidth: 280, maxWidth: 360)
-                        let picked = Set(data["plan"]["selections"].array.first { $0["id"].string == selection }?["ids"].array.map(\.string) ?? [])
-                        findings(data["findings"].array.filter { (group.isEmpty || $0["rule"].string == group) && (selection.isEmpty || picked.contains($0["id"].string)) })
+                        let picked = Set(AccumulationPick.groupIDs(data["plan"], group: selection))
+                        let all = data["findings"].array
+                        VStack(alignment: .leading, spacing: 8) {
+                            let shown = Array(all.filter { (group.isEmpty || $0["rule"].string == group) && (selection.isEmpty || picked.contains($0["id"].string)) }.prefix(500))
+                            findings(shown)
+                            markBar(shown: shown, all: all, plan: data["plan"])
+                        }
                     }
                     libraries(data["libraries"].array)
                 }
@@ -297,6 +313,10 @@ struct AccumulationsSheet: View {
         .padding(20)
         .frame(minWidth: 720, idealWidth: 920, minHeight: 520, idealHeight: 680)
         .task { await model.loadAccumulations() }
+        .onChange(of: model.accumulations) { _, data in
+            marked = AccumulationPick.kept(marked, findings: data?["findings"].array ?? [])
+            highlighted.formIntersection((data?["findings"].array ?? []).map(\.["id"].string))
+        }
     }
     private func volumes(_ list: [JSONValue]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -348,11 +368,15 @@ struct AccumulationsSheet: View {
         let days = Int(plan["in_use_days"].double)
         return VStack(alignment: .leading, spacing: 6) {
             Text("Por grupo").font(.headline)
-            Text("Elige un grupo para ver qué entra. Para mandarlo a la Papelera, revísalo primero.").font(.caption).foregroundStyle(.secondary)
+            Text("Un grupo marca sus carpetas. En la tabla desmarca lo que sigas usando o marca otras; sólo lo marcado pasa a la revisión.").font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(plan["selections"].array, id: \.["id"].string) { item in
                 let id = item["id"].string
-                Button { selection = selection == id ? "" : id; group = "" } label: {
+                Button {
+                    selection = selection == id ? "" : id; group = ""
+                    // Choosing a group marks exactly its folders; choosing it again only shows every finding.
+                    if selection == id { marked = Set(AccumulationPick.groupIDs(plan, group: id)) }
+                } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Text(selectionTitle(id)).fontWeight(selection == id ? .semibold : .regular)
@@ -372,11 +396,6 @@ struct AccumulationsSheet: View {
                     }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(item["findings"].double == 0)
-            }
-            if let picked = plan["selections"].array.first(where: { $0["id"].string == selection }), picked["findings"].double > 0 {
-                Button("Revisar para la Papelera…", systemImage: "trash") { model.planAccumulationRelease(selection) }
-                    .disabled(model.busy || model.accumulationsRunning)
-                    .help("Vuelve a medir cada carpeta del grupo y muestra el plan. Todavía no mueve nada.")
             }
             if let last = model.accumulations?["releases"].array.first {
                 Text(String(localized: "Última vez: \(Int(last["moved"].double)) carpetas, \(bytesLabel(last["moved_bytes"].double)), \(ago(last["released_at"].string))"))
@@ -442,10 +461,16 @@ struct AccumulationsSheet: View {
         }.modifier(Panel())
     }
     private func findings(_ rows: [JSONValue]) -> some View {
-        Table(rows.prefix(500).map(AccumulationRow.init)) {
+        let list = rows.map(AccumulationRow.init)
+        return Table(list, selection: $highlighted) {
+            TableColumn("") { row in
+                Toggle("", isOn: Binding(get: { marked.contains(row.id) },
+                                         set: { on in if on { marked.insert(row.id) } else { marked.remove(row.id) } }))
+                    .toggleStyle(.checkbox).labelsHidden().disabled(!row.markable)
+                    .help(row.markable ? String(localized: "Marcar para revisar") : String(localized: "Se libera desde su herramienta, no a la Papelera"))
+            }.width(22)
             TableColumn("Ruta") { row in
                 Text(row.path).lineLimit(1).truncationMode(.head).help(row.path)
-                    .contextMenu { Button("Mostrar en Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: row.path)]) } }
             }
             TableColumn("Tipo") { Text($0.label).lineLimit(1) }.width(min: 80, ideal: 110)
             TableColumn("Tamaño") { Text(bytesLabel($0.bytes)).monospacedDigit() }.width(min: 60, ideal: 76)
@@ -463,7 +488,46 @@ struct AccumulationsSheet: View {
             TableColumn("Remoto") { row in
                 Text(row.remote.isEmpty ? "—" : row.remote).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).textSelection(.enabled)
             }.width(min: 70, ideal: 150)
-        }.modifier(CreatorListSurface())
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            let markable = list.filter { ids.contains($0.id) && $0.markable }.map(\.id)
+            Button(ids.count > 1 ? String(localized: "Marcar las \(ids.count)") : String(localized: "Marcar")) { marked.formUnion(markable) }
+                .disabled(markable.allSatisfy(marked.contains))
+            Button(ids.count > 1 ? String(localized: "Desmarcar las \(ids.count)") : String(localized: "Desmarcar")) { marked.subtract(ids) }
+                .disabled(marked.isDisjoint(with: ids))
+            Divider()
+            Button("Mostrar en Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting(list.filter { ids.contains($0.id) }.map { URL(fileURLWithPath: $0.path) })
+            }
+        }
+        .modifier(CreatorListSurface())
+    }
+    /// What is marked, across every view of the table, and the review of exactly that.
+    private func markBar(shown: [JSONValue], all: [JSONValue], plan: JSONValue) -> some View {
+        let picked = all.filter { marked.contains($0["id"].string) }
+        let bytes = picked.reduce(0) { $0 + $1["bytes_on_disk"].double }
+        let days = Int(plan["in_use_days"].double)
+        let inUse = picked.filter { AccumulationPick.inUse($0, days: days) }.count
+        let visible = shown.filter(AccumulationPick.markable).map { $0["id"].string }
+        let request = AccumulationPick.request(marked: marked, group: selection, plan: plan)
+        return HStack(spacing: 8) {
+            Text(marked.isEmpty ? String(localized: "Nada marcado") : String(localized: "\(picked.count) marcadas · \(bytesLabel(bytes))"))
+                .monospacedDigit()
+            if inUse > 0 {
+                Label(String(localized: "\(inUse) con uso en los últimos \(days) días"), systemImage: "clock.badge.exclamationmark")
+                    .font(.caption).foregroundStyle(palette.warning)
+                    .help("Las usó un build, su repo o los agentes del proyecto hace poco. Desmárcalas si las sigues usando.")
+            }
+            Spacer()
+            Button("Marcar las visibles") { marked.formUnion(visible) }.disabled(visible.allSatisfy(marked.contains))
+            Button("Desmarcar todo") { marked = [] }.disabled(marked.isEmpty)
+            Button("Revisar para la Papelera…", systemImage: "trash") {
+                if let request { model.planAccumulationRelease(request.selection, ids: request.ids) }
+            }
+            .buttonStyle(Nu9veButtonStyle(prominent: true))
+            .disabled(request == nil || model.busy || model.accumulationsRunning)
+            .help("Vuelve a medir cada carpeta marcada y muestra el plan. Todavía no mueve nada.")
+        }
     }
     private func libraries(_ list: [JSONValue]) -> some View {
         DisclosureGroup("Bibliotecas de los perfiles (datos vivos, nunca acumulados)") {
@@ -495,7 +559,10 @@ struct AccumulationRow: Identifiable {
     let id: String, path: String, label: String, bytes: Double, lastUsed: String, activity: String, owner: String
     /// U2: the repository's remote (without credentials) and the project's own icon, when there are.
     let remote: String, icon: String
+    /// Goes to the Trash after a review; `manual` findings are freed from their own tool.
+    let markable: Bool
     init(_ value: JSONValue) {
+        markable = AccumulationPick.markable(value)
         remote = value["repo_remote"].string; icon = value["project_icon"].string
         id = value["id"].string; path = value["path"].string; label = value["label"].string
         bytes = value["bytes_on_disk"].double; lastUsed = value["last_used_at"].string

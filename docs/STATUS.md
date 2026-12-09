@@ -111,6 +111,15 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Acumulados por carpeta y Controladores en tres paneles · 2026-12-09
+
+Pedidos del usuario, sin instalar ni ver en ventana.
+
+- **Acumulados:** un grupo marca sus carpetas y la tabla deja desmarcar lo que se usa o marcar otras sueltas; la revisión manda sólo lo marcado (`{selection: "everything", ids}`, que el motor ya aceptaba). [Detalle](features/storage-map.md#acumulados).
+- **Controladores:** la vista queda fija a la ventana, sin scroll de página: aparatos por perfil a la izquierda (con conflictos y el interruptor de «Poner al día» en el pad), la cara del aparato al centro a la escala del panel con filtro por app, y a la derecha un inspector del aparato o del control elegido (qué hace cada app, zonas y su conflicto). Cada panel desplaza por su cuenta. Sigue siendo de sólo lectura (surface §1).
+
+Swift en verde con 5 pruebas nuevas (`AccumulationPickTests`); textos en inglés completos.
+
 ### Integración: robustez R1–R5, Inicio y core `eb36e04` · 2026-12-08
 
 Dos sesiones en paralelo, integradas en `master` con una sola corrida completa.

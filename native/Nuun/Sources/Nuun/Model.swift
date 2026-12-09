@@ -179,6 +179,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// Acumulados, fase 2: the reviewed group (`storage_accumulations_release_plan`) and the last receipt.
     var accumulationRelease: JSONValue?
     var accumulationReceipt: JSONValue?
+    /// The reviewed plan names folders marked by hand (AccumulationPick), not a whole group.
+    var accumulationReleasePicked = false
     var showAccumulations = false
     var suiteProfiles: JSONValue?
     var conversationsRunning = false
