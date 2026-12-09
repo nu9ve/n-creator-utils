@@ -9,4 +9,10 @@ public enum JobResume {
     public static func repeats(state: String, error: String) -> Bool {
         state == "failed" && repeating.contains(error)
     }
+
+    /// States «Reanudar» offers, before the checks above. `interrupted` (R2, 2026-12-08) is a job the engine reads
+    /// as left active by a process that died: nobody holds the writer lock, so it resumes like `paused`.
+    public static let resumableStates: Set<String> = ["failed", "paused", "interrupted", "copying", "cleaning_source", "backup_verified"]
+    /// States that ask for the person: the job stopped and waits for «Reanudar» or the camera.
+    public static let attentionStates: Set<String> = ["failed", "paused", "interrupted", "camera_action_required"]
 }

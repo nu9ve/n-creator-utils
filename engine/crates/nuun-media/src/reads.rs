@@ -136,6 +136,24 @@ pub fn job(catalog: &Catalog, params: &Value) -> Result<Value> {
     Ok(Value::Object(result))
 }
 
+/// The `job` RPC: `job` as the app reads it. A job left active by a process that died reads `interrupted` (R2),
+/// with the recorded state in `recorded_state` and who ran it in `runner`; the row itself is not rewritten.
+pub fn job_status(catalog: &Catalog, params: &Value) -> Result<Value> {
+    let mut job = job(catalog, params)?;
+    let state = job["state"].as_str().unwrap_or_default().to_owned();
+    if catalog.interrupted(&state, &mut None) {
+        job["recorded_state"] = json!(state);
+        job["state"] = json!("interrupted");
+    }
+    if let Some(runner) = catalog.get(&format!(
+        "job-runner:{}",
+        job["id"].as_str().unwrap_or_default()
+    ))? {
+        job["runner"] = runner;
+    }
+    Ok(job)
+}
+
 /// Python `library.projects(catalog)`.
 pub fn projects(catalog: &Catalog) -> Result<Vec<Value>> {
     snapshot::projects(catalog, &snapshot::library(catalog)?)

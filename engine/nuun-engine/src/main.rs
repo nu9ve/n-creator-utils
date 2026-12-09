@@ -149,7 +149,10 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 53] = [
+const NATIVE: [&str; 56] = [
+    "catalog_snapshots",
+    "catalog_snapshot_verify",
+    "catalog_snapshot_restore",
     "download_batches",
     "download_batch_released",
     "download_batch_history",
@@ -372,6 +375,8 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
             "save_all_replan_dji",
         ]);
         writes.push("clipper_restore_apply");
+        // R3: the whole catalog from a verified snapshot, the current one set aside first.
+        writes.push("catalog_snapshot_restore");
         // Copies between suite work disks (docs/contracts/suite-work-copy-v1.md).
         writes.extend(["work_copy_plan", "work_copy_apply"]);
         writes.push("missions_archived_apply");
@@ -458,7 +463,10 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 28] = [
+const ONCE_READS: [&str; 30] = [
+    // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
+    "catalog_snapshots",
+    "catalog_snapshot_verify",
     "download_batch_history",
     "project_picks",
     "download_batches",
@@ -654,6 +662,17 @@ impl Engine {
             "missions_archived_review" => {
                 nuun_media::missions::archived_review(&self.catalog()?, backend(platform)?, params)
             }
+            "catalog_snapshots" => {
+                nuun_media::catalog_snapshots::list(&self.home(), backend(platform)?, params)
+            }
+            "catalog_snapshot_verify" => {
+                nuun_media::catalog_snapshots::verify(&self.home(), backend(platform)?, params)
+            }
+            "catalog_snapshot_restore" => nuun_media::catalog_snapshots::restore(
+                &self.home(),
+                write_backend(platform)?,
+                params,
+            ),
             "clipper_restore_plan" => {
                 nuun_media::clipper::restore_plan(&self.home(), backend(platform)?, params)
             }
@@ -803,7 +822,7 @@ impl Engine {
                 )
             }
             "jobs" => Ok(json!(nuun_media::reads::jobs(&self.catalog()?)?)),
-            "job" => nuun_media::reads::job(&self.catalog()?, params),
+            "job" => nuun_media::reads::job_status(&self.catalog()?, params),
             "library" => Ok(json!(nuun_media::reads::library(&self.catalog()?, params)?)),
             "projects" => Ok(json!(nuun_media::reads::projects(&self.catalog()?)?)),
             "profiles" => Ok(json!(nuun_media::snapshot::profiles(&self.catalog()?)?)),

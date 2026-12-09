@@ -363,8 +363,24 @@ pub(crate) fn backup_metadata_locked(
         let receipt = json!({"schema": "nu9ve-catalog-backup/1", "path": rel, "sha256": sha, "created_at": nu9ve_time::now_utc(),
             "includes": ["all SQLite tables", "projects", "aliases", "profiles", "capture tags", "integration settings", "release journals"]});
         target.write_json(&format!("{rel}.json"), &receipt)?;
+        let previous = catalog.get("last-metadata-backup")?.unwrap_or(Value::Null);
         catalog.set("last-metadata-backup", &receipt)?;
-        Ok(receipt)
+        // R3: retention runs only after the new snapshot is verified and recorded; its failure never hides it.
+        let mut result = receipt.clone();
+        let protect = [rel.as_str(), previous["path"].as_str().unwrap_or_default()];
+        let now = nu9ve_time::DateTime::fromisoformat(
+            &receipt["created_at"]
+                .as_str()
+                .unwrap_or_default()
+                .replace('Z', "+00:00"),
+        )
+        .and_then(|t| t.timestamp())
+        .unwrap_or(i64::MAX);
+        match crate::catalog_snapshots::prune(&target, &protect, now) {
+            Ok(retention) => result["retention"] = retention,
+            Err(e) => result["retention_error"] = json!(e.message),
+        }
+        Ok(result)
     })();
     let _ = std::fs::remove_dir_all(&temporary);
     result

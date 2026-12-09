@@ -16,7 +16,8 @@ struct SettingsView: View {
     private let sections: [(String, LocalizedStringKey, String)] = [("profiles", "Perfiles", "person.crop.square"), ("disks", "Discos", "externaldrive"),
         ("suite", "Suite", "point.3.connected.trianglepath.dotted"),
         ("conversations", "Conversaciones", "bubble.left.and.text.bubble.right"),
-        ("ingest", "Ingreso", "sdcard"), ("capture", "Capturas", "record.circle"), ("appearance", "Apariencia", "paintpalette"),
+        ("ingest", "Ingreso", "sdcard"), ("capture", "Capturas", "record.circle"),
+        ("snapshots", "Respaldos del catálogo", "clock.arrow.circlepath"), ("appearance", "Apariencia", "paintpalette"),
         ("language", "Idioma", "globe"), ("runtime", "Diagnóstico", "stethoscope")]
     var body: some View {
         HStack(spacing: 0) {
@@ -44,6 +45,7 @@ struct SettingsView: View {
                     case "appearance": AppearanceSettings()
                     case "capture": captures
                     case "language": LanguageSettings()
+                    case "snapshots": CatalogSnapshotsSettings(model: model)
                     default: runtime
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(20)

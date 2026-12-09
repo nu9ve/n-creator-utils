@@ -9,7 +9,7 @@ struct JobStatusIcon: View {
         switch state {
         case "completed", "source_retained", "recovered": Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.success)
         case "failed": Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(palette.danger)
-        case "paused", "camera_action_required": Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(palette.warning)
+        case "paused", "interrupted", "camera_action_required": Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(palette.warning)
         default: Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(palette.info)
         }
     }

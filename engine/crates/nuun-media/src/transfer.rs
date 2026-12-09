@@ -792,6 +792,16 @@ impl<'a> Transfer<'a> {
             "job_conflict",
             "Job ID reused with another plan",
         )?;
+        // A matching digest only proves the plan was not edited, not that anyone reviewed it: a new job needs the
+        // `reviewed-plan:<id>` that `build_plan` left with this same digest. Resuming its own job is the exception.
+        require(
+            existing.is_some()
+                || reviewed
+                    .as_ref()
+                    .is_some_and(|r| r["digest"].as_str() == Some(expected_digest)),
+            "plan_not_reviewed",
+            "Review the plan before applying it",
+        )?;
         if let Some((_, state)) = &existing
             && FINAL_STATES.contains(&state.as_str())
         {
@@ -824,6 +834,10 @@ impl<'a> Transfer<'a> {
                 )
                 .map_err(sql)?;
         }
+        // Who runs it now (R2): a reader that finds this job active with nobody holding the writer lock reports it
+        // `interrupted`; the runner says which process and machine left it there.
+        self.catalog
+            .set(&format!("job-runner:{id}"), &crate::catalog::job_runner())?;
         match self.run(plan) {
             Ok(job) => Ok(job),
             Err(error) => {
@@ -2671,6 +2685,199 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
             .unwrap();
         drop(catalog);
         assert_eq!(run(&s, &plan, &ok()).unwrap_err().code, "plan_cancelled");
+    }
+
+    /// R4: Finder opens the Stalker bundle after the plan was reviewed and leaves `.DS_Store` and an AppleDouble
+    /// file. The transfer's membership check ignores them (the criterion of `scan`): the job completes and neither
+    /// file is copied.
+    #[test]
+    fn finder_files_in_a_stalker_bundle_are_not_a_membership_change() {
+        let s = crate::volumes::test_backend::setup();
+        crate::retitle::tests::producer_fixture(&s);
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .set("retain-stalker-source", &json!(true))
+            .unwrap();
+        let (bundle, _, _) = crate::retitle::tests::capture(&s);
+        let plan = crate::planner::build_plan(
+            &s.home,
+            &s.backend,
+            &json!({
+                "source": s.card, "source_kind": "stalker", "archive": "MEDIA", "work": "EDICION",
+                "project": "intro", "cleanup": false,
+            }),
+        )
+        .unwrap();
+        std::fs::write(bundle.join(".DS_Store"), vec![0u8; 6148]).unwrap();
+        std::fs::write(bundle.join("._screen.mov"), b"appledouble").unwrap();
+        std::fs::write(s.card.join(".localized"), b"").unwrap();
+        let result = run(&s, &plan, &ok()).unwrap();
+        assert!(
+            ["completed", "source_retained"].contains(&result["state"].as_str().unwrap()),
+            "{result}"
+        );
+        for root in [&s.archive, &s.work] {
+            assert_eq!(count(root, "screen.mov"), 1);
+            assert_eq!(count(root, ".DS_Store") + count(root, "/._screen.mov"), 0);
+        }
+    }
+
+    /// R2: a job whose process dies mid-copy keeps its active row (nothing writes `paused`) and the system drops the
+    /// writer lock. Readers then report it `interrupted` (row untouched), but `copying` while someone holds the
+    /// lock; `resume` finishes it without copying anything twice. The death is a panic after the first verified
+    /// file: it unwinds past every state write, as a kill would skip them.
+    #[test]
+    fn a_killed_job_reads_interrupted_and_resumes_once() {
+        let s = fixture();
+        let plan = plan(&s, json!({}));
+        let id = text(&plan, "id").to_owned();
+        let die = |stage: &str, _: &Value| {
+            if stage == "after_file_verified" {
+                panic!("fixture: the process dies");
+            }
+            Ok(())
+        };
+        let died = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&s, &plan, &die)));
+        assert!(died.is_err());
+        let catalog = Catalog::open(&s.home).unwrap();
+        let recorded: String = catalog
+            .db()
+            .unwrap()
+            .query_row("SELECT state FROM jobs WHERE id=?", [&id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(recorded, "copying");
+        let status = crate::reads::job_status(&catalog, &json!({"job_id": id})).unwrap();
+        assert_eq!(
+            (status["state"].as_str(), status["recorded_state"].as_str()),
+            (Some("interrupted"), Some("copying"))
+        );
+        assert_eq!(status["runner"]["pid"], json!(std::process::id()));
+        assert!(status["runner"]["host"].is_string() && status["runner"]["started_at"].is_string());
+        let listed = crate::reads::jobs(&catalog).unwrap().remove(0);
+        assert_eq!(
+            (listed["state"].as_str(), listed["recorded_state"].as_str()),
+            (Some("interrupted"), Some("copying"))
+        );
+        // The internal read keeps the recorded row.
+        assert_eq!(
+            crate::reads::job(&catalog, &json!({"job_id": id})).unwrap()["state"],
+            "copying"
+        );
+        {
+            let _running = crate::catalog::writer_lock(&s.home).unwrap();
+            let status = crate::reads::job_status(&catalog, &json!({"job_id": id})).unwrap();
+            assert_eq!(status["state"], "copying");
+            assert!(status.get("recorded_state").is_none());
+            assert_eq!(crate::reads::jobs(&catalog).unwrap()[0]["state"], "copying");
+        }
+        drop(catalog);
+        let verified_before: i64 = Catalog::open(&s.home)
+            .unwrap()
+            .db()
+            .unwrap()
+            .query_row("SELECT count(*) FROM copies WHERE job_id=?", [&id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(verified_before >= 1, "one file was verified before dying");
+        assert_eq!(
+            super::resume(&s.home, &s.backend, &id, None).unwrap()["state"],
+            "completed"
+        );
+        for root in [&s.archive, &s.work] {
+            assert!(count(root, ".JPG") <= 1 && count(root, ".DNG") <= 1);
+            assert_eq!(count(root, ".ncpartial"), 0);
+        }
+        assert_eq!(count(&s.archive, ".JPG") + count(&s.archive, ".DNG"), 2);
+        assert!(!s.card.join("DCIM/photo.JPG").exists());
+        let catalog = Catalog::open(&s.home).unwrap();
+        assert_eq!(
+            crate::reads::job_status(&catalog, &json!({"job_id": id})).unwrap()["state"],
+            "completed"
+        );
+    }
+
+    /// R1: only a reviewed plan is applied. A plan with a correct digest of its own but no `reviewed-plan:<id>`
+    /// (or one whose record has another digest) is refused before touching any file; a cancelled review is
+    /// refused; a reviewed plan applies; its own job resumes even if the review record is gone.
+    #[test]
+    fn only_a_reviewed_plan_is_applied() {
+        let s = fixture();
+        let catalog = Catalog::open(&s.home).unwrap();
+        let params = json!({"source": s.card.display().to_string(), "archive": "MEDIA", "work": "EDICION",
+                            "project": "intro", "profile": "canal-a", "cleanup": true});
+        // Built like `build_plan` but never recorded as reviewed: its digest matches its content.
+        let forged = crate::planner::build(&catalog, &s.backend, &params).unwrap();
+        drop(catalog);
+        validate_plan(&forged).unwrap();
+        let before = (count(&s.archive, ""), count(&s.work, ""));
+        let untouched = |s: &Setup| {
+            s.card.join("DCIM/photo.JPG").exists()
+                && (count(&s.archive, ""), count(&s.work, "")) == before
+        };
+        let jobs = |s: &Setup| -> i64 {
+            Catalog::open(&s.home)
+                .unwrap()
+                .db()
+                .unwrap()
+                .query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(
+            run(&s, &forged, &ok()).unwrap_err().code,
+            "plan_not_reviewed"
+        );
+        assert!(untouched(&s), "a forged plan touches no file");
+        assert_eq!(jobs(&s), 0);
+
+        // A review record with another digest does not authorize this plan.
+        let key = format!("reviewed-plan:{}", text(&forged, "id"));
+        let writable = WritableCatalog::open(&s.home).unwrap();
+        writable
+            .set(
+                &key,
+                &json!({"id": forged["id"], "digest": "0".repeat(64), "cancelled": false}),
+            )
+            .unwrap();
+        drop(writable);
+        assert_eq!(
+            run(&s, &forged, &ok()).unwrap_err().code,
+            "plan_not_reviewed"
+        );
+
+        // A cancelled review is refused.
+        let reviewed = plan(&s, json!({}));
+        let key = format!("reviewed-plan:{}", text(&reviewed, "id"));
+        let record = Catalog::open(&s.home).unwrap().get(&key).unwrap().unwrap();
+        assert_eq!(record["digest"], reviewed["digest"]);
+        crate::settings::cancel_plan(&s.home, &json!({"plan_id": reviewed["id"]})).unwrap();
+        assert_eq!(
+            run(&s, &reviewed, &ok()).unwrap_err().code,
+            "plan_cancelled"
+        );
+        assert!(untouched(&s));
+        assert_eq!(jobs(&s), 0);
+
+        // A fresh review applies; interrupted, it resumes as its own job even without the review record.
+        let reviewed = plan(&s, json!({}));
+        let pause = |stage: &str, _: &Value| {
+            require(stage != "copy_block", "cancelled", "fixture cancellation")
+        };
+        assert_eq!(run(&s, &reviewed, &pause).unwrap_err().code, "cancelled");
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .db()
+            .execute(
+                "DELETE FROM metadata WHERE key=?",
+                [format!("reviewed-plan:{}", text(&reviewed, "id"))],
+            )
+            .unwrap();
+        let id = text(&reviewed, "id");
+        assert_eq!(
+            super::resume(&s.home, &s.backend, id, None).unwrap()["state"],
+            "completed"
+        );
+        assert!(!s.card.join("DCIM/photo.JPG").exists());
     }
 
     #[test]

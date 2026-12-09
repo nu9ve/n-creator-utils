@@ -212,6 +212,37 @@ reescrito) los cierra como `completed` con `sony_card_checked`, sin
 reanudarlos ni tocar la tarjeta. Un fallo sin todos los retiros journalizados
 queda fuera.
 
+## Sólo se aplica lo revisado · 2026-12-08
+
+Un digest correcto sólo prueba que el plan no se editó, no que alguien lo
+revisó. `apply` (y todo lo que pasa por `Transfer::apply`: `save_all`, cierres,
+Poner al día, `nuun-engine save`) exige el registro `reviewed-plan:<id>` que deja
+`plan`/`build_plan`, con ese mismo digest y sin `cancelled`. Sin él responde
+`plan_not_reviewed`; cancelado, `plan_cancelled`. Ambos antes de crear el job o
+tocar archivos. La excepción es reanudar: un job que ya existe en `jobs` con el
+mismo digest sigue aunque el registro de revisión falte (jobs anteriores).
+
+## Archivos de Finder · 2026-12-08
+
+`.DS_Store`, `.localized` y AppleDouble (`._*`) nunca son media ni cambian la
+membresía de un bundle o una fuente, con un solo criterio
+(`scan::finder_noise`). La verificación de origen de `apply` no falla si Finder
+los dejó después de revisar el plan, y no se copian. `relayout` verifica sólo
+los miembros del recibo y mueve la carpeta con ellos. Una carpeta de destino de
+`restore`, de una entrega o de un job de esquema 1 que sólo tiene esos archivos
+cuenta como vacía y se reclama.
+
+## Bundles que Stalker ya nombró · 2026-12-08
+
+Un bundle con el nombre de Stalker
+(`26OCT24-195850_STALKER_03-48_MX-DEBLOATEANDO-MI-TELE[].stalker`), planeado con
+el mismo proyecto y país, se archiva en `stalker/2026/10/` y en la copia de
+trabajo con ese mismo nombre, y `relayout` no tiene nada que renombrar (prueba
+en `relayout.rs`). El nombre sale de `createdAt` en la zona del Mac que
+planea (media-naming v1 §4), no de `captureTimeZone`: si se ingresa en un Mac
+con otra zona que la de la captura, el nombre cambia y el bundle se archiva con
+otro.
+
 ## Pausa y reanudación en macOS
 
 En el sandbox, «Cancelar» envía SIGINT al motor Rust. `apply` y `resume`
@@ -220,6 +251,19 @@ atienden la señal en puntos del diario de transferencia y registran
 el mismo trabajo desde Actividad. Si el proceso termina abruptamente, se
 retoma desde el último estado registrado. Los destinos requeridos deben
 estar verificados antes de iniciar el retiro del origen.
+
+**Job interrumpido · 2026-12-08.** El candado de escritura (`writer.lock`) es del
+sistema y muere con su proceso, pero el registro del job queda en su estado
+activo (`planned`, `copying`, `verifying`, `backup_verified`, `cleaning`,
+`cleaning_source`). Al empezar o reanudar, `apply` guarda quién lo corre en la
+clave `job-runner:<id>` (`pid`, `host`, `started_at`; aditivo: los catálogos
+anteriores siguen abriendo y sus jobs no tienen runner). Las lecturas que usa
+la app (`jobs`/`snapshot` y el RPC `job`) prueban el candado con un lock
+compartido que sueltan al instante: si nadie lo tiene, un job activo se informa
+`interrupted`, con el estado guardado en `recorded_state` (y `runner` en `job`).
+La lectura no reescribe el registro. `resume` lo acepta como cualquier job no
+final y no repite copias ya verificadas. La app (macOS y Windows) lo muestra
+como `paused`: «Interrumpido; se puede reanudar» con Reanudar.
 
 ## Pruebas y límites
 

@@ -35,6 +35,8 @@ pub fn default_home() -> PathBuf {
 
 pub struct Catalog {
     db: Option<Connection>,
+    /// The state folder it was opened from, to tell a running job from an interrupted one (`writer_held`).
+    home: Option<PathBuf>,
 }
 
 impl Catalog {
@@ -42,7 +44,10 @@ impl Catalog {
     pub fn open(home: &Path) -> Result<Self> {
         let path = home.join("catalog.sqlite3");
         if !path.exists() {
-            return Ok(Self { db: None });
+            return Ok(Self {
+                db: None,
+                home: None,
+            });
         }
         require(
             !path.is_symlink(),
@@ -67,12 +72,32 @@ impl Catalog {
             "unsupported_catalog",
             "Unsupported catalog version",
         )?;
-        Ok(Self { db: Some(db) })
+        Ok(Self {
+            db: Some(db),
+            home: Some(home.to_path_buf()),
+        })
     }
 
     /// An empty catalog (no file).
     pub fn empty() -> Self {
-        Self { db: None }
+        Self {
+            db: None,
+            home: None,
+        }
+    }
+
+    /// R2: the state a reader reports for a job recorded as `state`. A job left in an active state while nobody
+    /// holds the writer lock was killed (the lock is the system's and dies with its process): it reads as
+    /// `interrupted`, which `resume` accepts, without rewriting the row from a read. `held` caches the lock probe across
+    /// the jobs of one read.
+    pub(crate) fn interrupted(&self, state: &str, held: &mut Option<bool>) -> bool {
+        if !ACTIVE_JOB_STATES.contains(&state) {
+            return false;
+        }
+        let Some(home) = &self.home else {
+            return false;
+        };
+        !*held.get_or_insert_with(|| writer_held(home))
     }
 
     /// The read-only connection, for read modules of this crate (snapshot). None for an empty catalog.
@@ -457,6 +482,68 @@ pub fn writer_lock_waiting(home: &Path) -> Result<OperationLock> {
 }
 
 const WRITE_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Job states only a live `apply`/`resume` holds; with no writer they mean the process died mid-job.
+pub(crate) const ACTIVE_JOB_STATES: [&str; 6] = [
+    "planned",
+    "copying",
+    "verifying",
+    "backup_verified",
+    "cleaning",
+    "cleaning_source",
+];
+
+/// Whether some process holds `writer.lock`, without taking it: a shared lock is tried and dropped at once, so a
+/// running writer is never disturbed (its exclusive lock refuses the probe). Unknown (an error) counts as held, so a
+/// reader never calls a running job interrupted. No lock file means nobody ever wrote.
+pub(crate) fn writer_held(home: &Path) -> bool {
+    let path = home.join("writer.lock");
+    if path.is_symlink() {
+        return true;
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    let file = match options.open(&path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
+        Err(_) => return true,
+    };
+    match file.try_lock_shared() {
+        Ok(()) => {
+            let _ = file.unlock();
+            false
+        }
+        Err(_) => true,
+    }
+}
+
+/// Who runs a job (`job-runner:<id>`, R2): this process, this machine and when it started. A metadata key, so a
+/// catalog from before keeps opening and its jobs simply have no runner.
+pub(crate) fn job_runner() -> Value {
+    serde_json::json!({"pid": std::process::id(), "host": host_name(), "started_at": nu9ve_time::now_utc()})
+}
+
+fn host_name() -> String {
+    #[cfg(unix)]
+    {
+        let mut buffer = [0u8; 256];
+        // SAFETY: the buffer is valid for its whole length; gethostname writes at most that many bytes.
+        if unsafe { libc::gethostname(buffer.as_mut_ptr().cast(), buffer.len()) } == 0 {
+            let end = buffer.iter().position(|b| *b == 0).unwrap_or(buffer.len());
+            return String::from_utf8_lossy(&buffer[..end]).into_owned();
+        }
+        String::new()
+    }
+    #[cfg(not(unix))]
+    {
+        std::env::var("COMPUTERNAME").unwrap_or_default()
+    }
+}
 
 pub(crate) fn operation_lock(
     home: &Path,

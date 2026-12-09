@@ -112,14 +112,20 @@ pub fn restore(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
 pub(crate) fn claim_directory(tree: &Root, rel: &str, owner: &Value) -> Result<()> {
     let marker = format!("{rel}/.ncreator-owner.json");
     let (directory, _) = tree.parent(&marker, true)?;
-    let mut entries =
+    let entries =
         std::fs::read_dir(&directory).map_err(|e| nu9ve_volumes::fs::io_error(e, &directory))?;
-    if entries
-        .next()
-        .transpose()
-        .map_err(|e| nu9ve_volumes::fs::io_error(e, &directory))?
-        .is_none()
-    {
+    // Empty but for what Finder leaves (R4): a `.DS_Store` from opening the folder does not make it someone's.
+    let mut claimed = false;
+    for entry in entries {
+        let entry = entry.map_err(|e| nu9ve_volumes::fs::io_error(e, &directory))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let file = entry.file_type().is_ok_and(|kind| kind.is_file());
+        if !(file && crate::scan::finder_noise(&name)) {
+            claimed = true;
+            break;
+        }
+    }
+    if !claimed {
         return tree.write_bytes(&marker, &canonical(owner), false);
     }
     let file = tree
@@ -136,4 +142,38 @@ pub(crate) fn claim_directory(tree: &Root, rel: &str, owner: &Value) -> Result<(
         "destination_conflict",
         "Destination is owned by another operation",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R4: a destination folder that only has what Finder leaves (`.DS_Store`, `.localized`, `._*`) is still empty
+    /// for a restore, a delivery or a schema-1 job folder; any other file still makes it someone else's.
+    #[test]
+    fn finder_files_do_not_claim_a_destination() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        let tree = Root::open(&root).unwrap();
+        let owner = json!({"asset_id": "a", "revision": "r"});
+        std::fs::create_dir_all(root.join("p/a")).unwrap();
+        for name in [".DS_Store", ".localized", "._clip.MP4"] {
+            std::fs::write(root.join("p/a").join(name), b"finder").unwrap();
+        }
+        claim_directory(&tree, "p/a", &owner).unwrap();
+        assert!(root.join("p/a/.ncreator-owner.json").is_file());
+        // Claimed by the same owner: again fine; by another: refused.
+        claim_directory(&tree, "p/a", &owner).unwrap();
+        assert_eq!(
+            claim_directory(&tree, "p/a", &json!({"asset_id": "b"}))
+                .unwrap_err()
+                .code,
+            "destination_conflict"
+        );
+        std::fs::create_dir_all(root.join("p/b")).unwrap();
+        std::fs::write(root.join("p/b/.DS_Store"), b"finder").unwrap();
+        std::fs::write(root.join("p/b/foreign.mov"), b"x").unwrap();
+        assert!(claim_directory(&tree, "p/b", &owner).is_err());
+        assert!(!root.join("p/b/.ncreator-owner.json").exists());
+    }
 }

@@ -2919,6 +2919,13 @@ mod golden {
                     let applied = {
                         let _lock = crate::catalog::writer_lock(&s.home).unwrap();
                         let writable = crate::catalog::WritableCatalog::open(&s.home).unwrap();
+                        // As `build_plan` records it: `apply` only takes a reviewed plan (R1).
+                        writable
+                            .set(
+                                &format!("reviewed-plan:{}", text(&plan, "id")),
+                                &json!({"id": plan["id"], "digest": plan["digest"], "cancelled": false}),
+                            )
+                            .unwrap();
                         let no_hook = |_: &str, _: &Value| Ok(());
                         crate::transfer::Transfer::new(&s.home, &writable, &s.backend, &no_hook)
                             .apply(&plan, &digest_text)
