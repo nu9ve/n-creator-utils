@@ -302,20 +302,20 @@ impl Asking {
 }
 
 /// One socket: asks its targets and listens for `timeout`. Fails only if it could send nothing.
-fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
-    let socket = UdpSocket::bind((asking.local, 0))?;
-    socket.set_broadcast(true)?;
-    let question = encrypt(SYSINFO.as_bytes());
-    let probe = probe_query(probe_serial());
+/// When the questions go out again inside one search: some devices (KL125 on Wi-Fi) miss a single one.
+pub const RESEND_AFTER: Duration = Duration::from_millis(1500);
+
+/// Sends every question of `asking` once; fails only when none could be sent.
+fn send_all(socket: &UdpSocket, asking: &Asking, question: &[u8], probe: &[u8]) -> io::Result<()> {
     let mut sent = 0;
     let mut first_error = None;
     // Each new port gets both questions: older firmware answers the fixed one, newer only the probe.
     let sends = asking
         .old
         .iter()
-        .map(|t| (t, &question[..]))
+        .map(|t| (t, question))
         .chain(asking.new.iter().map(|t| (t, &NEW_QUERY[..])))
-        .chain(asking.new.iter().map(|t| (t, &probe[..])));
+        .chain(asking.new.iter().map(|t| (t, probe)));
     for (to, what) in sends {
         match socket.send_to(what, to) {
             Ok(_) => sent += 1,
@@ -324,18 +324,37 @@ fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
             }
         }
     }
-    if sent == 0
-        && let Some(e) = first_error
-    {
-        return Err(e);
+    match first_error {
+        Some(e) if sent == 0 => Err(e),
+        _ => Ok(()),
     }
+}
+
+fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
+    let socket = UdpSocket::bind((asking.local, 0))?;
+    socket.set_broadcast(true)?;
+    let question = encrypt(SYSINFO.as_bytes());
+    let probe = probe_query(probe_serial());
+    send_all(&socket, asking, &question, &probe)?;
+    // Asked again once, if the search lasts long enough: a second chance for a device that missed the first.
+    let mut resend = (timeout > RESEND_AFTER * 2).then(|| Instant::now() + RESEND_AFTER);
     let deadline = Instant::now() + timeout;
     let mut answers = Vec::new();
     // An answer to the probe can carry `encrypt_info`: room for it.
     let mut buf = [0u8; 8192];
     loop {
-        let left = deadline.saturating_duration_since(Instant::now());
+        let now = Instant::now();
+        if resend.is_some_and(|at| now >= at) {
+            resend = None;
+            // The first round got through; a failure now loses only the second chance.
+            let _ = send_all(&socket, asking, &question, &probe);
+        }
+        let until = resend.map_or(deadline, |at| at.min(deadline));
+        let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() {
+            if resend.is_some() {
+                continue;
+            }
             break;
         }
         socket.set_read_timeout(Some(left))?;
@@ -347,6 +366,9 @@ fn ask(asking: &Asking, timeout: Duration) -> io::Result<Vec<Found>> {
                     io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
                 ) =>
             {
+                if resend.is_some() {
+                    continue;
+                }
                 break;
             }
             Err(e) => return Err(e),

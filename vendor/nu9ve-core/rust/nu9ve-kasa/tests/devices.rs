@@ -334,3 +334,23 @@ fn a_known_device_that_did_not_answer_stays_listed() {
         vec![moved]
     );
 }
+
+#[test]
+fn a_device_that_misses_the_first_question_is_found_by_the_second() {
+    // KL125 on Wi-Fi sometimes miss one question: the search asks again inside its time.
+    // Answers only from its second probe on.
+    let second_only = || {
+        let answer = unhex(vectors()["answers"][0]["hex"].as_str().unwrap());
+        let probes = std::sync::atomic::AtomicUsize::new(0);
+        responder(move |q| {
+            if probe_with_key(q) && probes.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1 {
+                return vec![answer.clone()];
+            }
+            vec![]
+        })
+    };
+    let short = discover(&[], &[second_only()], nu9ve_kasa::RESEND_AFTER).unwrap();
+    assert!(short.is_empty(), "too short to ask twice: {short:?}");
+    let found = discover(&[], &[second_only()], nu9ve_kasa::RESEND_AFTER * 3).unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+}

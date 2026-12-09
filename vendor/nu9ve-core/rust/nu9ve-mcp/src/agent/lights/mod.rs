@@ -46,6 +46,23 @@ const EVENTS_KEPT: usize = 256;
 const MAX_WAIT_MS: u64 = 20_000;
 /// How often the network is searched again for bridges and Kasa devices (an address may change).
 const DISCOVER_EVERY: Duration = Duration::from_secs(15 * 60);
+/// After a search the local network refused (it happens on the first one after the binary is replaced, with
+/// the permission still on), the next comes this soon, doubling while it keeps failing, up to `DISCOVER_EVERY`.
+const DISCOVER_RETRY: Duration = Duration::from_secs(30);
+/// How long a Kasa search listens: KL125 on Wi-Fi take 280–400 ms and miss some single questions, so the
+/// questions go out twice inside it (`nu9ve_kasa::discover_from`).
+const KASA_LISTEN: Duration = Duration::from_secs(5);
+
+/// When to search again: `DISCOVER_EVERY`, or after `refused` searches in a row the local network refused,
+/// 30 s, 60 s, 2 min… up to it.
+fn next_search(refused: u32) -> Duration {
+    if refused == 0 {
+        return DISCOVER_EVERY;
+    }
+    DISCOVER_RETRY
+        .saturating_mul(1 << (refused - 1).min(10))
+        .min(DISCOVER_EVERY)
+}
 /// What the agent expects a fixture to show is forgotten after this long without a read that confirms
 /// it (a bridge whose event never came): the next request compares against what was read.
 const EXPECTED_FOR: Duration = Duration::from_secs(15);
@@ -666,11 +683,12 @@ impl Service {
         let thread = std::thread::Builder::new()
             .name("nu9ve lights discovery".into())
             .spawn(move || {
+                let mut refused = 0;
                 loop {
                     let Some(s) = weak.upgrade() else { return };
-                    s.discover();
+                    refused = if s.discover() { refused + 1 } else { 0 };
                     drop(s);
-                    let until = Instant::now() + DISCOVER_EVERY;
+                    let until = Instant::now() + next_search(refused);
                     while Instant::now() < until {
                         if stop.load(Ordering::SeqCst) {
                             return;
@@ -810,8 +828,9 @@ impl Service {
         true
     }
 
-    /// Searches every network this machine is on for Hue bridges and Kasa devices.
-    fn discover(&self) {
+    /// Searches every network this machine is on for Hue bridges and Kasa devices. True when the system
+    /// refused the local network.
+    fn discover(&self) -> bool {
         let mut problem = None;
         let interfaces = interfaces();
         let mut locals: Vec<Ipv4Addr> = interfaces.iter().map(|(ip, _)| *ip).collect();
@@ -888,17 +907,19 @@ impl Service {
                 .map(|(ip, b)| nu9ve_kasa::Asking::interface(*ip, *b))
                 .collect()
         };
-        match nu9ve_kasa::discover_from(&askings, Duration::from_secs(3)) {
+        match nu9ve_kasa::discover_from(&askings, KASA_LISTEN) {
             Ok(found) if !found.is_empty() => self.kasa_found(found),
             Ok(_) => {}
             Err(e) => problem = problem.or(Some(network_problem(&e))),
         }
+        let refused = problem.as_ref().is_some_and(|e| e.code == "local_network");
         self.shared.with(|m| {
             if m.discovery != problem {
                 m.discovery = problem;
                 m.event(json!({"type": "inventory"}));
             }
         });
+        refused
     }
 }
 
@@ -1376,4 +1397,16 @@ pub fn owns(method: &str) -> bool {
 /// The method names, for `engine_info`.
 pub fn method_names() -> impl Iterator<Item = &'static str> {
     METHODS.iter().map(|(m, _)| *m)
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_search_is_retried_soon_and_backs_off() {
+        let secs: Vec<u64> = (0..8).map(|n| next_search(n).as_secs()).collect();
+        assert_eq!(secs, [900, 30, 60, 120, 240, 480, 900, 900]);
+        assert_eq!(next_search(u32::MAX), DISCOVER_EVERY);
+    }
 }

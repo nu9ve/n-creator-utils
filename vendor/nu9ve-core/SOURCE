@@ -1,7 +1,7 @@
 # Copia fijada de nu9ve/core. No se edita: el cambio va a nu9ve/core y se vuelve a sincronizar.
 repo=nu9ve/core
-commit=ef12d74a89a18f17e09cd5d820f48687238e24c9
-date=2026-12-08
+commit=343cd26a5720f8c099c4d591f6f726615a4e0330
+date=2026-12-09
 path=brand/fonts.json
 path=brand/scripts
 path=brand/sources
