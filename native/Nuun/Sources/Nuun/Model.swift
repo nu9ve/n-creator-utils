@@ -190,6 +190,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var homeDiscardReview: DiscardReview?
     var homeLinksExpanded = false
     var homeLightsExpanded = false
+    /// Inicio's two columns as a saved layout (HomeWorkspaceView.swift).
+    @ObservationIgnored let homeWorkspace = Model.makeHomeWorkspace()
     let homeLights = HomeLightsStore()
     var homeLightPanel = HomeLightPads.Panel()
     var showMusicDestinations = false

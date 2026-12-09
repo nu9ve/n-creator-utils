@@ -4,7 +4,7 @@ Estado: **control desde Inicio en uso con Hue y Kasa** (prueba del usuario, 2026
 
 ## Qué se ve
 
-- **Compacta**, en la columna de acceso rápido de Inicio, bajo Enlaces (el mismo patrón que [Enlaces y tandas](product-flows.md#enlaces-y-tandas-en-descargas)):
+- **Compacta**, en la columna de controles de Inicio, sobre Enlaces ([dos columnas](product-flows.md#inicio-en-una-fila-y-dos-columnas--2026-12-08)):
   - encabezado «Luces» con cuántas están encendidas y el botón de expandir;
   - **favoritos** de nüün. La galería sólo aparece si la app tiene favoritos en `lights_looks`. Un toque aplica el preset. Los demás se consultan desde «Configurar escenas» en Luces expandida;
   - **tarjetas** en dos columnas: una por habitación, zona o grupo de la suite (con miembros que el agente conoce) y una por aparato que no está en ningún grupo. El círculo toma el `preview` del primer miembro encendido; dice brillo, «Apagada» o «No contesta». Un clic prende o apaga (sólo `on`: apagar es sólo apagar, §3). Cuatro a la vista, «Ver las N» para el resto.
@@ -26,7 +26,7 @@ Estado: **control desde Inicio en uso con Hue y Kasa** (prueba del usuario, 2026
 | Selector y pads del Launchpad | `native/Nuun/Sources/NuunCore/HomeLightPads.swift` y `native/Nuun/Sources/Nuun/HomeLightPadStrip.swift` |
 | Estado y llamadas al agente | mismo archivo, `HomeLightsStore` (`@MainActor @Observable`) |
 | Vista compacta y expandida, editor | `native/Nuun/Sources/Nuun/HomeLightsView.swift` |
-| Dónde vive | `InboxView` (expandida) y `HomeQuickColumn` (compacta) |
+| Dónde vive | `InboxView` (expandida) y `HomeColumns` en `HomeWorkspaceView.swift` (compacta) |
 | Pruebas con agente falso | `native/Nuun/Tests/NuunCoreTests/HomeLightsTests.swift` (16) |
 
 ## ¿Extensión de la suite o vista fija?

@@ -1775,3 +1775,24 @@
 "Añadir a favoritos" = "Add to favorites";
 
 "Ajusta las luces antes de guardar. Se guardará el estado confirmado de las que marques: encendido, brillo y color o temperatura según el foco." = "Adjust the lights before saving. This captures the confirmed power, brightness, and color or temperature of the selected lights, depending on what each light supports.";
+
+/* Inicio in two columns (2026-12-08) and the core's Nu9veWorkspaceUI. */
+"%lld por respaldar o copiar" = "%lld to back up or copy";
+"%lld sin terminar" = "%lld unfinished";
+"Mostrar u ocultar paneles de Inicio" = "Show or hide Home panels";
+"Paneles" = "Panels";
+"Plegar" = "Collapse";
+"Restablecer la disposición" = "Reset layout";
+"Revisar · %lld" = "Review · %lld";
+"Sin configurar" = "Not set up";
+"respaldo pendiente" = "backup pending";
+"Ajusta para cambiar el tamaño de los paneles" = "Adjust to resize the panels";
+"Ancho de la columna" = "Column width";
+"Arrastra para cambiar el ancho" = "Drag to change the width";
+"Arrastra para cambiar el tamaño · doble clic iguala" = "Drag to resize · double-click to equalize";
+"Cerrar el panel" = "Close panel";
+"Divisor" = "Divider";
+"Maximizar el panel" = "Maximize panel";
+"Ninguna vista sabe dibujar este panel" = "No view can draw this panel";
+"Restaurar el mosaico" = "Restore the mosaic";
+"Sin paneles" = "No panels";

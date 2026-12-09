@@ -64,12 +64,8 @@ struct HomeLightsSection: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "lightbulb.2").foregroundStyle(.secondary)
-            SectionTitle("Luces")
-            Text(lit == 0 ? String(localized: "Todas apagadas") : String(localized: "\(lit) encendidas"))
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
+        HomeSectionHeader(symbol: "lightbulb.2", title: "Luces",
+                          detail: Text(lit == 0 ? String(localized: "Todas apagadas") : String(localized: "\(lit) encendidas"))) {
             if store.busy { ProgressView().controlSize(.small) }
             if expanded {
                 Button(showCatalog ? "Volver a focos" : "Configurar escenas", systemImage: "star") {

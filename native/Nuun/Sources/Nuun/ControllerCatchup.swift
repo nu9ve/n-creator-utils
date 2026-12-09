@@ -304,12 +304,12 @@ extension AppDelegate {
         let surface = CatchupSurface(agentFolder: SurfaceClient.agentFolder(environment: env, home: home),
                                      controllers: SurfaceMaps.folder(environment: env, home: home))
         surface.onOpen = { [weak self] in
-            guard let self, self.controllerScreen == .home else { return }
+            guard let self, self.controllerScreen == .home, !self.model.homeLinksExpanded else { return }
             self.model.openSaveAllFromController()
         }
         surface.onResult = { [weak self] action in self?.model.ingestResultAction(action) }
         surface.onPending = { [weak self] id in
-            guard let self, self.controllerScreen != .lights else { return }
+            guard let self, self.controllerScreen != .lights, !self.model.homeLinksExpanded else { return }
             self.model.toggleFromController(id)
         }
         surface.onLight = { [weak self] target, command in
@@ -321,6 +321,8 @@ extension AppDelegate {
         surface.onDismiss = { [weak self] in
             guard let self else { return }
             if self.controllerScreen == .lights { self.model.homeLightsExpanded = false }
+            // Enlaces expanded covers Inicio as Luces does (2026-12-08): red goes back to Inicio first.
+            else if self.controllerScreen == .home && self.model.homeLinksExpanded { self.model.homeLinksExpanded = false }
             else if self.controllerScreen == .home { self.model.dismissFromController() }
         }
         surface.onStep = { [weak self] step in

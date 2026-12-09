@@ -23,10 +23,7 @@ struct LinksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
-            HStack {
-                SectionTitle("Enlaces")
-                if !links.isEmpty { Text("\(links.count)").foregroundStyle(.secondary) }
-                Spacer()
+            HomeSectionHeader(symbol: "link", title: "Enlaces", detail: links.isEmpty ? nil : Text(verbatim: "\(links.count)")) {
                 if expanded {
                     Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
                 } else {
