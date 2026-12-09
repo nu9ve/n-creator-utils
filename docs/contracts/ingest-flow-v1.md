@@ -222,6 +222,16 @@ Poner al día, `nuun-engine save`) exige el registro `reviewed-plan:<id>` que de
 tocar archivos. La excepción es reanudar: un job que ya existe en `jobs` con el
 mismo digest sigue aunque el registro de revisión falte (jobs anteriores).
 
+## Archivos de Finder · 2026-12-08
+
+`.DS_Store`, `.localized` y AppleDouble (`._*`) nunca son media ni cambian la
+membresía de un bundle o una fuente, con un solo criterio
+(`scan::finder_noise`). La verificación de origen de `apply` no falla si Finder
+los dejó después de revisar el plan, y no se copian. `relayout` verifica sólo
+los miembros del recibo y mueve la carpeta con ellos. Una carpeta de destino de
+`restore`, de una entrega o de un job de esquema 1 que sólo tiene esos archivos
+cuenta como vacía y se reclama.
+
 ## Pausa y reanudación en macOS
 
 En el sandbox, «Cancelar» envía SIGINT al motor Rust. `apply` y `resume`

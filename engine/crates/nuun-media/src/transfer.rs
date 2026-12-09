@@ -2687,6 +2687,41 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
         assert_eq!(run(&s, &plan, &ok()).unwrap_err().code, "plan_cancelled");
     }
 
+    /// R4: Finder opens the Stalker bundle after the plan was reviewed and leaves `.DS_Store` and an AppleDouble
+    /// file. The transfer's membership check ignores them (the criterion of `scan`): the job completes and neither
+    /// file is copied.
+    #[test]
+    fn finder_files_in_a_stalker_bundle_are_not_a_membership_change() {
+        let s = crate::volumes::test_backend::setup();
+        crate::retitle::tests::producer_fixture(&s);
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .set("retain-stalker-source", &json!(true))
+            .unwrap();
+        let (bundle, _, _) = crate::retitle::tests::capture(&s);
+        let plan = crate::planner::build_plan(
+            &s.home,
+            &s.backend,
+            &json!({
+                "source": s.card, "source_kind": "stalker", "archive": "MEDIA", "work": "EDICION",
+                "project": "intro", "cleanup": false,
+            }),
+        )
+        .unwrap();
+        std::fs::write(bundle.join(".DS_Store"), vec![0u8; 6148]).unwrap();
+        std::fs::write(bundle.join("._screen.mov"), b"appledouble").unwrap();
+        std::fs::write(s.card.join(".localized"), b"").unwrap();
+        let result = run(&s, &plan, &ok()).unwrap();
+        assert!(
+            ["completed", "source_retained"].contains(&result["state"].as_str().unwrap()),
+            "{result}"
+        );
+        for root in [&s.archive, &s.work] {
+            assert_eq!(count(root, "screen.mov"), 1);
+            assert_eq!(count(root, ".DS_Store") + count(root, "/._screen.mov"), 0);
+        }
+    }
+
     /// R2: a job whose process dies mid-copy keeps its active row (nothing writes `paused`) and the system drops the
     /// writer lock. Readers then report it `interrupted` (row untouched), but `copying` while someone holds the
     /// lock; `resume` finishes it without copying anything twice. The death is a panic after the first verified

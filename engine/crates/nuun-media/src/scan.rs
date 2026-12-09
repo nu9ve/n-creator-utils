@@ -32,6 +32,12 @@ pub(crate) const IGNORED_DIRS: [&str; 6] = [
     "System Volume Information",
 ];
 pub(crate) const IGNORED_FILES: [&str; 2] = [".DS_Store", ".localized"];
+
+/// Files Finder and macOS leave behind (`.DS_Store`, `.localized`, AppleDouble `._*`): never media, never a change
+/// of membership. The one criterion for scan, relayout, restore and the transfer's folder checks (R4).
+pub(crate) fn finder_noise(name: &str) -> bool {
+    IGNORED_FILES.contains(&name) || name.starts_with("._")
+}
 use crate::photo_meta::PHOTO_SUFFIXES;
 const MEDIA_KINDS: [&str; 4] = ["video", "audio", "image", "raw_image"];
 
@@ -93,8 +99,7 @@ pub fn finder_only_residue(folder: &Path) -> bool {
             }
             match s.kind {
                 EntryKind::Dir => pending.push((path, depth + 1)),
-                EntryKind::File
-                    if name == ".DS_Store" || name == ".localized" || name.starts_with("._") => {}
+                EntryKind::File if finder_noise(&name) => {}
                 _ => return false,
             }
         }
@@ -363,7 +368,7 @@ impl Walker<'_> {
                 if !IGNORED_DIRS.contains(&name.as_str()) {
                     self.visit(&path, &rel, bundle.clone())?;
                 }
-            } else if IGNORED_FILES.contains(&name.as_str()) || name.starts_with("._") {
+            } else if finder_noise(&name) {
                 continue;
             } else {
                 require(

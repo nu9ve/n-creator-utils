@@ -361,10 +361,13 @@ fn apply_with(
 mod tests {
     use super::*;
 
-    #[test]
-    fn relayout_resumes_after_rename_and_updates_portable_receipts() {
-        let (s, asset, _) = crate::revisions::tests::fixture();
-        let id = text(&asset, "job_id");
+    /// The verified bundles of the fixture's job renamed back to `old.stalker` on every volume, as copies made
+    /// before dated names were; returns the old folders.
+    fn rename_to_old(
+        s: &crate::volumes::test_backend::Setup,
+        asset: &Value,
+    ) -> Vec<std::path::PathBuf> {
+        let id = text(asset, "job_id");
         let catalog = Catalog::open(&s.home).unwrap();
         let writer = WritableCatalog::open(&s.home).unwrap();
         let mut older = Vec::new();
@@ -377,7 +380,7 @@ mod tests {
                 )
                 .unwrap();
             let root = Root::open(Path::new(text(&volume, "root"))).unwrap();
-            let prefix = format!("{}/", text(&asset, "bundle"));
+            let prefix = format!("{}/", text(asset, "bundle"));
             let from = relative_bundle(&rows[0], &prefix).unwrap();
             let old = format!("{}/old.stalker", from.rsplit_once('/').unwrap().0);
             fs::rename_new(&root.path.join(&from), &root.path.join(&old)).unwrap();
@@ -402,6 +405,69 @@ mod tests {
             }
             root.write_json(&receipt_rel, &receipt).unwrap();
         }
+        older
+    }
+
+    fn relayout(
+        s: &crate::volumes::test_backend::Setup,
+        id: &str,
+        hook: crate::transfer::Hook<'_>,
+    ) -> Result<Value> {
+        apply_with(
+            &s.home,
+            &s.backend,
+            &json!({"job_id": id}),
+            || Guard::acquire_at(&s.home, s.home.join("clipper-home")),
+            hook,
+        )
+    }
+
+    /// R4: Finder opened the work bundle and left a `.DS_Store` (and an AppleDouble file) inside it. Relayout
+    /// verifies the members, moves the whole folder with them, and does not count them as a membership change.
+    #[test]
+    fn a_finder_ds_store_in_the_work_bundle_does_not_stop_relayout() {
+        let (s, asset, _) = crate::revisions::tests::fixture();
+        let id = text(&asset, "job_id").to_owned();
+        let older = rename_to_old(&s, &asset);
+        for old in &older {
+            std::fs::write(old.join(".DS_Store"), vec![0u8; 6148]).unwrap();
+            std::fs::write(old.join("._screen.mov"), b"appledouble").unwrap();
+        }
+        let result = relayout(&s, &id, &|_, _| Ok(())).unwrap();
+        assert_eq!(result["renamed"].as_array().unwrap().len(), 2);
+        let catalog = Catalog::open(&s.home).unwrap();
+        for entry in result["renamed"].as_array().unwrap() {
+            let volume = catalog.volume(text(entry, "volume_id")).unwrap();
+            let bundle = Path::new(text(&volume, "root")).join(text(entry, "to"));
+            assert_eq!(
+                std::fs::read(bundle.join("screen.mov")).unwrap(),
+                b"fixture video"
+            );
+            assert_eq!(
+                std::fs::metadata(bundle.join(".DS_Store")).unwrap().len(),
+                6148
+            );
+            assert!(bundle.join("._screen.mov").exists());
+        }
+        assert!(older.iter().all(|path| !path.exists()));
+        // The receipts list members only, never Finder's files.
+        let rows = catalog
+            .json_rows("SELECT payload FROM copies WHERE job_id=?", [&id])
+            .unwrap();
+        assert!(
+            rows.iter()
+                .all(|copy| !text(copy, "destination").contains(".DS_Store")
+                    && !text(copy, "destination").contains("/._"))
+        );
+    }
+
+    #[test]
+    fn relayout_resumes_after_rename_and_updates_portable_receipts() {
+        let (s, asset, _) = crate::revisions::tests::fixture();
+        let id = text(&asset, "job_id");
+        let catalog = Catalog::open(&s.home).unwrap();
+        let writer = WritableCatalog::open(&s.home).unwrap();
+        let older = rename_to_old(&s, &asset);
         let params = json!({"job_id":id});
         let run = |hook: crate::transfer::Hook<'_>| {
             apply_with(
