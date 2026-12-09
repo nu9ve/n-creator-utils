@@ -834,6 +834,10 @@ impl<'a> Transfer<'a> {
                 )
                 .map_err(sql)?;
         }
+        // Who runs it now (R2): a reader that finds this job active with nobody holding the writer lock reports it
+        // `interrupted`; the runner says which process and machine left it there.
+        self.catalog
+            .set(&format!("job-runner:{id}"), &crate::catalog::job_runner())?;
         match self.run(plan) {
             Ok(job) => Ok(job),
             Err(error) => {
@@ -2681,6 +2685,81 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
             .unwrap();
         drop(catalog);
         assert_eq!(run(&s, &plan, &ok()).unwrap_err().code, "plan_cancelled");
+    }
+
+    /// R2: a job whose process dies mid-copy keeps its active row (nothing writes `paused`) and the system drops the
+    /// writer lock. Readers then report it `interrupted` (row untouched), but `copying` while someone holds the
+    /// lock; `resume` finishes it without copying anything twice. The death is a panic after the first verified
+    /// file: it unwinds past every state write, as a kill would skip them.
+    #[test]
+    fn a_killed_job_reads_interrupted_and_resumes_once() {
+        let s = fixture();
+        let plan = plan(&s, json!({}));
+        let id = text(&plan, "id").to_owned();
+        let die = |stage: &str, _: &Value| {
+            if stage == "after_file_verified" {
+                panic!("fixture: the process dies");
+            }
+            Ok(())
+        };
+        let died = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&s, &plan, &die)));
+        assert!(died.is_err());
+        let catalog = Catalog::open(&s.home).unwrap();
+        let recorded: String = catalog
+            .db()
+            .unwrap()
+            .query_row("SELECT state FROM jobs WHERE id=?", [&id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(recorded, "copying");
+        let status = crate::reads::job_status(&catalog, &json!({"job_id": id})).unwrap();
+        assert_eq!(
+            (status["state"].as_str(), status["recorded_state"].as_str()),
+            (Some("interrupted"), Some("copying"))
+        );
+        assert_eq!(status["runner"]["pid"], json!(std::process::id()));
+        assert!(status["runner"]["host"].is_string() && status["runner"]["started_at"].is_string());
+        let listed = crate::reads::jobs(&catalog).unwrap().remove(0);
+        assert_eq!(
+            (listed["state"].as_str(), listed["recorded_state"].as_str()),
+            (Some("interrupted"), Some("copying"))
+        );
+        // The internal read keeps the recorded row.
+        assert_eq!(
+            crate::reads::job(&catalog, &json!({"job_id": id})).unwrap()["state"],
+            "copying"
+        );
+        {
+            let _running = crate::catalog::writer_lock(&s.home).unwrap();
+            let status = crate::reads::job_status(&catalog, &json!({"job_id": id})).unwrap();
+            assert_eq!(status["state"], "copying");
+            assert!(status.get("recorded_state").is_none());
+            assert_eq!(crate::reads::jobs(&catalog).unwrap()[0]["state"], "copying");
+        }
+        drop(catalog);
+        let verified_before: i64 = Catalog::open(&s.home)
+            .unwrap()
+            .db()
+            .unwrap()
+            .query_row("SELECT count(*) FROM copies WHERE job_id=?", [&id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(verified_before >= 1, "one file was verified before dying");
+        assert_eq!(
+            super::resume(&s.home, &s.backend, &id, None).unwrap()["state"],
+            "completed"
+        );
+        for root in [&s.archive, &s.work] {
+            assert!(count(root, ".JPG") <= 1 && count(root, ".DNG") <= 1);
+            assert_eq!(count(root, ".ncpartial"), 0);
+        }
+        assert_eq!(count(&s.archive, ".JPG") + count(&s.archive, ".DNG"), 2);
+        assert!(!s.card.join("DCIM/photo.JPG").exists());
+        let catalog = Catalog::open(&s.home).unwrap();
+        assert_eq!(
+            crate::reads::job_status(&catalog, &json!({"job_id": id})).unwrap()["state"],
+            "completed"
+        );
     }
 
     /// R1: only a reviewed plan is applied. A plan with a correct digest of its own but no `reviewed-plan:<id>`

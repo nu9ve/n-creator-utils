@@ -803,7 +803,7 @@ impl Engine {
                 )
             }
             "jobs" => Ok(json!(nuun_media::reads::jobs(&self.catalog()?)?)),
-            "job" => nuun_media::reads::job(&self.catalog()?, params),
+            "job" => nuun_media::reads::job_status(&self.catalog()?, params),
             "library" => Ok(json!(nuun_media::reads::library(&self.catalog()?, params)?)),
             "projects" => Ok(json!(nuun_media::reads::projects(&self.catalog()?)?)),
             "profiles" => Ok(json!(nuun_media::snapshot::profiles(&self.catalog()?)?)),

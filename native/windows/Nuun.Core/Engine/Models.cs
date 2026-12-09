@@ -67,7 +67,7 @@ public sealed record JobSummary(string Id, string Title, string State, bool Need
     /// A job the journal can continue (`resume`): paused, failed, or cut while copying, verifying or cleaning (a
     /// closed window or a crash leaves the last state written). Finished and recovered jobs are not offered.
     /// </summary>
-    public bool Resumable => State is "paused" or "failed" or "planned" or "copying" or "backup_verified" or "cleaning_source";
+    public bool Resumable => State is "paused" or "interrupted" or "failed" or "planned" or "copying" or "backup_verified" or "cleaning_source";
 
     // Engine rows (Catalog.jobs) have no title: the short id stands in. Attention = waiting on the person and not dismissed.
     public static JobSummary Parse(JsonNode node) => new(node.Str("id"), node.Str("title", node.Str("project", node.Str("id") is { Length: > 8 } id ? id[..8] : node.Str("id"))),

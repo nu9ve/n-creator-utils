@@ -55,7 +55,7 @@ public static class Presentation
         "source_retained" => "Respaldo verificado · origen conservado",
         "paused" => "En pausa · se puede reanudar",
         "failed" => "Se detuvo con error · revisar y reanudar",
-        "copying" or "backup_verified" or "cleaning_source" => "Interrumpido · se puede reanudar",
+        "interrupted" or "copying" or "backup_verified" or "cleaning_source" => "Interrumpido · se puede reanudar",
         "planned" => "Planeado, sin empezar",
         _ => code,
     };

@@ -231,6 +231,19 @@ el mismo trabajo desde Actividad. Si el proceso termina abruptamente, se
 retoma desde el último estado registrado. Los destinos requeridos deben
 estar verificados antes de iniciar el retiro del origen.
 
+**Job interrumpido · 2026-12-08.** El candado de escritura (`writer.lock`) es del
+sistema y muere con su proceso, pero el registro del job queda en su estado
+activo (`planned`, `copying`, `verifying`, `backup_verified`, `cleaning`,
+`cleaning_source`). Al empezar o reanudar, `apply` guarda quién lo corre en la
+clave `job-runner:<id>` (`pid`, `host`, `started_at`; aditivo: los catálogos
+anteriores siguen abriendo y sus jobs no tienen runner). Las lecturas que usa
+la app (`jobs`/`snapshot` y el RPC `job`) prueban el candado con un lock
+compartido que sueltan al instante: si nadie lo tiene, un job activo se informa
+`interrupted`, con el estado guardado en `recorded_state` (y `runner` en `job`).
+La lectura no reescribe el registro. `resume` lo acepta como cualquier job no
+final y no repite copias ya verificadas. La app (macOS y Windows) lo muestra
+como `paused`: «Interrumpido; se puede reanudar» con Reanudar.
+
 ## Pruebas y límites
 
 Fixtures temporales: asignaciones/auxiliares, SHA y recuperación, progreso entre

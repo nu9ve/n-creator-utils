@@ -86,9 +86,19 @@ pub fn jobs(catalog: &Catalog) -> Result<Vec<Value>> {
         .collect::<std::result::Result<_, _>>()
         .map_err(sql)?;
     let mut values = Vec::with_capacity(rows.len());
+    let mut held = None;
     for (id, state, error, updated_at, cleanup_profile, source_kind, source_volume_uuid, release) in
         rows
     {
+        // R2: active in the row but nobody holds the writer lock, so its process died; resume accepts it.
+        let recorded_state = catalog
+            .interrupted(&state, &mut held)
+            .then(|| state.clone());
+        let state = if recorded_state.is_some() {
+            "interrupted".to_owned()
+        } else {
+            state
+        };
         let mut value = json!({
             "id": id, "state": state, "error": error, "updated_at": updated_at,
             "cleanup_profile": cleanup_profile, "source_kind": source_kind,
@@ -97,6 +107,9 @@ pub fn jobs(catalog: &Catalog) -> Result<Vec<Value>> {
             // A reminder choice only: the job keeps its state and can still resume.
             "dismissed": catalog.get(&format!("job-dismissed:{id}"))?.is_some_and(|v| v.as_bool().unwrap_or(false)),
         });
+        if let Some(recorded_state) = recorded_state {
+            value["recorded_state"] = json!(recorded_state);
+        }
         if let Some(summary) = catalog.get(&format!("stalker-release:{id}"))? {
             value["stalker_release"] = summary;
         }
@@ -109,7 +122,7 @@ pub fn jobs(catalog: &Catalog) -> Result<Vec<Value>> {
                 value["sony_removal_recorded"] = json!(recorded);
             }
             value["sony_stage"] = json!(sony_stage(
-                &state,
+                value["recorded_state"].as_str().unwrap_or(&state),
                 check.as_ref().and_then(Value::as_str),
                 recorded
             ));

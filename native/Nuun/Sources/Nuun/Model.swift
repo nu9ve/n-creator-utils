@@ -634,6 +634,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         case "source_retained": return stalker ? String(localized: "Respaldo verificado · original Stalker conservado") : String(localized: "Respaldo verificado · origen conservado")
         case "source_has_new_material": return String(localized: "Respaldo verificado · aparecieron archivos nuevos en la SD; no están respaldados")
         case "paused": return String(localized: "Pausado; se puede reanudar")
+        case "interrupted": return String(localized: "Interrumpido; se puede reanudar")
         case "failed": return String(localized: "Fallo; revisa el job antes de reanudar")
         case "stale": return String(localized: "Sin aplicar: la carpeta cambió desde su plan")
         default: return state
@@ -743,13 +744,13 @@ enum OperationScope { case ingest, library, space, settings, source }
     }
     func resumable(_ job: JSONValue) -> Bool {
         guard !job["sony_removal_recorded"].bool, !repeatsOnResume(job) else { return false }
-        return ["failed", "paused", "copying", "cleaning_source", "backup_verified"].contains(job["state"].string)
+        return JobResume.resumableStates.contains(job["state"].string)
             || job["state"].string == "source_retained" && job["release_stalker_source"].bool
     }
     func needsAttention(_ job: JSONValue) -> Bool {
         if job["sony_stage"].string == "originals_reappeared" { return true }
         if sonyCardFollowup(job) { return false }
-        return ["failed", "paused", "camera_action_required"].contains(job["state"].string)
+        return JobResume.attentionStates.contains(job["state"].string)
             || job["state"].string == "source_retained" && job["release_stalker_source"].bool
     }
     func sonyCardFollowup(_ job: JSONValue) -> Bool {
