@@ -8,6 +8,7 @@ pub mod action;
 pub mod agent_storage;
 pub mod captures;
 pub mod catalog;
+pub mod catalog_snapshots;
 pub mod clipper;
 mod clipper_release;
 pub mod closeout;

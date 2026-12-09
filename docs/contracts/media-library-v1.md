@@ -498,3 +498,30 @@ recibos históricos de la colección `finales`. Reutiliza Transfer, deps/relink/
 y exclusión de Clipper. Sólo intermedios explícitamente revisados pueden
 descartarse sin copia. Editables Clipper y Final Cut se conservan. No implica
 una nueva adopción en Stalker/Clipper/Atlas ni habilita escribir sus JSON.
+
+## Copias del catálogo: retención y restauración · 2026-12-08
+
+`backup_metadata` (también al terminar cada ingreso) deja en el disco de respaldo
+una copia completa del catálogo en `.ncreator/catalog-backups/<hora>-<uid>.sqlite3`
+con su recibo `.json` (`nu9ve-catalog-backup/1`). Después de verificar y registrar
+la nueva aplica una retención
+([catalog_snapshots.rs](../../engine/crates/nuun-media/src/catalog_snapshots.rs)):
+quedan las **10** más recientes, la más reciente de cada día UTC durante **30**
+días y la más reciente de cada semana (lunes a domingo, UTC) durante **52**
+semanas. Nunca se borran la recién escrita, la que el catálogo tenía como
+`last-metadata-backup`, una con fecha futura ni un archivo sin recibo válido. El
+resultado va en `retention` (`removed`, `kept`, `policy`); un fallo de la
+retención va en `retention_error` y no oculta la copia.
+
+RPC (one-shot): `catalog_snapshots {archive}` lista las copias con recibo, de la
+más reciente a la más antigua (`last` marca la registrada).
+`catalog_snapshot_verify {archive, path}` copia la base a la carpeta de estado y
+comprueba el SHA-256 del recibo, `PRAGMA integrity_check` y que sea un catálogo de
+esquema 1 (`checksum_mismatch`, `invalid_backup`, `unknown_snapshot`).
+`catalog_snapshot_restore {archive, path, confirm: true}` exige `confirm`
+(`confirmation_required`) y el candado de escritura. Hace la misma verificación,
+pliega el WAL y aparta el catálogo actual (con `-wal`/`-shm`) en
+`catalog-replaced/<hora>-<uid>/` dentro de la carpeta de estado. Sólo entonces
+pone la copia en su lugar y registra `catalog-restored`. Nada se borra de la
+carpeta de estado. La app lo ofrece en Ajustes → Respaldos del catálogo, con
+confirmación.
