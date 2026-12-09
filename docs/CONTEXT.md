@@ -1,6 +1,6 @@
 # Compact project context
 
-Snapshot: 2026-12-08 (decisions from 2026-11-08 and earlier still apply). Start here, then [STATUS](STATUS.md) and [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). This is a handoff, not a claim of release readiness.
+Snapshot: 2026-12-09 (decisions from 2026-11-08 and earlier still apply). Start here, then [STATUS](STATUS.md) and [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md). This is a handoff, not a claim of release readiness.
 
 ## Product and user workflow
 
@@ -24,7 +24,9 @@ Cierre de proyectos (primera entrega, 2026-11-04): conservar fuentes y finales; 
 
 Ingreso vigente (2026-11-05): Entrada → Flujo → Resultado, proyecto general como fallback, auxiliares ligados al ingreso y filas por bundle. Un botón autoriza el plan mostrado y la limpieza verificada; excepciones inline. Publicación = `subidos` o marca manual por final, sin canales. «Respaldar publicados» opera sobre finales publicados. El cierre editorial puede respaldar finales pendientes y conserva sus copias de edición para publicar después. [Ingreso](contracts/ingest-flow-v1.md), [cierre](contracts/project-closeout-v1.md).
 
-## Estado operativo · 2026-12-07
+## Estado operativo · 2026-12-09
+
+El 9 dic, el usuario confirmó el cambio de luces, Acumulados y el flujo general en la M1. La aceptación de la M4 y los casos físicos específicos siguen en [STATUS](STATUS.md#por-área).
 
 Al 8 dic, «Poner al día» (`FlowRun`) está aceptado desde el Launchpad con una SD y Stalker grabando. Se copió la SD y la captura apareció como pendiente al terminar. Los pasos sin decisiones se preparan solos: finales, cierres y Stalker con todas sus sesiones etiquetadas. Sólo piden visita los que liberan o necesitan algo de la persona. Los campos de proyecto comparten un componente y un orden del motor (`project_picks`), y un proyecto largo se puede fijar arriba (`pin_project`). [STATUS](STATUS.md#entregas-recientes).
 

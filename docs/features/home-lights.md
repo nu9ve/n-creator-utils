@@ -59,6 +59,6 @@ Aceptado por el usuario el 2026-12-08: elegir un foco y un color en dos pulsacio
 
 ## Pendiente
 
-- Ver el editor de presets y la sección expandida en los skins (la sección expandida y «Configurar escenas» ya se vieron en ventana el 8 dic). Investigar los KL125 ausentes. Un guardado nuevo de preset con la biblioteca real.
+- Ver el editor de presets y la sección expandida en los skins (la sección expandida y «Configurar escenas» ya se vieron en ventana el 8 dic). El 9 dic se comprobó que los dos KL125 conocidos siguieron listados al cambiar el agente y que el reintento recuperó el descubrimiento. Falta guardar un preset nuevo con la biblioteca real. [Prueba con agente 0.6.9](https://github.com/nu9ve/n-creator-utils/commit/2eaa2b1).
 - **Para la sesión del core:** publicar el agente falso de `Nu9veLightsTests` como producto de prueba (como `Nu9veSurfaceTesting`): nüün lo copió en `HomeLightsTests.swift` con su origen. Que los eventos `state` traigan `preview` (hoy nüün lo calcula de `xy`/`mirek`, también para `expected`). `LightsLook` no decodifica `states`, por eso el editor lee el archivo de la capa.
 - Grupos de la suite (`suite:group:*`) se muestran pero no se crean desde nüün; ordenar favoritos (`selection` de `nuun.json`) tampoco.
