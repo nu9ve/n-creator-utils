@@ -792,6 +792,16 @@ impl<'a> Transfer<'a> {
             "job_conflict",
             "Job ID reused with another plan",
         )?;
+        // A matching digest only proves the plan was not edited, not that anyone reviewed it: a new job needs the
+        // `reviewed-plan:<id>` that `build_plan` left with this same digest. Resuming its own job is the exception.
+        require(
+            existing.is_some()
+                || reviewed
+                    .as_ref()
+                    .is_some_and(|r| r["digest"].as_str() == Some(expected_digest)),
+            "plan_not_reviewed",
+            "Review the plan before applying it",
+        )?;
         if let Some((_, state)) = &existing
             && FINAL_STATES.contains(&state.as_str())
         {
@@ -2671,6 +2681,89 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
             .unwrap();
         drop(catalog);
         assert_eq!(run(&s, &plan, &ok()).unwrap_err().code, "plan_cancelled");
+    }
+
+    /// R1: only a reviewed plan is applied. A plan with a correct digest of its own but no `reviewed-plan:<id>`
+    /// (or one whose record has another digest) is refused before touching any file; a cancelled review is
+    /// refused; a reviewed plan applies; its own job resumes even if the review record is gone.
+    #[test]
+    fn only_a_reviewed_plan_is_applied() {
+        let s = fixture();
+        let catalog = Catalog::open(&s.home).unwrap();
+        let params = json!({"source": s.card.display().to_string(), "archive": "MEDIA", "work": "EDICION",
+                            "project": "intro", "profile": "canal-a", "cleanup": true});
+        // Built like `build_plan` but never recorded as reviewed: its digest matches its content.
+        let forged = crate::planner::build(&catalog, &s.backend, &params).unwrap();
+        drop(catalog);
+        validate_plan(&forged).unwrap();
+        let before = (count(&s.archive, ""), count(&s.work, ""));
+        let untouched = |s: &Setup| {
+            s.card.join("DCIM/photo.JPG").exists()
+                && (count(&s.archive, ""), count(&s.work, "")) == before
+        };
+        let jobs = |s: &Setup| -> i64 {
+            Catalog::open(&s.home)
+                .unwrap()
+                .db()
+                .unwrap()
+                .query_row("SELECT count(*) FROM jobs", [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(
+            run(&s, &forged, &ok()).unwrap_err().code,
+            "plan_not_reviewed"
+        );
+        assert!(untouched(&s), "a forged plan touches no file");
+        assert_eq!(jobs(&s), 0);
+
+        // A review record with another digest does not authorize this plan.
+        let key = format!("reviewed-plan:{}", text(&forged, "id"));
+        let writable = WritableCatalog::open(&s.home).unwrap();
+        writable
+            .set(
+                &key,
+                &json!({"id": forged["id"], "digest": "0".repeat(64), "cancelled": false}),
+            )
+            .unwrap();
+        drop(writable);
+        assert_eq!(
+            run(&s, &forged, &ok()).unwrap_err().code,
+            "plan_not_reviewed"
+        );
+
+        // A cancelled review is refused.
+        let reviewed = plan(&s, json!({}));
+        let key = format!("reviewed-plan:{}", text(&reviewed, "id"));
+        let record = Catalog::open(&s.home).unwrap().get(&key).unwrap().unwrap();
+        assert_eq!(record["digest"], reviewed["digest"]);
+        crate::settings::cancel_plan(&s.home, &json!({"plan_id": reviewed["id"]})).unwrap();
+        assert_eq!(
+            run(&s, &reviewed, &ok()).unwrap_err().code,
+            "plan_cancelled"
+        );
+        assert!(untouched(&s));
+        assert_eq!(jobs(&s), 0);
+
+        // A fresh review applies; interrupted, it resumes as its own job even without the review record.
+        let reviewed = plan(&s, json!({}));
+        let pause = |stage: &str, _: &Value| {
+            require(stage != "copy_block", "cancelled", "fixture cancellation")
+        };
+        assert_eq!(run(&s, &reviewed, &pause).unwrap_err().code, "cancelled");
+        WritableCatalog::open(&s.home)
+            .unwrap()
+            .db()
+            .execute(
+                "DELETE FROM metadata WHERE key=?",
+                [format!("reviewed-plan:{}", text(&reviewed, "id"))],
+            )
+            .unwrap();
+        let id = text(&reviewed, "id");
+        assert_eq!(
+            super::resume(&s.home, &s.backend, id, None).unwrap()["state"],
+            "completed"
+        );
+        assert!(!s.card.join("DCIM/photo.JPG").exists());
     }
 
     #[test]

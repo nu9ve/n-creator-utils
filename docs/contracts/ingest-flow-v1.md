@@ -212,6 +212,16 @@ reescrito) los cierra como `completed` con `sony_card_checked`, sin
 reanudarlos ni tocar la tarjeta. Un fallo sin todos los retiros journalizados
 queda fuera.
 
+## Sólo se aplica lo revisado · 2026-12-08
+
+Un digest correcto sólo prueba que el plan no se editó, no que alguien lo
+revisó. `apply` (y todo lo que pasa por `Transfer::apply`: `save_all`, cierres,
+Poner al día, `nuun-engine save`) exige el registro `reviewed-plan:<id>` que deja
+`plan`/`build_plan`, con ese mismo digest y sin `cancelled`. Sin él responde
+`plan_not_reviewed`; cancelado, `plan_cancelled`. Ambos antes de crear el job o
+tocar archivos. La excepción es reanudar: un job que ya existe en `jobs` con el
+mismo digest sigue aunque el registro de revisión falte (jobs anteriores).
+
 ## Pausa y reanudación en macOS
 
 En el sandbox, «Cancelar» envía SIGINT al motor Rust. `apply` y `resume`
