@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # Colors, lights, action states, map mappings and arguments, and effect kinds: the same types the agent reads.
-nu9ve-midi = { path = "../nu9ve-midi", version = "=0.2.1" }
+nu9ve-midi = { path = "../nu9ve-midi", version = "=0.3.1" }
 # Canonical JSON: an object argument is one state whatever the order of its keys.
 nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
 # The current uid and this process's start time, for the socket check and `hello` (registry §4).

@@ -1,6 +1,6 @@
 //! Versioned physical controller profiles. Profile channels are one-based, as in MIDI manuals.
 
-use crate::{Feedback, Key, Kind, Mode};
+use crate::{DeviceClass, Feedback, Key, Kind, Mode};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
 
@@ -8,6 +8,12 @@ pub const PIONEER_DDJ_SB_V1: &str = include_str!("../../../data/midi/pioneer-ddj
 /// The original Launchpad Pro in programmer mode, with its lights (profile v2).
 pub const NOVATION_LAUNCHPAD_PRO_V2: &str =
     include_str!("../../../data/midi/novation-launchpad-pro-v2.json");
+/// Korg nanoKONTROL2 in its factory CC mode, from the manual (not yet seen on hardware).
+pub const KORG_NANOKONTROL2_V1: &str = include_str!("../../../data/midi/korg-nanokontrol2-v1.json");
+/// Akai APC mini (first model), from the manual (not yet seen on hardware).
+pub const AKAI_APC_MINI_V1: &str = include_str!("../../../data/midi/akai-apc-mini-v1.json");
+/// Akai MPK mini mk3 with its factory program, from the manual (not yet seen on hardware).
+pub const AKAI_MPK_MINI_MK3_V1: &str = include_str!("../../../data/midi/akai-mpk-mini-mk3-v1.json");
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -46,6 +52,10 @@ pub struct Control {
     /// v2: column and row on the controller's face, from the top-left, for drawing it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<[u32; 2]>,
+    /// What the control is for, in the words of its class (controller-map §7.2): `deck-1-volume`, `pad-1-1`,
+    /// `fader-3`. An app maps a class by role instead of by control. Unique in a profile; never on a mirror.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
 }
 
 fn identified_by_default() -> bool {
@@ -86,6 +96,9 @@ pub struct Profile {
     /// `suite.json` says another or none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_control: Option<String>,
+    /// The class of device (controller-map §7.1). Without it, [`Profile::device_class`] deduces it.
+    #[serde(default, rename = "class", skip_serializing_if = "Option::is_none")]
+    pub class: Option<DeviceClass>,
 }
 
 impl Profile {
@@ -130,6 +143,18 @@ impl Profile {
         }
     }
 
+    /// The class the profile says, or the one its controls suggest (controller-map §7.1).
+    pub fn device_class(&self) -> DeviceClass {
+        self.class.unwrap_or_else(|| crate::class::detect(self))
+    }
+
+    /// The primary control with that role.
+    pub fn control_by_role(&self, role: &str) -> Option<&Control> {
+        self.controls
+            .iter()
+            .find(|c| c.mirror_of.is_none() && c.role.as_deref() == Some(role))
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != 1 && self.schema_version != 2 {
             return Err(format!(
@@ -151,6 +176,7 @@ impl Profile {
         }
         let mut ids = BTreeSet::new();
         let mut keys = BTreeSet::new();
+        let mut roles = BTreeSet::new();
         for control in &self.controls {
             let error = |reason| format!("{} · {}: {reason}", self.id, control.id);
             if !valid_id(&control.id) || !ids.insert(&control.id) {
@@ -182,6 +208,11 @@ impl Profile {
                 return Err(error(
                     "deadband must be between 0 and 1 for an absolute control",
                 ));
+            }
+            if let Some(role) = &control.role
+                && (!valid_id(role) || control.mirror_of.is_some() || !roles.insert(role))
+            {
+                return Err(error("invalid or duplicate role, or a role on a mirror"));
             }
             if let Some(id) = &control.mirror_of {
                 let primary = self

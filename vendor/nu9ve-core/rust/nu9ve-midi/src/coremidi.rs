@@ -45,6 +45,9 @@ struct MachTimebase {
 #[link(name = "CoreMIDI", kind = "framework")]
 unsafe extern "C" {
     static kMIDIPropertyDisplayName: CFStringRef;
+    static kMIDIPropertyDriverOwner: CFStringRef;
+    fn MIDIEndpointGetEntity(endpoint: MIDIEndpointRef, out: *mut MIDIObjectRef) -> OSStatus;
+    fn MIDIEntityGetDevice(entity: MIDIObjectRef, out: *mut MIDIObjectRef) -> OSStatus;
     fn MIDIClientCreate(
         name: CFStringRef,
         notify: Option<NotifyProc>,
@@ -233,10 +236,34 @@ impl Drop for CfString {
 }
 
 fn display_name(object: MIDIObjectRef) -> String {
+    // SAFETY: a constant CoreMIDI exports.
+    string_property(object, unsafe { kMIDIPropertyDisplayName })
+}
+
+/// The driver that owns the IAC Driver's buses.
+const IAC_DRIVER: &str = "com.apple.AppleMIDIIACDriver";
+
+/// A source with an entity on a device of a driver other than the IAC: hardware (USB, Bluetooth, network).
+/// A virtual source another app made has no entity.
+fn is_device(source: MIDIEndpointRef) -> bool {
+    let mut entity: MIDIObjectRef = 0;
+    // SAFETY: CoreMIDI writes the entity or returns an error.
+    if unsafe { MIDIEndpointGetEntity(source, &mut entity) } != 0 || entity == 0 {
+        return false;
+    }
+    let mut device: MIDIObjectRef = 0;
+    // SAFETY: as above, for the entity's device.
+    if unsafe { MIDIEntityGetDevice(entity, &mut device) } != 0 || device == 0 {
+        return false;
+    }
+    // SAFETY: a constant CoreMIDI exports.
+    string_property(device, unsafe { kMIDIPropertyDriverOwner }) != IAC_DRIVER
+}
+
+fn string_property(object: MIDIObjectRef, property: CFStringRef) -> String {
     let mut value: CFStringRef = std::ptr::null();
     // SAFETY: CoreMIDI writes a +1 CFString or leaves it null.
-    let status =
-        unsafe { MIDIObjectGetStringProperty(object, kMIDIPropertyDisplayName, &mut value) };
+    let status = unsafe { MIDIObjectGetStringProperty(object, property, &mut value) };
     if status != 0 || value.is_null() {
         return String::new();
     }
@@ -585,6 +612,13 @@ impl CoreMidi {
 impl MidiSystem for CoreMidi {
     fn sources(&self) -> Vec<String> {
         sources().into_iter().map(|(n, _)| n).collect()
+    }
+
+    fn is_device(&self, name: &str) -> bool {
+        sources()
+            .into_iter()
+            .find(|(n, _)| n == name)
+            .is_some_and(|(_, source)| is_device(source))
     }
 
     fn open(&mut self, name: &str) -> io::Result<()> {

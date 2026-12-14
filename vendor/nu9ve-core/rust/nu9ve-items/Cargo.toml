@@ -1,0 +1,23 @@
+[package]
+name = "nu9ve-items"
+description = "The suite's captured elements (nu9ve-items-v1): validation, the writer of an app's folder, reading folders and joining them with annotations"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# Writer lock, atomic index and purge writes (nu9ve-fs-v1).
+nu9ve-fs = { path = "../nu9ve-fs", version = "=0.1.0" }
+# Random UUID 4 for new ids (nu9ve-json-v1 §7).
+nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
+# Versions are JSON lines read as values; the examples are JSON text.
+serde_json = "=1.0.157"
+
+[dev-dependencies]
+# Isolated folders with automatic cleanup for the writer tests.
+tempfile = "=3.27.0"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

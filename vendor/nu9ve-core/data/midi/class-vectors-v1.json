@@ -1,0 +1,970 @@
+{
+  "about": "contracts/nu9ve-controller-map-v1.md §7: classes, discovery and the resolved layers. `expected` is written by nu9ve-midi (NU9VE_WRITE_CLASS_VECTORS=1 cargo test -p nu9ve-midi --test class_vectors) and passed by Nu9veMIDI.",
+  "detect": [
+    {
+      "expected": {
+        "class": "grid",
+        "detected": "grid"
+      },
+      "profile": "novation-launchpad-pro-v2"
+    },
+    {
+      "expected": {
+        "class": "dj",
+        "detected": "dj"
+      },
+      "profile": "pioneer-ddj-sb-v1"
+    },
+    {
+      "expected": {
+        "class": "mixer",
+        "detected": "mixer"
+      },
+      "profile": "korg-nanokontrol2-v1"
+    },
+    {
+      "expected": {
+        "class": "grid",
+        "detected": "grid"
+      },
+      "profile": "akai-apc-mini-v1"
+    },
+    {
+      "expected": {
+        "class": "keys",
+        "detected": "keys"
+      },
+      "profile": "akai-mpk-mini-mk3-v1"
+    }
+  ],
+  "discovery": [
+    {
+      "expected": {
+        "class": "generic",
+        "controls": [
+          {
+            "id": "note-1-60",
+            "label": "CH 1 · NOTE 0x3C",
+            "mode": {
+              "type": "button"
+            }
+          },
+          {
+            "id": "cc-1-20",
+            "label": "CH 1 · CC 0x14",
+            "mode": {
+              "type": "button"
+            }
+          },
+          {
+            "id": "cc-1-7",
+            "label": "CH 1 · CC 0x07",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-16",
+            "label": "CH 1 · CC 0x10",
+            "mode": {
+              "encoding": "twosComplement",
+              "type": "relative"
+            }
+          }
+        ]
+      },
+      "messages": [
+        "90 3C 64",
+        "80 3C 00",
+        "B0 14 7F",
+        "B0 14 00",
+        "B0 07 00",
+        "B0 07 0C",
+        "B0 10 01",
+        "B0 10 01"
+      ],
+      "name": "buttons, a fader and an encoder"
+    },
+    {
+      "expected": {
+        "class": "keys",
+        "controls": [
+          {
+            "id": "note-1-48",
+            "label": "CH 1 · NOTE 0x30",
+            "mode": {
+              "type": "button"
+            }
+          },
+          {
+            "id": "note-1-72",
+            "label": "CH 1 · NOTE 0x48",
+            "mode": {
+              "type": "button"
+            }
+          },
+          {
+            "id": "pitch-bend-1",
+            "label": "CH 1 · PITCH BEND",
+            "mode": {
+              "type": "absolute"
+            }
+          }
+        ]
+      },
+      "messages": [
+        "90 30 40",
+        "80 30 00",
+        "90 48 50",
+        "80 48 00",
+        "E0 00 50"
+      ],
+      "name": "a keyboard"
+    },
+    {
+      "expected": {
+        "class": "mixer",
+        "controls": [
+          {
+            "id": "cc-1-70",
+            "label": "CH 1 · CC 0x46",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-71",
+            "label": "CH 1 · CC 0x47",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-72",
+            "label": "CH 1 · CC 0x48",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-73",
+            "label": "CH 1 · CC 0x49",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-74",
+            "label": "CH 1 · CC 0x4A",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-75",
+            "label": "CH 1 · CC 0x4B",
+            "mode": {
+              "type": "absolute"
+            }
+          },
+          {
+            "id": "cc-1-76",
+            "label": "CH 1 · CC 0x4C",
+            "mode": {
+              "encoding": "offset64",
+              "type": "relative"
+            }
+          }
+        ]
+      },
+      "messages": [
+        "B0 46 10",
+        "B0 46 11",
+        "B0 47 20",
+        "B0 48 30",
+        "B0 49 40",
+        "B0 49 41",
+        "B0 4A 00",
+        "B0 4A 02",
+        "B0 4B 7E",
+        "B0 4B 7D",
+        "B0 4C 41",
+        "B0 4C 41",
+        "B0 4C 41"
+      ],
+      "name": "knobs"
+    }
+  ],
+  "resolve": [
+    {
+      "catalog": [
+        {
+          "id": "transport.play",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "arguments": [
+            {
+              "title": "Pad 1",
+              "value": "1"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "3"
+            }
+          ],
+          "id": "rack.pad",
+          "kind": "trigger"
+        },
+        {
+          "id": "surface.page.next",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "expected": {
+        "class": "grid",
+        "deviceMap": {
+          "mappings": [
+            {
+              "action": "transport.stop",
+              "control": "top-1"
+            },
+            {
+              "action": "transport.play",
+              "color": "green",
+              "control": "pad-1-1"
+            },
+            {
+              "action": "rack.pad",
+              "argument": "1",
+              "control": "pad-1-3"
+            },
+            {
+              "action": "rack.pad",
+              "argument": "2",
+              "control": "pad-1-4"
+            },
+            {
+              "action": "rack.pad",
+              "argument": "3",
+              "control": "pad-1-5"
+            }
+          ],
+          "match": "Launchpad Pro",
+          "profile": "novation-launchpad-pro"
+        },
+        "mappings": [
+          {
+            "action": "transport.stop",
+            "control": "top-1",
+            "layer": "device"
+          },
+          {
+            "action": "surface.none",
+            "control": "pad-1-2",
+            "layer": "device"
+          },
+          {
+            "action": "transport.play",
+            "color": "green",
+            "control": "pad-1-1",
+            "layer": "class"
+          },
+          {
+            "action": "rack.pad",
+            "argument": "1",
+            "control": "pad-1-3",
+            "layer": "auto"
+          },
+          {
+            "action": "rack.pad",
+            "argument": "2",
+            "control": "pad-1-4",
+            "layer": "auto"
+          },
+          {
+            "action": "rack.pad",
+            "argument": "3",
+            "control": "pad-1-5",
+            "layer": "auto"
+          }
+        ],
+        "profile": "novation-launchpad-pro"
+      },
+      "map": {
+        "classes": [
+          {
+            "class": "grid",
+            "mappings": [
+              {
+                "action": "transport.play",
+                "color": "green",
+                "role": "pad-1-1"
+              },
+              {
+                "action": "track.fader",
+                "role": "top-1"
+              }
+            ]
+          }
+        ],
+        "devices": [
+          {
+            "mappings": [
+              {
+                "action": "transport.stop",
+                "control": "top-1"
+              },
+              {
+                "action": "surface.none",
+                "control": "pad-1-2"
+              }
+            ],
+            "match": "Launchpad Pro",
+            "profile": "novation-launchpad-pro"
+          }
+        ],
+        "enabled": true,
+        "schemaVersion": 1
+      },
+      "name": "a grid by class, under the device entry",
+      "port": "Launchpad Pro Standalone Port"
+    },
+    {
+      "catalog": [
+        {
+          "id": "transport.play_pause",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.send_reverb",
+          "kind": "continuous"
+        },
+        {
+          "id": "mix.crossfade",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "expected": {
+        "class": "dj",
+        "deviceMap": {
+          "mappings": [
+            {
+              "action": "track.fader",
+              "control": "deck-1-channel-fader"
+            },
+            {
+              "action": "mix.crossfade",
+              "control": "crossfader"
+            },
+            {
+              "action": "transport.play_pause",
+              "argument": {
+                "deck": "a"
+              },
+              "control": "deck-1-play-pause"
+            },
+            {
+              "action": "transport.play_pause",
+              "control": "deck-1-cue"
+            },
+            {
+              "action": "transport.stop",
+              "control": "deck-1-sync"
+            },
+            {
+              "action": "track.send_reverb",
+              "control": "deck-1-jog-top"
+            },
+            {
+              "action": "track.pan",
+              "control": "deck-1-jog-side"
+            },
+            {
+              "action": "track.send_reverb",
+              "control": "deck-1-tempo"
+            },
+            {
+              "action": "track.pan",
+              "control": "deck-1-eq-high"
+            }
+          ],
+          "match": "PIONEER DDJ-SB",
+          "profile": "pioneer-ddj-sb"
+        },
+        "mappings": [
+          {
+            "action": "track.fader",
+            "control": "deck-1-channel-fader",
+            "layer": "class"
+          },
+          {
+            "action": "mix.crossfade",
+            "control": "crossfader",
+            "layer": "class"
+          },
+          {
+            "action": "transport.play_pause",
+            "argument": {
+              "deck": "a"
+            },
+            "control": "deck-1-play-pause",
+            "layer": "class"
+          },
+          {
+            "action": "transport.play_pause",
+            "control": "deck-1-cue",
+            "layer": "auto"
+          },
+          {
+            "action": "transport.stop",
+            "control": "deck-1-sync",
+            "layer": "auto"
+          },
+          {
+            "action": "track.send_reverb",
+            "control": "deck-1-jog-top",
+            "layer": "auto"
+          },
+          {
+            "action": "track.pan",
+            "control": "deck-1-jog-side",
+            "layer": "auto"
+          },
+          {
+            "action": "track.send_reverb",
+            "control": "deck-1-tempo",
+            "layer": "auto"
+          },
+          {
+            "action": "track.pan",
+            "control": "deck-1-eq-high",
+            "layer": "auto"
+          }
+        ],
+        "profile": "pioneer-ddj-sb"
+      },
+      "map": {
+        "classes": [
+          {
+            "class": "dj",
+            "mappings": [
+              {
+                "action": "track.fader",
+                "role": "deck-1-volume"
+              },
+              {
+                "action": "mix.crossfade",
+                "role": "crossfader"
+              },
+              {
+                "action": "transport.play_pause",
+                "argument": {
+                  "deck": "a"
+                },
+                "role": "deck-1-play"
+              }
+            ]
+          }
+        ],
+        "enabled": true,
+        "schemaVersion": 1
+      },
+      "name": "a DJ controller by role, and the rest by default",
+      "port": "PIONEER DDJ-SB"
+    },
+    {
+      "catalog": [
+        {
+          "id": "transport.play",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "arguments": [
+            {
+              "title": "Pad 1",
+              "value": "1"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "3"
+            }
+          ],
+          "id": "rack.pad",
+          "kind": "trigger"
+        },
+        {
+          "id": "surface.page.next",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "expected": {
+        "class": "mixer",
+        "deviceMap": {
+          "mappings": [
+            {
+              "action": "track.fader",
+              "control": "fader-1"
+            },
+            {
+              "action": "track.pan",
+              "control": "fader-2"
+            },
+            {
+              "action": "transport.play",
+              "control": "solo-1"
+            },
+            {
+              "action": "transport.stop",
+              "control": "solo-2"
+            },
+            {
+              "action": "rack.pad",
+              "argument": "1",
+              "control": "solo-3"
+            },
+            {
+              "action": "rack.pad",
+              "argument": "2",
+              "control": "solo-4"
+            },
+            {
+              "action": "rack.pad",
+              "argument": "3",
+              "control": "solo-5"
+            }
+          ],
+          "match": "nanoKONTROL2 SLIDER/KNOB",
+          "profile": "korg-nanokontrol2"
+        },
+        "mappings": [
+          {
+            "action": "track.fader",
+            "control": "fader-1",
+            "layer": "auto"
+          },
+          {
+            "action": "track.pan",
+            "control": "fader-2",
+            "layer": "auto"
+          },
+          {
+            "action": "transport.play",
+            "control": "solo-1",
+            "layer": "auto"
+          },
+          {
+            "action": "transport.stop",
+            "control": "solo-2",
+            "layer": "auto"
+          },
+          {
+            "action": "rack.pad",
+            "argument": "1",
+            "control": "solo-3",
+            "layer": "auto"
+          },
+          {
+            "action": "rack.pad",
+            "argument": "2",
+            "control": "solo-4",
+            "layer": "auto"
+          },
+          {
+            "action": "rack.pad",
+            "argument": "3",
+            "control": "solo-5",
+            "layer": "auto"
+          }
+        ],
+        "profile": "korg-nanokontrol2"
+      },
+      "map": {
+        "classes": [
+          {
+            "class": "dj",
+            "mappings": []
+          },
+          {
+            "class": "generic"
+          }
+        ],
+        "enabled": true,
+        "schemaVersion": 1
+      },
+      "name": "a mixer through generic",
+      "port": "nanoKONTROL2 SLIDER/KNOB"
+    },
+    {
+      "catalog": [
+        {
+          "id": "transport.play_pause",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.send_reverb",
+          "kind": "continuous"
+        },
+        {
+          "id": "mix.crossfade",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "expected": {
+        "class": "dj",
+        "deviceMap": {
+          "mappings": [
+            {
+              "action": "track.fader",
+              "control": "deck-2-channel-fader"
+            }
+          ],
+          "match": "PIONEER DDJ-SB",
+          "profile": "pioneer-ddj-sb"
+        },
+        "mappings": [
+          {
+            "action": "track.fader",
+            "control": "deck-2-channel-fader",
+            "layer": "class"
+          }
+        ],
+        "profile": "pioneer-ddj-sb"
+      },
+      "map": {
+        "classes": [
+          {
+            "auto": false,
+            "class": "dj",
+            "mappings": [
+              {
+                "action": "track.fader",
+                "role": "deck-2-volume"
+              }
+            ]
+          }
+        ],
+        "enabled": true,
+        "schemaVersion": 1
+      },
+      "name": "a class without the default logic",
+      "port": "PIONEER DDJ-SB"
+    },
+    {
+      "catalog": [
+        {
+          "id": "transport.play",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "arguments": [
+            {
+              "title": "Pad 1",
+              "value": "1"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "3"
+            }
+          ],
+          "id": "rack.pad",
+          "kind": "trigger"
+        },
+        {
+          "id": "surface.page.next",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "discovered": [
+        "B0 07 00",
+        "B0 07 0C",
+        "90 3C 64",
+        "80 3C 00",
+        "B0 08 05",
+        "90 3E 64"
+      ],
+      "expected": {
+        "class": "generic",
+        "deviceMap": {
+          "mappings": [
+            {
+              "action": "track.pan",
+              "key": {
+                "channel": 1,
+                "kind": "cc",
+                "number": 8
+              }
+            },
+            {
+              "action": "track.fader",
+              "key": {
+                "channel": 1,
+                "kind": "cc",
+                "number": 7
+              }
+            },
+            {
+              "action": "transport.play",
+              "key": {
+                "channel": 1,
+                "kind": "note",
+                "number": 60
+              }
+            },
+            {
+              "action": "transport.stop",
+              "key": {
+                "channel": 1,
+                "kind": "note",
+                "number": 62
+              }
+            }
+          ],
+          "match": "Some Synth",
+          "profile": null
+        },
+        "mappings": [
+          {
+            "action": "track.pan",
+            "key": {
+              "channel": 1,
+              "kind": "cc",
+              "number": 8
+            },
+            "layer": "device"
+          },
+          {
+            "action": "track.fader",
+            "key": {
+              "channel": 1,
+              "kind": "cc",
+              "number": 7
+            },
+            "layer": "auto"
+          },
+          {
+            "action": "transport.play",
+            "key": {
+              "channel": 1,
+              "kind": "note",
+              "number": 60
+            },
+            "layer": "auto"
+          },
+          {
+            "action": "transport.stop",
+            "key": {
+              "channel": 1,
+              "kind": "note",
+              "number": 62
+            },
+            "layer": "auto"
+          }
+        ],
+        "profile": "discovered"
+      },
+      "map": {
+        "classes": [
+          {
+            "class": "generic"
+          }
+        ],
+        "devices": [
+          {
+            "mappings": [
+              {
+                "action": "track.pan",
+                "key": {
+                  "channel": 1,
+                  "kind": "cc",
+                  "number": 8
+                }
+              }
+            ],
+            "match": "Some Synth",
+            "profile": null
+          }
+        ],
+        "enabled": true,
+        "schemaVersion": 1
+      },
+      "name": "an unknown device, learned and discovered",
+      "port": "Some Synth"
+    },
+    {
+      "catalog": [
+        {
+          "id": "transport.play",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "arguments": [
+            {
+              "title": "Pad 1",
+              "value": "1"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "3"
+            }
+          ],
+          "id": "rack.pad",
+          "kind": "trigger"
+        },
+        {
+          "id": "surface.page.next",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "discovered": [
+        "90 3C 64"
+      ],
+      "expected": null,
+      "map": {
+        "devices": [
+          {
+            "mappings": [],
+            "match": "Launchpad Pro",
+            "profile": "novation-launchpad-pro"
+          }
+        ],
+        "enabled": true,
+        "schemaVersion": 1
+      },
+      "name": "no classes: an unknown device is not mapped",
+      "port": "Some Synth"
+    },
+    {
+      "catalog": [
+        {
+          "id": "transport.play",
+          "kind": "trigger"
+        },
+        {
+          "id": "transport.stop",
+          "kind": "trigger"
+        },
+        {
+          "arguments": [
+            {
+              "title": "Pad 1",
+              "value": "1"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "3"
+            }
+          ],
+          "id": "rack.pad",
+          "kind": "trigger"
+        },
+        {
+          "id": "surface.page.next",
+          "kind": "trigger"
+        },
+        {
+          "id": "track.fader",
+          "kind": "continuous"
+        },
+        {
+          "id": "track.pan",
+          "kind": "continuous"
+        }
+      ],
+      "expected": null,
+      "map": {
+        "classes": [
+          {
+            "class": "generic"
+          }
+        ],
+        "enabled": false,
+        "schemaVersion": 1
+      },
+      "name": "a map turned off",
+      "port": "Launchpad Pro Standalone Port"
+    }
+  ]
+}

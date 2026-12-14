@@ -1,0 +1,825 @@
+{
+  "contract": "contracts/nu9ve-settings-v1.md",
+  "regenerate": "python3 -I scripts/settings-examples.py",
+  "note": "catalog: the keys of §4; folders: §1, qa_root is the app's QA root or null; files: the layer files of §1 for an app and a profile (or none), most specific first; keys: a key split in its base and qualifier, both null when it is not a key (§3); records: a file as text, with every PAD marker replaced by pad times 'x' first, with its file problem (null when it counts), the entries that count and the problems of the others (§2.1, §2.2); resolves: a key through layers (most specific first) with the qualifiers asked, and the layer, key and value it gives, or null (§2.3); prefixes: the plain keys under a prefix (§2.3).",
+  "catalog": {
+    "speech.language": {
+      "type": "language",
+      "default": "es"
+    },
+    "models.asr": {
+      "type": "string",
+      "max": 256
+    },
+    "models.llm": {
+      "type": "string",
+      "max": 256
+    }
+  },
+  "folders": [
+    {
+      "name": "macOS",
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana"
+      },
+      "qa_root": null,
+      "dir": "/Users/ana/Library/Application Support/nu9ve/settings"
+    },
+    {
+      "name": "macOS in QA",
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana"
+      },
+      "qa_root": "/tmp/qa",
+      "dir": "/tmp/qa/Library/Application Support/nu9ve/settings"
+    },
+    {
+      "name": "macOS with an override",
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana",
+        "NU9VE_SETTINGS_DIR": "/Volumes/x/settings"
+      },
+      "qa_root": null,
+      "dir": "/Volumes/x/settings"
+    },
+    {
+      "name": "a relative override means no folder",
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana",
+        "NU9VE_SETTINGS_DIR": "settings"
+      },
+      "qa_root": null,
+      "dir": null
+    },
+    {
+      "name": "macOS without HOME",
+      "platform": "macos",
+      "env": {},
+      "qa_root": null,
+      "dir": null
+    },
+    {
+      "name": "Windows",
+      "platform": "windows",
+      "env": {
+        "LOCALAPPDATA": "C:\\Users\\ana\\AppData\\Local"
+      },
+      "qa_root": null,
+      "dir": "C:\\Users\\ana\\AppData\\Local\\nu9ve\\settings"
+    },
+    {
+      "name": "Windows in QA",
+      "platform": "windows",
+      "env": {
+        "LOCALAPPDATA": "C:\\Users\\ana\\AppData\\Local"
+      },
+      "qa_root": "C:\\qa",
+      "dir": "C:\\qa\\AppData\\Local\\nu9ve\\settings"
+    },
+    {
+      "name": "Windows with an override",
+      "platform": "windows",
+      "env": {
+        "NU9VE_SETTINGS_DIR": "D:\\settings"
+      },
+      "qa_root": null,
+      "dir": "D:\\settings"
+    },
+    {
+      "name": "Windows with a relative override",
+      "platform": "windows",
+      "env": {
+        "NU9VE_SETTINGS_DIR": "settings"
+      },
+      "qa_root": null,
+      "dir": null
+    }
+  ],
+  "files": [
+    {
+      "app": "example-app",
+      "profile_id": "e64",
+      "files": [
+        {
+          "layer": "profile_app",
+          "path": "profiles/e64/example-app.json"
+        },
+        {
+          "layer": "profile",
+          "path": "profiles/e64.json"
+        },
+        {
+          "layer": "app",
+          "path": "apps/example-app.json"
+        },
+        {
+          "layer": "machine",
+          "path": "machine.json"
+        }
+      ]
+    },
+    {
+      "app": "example-app",
+      "profile_id": null,
+      "files": [
+        {
+          "layer": "app",
+          "path": "apps/example-app.json"
+        },
+        {
+          "layer": "machine",
+          "path": "machine.json"
+        }
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "key": "speech.language",
+      "base": "speech.language",
+      "qualifier": null
+    },
+    {
+      "key": "models.asr@es",
+      "base": "models.asr",
+      "qualifier": "es"
+    },
+    {
+      "key": "models.asr@es-MX",
+      "base": "models.asr",
+      "qualifier": "es-MX"
+    },
+    {
+      "key": "example_app.export.folder",
+      "base": "example_app.export.folder",
+      "qualifier": null
+    },
+    {
+      "key": "speech",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "Speech.language",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech..language",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech.language.",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech.1language",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech-x.language",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech.language@",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech.language@es_MX",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech.language@es@mx",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "speech.language@abcdefghi",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "base": "a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "qualifier": null
+    },
+    {
+      "key": "a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "base": null,
+      "qualifier": null
+    },
+    {
+      "key": "",
+      "base": null,
+      "qualifier": null
+    }
+  ],
+  "records": [
+    {
+      "name": "a machine file",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"speech.language\": \"es\", \"models.asr\": \"qwen3-asr-1.7b\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "models.asr": "qwen3-asr-1.7b",
+        "speech.language": "es"
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty file",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "keys an app owns take any value",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"example_app.export\": {\"folder\": \"/x\", \"n\": [1, 2]}}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "example_app.export": {
+          "folder": "/x",
+          "n": [
+            1,
+            2
+          ]
+        }
+      },
+      "problems": []
+    },
+    {
+      "name": "a qualified key has the type of its base",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"models.asr@en\": \"parakeet-tdt-0.6b-v3\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "models.asr@en": "parakeet-tdt-0.6b-v3"
+      },
+      "problems": []
+    },
+    {
+      "name": "auto is a language",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"speech.language\": \"auto\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "speech.language": "auto"
+      },
+      "problems": []
+    },
+    {
+      "name": "null is absent",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"speech.language\": null, \"models.asr\": \"a\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "models.asr": "a"
+      },
+      "problems": []
+    },
+    {
+      "name": "a bad key is skipped and the rest counts",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"Speech\": 1, \"models.asr\": \"a\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "models.asr": "a"
+      },
+      "problems": [
+        {
+          "key": "Speech",
+          "problem": "bad_key"
+        }
+      ]
+    },
+    {
+      "name": "a bad value is skipped and the rest counts",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"speech.language\": \"Spanish\", \"models.asr\": \"a\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "models.asr": "a"
+      },
+      "problems": [
+        {
+          "key": "speech.language",
+          "problem": "bad_value"
+        }
+      ]
+    },
+    {
+      "name": "a model must be text",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"models.asr\": 3}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {},
+      "problems": [
+        {
+          "key": "models.asr",
+          "problem": "bad_value"
+        }
+      ]
+    },
+    {
+      "name": "an empty model is not one",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"models.llm\": \"\"}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {},
+      "problems": [
+        {
+          "key": "models.llm",
+          "problem": "bad_value"
+        }
+      ]
+    },
+    {
+      "name": "problems come in key order",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"z.b\": 1, \"speech.language\": \"x y\", \"A.b\": 1}}",
+      "pad": 0,
+      "problem": null,
+      "entries": {
+        "z.b": 1
+      },
+      "problems": [
+        {
+          "key": "A.b",
+          "problem": "bad_key"
+        },
+        {
+          "key": "speech.language",
+          "problem": "bad_value"
+        }
+      ]
+    },
+    {
+      "name": "a byte order mark",
+      "text": "﻿{\"contract\": \"nu9ve-settings/1\", \"values\": {}}",
+      "pad": 0,
+      "problem": "bom",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "not JSON",
+      "text": "{\"contract\":",
+      "pad": 0,
+      "problem": "not_json",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "NaN is not JSON",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"a.b\": NaN}}",
+      "pad": 0,
+      "problem": "not_json",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "a list",
+      "text": "[]",
+      "pad": 0,
+      "problem": "not_object",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "no contract",
+      "text": "{\"values\": {}}",
+      "pad": 0,
+      "problem": "missing_contract",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "another contract",
+      "text": "{\"contract\": \"nu9ve-settings/2\", \"values\": {}}",
+      "pad": 0,
+      "problem": "unknown_contract",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "no values",
+      "text": "{\"contract\": \"nu9ve-settings/1\"}",
+      "pad": 0,
+      "problem": "missing_values",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "values that are a list",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": []}",
+      "pad": 0,
+      "problem": "bad_values",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "too many values",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"a.k0\": 0, \"a.k1\": 1, \"a.k2\": 2, \"a.k3\": 3, \"a.k4\": 4, \"a.k5\": 5, \"a.k6\": 6, \"a.k7\": 7, \"a.k8\": 8, \"a.k9\": 9, \"a.k10\": 10, \"a.k11\": 11, \"a.k12\": 12, \"a.k13\": 13, \"a.k14\": 14, \"a.k15\": 15, \"a.k16\": 16, \"a.k17\": 17, \"a.k18\": 18, \"a.k19\": 19, \"a.k20\": 20, \"a.k21\": 21, \"a.k22\": 22, \"a.k23\": 23, \"a.k24\": 24, \"a.k25\": 25, \"a.k26\": 26, \"a.k27\": 27, \"a.k28\": 28, \"a.k29\": 29, \"a.k30\": 30, \"a.k31\": 31, \"a.k32\": 32, \"a.k33\": 33, \"a.k34\": 34, \"a.k35\": 35, \"a.k36\": 36, \"a.k37\": 37, \"a.k38\": 38, \"a.k39\": 39, \"a.k40\": 40, \"a.k41\": 41, \"a.k42\": 42, \"a.k43\": 43, \"a.k44\": 44, \"a.k45\": 45, \"a.k46\": 46, \"a.k47\": 47, \"a.k48\": 48, \"a.k49\": 49, \"a.k50\": 50, \"a.k51\": 51, \"a.k52\": 52, \"a.k53\": 53, \"a.k54\": 54, \"a.k55\": 55, \"a.k56\": 56, \"a.k57\": 57, \"a.k58\": 58, \"a.k59\": 59, \"a.k60\": 60, \"a.k61\": 61, \"a.k62\": 62, \"a.k63\": 63, \"a.k64\": 64, \"a.k65\": 65, \"a.k66\": 66, \"a.k67\": 67, \"a.k68\": 68, \"a.k69\": 69, \"a.k70\": 70, \"a.k71\": 71, \"a.k72\": 72, \"a.k73\": 73, \"a.k74\": 74, \"a.k75\": 75, \"a.k76\": 76, \"a.k77\": 77, \"a.k78\": 78, \"a.k79\": 79, \"a.k80\": 80, \"a.k81\": 81, \"a.k82\": 82, \"a.k83\": 83, \"a.k84\": 84, \"a.k85\": 85, \"a.k86\": 86, \"a.k87\": 87, \"a.k88\": 88, \"a.k89\": 89, \"a.k90\": 90, \"a.k91\": 91, \"a.k92\": 92, \"a.k93\": 93, \"a.k94\": 94, \"a.k95\": 95, \"a.k96\": 96, \"a.k97\": 97, \"a.k98\": 98, \"a.k99\": 99, \"a.k100\": 100, \"a.k101\": 101, \"a.k102\": 102, \"a.k103\": 103, \"a.k104\": 104, \"a.k105\": 105, \"a.k106\": 106, \"a.k107\": 107, \"a.k108\": 108, \"a.k109\": 109, \"a.k110\": 110, \"a.k111\": 111, \"a.k112\": 112, \"a.k113\": 113, \"a.k114\": 114, \"a.k115\": 115, \"a.k116\": 116, \"a.k117\": 117, \"a.k118\": 118, \"a.k119\": 119, \"a.k120\": 120, \"a.k121\": 121, \"a.k122\": 122, \"a.k123\": 123, \"a.k124\": 124, \"a.k125\": 125, \"a.k126\": 126, \"a.k127\": 127, \"a.k128\": 128, \"a.k129\": 129, \"a.k130\": 130, \"a.k131\": 131, \"a.k132\": 132, \"a.k133\": 133, \"a.k134\": 134, \"a.k135\": 135, \"a.k136\": 136, \"a.k137\": 137, \"a.k138\": 138, \"a.k139\": 139, \"a.k140\": 140, \"a.k141\": 141, \"a.k142\": 142, \"a.k143\": 143, \"a.k144\": 144, \"a.k145\": 145, \"a.k146\": 146, \"a.k147\": 147, \"a.k148\": 148, \"a.k149\": 149, \"a.k150\": 150, \"a.k151\": 151, \"a.k152\": 152, \"a.k153\": 153, \"a.k154\": 154, \"a.k155\": 155, \"a.k156\": 156, \"a.k157\": 157, \"a.k158\": 158, \"a.k159\": 159, \"a.k160\": 160, \"a.k161\": 161, \"a.k162\": 162, \"a.k163\": 163, \"a.k164\": 164, \"a.k165\": 165, \"a.k166\": 166, \"a.k167\": 167, \"a.k168\": 168, \"a.k169\": 169, \"a.k170\": 170, \"a.k171\": 171, \"a.k172\": 172, \"a.k173\": 173, \"a.k174\": 174, \"a.k175\": 175, \"a.k176\": 176, \"a.k177\": 177, \"a.k178\": 178, \"a.k179\": 179, \"a.k180\": 180, \"a.k181\": 181, \"a.k182\": 182, \"a.k183\": 183, \"a.k184\": 184, \"a.k185\": 185, \"a.k186\": 186, \"a.k187\": 187, \"a.k188\": 188, \"a.k189\": 189, \"a.k190\": 190, \"a.k191\": 191, \"a.k192\": 192, \"a.k193\": 193, \"a.k194\": 194, \"a.k195\": 195, \"a.k196\": 196, \"a.k197\": 197, \"a.k198\": 198, \"a.k199\": 199, \"a.k200\": 200, \"a.k201\": 201, \"a.k202\": 202, \"a.k203\": 203, \"a.k204\": 204, \"a.k205\": 205, \"a.k206\": 206, \"a.k207\": 207, \"a.k208\": 208, \"a.k209\": 209, \"a.k210\": 210, \"a.k211\": 211, \"a.k212\": 212, \"a.k213\": 213, \"a.k214\": 214, \"a.k215\": 215, \"a.k216\": 216, \"a.k217\": 217, \"a.k218\": 218, \"a.k219\": 219, \"a.k220\": 220, \"a.k221\": 221, \"a.k222\": 222, \"a.k223\": 223, \"a.k224\": 224, \"a.k225\": 225, \"a.k226\": 226, \"a.k227\": 227, \"a.k228\": 228, \"a.k229\": 229, \"a.k230\": 230, \"a.k231\": 231, \"a.k232\": 232, \"a.k233\": 233, \"a.k234\": 234, \"a.k235\": 235, \"a.k236\": 236, \"a.k237\": 237, \"a.k238\": 238, \"a.k239\": 239, \"a.k240\": 240, \"a.k241\": 241, \"a.k242\": 242, \"a.k243\": 243, \"a.k244\": 244, \"a.k245\": 245, \"a.k246\": 246, \"a.k247\": 247, \"a.k248\": 248, \"a.k249\": 249, \"a.k250\": 250, \"a.k251\": 251, \"a.k252\": 252, \"a.k253\": 253, \"a.k254\": 254, \"a.k255\": 255, \"a.k256\": 256, \"a.k257\": 257, \"a.k258\": 258, \"a.k259\": 259, \"a.k260\": 260, \"a.k261\": 261, \"a.k262\": 262, \"a.k263\": 263, \"a.k264\": 264, \"a.k265\": 265, \"a.k266\": 266, \"a.k267\": 267, \"a.k268\": 268, \"a.k269\": 269, \"a.k270\": 270, \"a.k271\": 271, \"a.k272\": 272, \"a.k273\": 273, \"a.k274\": 274, \"a.k275\": 275, \"a.k276\": 276, \"a.k277\": 277, \"a.k278\": 278, \"a.k279\": 279, \"a.k280\": 280, \"a.k281\": 281, \"a.k282\": 282, \"a.k283\": 283, \"a.k284\": 284, \"a.k285\": 285, \"a.k286\": 286, \"a.k287\": 287, \"a.k288\": 288, \"a.k289\": 289, \"a.k290\": 290, \"a.k291\": 291, \"a.k292\": 292, \"a.k293\": 293, \"a.k294\": 294, \"a.k295\": 295, \"a.k296\": 296, \"a.k297\": 297, \"a.k298\": 298, \"a.k299\": 299, \"a.k300\": 300, \"a.k301\": 301, \"a.k302\": 302, \"a.k303\": 303, \"a.k304\": 304, \"a.k305\": 305, \"a.k306\": 306, \"a.k307\": 307, \"a.k308\": 308, \"a.k309\": 309, \"a.k310\": 310, \"a.k311\": 311, \"a.k312\": 312, \"a.k313\": 313, \"a.k314\": 314, \"a.k315\": 315, \"a.k316\": 316, \"a.k317\": 317, \"a.k318\": 318, \"a.k319\": 319, \"a.k320\": 320, \"a.k321\": 321, \"a.k322\": 322, \"a.k323\": 323, \"a.k324\": 324, \"a.k325\": 325, \"a.k326\": 326, \"a.k327\": 327, \"a.k328\": 328, \"a.k329\": 329, \"a.k330\": 330, \"a.k331\": 331, \"a.k332\": 332, \"a.k333\": 333, \"a.k334\": 334, \"a.k335\": 335, \"a.k336\": 336, \"a.k337\": 337, \"a.k338\": 338, \"a.k339\": 339, \"a.k340\": 340, \"a.k341\": 341, \"a.k342\": 342, \"a.k343\": 343, \"a.k344\": 344, \"a.k345\": 345, \"a.k346\": 346, \"a.k347\": 347, \"a.k348\": 348, \"a.k349\": 349, \"a.k350\": 350, \"a.k351\": 351, \"a.k352\": 352, \"a.k353\": 353, \"a.k354\": 354, \"a.k355\": 355, \"a.k356\": 356, \"a.k357\": 357, \"a.k358\": 358, \"a.k359\": 359, \"a.k360\": 360, \"a.k361\": 361, \"a.k362\": 362, \"a.k363\": 363, \"a.k364\": 364, \"a.k365\": 365, \"a.k366\": 366, \"a.k367\": 367, \"a.k368\": 368, \"a.k369\": 369, \"a.k370\": 370, \"a.k371\": 371, \"a.k372\": 372, \"a.k373\": 373, \"a.k374\": 374, \"a.k375\": 375, \"a.k376\": 376, \"a.k377\": 377, \"a.k378\": 378, \"a.k379\": 379, \"a.k380\": 380, \"a.k381\": 381, \"a.k382\": 382, \"a.k383\": 383, \"a.k384\": 384, \"a.k385\": 385, \"a.k386\": 386, \"a.k387\": 387, \"a.k388\": 388, \"a.k389\": 389, \"a.k390\": 390, \"a.k391\": 391, \"a.k392\": 392, \"a.k393\": 393, \"a.k394\": 394, \"a.k395\": 395, \"a.k396\": 396, \"a.k397\": 397, \"a.k398\": 398, \"a.k399\": 399, \"a.k400\": 400, \"a.k401\": 401, \"a.k402\": 402, \"a.k403\": 403, \"a.k404\": 404, \"a.k405\": 405, \"a.k406\": 406, \"a.k407\": 407, \"a.k408\": 408, \"a.k409\": 409, \"a.k410\": 410, \"a.k411\": 411, \"a.k412\": 412, \"a.k413\": 413, \"a.k414\": 414, \"a.k415\": 415, \"a.k416\": 416, \"a.k417\": 417, \"a.k418\": 418, \"a.k419\": 419, \"a.k420\": 420, \"a.k421\": 421, \"a.k422\": 422, \"a.k423\": 423, \"a.k424\": 424, \"a.k425\": 425, \"a.k426\": 426, \"a.k427\": 427, \"a.k428\": 428, \"a.k429\": 429, \"a.k430\": 430, \"a.k431\": 431, \"a.k432\": 432, \"a.k433\": 433, \"a.k434\": 434, \"a.k435\": 435, \"a.k436\": 436, \"a.k437\": 437, \"a.k438\": 438, \"a.k439\": 439, \"a.k440\": 440, \"a.k441\": 441, \"a.k442\": 442, \"a.k443\": 443, \"a.k444\": 444, \"a.k445\": 445, \"a.k446\": 446, \"a.k447\": 447, \"a.k448\": 448, \"a.k449\": 449, \"a.k450\": 450, \"a.k451\": 451, \"a.k452\": 452, \"a.k453\": 453, \"a.k454\": 454, \"a.k455\": 455, \"a.k456\": 456, \"a.k457\": 457, \"a.k458\": 458, \"a.k459\": 459, \"a.k460\": 460, \"a.k461\": 461, \"a.k462\": 462, \"a.k463\": 463, \"a.k464\": 464, \"a.k465\": 465, \"a.k466\": 466, \"a.k467\": 467, \"a.k468\": 468, \"a.k469\": 469, \"a.k470\": 470, \"a.k471\": 471, \"a.k472\": 472, \"a.k473\": 473, \"a.k474\": 474, \"a.k475\": 475, \"a.k476\": 476, \"a.k477\": 477, \"a.k478\": 478, \"a.k479\": 479, \"a.k480\": 480, \"a.k481\": 481, \"a.k482\": 482, \"a.k483\": 483, \"a.k484\": 484, \"a.k485\": 485, \"a.k486\": 486, \"a.k487\": 487, \"a.k488\": 488, \"a.k489\": 489, \"a.k490\": 490, \"a.k491\": 491, \"a.k492\": 492, \"a.k493\": 493, \"a.k494\": 494, \"a.k495\": 495, \"a.k496\": 496, \"a.k497\": 497, \"a.k498\": 498, \"a.k499\": 499, \"a.k500\": 500, \"a.k501\": 501, \"a.k502\": 502, \"a.k503\": 503, \"a.k504\": 504, \"a.k505\": 505, \"a.k506\": 506, \"a.k507\": 507, \"a.k508\": 508, \"a.k509\": 509, \"a.k510\": 510, \"a.k511\": 511, \"a.k512\": 512, \"a.k513\": 513, \"a.k514\": 514, \"a.k515\": 515, \"a.k516\": 516, \"a.k517\": 517, \"a.k518\": 518, \"a.k519\": 519, \"a.k520\": 520, \"a.k521\": 521, \"a.k522\": 522, \"a.k523\": 523, \"a.k524\": 524, \"a.k525\": 525, \"a.k526\": 526, \"a.k527\": 527, \"a.k528\": 528, \"a.k529\": 529, \"a.k530\": 530, \"a.k531\": 531, \"a.k532\": 532, \"a.k533\": 533, \"a.k534\": 534, \"a.k535\": 535, \"a.k536\": 536, \"a.k537\": 537, \"a.k538\": 538, \"a.k539\": 539, \"a.k540\": 540, \"a.k541\": 541, \"a.k542\": 542, \"a.k543\": 543, \"a.k544\": 544, \"a.k545\": 545, \"a.k546\": 546, \"a.k547\": 547, \"a.k548\": 548, \"a.k549\": 549, \"a.k550\": 550, \"a.k551\": 551, \"a.k552\": 552, \"a.k553\": 553, \"a.k554\": 554, \"a.k555\": 555, \"a.k556\": 556, \"a.k557\": 557, \"a.k558\": 558, \"a.k559\": 559, \"a.k560\": 560, \"a.k561\": 561, \"a.k562\": 562, \"a.k563\": 563, \"a.k564\": 564, \"a.k565\": 565, \"a.k566\": 566, \"a.k567\": 567, \"a.k568\": 568, \"a.k569\": 569, \"a.k570\": 570, \"a.k571\": 571, \"a.k572\": 572, \"a.k573\": 573, \"a.k574\": 574, \"a.k575\": 575, \"a.k576\": 576, \"a.k577\": 577, \"a.k578\": 578, \"a.k579\": 579, \"a.k580\": 580, \"a.k581\": 581, \"a.k582\": 582, \"a.k583\": 583, \"a.k584\": 584, \"a.k585\": 585, \"a.k586\": 586, \"a.k587\": 587, \"a.k588\": 588, \"a.k589\": 589, \"a.k590\": 590, \"a.k591\": 591, \"a.k592\": 592, \"a.k593\": 593, \"a.k594\": 594, \"a.k595\": 595, \"a.k596\": 596, \"a.k597\": 597, \"a.k598\": 598, \"a.k599\": 599, \"a.k600\": 600, \"a.k601\": 601, \"a.k602\": 602, \"a.k603\": 603, \"a.k604\": 604, \"a.k605\": 605, \"a.k606\": 606, \"a.k607\": 607, \"a.k608\": 608, \"a.k609\": 609, \"a.k610\": 610, \"a.k611\": 611, \"a.k612\": 612, \"a.k613\": 613, \"a.k614\": 614, \"a.k615\": 615, \"a.k616\": 616, \"a.k617\": 617, \"a.k618\": 618, \"a.k619\": 619, \"a.k620\": 620, \"a.k621\": 621, \"a.k622\": 622, \"a.k623\": 623, \"a.k624\": 624, \"a.k625\": 625, \"a.k626\": 626, \"a.k627\": 627, \"a.k628\": 628, \"a.k629\": 629, \"a.k630\": 630, \"a.k631\": 631, \"a.k632\": 632, \"a.k633\": 633, \"a.k634\": 634, \"a.k635\": 635, \"a.k636\": 636, \"a.k637\": 637, \"a.k638\": 638, \"a.k639\": 639, \"a.k640\": 640, \"a.k641\": 641, \"a.k642\": 642, \"a.k643\": 643, \"a.k644\": 644, \"a.k645\": 645, \"a.k646\": 646, \"a.k647\": 647, \"a.k648\": 648, \"a.k649\": 649, \"a.k650\": 650, \"a.k651\": 651, \"a.k652\": 652, \"a.k653\": 653, \"a.k654\": 654, \"a.k655\": 655, \"a.k656\": 656, \"a.k657\": 657, \"a.k658\": 658, \"a.k659\": 659, \"a.k660\": 660, \"a.k661\": 661, \"a.k662\": 662, \"a.k663\": 663, \"a.k664\": 664, \"a.k665\": 665, \"a.k666\": 666, \"a.k667\": 667, \"a.k668\": 668, \"a.k669\": 669, \"a.k670\": 670, \"a.k671\": 671, \"a.k672\": 672, \"a.k673\": 673, \"a.k674\": 674, \"a.k675\": 675, \"a.k676\": 676, \"a.k677\": 677, \"a.k678\": 678, \"a.k679\": 679, \"a.k680\": 680, \"a.k681\": 681, \"a.k682\": 682, \"a.k683\": 683, \"a.k684\": 684, \"a.k685\": 685, \"a.k686\": 686, \"a.k687\": 687, \"a.k688\": 688, \"a.k689\": 689, \"a.k690\": 690, \"a.k691\": 691, \"a.k692\": 692, \"a.k693\": 693, \"a.k694\": 694, \"a.k695\": 695, \"a.k696\": 696, \"a.k697\": 697, \"a.k698\": 698, \"a.k699\": 699, \"a.k700\": 700, \"a.k701\": 701, \"a.k702\": 702, \"a.k703\": 703, \"a.k704\": 704, \"a.k705\": 705, \"a.k706\": 706, \"a.k707\": 707, \"a.k708\": 708, \"a.k709\": 709, \"a.k710\": 710, \"a.k711\": 711, \"a.k712\": 712, \"a.k713\": 713, \"a.k714\": 714, \"a.k715\": 715, \"a.k716\": 716, \"a.k717\": 717, \"a.k718\": 718, \"a.k719\": 719, \"a.k720\": 720, \"a.k721\": 721, \"a.k722\": 722, \"a.k723\": 723, \"a.k724\": 724, \"a.k725\": 725, \"a.k726\": 726, \"a.k727\": 727, \"a.k728\": 728, \"a.k729\": 729, \"a.k730\": 730, \"a.k731\": 731, \"a.k732\": 732, \"a.k733\": 733, \"a.k734\": 734, \"a.k735\": 735, \"a.k736\": 736, \"a.k737\": 737, \"a.k738\": 738, \"a.k739\": 739, \"a.k740\": 740, \"a.k741\": 741, \"a.k742\": 742, \"a.k743\": 743, \"a.k744\": 744, \"a.k745\": 745, \"a.k746\": 746, \"a.k747\": 747, \"a.k748\": 748, \"a.k749\": 749, \"a.k750\": 750, \"a.k751\": 751, \"a.k752\": 752, \"a.k753\": 753, \"a.k754\": 754, \"a.k755\": 755, \"a.k756\": 756, \"a.k757\": 757, \"a.k758\": 758, \"a.k759\": 759, \"a.k760\": 760, \"a.k761\": 761, \"a.k762\": 762, \"a.k763\": 763, \"a.k764\": 764, \"a.k765\": 765, \"a.k766\": 766, \"a.k767\": 767, \"a.k768\": 768, \"a.k769\": 769, \"a.k770\": 770, \"a.k771\": 771, \"a.k772\": 772, \"a.k773\": 773, \"a.k774\": 774, \"a.k775\": 775, \"a.k776\": 776, \"a.k777\": 777, \"a.k778\": 778, \"a.k779\": 779, \"a.k780\": 780, \"a.k781\": 781, \"a.k782\": 782, \"a.k783\": 783, \"a.k784\": 784, \"a.k785\": 785, \"a.k786\": 786, \"a.k787\": 787, \"a.k788\": 788, \"a.k789\": 789, \"a.k790\": 790, \"a.k791\": 791, \"a.k792\": 792, \"a.k793\": 793, \"a.k794\": 794, \"a.k795\": 795, \"a.k796\": 796, \"a.k797\": 797, \"a.k798\": 798, \"a.k799\": 799, \"a.k800\": 800, \"a.k801\": 801, \"a.k802\": 802, \"a.k803\": 803, \"a.k804\": 804, \"a.k805\": 805, \"a.k806\": 806, \"a.k807\": 807, \"a.k808\": 808, \"a.k809\": 809, \"a.k810\": 810, \"a.k811\": 811, \"a.k812\": 812, \"a.k813\": 813, \"a.k814\": 814, \"a.k815\": 815, \"a.k816\": 816, \"a.k817\": 817, \"a.k818\": 818, \"a.k819\": 819, \"a.k820\": 820, \"a.k821\": 821, \"a.k822\": 822, \"a.k823\": 823, \"a.k824\": 824, \"a.k825\": 825, \"a.k826\": 826, \"a.k827\": 827, \"a.k828\": 828, \"a.k829\": 829, \"a.k830\": 830, \"a.k831\": 831, \"a.k832\": 832, \"a.k833\": 833, \"a.k834\": 834, \"a.k835\": 835, \"a.k836\": 836, \"a.k837\": 837, \"a.k838\": 838, \"a.k839\": 839, \"a.k840\": 840, \"a.k841\": 841, \"a.k842\": 842, \"a.k843\": 843, \"a.k844\": 844, \"a.k845\": 845, \"a.k846\": 846, \"a.k847\": 847, \"a.k848\": 848, \"a.k849\": 849, \"a.k850\": 850, \"a.k851\": 851, \"a.k852\": 852, \"a.k853\": 853, \"a.k854\": 854, \"a.k855\": 855, \"a.k856\": 856, \"a.k857\": 857, \"a.k858\": 858, \"a.k859\": 859, \"a.k860\": 860, \"a.k861\": 861, \"a.k862\": 862, \"a.k863\": 863, \"a.k864\": 864, \"a.k865\": 865, \"a.k866\": 866, \"a.k867\": 867, \"a.k868\": 868, \"a.k869\": 869, \"a.k870\": 870, \"a.k871\": 871, \"a.k872\": 872, \"a.k873\": 873, \"a.k874\": 874, \"a.k875\": 875, \"a.k876\": 876, \"a.k877\": 877, \"a.k878\": 878, \"a.k879\": 879, \"a.k880\": 880, \"a.k881\": 881, \"a.k882\": 882, \"a.k883\": 883, \"a.k884\": 884, \"a.k885\": 885, \"a.k886\": 886, \"a.k887\": 887, \"a.k888\": 888, \"a.k889\": 889, \"a.k890\": 890, \"a.k891\": 891, \"a.k892\": 892, \"a.k893\": 893, \"a.k894\": 894, \"a.k895\": 895, \"a.k896\": 896, \"a.k897\": 897, \"a.k898\": 898, \"a.k899\": 899, \"a.k900\": 900, \"a.k901\": 901, \"a.k902\": 902, \"a.k903\": 903, \"a.k904\": 904, \"a.k905\": 905, \"a.k906\": 906, \"a.k907\": 907, \"a.k908\": 908, \"a.k909\": 909, \"a.k910\": 910, \"a.k911\": 911, \"a.k912\": 912, \"a.k913\": 913, \"a.k914\": 914, \"a.k915\": 915, \"a.k916\": 916, \"a.k917\": 917, \"a.k918\": 918, \"a.k919\": 919, \"a.k920\": 920, \"a.k921\": 921, \"a.k922\": 922, \"a.k923\": 923, \"a.k924\": 924, \"a.k925\": 925, \"a.k926\": 926, \"a.k927\": 927, \"a.k928\": 928, \"a.k929\": 929, \"a.k930\": 930, \"a.k931\": 931, \"a.k932\": 932, \"a.k933\": 933, \"a.k934\": 934, \"a.k935\": 935, \"a.k936\": 936, \"a.k937\": 937, \"a.k938\": 938, \"a.k939\": 939, \"a.k940\": 940, \"a.k941\": 941, \"a.k942\": 942, \"a.k943\": 943, \"a.k944\": 944, \"a.k945\": 945, \"a.k946\": 946, \"a.k947\": 947, \"a.k948\": 948, \"a.k949\": 949, \"a.k950\": 950, \"a.k951\": 951, \"a.k952\": 952, \"a.k953\": 953, \"a.k954\": 954, \"a.k955\": 955, \"a.k956\": 956, \"a.k957\": 957, \"a.k958\": 958, \"a.k959\": 959, \"a.k960\": 960, \"a.k961\": 961, \"a.k962\": 962, \"a.k963\": 963, \"a.k964\": 964, \"a.k965\": 965, \"a.k966\": 966, \"a.k967\": 967, \"a.k968\": 968, \"a.k969\": 969, \"a.k970\": 970, \"a.k971\": 971, \"a.k972\": 972, \"a.k973\": 973, \"a.k974\": 974, \"a.k975\": 975, \"a.k976\": 976, \"a.k977\": 977, \"a.k978\": 978, \"a.k979\": 979, \"a.k980\": 980, \"a.k981\": 981, \"a.k982\": 982, \"a.k983\": 983, \"a.k984\": 984, \"a.k985\": 985, \"a.k986\": 986, \"a.k987\": 987, \"a.k988\": 988, \"a.k989\": 989, \"a.k990\": 990, \"a.k991\": 991, \"a.k992\": 992, \"a.k993\": 993, \"a.k994\": 994, \"a.k995\": 995, \"a.k996\": 996, \"a.k997\": 997, \"a.k998\": 998, \"a.k999\": 999, \"a.k1000\": 1000, \"a.k1001\": 1001, \"a.k1002\": 1002, \"a.k1003\": 1003, \"a.k1004\": 1004, \"a.k1005\": 1005, \"a.k1006\": 1006, \"a.k1007\": 1007, \"a.k1008\": 1008, \"a.k1009\": 1009, \"a.k1010\": 1010, \"a.k1011\": 1011, \"a.k1012\": 1012, \"a.k1013\": 1013, \"a.k1014\": 1014, \"a.k1015\": 1015, \"a.k1016\": 1016, \"a.k1017\": 1017, \"a.k1018\": 1018, \"a.k1019\": 1019, \"a.k1020\": 1020, \"a.k1021\": 1021, \"a.k1022\": 1022, \"a.k1023\": 1023, \"a.k1024\": 1024}}",
+      "pad": 0,
+      "problem": "too_many_values",
+      "entries": {},
+      "problems": []
+    },
+    {
+      "name": "too large",
+      "text": "{\"contract\": \"nu9ve-settings/1\", \"values\": {\"a.b\": \"@PAD@\"}}",
+      "pad": 262144,
+      "problem": "too_large",
+      "entries": {},
+      "problems": []
+    }
+  ],
+  "resolves": [
+    {
+      "name": "the default of the catalog",
+      "layers": [],
+      "key": "speech.language",
+      "qualifiers": [],
+      "result": {
+        "layer": "default",
+        "key": "speech.language",
+        "value": "es"
+      }
+    },
+    {
+      "name": "the machine beats the default",
+      "layers": [
+        {
+          "layer": "machine",
+          "values": {
+            "speech.language": "en"
+          }
+        }
+      ],
+      "key": "speech.language",
+      "qualifiers": [],
+      "result": {
+        "layer": "machine",
+        "key": "speech.language",
+        "value": "en"
+      }
+    },
+    {
+      "name": "the most specific layer wins",
+      "layers": [
+        {
+          "layer": "clip",
+          "values": {
+            "speech.language": "en"
+          }
+        },
+        {
+          "layer": "project",
+          "values": {
+            "speech.language": "fr"
+          }
+        },
+        {
+          "layer": "profile",
+          "values": {
+            "speech.language": "es"
+          }
+        }
+      ],
+      "key": "speech.language",
+      "qualifiers": [],
+      "result": {
+        "layer": "clip",
+        "key": "speech.language",
+        "value": "en"
+      }
+    },
+    {
+      "name": "an absent key falls through",
+      "layers": [
+        {
+          "layer": "clip",
+          "values": {}
+        },
+        {
+          "layer": "project",
+          "values": {
+            "models.asr": "a"
+          }
+        },
+        {
+          "layer": "machine",
+          "values": {
+            "speech.language": "en"
+          }
+        }
+      ],
+      "key": "speech.language",
+      "qualifiers": [],
+      "result": {
+        "layer": "machine",
+        "key": "speech.language",
+        "value": "en"
+      }
+    },
+    {
+      "name": "null falls through",
+      "layers": [
+        {
+          "layer": "project",
+          "values": {
+            "speech.language": null
+          }
+        },
+        {
+          "layer": "app",
+          "values": {
+            "speech.language": "fr"
+          }
+        }
+      ],
+      "key": "speech.language",
+      "qualifiers": [],
+      "result": {
+        "layer": "app",
+        "key": "speech.language",
+        "value": "fr"
+      }
+    },
+    {
+      "name": "a bad value falls through",
+      "layers": [
+        {
+          "layer": "project",
+          "values": {
+            "speech.language": "x y"
+          }
+        },
+        {
+          "layer": "app",
+          "values": {
+            "speech.language": "fr"
+          }
+        }
+      ],
+      "key": "speech.language",
+      "qualifiers": [],
+      "result": {
+        "layer": "app",
+        "key": "speech.language",
+        "value": "fr"
+      }
+    },
+    {
+      "name": "no layer and no default",
+      "layers": [],
+      "key": "models.asr",
+      "qualifiers": [],
+      "result": null
+    },
+    {
+      "name": "a qualified key beats the plain one in the same layer",
+      "layers": [
+        {
+          "layer": "machine",
+          "values": {
+            "models.asr": "general",
+            "models.asr@en": "english"
+          }
+        }
+      ],
+      "key": "models.asr",
+      "qualifiers": [
+        "en"
+      ],
+      "result": {
+        "layer": "machine",
+        "key": "models.asr@en",
+        "value": "english"
+      }
+    },
+    {
+      "name": "a plain key in a more specific layer beats a qualified one below",
+      "layers": [
+        {
+          "layer": "project",
+          "values": {
+            "models.asr": "project-model"
+          }
+        },
+        {
+          "layer": "machine",
+          "values": {
+            "models.asr@es": "spanish"
+          }
+        }
+      ],
+      "key": "models.asr",
+      "qualifiers": [
+        "es"
+      ],
+      "result": {
+        "layer": "project",
+        "key": "models.asr",
+        "value": "project-model"
+      }
+    },
+    {
+      "name": "qualifiers are tried in the order given",
+      "layers": [
+        {
+          "layer": "machine",
+          "values": {
+            "models.asr@es": "spanish",
+            "models.asr@es-MX": "mexican"
+          }
+        }
+      ],
+      "key": "models.asr",
+      "qualifiers": [
+        "es-MX",
+        "es"
+      ],
+      "result": {
+        "layer": "machine",
+        "key": "models.asr@es-MX",
+        "value": "mexican"
+      }
+    },
+    {
+      "name": "without that qualifier, the plain key",
+      "layers": [
+        {
+          "layer": "machine",
+          "values": {
+            "models.asr@en": "english",
+            "models.asr": "g"
+          }
+        }
+      ],
+      "key": "models.asr",
+      "qualifiers": [
+        "es"
+      ],
+      "result": {
+        "layer": "machine",
+        "key": "models.asr",
+        "value": "g"
+      }
+    },
+    {
+      "name": "a qualified key without the qualifier asked does not count",
+      "layers": [
+        {
+          "layer": "machine",
+          "values": {
+            "models.asr@en": "english"
+          }
+        }
+      ],
+      "key": "models.asr",
+      "qualifiers": [],
+      "result": null
+    },
+    {
+      "name": "keys outside the catalog resolve the same way",
+      "layers": [
+        {
+          "layer": "profile_app",
+          "values": {
+            "example_app.export.folder": "/a"
+          }
+        },
+        {
+          "layer": "app",
+          "values": {
+            "example_app.export.folder": "/b"
+          }
+        }
+      ],
+      "key": "example_app.export.folder",
+      "qualifiers": [],
+      "result": {
+        "layer": "profile_app",
+        "key": "example_app.export.folder",
+        "value": "/a"
+      }
+    },
+    {
+      "name": "any JSON value of a key outside the catalog",
+      "layers": [
+        {
+          "layer": "app",
+          "values": {
+            "example_app.grid": {
+              "cols": 3,
+              "show": false
+            }
+          }
+        }
+      ],
+      "key": "example_app.grid",
+      "qualifiers": [],
+      "result": {
+        "layer": "app",
+        "key": "example_app.grid",
+        "value": {
+          "cols": 3,
+          "show": false
+        }
+      }
+    },
+    {
+      "name": "false is a value, not an absence",
+      "layers": [
+        {
+          "layer": "clip",
+          "values": {
+            "example_app.show": false
+          }
+        },
+        {
+          "layer": "app",
+          "values": {
+            "example_app.show": true
+          }
+        }
+      ],
+      "key": "example_app.show",
+      "qualifiers": [],
+      "result": {
+        "layer": "clip",
+        "key": "example_app.show",
+        "value": false
+      }
+    }
+  ],
+  "prefixes": [
+    {
+      "name": "keys under a prefix in every layer",
+      "layers": [
+        {
+          "layer": "profile",
+          "values": {
+            "destinations.core": {
+              "kind": "codex"
+            },
+            "speech.language": "es"
+          }
+        },
+        {
+          "layer": "machine",
+          "values": {
+            "destinations.chat": {
+              "kind": "llm"
+            },
+            "destinations.core@en": {
+              "kind": "codex"
+            }
+          }
+        }
+      ],
+      "prefix": "destinations",
+      "keys": [
+        "destinations.chat",
+        "destinations.core"
+      ]
+    },
+    {
+      "name": "defaults of the catalog count",
+      "layers": [],
+      "prefix": "speech",
+      "keys": [
+        "speech.language"
+      ]
+    },
+    {
+      "name": "a prefix is whole segments",
+      "layers": [
+        {
+          "layer": "app",
+          "values": {
+            "models.asr": "a",
+            "modelsx.b": 1
+          }
+        }
+      ],
+      "prefix": "models",
+      "keys": [
+        "models.asr"
+      ]
+    }
+  ]
+}

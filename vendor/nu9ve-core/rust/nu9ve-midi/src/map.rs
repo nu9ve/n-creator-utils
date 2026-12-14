@@ -2,7 +2,7 @@
 //! catalog), with the two optional fields of nu9ve-surface-v1 §6: `zones` and `modes`. Same shape as
 //! `MIDIMapFile` in `Nu9veMIDI`. Unknown fields are ignored, so a newer minor version still reads.
 
-use crate::{Color, Key, Kind, Profile};
+use crate::{ClassEntry, Color, Key, Kind, Profile};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// A raw address with the channel from 1, as in profiles and manuals.
@@ -194,6 +194,10 @@ pub struct MapFile {
     pub enabled: bool,
     #[serde(default)]
     pub devices: Vec<DeviceMap>,
+    /// By class of device instead of by device (controller-map §7.3), under `devices`. Without it, a device
+    /// with no entry in `devices` is not mapped, as before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classes: Vec<ClassEntry>,
 }
 
 impl MapFile {
@@ -220,6 +224,9 @@ pub fn bundled_profiles() -> Vec<Profile> {
     [
         crate::profile::NOVATION_LAUNCHPAD_PRO_V2,
         crate::profile::PIONEER_DDJ_SB_V1,
+        crate::profile::KORG_NANOKONTROL2_V1,
+        crate::profile::AKAI_APC_MINI_V1,
+        crate::profile::AKAI_MPK_MINI_MK3_V1,
     ]
     .iter()
     .filter_map(|t| Profile::from_json(t).ok())

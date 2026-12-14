@@ -81,3 +81,7 @@ brand/sources
 brand/fonts.json
 # Desde nu9ve-mcp 0.6.1 (core da1c0f5, 2026-12-08): sus pruebas de surface usan el cliente en Rust.
 rust/nu9ve-surface
+
+# Elementos de la suite (nu9ve-items-v1, core af4d29f, 2026-12-13): los enlaces de nüün pasan a elementos `link`, sus
+# anotaciones van como `annotation` y la Bandeja junta las carpetas de todas las apps.
+rust/nu9ve-items

@@ -30,9 +30,17 @@ public final class EngineClient: Sendable {
     }
 
     private let state = Mutex(State())
+    /// The clock of the backoff. Tests stop it, so a slow machine does not end a backoff early.
+    private let now: @Sendable () -> ContinuousClock.Instant
 
     public init(_ configuration: EngineConfiguration) {
         self.configuration = configuration
+        self.now = { .now }
+    }
+
+    init(_ configuration: EngineConfiguration, now: @escaping @Sendable () -> ContinuousClock.Instant) {
+        self.configuration = configuration
+        self.now = now
     }
 
     deinit {
@@ -44,6 +52,9 @@ public final class EngineClient: Sendable {
 
     /// The engine's process id, while it runs (for diagnostics).
     public var processIdentifier: Int32? { state.withLock { $0.connection?.processIdentifier } }
+
+    /// Requests written to the running process that still wait for their answer (for tests).
+    var writtenRequests: Int { state.withLock { $0.connection?.writtenRequests ?? 0 } }
 
     /// Starts the engine if needed and returns its handshake.
     @discardableResult
@@ -121,8 +132,9 @@ public final class EngineClient: Sendable {
                 return .ready(Ready(connection: connection, info: info))
             }
             if let starting = state.starting { return .wait(starting) }
-            if let retryAt = state.retryAt, retryAt > .now {
-                let seconds = Int((retryAt - .now).components.seconds) + 1
+            let now = self.now()
+            if let retryAt = state.retryAt, retryAt > now {
+                let seconds = Int(((retryAt - now) / .seconds(1)).rounded(.up))
                 throw EngineError(client: EngineError.Code.engineUnavailable,
                                   "The engine failed; next start in \(seconds) s.",
                                   details: ["retry_after_seconds": .number(EngineNumber(seconds))])
@@ -179,7 +191,7 @@ public final class EngineClient: Sendable {
         if state.failures > 0 {
             let steps = min(state.failures - 1, 30)
             let delay = min(configuration.maximumBackoff, configuration.backoff * Double(1 << steps))
-            state.retryAt = .now + delay
+            state.retryAt = now() + delay
         }
         state.failures += 1
     }

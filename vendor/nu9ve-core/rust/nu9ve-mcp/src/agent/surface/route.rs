@@ -5,8 +5,9 @@
 
 use nu9ve_midi::effect::{self, Effect, Face, Pixel, Read};
 use nu9ve_midi::{
-    ActionState, Argument, Color, DeviceMap, FeedbackKind, Gesture, Key, Kind as KeyKind, Light,
-    LightBoard, MapFile, Mapping, Message, Motion, Profile, Reader, Rgb, ZoneWhen,
+    ActionState, Argument, CatalogArgument, CatalogItem, Color, DeviceClass, DeviceMap, Discovery,
+    FeedbackKind, Gesture, ItemKind, Key, Kind as KeyKind, Light, LightBoard, MapFile, Mapping,
+    Message, Motion, Profile, Reader, Rgb, ZoneWhen,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,6 +59,8 @@ struct App {
     order: u64,
     focus: u64,
     catalog: BTreeMap<String, Item>,
+    /// The catalog in the app's order, for the default logic of controller-map §7.
+    ordered: Vec<CatalogItem>,
     states: BTreeMap<ActionKey, (ActionState, Option<Value>)>,
     toggles: BTreeMap<ActionKey, bool>,
     /// The devices whose page it was told it has, and whether that page is pinned.
@@ -157,6 +160,14 @@ pub struct Surface {
     present: BTreeSet<String>,
     /// Maps by (profile folder, app).
     maps: BTreeMap<(String, String), MapFile>,
+    /// Controller-map §7: the map of each (app, present port) whose file has `classes`, every layer resolved.
+    /// Rebuilt when an app, its catalog, a map or a port changes.
+    resolved: BTreeMap<(String, String), DeviceMap>,
+    /// Present sources that are not devices (a virtual port of another app, the IAC Driver): never opened
+    /// for `generic` (controller-map §7.5).
+    software: BTreeSet<String>,
+    /// What each open port with no known profile has sent, while an app maps it by `generic`.
+    discovered: BTreeMap<String, Discovery>,
     suite: SuiteFile,
     /// Apps whose recording signal is live in `recording`.
     recording: BTreeSet<String>,
@@ -271,6 +282,38 @@ fn catalog_of(v: &Value) -> BTreeMap<String, Item> {
     out
 }
 
+/// The catalog in the app's order: what the default logic of controller-map §7 walks.
+fn ordered_catalog(v: &Value) -> Vec<CatalogItem> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let id = item.get("id")?.as_str()?.to_owned();
+            let kind = match item.get("kind").and_then(Value::as_str) {
+                Some("continuous") => ItemKind::Continuous,
+                _ => ItemKind::Trigger,
+            };
+            let arguments = item
+                .get("arguments")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|a| {
+                    Some(CatalogArgument {
+                        value: a.get("value")?.as_str()?.to_owned(),
+                        title: None,
+                    })
+                })
+                .collect();
+            Some(CatalogItem {
+                id,
+                kind,
+                arguments,
+            })
+        })
+        .collect()
+}
+
 /// §4: the first message, checked. Returns the app, or why it is refused.
 fn hello_app(v: &Value) -> Result<App, &'static str> {
     if v.get("type").and_then(Value::as_str) != Some("hello") {
@@ -300,6 +343,7 @@ fn hello_app(v: &Value) -> Result<App, &'static str> {
         order: 0,
         focus: 0,
         catalog: catalog_of(v.get("catalog").unwrap_or(&Value::Null)),
+        ordered: ordered_catalog(v.get("catalog").unwrap_or(&Value::Null)),
         states: BTreeMap::new(),
         toggles: BTreeMap::new(),
         pages: BTreeMap::new(),
@@ -342,7 +386,11 @@ impl Surface {
     /// `match: "Launchpad Pro"` is in «Launchpad Pro Live Port» as well, which the profile does not list
     /// (two devices, and two sources connecting at once).
     fn device_map(&self, app: &App, port: &str) -> Option<&DeviceMap> {
-        self.map_of(app)?.devices.iter().find(|d| {
+        let file = self.map_of(app)?;
+        if !file.classes.is_empty() {
+            return self.resolved.get(&(app.name.clone(), port.to_owned()));
+        }
+        file.devices.iter().find(|d| {
             d.matches_port(port)
                 && d.profile.as_ref().is_none_or(|id| {
                     self.profiles
@@ -351,6 +399,42 @@ impl Surface {
                         .is_none_or(|p| p.matches(port))
                 })
         })
+    }
+
+    /// Controller-map §7: resolves the maps with `classes` for every present port. A port with a known profile
+    /// (its `ports`) takes the class of that profile. A device no profile names is mapped by an app with
+    /// `generic`, with the controls it has sent so far ([`Discovery`]); a software port only by a device entry.
+    fn resolve_maps(&mut self) {
+        let mut resolved = BTreeMap::new();
+        for app in self.apps.values() {
+            let Some(file) = self.map_of(app).filter(|f| !f.classes.is_empty()) else {
+                continue;
+            };
+            let generic = file.classes.iter().any(|c| c.class == DeviceClass::Generic);
+            for port in &self.present {
+                let known = self.profiles.iter().any(|p| p.matches(port));
+                let has_entry = file.devices.iter().any(|d| d.matches_port(port));
+                let device = !self.software.contains(port);
+                if !known && !has_entry && !(generic && device) {
+                    continue;
+                }
+                let discovered = (!known && device).then(|| {
+                    self.discovered
+                        .get(port)
+                        .map_or_else(|| Discovery::new().profile(), Discovery::profile)
+                });
+                if let Some(r) = nu9ve_midi::resolve(
+                    file,
+                    port,
+                    &self.profiles,
+                    discovered.as_ref(),
+                    &app.ordered,
+                ) {
+                    resolved.insert((app.name.clone(), port.clone()), r.device_map(port));
+                }
+            }
+        }
+        self.resolved = resolved;
     }
 
     /// §8: MIDI is open only while a connected app has a map turned on.
@@ -604,6 +688,7 @@ impl Surface {
         app.order = self.order;
         self.apps.insert(conn, app);
         self.apply_states(conn, v.get("states").unwrap_or(&Value::Null));
+        self.resolve_maps();
         out.push(send(
             conn,
             json!({"type":"welcome","contract":CONTRACT,"agent":super::super::install::VERSION,"devices":self.devices_json(),
@@ -645,7 +730,9 @@ impl Surface {
             Some("catalog") => {
                 if let Some(app) = self.apps.get_mut(&conn) {
                     app.catalog = catalog_of(v.get("catalog").unwrap_or(&Value::Null));
+                    app.ordered = ordered_catalog(v.get("catalog").unwrap_or(&Value::Null));
                 }
+                self.resolve_maps();
                 self.recompute()
             }
             Some("focus") => {
@@ -721,6 +808,7 @@ impl Surface {
                 d.page = None;
             }
         }
+        self.resolve_maps();
         self.recompute()
     }
 
@@ -734,6 +822,7 @@ impl Surface {
         }
         self.maps = maps;
         self.suite = suite;
+        self.resolve_maps();
         self.recompute()
     }
 
@@ -747,13 +836,28 @@ impl Surface {
     }
 
     pub fn port_connected(&mut self, name: &str) -> Vec<Out> {
+        self.source_connected(name, true)
+    }
+
+    /// A source appeared: `device` is false for a virtual port of another app or the IAC Driver
+    /// ([`nu9ve_midi::MidiSystem::is_device`]), which `generic` never opens.
+    pub fn source_connected(&mut self, name: &str, device: bool) -> Vec<Out> {
         self.present.insert(name.to_owned());
+        if device {
+            self.software.remove(name);
+        } else {
+            self.software.insert(name.to_owned());
+        }
+        self.resolve_maps();
         self.recompute()
     }
 
     pub fn port_gone(&mut self, name: &str) -> Vec<Out> {
         self.present.remove(name);
+        self.software.remove(name);
+        self.discovered.remove(name);
         self.devices.remove(name);
+        self.resolve_maps();
         let mut out = self.recompute();
         // It is gone: nothing to darken, only to tell.
         out.retain(|o| !matches!(o, Out::Midi(p, _) | Out::Close(p) if p == name));
@@ -763,7 +867,10 @@ impl Surface {
     /// The MIDI system closed (no app with a map left): every device is forgotten.
     pub fn midi_closed(&mut self) {
         self.present.clear();
+        self.software.clear();
+        self.discovered.clear();
         self.devices.clear();
+        self.resolved.clear();
     }
 
     /// Apps that have a map for `port`, in connection order.
@@ -915,6 +1022,8 @@ impl Surface {
             for app in self.apps.values_mut() {
                 app.pages.remove(&port);
             }
+            // No app maps it any more: what it taught is forgotten (§7.5, only while an app maps it).
+            self.discovered.remove(&port);
         }
         for port in &wanted {
             if self.devices.contains_key(port) {
@@ -944,7 +1053,12 @@ impl Surface {
                 port.clone(),
                 Device {
                     id,
-                    reader: Reader::new(profile.clone()),
+                    // A device without a known profile reads with what it has taught so far (§7.1).
+                    reader: Reader::new(
+                        profile
+                            .clone()
+                            .or_else(|| self.discovered.get(port.as_str()).map(Discovery::profile)),
+                    ),
                     profile,
                     board,
                     pinned: None,
@@ -1052,9 +1166,30 @@ impl Surface {
         if !device.mode_ok {
             return Vec::new();
         }
+        // Controller-map §7.1: a device without a known profile learns its controls as they are touched; a new
+        // control, or one whose mode changed, maps again before this message is read.
+        let mut out = Vec::new();
+        if device.profile.is_none()
+            && !self.software.contains(port)
+            && !self.profiles.iter().any(|p| p.matches(port))
+            && self
+                .discovered
+                .entry(port.to_owned())
+                .or_default()
+                .feed(message)
+        {
+            let profile = self.discovered[port].profile();
+            if let Some(device) = self.devices.get_mut(port) {
+                device.reader = Reader::new(Some(profile));
+            }
+            self.resolve_maps();
+            out.extend(self.recompute());
+        }
+        let Some(device) = self.devices.get_mut(port) else {
+            return out;
+        };
         let readings = device.reader.read(message, host_ns / 1_000_000);
         let id = device.id.clone();
-        let mut out = Vec::new();
         for reading in readings {
             let control = reading.control.as_deref();
             if control.is_some() && control == self.page_control(port) {

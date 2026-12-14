@@ -1,5 +1,5 @@
 // A test engine for the Swift client: nu9ve-engine-v1 over NDJSON, with methods that are slow,
-// crash, break the protocol or hold a lease. Only the package's tests run it.
+// wait for the next requests, crash, break the protocol or hold a lease. Only the package's tests run it.
 //
 //   nu9ve-engine-fixture serve [--contract <c>] [--protocol <p>] [--info-delay-ms <n>] [--crash-on-start]
 
@@ -56,7 +56,7 @@ func writeRaw(_ text: String) {
 }
 
 let ported = ["engine_info", "echo"]
-let native = ["sleep", "crash", "not_ported", "big", "fail", "lease", "lease_release", "garbage", "wrong_id", "pid"]
+let native = ["sleep", "hold", "crash", "not_ported", "big", "fail", "lease", "lease_release", "garbage", "wrong_id", "pid"]
 
 @MainActor func dispatch(_ method: String, _ params: EngineObject, id: EngineValue) -> Answer? {
     switch method {
@@ -75,6 +75,12 @@ let native = ["sleep", "crash", "not_ported", "big", "fail", "lease", "lease_rel
         let ms = params["ms"]?.numberValue?.int ?? 0
         usleep(UInt32(ms) * 1000)
         return .success(["slept": .number(EngineNumber(ms))])
+    case "hold":
+        // Answers once `lines` more requests have arrived (or at EOF), then answers those in order:
+        // the tests order calls by what the engine has received, not by sleeping.
+        let lines = params["lines"]?.numberValue?.int ?? 1
+        while ahead.count < lines, let line = readLine() { ahead.append(line) }
+        return .success(["held": .number(EngineNumber(ahead.count))])
     case "crash":
         exit(3)
     case "not_ported":
@@ -132,16 +138,29 @@ let native = ["sleep", "crash", "not_ported", "big", "fail", "lease", "lease_rel
 }
 
 // Bounded reading: a line over 1 MiB is answered request_too_large and discarded to its newline.
-var line = [UInt8]()
-var discarding = false
-let chunk = UnsafeMutablePointer<UInt8>.allocate(capacity: 1 << 16)
-while true {
-    let count = read(0, chunk, 1 << 16)
-    if count < 0, errno == EINTR { continue }
-    if count <= 0 { break }
-    for byte in UnsafeBufferPointer(start: chunk, count: count) {
+let chunkSize = 1 << 16
+let chunk = UnsafeMutablePointer<UInt8>.allocate(capacity: chunkSize)
+var chunkStart = 0
+var chunkEnd = 0
+/// Lines `hold` read before answering; they are answered next, in order.
+var ahead: [[UInt8]] = []
+
+/// The next request line that is not blank, or nil at EOF.
+@MainActor func readLine() -> [UInt8]? {
+    var line = [UInt8]()
+    var discarding = false
+    while true {
+        if chunkStart == chunkEnd {
+            let count = read(0, chunk, chunkSize)
+            if count < 0, errno == EINTR { continue }
+            if count <= 0 { return nil }
+            chunkStart = 0
+            chunkEnd = count
+        }
+        let byte = chunk[chunkStart]
+        chunkStart += 1
         if byte == 0x0A {
-            if !discarding, line.contains(where: { ![0x20, 0x09, 0x0D, 0x0B, 0x0C].contains($0) }) { answer(line) }
+            if !discarding, line.contains(where: { ![0x20, 0x09, 0x0D, 0x0B, 0x0C].contains($0) }) { return line }
             line.removeAll(keepingCapacity: true)
             discarding = false
         } else if !discarding {
@@ -154,6 +173,8 @@ while true {
         }
     }
 }
+
+while let line = ahead.isEmpty ? readLine() : ahead.removeFirst() { answer(line) }
 // EOF releases what a lease held.
 if let leasePath { try? FileManager.default.removeItem(atPath: leasePath) }
 exit(0)

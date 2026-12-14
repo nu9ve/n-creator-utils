@@ -17,6 +17,7 @@
     10
   ],
   "pageControl": "top-5",
+  "class": "grid",
   "feedback": {
     "kind": "palette",
     "allControls": true,
@@ -60,6 +61,7 @@
   "controls": [
     {
       "id": "top-1",
+      "role": "top-1",
       "label": "Top 1 · Up",
       "kind": "cc",
       "channel": 1,
@@ -75,6 +77,7 @@
     },
     {
       "id": "top-2",
+      "role": "top-2",
       "label": "Top 2 · Down",
       "kind": "cc",
       "channel": 1,
@@ -90,6 +93,7 @@
     },
     {
       "id": "top-3",
+      "role": "top-3",
       "label": "Top 3 · Left",
       "kind": "cc",
       "channel": 1,
@@ -105,6 +109,7 @@
     },
     {
       "id": "top-4",
+      "role": "top-4",
       "label": "Top 4 · Right",
       "kind": "cc",
       "channel": 1,
@@ -120,6 +125,7 @@
     },
     {
       "id": "top-5",
+      "role": "top-5",
       "label": "Top 5 · Session",
       "kind": "cc",
       "channel": 1,
@@ -135,6 +141,7 @@
     },
     {
       "id": "top-6",
+      "role": "top-6",
       "label": "Top 6 · Note",
       "kind": "cc",
       "channel": 1,
@@ -150,6 +157,7 @@
     },
     {
       "id": "top-7",
+      "role": "top-7",
       "label": "Top 7 · Device",
       "kind": "cc",
       "channel": 1,
@@ -165,6 +173,7 @@
     },
     {
       "id": "top-8",
+      "role": "top-8",
       "label": "Top 8 · User",
       "kind": "cc",
       "channel": 1,
@@ -180,6 +189,7 @@
     },
     {
       "id": "left-1",
+      "role": "left-1",
       "label": "Left 1 · Shift",
       "kind": "cc",
       "channel": 1,
@@ -195,6 +205,7 @@
     },
     {
       "id": "left-2",
+      "role": "left-2",
       "label": "Left 2 · Click",
       "kind": "cc",
       "channel": 1,
@@ -210,6 +221,7 @@
     },
     {
       "id": "left-3",
+      "role": "left-3",
       "label": "Left 3 · Undo",
       "kind": "cc",
       "channel": 1,
@@ -225,6 +237,7 @@
     },
     {
       "id": "left-4",
+      "role": "left-4",
       "label": "Left 4 · Delete",
       "kind": "cc",
       "channel": 1,
@@ -240,6 +253,7 @@
     },
     {
       "id": "left-5",
+      "role": "left-5",
       "label": "Left 5 · Quantise",
       "kind": "cc",
       "channel": 1,
@@ -255,6 +269,7 @@
     },
     {
       "id": "left-6",
+      "role": "left-6",
       "label": "Left 6 · Duplicate",
       "kind": "cc",
       "channel": 1,
@@ -270,6 +285,7 @@
     },
     {
       "id": "left-7",
+      "role": "left-7",
       "label": "Left 7 · Double",
       "kind": "cc",
       "channel": 1,
@@ -285,6 +301,7 @@
     },
     {
       "id": "left-8",
+      "role": "left-8",
       "label": "Left 8 · Record",
       "kind": "cc",
       "channel": 1,
@@ -300,6 +317,7 @@
     },
     {
       "id": "pad-1-1",
+      "role": "pad-1-1",
       "label": "Pad 1·1",
       "kind": "note",
       "channel": 1,
@@ -315,6 +333,7 @@
     },
     {
       "id": "pad-1-2",
+      "role": "pad-1-2",
       "label": "Pad 1·2",
       "kind": "note",
       "channel": 1,
@@ -330,6 +349,7 @@
     },
     {
       "id": "pad-1-3",
+      "role": "pad-1-3",
       "label": "Pad 1·3",
       "kind": "note",
       "channel": 1,
@@ -345,6 +365,7 @@
     },
     {
       "id": "pad-1-4",
+      "role": "pad-1-4",
       "label": "Pad 1·4",
       "kind": "note",
       "channel": 1,
@@ -360,6 +381,7 @@
     },
     {
       "id": "pad-1-5",
+      "role": "pad-1-5",
       "label": "Pad 1·5",
       "kind": "note",
       "channel": 1,
@@ -375,6 +397,7 @@
     },
     {
       "id": "pad-1-6",
+      "role": "pad-1-6",
       "label": "Pad 1·6",
       "kind": "note",
       "channel": 1,
@@ -390,6 +413,7 @@
     },
     {
       "id": "pad-1-7",
+      "role": "pad-1-7",
       "label": "Pad 1·7",
       "kind": "note",
       "channel": 1,
@@ -405,6 +429,7 @@
     },
     {
       "id": "pad-1-8",
+      "role": "pad-1-8",
       "label": "Pad 1·8",
       "kind": "note",
       "channel": 1,
@@ -420,6 +445,7 @@
     },
     {
       "id": "pad-2-1",
+      "role": "pad-2-1",
       "label": "Pad 2·1",
       "kind": "note",
       "channel": 1,
@@ -435,6 +461,7 @@
     },
     {
       "id": "pad-2-2",
+      "role": "pad-2-2",
       "label": "Pad 2·2",
       "kind": "note",
       "channel": 1,
@@ -450,6 +477,7 @@
     },
     {
       "id": "pad-2-3",
+      "role": "pad-2-3",
       "label": "Pad 2·3",
       "kind": "note",
       "channel": 1,
@@ -465,6 +493,7 @@
     },
     {
       "id": "pad-2-4",
+      "role": "pad-2-4",
       "label": "Pad 2·4",
       "kind": "note",
       "channel": 1,
@@ -480,6 +509,7 @@
     },
     {
       "id": "pad-2-5",
+      "role": "pad-2-5",
       "label": "Pad 2·5",
       "kind": "note",
       "channel": 1,
@@ -495,6 +525,7 @@
     },
     {
       "id": "pad-2-6",
+      "role": "pad-2-6",
       "label": "Pad 2·6",
       "kind": "note",
       "channel": 1,
@@ -510,6 +541,7 @@
     },
     {
       "id": "pad-2-7",
+      "role": "pad-2-7",
       "label": "Pad 2·7",
       "kind": "note",
       "channel": 1,
@@ -525,6 +557,7 @@
     },
     {
       "id": "pad-2-8",
+      "role": "pad-2-8",
       "label": "Pad 2·8",
       "kind": "note",
       "channel": 1,
@@ -540,6 +573,7 @@
     },
     {
       "id": "pad-3-1",
+      "role": "pad-3-1",
       "label": "Pad 3·1",
       "kind": "note",
       "channel": 1,
@@ -555,6 +589,7 @@
     },
     {
       "id": "pad-3-2",
+      "role": "pad-3-2",
       "label": "Pad 3·2",
       "kind": "note",
       "channel": 1,
@@ -570,6 +605,7 @@
     },
     {
       "id": "pad-3-3",
+      "role": "pad-3-3",
       "label": "Pad 3·3",
       "kind": "note",
       "channel": 1,
@@ -585,6 +621,7 @@
     },
     {
       "id": "pad-3-4",
+      "role": "pad-3-4",
       "label": "Pad 3·4",
       "kind": "note",
       "channel": 1,
@@ -600,6 +637,7 @@
     },
     {
       "id": "pad-3-5",
+      "role": "pad-3-5",
       "label": "Pad 3·5",
       "kind": "note",
       "channel": 1,
@@ -615,6 +653,7 @@
     },
     {
       "id": "pad-3-6",
+      "role": "pad-3-6",
       "label": "Pad 3·6",
       "kind": "note",
       "channel": 1,
@@ -630,6 +669,7 @@
     },
     {
       "id": "pad-3-7",
+      "role": "pad-3-7",
       "label": "Pad 3·7",
       "kind": "note",
       "channel": 1,
@@ -645,6 +685,7 @@
     },
     {
       "id": "pad-3-8",
+      "role": "pad-3-8",
       "label": "Pad 3·8",
       "kind": "note",
       "channel": 1,
@@ -660,6 +701,7 @@
     },
     {
       "id": "pad-4-1",
+      "role": "pad-4-1",
       "label": "Pad 4·1",
       "kind": "note",
       "channel": 1,
@@ -675,6 +717,7 @@
     },
     {
       "id": "pad-4-2",
+      "role": "pad-4-2",
       "label": "Pad 4·2",
       "kind": "note",
       "channel": 1,
@@ -690,6 +733,7 @@
     },
     {
       "id": "pad-4-3",
+      "role": "pad-4-3",
       "label": "Pad 4·3",
       "kind": "note",
       "channel": 1,
@@ -705,6 +749,7 @@
     },
     {
       "id": "pad-4-4",
+      "role": "pad-4-4",
       "label": "Pad 4·4",
       "kind": "note",
       "channel": 1,
@@ -720,6 +765,7 @@
     },
     {
       "id": "pad-4-5",
+      "role": "pad-4-5",
       "label": "Pad 4·5",
       "kind": "note",
       "channel": 1,
@@ -735,6 +781,7 @@
     },
     {
       "id": "pad-4-6",
+      "role": "pad-4-6",
       "label": "Pad 4·6",
       "kind": "note",
       "channel": 1,
@@ -750,6 +797,7 @@
     },
     {
       "id": "pad-4-7",
+      "role": "pad-4-7",
       "label": "Pad 4·7",
       "kind": "note",
       "channel": 1,
@@ -765,6 +813,7 @@
     },
     {
       "id": "pad-4-8",
+      "role": "pad-4-8",
       "label": "Pad 4·8",
       "kind": "note",
       "channel": 1,
@@ -780,6 +829,7 @@
     },
     {
       "id": "pad-5-1",
+      "role": "pad-5-1",
       "label": "Pad 5·1",
       "kind": "note",
       "channel": 1,
@@ -795,6 +845,7 @@
     },
     {
       "id": "pad-5-2",
+      "role": "pad-5-2",
       "label": "Pad 5·2",
       "kind": "note",
       "channel": 1,
@@ -810,6 +861,7 @@
     },
     {
       "id": "pad-5-3",
+      "role": "pad-5-3",
       "label": "Pad 5·3",
       "kind": "note",
       "channel": 1,
@@ -825,6 +877,7 @@
     },
     {
       "id": "pad-5-4",
+      "role": "pad-5-4",
       "label": "Pad 5·4",
       "kind": "note",
       "channel": 1,
@@ -840,6 +893,7 @@
     },
     {
       "id": "pad-5-5",
+      "role": "pad-5-5",
       "label": "Pad 5·5",
       "kind": "note",
       "channel": 1,
@@ -855,6 +909,7 @@
     },
     {
       "id": "pad-5-6",
+      "role": "pad-5-6",
       "label": "Pad 5·6",
       "kind": "note",
       "channel": 1,
@@ -870,6 +925,7 @@
     },
     {
       "id": "pad-5-7",
+      "role": "pad-5-7",
       "label": "Pad 5·7",
       "kind": "note",
       "channel": 1,
@@ -885,6 +941,7 @@
     },
     {
       "id": "pad-5-8",
+      "role": "pad-5-8",
       "label": "Pad 5·8",
       "kind": "note",
       "channel": 1,
@@ -900,6 +957,7 @@
     },
     {
       "id": "pad-6-1",
+      "role": "pad-6-1",
       "label": "Pad 6·1",
       "kind": "note",
       "channel": 1,
@@ -915,6 +973,7 @@
     },
     {
       "id": "pad-6-2",
+      "role": "pad-6-2",
       "label": "Pad 6·2",
       "kind": "note",
       "channel": 1,
@@ -930,6 +989,7 @@
     },
     {
       "id": "pad-6-3",
+      "role": "pad-6-3",
       "label": "Pad 6·3",
       "kind": "note",
       "channel": 1,
@@ -945,6 +1005,7 @@
     },
     {
       "id": "pad-6-4",
+      "role": "pad-6-4",
       "label": "Pad 6·4",
       "kind": "note",
       "channel": 1,
@@ -960,6 +1021,7 @@
     },
     {
       "id": "pad-6-5",
+      "role": "pad-6-5",
       "label": "Pad 6·5",
       "kind": "note",
       "channel": 1,
@@ -975,6 +1037,7 @@
     },
     {
       "id": "pad-6-6",
+      "role": "pad-6-6",
       "label": "Pad 6·6",
       "kind": "note",
       "channel": 1,
@@ -990,6 +1053,7 @@
     },
     {
       "id": "pad-6-7",
+      "role": "pad-6-7",
       "label": "Pad 6·7",
       "kind": "note",
       "channel": 1,
@@ -1005,6 +1069,7 @@
     },
     {
       "id": "pad-6-8",
+      "role": "pad-6-8",
       "label": "Pad 6·8",
       "kind": "note",
       "channel": 1,
@@ -1020,6 +1085,7 @@
     },
     {
       "id": "pad-7-1",
+      "role": "pad-7-1",
       "label": "Pad 7·1",
       "kind": "note",
       "channel": 1,
@@ -1035,6 +1101,7 @@
     },
     {
       "id": "pad-7-2",
+      "role": "pad-7-2",
       "label": "Pad 7·2",
       "kind": "note",
       "channel": 1,
@@ -1050,6 +1117,7 @@
     },
     {
       "id": "pad-7-3",
+      "role": "pad-7-3",
       "label": "Pad 7·3",
       "kind": "note",
       "channel": 1,
@@ -1065,6 +1133,7 @@
     },
     {
       "id": "pad-7-4",
+      "role": "pad-7-4",
       "label": "Pad 7·4",
       "kind": "note",
       "channel": 1,
@@ -1080,6 +1149,7 @@
     },
     {
       "id": "pad-7-5",
+      "role": "pad-7-5",
       "label": "Pad 7·5",
       "kind": "note",
       "channel": 1,
@@ -1095,6 +1165,7 @@
     },
     {
       "id": "pad-7-6",
+      "role": "pad-7-6",
       "label": "Pad 7·6",
       "kind": "note",
       "channel": 1,
@@ -1110,6 +1181,7 @@
     },
     {
       "id": "pad-7-7",
+      "role": "pad-7-7",
       "label": "Pad 7·7",
       "kind": "note",
       "channel": 1,
@@ -1125,6 +1197,7 @@
     },
     {
       "id": "pad-7-8",
+      "role": "pad-7-8",
       "label": "Pad 7·8",
       "kind": "note",
       "channel": 1,
@@ -1140,6 +1213,7 @@
     },
     {
       "id": "pad-8-1",
+      "role": "pad-8-1",
       "label": "Pad 8·1",
       "kind": "note",
       "channel": 1,
@@ -1155,6 +1229,7 @@
     },
     {
       "id": "pad-8-2",
+      "role": "pad-8-2",
       "label": "Pad 8·2",
       "kind": "note",
       "channel": 1,
@@ -1170,6 +1245,7 @@
     },
     {
       "id": "pad-8-3",
+      "role": "pad-8-3",
       "label": "Pad 8·3",
       "kind": "note",
       "channel": 1,
@@ -1185,6 +1261,7 @@
     },
     {
       "id": "pad-8-4",
+      "role": "pad-8-4",
       "label": "Pad 8·4",
       "kind": "note",
       "channel": 1,
@@ -1200,6 +1277,7 @@
     },
     {
       "id": "pad-8-5",
+      "role": "pad-8-5",
       "label": "Pad 8·5",
       "kind": "note",
       "channel": 1,
@@ -1215,6 +1293,7 @@
     },
     {
       "id": "pad-8-6",
+      "role": "pad-8-6",
       "label": "Pad 8·6",
       "kind": "note",
       "channel": 1,
@@ -1230,6 +1309,7 @@
     },
     {
       "id": "pad-8-7",
+      "role": "pad-8-7",
       "label": "Pad 8·7",
       "kind": "note",
       "channel": 1,
@@ -1245,6 +1325,7 @@
     },
     {
       "id": "pad-8-8",
+      "role": "pad-8-8",
       "label": "Pad 8·8",
       "kind": "note",
       "channel": 1,
@@ -1260,6 +1341,7 @@
     },
     {
       "id": "right-1",
+      "role": "right-1",
       "label": "Right 1 · Scene 1",
       "kind": "cc",
       "channel": 1,
@@ -1275,6 +1357,7 @@
     },
     {
       "id": "right-2",
+      "role": "right-2",
       "label": "Right 2 · Scene 2",
       "kind": "cc",
       "channel": 1,
@@ -1290,6 +1373,7 @@
     },
     {
       "id": "right-3",
+      "role": "right-3",
       "label": "Right 3 · Scene 3",
       "kind": "cc",
       "channel": 1,
@@ -1305,6 +1389,7 @@
     },
     {
       "id": "right-4",
+      "role": "right-4",
       "label": "Right 4 · Scene 4",
       "kind": "cc",
       "channel": 1,
@@ -1320,6 +1405,7 @@
     },
     {
       "id": "right-5",
+      "role": "right-5",
       "label": "Right 5 · Scene 5",
       "kind": "cc",
       "channel": 1,
@@ -1335,6 +1421,7 @@
     },
     {
       "id": "right-6",
+      "role": "right-6",
       "label": "Right 6 · Scene 6",
       "kind": "cc",
       "channel": 1,
@@ -1350,6 +1437,7 @@
     },
     {
       "id": "right-7",
+      "role": "right-7",
       "label": "Right 7 · Scene 7",
       "kind": "cc",
       "channel": 1,
@@ -1365,6 +1453,7 @@
     },
     {
       "id": "right-8",
+      "role": "right-8",
       "label": "Right 8 · Scene 8",
       "kind": "cc",
       "channel": 1,
@@ -1380,6 +1469,7 @@
     },
     {
       "id": "bottom-1",
+      "role": "bottom-1",
       "label": "Bottom 1 · Record Arm",
       "kind": "cc",
       "channel": 1,
@@ -1395,6 +1485,7 @@
     },
     {
       "id": "bottom-2",
+      "role": "bottom-2",
       "label": "Bottom 2 · Track Select",
       "kind": "cc",
       "channel": 1,
@@ -1410,6 +1501,7 @@
     },
     {
       "id": "bottom-3",
+      "role": "bottom-3",
       "label": "Bottom 3 · Mute",
       "kind": "cc",
       "channel": 1,
@@ -1425,6 +1517,7 @@
     },
     {
       "id": "bottom-4",
+      "role": "bottom-4",
       "label": "Bottom 4 · Solo",
       "kind": "cc",
       "channel": 1,
@@ -1440,6 +1533,7 @@
     },
     {
       "id": "bottom-5",
+      "role": "bottom-5",
       "label": "Bottom 5 · Volume",
       "kind": "cc",
       "channel": 1,
@@ -1455,6 +1549,7 @@
     },
     {
       "id": "bottom-6",
+      "role": "bottom-6",
       "label": "Bottom 6 · Pan",
       "kind": "cc",
       "channel": 1,
@@ -1470,6 +1565,7 @@
     },
     {
       "id": "bottom-7",
+      "role": "bottom-7",
       "label": "Bottom 7 · Sends",
       "kind": "cc",
       "channel": 1,
@@ -1485,6 +1581,7 @@
     },
     {
       "id": "bottom-8",
+      "role": "bottom-8",
       "label": "Bottom 8 · Stop Clip",
       "kind": "cc",
       "channel": 1,

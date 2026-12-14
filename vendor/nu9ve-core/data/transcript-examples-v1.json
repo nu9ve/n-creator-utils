@@ -1,0 +1,1009 @@
+{
+  "contract": "contracts/nu9ve-transcript-v1.md",
+  "regenerate": "python3 -I scripts/transcript-examples.py",
+  "note": "records: a transcript document as text, with every PAD marker replaced by pad times 'a' first; problem null means valid and in normal form (§2.4); normals: a document that passes every check but the normal form, and its normal form (§3), compared by value (1 equals 1.0); captions: one line of captions.ndjson (§4); views: what a viewer shows after reading lines in order (§4).",
+  "records": [
+    {
+      "name": "a full transcript",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "the minimal transcript (nothing said)",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 0, \"text\": \"\", \"words\": [], \"segments\": []}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "unknown fields are kept and ignored",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}], \"x-example-app\": {\"cues\": [1, 2]}, \"capabilities\": {\"word_timestamps\": true}}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "unknown fields in a row are kept and ignored",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98, \"channel\": \"left\"}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95, \"channel\": \"left\"}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null, \"channel\": \"left\"}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\", \"channel\": \"left\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\", \"channel\": \"left\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "integer times are numbers",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4, \"text\": \"Hola\", \"words\": [], \"segments\": [{\"start\": 0, \"end\": 2, \"text\": \"Hola\"}], \"events\": []}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "events may be absent",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}]}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "optional fields may be null",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": null, \"provider\": null, \"model\": null, \"revision\": null, \"epoch_us\": null, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "a text with lines",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola,\\nesto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "a byte order mark",
+      "text": "﻿{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bom"
+    },
+    {
+      "name": "not JSON",
+      "text": "{\"contract\": ",
+      "pad": 0,
+      "problem": "not_json"
+    },
+    {
+      "name": "NaN is not JSON",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": NaN, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "not_json"
+    },
+    {
+      "name": "a list",
+      "text": "[]",
+      "pad": 0,
+      "problem": "not_object"
+    },
+    {
+      "name": "no contract",
+      "text": "{\"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "missing_contract"
+    },
+    {
+      "name": "no duration",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "missing_duration"
+    },
+    {
+      "name": "no text",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "missing_text"
+    },
+    {
+      "name": "no words",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "missing_words"
+    },
+    {
+      "name": "no segments",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "missing_segments"
+    },
+    {
+      "name": "another contract",
+      "text": "{\"contract\": \"nu9ve-transcript/2\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "unknown_contract"
+    },
+    {
+      "name": "a negative duration",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": -1, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_duration"
+    },
+    {
+      "name": "a duration as text",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": \"4.2\", \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_duration"
+    },
+    {
+      "name": "a boolean duration",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": true, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_duration"
+    },
+    {
+      "name": "a language with an underscore",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es_MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_language"
+    },
+    {
+      "name": "a provider with capitals",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"Qwen\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_provider"
+    },
+    {
+      "name": "an empty model",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_model"
+    },
+    {
+      "name": "a model with a newline",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"a\\nb\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_model"
+    },
+    {
+      "name": "an empty revision",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": \"\", \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_revision"
+    },
+    {
+      "name": "a negative epoch",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": -1, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_epoch"
+    },
+    {
+      "name": "a decimal epoch",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1.5, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_epoch"
+    },
+    {
+      "name": "a text that is not text",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": null, \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_text"
+    },
+    {
+      "name": "a word without end",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.1, \"word\": \"Hola\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_words"
+    },
+    {
+      "name": "a word as a number",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.1, \"end\": 0.2, \"word\": 1}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_words"
+    },
+    {
+      "name": "a confidence over one",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 1.5}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_words"
+    },
+    {
+      "name": "an empty speaker",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98, \"speaker_id\": \"\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_words"
+    },
+    {
+      "name": "words that are not a list",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": {}, \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_words"
+    },
+    {
+      "name": "a segment without text",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.1, \"end\": 0.2}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_segments"
+    },
+    {
+      "name": "an event without kind",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "bad_events"
+    },
+    {
+      "name": "an event kind with a newline",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"a\\nb\", \"text\": \"x\"}]}",
+      "pad": 0,
+      "problem": "bad_events"
+    },
+    {
+      "name": "an event keeps its text and kind as they are",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \" MUSIC \", \"text\": \" [risas] \"}]}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "words out of order",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "not_canonical"
+    },
+    {
+      "name": "a word with spaces around it",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \" Hola, \", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "not_canonical"
+    },
+    {
+      "name": "a word after the end of the audio",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 1.0, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "not_canonical"
+    },
+    {
+      "name": "words without segments",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "not_canonical"
+    },
+    {
+      "name": "an empty text with segments",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 0,
+      "problem": "not_canonical"
+    },
+    {
+      "name": "a word that lasts nothing",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"a\", \"words\": [{\"start\": 0.5, \"end\": 0.5, \"word\": \"a\"}], \"segments\": [{\"start\": 0.5, \"end\": 0.501, \"text\": \"a\"}], \"events\": []}",
+      "pad": 0,
+      "problem": "not_canonical"
+    },
+    {
+      "name": "a document over its limit",
+      "text": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"@PAD@\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "pad": 67108864,
+      "problem": "too_large"
+    }
+  ],
+  "normals": [
+    {
+      "name": "already normal",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"language\": \"es-MX\", \"provider\": \"qwen3_asr_mlx\", \"model\": \"mlx-community/Qwen3-ASR-1.7B-8bit\", \"revision\": null, \"epoch_us\": 1765648931000000, \"duration\": 4.2, \"text\": \"Hola, esto es una nota.\", \"words\": [{\"start\": 0.12, \"end\": 0.5, \"word\": \"Hola,\", \"confidence\": 0.98}, {\"start\": 0.6, \"end\": 0.8, \"word\": \"esto\", \"confidence\": 0.95}, {\"start\": 0.82, \"end\": 0.95, \"word\": \"es\", \"confidence\": null}, {\"start\": 1.0, \"end\": 1.1, \"word\": \"una\", \"speaker_id\": \"a\"}, {\"start\": 1.12, \"end\": 1.6, \"word\": \"nota.\", \"speaker_id\": \"a\"}], \"segments\": [{\"start\": 0.12, \"end\": 1.6, \"text\": \"Hola, esto es una nota.\"}], \"events\": [{\"start\": 2.0, \"end\": 2.5, \"kind\": \"laughter\", \"text\": \"[risas]\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "language": "es-MX",
+        "provider": "qwen3_asr_mlx",
+        "model": "mlx-community/Qwen3-ASR-1.7B-8bit",
+        "revision": null,
+        "epoch_us": 1765648931000000,
+        "duration": 4.2,
+        "text": "Hola, esto es una nota.",
+        "words": [
+          {
+            "start": 0.12,
+            "end": 0.5,
+            "word": "Hola,",
+            "confidence": 0.98
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "word": "esto",
+            "confidence": 0.95
+          },
+          {
+            "start": 0.82,
+            "end": 0.95,
+            "word": "es",
+            "confidence": null
+          },
+          {
+            "start": 1.0,
+            "end": 1.1,
+            "word": "una",
+            "speaker_id": "a"
+          },
+          {
+            "start": 1.12,
+            "end": 1.6,
+            "word": "nota.",
+            "speaker_id": "a"
+          }
+        ],
+        "segments": [
+          {
+            "start": 0.12,
+            "end": 1.6,
+            "text": "Hola, esto es una nota."
+          }
+        ],
+        "events": [
+          {
+            "start": 2.0,
+            "end": 2.5,
+            "kind": "laughter",
+            "text": "[risas]"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rows are sorted by start, then end, keeping the order of equal times",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 2.0, \"end\": 2.4, \"word\": \"tres\"}, {\"start\": 1.0, \"end\": 1.5, \"word\": \"uno\"}, {\"start\": 1.0, \"end\": 1.2, \"word\": \"dos\"}, {\"start\": 1.0, \"end\": 1.2, \"word\": \"otra\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "dos otra uno tres",
+        "segments": [
+          {
+            "start": 1.0,
+            "end": 2.4,
+            "text": "dos otra uno tres"
+          }
+        ],
+        "words": [
+          {
+            "start": 1.0,
+            "end": 1.2,
+            "word": "dos"
+          },
+          {
+            "start": 1.0,
+            "end": 1.2,
+            "word": "otra"
+          },
+          {
+            "start": 1.0,
+            "end": 1.5,
+            "word": "uno"
+          },
+          {
+            "start": 2.0,
+            "end": 2.4,
+            "word": "tres"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "times are clamped into the audio",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 2.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": -0.3, \"end\": 0.2, \"word\": \"antes\"}, {\"start\": 1.8, \"end\": 2.6, \"word\": \"después\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 2.0,
+        "text": "antes después",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "text": "antes"
+          },
+          {
+            "start": 1.8,
+            "end": 2.0,
+            "text": "después"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "word": "antes"
+          },
+          {
+            "start": 1.8,
+            "end": 2.0,
+            "word": "después"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "rows are sorted by their clamped times",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": -1.0, \"end\": 0.5, \"word\": \"antes\"}, {\"start\": 0.0, \"end\": 0.2, \"word\": \"después\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "después antes",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 0.5,
+            "text": "después antes"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "word": "después"
+          },
+          {
+            "start": 0.0,
+            "end": 0.5,
+            "word": "antes"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "a row that ends before it starts lasts one millisecond",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 1.0, \"end\": 0.5, \"word\": \"al revés\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "al revés",
+        "segments": [
+          {
+            "start": 1.0,
+            "end": 1.001,
+            "text": "al revés"
+          }
+        ],
+        "words": [
+          {
+            "start": 1.0,
+            "end": 1.001,
+            "word": "al revés"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "a word at the very end is dropped",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 2.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 1.0, \"end\": 1.5, \"word\": \"queda\"}, {\"start\": 2.0, \"end\": 2.0, \"word\": \"fuera\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 2.0,
+        "text": "queda",
+        "segments": [
+          {
+            "start": 1.0,
+            "end": 1.5,
+            "text": "queda"
+          }
+        ],
+        "words": [
+          {
+            "start": 1.0,
+            "end": 1.5,
+            "word": "queda"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "with no duration, times are not clamped above",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 30.0, \"end\": 31.0, \"word\": \"lejos\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 0,
+        "text": "lejos",
+        "segments": [
+          {
+            "start": 30.0,
+            "end": 31.0,
+            "text": "lejos"
+          }
+        ],
+        "words": [
+          {
+            "start": 30.0,
+            "end": 31.0,
+            "word": "lejos"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "empty and blank rows are dropped",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 0.1, \"end\": 0.2, \"word\": \"\"}, {\"start\": 0.3, \"end\": 0.4, \"word\": \" 　 \"}, {\"start\": 0.5, \"end\": 0.6, \"word\": \"sí\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "sí",
+        "segments": [
+          {
+            "start": 0.5,
+            "end": 0.6,
+            "text": "sí"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.5,
+            "end": 0.6,
+            "word": "sí"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "control characters become spaces and the ends are trimmed",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 0.1, \"end\": 0.2, \"word\": \"\\tho\\nla \"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "ho la",
+        "segments": [
+          {
+            "start": 0.1,
+            "end": 0.2,
+            "text": "ho la"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.1,
+            "end": 0.2,
+            "word": "ho la"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "segments come from words: a long gap starts a new one",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 0.0, \"end\": 0.4, \"word\": \"uno\"}, {\"start\": 0.5, \"end\": 0.9, \"word\": \"dos\"}, {\"start\": 1.9, \"end\": 2.3, \"word\": \"tres\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "uno dos tres",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 0.9,
+            "text": "uno dos"
+          },
+          {
+            "start": 1.9,
+            "end": 2.3,
+            "text": "tres"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.0,
+            "end": 0.4,
+            "word": "uno"
+          },
+          {
+            "start": 0.5,
+            "end": 0.9,
+            "word": "dos"
+          },
+          {
+            "start": 1.9,
+            "end": 2.3,
+            "word": "tres"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "a gap of exactly the limit stays in the segment",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 0.0, \"end\": 0.1, \"word\": \"uno\"}, {\"start\": 1.0, \"end\": 1.5, \"word\": \"dos\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "uno dos",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 1.5,
+            "text": "uno dos"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.0,
+            "end": 0.1,
+            "word": "uno"
+          },
+          {
+            "start": 1.0,
+            "end": 1.5,
+            "word": "dos"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "segments come from words: a long segment is cut",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 20.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 0.0, \"end\": 0.8, \"word\": \"p0\"}, {\"start\": 1.0, \"end\": 1.8, \"word\": \"p1\"}, {\"start\": 2.0, \"end\": 2.8, \"word\": \"p2\"}, {\"start\": 3.0, \"end\": 3.8, \"word\": \"p3\"}, {\"start\": 4.0, \"end\": 4.8, \"word\": \"p4\"}, {\"start\": 5.0, \"end\": 5.8, \"word\": \"p5\"}, {\"start\": 6.0, \"end\": 6.8, \"word\": \"p6\"}, {\"start\": 7.0, \"end\": 7.8, \"word\": \"p7\"}, {\"start\": 8.0, \"end\": 8.8, \"word\": \"p8\"}, {\"start\": 9.0, \"end\": 9.8, \"word\": \"p9\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 20.0,
+        "text": "p0 p1 p2 p3 p4 p5 p6 p7 p8 p9",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 7.8,
+            "text": "p0 p1 p2 p3 p4 p5 p6 p7"
+          },
+          {
+            "start": 8.0,
+            "end": 9.8,
+            "text": "p8 p9"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.0,
+            "end": 0.8,
+            "word": "p0"
+          },
+          {
+            "start": 1.0,
+            "end": 1.8,
+            "word": "p1"
+          },
+          {
+            "start": 2.0,
+            "end": 2.8,
+            "word": "p2"
+          },
+          {
+            "start": 3.0,
+            "end": 3.8,
+            "word": "p3"
+          },
+          {
+            "start": 4.0,
+            "end": 4.8,
+            "word": "p4"
+          },
+          {
+            "start": 5.0,
+            "end": 5.8,
+            "word": "p5"
+          },
+          {
+            "start": 6.0,
+            "end": 6.8,
+            "word": "p6"
+          },
+          {
+            "start": 7.0,
+            "end": 7.8,
+            "word": "p7"
+          },
+          {
+            "start": 8.0,
+            "end": 8.8,
+            "word": "p8"
+          },
+          {
+            "start": 9.0,
+            "end": 9.8,
+            "word": "p9"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "given segments are kept and words do not replace them",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [{\"start\": 0.0, \"end\": 3.0, \"text\": \"una frase\"}], \"words\": [{\"start\": 0.0, \"end\": 0.4, \"word\": \"una\"}, {\"start\": 2.0, \"end\": 2.4, \"word\": \"frase\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "una frase",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 3.0,
+            "text": "una frase"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.0,
+            "end": 0.4,
+            "word": "una"
+          },
+          {
+            "start": 2.0,
+            "end": 2.4,
+            "word": "frase"
+          }
+        ],
+        "events": []
+      }
+    },
+    {
+      "name": "the text comes from the segments when it is empty",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \" \\n \", \"segments\": [{\"start\": 0.0, \"end\": 1.0, \"text\": \"Hola.\"}, {\"start\": 2.0, \"end\": 3.0, \"text\": \"Adiós.\"}], \"words\": []}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "Hola. Adiós.",
+        "segments": [
+          {
+            "start": 0.0,
+            "end": 1.0,
+            "text": "Hola."
+          },
+          {
+            "start": 2.0,
+            "end": 3.0,
+            "text": "Adiós."
+          }
+        ],
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "name": "the text keeps its lines",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"  Hola.\\nAdiós.\\u0007 \", \"segments\": [], \"words\": []}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "Hola.\nAdiós.",
+        "segments": [],
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "name": "an event at the end starts a millisecond before it",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 5.0, \"text\": \"\", \"segments\": [], \"words\": [], \"events\": [{\"start\": 5.0, \"end\": 6.0, \"kind\": \"music\", \"text\": \"[música]\"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 5.0,
+        "text": "",
+        "segments": [],
+        "words": [],
+        "events": [
+          {
+            "start": 4.999,
+            "end": 5.0,
+            "kind": "music",
+            "text": "[música]"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an event keeps its spaces",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [], \"events\": [{\"start\": 1.0, \"end\": 2.0, \"kind\": \"Music\", \"text\": \" [música] \"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "",
+        "segments": [],
+        "words": [],
+        "events": [
+          {
+            "start": 1.0,
+            "end": 2.0,
+            "kind": "Music",
+            "text": " [música] "
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank events are dropped",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [], \"events\": [{\"start\": 1.0, \"end\": 2.0, \"kind\": \"noise\", \"text\": \" \"}]}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "",
+        "segments": [],
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "name": "fields the contract does not name are kept",
+      "input": "{\"contract\": \"nu9ve-transcript/1\", \"duration\": 10.0, \"text\": \"\", \"segments\": [], \"words\": [{\"start\": 0.1, \"end\": 0.2, \"word\": \"sí\", \"channel\": \"left\", \"confidence\": 0.5}], \"x-example-app\": {\"k\": 1}}",
+      "output": {
+        "contract": "nu9ve-transcript/1",
+        "duration": 10.0,
+        "text": "sí",
+        "segments": [
+          {
+            "start": 0.1,
+            "end": 0.2,
+            "text": "sí"
+          }
+        ],
+        "words": [
+          {
+            "start": 0.1,
+            "end": 0.2,
+            "word": "sí",
+            "channel": "left",
+            "confidence": 0.5
+          }
+        ],
+        "x-example-app": {
+          "k": 1
+        },
+        "events": []
+      }
+    }
+  ],
+  "captions": [
+    {
+      "name": "a partial",
+      "text": "{\"t\": 1.25, \"u\": 0, \"kind\": \"partial\", \"text\": \"hola\"}",
+      "problem": null
+    },
+    {
+      "name": "a final",
+      "text": "{\"t\": 2.0, \"u\": 0, \"kind\": \"final\", \"text\": \"Hola, ¿qué tal?\"}",
+      "problem": null
+    },
+    {
+      "name": "an empty partial",
+      "text": "{\"t\": 0, \"u\": 3, \"kind\": \"partial\", \"text\": \"\"}",
+      "problem": null
+    },
+    {
+      "name": "not JSON",
+      "text": "hola",
+      "problem": "not_json"
+    },
+    {
+      "name": "a list",
+      "text": "[]",
+      "problem": "not_object"
+    },
+    {
+      "name": "no t",
+      "text": "{\"u\": 0, \"kind\": \"final\", \"text\": \"a\"}",
+      "problem": "missing_t"
+    },
+    {
+      "name": "no u",
+      "text": "{\"t\": 0, \"kind\": \"final\", \"text\": \"a\"}",
+      "problem": "missing_u"
+    },
+    {
+      "name": "no kind",
+      "text": "{\"t\": 0, \"u\": 0, \"text\": \"a\"}",
+      "problem": "missing_kind"
+    },
+    {
+      "name": "no text",
+      "text": "{\"t\": 0, \"u\": 0, \"kind\": \"final\"}",
+      "problem": "missing_text"
+    },
+    {
+      "name": "a negative time",
+      "text": "{\"t\": -0.5, \"u\": 0, \"kind\": \"final\", \"text\": \"a\"}",
+      "problem": "bad_t"
+    },
+    {
+      "name": "a decimal utterance",
+      "text": "{\"t\": 0, \"u\": 0.5, \"kind\": \"final\", \"text\": \"a\"}",
+      "problem": "bad_u"
+    },
+    {
+      "name": "another kind",
+      "text": "{\"t\": 0, \"u\": 0, \"kind\": \"draft\", \"text\": \"a\"}",
+      "problem": "bad_kind"
+    },
+    {
+      "name": "a text with a newline",
+      "text": "{\"t\": 0, \"u\": 0, \"kind\": \"final\", \"text\": \"a\\nb\"}",
+      "problem": "bad_text"
+    },
+    {
+      "name": "too large",
+      "text": "{\"t\": 0, \"u\": 0, \"kind\": \"final\", \"text\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+      "problem": "too_large"
+    }
+  ],
+  "views": [
+    {
+      "name": "partials replace each other",
+      "lines": [
+        "{\"t\": 0.1, \"u\": 0, \"kind\": \"partial\", \"text\": \"ho\"}",
+        "{\"t\": 0.3, \"u\": 0, \"kind\": \"partial\", \"text\": \"hola\"}"
+      ],
+      "view": {
+        "finals": [],
+        "partial": "hola"
+      }
+    },
+    {
+      "name": "a final closes its utterance",
+      "lines": [
+        "{\"t\": 0.1, \"u\": 0, \"kind\": \"partial\", \"text\": \"ho\"}",
+        "{\"t\": 0.5, \"u\": 0, \"kind\": \"final\", \"text\": \"Hola.\"}"
+      ],
+      "view": {
+        "finals": [
+          "Hola."
+        ],
+        "partial": null
+      }
+    },
+    {
+      "name": "a late partial of a closed utterance is ignored",
+      "lines": [
+        "{\"t\": 0.5, \"u\": 0, \"kind\": \"final\", \"text\": \"Hola.\"}",
+        "{\"t\": 0.6, \"u\": 0, \"kind\": \"partial\", \"text\": \"hola\"}"
+      ],
+      "view": {
+        "finals": [
+          "Hola."
+        ],
+        "partial": null
+      }
+    },
+    {
+      "name": "the next utterance opens a new partial",
+      "lines": [
+        "{\"t\": 0.5, \"u\": 0, \"kind\": \"final\", \"text\": \"Hola.\"}",
+        "{\"t\": 0.9, \"u\": 1, \"kind\": \"partial\", \"text\": \"qué\"}"
+      ],
+      "view": {
+        "finals": [
+          "Hola."
+        ],
+        "partial": "qué"
+      }
+    },
+    {
+      "name": "an older partial does not replace a newer one",
+      "lines": [
+        "{\"t\": 0.9, \"u\": 1, \"kind\": \"partial\", \"text\": \"qué\"}",
+        "{\"t\": 0.4, \"u\": 0, \"kind\": \"partial\", \"text\": \"ho\"}"
+      ],
+      "view": {
+        "finals": [],
+        "partial": "qué"
+      }
+    },
+    {
+      "name": "finals show in utterance order",
+      "lines": [
+        "{\"t\": 1.0, \"u\": 1, \"kind\": \"final\", \"text\": \"B.\"}",
+        "{\"t\": 0.5, \"u\": 0, \"kind\": \"final\", \"text\": \"A.\"}"
+      ],
+      "view": {
+        "finals": [
+          "A.",
+          "B."
+        ],
+        "partial": null
+      }
+    },
+    {
+      "name": "invalid lines are skipped",
+      "lines": [
+        "hola",
+        "{\"t\": 0.5, \"u\": 0, \"kind\": \"final\", \"text\": \"A.\"}"
+      ],
+      "view": {
+        "finals": [
+          "A."
+        ],
+        "partial": null
+      }
+    }
+  ]
+}

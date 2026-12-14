@@ -46,6 +46,8 @@ struct Wire {
     /// An open that does not return while this is set, like `MIDIPortConnectSource` in a deadlock.
     hang: bool,
     systems: usize,
+    /// Sources that are not devices: a virtual port of another app, the IAC Driver.
+    software: Vec<String>,
 }
 
 #[derive(Clone, Default)]
@@ -56,6 +58,9 @@ struct FakeSystem(Arc<Mutex<Wire>>);
 impl MidiSystem for FakeSystem {
     fn sources(&self) -> Vec<String> {
         vec![PORT.into()]
+    }
+    fn is_device(&self, name: &str) -> bool {
+        !self.0.lock().unwrap().software.iter().any(|n| n == name)
     }
     fn open(&mut self, name: &str) -> io::Result<()> {
         while self.0.lock().unwrap().hang {
@@ -112,9 +117,12 @@ impl FakeMidi {
         })
     }
     fn play(&self, bytes: [u8; 3], host_ns: u64) {
+        self.play_on(PORT, bytes, host_ns);
+    }
+    fn play_on(&self, port: &str, bytes: [u8; 3], host_ns: u64) {
         let sink = self.0.lock().unwrap().sink.clone().expect("MIDI is open");
         sink(PortEvent::Message {
-            name: PORT.into(),
+            name: port.into(),
             bytes,
             host_ns,
         });
@@ -1267,4 +1275,81 @@ fn the_rust_client_connects_acts_and_leaves_dark() {
     for pad in (1..=8).flat_map(|r| (1..=8).map(move |c| r * 10 + c)) {
         assert_eq!(after.get(&pad), Some(&false), "pad {pad} is still lit");
     }
+}
+
+#[test]
+fn a_map_by_class_maps_a_known_device_without_an_entry() {
+    let mut s = Setup::new();
+    // Controller-map §7: no entry for the Launchpad, only one for its class; the rest by default.
+    s.map(
+        "recorder",
+        json!({"schemaVersion":1,"enabled":true,
+               "classes":[{"class":"grid","mappings":[{"role":"pad-1-1","action":"recording.toggle"}]}]}),
+    );
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("recorder", catalog(), json!([]));
+    let devices = app.next("devices");
+    assert_eq!(devices["devices"][0]["profile"], "novation-launchpad-pro");
+    assert!(eventually(|| s.midi.is_open()));
+    // A port no known profile lists, with no device entry, is not opened.
+    s.midi.event(PortEvent::Connected {
+        name: "Launchpad Pro Live Port".into(),
+    });
+    // Pad 1·1 by role; pad 1·2 by default: the next trigger of the catalog, one per argument.
+    s.midi.play([0x90, 0x51, 0x7f], 1);
+    let action = app.next("action");
+    assert_eq!(action["action"], "recording.toggle");
+    assert_eq!(action["control"], "pad-1-1");
+    s.midi.play([0x90, 0x52, 0x7f], 2);
+    let action = app.next("action");
+    assert_eq!(
+        (action["action"].as_str(), action["argument"].as_str()),
+        (Some("preset.select"), Some("a"))
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(s.midi.0.lock().unwrap().open, [PORT]);
+}
+
+#[test]
+fn generic_opens_an_unknown_device_and_learns_it_as_it_is_touched() {
+    let mut s = Setup::new();
+    s.midi.0.lock().unwrap().software = vec!["IAC Driver Bus 1".into(), "Some DAW Out".into()];
+    s.map(
+        "recorder",
+        json!({"schemaVersion":1,"enabled":true,"classes":[{"class":"generic"}]}),
+    );
+    let socket = s.start();
+    let mut app = App::connect(&socket);
+    app.hello("recorder", catalog(), json!([]));
+    assert!(eventually(|| s.midi.is_open()));
+    for name in ["Some Synth", "IAC Driver Bus 1", "Some DAW Out"] {
+        s.midi.event(PortEvent::Connected { name: name.into() });
+    }
+    let open = |s: &Setup| {
+        let mut o = s.midi.0.lock().unwrap().open.clone();
+        o.sort();
+        o
+    };
+    assert!(eventually(|| open(&s).len() == 2), "{:?}", open(&s));
+    assert_eq!(
+        open(&s),
+        [PORT, "Some Synth"],
+        "never the IAC nor another app's virtual port"
+    );
+    // A CC that sends 0 is a button so far; a third value makes it a fader: the first continuous action.
+    s.midi.play_on("Some Synth", [0xb0, 0x07, 0x00], 1);
+    s.midi.play_on("Some Synth", [0xb0, 0x07, 0x0c], 2);
+    let action = app.next("action");
+    assert_eq!(action["action"], "scene.crossfade");
+    assert_eq!(action["control"], "cc-1-7");
+    assert!(action["value"].as_f64().unwrap() > 0.0, "{action}");
+    // A note: the first trigger of the catalog.
+    s.midi.play_on("Some Synth", [0x90, 0x3c, 0x64], 3);
+    let action = app.next("action");
+    assert_eq!(action["action"], "recording.toggle");
+    assert_eq!(action["control"], "note-1-60");
+    // The app leaves: the unknown device closes with it.
+    drop(app);
+    assert!(eventually(|| open(&s).is_empty()));
 }

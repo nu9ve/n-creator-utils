@@ -23,6 +23,7 @@ enum BundledProfiles {
     "Master and headphone level are analog, on the audio interface, and send no MIDI.",
     "The FX buttons are numbered here by unit and position."
   ],
+  "class": "dj",
   "controls": [
     {
       "id": "deck-1-play-pause",
@@ -33,7 +34,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-play"
     },
     {
       "id": "deck-1-cue",
@@ -44,7 +46,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-cue"
     },
     {
       "id": "deck-1-sync",
@@ -55,7 +58,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-sync"
     },
     {
       "id": "deck-1-shift",
@@ -66,7 +70,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-shift"
     },
     {
       "id": "deck-1-headphone-cue",
@@ -77,7 +82,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-headphone-cue"
     },
     {
       "id": "deck-1-vinyl",
@@ -88,7 +94,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-vinyl"
     },
     {
       "id": "deck-1-key-lock",
@@ -99,7 +106,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-key-lock"
     },
     {
       "id": "deck-1-pad-mode-hot-cue",
@@ -110,7 +118,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-hot-cue"
     },
     {
       "id": "deck-1-pad-mode-auto-loop",
@@ -121,7 +130,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-auto-loop"
     },
     {
       "id": "deck-1-pad-mode-manual-loop",
@@ -132,7 +142,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-manual-loop"
     },
     {
       "id": "deck-1-pad-mode-sampler",
@@ -143,7 +154,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-sampler"
     },
     {
       "id": "deck-1-jog-touch",
@@ -154,7 +166,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-jog-touch"
     },
     {
       "id": "deck-1-jog-top",
@@ -166,7 +179,8 @@ enum BundledProfiles {
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-jog"
     },
     {
       "id": "deck-1-jog-side",
@@ -178,7 +192,8 @@ enum BundledProfiles {
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-jog-side"
     },
     {
       "id": "deck-1-channel-fader",
@@ -190,7 +205,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-volume"
     },
     {
       "id": "deck-1-tempo",
@@ -203,7 +219,8 @@ enum BundledProfiles {
         "type": "absolute"
       },
       "verified": true,
-      "deadband": 0.008
+      "deadband": 0.008,
+      "role": "deck-1-tempo"
     },
     {
       "id": "deck-1-eq-high",
@@ -215,7 +232,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-eq-high"
     },
     {
       "id": "deck-1-eq-mid",
@@ -227,7 +245,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-eq-mid"
     },
     {
       "id": "deck-1-eq-low",
@@ -239,7 +258,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-eq-low"
     },
     {
       "id": "deck-1-unidentified-cc-0x05",
@@ -263,7 +283,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-play"
     },
     {
       "id": "deck-2-cue",
@@ -274,7 +295,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-cue"
     },
     {
       "id": "deck-2-sync",
@@ -285,7 +307,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-sync"
     },
     {
       "id": "deck-2-shift",
@@ -296,7 +319,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-shift"
     },
     {
       "id": "deck-2-headphone-cue",
@@ -307,7 +331,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-headphone-cue"
     },
     {
       "id": "deck-2-vinyl",
@@ -318,7 +343,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-vinyl"
     },
     {
       "id": "deck-2-key-lock",
@@ -329,7 +355,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-key-lock"
     },
     {
       "id": "deck-2-pad-mode-hot-cue",
@@ -340,7 +367,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-hot-cue"
     },
     {
       "id": "deck-2-pad-mode-auto-loop",
@@ -351,7 +379,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-auto-loop"
     },
     {
       "id": "deck-2-pad-mode-manual-loop",
@@ -362,7 +391,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-manual-loop"
     },
     {
       "id": "deck-2-pad-mode-sampler",
@@ -373,7 +403,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-sampler"
     },
     {
       "id": "deck-2-jog-touch",
@@ -384,7 +415,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-jog-touch"
     },
     {
       "id": "deck-2-jog-top",
@@ -396,7 +428,8 @@ enum BundledProfiles {
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-jog"
     },
     {
       "id": "deck-2-jog-side",
@@ -408,7 +441,8 @@ enum BundledProfiles {
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-jog-side"
     },
     {
       "id": "deck-2-channel-fader",
@@ -420,7 +454,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-volume"
     },
     {
       "id": "deck-2-tempo",
@@ -433,7 +468,8 @@ enum BundledProfiles {
         "type": "absolute"
       },
       "verified": true,
-      "deadband": 0.008
+      "deadband": 0.008,
+      "role": "deck-2-tempo"
     },
     {
       "id": "deck-2-eq-high",
@@ -445,7 +481,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-eq-high"
     },
     {
       "id": "deck-2-eq-mid",
@@ -457,7 +494,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-eq-mid"
     },
     {
       "id": "deck-2-eq-low",
@@ -469,7 +507,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-eq-low"
     },
     {
       "id": "deck-2-unidentified-cc-0x05",
@@ -493,7 +532,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-1"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-1",
@@ -559,7 +599,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-2"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-2",
@@ -625,7 +666,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-3"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-3",
@@ -691,7 +733,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-pad-4"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-4",
@@ -845,7 +888,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-2-pad-1"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-1",
@@ -911,7 +955,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-2"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-2",
@@ -977,7 +1022,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-3"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-3",
@@ -1043,7 +1089,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-4"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-4",
@@ -1198,7 +1245,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-filter"
     },
     {
       "id": "deck-2-filter",
@@ -1210,7 +1258,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-filter"
     },
     {
       "id": "crossfader",
@@ -1222,7 +1271,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "crossfader"
     },
     {
       "id": "headphones-mix",
@@ -1234,7 +1284,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "headphones-mix"
     },
     {
       "id": "browse-turn",
@@ -1246,7 +1297,8 @@ enum BundledProfiles {
         "type": "relative",
         "encoding": "twosComplement"
       },
-      "verified": true
+      "verified": true,
+      "role": "browse"
     },
     {
       "id": "browse-press",
@@ -1258,7 +1310,8 @@ enum BundledProfiles {
         "type": "button"
       },
       "verified": true,
-      "evidence": "CoreMIDI, 2026-11-22. Captured while pressing Browse."
+      "evidence": "CoreMIDI, 2026-11-22. Captured while pressing Browse.",
+      "role": "browse-press"
     },
     {
       "id": "center-unidentified-note-65",
@@ -1282,7 +1335,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-load"
     },
     {
       "id": "load-deck-2",
@@ -1293,7 +1347,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-load"
     },
     {
       "id": "fx1-button-1",
@@ -1304,7 +1359,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-button-1"
     },
     {
       "id": "fx1-button-2",
@@ -1315,7 +1371,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-button-2"
     },
     {
       "id": "fx1-button-3",
@@ -1326,7 +1383,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-button-3"
     },
     {
       "id": "fx1-level",
@@ -1338,7 +1396,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-level"
     },
     {
       "id": "fx1-level-copy",
@@ -1375,7 +1434,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-button-1"
     },
     {
       "id": "fx2-button-2",
@@ -1386,7 +1446,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-button-2"
     },
     {
       "id": "fx2-button-3",
@@ -1397,7 +1458,8 @@ enum BundledProfiles {
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-button-3"
     },
     {
       "id": "fx2-level",
@@ -1409,7 +1471,8 @@ enum BundledProfiles {
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-level"
     },
     {
       "id": "fx2-level-copy",
@@ -1461,6 +1524,7 @@ enum BundledProfiles {
     10
   ],
   "pageControl": "top-5",
+  "class": "grid",
   "feedback": {
     "kind": "palette",
     "allControls": true,
@@ -1504,6 +1568,7 @@ enum BundledProfiles {
   "controls": [
     {
       "id": "top-1",
+      "role": "top-1",
       "label": "Top 1 · Up",
       "kind": "cc",
       "channel": 1,
@@ -1519,6 +1584,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-2",
+      "role": "top-2",
       "label": "Top 2 · Down",
       "kind": "cc",
       "channel": 1,
@@ -1534,6 +1600,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-3",
+      "role": "top-3",
       "label": "Top 3 · Left",
       "kind": "cc",
       "channel": 1,
@@ -1549,6 +1616,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-4",
+      "role": "top-4",
       "label": "Top 4 · Right",
       "kind": "cc",
       "channel": 1,
@@ -1564,6 +1632,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-5",
+      "role": "top-5",
       "label": "Top 5 · Session",
       "kind": "cc",
       "channel": 1,
@@ -1579,6 +1648,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-6",
+      "role": "top-6",
       "label": "Top 6 · Note",
       "kind": "cc",
       "channel": 1,
@@ -1594,6 +1664,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-7",
+      "role": "top-7",
       "label": "Top 7 · Device",
       "kind": "cc",
       "channel": 1,
@@ -1609,6 +1680,7 @@ enum BundledProfiles {
     },
     {
       "id": "top-8",
+      "role": "top-8",
       "label": "Top 8 · User",
       "kind": "cc",
       "channel": 1,
@@ -1624,6 +1696,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-1",
+      "role": "left-1",
       "label": "Left 1 · Shift",
       "kind": "cc",
       "channel": 1,
@@ -1639,6 +1712,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-2",
+      "role": "left-2",
       "label": "Left 2 · Click",
       "kind": "cc",
       "channel": 1,
@@ -1654,6 +1728,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-3",
+      "role": "left-3",
       "label": "Left 3 · Undo",
       "kind": "cc",
       "channel": 1,
@@ -1669,6 +1744,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-4",
+      "role": "left-4",
       "label": "Left 4 · Delete",
       "kind": "cc",
       "channel": 1,
@@ -1684,6 +1760,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-5",
+      "role": "left-5",
       "label": "Left 5 · Quantise",
       "kind": "cc",
       "channel": 1,
@@ -1699,6 +1776,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-6",
+      "role": "left-6",
       "label": "Left 6 · Duplicate",
       "kind": "cc",
       "channel": 1,
@@ -1714,6 +1792,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-7",
+      "role": "left-7",
       "label": "Left 7 · Double",
       "kind": "cc",
       "channel": 1,
@@ -1729,6 +1808,7 @@ enum BundledProfiles {
     },
     {
       "id": "left-8",
+      "role": "left-8",
       "label": "Left 8 · Record",
       "kind": "cc",
       "channel": 1,
@@ -1744,6 +1824,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-1",
+      "role": "pad-1-1",
       "label": "Pad 1·1",
       "kind": "note",
       "channel": 1,
@@ -1759,6 +1840,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-2",
+      "role": "pad-1-2",
       "label": "Pad 1·2",
       "kind": "note",
       "channel": 1,
@@ -1774,6 +1856,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-3",
+      "role": "pad-1-3",
       "label": "Pad 1·3",
       "kind": "note",
       "channel": 1,
@@ -1789,6 +1872,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-4",
+      "role": "pad-1-4",
       "label": "Pad 1·4",
       "kind": "note",
       "channel": 1,
@@ -1804,6 +1888,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-5",
+      "role": "pad-1-5",
       "label": "Pad 1·5",
       "kind": "note",
       "channel": 1,
@@ -1819,6 +1904,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-6",
+      "role": "pad-1-6",
       "label": "Pad 1·6",
       "kind": "note",
       "channel": 1,
@@ -1834,6 +1920,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-7",
+      "role": "pad-1-7",
       "label": "Pad 1·7",
       "kind": "note",
       "channel": 1,
@@ -1849,6 +1936,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-1-8",
+      "role": "pad-1-8",
       "label": "Pad 1·8",
       "kind": "note",
       "channel": 1,
@@ -1864,6 +1952,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-1",
+      "role": "pad-2-1",
       "label": "Pad 2·1",
       "kind": "note",
       "channel": 1,
@@ -1879,6 +1968,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-2",
+      "role": "pad-2-2",
       "label": "Pad 2·2",
       "kind": "note",
       "channel": 1,
@@ -1894,6 +1984,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-3",
+      "role": "pad-2-3",
       "label": "Pad 2·3",
       "kind": "note",
       "channel": 1,
@@ -1909,6 +2000,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-4",
+      "role": "pad-2-4",
       "label": "Pad 2·4",
       "kind": "note",
       "channel": 1,
@@ -1924,6 +2016,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-5",
+      "role": "pad-2-5",
       "label": "Pad 2·5",
       "kind": "note",
       "channel": 1,
@@ -1939,6 +2032,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-6",
+      "role": "pad-2-6",
       "label": "Pad 2·6",
       "kind": "note",
       "channel": 1,
@@ -1954,6 +2048,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-7",
+      "role": "pad-2-7",
       "label": "Pad 2·7",
       "kind": "note",
       "channel": 1,
@@ -1969,6 +2064,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-2-8",
+      "role": "pad-2-8",
       "label": "Pad 2·8",
       "kind": "note",
       "channel": 1,
@@ -1984,6 +2080,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-1",
+      "role": "pad-3-1",
       "label": "Pad 3·1",
       "kind": "note",
       "channel": 1,
@@ -1999,6 +2096,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-2",
+      "role": "pad-3-2",
       "label": "Pad 3·2",
       "kind": "note",
       "channel": 1,
@@ -2014,6 +2112,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-3",
+      "role": "pad-3-3",
       "label": "Pad 3·3",
       "kind": "note",
       "channel": 1,
@@ -2029,6 +2128,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-4",
+      "role": "pad-3-4",
       "label": "Pad 3·4",
       "kind": "note",
       "channel": 1,
@@ -2044,6 +2144,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-5",
+      "role": "pad-3-5",
       "label": "Pad 3·5",
       "kind": "note",
       "channel": 1,
@@ -2059,6 +2160,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-6",
+      "role": "pad-3-6",
       "label": "Pad 3·6",
       "kind": "note",
       "channel": 1,
@@ -2074,6 +2176,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-7",
+      "role": "pad-3-7",
       "label": "Pad 3·7",
       "kind": "note",
       "channel": 1,
@@ -2089,6 +2192,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-3-8",
+      "role": "pad-3-8",
       "label": "Pad 3·8",
       "kind": "note",
       "channel": 1,
@@ -2104,6 +2208,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-1",
+      "role": "pad-4-1",
       "label": "Pad 4·1",
       "kind": "note",
       "channel": 1,
@@ -2119,6 +2224,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-2",
+      "role": "pad-4-2",
       "label": "Pad 4·2",
       "kind": "note",
       "channel": 1,
@@ -2134,6 +2240,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-3",
+      "role": "pad-4-3",
       "label": "Pad 4·3",
       "kind": "note",
       "channel": 1,
@@ -2149,6 +2256,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-4",
+      "role": "pad-4-4",
       "label": "Pad 4·4",
       "kind": "note",
       "channel": 1,
@@ -2164,6 +2272,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-5",
+      "role": "pad-4-5",
       "label": "Pad 4·5",
       "kind": "note",
       "channel": 1,
@@ -2179,6 +2288,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-6",
+      "role": "pad-4-6",
       "label": "Pad 4·6",
       "kind": "note",
       "channel": 1,
@@ -2194,6 +2304,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-7",
+      "role": "pad-4-7",
       "label": "Pad 4·7",
       "kind": "note",
       "channel": 1,
@@ -2209,6 +2320,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-4-8",
+      "role": "pad-4-8",
       "label": "Pad 4·8",
       "kind": "note",
       "channel": 1,
@@ -2224,6 +2336,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-1",
+      "role": "pad-5-1",
       "label": "Pad 5·1",
       "kind": "note",
       "channel": 1,
@@ -2239,6 +2352,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-2",
+      "role": "pad-5-2",
       "label": "Pad 5·2",
       "kind": "note",
       "channel": 1,
@@ -2254,6 +2368,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-3",
+      "role": "pad-5-3",
       "label": "Pad 5·3",
       "kind": "note",
       "channel": 1,
@@ -2269,6 +2384,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-4",
+      "role": "pad-5-4",
       "label": "Pad 5·4",
       "kind": "note",
       "channel": 1,
@@ -2284,6 +2400,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-5",
+      "role": "pad-5-5",
       "label": "Pad 5·5",
       "kind": "note",
       "channel": 1,
@@ -2299,6 +2416,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-6",
+      "role": "pad-5-6",
       "label": "Pad 5·6",
       "kind": "note",
       "channel": 1,
@@ -2314,6 +2432,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-7",
+      "role": "pad-5-7",
       "label": "Pad 5·7",
       "kind": "note",
       "channel": 1,
@@ -2329,6 +2448,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-5-8",
+      "role": "pad-5-8",
       "label": "Pad 5·8",
       "kind": "note",
       "channel": 1,
@@ -2344,6 +2464,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-1",
+      "role": "pad-6-1",
       "label": "Pad 6·1",
       "kind": "note",
       "channel": 1,
@@ -2359,6 +2480,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-2",
+      "role": "pad-6-2",
       "label": "Pad 6·2",
       "kind": "note",
       "channel": 1,
@@ -2374,6 +2496,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-3",
+      "role": "pad-6-3",
       "label": "Pad 6·3",
       "kind": "note",
       "channel": 1,
@@ -2389,6 +2512,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-4",
+      "role": "pad-6-4",
       "label": "Pad 6·4",
       "kind": "note",
       "channel": 1,
@@ -2404,6 +2528,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-5",
+      "role": "pad-6-5",
       "label": "Pad 6·5",
       "kind": "note",
       "channel": 1,
@@ -2419,6 +2544,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-6",
+      "role": "pad-6-6",
       "label": "Pad 6·6",
       "kind": "note",
       "channel": 1,
@@ -2434,6 +2560,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-7",
+      "role": "pad-6-7",
       "label": "Pad 6·7",
       "kind": "note",
       "channel": 1,
@@ -2449,6 +2576,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-6-8",
+      "role": "pad-6-8",
       "label": "Pad 6·8",
       "kind": "note",
       "channel": 1,
@@ -2464,6 +2592,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-1",
+      "role": "pad-7-1",
       "label": "Pad 7·1",
       "kind": "note",
       "channel": 1,
@@ -2479,6 +2608,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-2",
+      "role": "pad-7-2",
       "label": "Pad 7·2",
       "kind": "note",
       "channel": 1,
@@ -2494,6 +2624,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-3",
+      "role": "pad-7-3",
       "label": "Pad 7·3",
       "kind": "note",
       "channel": 1,
@@ -2509,6 +2640,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-4",
+      "role": "pad-7-4",
       "label": "Pad 7·4",
       "kind": "note",
       "channel": 1,
@@ -2524,6 +2656,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-5",
+      "role": "pad-7-5",
       "label": "Pad 7·5",
       "kind": "note",
       "channel": 1,
@@ -2539,6 +2672,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-6",
+      "role": "pad-7-6",
       "label": "Pad 7·6",
       "kind": "note",
       "channel": 1,
@@ -2554,6 +2688,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-7",
+      "role": "pad-7-7",
       "label": "Pad 7·7",
       "kind": "note",
       "channel": 1,
@@ -2569,6 +2704,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-7-8",
+      "role": "pad-7-8",
       "label": "Pad 7·8",
       "kind": "note",
       "channel": 1,
@@ -2584,6 +2720,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-1",
+      "role": "pad-8-1",
       "label": "Pad 8·1",
       "kind": "note",
       "channel": 1,
@@ -2599,6 +2736,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-2",
+      "role": "pad-8-2",
       "label": "Pad 8·2",
       "kind": "note",
       "channel": 1,
@@ -2614,6 +2752,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-3",
+      "role": "pad-8-3",
       "label": "Pad 8·3",
       "kind": "note",
       "channel": 1,
@@ -2629,6 +2768,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-4",
+      "role": "pad-8-4",
       "label": "Pad 8·4",
       "kind": "note",
       "channel": 1,
@@ -2644,6 +2784,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-5",
+      "role": "pad-8-5",
       "label": "Pad 8·5",
       "kind": "note",
       "channel": 1,
@@ -2659,6 +2800,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-6",
+      "role": "pad-8-6",
       "label": "Pad 8·6",
       "kind": "note",
       "channel": 1,
@@ -2674,6 +2816,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-7",
+      "role": "pad-8-7",
       "label": "Pad 8·7",
       "kind": "note",
       "channel": 1,
@@ -2689,6 +2832,7 @@ enum BundledProfiles {
     },
     {
       "id": "pad-8-8",
+      "role": "pad-8-8",
       "label": "Pad 8·8",
       "kind": "note",
       "channel": 1,
@@ -2704,6 +2848,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-1",
+      "role": "right-1",
       "label": "Right 1 · Scene 1",
       "kind": "cc",
       "channel": 1,
@@ -2719,6 +2864,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-2",
+      "role": "right-2",
       "label": "Right 2 · Scene 2",
       "kind": "cc",
       "channel": 1,
@@ -2734,6 +2880,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-3",
+      "role": "right-3",
       "label": "Right 3 · Scene 3",
       "kind": "cc",
       "channel": 1,
@@ -2749,6 +2896,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-4",
+      "role": "right-4",
       "label": "Right 4 · Scene 4",
       "kind": "cc",
       "channel": 1,
@@ -2764,6 +2912,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-5",
+      "role": "right-5",
       "label": "Right 5 · Scene 5",
       "kind": "cc",
       "channel": 1,
@@ -2779,6 +2928,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-6",
+      "role": "right-6",
       "label": "Right 6 · Scene 6",
       "kind": "cc",
       "channel": 1,
@@ -2794,6 +2944,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-7",
+      "role": "right-7",
       "label": "Right 7 · Scene 7",
       "kind": "cc",
       "channel": 1,
@@ -2809,6 +2960,7 @@ enum BundledProfiles {
     },
     {
       "id": "right-8",
+      "role": "right-8",
       "label": "Right 8 · Scene 8",
       "kind": "cc",
       "channel": 1,
@@ -2824,6 +2976,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-1",
+      "role": "bottom-1",
       "label": "Bottom 1 · Record Arm",
       "kind": "cc",
       "channel": 1,
@@ -2839,6 +2992,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-2",
+      "role": "bottom-2",
       "label": "Bottom 2 · Track Select",
       "kind": "cc",
       "channel": 1,
@@ -2854,6 +3008,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-3",
+      "role": "bottom-3",
       "label": "Bottom 3 · Mute",
       "kind": "cc",
       "channel": 1,
@@ -2869,6 +3024,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-4",
+      "role": "bottom-4",
       "label": "Bottom 4 · Solo",
       "kind": "cc",
       "channel": 1,
@@ -2884,6 +3040,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-5",
+      "role": "bottom-5",
       "label": "Bottom 5 · Volume",
       "kind": "cc",
       "channel": 1,
@@ -2899,6 +3056,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-6",
+      "role": "bottom-6",
       "label": "Bottom 6 · Pan",
       "kind": "cc",
       "channel": 1,
@@ -2914,6 +3072,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-7",
+      "role": "bottom-7",
       "label": "Bottom 7 · Sends",
       "kind": "cc",
       "channel": 1,
@@ -2929,6 +3088,7 @@ enum BundledProfiles {
     },
     {
       "id": "bottom-8",
+      "role": "bottom-8",
       "label": "Bottom 8 · Stop Clip",
       "kind": "cc",
       "channel": 1,
@@ -2941,6 +3101,2616 @@ enum BundledProfiles {
         8,
         9
       ]
+    }
+  ]
+}
+
+"""#),
+        ("korg-nanokontrol2-v1", #"""
+{
+  "schemaVersion": 1,
+  "id": "korg-nanokontrol2",
+  "name": "nanoKONTROL2",
+  "vendor": "Korg",
+  "ports": [
+    "nanoKONTROL2"
+  ],
+  "evidence": "From Korg's nanoKONTROL2 Parameter Guide, factory CC mode (scene 1, channel 1). Not yet seen on hardware.",
+  "notes": [
+    "Buttons are momentary by default: CC 127 when pressed and 0 when released.",
+    "The LEDs light only when the Korg Kontrol Editor sets LED mode to External; then the same CC turns them on (127) and off (0). Not described here until seen."
+  ],
+  "class": "mixer",
+  "controls": [
+    {
+      "id": "fader-1",
+      "label": "Slider 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x00",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-1"
+    },
+    {
+      "id": "fader-2",
+      "label": "Slider 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x01",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-2"
+    },
+    {
+      "id": "fader-3",
+      "label": "Slider 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x02",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-3"
+    },
+    {
+      "id": "fader-4",
+      "label": "Slider 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x03",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-4"
+    },
+    {
+      "id": "fader-5",
+      "label": "Slider 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x04",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-5"
+    },
+    {
+      "id": "fader-6",
+      "label": "Slider 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x05",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-6"
+    },
+    {
+      "id": "fader-7",
+      "label": "Slider 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x06",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-7"
+    },
+    {
+      "id": "fader-8",
+      "label": "Slider 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x07",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-8"
+    },
+    {
+      "id": "knob-1",
+      "label": "Knob 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x10",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-1"
+    },
+    {
+      "id": "knob-2",
+      "label": "Knob 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x11",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-2"
+    },
+    {
+      "id": "knob-3",
+      "label": "Knob 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x12",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-3"
+    },
+    {
+      "id": "knob-4",
+      "label": "Knob 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x13",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-4"
+    },
+    {
+      "id": "knob-5",
+      "label": "Knob 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x14",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-5"
+    },
+    {
+      "id": "knob-6",
+      "label": "Knob 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x15",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-6"
+    },
+    {
+      "id": "knob-7",
+      "label": "Knob 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x16",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-7"
+    },
+    {
+      "id": "knob-8",
+      "label": "Knob 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x17",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-8"
+    },
+    {
+      "id": "solo-1",
+      "label": "S 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x20",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-1"
+    },
+    {
+      "id": "solo-2",
+      "label": "S 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x21",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-2"
+    },
+    {
+      "id": "solo-3",
+      "label": "S 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x22",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-3"
+    },
+    {
+      "id": "solo-4",
+      "label": "S 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x23",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-4"
+    },
+    {
+      "id": "solo-5",
+      "label": "S 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x24",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-5"
+    },
+    {
+      "id": "solo-6",
+      "label": "S 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x25",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-6"
+    },
+    {
+      "id": "solo-7",
+      "label": "S 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x26",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-7"
+    },
+    {
+      "id": "solo-8",
+      "label": "S 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x27",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-8"
+    },
+    {
+      "id": "mute-1",
+      "label": "M 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x30",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-1"
+    },
+    {
+      "id": "mute-2",
+      "label": "M 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x31",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-2"
+    },
+    {
+      "id": "mute-3",
+      "label": "M 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x32",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-3"
+    },
+    {
+      "id": "mute-4",
+      "label": "M 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x33",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-4"
+    },
+    {
+      "id": "mute-5",
+      "label": "M 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x34",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-5"
+    },
+    {
+      "id": "mute-6",
+      "label": "M 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x35",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-6"
+    },
+    {
+      "id": "mute-7",
+      "label": "M 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x36",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-7"
+    },
+    {
+      "id": "mute-8",
+      "label": "M 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x37",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-8"
+    },
+    {
+      "id": "arm-1",
+      "label": "R 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-1"
+    },
+    {
+      "id": "arm-2",
+      "label": "R 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x41",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-2"
+    },
+    {
+      "id": "arm-3",
+      "label": "R 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x42",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-3"
+    },
+    {
+      "id": "arm-4",
+      "label": "R 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x43",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-4"
+    },
+    {
+      "id": "arm-5",
+      "label": "R 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x44",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-5"
+    },
+    {
+      "id": "arm-6",
+      "label": "R 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x45",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-6"
+    },
+    {
+      "id": "arm-7",
+      "label": "R 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-7"
+    },
+    {
+      "id": "arm-8",
+      "label": "R 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-8"
+    },
+    {
+      "id": "track-previous",
+      "label": "Track ◀",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "previous"
+    },
+    {
+      "id": "track-next",
+      "label": "Track ▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "next"
+    },
+    {
+      "id": "cycle",
+      "label": "Cycle",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "loop"
+    },
+    {
+      "id": "marker-set",
+      "label": "Marker Set",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "marker-set"
+    },
+    {
+      "id": "marker-previous",
+      "label": "Marker ◀",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "marker-previous"
+    },
+    {
+      "id": "marker-next",
+      "label": "Marker ▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "marker-next"
+    },
+    {
+      "id": "rewind",
+      "label": "◀◀",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "rewind"
+    },
+    {
+      "id": "forward",
+      "label": "▶▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "forward"
+    },
+    {
+      "id": "stop",
+      "label": "■",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "stop"
+    },
+    {
+      "id": "play",
+      "label": "▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x29",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "play"
+    },
+    {
+      "id": "record",
+      "label": "●",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "record"
+    }
+  ]
+}
+
+"""#),
+        ("akai-apc-mini-v1", #"""
+{
+  "schemaVersion": 2,
+  "id": "akai-apc-mini",
+  "name": "APC mini",
+  "vendor": "Akai Professional",
+  "ports": [
+    "APC MINI"
+  ],
+  "evidence": "From Akai's APC mini communication protocol (first model). Not yet seen on hardware.",
+  "notes": [
+    "Pad notes are row × 8 + column from the bottom left (0–63); Scene buttons 0x52–0x59 from the top; Track buttons 0x40–0x47; Shift 0x62.",
+    "Faders are 7-bit CC 0x30–0x38, the ninth is the master.",
+    "Lights take Note On at the same address with 0 off, 1 green, 3 red, 5 yellow (and the next value blinking). Not described as feedback until seen."
+  ],
+  "layout": [
+    9,
+    9
+  ],
+  "class": "grid",
+  "controls": [
+    {
+      "id": "pad-1-1",
+      "label": "Pad 1·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x38",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-1",
+      "grid": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-2",
+      "label": "Pad 1·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x39",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-2",
+      "grid": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-3",
+      "label": "Pad 1·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-3",
+      "grid": [
+        2,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-4",
+      "label": "Pad 1·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-4",
+      "grid": [
+        3,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-5",
+      "label": "Pad 1·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-5",
+      "grid": [
+        4,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-6",
+      "label": "Pad 1·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-6",
+      "grid": [
+        5,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-7",
+      "label": "Pad 1·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-7",
+      "grid": [
+        6,
+        0
+      ]
+    },
+    {
+      "id": "pad-1-8",
+      "label": "Pad 1·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3F",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1-8",
+      "grid": [
+        7,
+        0
+      ]
+    },
+    {
+      "id": "pad-2-1",
+      "label": "Pad 2·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x30",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-1",
+      "grid": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-2",
+      "label": "Pad 2·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x31",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-2",
+      "grid": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-3",
+      "label": "Pad 2·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x32",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-3",
+      "grid": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-4",
+      "label": "Pad 2·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x33",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-4",
+      "grid": [
+        3,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-5",
+      "label": "Pad 2·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x34",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-5",
+      "grid": [
+        4,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-6",
+      "label": "Pad 2·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x35",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-6",
+      "grid": [
+        5,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-7",
+      "label": "Pad 2·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x36",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-7",
+      "grid": [
+        6,
+        1
+      ]
+    },
+    {
+      "id": "pad-2-8",
+      "label": "Pad 2·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x37",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2-8",
+      "grid": [
+        7,
+        1
+      ]
+    },
+    {
+      "id": "pad-3-1",
+      "label": "Pad 3·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x28",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-1",
+      "grid": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-2",
+      "label": "Pad 3·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x29",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-2",
+      "grid": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-3",
+      "label": "Pad 3·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x2A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-3",
+      "grid": [
+        2,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-4",
+      "label": "Pad 3·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x2B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-4",
+      "grid": [
+        3,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-5",
+      "label": "Pad 3·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x2C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-5",
+      "grid": [
+        4,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-6",
+      "label": "Pad 3·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x2D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-6",
+      "grid": [
+        5,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-7",
+      "label": "Pad 3·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x2E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-7",
+      "grid": [
+        6,
+        2
+      ]
+    },
+    {
+      "id": "pad-3-8",
+      "label": "Pad 3·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x2F",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3-8",
+      "grid": [
+        7,
+        2
+      ]
+    },
+    {
+      "id": "pad-4-1",
+      "label": "Pad 4·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x20",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-1",
+      "grid": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-2",
+      "label": "Pad 4·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x21",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-2",
+      "grid": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-3",
+      "label": "Pad 4·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x22",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-3",
+      "grid": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-4",
+      "label": "Pad 4·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x23",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-4",
+      "grid": [
+        3,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-5",
+      "label": "Pad 4·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x24",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-5",
+      "grid": [
+        4,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-6",
+      "label": "Pad 4·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x25",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-6",
+      "grid": [
+        5,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-7",
+      "label": "Pad 4·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x26",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-7",
+      "grid": [
+        6,
+        3
+      ]
+    },
+    {
+      "id": "pad-4-8",
+      "label": "Pad 4·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x27",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4-8",
+      "grid": [
+        7,
+        3
+      ]
+    },
+    {
+      "id": "pad-5-1",
+      "label": "Pad 5·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x18",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-1",
+      "grid": [
+        0,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-2",
+      "label": "Pad 5·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x19",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-2",
+      "grid": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-3",
+      "label": "Pad 5·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x1A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-3",
+      "grid": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-4",
+      "label": "Pad 5·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x1B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-4",
+      "grid": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-5",
+      "label": "Pad 5·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x1C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-5",
+      "grid": [
+        4,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-6",
+      "label": "Pad 5·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x1D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-6",
+      "grid": [
+        5,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-7",
+      "label": "Pad 5·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x1E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-7",
+      "grid": [
+        6,
+        4
+      ]
+    },
+    {
+      "id": "pad-5-8",
+      "label": "Pad 5·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x1F",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5-8",
+      "grid": [
+        7,
+        4
+      ]
+    },
+    {
+      "id": "pad-6-1",
+      "label": "Pad 6·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x10",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-1",
+      "grid": [
+        0,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-2",
+      "label": "Pad 6·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x11",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-2",
+      "grid": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-3",
+      "label": "Pad 6·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x12",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-3",
+      "grid": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-4",
+      "label": "Pad 6·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x13",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-4",
+      "grid": [
+        3,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-5",
+      "label": "Pad 6·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x14",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-5",
+      "grid": [
+        4,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-6",
+      "label": "Pad 6·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x15",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-6",
+      "grid": [
+        5,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-7",
+      "label": "Pad 6·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x16",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-7",
+      "grid": [
+        6,
+        5
+      ]
+    },
+    {
+      "id": "pad-6-8",
+      "label": "Pad 6·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x17",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6-8",
+      "grid": [
+        7,
+        5
+      ]
+    },
+    {
+      "id": "pad-7-1",
+      "label": "Pad 7·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x08",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-1",
+      "grid": [
+        0,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-2",
+      "label": "Pad 7·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x09",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-2",
+      "grid": [
+        1,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-3",
+      "label": "Pad 7·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x0A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-3",
+      "grid": [
+        2,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-4",
+      "label": "Pad 7·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x0B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-4",
+      "grid": [
+        3,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-5",
+      "label": "Pad 7·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x0C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-5",
+      "grid": [
+        4,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-6",
+      "label": "Pad 7·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x0D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-6",
+      "grid": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-7",
+      "label": "Pad 7·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x0E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-7",
+      "grid": [
+        6,
+        6
+      ]
+    },
+    {
+      "id": "pad-7-8",
+      "label": "Pad 7·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x0F",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7-8",
+      "grid": [
+        7,
+        6
+      ]
+    },
+    {
+      "id": "pad-8-1",
+      "label": "Pad 8·1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x00",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-1",
+      "grid": [
+        0,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-2",
+      "label": "Pad 8·2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x01",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-2",
+      "grid": [
+        1,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-3",
+      "label": "Pad 8·3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x02",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-3",
+      "grid": [
+        2,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-4",
+      "label": "Pad 8·4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x03",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-4",
+      "grid": [
+        3,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-5",
+      "label": "Pad 8·5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x04",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-5",
+      "grid": [
+        4,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-6",
+      "label": "Pad 8·6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x05",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-6",
+      "grid": [
+        5,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-7",
+      "label": "Pad 8·7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x06",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-7",
+      "grid": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": "pad-8-8",
+      "label": "Pad 8·8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x07",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8-8",
+      "grid": [
+        7,
+        7
+      ]
+    },
+    {
+      "id": "right-1",
+      "label": "Scene 1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x52",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-1",
+      "grid": [
+        8,
+        0
+      ]
+    },
+    {
+      "id": "right-2",
+      "label": "Scene 2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x53",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-2",
+      "grid": [
+        8,
+        1
+      ]
+    },
+    {
+      "id": "right-3",
+      "label": "Scene 3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x54",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-3",
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "id": "right-4",
+      "label": "Scene 4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x55",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-4",
+      "grid": [
+        8,
+        3
+      ]
+    },
+    {
+      "id": "right-5",
+      "label": "Scene 5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x56",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-5",
+      "grid": [
+        8,
+        4
+      ]
+    },
+    {
+      "id": "right-6",
+      "label": "Scene 6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x57",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-6",
+      "grid": [
+        8,
+        5
+      ]
+    },
+    {
+      "id": "right-7",
+      "label": "Scene 7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x58",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-7",
+      "grid": [
+        8,
+        6
+      ]
+    },
+    {
+      "id": "right-8",
+      "label": "Scene 8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x59",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "right-8",
+      "grid": [
+        8,
+        7
+      ]
+    },
+    {
+      "id": "bottom-1",
+      "label": "Track 1",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-1",
+      "grid": [
+        0,
+        8
+      ]
+    },
+    {
+      "id": "bottom-2",
+      "label": "Track 2",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x41",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-2",
+      "grid": [
+        1,
+        8
+      ]
+    },
+    {
+      "id": "bottom-3",
+      "label": "Track 3",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x42",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-3",
+      "grid": [
+        2,
+        8
+      ]
+    },
+    {
+      "id": "bottom-4",
+      "label": "Track 4",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x43",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-4",
+      "grid": [
+        3,
+        8
+      ]
+    },
+    {
+      "id": "bottom-5",
+      "label": "Track 5",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x44",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-5",
+      "grid": [
+        4,
+        8
+      ]
+    },
+    {
+      "id": "bottom-6",
+      "label": "Track 6",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x45",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-6",
+      "grid": [
+        5,
+        8
+      ]
+    },
+    {
+      "id": "bottom-7",
+      "label": "Track 7",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-7",
+      "grid": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": "bottom-8",
+      "label": "Track 8",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "bottom-8",
+      "grid": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "shift",
+      "label": "Shift",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x62",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "shift",
+      "grid": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "fader-1",
+      "label": "Fader 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x30",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-1"
+    },
+    {
+      "id": "fader-2",
+      "label": "Fader 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x31",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-2"
+    },
+    {
+      "id": "fader-3",
+      "label": "Fader 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x32",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-3"
+    },
+    {
+      "id": "fader-4",
+      "label": "Fader 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x33",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-4"
+    },
+    {
+      "id": "fader-5",
+      "label": "Fader 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x34",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-5"
+    },
+    {
+      "id": "fader-6",
+      "label": "Fader 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x35",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-6"
+    },
+    {
+      "id": "fader-7",
+      "label": "Fader 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x36",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-7"
+    },
+    {
+      "id": "fader-8",
+      "label": "Fader 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x37",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-8"
+    },
+    {
+      "id": "fader-9",
+      "label": "Master",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x38",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-9"
+    }
+  ]
+}
+
+"""#),
+        ("akai-mpk-mini-mk3-v1", #"""
+{
+  "schemaVersion": 1,
+  "id": "akai-mpk-mini-mk3",
+  "name": "MPK mini mk3",
+  "vendor": "Akai Professional",
+  "ports": [
+    "MPK mini 3"
+  ],
+  "evidence": "From Akai's MPK mini mk3 user guide, factory program 1. Not yet seen on hardware.",
+  "notes": [
+    "Keys are listed at the default octave (C3–C5, notes 48–72); the octave buttons move them, and a moved key still reads as a note.",
+    "Pads send notes 36–43 on channel 10 in bank A (bank B: 44–51).",
+    "Knobs are endless but send absolute values in the factory program."
+  ],
+  "class": "keys",
+  "controls": [
+    {
+      "id": "key-48",
+      "label": "Key 48",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x30",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-48"
+    },
+    {
+      "id": "key-49",
+      "label": "Key 49",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x31",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-49"
+    },
+    {
+      "id": "key-50",
+      "label": "Key 50",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x32",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-50"
+    },
+    {
+      "id": "key-51",
+      "label": "Key 51",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x33",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-51"
+    },
+    {
+      "id": "key-52",
+      "label": "Key 52",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x34",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-52"
+    },
+    {
+      "id": "key-53",
+      "label": "Key 53",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x35",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-53"
+    },
+    {
+      "id": "key-54",
+      "label": "Key 54",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x36",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-54"
+    },
+    {
+      "id": "key-55",
+      "label": "Key 55",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x37",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-55"
+    },
+    {
+      "id": "key-56",
+      "label": "Key 56",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x38",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-56"
+    },
+    {
+      "id": "key-57",
+      "label": "Key 57",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x39",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-57"
+    },
+    {
+      "id": "key-58",
+      "label": "Key 58",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-58"
+    },
+    {
+      "id": "key-59",
+      "label": "Key 59",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-59"
+    },
+    {
+      "id": "key-60",
+      "label": "Key 60",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-60"
+    },
+    {
+      "id": "key-61",
+      "label": "Key 61",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-61"
+    },
+    {
+      "id": "key-62",
+      "label": "Key 62",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-62"
+    },
+    {
+      "id": "key-63",
+      "label": "Key 63",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3F",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-63"
+    },
+    {
+      "id": "key-64",
+      "label": "Key 64",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-64"
+    },
+    {
+      "id": "key-65",
+      "label": "Key 65",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x41",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-65"
+    },
+    {
+      "id": "key-66",
+      "label": "Key 66",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x42",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-66"
+    },
+    {
+      "id": "key-67",
+      "label": "Key 67",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x43",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-67"
+    },
+    {
+      "id": "key-68",
+      "label": "Key 68",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x44",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-68"
+    },
+    {
+      "id": "key-69",
+      "label": "Key 69",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x45",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-69"
+    },
+    {
+      "id": "key-70",
+      "label": "Key 70",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-70"
+    },
+    {
+      "id": "key-71",
+      "label": "Key 71",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-71"
+    },
+    {
+      "id": "key-72",
+      "label": "Key 72",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x48",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-72"
+    },
+    {
+      "id": "pad-1",
+      "label": "Pad 1",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x24",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1"
+    },
+    {
+      "id": "pad-2",
+      "label": "Pad 2",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x25",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2"
+    },
+    {
+      "id": "pad-3",
+      "label": "Pad 3",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x26",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3"
+    },
+    {
+      "id": "pad-4",
+      "label": "Pad 4",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x27",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4"
+    },
+    {
+      "id": "pad-5",
+      "label": "Pad 5",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x28",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5"
+    },
+    {
+      "id": "pad-6",
+      "label": "Pad 6",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x29",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6"
+    },
+    {
+      "id": "pad-7",
+      "label": "Pad 7",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x2A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7"
+    },
+    {
+      "id": "pad-8",
+      "label": "Pad 8",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x2B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8"
+    },
+    {
+      "id": "knob-1",
+      "label": "Knob 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-1"
+    },
+    {
+      "id": "knob-2",
+      "label": "Knob 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-2"
+    },
+    {
+      "id": "knob-3",
+      "label": "Knob 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x48",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-3"
+    },
+    {
+      "id": "knob-4",
+      "label": "Knob 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x49",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-4"
+    },
+    {
+      "id": "knob-5",
+      "label": "Knob 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4A",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-5"
+    },
+    {
+      "id": "knob-6",
+      "label": "Knob 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4B",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-6"
+    },
+    {
+      "id": "knob-7",
+      "label": "Knob 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4C",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-7"
+    },
+    {
+      "id": "knob-8",
+      "label": "Knob 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4D",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-8"
+    },
+    {
+      "id": "joystick-x",
+      "label": "Joystick X",
+      "kind": "pitchBend",
+      "channel": 1,
+      "number": 0,
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "pitch-bend"
+    },
+    {
+      "id": "joystick-y",
+      "label": "Joystick Y",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x01",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "mod-wheel"
+    },
+    {
+      "id": "sustain",
+      "label": "Sustain pedal",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "sustain"
     }
   ]
 }

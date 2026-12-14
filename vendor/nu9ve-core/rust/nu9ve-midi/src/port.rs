@@ -111,6 +111,13 @@ pub trait MidiSystem: Send {
     fn close(&mut self, name: &str);
     /// Sends short messages and SysEx, in order, to the destination of an open port.
     fn send(&mut self, name: &str, messages: &[Vec<u8>]) -> io::Result<()>;
+    /// Whether the source called `name` is a device: not a virtual port another app made (a DAW, another
+    /// app of the suite) and not a software bus (the IAC Driver). Only devices are opened without being
+    /// named in a map (controller-map §7.5). By default, every source is one.
+    fn is_device(&self, name: &str) -> bool {
+        let _ = name;
+        true
+    }
 }
 
 /// Splits the bytes of a native packet into 3-byte channel messages: running status is expanded, and

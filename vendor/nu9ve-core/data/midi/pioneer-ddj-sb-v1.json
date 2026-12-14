@@ -18,6 +18,7 @@
     "Master and headphone level are analog, on the audio interface, and send no MIDI.",
     "The FX buttons are numbered here by unit and position."
   ],
+  "class": "dj",
   "controls": [
     {
       "id": "deck-1-play-pause",
@@ -28,7 +29,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-play"
     },
     {
       "id": "deck-1-cue",
@@ -39,7 +41,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-cue"
     },
     {
       "id": "deck-1-sync",
@@ -50,7 +53,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-sync"
     },
     {
       "id": "deck-1-shift",
@@ -61,7 +65,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-shift"
     },
     {
       "id": "deck-1-headphone-cue",
@@ -72,7 +77,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-headphone-cue"
     },
     {
       "id": "deck-1-vinyl",
@@ -83,7 +89,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-vinyl"
     },
     {
       "id": "deck-1-key-lock",
@@ -94,7 +101,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-key-lock"
     },
     {
       "id": "deck-1-pad-mode-hot-cue",
@@ -105,7 +113,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-hot-cue"
     },
     {
       "id": "deck-1-pad-mode-auto-loop",
@@ -116,7 +125,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-auto-loop"
     },
     {
       "id": "deck-1-pad-mode-manual-loop",
@@ -127,7 +137,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-manual-loop"
     },
     {
       "id": "deck-1-pad-mode-sampler",
@@ -138,7 +149,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-mode-sampler"
     },
     {
       "id": "deck-1-jog-touch",
@@ -149,7 +161,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-jog-touch"
     },
     {
       "id": "deck-1-jog-top",
@@ -161,7 +174,8 @@
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-jog"
     },
     {
       "id": "deck-1-jog-side",
@@ -173,7 +187,8 @@
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-jog-side"
     },
     {
       "id": "deck-1-channel-fader",
@@ -185,7 +200,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-volume"
     },
     {
       "id": "deck-1-tempo",
@@ -198,7 +214,8 @@
         "type": "absolute"
       },
       "verified": true,
-      "deadband": 0.008
+      "deadband": 0.008,
+      "role": "deck-1-tempo"
     },
     {
       "id": "deck-1-eq-high",
@@ -210,7 +227,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-eq-high"
     },
     {
       "id": "deck-1-eq-mid",
@@ -222,7 +240,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-eq-mid"
     },
     {
       "id": "deck-1-eq-low",
@@ -234,7 +253,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-eq-low"
     },
     {
       "id": "deck-1-unidentified-cc-0x05",
@@ -258,7 +278,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-play"
     },
     {
       "id": "deck-2-cue",
@@ -269,7 +290,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-cue"
     },
     {
       "id": "deck-2-sync",
@@ -280,7 +302,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-sync"
     },
     {
       "id": "deck-2-shift",
@@ -291,7 +314,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-shift"
     },
     {
       "id": "deck-2-headphone-cue",
@@ -302,7 +326,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-headphone-cue"
     },
     {
       "id": "deck-2-vinyl",
@@ -313,7 +338,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-vinyl"
     },
     {
       "id": "deck-2-key-lock",
@@ -324,7 +350,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-key-lock"
     },
     {
       "id": "deck-2-pad-mode-hot-cue",
@@ -335,7 +362,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-hot-cue"
     },
     {
       "id": "deck-2-pad-mode-auto-loop",
@@ -346,7 +374,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-auto-loop"
     },
     {
       "id": "deck-2-pad-mode-manual-loop",
@@ -357,7 +386,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-manual-loop"
     },
     {
       "id": "deck-2-pad-mode-sampler",
@@ -368,7 +398,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-mode-sampler"
     },
     {
       "id": "deck-2-jog-touch",
@@ -379,7 +410,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-jog-touch"
     },
     {
       "id": "deck-2-jog-top",
@@ -391,7 +423,8 @@
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-jog"
     },
     {
       "id": "deck-2-jog-side",
@@ -403,7 +436,8 @@
         "type": "relative",
         "encoding": "offset64"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-jog-side"
     },
     {
       "id": "deck-2-channel-fader",
@@ -415,7 +449,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-volume"
     },
     {
       "id": "deck-2-tempo",
@@ -428,7 +463,8 @@
         "type": "absolute"
       },
       "verified": true,
-      "deadband": 0.008
+      "deadband": 0.008,
+      "role": "deck-2-tempo"
     },
     {
       "id": "deck-2-eq-high",
@@ -440,7 +476,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-eq-high"
     },
     {
       "id": "deck-2-eq-mid",
@@ -452,7 +489,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-eq-mid"
     },
     {
       "id": "deck-2-eq-low",
@@ -464,7 +502,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-eq-low"
     },
     {
       "id": "deck-2-unidentified-cc-0x05",
@@ -488,7 +527,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-1"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-1",
@@ -554,7 +594,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-2"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-2",
@@ -620,7 +661,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-pad-3"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-3",
@@ -686,7 +728,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-1-pad-4"
     },
     {
       "id": "deck-1-shift-hot-cue-pad-4",
@@ -840,7 +883,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": false
+      "verified": false,
+      "role": "deck-2-pad-1"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-1",
@@ -906,7 +950,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-2"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-2",
@@ -972,7 +1017,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-3"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-3",
@@ -1038,7 +1084,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-pad-4"
     },
     {
       "id": "deck-2-shift-hot-cue-pad-4",
@@ -1193,7 +1240,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-filter"
     },
     {
       "id": "deck-2-filter",
@@ -1205,7 +1253,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-filter"
     },
     {
       "id": "crossfader",
@@ -1217,7 +1266,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "crossfader"
     },
     {
       "id": "headphones-mix",
@@ -1229,7 +1279,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "headphones-mix"
     },
     {
       "id": "browse-turn",
@@ -1241,7 +1292,8 @@
         "type": "relative",
         "encoding": "twosComplement"
       },
-      "verified": true
+      "verified": true,
+      "role": "browse"
     },
     {
       "id": "browse-press",
@@ -1253,7 +1305,8 @@
         "type": "button"
       },
       "verified": true,
-      "evidence": "CoreMIDI, 2026-11-22. Captured while pressing Browse."
+      "evidence": "CoreMIDI, 2026-11-22. Captured while pressing Browse.",
+      "role": "browse-press"
     },
     {
       "id": "center-unidentified-note-65",
@@ -1277,7 +1330,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-1-load"
     },
     {
       "id": "load-deck-2",
@@ -1288,7 +1342,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "deck-2-load"
     },
     {
       "id": "fx1-button-1",
@@ -1299,7 +1354,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-button-1"
     },
     {
       "id": "fx1-button-2",
@@ -1310,7 +1366,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-button-2"
     },
     {
       "id": "fx1-button-3",
@@ -1321,7 +1378,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-button-3"
     },
     {
       "id": "fx1-level",
@@ -1333,7 +1391,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-1-level"
     },
     {
       "id": "fx1-level-copy",
@@ -1370,7 +1429,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-button-1"
     },
     {
       "id": "fx2-button-2",
@@ -1381,7 +1441,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-button-2"
     },
     {
       "id": "fx2-button-3",
@@ -1392,7 +1453,8 @@
       "mode": {
         "type": "button"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-button-3"
     },
     {
       "id": "fx2-level",
@@ -1404,7 +1466,8 @@
       "mode": {
         "type": "absolute"
       },
-      "verified": true
+      "verified": true,
+      "role": "fx-2-level"
     },
     {
       "id": "fx2-level-copy",

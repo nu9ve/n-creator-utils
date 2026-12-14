@@ -1,0 +1,629 @@
+{
+  "schemaVersion": 1,
+  "id": "korg-nanokontrol2",
+  "name": "nanoKONTROL2",
+  "vendor": "Korg",
+  "ports": [
+    "nanoKONTROL2"
+  ],
+  "evidence": "From Korg's nanoKONTROL2 Parameter Guide, factory CC mode (scene 1, channel 1). Not yet seen on hardware.",
+  "notes": [
+    "Buttons are momentary by default: CC 127 when pressed and 0 when released.",
+    "The LEDs light only when the Korg Kontrol Editor sets LED mode to External; then the same CC turns them on (127) and off (0). Not described here until seen."
+  ],
+  "class": "mixer",
+  "controls": [
+    {
+      "id": "fader-1",
+      "label": "Slider 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x00",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-1"
+    },
+    {
+      "id": "fader-2",
+      "label": "Slider 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x01",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-2"
+    },
+    {
+      "id": "fader-3",
+      "label": "Slider 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x02",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-3"
+    },
+    {
+      "id": "fader-4",
+      "label": "Slider 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x03",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-4"
+    },
+    {
+      "id": "fader-5",
+      "label": "Slider 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x04",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-5"
+    },
+    {
+      "id": "fader-6",
+      "label": "Slider 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x05",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-6"
+    },
+    {
+      "id": "fader-7",
+      "label": "Slider 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x06",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-7"
+    },
+    {
+      "id": "fader-8",
+      "label": "Slider 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x07",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "fader-8"
+    },
+    {
+      "id": "knob-1",
+      "label": "Knob 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x10",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-1"
+    },
+    {
+      "id": "knob-2",
+      "label": "Knob 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x11",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-2"
+    },
+    {
+      "id": "knob-3",
+      "label": "Knob 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x12",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-3"
+    },
+    {
+      "id": "knob-4",
+      "label": "Knob 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x13",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-4"
+    },
+    {
+      "id": "knob-5",
+      "label": "Knob 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x14",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-5"
+    },
+    {
+      "id": "knob-6",
+      "label": "Knob 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x15",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-6"
+    },
+    {
+      "id": "knob-7",
+      "label": "Knob 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x16",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-7"
+    },
+    {
+      "id": "knob-8",
+      "label": "Knob 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x17",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-8"
+    },
+    {
+      "id": "solo-1",
+      "label": "S 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x20",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-1"
+    },
+    {
+      "id": "solo-2",
+      "label": "S 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x21",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-2"
+    },
+    {
+      "id": "solo-3",
+      "label": "S 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x22",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-3"
+    },
+    {
+      "id": "solo-4",
+      "label": "S 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x23",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-4"
+    },
+    {
+      "id": "solo-5",
+      "label": "S 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x24",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-5"
+    },
+    {
+      "id": "solo-6",
+      "label": "S 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x25",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-6"
+    },
+    {
+      "id": "solo-7",
+      "label": "S 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x26",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-7"
+    },
+    {
+      "id": "solo-8",
+      "label": "S 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x27",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "solo-8"
+    },
+    {
+      "id": "mute-1",
+      "label": "M 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x30",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-1"
+    },
+    {
+      "id": "mute-2",
+      "label": "M 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x31",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-2"
+    },
+    {
+      "id": "mute-3",
+      "label": "M 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x32",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-3"
+    },
+    {
+      "id": "mute-4",
+      "label": "M 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x33",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-4"
+    },
+    {
+      "id": "mute-5",
+      "label": "M 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x34",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-5"
+    },
+    {
+      "id": "mute-6",
+      "label": "M 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x35",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-6"
+    },
+    {
+      "id": "mute-7",
+      "label": "M 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x36",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-7"
+    },
+    {
+      "id": "mute-8",
+      "label": "M 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x37",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "mute-8"
+    },
+    {
+      "id": "arm-1",
+      "label": "R 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-1"
+    },
+    {
+      "id": "arm-2",
+      "label": "R 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x41",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-2"
+    },
+    {
+      "id": "arm-3",
+      "label": "R 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x42",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-3"
+    },
+    {
+      "id": "arm-4",
+      "label": "R 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x43",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-4"
+    },
+    {
+      "id": "arm-5",
+      "label": "R 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x44",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-5"
+    },
+    {
+      "id": "arm-6",
+      "label": "R 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x45",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-6"
+    },
+    {
+      "id": "arm-7",
+      "label": "R 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-7"
+    },
+    {
+      "id": "arm-8",
+      "label": "R 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "arm-8"
+    },
+    {
+      "id": "track-previous",
+      "label": "Track ◀",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "previous"
+    },
+    {
+      "id": "track-next",
+      "label": "Track ▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "next"
+    },
+    {
+      "id": "cycle",
+      "label": "Cycle",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "loop"
+    },
+    {
+      "id": "marker-set",
+      "label": "Marker Set",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "marker-set"
+    },
+    {
+      "id": "marker-previous",
+      "label": "Marker ◀",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "marker-previous"
+    },
+    {
+      "id": "marker-next",
+      "label": "Marker ▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x3E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "marker-next"
+    },
+    {
+      "id": "rewind",
+      "label": "◀◀",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "rewind"
+    },
+    {
+      "id": "forward",
+      "label": "▶▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "forward"
+    },
+    {
+      "id": "stop",
+      "label": "■",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "stop"
+    },
+    {
+      "id": "play",
+      "label": "▶",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x29",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "play"
+    },
+    {
+      "id": "record",
+      "label": "●",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x2D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "record"
+    }
+  ]
+}

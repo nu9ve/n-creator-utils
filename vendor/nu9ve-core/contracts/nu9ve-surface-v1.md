@@ -195,6 +195,7 @@ Versión menor del 2026-11-29 (agente 0.5.0).
 - **Qué:** un [mapa v1](nu9ve-controller-map-v1.md#3-mapa) (por aparato, con `devices[].match`) con dos campos opcionales por aparato:
   - `zones`: `[{"when":"recording","controls":["left-8","left-2"]}]`;
   - `modes`: `{"recording":{"mappings":[…]}}`, que reemplaza los mapeos de esos controles en ese modo.
+- **Un mapa con `classes`** ([mapa §7](nu9ve-controller-map-v1.md#7-clases-papeles-y-mapeo-por-omisión)): el agente resuelve sus capas por cada puerto presente y mapea también los aparatos que reconoce por los `ports` de sus perfiles, sin entrada en `devices[]` (agente 0.7.0); con `generic`, también un aparato que ningún perfil nombra, que aprende a medida que se toca (agente 0.7.1). Un mapa sin `classes` sigue igual.
 - **Un mapa sin `zones`** (de antes de las zonas, o de una app que no las usa): sus controles son de la app sólo cuando tiene la página. El agente no adivina zonas. Si la app quiere las suyas de fábrica, las escribe en su mapa al migrarlo, como hace Stalker.
 - **Debe:** cada app escribe **sólo** su archivo, con su configurador. El agente los lee y los vuelve a leer cuando cambian (eventos del sistema de archivos, no sondeo). nüün los lee todos.
 - **`suite.json`** en la raíz de `controllers/`: lo que no es de ninguna app. Por ahora, el control de cambiar de página por aparato: `{"schemaVersion":1,"devices":[{"match":"Launchpad Pro","pageControl":"bottom-8"}]}`, o `null` para ninguno. Sin él, vale el del perfil.
@@ -252,6 +253,7 @@ Versión menor del 2026-12-08. Vale para toda app con controlador: la que lo abr
 5. **Páginas dentro de una app en el agente** (§11): si el agente lleva `pages` y `subpage`, o si la app las sigue resolviendo y reescribe su mapa.
 6. **De dónde salen las capacidades** de `when` y `unless` (§11): de cada app, como hoy, o un campo `provides` en el perfil v2 ([mapa §1](nu9ve-controller-map-v1.md#1-perfil-físico-v2)) que el agente lea de los aparatos conectados.
 7. **Esconderse en la barra de menús** (§7.1): hoy decide cada app si sus acciones sirven sin ventana. Falta decir si la persona puede elegirlo.
+8. ~~**Aparatos sin perfil.**~~ Decidido por el usuario el 2026-12-11: el agente abre cualquier aparato para una app con `generic` mientras esté conectada y aprende sus controles; nunca el IAC ni los puertos virtuales de otras apps ([mapa §7.5](nu9ve-controller-map-v1.md#75-aprender-y-adaptar), agente 0.7.1).
 
 ## 11. Propuesta: páginas dentro de una app
 
@@ -267,6 +269,8 @@ Una app con varias tareas para el mismo aparato (un DJ: decks, mixer, FX, sample
 
 ## Cambios
 
+- **2026-12-11, `nu9ve agent` 0.7.1:** con `generic`, el agente abre un aparato sin perfil y aprende sus controles; nunca un puerto de software. Versión menor.
+- **2026-12-11, `nu9ve agent` 0.7.0:** los mapas con `classes` ([mapa §7](nu9ve-controller-map-v1.md#7-clases-papeles-y-mapeo-por-omisión)): el agente mapea un aparato conocido sin entrada, por su clase y la lógica por omisión. Versión menor: un mapa sin `classes` sigue igual.
 - **2026-12-08, `nu9ve agent` 0.6.1:** argumentos objeto con `features: ["object_arguments"]` en `hello` y `welcome` (§4); la vida del aparato, con y sin agente (§7.1); la propuesta de páginas dentro de una app con condiciones por capacidad (§11); el cliente en Rust (C5). Versión menor: sin `features`, nada cambia.
 - **2026-11-30, `nu9ve agent` 0.5.1:** el efecto `sweep` (§4.1), pedido por el usuario para «Transferir» en la compacta de nüün. Versión menor: un agente que no lo conoce contesta `effect_unknown`, y una app lo manda sólo si está en `effects` del `welcome`.
 - **2026-11-29, `nu9ve agent` 0.5.0:** efectos (§4.1: `effect`, `effect_stop`, `effect_done`, `effect_unknown`, y `effects` y `fps` en `welcome`), sus capas, y el aparato que se va o sale de su modo (§4.2, `mode_ok` en `devices`). Versión menor: una app vieja no los ve, y una nueva sin `effects` en el `welcome` no los manda.

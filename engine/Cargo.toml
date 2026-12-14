@@ -37,6 +37,9 @@ nu9ve-progress = { path = "../vendor/nu9ve-core/rust/nu9ve-progress" }
 nu9ve-bench = { path = "../vendor/nu9ve-core/rust/nu9ve-bench" }
 # Correr ffprobe con plazo sobre un archivo local (`file:`), del core desde 2026-12-07: layout.rs `probe`.
 nu9ve-probe = { path = "../vendor/nu9ve-core/rust/nu9ve-probe" }
+# Los elementos de la suite (nu9ve-items-v1, core af4d29f, 2026-12-13): los enlaces de nüün son elementos `link`
+# escritos con su `Writer`, y la Bandeja lee las carpetas de todas las apps con `read_root` y `resolve`.
+nu9ve-items = { path = "../vendor/nu9ve-core/rust/nu9ve-items" }
 # Las mismas versiones que nove/core y curado (ya en la caché local; ninguna descarga nueva).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

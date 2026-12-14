@@ -185,9 +185,22 @@ public struct MIDIMapFile: Codable, Equatable, Sendable {
     /// Off: the app does not open CoreMIDI at all.
     public var enabled: Bool
     public var devices: [MIDIDeviceMap]
+    /// By class of device instead of by device (controller-map §7.3), under `devices`. Without it, a device with
+    /// no entry in `devices` is not mapped.
+    public var classes: [MIDIClassEntry]?
 
     public init(enabled: Bool = false, devices: [MIDIDeviceMap] = []) {
         schemaVersion = Self.version; self.enabled = enabled; self.devices = devices
+    }
+
+    private enum CodingKeys: String, CodingKey { case schemaVersion, enabled, devices, classes }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        devices = try c.decodeIfPresent([MIDIDeviceMap].self, forKey: .devices) ?? []
+        classes = try c.decodeIfPresent([MIDIClassEntry].self, forKey: .classes)
     }
 
     public static func decode(_ data: Data) throws -> MIDIMapFile {

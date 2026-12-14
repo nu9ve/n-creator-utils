@@ -556,7 +556,10 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
                 }
                 surface.disconnect(conn)
             }
-            Event::Port(PortEvent::Connected { name }) => surface.port_connected(&name),
+            Event::Port(PortEvent::Connected { name }) => {
+                let device = midi.as_ref().is_none_or(|m| m.is_device(&name));
+                surface.source_connected(&name, device)
+            }
             Event::Port(PortEvent::Disconnected { name }) => surface.port_gone(&name),
             Event::Port(PortEvent::Message {
                 name,

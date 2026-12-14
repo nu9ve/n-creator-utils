@@ -80,11 +80,15 @@ final class EngineConnection: @unchecked Sendable {
     private let output: FileHandle
     private let state = Mutex(State())
     private let writer = DispatchQueue(label: "nu9ve.engine.writer")
+    /// Written once the process has exited: the reader then reads what is left and closes.
+    private let exited = Pipe()
     /// Called once, when the connection ends: the error it ended with, and whether it was asked to.
     private let onClose: @Sendable (EngineConnection, EngineError, Bool) -> Void
 
     var processIdentifier: Int32 { process.processIdentifier }
     var isClosed: Bool { state.withLock { $0.closed != nil } }
+    /// Requests written to the engine that still wait for their answer. Tests order calls with it.
+    var writtenRequests: Int { state.withLock { $0.queue.count(where: \.dispatched) } }
 
     private init(configuration: EngineConfiguration, process: Process, input: FileHandle, output: FileHandle,
                  onClose: @escaping @Sendable (EngineConnection, EngineError, Bool) -> Void) {
@@ -126,8 +130,10 @@ final class EngineConnection: @unchecked Sendable {
         _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let connection = EngineConnection(configuration: configuration, process: process, input: stdin.fileHandleForWriting,
                                           output: stdout.fileHandleForReading, onClose: onClose)
+        // What the engine wrote before it exited is still in the pipe: the reader delivers it, then closes.
+        _ = fcntl(connection.exited.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         process.terminationHandler = { [weak connection] _ in
-            connection?.close(EngineError(client: EngineError.Code.connectionLost, "The engine exited.", dispatched: true))
+            try? connection?.exited.fileHandleForWriting.write(contentsOf: [1])
         }
         do {
             try process.run()
@@ -238,8 +244,14 @@ final class EngineConnection: @unchecked Sendable {
 
     // MARK: Reading
 
+    /// Reads until EOF, or until the process has exited and its output is empty: a child of the
+    /// engine may keep the pipe open, but what the engine wrote before it exited is answered first.
     private func readLoop() {
         let descriptor = output.fileDescriptor
+        _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
+        var watched = [pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0),
+                       pollfd(fd: exited.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0)]
+        var processExited = false
         let limit = configuration.maxResponseBytes
         let chunkSize = 1 << 16
         let chunk = UnsafeMutablePointer<UInt8>.allocate(capacity: chunkSize)
@@ -248,8 +260,15 @@ final class EngineConnection: @unchecked Sendable {
         var discarding = false
         while true {
             let count = read(descriptor, chunk, chunkSize)
-            if count < 0, errno == EINTR { continue }
-            if count <= 0 { break }
+            if count == 0 { break }
+            if count < 0 {
+                if errno == EINTR { continue }
+                guard errno == EAGAIN, !processExited else { break }
+                // Nothing to read: wait for output or for the exit, then read again.
+                if poll(&watched, 2, -1) < 0, errno != EINTR { break }
+                if watched[1].revents != 0 { processExited = true }
+                continue
+            }
             var start = 0
             while start < count {
                 let rest = UnsafeBufferPointer(start: chunk + start, count: count - start)
@@ -273,7 +292,8 @@ final class EngineConnection: @unchecked Sendable {
                 start = end + 1
             }
         }
-        close(EngineError(client: EngineError.Code.connectionLost, "The engine closed its output.", dispatched: true))
+        close(EngineError(client: EngineError.Code.connectionLost,
+                          processExited ? "The engine exited." : "The engine closed its output.", dispatched: true))
     }
 
     private func deliver(_ line: [UInt8]) {

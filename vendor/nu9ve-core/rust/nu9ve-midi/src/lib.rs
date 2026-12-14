@@ -8,6 +8,7 @@
 //! (soft takeover). Applications own binding policy and the actions triggered by the
 //! decoded values.
 
+pub mod class;
 #[cfg(target_os = "macos")]
 pub mod coremidi;
 pub mod detect;
@@ -21,6 +22,10 @@ pub mod port;
 pub mod profile;
 pub mod reader;
 
+pub use class::{
+    CatalogArgument, CatalogItem, ClassEntry, ClassMapping, DISCOVERED, DeviceClass, Discovery,
+    ItemKind, Layer, NONE, Resolution, Resolved, resolve,
+};
 pub use detect::{Detected, Event, Explorer, Seen, Want, classify, parse_log, replay};
 pub use effect::{Effect, EffectKind, Face, Region};
 pub use feedback::{

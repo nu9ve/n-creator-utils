@@ -17,15 +17,25 @@ enum Fixture {
         return configuration
     }
 
-    static func client(_ extra: [String] = [], _ change: (inout EngineConfiguration) -> Void = { _ in }) -> EngineClient {
+    static func client(_ extra: [String] = [], clock: StoppedClock? = nil,
+                       _ change: (inout EngineConfiguration) -> Void = { _ in }) -> EngineClient {
         var configuration = configuration(extra)
         change(&configuration)
-        return EngineClient(configuration)
+        guard let clock else { return EngineClient(configuration) }
+        return EngineClient(configuration, now: { clock.now })
     }
 
     static func temporaryPath(_ name: String) -> String {
         FileManager.default.temporaryDirectory.appendingPathComponent("nu9ve-engine-\(UUID().uuidString)-\(name)").path
     }
+}
+
+/// A clock that moves only when the test says.
+final class StoppedClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var instant = ContinuousClock.now
+    var now: ContinuousClock.Instant { lock.withLock { instant } }
+    func advance(by duration: Duration) { lock.withLock { instant += duration } }
 }
 
 /// Waits up to two seconds for `condition`.
@@ -65,7 +75,8 @@ func expectError(_ code: String, origin: EngineError.Origin = .client, dispatche
 }
 
 @Test func startupFailures() async {
-    let slow = Fixture.client(["--info-delay-ms", "1500"]) { $0.startupTimeout = .milliseconds(200) }
+    // The answer comes long after the deadline: a loaded machine fires the deadline late, but not that late.
+    let slow = Fixture.client(["--info-delay-ms", "60000"]) { $0.startupTimeout = .milliseconds(200) }
     await expectError(EngineError.Code.startupTimeout) { try await slow.start() }
     let crashing = Fixture.client(["--crash-on-start"])
     await expectError(EngineError.Code.startupFailed) { try await crashing.start() }
@@ -118,8 +129,9 @@ func expectError(_ code: String, origin: EngineError.Origin = .client, dispatche
     defer { engine.stop() }
     try await engine.start()
     let first = engine.processIdentifier
+    // The engine waits for a request that never comes.
     await expectError(EngineError.Code.timeout, dispatched: true) {
-        _ = try await engine.call("sleep", ["ms": 2000], timeout: .milliseconds(150))
+        _ = try await engine.call("hold", timeout: .milliseconds(150))
     }
     // The first restart is immediate.
     #expect(try await engine.call("echo", ["after": true]).value?.value["after"] == true)
@@ -127,16 +139,19 @@ func expectError(_ code: String, origin: EngineError.Origin = .client, dispatche
 }
 
 @Test func crashFailsPendingAndBacksOff() async throws {
-    let engine = Fixture.client()
+    let clock = StoppedClock()
+    let engine = Fixture.client(clock: clock)
     defer { engine.stop() }
     try await engine.start()
-    // The engine answers in order: the sleep, then the crash; the echo queued behind it is lost.
-    let slow = Task { try await engine.call("sleep", ["ms": 200]) }
-    try await Task.sleep(for: .milliseconds(30))
+    // The engine answers in order: the hold once the next two requests are in, then the crash; the echo
+    // queued behind it is lost. Each call is written before the next starts.
+    let held = Task { try await engine.call("hold", ["lines": 2]) }
+    #expect(await eventually { engine.writtenRequests == 1 })
     let crash = Task { try await engine.call("crash") }
-    try await Task.sleep(for: .milliseconds(30))
+    #expect(await eventually { engine.writtenRequests == 2 })
     let behind = Task { try await engine.call("echo") }
-    #expect(try await slow.value.value?.value["slept"] == 200)
+    // Its answer was written just before the exit, and still arrives.
+    #expect(try await held.value.value?.value["held"] == 2)
     await expectError(EngineError.Code.connectionLost, dispatched: true) { _ = try await crash.value }
     await expectError(EngineError.Code.connectionLost, dispatched: true) { _ = try await behind.value }
     // First crash: restart right away. It crashes again: now the engine waits out the backoff.
@@ -150,7 +165,9 @@ func expectError(_ code: String, origin: EngineError.Origin = .client, dispatche
         #expect(error.dispatched == false)
         #expect(error.retryAfterSeconds == 1)
     }
-    try await Task.sleep(for: .milliseconds(250))
+    clock.advance(by: .milliseconds(199))
+    await expectError(EngineError.Code.engineUnavailable, dispatched: false) { _ = try await engine.call("echo") }
+    clock.advance(by: .milliseconds(1))
     #expect(try await engine.call("echo", ["ok": true]).value?.value["ok"] == true)
 }
 
@@ -183,16 +200,16 @@ func expectError(_ code: String, origin: EngineError.Origin = .client, dispatche
     let engine = Fixture.client()
     defer { engine.stop() }
     try await engine.start()
-    let slow = Task { try await engine.call("sleep", ["ms": 300]) }
-    try await Task.sleep(for: .milliseconds(50))
-    slow.cancel()
-    switch await slow.result {
+    let held = Task { try await engine.call("hold") }
+    #expect(await eventually { engine.writtenRequests == 1 })
+    held.cancel()
+    switch await held.result {
     case .success: Issue.record("expected cancelled")
     case .failure(let error):
         let failure = error as? EngineError
         #expect(failure?.code == EngineError.Code.cancelled && failure?.dispatched == true)
     }
-    // The late answer of the cancelled call is dropped; this one gets its own.
+    // This call lets the engine answer the cancelled one; that late answer is dropped and this one gets its own.
     #expect(try await engine.call("echo", ["mine": true]).value?.value["mine"] == true)
 }
 

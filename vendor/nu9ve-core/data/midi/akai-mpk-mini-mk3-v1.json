@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 1,
+  "id": "akai-mpk-mini-mk3",
+  "name": "MPK mini mk3",
+  "vendor": "Akai Professional",
+  "ports": [
+    "MPK mini 3"
+  ],
+  "evidence": "From Akai's MPK mini mk3 user guide, factory program 1. Not yet seen on hardware.",
+  "notes": [
+    "Keys are listed at the default octave (C3–C5, notes 48–72); the octave buttons move them, and a moved key still reads as a note.",
+    "Pads send notes 36–43 on channel 10 in bank A (bank B: 44–51).",
+    "Knobs are endless but send absolute values in the factory program."
+  ],
+  "class": "keys",
+  "controls": [
+    {
+      "id": "key-48",
+      "label": "Key 48",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x30",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-48"
+    },
+    {
+      "id": "key-49",
+      "label": "Key 49",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x31",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-49"
+    },
+    {
+      "id": "key-50",
+      "label": "Key 50",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x32",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-50"
+    },
+    {
+      "id": "key-51",
+      "label": "Key 51",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x33",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-51"
+    },
+    {
+      "id": "key-52",
+      "label": "Key 52",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x34",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-52"
+    },
+    {
+      "id": "key-53",
+      "label": "Key 53",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x35",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-53"
+    },
+    {
+      "id": "key-54",
+      "label": "Key 54",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x36",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-54"
+    },
+    {
+      "id": "key-55",
+      "label": "Key 55",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x37",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-55"
+    },
+    {
+      "id": "key-56",
+      "label": "Key 56",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x38",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-56"
+    },
+    {
+      "id": "key-57",
+      "label": "Key 57",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x39",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-57"
+    },
+    {
+      "id": "key-58",
+      "label": "Key 58",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-58"
+    },
+    {
+      "id": "key-59",
+      "label": "Key 59",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-59"
+    },
+    {
+      "id": "key-60",
+      "label": "Key 60",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3C",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-60"
+    },
+    {
+      "id": "key-61",
+      "label": "Key 61",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3D",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-61"
+    },
+    {
+      "id": "key-62",
+      "label": "Key 62",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3E",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-62"
+    },
+    {
+      "id": "key-63",
+      "label": "Key 63",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x3F",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-63"
+    },
+    {
+      "id": "key-64",
+      "label": "Key 64",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-64"
+    },
+    {
+      "id": "key-65",
+      "label": "Key 65",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x41",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-65"
+    },
+    {
+      "id": "key-66",
+      "label": "Key 66",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x42",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-66"
+    },
+    {
+      "id": "key-67",
+      "label": "Key 67",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x43",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-67"
+    },
+    {
+      "id": "key-68",
+      "label": "Key 68",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x44",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-68"
+    },
+    {
+      "id": "key-69",
+      "label": "Key 69",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x45",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-69"
+    },
+    {
+      "id": "key-70",
+      "label": "Key 70",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-70"
+    },
+    {
+      "id": "key-71",
+      "label": "Key 71",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-71"
+    },
+    {
+      "id": "key-72",
+      "label": "Key 72",
+      "kind": "note",
+      "channel": 1,
+      "number": "0x48",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "key-72"
+    },
+    {
+      "id": "pad-1",
+      "label": "Pad 1",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x24",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-1"
+    },
+    {
+      "id": "pad-2",
+      "label": "Pad 2",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x25",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-2"
+    },
+    {
+      "id": "pad-3",
+      "label": "Pad 3",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x26",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-3"
+    },
+    {
+      "id": "pad-4",
+      "label": "Pad 4",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x27",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-4"
+    },
+    {
+      "id": "pad-5",
+      "label": "Pad 5",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x28",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-5"
+    },
+    {
+      "id": "pad-6",
+      "label": "Pad 6",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x29",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-6"
+    },
+    {
+      "id": "pad-7",
+      "label": "Pad 7",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x2A",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-7"
+    },
+    {
+      "id": "pad-8",
+      "label": "Pad 8",
+      "kind": "note",
+      "channel": 10,
+      "number": "0x2B",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "pad-8"
+    },
+    {
+      "id": "knob-1",
+      "label": "Knob 1",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x46",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-1"
+    },
+    {
+      "id": "knob-2",
+      "label": "Knob 2",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x47",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-2"
+    },
+    {
+      "id": "knob-3",
+      "label": "Knob 3",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x48",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-3"
+    },
+    {
+      "id": "knob-4",
+      "label": "Knob 4",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x49",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-4"
+    },
+    {
+      "id": "knob-5",
+      "label": "Knob 5",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4A",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-5"
+    },
+    {
+      "id": "knob-6",
+      "label": "Knob 6",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4B",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-6"
+    },
+    {
+      "id": "knob-7",
+      "label": "Knob 7",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4C",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-7"
+    },
+    {
+      "id": "knob-8",
+      "label": "Knob 8",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x4D",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "knob-8"
+    },
+    {
+      "id": "joystick-x",
+      "label": "Joystick X",
+      "kind": "pitchBend",
+      "channel": 1,
+      "number": 0,
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "pitch-bend"
+    },
+    {
+      "id": "joystick-y",
+      "label": "Joystick Y",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x01",
+      "mode": {
+        "type": "absolute"
+      },
+      "verified": false,
+      "role": "mod-wheel"
+    },
+    {
+      "id": "sustain",
+      "label": "Sustain pedal",
+      "kind": "cc",
+      "channel": 1,
+      "number": "0x40",
+      "mode": {
+        "type": "button"
+      },
+      "verified": false,
+      "role": "sustain"
+    }
+  ]
+}

@@ -25,12 +25,20 @@ public struct MIDIControl: Codable, Equatable, Sendable {
     public var lit: Bool?
     /// v2: where the control sits on the controller's face, for drawing it (column, row from the top-left).
     public var grid: [Int]?
+    /// What the control is for, in the words of its class (controller-map §7.2): `deck-1-volume`, `pad-1-1`.
+    /// Unique in a profile; never on a mirror.
+    public var role: String?
+
+    public init(id: String, label: String, kind: MIDIKind, channel: UInt8, number: UInt8, mode: MIDIMode, verified: Bool = false, role: String? = nil) {
+        self.id = id; self.label = label; self.kind = kind; self.channel = channel; self.number = number; self.mode = mode
+        self.verified = verified; identified = true; self.role = role
+    }
 
     /// Convert to the runtime key, which uses zero-based channels.
     public var key: MIDIKey { MIDIKey(kind: kind, channel: channel > 0 ? channel - 1 : 0, number: number) }
 
     enum Keys: String, CodingKey {
-        case id, label, kind, channel, number, lsb, mode, deadband, verified, identified, evidence, mirrorOf, lit, grid
+        case id, label, kind, channel, number, lsb, mode, deadband, verified, identified, evidence, mirrorOf, lit, grid, role
     }
 
     public init(from decoder: any Decoder) throws {
@@ -49,6 +57,7 @@ public struct MIDIControl: Codable, Equatable, Sendable {
         mirrorOf = try c.decodeIfPresent(String.self, forKey: .mirrorOf)
         lit = try c.decodeIfPresent(Bool.self, forKey: .lit)
         grid = try c.decodeIfPresent([Int].self, forKey: .grid)
+        role = try c.decodeIfPresent(String.self, forKey: .role)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -59,7 +68,7 @@ public struct MIDIControl: Codable, Equatable, Sendable {
         try c.encodeIfPresent(deadband, forKey: .deadband); try c.encode(verified, forKey: .verified)
         try c.encode(identified, forKey: .identified); try c.encodeIfPresent(evidence, forKey: .evidence)
         try c.encodeIfPresent(mirrorOf, forKey: .mirrorOf); try c.encodeIfPresent(lit, forKey: .lit)
-        try c.encodeIfPresent(grid, forKey: .grid)
+        try c.encodeIfPresent(grid, forKey: .grid); try c.encodeIfPresent(role, forKey: .role)
     }
 
     /// Decimal integers or hexadecimal strings ("0x33"), never above 0x7F.
@@ -93,6 +102,18 @@ public struct MIDIProfile: Codable, Equatable, Sendable {
     public var layout: [Int]?
     /// v2: the control the suite reserves to change page on this model (nu9ve-surface-v1 §5).
     public var pageControl: String?
+    /// The class of device (controller-map §7.1); without it, `deviceClass` deduces it.
+    public var `class`: MIDIDeviceClass?
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, name, vendor, ports, evidence, notes, controls, feedback, layout, pageControl, `class`
+    }
+
+    /// The class the profile says, or the one its controls suggest (controller-map §7.1).
+    public var deviceClass: MIDIDeviceClass { self.class ?? MIDIDeviceClass.detect(self) }
+
+    /// The primary control with that role.
+    public func control(role: String) -> MIDIControl? { controls.first { $0.mirrorOf == nil && $0.role == role } }
 
     public static func fromJSON(_ data: Data) throws -> MIDIProfile {
         let profile = try JSONDecoder().decode(MIDIProfile.self, from: data)
@@ -119,7 +140,7 @@ public struct MIDIProfile: Codable, Equatable, Sendable {
     public func control(key: MIDIKey) -> MIDIControl? { controls.first { $0.key == key } }
 
     /// The primary control for a mirror; the control itself otherwise.
-    public func primary(_ control: MIDIControl) -> MIDIControl { control.mirrorOf.flatMap(self.control) ?? control }
+    public func primary(_ control: MIDIControl) -> MIDIControl { control.mirrorOf.flatMap { self.control($0) } ?? control }
 
     /// Whether the control has a light this profile can drive.
     public func isLit(_ control: MIDIControl) -> Bool {
@@ -135,7 +156,7 @@ public struct MIDIProfile: Codable, Equatable, Sendable {
         guard Self.validID(id), !ports.isEmpty, !ports.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) else {
             throw Invalid(description: "\(id): expected a profile ID and nonempty port aliases")
         }
-        var ids = Set<String>(), keys = Set<MIDIKey>()
+        var ids = Set<String>(), keys = Set<MIDIKey>(), roles = Set<String>()
         for control in controls {
             func error(_ reason: String) -> Invalid { Invalid(description: "\(id) · \(control.id): \(reason)") }
             guard Self.validID(control.id), ids.insert(control.id).inserted else { throw error("invalid or duplicate control ID") }
@@ -149,6 +170,9 @@ public struct MIDIProfile: Codable, Equatable, Sendable {
             }
             if let deadband = control.deadband, control.mode != .absolute || !(0...1).contains(deadband) {
                 throw error("deadband must be between 0 and 1 for an absolute control")
+            }
+            if let role = control.role, !Self.validID(role) || control.mirrorOf != nil || !roles.insert(role).inserted {
+                throw error("invalid or duplicate role, or a role on a mirror")
             }
             if let primary = control.mirrorOf {
                 guard let found = self.control(primary), found.id != control.id, found.mirrorOf == nil else {

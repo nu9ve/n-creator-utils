@@ -42,6 +42,10 @@ fn a_virtual_controller_comes_plays_lights_and_goes() {
     let came = |e: &PortEvent| matches!(e, PortEvent::Connected { name: n } if *n == name);
     next(&rx, came);
     assert!(midi.sources().contains(&name));
+    assert!(
+        !midi.is_device(&name),
+        "a virtual port another app made is not a device (controller-map §7.5)"
+    );
 
     midi.open(&name).unwrap();
     let before = now_ns();

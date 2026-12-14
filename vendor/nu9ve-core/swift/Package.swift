@@ -37,6 +37,10 @@ let package = Package(
         .library(name: "Nu9veActionProgress", targets: ["Nu9veActionProgress"]),
         .library(name: "Nu9veMIDI", targets: ["Nu9veMIDI"]),
         .library(name: "Nu9veRecording", targets: ["Nu9veRecording"]),
+        .library(name: "Nu9veItems", targets: ["Nu9veItems"]),
+        .library(name: "Nu9veSettings", targets: ["Nu9veSettings"]),
+        .library(name: "Nu9veTranscript", targets: ["Nu9veTranscript"]),
+        .library(name: "Nu9veSpeech", targets: ["Nu9veSpeech"]),
         .library(name: "Nu9veSurface", targets: ["Nu9veSurface"]),
         .library(name: "Nu9veSurfaceTesting", targets: ["Nu9veSurfaceTesting"]),
         .library(name: "Nu9veLights", targets: ["Nu9veLights"]),
@@ -87,6 +91,15 @@ let package = Package(
         .target(name: "Nu9veMIDI", swiftSettings: strictSettings),
         // nu9ve-recording-v1: the reader, the producer and a watcher of the recording signal. Foundation, Darwin, os.
         .target(name: "Nu9veRecording", swiftSettings: strictSettings),
+        // nu9ve-items-v1: validation, the writer of an app folder, reading folders and the views with annotations.
+        .target(name: "Nu9veItems", dependencies: ["Nu9veJSON"], swiftSettings: strictSettings),
+        // nu9ve-settings-v1: keys, the catalog, the layer files, resolving through the layers and writing one.
+        .target(name: "Nu9veSettings", dependencies: ["Nu9veJSON"], swiftSettings: strictSettings),
+        // nu9ve-transcript-v1: a document, its normal form and the lines of live captions.
+        .target(name: "Nu9veTranscript", dependencies: ["Nu9veJSON"], swiftSettings: strictSettings),
+        // Live speech to text: the session (captions and transcript), the engine protocol and Apple's SpeechAnalyzer
+        // engine (macOS 26). Foundation, AVFAudio, Speech.
+        .target(name: "Nu9veSpeech", dependencies: ["Nu9veTranscript", "Nu9veJSON"], swiftSettings: strictSettings),
         // nu9ve-surface-v1, the app side: the client of the agent's controller socket and the maps of every app.
         .target(name: "Nu9veSurface", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
         // A fake agent for the tests of the apps with a controller (surface): only for test targets. Foundation, Darwin.
@@ -150,6 +163,10 @@ let package = Package(
         ),
         .testTarget(name: "Nu9veMIDITests", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veRecordingTests", dependencies: ["Nu9veRecording"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veItemsTests", dependencies: ["Nu9veItems", "Nu9veJSON"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veSettingsTests", dependencies: ["Nu9veSettings", "Nu9veJSON"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veTranscriptTests", dependencies: ["Nu9veTranscript", "Nu9veJSON"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veSpeechTests", dependencies: ["Nu9veSpeech", "Nu9veTranscript", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veProfilesTests", dependencies: ["Nu9veProfiles", "Nu9veEngine"], swiftSettings: strictSettings),
         .testTarget(
             name: "Nu9veProfilesUITests",

@@ -84,6 +84,17 @@ Desde el 2026-11-27 el crate lee también el **perfil v2** de [`nu9ve-controller
 
 - `LightBoard::with_batches(true)` junta las luces quietas que cambian a la vez con `feedback.rgbBatch` y `feedback.paletteBatch` (mapa §1, desde 0.2.0): un cuadro, o todo apagado al conectar, en uno o dos mensajes. Una sola luz va con su mensaje de siempre, y las que se mueven nunca se juntan. Sin `with_batches`, nada cambia. `Feedback::mode_status` lee lo que el aparato dice de su modo (`Some(true)` si es el esperado) y `mode_queries` da cómo preguntarlo ([surface §4.2](../../contracts/nu9ve-surface-v1.md#42-el-aparato-que-se-va-vuelve-o-cambia-de-modo)).
 
+## Clases y mapeo por omisión
+
+[Mapa §7](../../contracts/nu9ve-controller-map-v1.md#7-clases-papeles-y-mapeo-por-omisión), desde 0.3.0: cualquier aparato sirve en cualquier app sin un mapa a mano.
+
+- `Profile::class` y `Control::role` (opcionales, v1 y v2); `Profile::device_class` da la clase del perfil o la deducida (`class::detect`), y `control_by_role` el control de un papel.
+- `Discovery` arma un perfil (`DISCOVERED`) con lo que manda un aparato sin perfil, en el orden en que se tocan sus controles: `feed` dice si cambió.
+- `MapFile::classes` (`ClassEntry`, `ClassMapping`) y `resolve(&file, port, &profiles, discovered, &catalog)`: cada control con su acción y su capa (`Layer::Device`, `Class`, `Auto`), o `None` si la app no mapea ese puerto. `Resolution::device_map(port)` es el mapa plano de surface §6, sin `NONE` (`surface.none`) y por dirección para un aparato descubierto. Sin `classes`, da la entrada del aparato tal cual.
+- `MidiSystem::is_device` (0.3.1, por omisión `true`): si una fuente es un aparato y no un puerto virtual de otra app ni un bus del IAC Driver. `CoreMidi` lo lee de la entidad y del dueño del driver. El agente sólo abre por `generic` lo que es un aparato (§7.5).
+- `bundled_profiles` trae también el nanoKONTROL2, el APC mini y el MPK mini mk3 (del manual, sin ver).
+- [`data/midi/class-vectors-v1.json`](../../data/midi/class-vectors-v1.json): el crate es la referencia (`NU9VE_WRITE_CLASS_VECTORS=1 cargo test -p nu9ve-midi --test class_vectors`) y `Nu9veMIDI` pasa los mismos casos.
+
 ## Efectos
 
 `effect` es lo que el agente dibuja ([surface §4.1](../../contracts/nu9ve-surface-v1.md#41-efectos)): funciones puras, sin estado ni reloj propio.
@@ -127,9 +138,12 @@ En `vendor/nu9ve-core.paths`, incluir estas rutas:
 rust/nu9ve-midi
 data/midi/pioneer-ddj-sb-v1.json
 data/midi/novation-launchpad-pro-v2.json
+data/midi/korg-nanokontrol2-v1.json
+data/midi/akai-apc-mini-v1.json
+data/midi/akai-mpk-mini-mk3-v1.json
 ```
 
-Desde el perfil v2, el crate embebe también el Launchpad Pro: una app que vuelve a fijar suma esa ruta.
+Desde el perfil v2, el crate embebe también el Launchpad Pro, y desde 0.3.0 los tres perfiles de §7.6: una app que vuelve a fijar suma esas rutas.
 
 Referenciar `nu9ve-midi` por ruta desde el manifiesto consumidor. El crate
 incluye sus pruebas, la captura original y la salida esperada del replay.
