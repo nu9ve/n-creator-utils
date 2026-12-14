@@ -67,4 +67,22 @@ struct TrayTests {
         #expect(Tray.quickLinks(page.items).map(\.id) == ["nuun/a1"])
         #expect(Tray.appName("nuun") == "nüün" && Tray.appName("other") == "other")
     }
+
+    @Test func quickEntrySplitsAPastedListAndLeavesTheRestToTheEngine() {
+        #expect(Tray.quickEntry("  \n ") == nil)
+        #expect(Tray.quickEntry(" https://a.example/1\nhttps://b.example/2 ") ==
+                .links(["https://a.example/1", "https://b.example/2"]))
+        // One URL alone goes to items_save, which keeps it as a link.
+        #expect(Tray.quickEntry("https://a.example/1") == .text("https://a.example/1"))
+        #expect(Tray.quickEntry("mira https://a.example/1") == .text("mira https://a.example/1"))
+        #expect(Tray.quickEntry("ftp://a.example/1 https://b.example") == .text("ftp://a.example/1 https://b.example"))
+        #expect(!Tray.isWebURL("https://") && Tray.isWebURL("HTTP://example.com"))
+    }
+
+    @Test func quickItemsHideDonePinFirstThenFavoriteLinks() throws {
+        let page = TrayPage(try answer())
+        // The Stalker note is done: only the pinned link is left.
+        #expect(Tray.quickItems(page.items).map(\.id) == ["nuun/a1"])
+        #expect(Tray.quickItems(page.items, limit: 0).isEmpty)
+    }
 }

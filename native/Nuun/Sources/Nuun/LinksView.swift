@@ -3,9 +3,11 @@ import NuMacShell
 import SwiftUI
 import NuunCore
 
-/// Enlaces: the Bandeja locked to `link` (nu9ve-items-v1). nüün's saved links are its `link` elements; under them,
-/// «En notas» lists the URLs that appear in notes and ideas of any app, with the note they come from. In Inicio it
-/// is a quick list (favorites first); expanded it is the whole manager, with the «Preparar tanda» downloads.
+/// Notas rápidas (2026-12-13, was Enlaces): the Bandeja of every kind (nu9ve-items-v1) with a quick entry. What is
+/// typed is a nüün `note` (`items_save`); a text that is only a URL is saved as a `link`, and a pasted list of URLs as
+/// one link each. Under the list, «En notas» lists the URLs inside notes and ideas of any app, with the note they come
+/// from. In Inicio it is a short list (pinned, favorite links, then the latest); expanded it is the whole manager,
+/// with the link actions (Brave profile, «Preparar tanda» downloads) on the links.
 struct LinksView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
@@ -13,6 +15,7 @@ struct LinksView: View {
     @State private var store: TrayStore
     @State private var input = ""
     @State private var draft: LinkDraft?
+    @State private var noteDraft: NoteDraft?
     @State private var selected: Set<String> = []
     @State private var decisions: [String: String] = [:]
     @State private var reviewing = false
@@ -24,22 +27,23 @@ struct LinksView: View {
     init(model: Model, expanded: Binding<Bool>) {
         _model = Bindable(model)
         _expanded = expanded
-        _store = State(initialValue: TrayStore(model: model, kind: "link"))
+        _store = State(initialValue: TrayStore(model: model))
     }
 
-    private var links: [TrayItem] { store.page.items }
+    private var items: [TrayItem] { store.page.items }
+    private var links: [TrayItem] { items.filter { $0.kind == "link" } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
-            HomeSectionHeader(symbol: "link", title: "Enlaces", detail: links.isEmpty ? nil : Text(verbatim: "\(links.count)")) {
+            HomeSectionHeader(symbol: "note.text", title: "Notas rápidas", detail: items.isEmpty ? nil : Text(verbatim: "\(items.count)")) {
                 if expanded {
                     Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
                 } else {
-                    SquareIconButton("Ver enlaces", systemImage: "arrow.up.left.and.arrow.down.right") { expanded = true }
+                    SquareIconButton("Ver notas", systemImage: "arrow.up.left.and.arrow.down.right") { expanded = true }
                 }
             }
             HStack(alignment: .top, spacing: 6) {
-                TextField("Pega una URL o una lista de enlaces", text: $input, axis: .vertical)
+                TextField("Escribe una nota o pega un enlace", text: $input, axis: .vertical)
                     .textFieldStyle(.roundedBorder).lineLimit(expanded ? 1...4 : 1...2)
                     .onSubmit(saveInput)
                 if expanded {
@@ -58,14 +62,14 @@ struct LinksView: View {
                     HStack(alignment: .top, spacing: 12) {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 12) {
-                                TrayList(store: store, selection: $selected, empty: "Sin enlaces con estos filtros")
+                                TrayList(store: store, selection: $selected, empty: "Nada con estos filtros")
                                 noteLinks
                             }
                         }
                         .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         if let item = store.selected {
                             ScrollView {
-                                TrayDetail(model: model, store: store, item: item) { linkFields(item) }
+                                TrayDetail(model: model, store: store, item: item) { linkFields(item); noteFields(item) }
                             }
                             .frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
                             .modifier(Panel())
@@ -88,46 +92,63 @@ struct LinksView: View {
             await store.load()
         }
         .onChange(of: expanded) { _, now in
-            if !now { store.filter = TrayFilter(kind: "link"); store.selectedID = nil; reviewing = false }
+            if !now { store.filter = TrayFilter(); store.selectedID = nil; reviewing = false }
         }
-        .onChange(of: store.selectedID) { draft = store.selected.flatMap(LinkDraft.init) }
+        .onChange(of: store.selectedID) {
+            draft = store.selected.flatMap(LinkDraft.init)
+            noteDraft = store.selected.flatMap(NoteDraft.init)
+        }
     }
 
-    /// Quick access: favorites first, a click opens them (with their Brave profile); the rest live in «Ver enlaces».
+    /// Quick access: pinned first, then favorite links, then the latest. A link opens (with its Brave profile); a
+    /// note or anything else opens expanded with it selected.
     private var quickList: some View {
-        let shown = Tray.quickLinks(links)
+        let shown = Tray.quickItems(items)
         return VStack(alignment: .leading, spacing: 2) {
-            ForEach(shown) { link in
-                Button { LinkOpening.open(link.url, profile: link.browserProfile) { store.status = $0 } } label: {
+            ForEach(shown) { item in
+                Button { openQuick(item) } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: link.favorite ? "star.fill" : "link").font(.caption)
-                            .foregroundStyle(link.favorite ? palette.accentText : Color.secondary)
-                        Text(link.label).lineLimit(1).truncationMode(.middle)
+                        Image(systemName: Tray.symbol(kind: item.kind, voice: item.voice, favorite: item.favorite))
+                            .font(.caption)
+                            .foregroundStyle(item.favorite || item.pinned ? palette.accentText : Color.secondary)
+                        Text(item.label).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 4)
-                        if !link.browserProfile.isEmpty {
-                            Text(link.browserProfile).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        if !item.own {
+                            Text(verbatim: Tray.appName(item.app)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        } else if !item.browserProfile.isEmpty {
+                            Text(item.browserProfile).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .padding(.vertical, 3).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).font(.callout)
-                .help(link.url)
+                .help(item.kind == "link" ? item.url : item.label)
             }
-            if links.count > shown.count {
-                Button("Ver los \(links.count)") { expanded = true }.buttonStyle(.link).font(.caption)
+            if items.count > shown.count {
+                Button("Ver las \(items.count)") { expanded = true }.buttonStyle(.link).font(.caption)
             }
+        }
+    }
+
+    private func openQuick(_ item: TrayItem) {
+        if item.kind == "link", !item.url.isEmpty {
+            LinkOpening.open(item.url, profile: item.browserProfile) { store.status = $0 }
+        } else {
+            expanded = true
+            store.selectedID = item.id
         }
     }
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TrayFilterBar(store: store, lockKind: true, searchPrompt: "Buscar enlaces y etiquetas")
+            TrayFilterBar(store: store, searchPrompt: "Buscar notas, enlaces y etiquetas")
             HStack {
                 Button("Preparar tanda", systemImage: "music.note.list") {
-                    decisions = Dictionary(uniqueKeysWithValues: selected.map { ($0, "keep") })
+                    decisions = Dictionary(uniqueKeysWithValues: selectedLinks.map { ($0.id, "keep") })
                     downloadResults = [:]
                     reviewing = true
-                }.disabled(selected.isEmpty || store.busy || reviewing)
+                }.disabled(selectedLinks.isEmpty || store.busy || reviewing)
+                .help("Descargar el audio o el video de los enlaces seleccionados")
                 Spacer()
                 if !selected.isEmpty { Text("\(selected.count) seleccionados").foregroundStyle(.secondary) }
             }
@@ -137,6 +158,9 @@ struct LinksView: View {
             }
         }
     }
+
+    /// The selected elements that are links: the only ones «Preparar tanda» downloads.
+    private var selectedLinks: [TrayItem] { links.filter { selected.contains($0.id) } }
 
     /// The URLs inside notes and ideas of every app, each with the note it comes from.
     @ViewBuilder private var noteLinks: some View {
@@ -193,10 +217,25 @@ struct LinksView: View {
         }
     }
 
+    /// One of nüün's own notes or ideas: its text and title (`items_save`). Tags, project and done are the
+    /// Bandeja's (annotations), above.
+    @ViewBuilder private func noteFields(_ item: TrayItem) -> some View {
+        if item.own, let binding = Binding($noteDraft), noteDraft?.id == item.itemID {
+            VStack(alignment: .leading, spacing: 8) {
+                Nu9veSectionHeader(item.kind == "idea" ? "Editar idea" : "Editar nota")
+                TextField("Título", text: binding.title)
+                TextField("Texto", text: binding.text, axis: .vertical).lineLimit(3...8)
+                Button("Guardar cambios") { Task { await store.perform("items_save", binding.wrappedValue.params) } }
+                    .disabled(store.busy || binding.wrappedValue.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .textFieldStyle(.roundedBorder)
+        }
+    }
+
     private var review: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Nombre de la tanda en Descargas", text: $batch).textFieldStyle(.roundedBorder)
-            ForEach(links.filter { selected.contains($0.id) }) { link in
+            ForEach(selectedLinks) { link in
                 VStack(alignment: .leading, spacing: 4) {
                     Picker(link.label, selection: Binding(get: { decisions[link.id] ?? "keep" },
                                                           set: { decisions[link.id] = $0 })) {
@@ -241,19 +280,22 @@ struct LinksView: View {
         return candidates.first { $0.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: $0) } ?? ""
     }
 
+    /// A pasted list of URLs is one link each; anything else is one `items_save` (a lone URL stays a link there).
     private func saveInput() {
-        let urls = input.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !urls.isEmpty else { return }
-        guard urls.allSatisfy({ LinkOpening.validURL($0) != nil }) else {
-            store.status = String(localized: "Usa enlaces HTTP o HTTPS, uno por línea.")
-            return
-        }
+        guard let entry = Tray.quickEntry(input) else { return }
         Task {
-            for url in urls {
-                guard await store.perform("bookmark_save", ["url": .string(url)]) != nil else { return }
+            switch entry {
+            case .links(let urls):
+                for url in urls {
+                    guard await store.perform("bookmark_save", ["url": .string(url)]) != nil else { return }
+                }
+                store.status = String(localized: "\(urls.count) enlaces guardados.")
+            case .text(let text):
+                guard let answer = await store.perform("items_save", ["text": .string(text)]) else { return }
+                store.status = answer["saved_as"].string == "link"
+                    ? String(localized: "Guardado como enlace.") : String(localized: "Nota guardada.")
             }
             input = ""
-            store.status = String(localized: "Enlaces guardados.")
         }
     }
 
@@ -283,6 +325,24 @@ struct LinksView: View {
             }
             store.status = ""
         }
+    }
+}
+
+/// The fields of one of nüün's own notes or ideas being edited.
+private struct NoteDraft: Equatable {
+    let id: String
+    var title: String
+    var text: String
+
+    init?(_ item: TrayItem) {
+        guard item.own, item.kind == "note" || item.kind == "idea" else { return nil }
+        id = item.itemID
+        title = item.title
+        text = item.text
+    }
+
+    var params: [String: JSONValue] {
+        ["id": .string(id), "title": .string(title), "text": .string(text)]
     }
 }
 

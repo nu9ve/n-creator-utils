@@ -197,6 +197,41 @@ public enum Tray {
         return tags.isEmpty ? nil : tags
     }
 
+    /// What the quick entry of Notas rápidas saves. Several HTTP or HTTPS URLs and nothing else (a pasted list) are
+    /// one link each; any other text is one `items_save`, where the engine keeps a lone URL as a link and the rest as
+    /// a note. `nil` when there is nothing to save.
+    public enum QuickEntry: Equatable, Sendable {
+        case links([String])
+        case text(String)
+    }
+
+    public static func quickEntry(_ typed: String) -> QuickEntry? {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let parts = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        if parts.count > 1, parts.allSatisfy(isWebURL) { return .links(parts) }
+        return .text(text)
+    }
+
+    /// An `http` or `https` URL with a host.
+    public static func isWebURL(_ text: String) -> Bool {
+        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https", let host = url.host, !host.isEmpty else { return false }
+        return true
+    }
+
+    /// Inicio's Notas rápidas: what is not done, pinned first, then favorite links, then the most recent (the
+    /// engine's order), up to `limit`.
+    public static func quickItems(_ items: [TrayItem], limit: Int = 6) -> [TrayItem] {
+        let open = items.filter { !$0.done }
+        let rank = { (item: TrayItem) -> Int in item.pinned ? 0 : (item.kind == "link" && item.favorite ? 1 : 2) }
+        let ordered = open.enumerated().sorted {
+            let (a, b) = (rank($0.element), rank($1.element))
+            return a != b ? a < b : $0.offset < $1.offset
+        }
+        return Array(ordered.map(\.element).prefix(limit))
+    }
+
     /// Links first by favorite, then by label: the order of Inicio's quick list.
     public static func quickLinks(_ items: [TrayItem], limit: Int = 5) -> [TrayItem] {
         Array(items.filter { $0.kind == "link" }.sorted {

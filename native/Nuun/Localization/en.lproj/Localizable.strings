@@ -1906,3 +1906,16 @@
 "Guardarlo en tus enlaces, apuntando a la nota" = "Save it to your links, pointing to the note";
 "Ya está en tus enlaces" = "Already in your links";
 "URL" = "URL";
+
+/* Notas rápidas (2026-12-13): la entrada rápida de Inicio guarda notas y enlaces */
+"Notas rápidas" = "Quick notes";
+"Ver notas" = "See notes";
+"Escribe una nota o pega un enlace" = "Write a note or paste a link";
+"Buscar notas, enlaces y etiquetas" = "Search notes, links and tags";
+"Nada con estos filtros" = "Nothing with these filters";
+"Descargar el audio o el video de los enlaces seleccionados" = "Download the audio or video of the selected links";
+"Editar nota" = "Edit note";
+"Editar idea" = "Edit idea";
+"%lld enlaces guardados." = "%lld links saved.";
+"Guardado como enlace." = "Saved as a link.";
+"Nota guardada." = "Note saved.";

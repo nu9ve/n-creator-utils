@@ -163,6 +163,6 @@ func homePanelName(_ kind: HomeWorkspace.Kind) -> LocalizedStringKey {
     case .music: "Tandas"
     case .conversations: "Conversaciones"
     case .lights: "Luces"
-    case .links: "Enlaces"
+    case .links: "Notas rápidas"
     }
 }
