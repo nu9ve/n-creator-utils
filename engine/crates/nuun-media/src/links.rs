@@ -1,60 +1,11 @@
-//! Saved links and explicitly reviewed provider downloads.
-use crate::catalog::{Catalog, WritableCatalog, writer_lock};
+//! Explicitly reviewed provider downloads. The saved links themselves are `link` elements since 2026-12-13
+//! (items.rs, nu9ve-items-v1).
+use crate::catalog::{WritableCatalog, writer_lock};
 use crate::download_batches::{component, fingerprint, io, text, tracks};
 use crate::tree::Root;
 use nu9ve_json::{Error, Result, require, uid};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-
-pub fn bookmarks(home: &Path) -> Result<Value> {
-    Ok(Catalog::open(home)?
-        .get("bookmarks/v1")?
-        .unwrap_or_else(|| json!({})))
-}
-
-pub fn save_bookmark(home: &Path, params: &Value) -> Result<Value> {
-    let url = text(params, "url")?;
-    require(
-        url.len() <= 8192
-            && url.split_once("://").is_some_and(|(scheme, _)| {
-                scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http")
-            })
-            && !url.chars().any(char::is_whitespace),
-        "invalid_params",
-        "Use an HTTP or HTTPS URL",
-    )?;
-    let _lock = writer_lock(home)?;
-    let catalog = WritableCatalog::open(home)?;
-    let mut entries = catalog.get("bookmarks/v1")?.unwrap_or_else(|| json!({}));
-    if params["remove"] == true {
-        if let Some(entries) = entries.as_object_mut() {
-            entries.remove(url);
-        }
-    } else {
-        let mut entry = entries[url].as_object().cloned().unwrap_or_default();
-        entry.insert("url".into(), json!(url));
-        for (key, max) in [
-            ("title", 512),
-            ("tags", 512),
-            ("notes", 4000),
-            ("profile", 256),
-        ] {
-            if let Some(value) = params.get(key) {
-                let value = value
-                    .as_str()
-                    .filter(|s| s.len() <= max)
-                    .ok_or_else(|| Error::new("invalid_params", format!("Invalid {key}")))?;
-                entry.insert(key.into(), json!(value));
-            }
-        }
-        if let Some(favorite) = params["favorite"].as_bool() {
-            entry.insert("favorite".into(), json!(favorite));
-        }
-        entries[url] = json!(entry);
-    }
-    catalog.set("bookmarks/v1", &entries)?;
-    Ok(entries)
-}
 
 /// Download one reviewed URL in a private staging directory, then publish its outputs without replacing files.
 pub fn download(home: &Path, user_home: &Path, params: &Value) -> Result<Value> {
@@ -224,22 +175,9 @@ pub fn download(home: &Path, user_home: &Path, params: &Value) -> Result<Value> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::Catalog;
     use crate::download_batches::discover;
     use crate::volumes::test_backend::setup;
-
-    #[test]
-    fn bookmark_recapture_preserves_classification() {
-        let s = setup();
-        let url = "https://www.youtube.com/watch?v=reference";
-        save_bookmark(
-            &s.home,
-            &json!({"url":url,"tags":"reference","favorite":true}),
-        )
-        .unwrap();
-        save_bookmark(&s.home, &json!({"url":url})).unwrap();
-        assert_eq!(bookmarks(&s.home).unwrap()[url]["tags"], "reference");
-        assert_eq!(bookmarks(&s.home).unwrap()[url]["favorite"], true);
-    }
 
     #[cfg(unix)]
     #[test]

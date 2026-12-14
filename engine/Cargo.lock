@@ -493,6 +493,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nu9ve-items"
+version = "0.1.0"
+dependencies = [
+ "nu9ve-fs",
+ "nu9ve-json",
+ "serde_json",
+]
+
+[[package]]
 name = "nu9ve-json"
 version = "0.1.0"
 dependencies = [
@@ -640,6 +649,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nu9ve-fs",
+ "nu9ve-items",
  "nu9ve-json",
  "nu9ve-mcp",
  "nu9ve-probe",

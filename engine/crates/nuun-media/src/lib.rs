@@ -28,6 +28,7 @@ mod handycam;
 pub mod integrations;
 #[cfg(any(target_os = "macos", windows))]
 mod interrupt;
+pub mod items;
 pub mod layout;
 pub mod links;
 #[cfg(target_os = "macos")]

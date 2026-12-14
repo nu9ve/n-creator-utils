@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 56] = [
+const NATIVE: [&str; 60] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -163,6 +163,12 @@ const NATIVE: [&str; 56] = [
     "bookmarks",
     "bookmark_save",
     "bookmark_download",
+    // The suite's elements (nu9ve-items-v1): the Bandeja, the one-time migration of the old links, nüün's
+    // annotations and deleting its own elements.
+    "items_inbox",
+    "items_migrate",
+    "items_annotate",
+    "items_delete",
     "project_keys",
     "project_key_set",
     "project_picks",
@@ -344,6 +350,8 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
     writes.push("suggestions_dismiss");
     // nu9ve-data-v1 §2: the suite key the person chose for a project; only the catalog.
     writes.extend(["project_key_set", "bookmark_save"]);
+    // nu9ve-items-v1: only nüün's own folder, `items/nuun/` (links, annotations), and the record of the migration.
+    writes.extend(["items_migrate", "items_annotate", "items_delete"]);
     if macos && can_write {
         writes.extend([
             "download_batch_plan",
@@ -463,7 +471,7 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 30] = [
+const ONCE_READS: [&str; 31] = [
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
     "catalog_snapshots",
     "catalog_snapshot_verify",
@@ -471,6 +479,7 @@ const ONCE_READS: [&str; 30] = [
     "project_picks",
     "download_batches",
     "bookmarks",
+    "items_inbox",
     "project_keys",
     "suite_profiles",
     "storage_accumulations",
@@ -502,8 +511,10 @@ const ONCE_READS: [&str; 30] = [
 /// Python's `serve_reads` never had them, so `READ_METHODS` (its mirror) stays as it is.
 /// Stalker (its `NuunBackend`): `captures` and `retitle_operations` too. `project_picks`: the same project
 /// suggestions as nüün's own fields, for any app that asks for a project name.
-const SERVE_ONCE_READS: [&str; 6] = [
+const SERVE_ONCE_READS: [&str; 7] = [
     "project_picks",
+    // The Bandeja (nu9ve-items-v1 §5): every app's elements with the annotations applied, for any app that asks.
+    "items_inbox",
     "sources",
     "resolve",
     "handoff",
@@ -514,7 +525,7 @@ const SERVE_ONCE_READS: [&str; 6] = [
 /// One-shot reads light enough that the app's own reader (`rpc-serve`) keeps them: `engine_info.kept`, so the
 /// window asks them on every keystroke without starting a process. The others in `SERVE_ONCE_READS` keep going
 /// through the one-shot `rpc` from the app, as before.
-const KEPT_READS: [&str; 1] = ["project_picks"];
+const KEPT_READS: [&str; 2] = ["project_picks", "items_inbox"];
 
 /// The only writes another app's `serve` child answers (registry §10.3): Stalker renames its own session through
 /// nüün (docs/contracts/stalker-retitle-v1.md). Under the same writer lock and checks as the one-shot `rpc`.
@@ -547,6 +558,11 @@ impl Engine {
         self.state_dir.is_some()
             || std::env::var_os("NU9VE_SANDBOX").is_some()
             || std::env::var_os("NU9VE_MEDIA_HOME").is_some()
+    }
+
+    /// The items root (nu9ve-items-v1 §1): the person's, or under the state folder in QA.
+    fn items_root(&self) -> Result<PathBuf> {
+        nuun_media::items::root(&self.home(), self.isolated())
     }
 
     /// The catalog of `--state-dir`, or of the default home; read only, empty when it does not exist.
@@ -586,9 +602,21 @@ impl Engine {
             "download_batch_released" => {
                 nuun_media::download_batches::released(&self.home(), &user_home()?, params)
             }
-            "bookmarks" => nuun_media::links::bookmarks(&self.home()),
-            "bookmark_save" => nuun_media::links::save_bookmark(&self.home(), params),
-            "bookmark_download" => nuun_media::links::download(&self.home(), &user_home()?, params),
+            "bookmarks" => nuun_media::items::bookmarks(&self.items_root()?),
+            "bookmark_save" => {
+                nuun_media::items::save_bookmark(&self.home(), &self.items_root()?, params)
+            }
+            "bookmark_download" => nuun_media::links::download(
+                &self.home(),
+                &user_home()?,
+                &nuun_media::items::download_params(&self.items_root()?, params)?,
+            ),
+            "items_inbox" => {
+                nuun_media::items::inbox(Some(&self.catalog()?), &self.items_root()?, params)
+            }
+            "items_migrate" => nuun_media::items::migrate(&self.home(), &self.items_root()?),
+            "items_annotate" => nuun_media::items::annotate(&self.items_root()?, params),
+            "items_delete" => nuun_media::items::delete(&self.items_root()?, params),
             "suite_device" => nuun_media::suite_device::current(isolated, params),
             "project_keys" => nuun_media::project_keys::keys(&self.catalog()?),
             "project_key_set" => nuun_media::project_keys::set(&self.home(), params),
@@ -2149,6 +2177,66 @@ mod tests {
                 READ_METHODS.contains(&method)
                     || READ_WHEN_EMPTY.contains(&method)
                     || method == "engine_info",
+                "{method}"
+            );
+        }
+    }
+    #[test]
+    fn items_read_through_both_readers_and_write_only_through_rpc() {
+        let temp = tempfile::tempdir().unwrap();
+        let temp_path = temp.path().canonicalize().unwrap();
+        let e = Engine {
+            state_dir: Some(temp_path.join("state")),
+        };
+        if std::env::var_os("NU9VE_ITEMS_DIR").is_some() {
+            return;
+        }
+        let saved = e.answer(
+            r#"{"id": 1, "method": "bookmark_save", "params": {"url": "https://example.com/a", "tags": "x"}}"#,
+            Mode::Once,
+        );
+        assert_eq!(saved["data"]["item"]["kind"], "link", "{saved}");
+        // QA: the items root hangs from the state folder, never from the person's.
+        assert!(
+            temp_path
+                .join("state/Library/Application Support/nu9ve/items/nuun/index.json")
+                .is_file()
+        );
+        for mode in [Mode::Serve, Mode::Suite, Mode::Once] {
+            let inbox = e.answer(
+                r#"{"id": 2, "method": "items_inbox", "params": {"kind": "link"}}"#,
+                mode,
+            );
+            assert_eq!(
+                inbox["data"]["items"][0]["url"], "https://example.com/a",
+                "{inbox}"
+            );
+            assert_eq!(inbox["data"]["migration"]["state"], "done");
+        }
+        let id = saved["data"]["item"]["id"].as_str().unwrap();
+        let annotate = json!({"id": 3, "method": "items_annotate",
+            "params": {"target": {"app": "nuun", "id": id}, "set": {"done": true}}})
+        .to_string();
+        assert_eq!(
+            e.answer(&annotate, Mode::Serve)["error"]["code"],
+            "read_only"
+        );
+        assert_eq!(
+            e.answer(&annotate, Mode::Once)["data"]["item"]["done"],
+            true
+        );
+        let info = e.answer(r#"{"id": 4, "method": "engine_info"}"#, Mode::Once);
+        for method in [
+            "items_inbox",
+            "items_migrate",
+            "items_annotate",
+            "items_delete",
+        ] {
+            assert!(
+                info["data"]["native"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(method)),
                 "{method}"
             );
         }
