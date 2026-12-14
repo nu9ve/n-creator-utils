@@ -12,6 +12,8 @@ import SwiftUI
     private(set) var overview = ControllerOverview.empty
     private(set) var folder: URL?
     private(set) var recording: [String] = []
+    /// The home the folders hang from (the QA root in QA): where `installed/` is read for the suite page.
+    private(set) var home: URL?
     @ObservationIgnored private var watcher: ControllerFolderWatcher?
     @ObservationIgnored private var signal: RecordingSignalWatcher?
     @ObservationIgnored private static let profiles = MIDIProfile.bundled()
@@ -21,6 +23,7 @@ import SwiftUI
         let env = EngineEnvironment.values
         let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory(), isDirectory: true)
         folder = SurfaceMaps.folder(environment: env, home: home)
+        self.home = home
         let signal = RecordingSignalWatcher(folder: RecordingSignal.directory(environment: env, home: home))
         signal.onChange = { [weak self] derived in
             self?.recording = derived.recordingApps
@@ -66,6 +69,8 @@ struct ControllersView: View {
     @State private var controlID: String?
     /// Only this app's controls are lit on the face; nil lights every app.
     @State private var appFilter: String?
+    /// The suite page editor (surface §12) replaces the face while it is on.
+    @State private var showSuitePage = false
 
     private var devices: [ControllerOverview.Device] { state.overview.people.flatMap(\.devices) }
     private var device: ControllerOverview.Device? { devices.first { $0.id == deviceID } ?? devices.first }
@@ -73,7 +78,7 @@ struct ControllersView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             PageHeader(title: "Controladores",
-                       subtitle: "Qué app tiene cada control de tus aparatos MIDI y qué choca entre ellas. Sólo lee: cada app edita su propio mapa.") {
+                       subtitle: "Qué app tiene cada control de tus aparatos MIDI y qué choca entre ellas. Cada app edita su propio mapa; aquí sólo se edita la página de la suite.") {
                 if let folder = state.folder {
                     Button("Mostrar la carpeta", systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                         .disabled(!FileManager.default.fileExists(atPath: folder.path))
@@ -83,11 +88,12 @@ struct ControllersView: View {
                 Label("Los mapas de controladores están desactivados: NU9VE_CONTROLLERS_DIR no es una ruta absoluta.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(palette.warning)
                 Spacer()
-            } else if state.overview.mapCount == 0 {
+            } else if state.overview.mapCount == 0 && !showSuitePage {
                 ContentUnavailableView("Ninguna app tiene mapas de controladores", systemImage: "slider.horizontal.3",
                                        description: Text("Cuando una app de la suite guarde su mapa, aparece aquí con sus controles."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let catchup { CatchupToggle(surface: catchup).modifier(Panel(padding: 10)) }
+                Button("Página de la suite", systemImage: "square.grid.3x3") { showSuitePage = true }
             } else {
                 HStack(alignment: .top, spacing: 12) {
                     sidebar.frame(width: 220)
@@ -109,7 +115,7 @@ struct ControllersView: View {
     private var sidebar: some View {
         let conflicts = state.overview.conflicts
         return VStack(alignment: .leading, spacing: 0) {
-            Button { showConflicts = true; controlID = nil } label: {
+            Button { showConflicts = true; showSuitePage = false; controlID = nil } label: {
                 HStack {
                     Label(conflicts.isEmpty ? "Sin conflictos" : "Conflictos",
                           systemImage: conflicts.isEmpty ? "checkmark.circle" : "exclamationmark.triangle")
@@ -121,6 +127,14 @@ struct ControllersView: View {
                 .background(showConflicts ? palette.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain).disabled(conflicts.isEmpty)
+            Button { showSuitePage = true; showConflicts = false; controlID = nil } label: {
+                Label("Página de la suite", systemImage: "square.grid.3x3")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8).contentShape(Rectangle())
+                    .background(showSuitePage ? palette.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .help("Lo que muestra el Launchpad con todas las apps cerradas")
             if !state.recording.isEmpty {
                 Label("Graba ahora: \(state.recording.joined(separator: ", "))", systemImage: "record.circle")
                     .font(.caption).foregroundStyle(palette.danger).padding(.horizontal, 8).padding(.bottom, 4)
@@ -151,9 +165,9 @@ struct ControllersView: View {
     }
 
     private func deviceRow(_ item: ControllerOverview.Device) -> some View {
-        let picked = !showConflicts && item.id == device?.id
+        let picked = !showConflicts && !showSuitePage && item.id == device?.id
         let clashes = conflicts(of: item).count
-        return Button { deviceID = item.id; showConflicts = false } label: {
+        return Button { deviceID = item.id; showConflicts = false; showSuitePage = false } label: {
             HStack(spacing: 8) {
                 Image(systemName: "pianokeys").foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
@@ -172,7 +186,9 @@ struct ControllersView: View {
     // MARK: Face or conflicts
 
     @ViewBuilder private var center: some View {
-        if showConflicts {
+        if showSuitePage, let folder = state.folder {
+            SuitePageView(folder: folder, home: state.home ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))
+        } else if showConflicts {
             ScrollView {
                 ConflictList(conflicts: state.overview.conflicts) { conflict in
                     if let found = devices.first(where: { $0.person == conflict.person && $0.match == conflict.device }) {
