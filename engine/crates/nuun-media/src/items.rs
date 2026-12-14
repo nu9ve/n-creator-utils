@@ -287,7 +287,8 @@ pub fn bookmarks(root: &Path) -> Result<Value> {
 
 /// `bookmark_save`: create, update or remove (`remove: true`) one of nüün's `link` elements. The link is found by
 /// `id` or else by `url`; saving a URL that is already there updates it, so a recapture keeps its classification.
-/// Only the keys given change. Before the first write the old links are migrated, so none is left behind.
+/// Only the keys given change. `from: {app, kind, id}` relates a link saved from a note to it (`derived_from`).
+/// Before the first write the old links are migrated, so none is left behind.
 pub fn save_bookmark(home: &Path, root: &Path, params: &Value) -> Result<Value> {
     let url = text(params, "url")?;
     check_url(url)?;
@@ -357,6 +358,12 @@ pub fn save_bookmark(home: &Path, root: &Path, params: &Value) -> Result<Value> 
         };
     }
     changes.insert("body".into(), Value::Object(body));
+    // A link saved from a note points to it (§2.4 `derived_from`) instead of copying it.
+    let from = match params.get("from").filter(|f| !f.is_null()) {
+        Some(from) => Some(json!({"rel": "derived_from", "target": {
+            "app": text(from, "app")?, "kind": text(from, "kind")?, "id": text(from, "id")?}})),
+        None => None,
+    };
     let doc = match existing {
         Some(doc) => {
             let mut links: Vec<Value> = doc["links"].as_array().cloned().unwrap_or_default();
@@ -366,6 +373,13 @@ pub fn save_bookmark(home: &Path, root: &Path, params: &Value) -> Result<Value> 
                 links.truncate(64);
                 changes.insert("links".into(), json!(links));
             }
+            if let Some(from) = &from {
+                let mut refs: Vec<Value> = doc["refs"].as_array().cloned().unwrap_or_default();
+                if !refs.contains(from) && refs.len() < 64 {
+                    refs.push(from.clone());
+                    changes.insert("refs".into(), json!(refs));
+                }
+            }
             writer
                 .update(doc["id"].as_str().unwrap_or_default(), changes)
                 .map_err(writer_error)?
@@ -374,6 +388,9 @@ pub fn save_bookmark(home: &Path, root: &Path, params: &Value) -> Result<Value> 
             changes.insert("privacy".into(), json!("personal"));
             changes.insert("links".into(), json!([url]));
             changes.insert("source".into(), json!({"trigger": "ui"}));
+            if let Some(from) = from {
+                changes.insert("refs".into(), json!([from]));
+            }
             writer.create("link", changes).map_err(writer_error)?
         }
     };
@@ -1247,6 +1264,16 @@ mod tests {
             "invalid_params"
         );
         let note = foreign_note(&root, "escucha https://soundcloud.com/c/d");
+        let kept = save_bookmark(
+            &s.home,
+            &root,
+            &json!({"url": "https://soundcloud.com/c/d", "from": {"app": "stalker", "kind": "note", "id": note["id"]}}),
+        )
+        .unwrap();
+        assert_eq!(
+            kept["item"]["refs"],
+            json!([{"rel": "derived_from", "target": {"app": "stalker", "kind": "note", "id": note["id"]}}])
+        );
         let from_note = download_params(
             &root,
             &json!({"item": {"app": "stalker", "id": note["id"]}}),
@@ -1255,15 +1282,12 @@ mod tests {
         assert_eq!(from_note["url"], "https://soundcloud.com/c/d");
         delete(&root, &json!({"id": id})).unwrap();
         let own = nu9ve_items::read_app(&root, APP);
-        assert_eq!(
-            live(&own).count(),
-            0,
-            "the link and its annotation are gone"
-        );
-        assert_eq!(
-            inbox(None, &root, &json!({"kind": "link"})).unwrap()["items"],
-            json!([])
-        );
+        let left: Vec<&Value> = live(&own).collect();
+        assert_eq!(left.len(), 1, "the link and its annotation are gone");
+        assert_eq!(left[0]["id"], kept["item"]["id"]);
+        let links = inbox(None, &root, &json!({"kind": "link"})).unwrap();
+        assert_eq!(links["items"].as_array().unwrap().len(), 1);
+        assert_eq!(links["note_links"][0]["saved"], kept["item"]["id"]);
     }
 
     #[test]
