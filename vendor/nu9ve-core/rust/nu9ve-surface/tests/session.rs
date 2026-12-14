@@ -245,3 +245,18 @@ fn pages_devices_and_unknown_messages() {
     let (e, _) = s.receive(&json!({"type":"effect_unknown","id":"beat"}));
     assert_eq!(e, Some(Event::EffectUnknown("beat".into())));
 }
+
+#[test]
+fn hidden_is_sent_once_while_connected_and_said_again_in_hello() {
+    let mut s = session();
+    // Hidden before it connects: nothing to send, and `hello` says it.
+    assert_eq!(s.set_hidden(true), None);
+    assert!(s.hidden());
+    assert_eq!(s.hello()["hidden"], true);
+    assert_eq!(s.set_hidden(true), None, "no change, nothing");
+    assert_eq!(
+        s.set_hidden(false),
+        Some(json!({"type":"hidden","hidden":false}))
+    );
+    assert!(s.hello().get("hidden").is_none());
+}

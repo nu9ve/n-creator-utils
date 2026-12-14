@@ -524,9 +524,18 @@ impl Client {
         self.send(Session::stop_all_effects);
     }
 
-    /// The app came to the front (§5); the agent redraws its page.
+    /// The app came to the front (§5); the agent redraws its page. It is no longer hidden (§7.1): the agent
+    /// ends that with `focus` too, so nothing else is sent.
     pub fn focus(&self) {
-        self.send(|s| s.focus().into_iter().collect());
+        self.send(|s| {
+            let _ = s.set_hidden(false);
+            s.focus().into_iter().collect()
+        });
+    }
+
+    /// §7.1: the app closed its last window (`true`) or opened one (`false`); see [`Session::set_hidden`].
+    pub fn set_hidden(&self, hidden: bool) {
+        self.send(|s| s.set_hidden(hidden).into_iter().collect());
     }
 
     /// §7.1, leaving with the agent: every action off, every effect out, `delay` (use [`LEAVE_DELAY`])

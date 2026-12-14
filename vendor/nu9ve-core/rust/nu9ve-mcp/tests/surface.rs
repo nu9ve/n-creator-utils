@@ -1238,7 +1238,7 @@ fn object_arguments_reach_only_an_app_that_names_them() {
         hot_cue_catalog(),
         json!([{"action":"deck.hot_cue","argument":{"deck":"a","slot":1},"state":"active"}]),
     );
-    assert_eq!(welcome["features"], json!(["object_arguments"]));
+    assert_eq!(welcome["features"], json!(["object_arguments", "hidden"]));
     assert_eq!(old.next("page")["page"], true);
     assert!(eventually(|| s.midi.is_open()));
     std::thread::sleep(Duration::from_millis(100));
@@ -1397,6 +1397,13 @@ fn generic_opens_an_unknown_device_and_learns_it_as_it_is_touched() {
     // The app leaves: the unknown device closes with it.
     drop(app);
     assert!(eventually(|| open(&s).is_empty()));
+}
+
+fn installed_app(bundle: &str) -> nu9ve_mcp::agent::surface::suite_page::InstalledApp {
+    nu9ve_mcp::agent::surface::suite_page::InstalledApp {
+        bundle: PathBuf::from(bundle),
+        color: None,
+    }
 }
 
 /// §12: a suite page with an app to open, two actions of another app, apps and looks filled in.
@@ -1581,7 +1588,7 @@ fn a_kept_action_is_dropped_after_twenty_seconds_and_the_pad_stops_flashing() {
     let _ = surface.set_suite_inputs(
         [(
             "recorder".to_owned(),
-            PathBuf::from("/Applications/Recorder.app"),
+            installed_app("/Applications/Recorder.app"),
         )]
         .into(),
         Default::default(),
@@ -1665,7 +1672,7 @@ fn a_page_mapping_that_does_not_read_stays_dark_and_an_uninstalled_app_too() {
     .unwrap();
     let _ = surface.set_maps(Default::default(), suite);
     let _ = surface.set_suite_inputs(
-        [("demo".to_owned(), PathBuf::from("/Applications/Demo.app"))].into(),
+        [("demo".to_owned(), installed_app("/Applications/Demo.app"))].into(),
         Default::default(),
     );
     let out = surface.port_connected(PORT);
@@ -1691,4 +1698,92 @@ fn a_page_mapping_that_does_not_read_stays_dark_and_an_uninstalled_app_too() {
             "a press there does nothing"
         );
     }
+}
+
+#[test]
+fn a_hidden_app_lets_the_suite_page_back_and_still_gets_its_actions() {
+    let mut s = Setup::new();
+    for app in ["demo", "recorder", "extra"] {
+        s.install(app);
+    }
+    s.suite_json(suite_page());
+    s.map(
+        "recorder",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    let socket = s.start();
+    assert!(eventually(|| s.midi.is_open()));
+
+    // The recorder connects: the page is its own and the suite page's lights go.
+    let mut recorder = App::connect(&socket);
+    let welcome = recorder.hello("recorder", recorder_catalog(), json!([]));
+    assert!(
+        welcome["features"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("hidden")),
+        "{welcome}"
+    );
+    assert_eq!(recorder.next("page")["page"], true);
+    assert!(eventually(|| s.midi.sent().iter().any(|m| m == "B0 50 00")));
+
+    // It closes its last window (§7.1): it lets go of the page, and the suite page comes back.
+    s.midi.take_sent();
+    recorder.send(json!({"type":"hidden","hidden":true}));
+    assert_eq!(recorder.next("page")["page"], false);
+    assert!(
+        eventually(|| s.midi.sent().iter().any(|m| m == "B0 50 01")),
+        "{:?}",
+        s.midi.sent()
+    );
+
+    // Still connected: the suite page's action reaches it at once, by `suite`.
+    press(&s.midi, [0x90, 0x12, 127], 5_000);
+    let action = recorder.next("action");
+    assert_eq!(
+        (&action["action"], &action["via"]),
+        (&json!("recording.toggle"), &json!("suite"))
+    );
+
+    // In front again: the page is its own.
+    recorder.send(json!({"type":"focus","active":true}));
+    assert_eq!(recorder.next("page")["page"], true);
+}
+
+#[test]
+fn an_app_that_starts_hidden_never_takes_the_page() {
+    let mut s = Setup::new();
+    s.install("recorder");
+    s.suite_json(suite_page());
+    s.map(
+        "recorder",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    let socket = s.start();
+    assert!(eventually(|| s.midi.is_open()));
+    let mut recorder = App::connect(&socket);
+    recorder.send(
+        json!({"type":"hello","contract":"nu9ve-surface/1","app":"recorder","pid":std::process::id(),
+        "process_start_us":1,"profile_id":null,"catalog":recorder_catalog(),"states":[],"hidden":true}),
+    );
+    recorder.next("welcome");
+    press(&s.midi, [0x90, 0x12, 127], 1_000);
+    let action = recorder.next("action");
+    assert_eq!(action["via"], "suite", "the suite page kept the device");
+}
+
+#[test]
+fn an_installed_app_color_is_read_for_the_suite_page() {
+    use std::os::unix::fs::PermissionsExt;
+    let s = Setup::new();
+    s.install("demo");
+    s.install("extra");
+    let path = s.root.join("installed/demo.json");
+    let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record["color"] = json!("cyan");
+    std::fs::write(&path, serde_json::to_vec(&record).unwrap()).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let apps = nu9ve_mcp::agent::surface::read_installed(Some(&s.root.join("installed")));
+    assert_eq!(apps["demo"].color, Some(nu9ve_midi::Color::Cyan));
+    assert_eq!(apps["extra"].color, None);
 }

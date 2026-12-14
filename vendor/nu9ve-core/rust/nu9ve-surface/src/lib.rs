@@ -9,6 +9,8 @@
 //! - [`pages`] are pages inside an app (`surface.page.next`, `surface.page.previous`,
 //!   `surface.page.<id>`) with capability conditions (`when` and `unless`). The app resolves them: the
 //!   agent does not know them yet (contract §11, a proposal).
+//! - [`suite_link`] says whether the suite page sends actions to the app (§12.3): then it connects even
+//!   without a map, to receive them.
 //! - [`frame`] is the framing: 4 bytes big-endian plus JSON, at most 64 KiB.
 //!
 //! The lifecycle every app follows, with or without the agent, is §7.1 of the contract.
@@ -16,6 +18,7 @@
 pub mod frame;
 pub mod pages;
 mod session;
+pub mod suite_link;
 
 #[cfg(unix)]
 mod client;

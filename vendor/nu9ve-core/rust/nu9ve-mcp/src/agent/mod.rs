@@ -45,7 +45,7 @@ pub const USAGE: &str = "uso: nu9ve agent init
      nu9ve agent sync
      nu9ve agent call <MÉTODO> [JSON]
      nu9ve agent offer <ARCHIVO> [--dataset <OWNER:ID>] | unoffer <ARCHIVO>
-     nu9ve agent install [--by <APP> [--auto]] | uninstall | state";
+     nu9ve agent install [--by <APP> [--auto]] | uninstall | start | state";
 
 /// Files of a machine's folder with a fixed name (§1), read from the other machines.
 const OWN_FILES: [&str; 5] = [
@@ -1010,6 +1010,7 @@ pub fn run(args: &[&str]) -> io::Result<Value> {
         ["install", "--by", app] => install::install(app),
         ["install", "--by", app, "--auto"] => install::install_auto(app),
         ["uninstall"] => install::uninstall(),
+        ["start"] => install::start(),
         ["state"] => install::state_of(Some((install::VERSION, install::BUILD))),
         _ => Err(io::Error::new(io::ErrorKind::InvalidInput, USAGE)),
     }

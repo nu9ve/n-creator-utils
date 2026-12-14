@@ -333,6 +333,23 @@ Lo prueban los 20 casos de motor de la §11, enviados crudos por el transporte d
 
 **Neuf** es su primer usuario previsto: fija `swift` con su `sync-core.sh`, abre `clipper-core serve` con `expectedProtocol: "clipper-engine/1"` y llama a las vistas de M8 (`review_item`, `preview_item`, `effective_timeline`, `effective_transcript`, `project_summary`) sin Python; con `not_ported`, la app avisa o usa su respaldo.
 
+### 12.5 Servidor de Swift: `EngineServer`
+
+El target `Nu9veEngine` trae también el lado del motor ([`swift/README.md`](../swift/README.md#el-servidor-engineserver)), para una app de Swift sin motor de Rust: responde `engine_info` y sus métodos cuando se lanza con `serve` ([registro §10.3](nu9ve-registry-v1.md#103-cómo-se-lanza)) y, viva, por un socket Unix ([registro §3](nu9ve-registry-v1.md#3-transporte)). Sigue al crate `nu9ve-engine` regla por regla; la app da su `engine_info` y un handler, y el servidor hace lo demás.
+
+| Regla | Cómo la cumple |
+| --- | --- |
+| Transporte (§1) | Líneas y marcos sobre dos `FileHandle` (stdin/stdout en `serve`), una petición a la vez y en orden; en proceso, `respond(_:)`; por socket Unix, un marco por conexión. Mide antes de leer: línea de más, `request_too_large` y descarte hasta `\n` con memoria acotada; marco de 0 o de más, `request_too_large` y se drena. Una línea vacía no tiene respuesta |
+| Petición e id (§2) | Lee con el lector de `EngineValue`, que guarda los números como texto: el `id` vuelve tal cual, también fuera de 64 bits. Decimal, booleano, objeto o arreglo: `invalid_request` con `id: null`. `params` que no es objeto: `invalid_params`. Pasa `idempotency_key` al handler |
+| Respuesta (§3) | JSON compacto. `data` ya serializado (§6.1) se comprueba; con un salto de línea crudo, en líneas, es `internal_error`. En marcos, una respuesta de más de 1 MiB es `response_too_large`, con el `id` si cabe |
+| `engine_info` (§4) | Lo responde el servidor, sólo con `params` vacíos: `contract` y `engine: "swift"` ganan sobre los campos de la app, y `engine_info` va en `native` si la app no lo listó |
+| Errores (§5, §7) | `unknown_method` para lo que no está en `ported` ni `native`. Un error lanzado que no es el del contrato, o uno con un código fuera de `^[a-z_]{1,64}$` o `not_ported` sin `reason`, sale como `internal_error`, sin su texto |
+| Ocupado (§6.5) | Por socket, las conexiones corren a la vez hasta un tope (16); la siguiente recibe `engine_busy` con `retryable: true`, sin ejecutarse |
+| Ciclo de vida (§8) | Termina sin error en EOF y cuando se cierra la salida (`EPIPE`, sin `SIGPIPE`) |
+| Seguridad (§9) | Socket `0600` en una carpeta `0700` del usuario, `getpeereid` en cada conexión, 2 s por lectura y escritura |
+
+Lo prueban los 20 casos de motor de la §11 en líneas, en marcos y en proceso, y por el transporte del cliente de la §12.4 contra el servidor en otro proceso. No cubre: el modo de una vez, el named pipe de Windows, `--parent-pid` (el servidor corre dentro de la app) y escribir el registro del motor vivo ([registro §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar)), que todavía no tiene implementación de Swift.
+
 ## 13. Decisiones abiertas
 
 Del usuario. Todas están decididas; cada una es regla en la sección que nombra.

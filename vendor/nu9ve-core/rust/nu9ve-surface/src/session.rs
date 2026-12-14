@@ -322,6 +322,7 @@ pub struct Session {
     effect_kinds: BTreeSet<EffectKind>,
     fps: Option<u32>,
     features: BTreeSet<String>,
+    hidden: bool,
 }
 
 impl Session {
@@ -343,6 +344,7 @@ impl Session {
             effect_kinds: BTreeSet::new(),
             fps: None,
             features: BTreeSet::new(),
+            hidden: false,
         }
     }
 
@@ -397,10 +399,15 @@ impl Session {
             .filter(|s| !s.has_object())
             .map(State::json)
             .collect();
-        json!({"type":"hello","contract":CONTRACT,"app":self.app,"pid":self.pid,
+        let mut hello = json!({"type":"hello","contract":CONTRACT,"app":self.app,"pid":self.pid,
             "process_start_us":self.process_start_us,"profile_id":self.profile_id,
             "features":[OBJECT_ARGUMENTS],
-            "catalog":self.catalog.iter().map(Item::json).collect::<Vec<_>>(),"states":states})
+            "catalog":self.catalog.iter().map(Item::json).collect::<Vec<_>>(),"states":states});
+        // An app that starts hidden (opened by the suite page for an action, §12.3) never takes the page.
+        if self.hidden {
+            hello["hidden"] = json!(true);
+        }
+        hello
     }
 
     /// The connection ended: what the agent said is forgotten, and a `once` effect that did not end is
@@ -463,6 +470,25 @@ impl Session {
     pub fn stop_all_effects(&mut self) -> Vec<Value> {
         let ids: Vec<String> = self.effects.iter().map(|e| e.id.clone()).collect();
         ids.iter().filter_map(|id| self.stop_effect(id)).collect()
+    }
+
+    /// §7.1: whether the app has no window open, as it last said with [`Session::set_hidden`].
+    pub fn hidden(&self) -> bool {
+        self.hidden
+    }
+
+    /// §7.1: the app closed its last window (`true`) and stays in the menu bar or the tray, or opened one
+    /// (`false`). While hidden the agent gives its page to another app or to the suite page; the app keeps
+    /// its zones and the suite page's actions. The message to send now, if connected and it changed; it is
+    /// said again in the next `hello`. An agent before 0.9.0 ignores it. Coming to the front ends it in the
+    /// agent: call `set_hidden(false)` when a window opens, before [`Session::focus`].
+    pub fn set_hidden(&mut self, hidden: bool) -> Option<Value> {
+        if hidden == self.hidden {
+            return None;
+        }
+        self.hidden = hidden;
+        self.connected
+            .then(|| json!({"type":"hidden","hidden":hidden}))
     }
 
     /// The app came to the front: the page follows it (§5).

@@ -132,7 +132,7 @@ pub fn read_maps(dir: &Path) -> (BTreeMap<(String, String), MapFile>, SuiteFile)
 }
 
 /// §12: the installed apps whose record reads and whose bundle is a folder, by app.
-pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, PathBuf> {
+pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, suite_page::InstalledApp> {
     let mut apps = BTreeMap::new();
     let Some(dir) = dir else { return apps };
     for file in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -144,7 +144,9 @@ pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, PathBuf> {
             && let Ok(bundle) = fs::canonicalize(&record.bundle)
             && bundle.is_dir()
         {
-            apps.insert(app.to_owned(), bundle);
+            let color = nu9ve_ipc::installed::color(dir, app)
+                .and_then(|c| serde_json::from_value(Value::from(c)).ok());
+            apps.insert(app.to_owned(), suite_page::InstalledApp { bundle, color });
         }
     }
     apps

@@ -76,6 +76,7 @@ Solo para apps que editan archivos propios.
 - **Debe** pedir permisos cuando el usuario inicia lo que los necesita, no al abrir.
 - **Debe** avisar por notificación solo si un trabajo largo termina con la app en segundo plano. `UNUserNotificationCenter` aborta sin un bundle real: protegerlo.
 - Icono en la barra de menús solo si la app trabaja en segundo plano. Apps de audio: teclas multimedia y Now Playing, sin publicar por tick.
+- **Debe — abrir una app de barra de menús «como desde el Dock».** Una app `LSUIElement` (sin Dock) que la persona abre al frente (Finder, Spotlight, `open -a`, la página de la suite sin `url`) muestra su ventana principal o su Inicio; una que se abre oculta (`open -g -j`, la página de la suite para una acción, [surface §12.3](nu9ve-surface-v1.md#123-acciones-de-una-app-desde-la-página-de-la-suite)) o al iniciar sesión no abre nada. macOS no activa una app `LSUIElement` ni cuando se abre al frente, así que `isActive` no sirve en frío. La técnica: **en frío**, al terminar de lanzar, `NSApp.isHidden` es `false` si se abrió al frente y `true` con `-g -j`; **ya abierta**, en `applicationShouldHandleReopen` (o el evento `kAEReopenApplication`), mirar `NSApp.isActive` tras el reopen; **al iniciar sesión**, nada: el evento de apertura trae `keyAELaunchedAsLogInItem` en `keyAEPropData`. Una URL propia (`application(_:open:)`) lleva a su vista en los tres casos.
 - **Debe** nombrar los controles con icono para VoiceOver y marcar el elemento activo con `.isSelected`.
 
 ## 9. Bundle y distribución

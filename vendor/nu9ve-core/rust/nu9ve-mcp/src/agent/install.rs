@@ -661,8 +661,37 @@ pub fn install_auto(installed_by: &str) -> io::Result<Value> {
         return refuse(verdict);
     }
     let mut done = install(installed_by)?;
-    done["auto"] = json!("update");
+    // With the lock held, another app may have installed this version or a newer one first.
+    done["auto"] = json!(if done["action"] == "keep" {
+        "keep"
+    } else {
+        "update"
+    });
     Ok(done)
+}
+
+/// §4: how long an installer waits for another one to finish: a copy, `--version`, a stop and a start.
+pub const INSTALL_WAIT: Duration = Duration::from_secs(60);
+
+/// §4: the installation lock, `<agent folder>/install.lock`, held until the value is dropped. Not the
+/// agent's `serve.lock`: the running agent holds that one while it is being replaced.
+fn install_lock(dir: &Path, wait: Duration) -> io::Result<fs::File> {
+    let path = dir.join("install.lock");
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)?;
+    set_mode(&path, 0o600)?;
+    nu9ve_fs::lock(&file, nu9ve_fs::LockMode::Exclusive, wait).map_err(|e| {
+        if e.kind() == io::ErrorKind::WouldBlock {
+            other("another installer is still installing the agent; try again")
+        } else {
+            e
+        }
+    })?;
+    Ok(file)
 }
 
 /// §3 and §4: installs or updates the agent from this binary, if §3 says so. Run by the agent's own
@@ -674,6 +703,12 @@ pub fn install(installed_by: &str) -> io::Result<Value> {
         ));
     }
     let dir = agent_dir().ok_or_else(|| other("no agent folder"))?;
+    fs::create_dir_all(&dir)?;
+    set_mode(&dir, 0o700)?;
+    // §4: one installer at a time. Two apps that run `--auto` in the same second with different versions
+    // would otherwise both pass §3 and the last rename would win, maybe the older one. What is installed is
+    // read again with the lock held, so the second one sees the first one's version.
+    let _lock = install_lock(&dir, INSTALL_WAIT)?;
     let found = installed(&dir);
     let todo = action(
         (VERSION, BUILD),
@@ -690,8 +725,6 @@ pub fn install(installed_by: &str) -> io::Result<Value> {
             "bundled": {"version": VERSION, "build": BUILD}}),
         );
     }
-    fs::create_dir_all(&dir)?;
-    set_mode(&dir, 0o700)?;
 
     // A temporary copy inside the folder, checked before anything else changes.
     let source = std::env::current_exe()?;
@@ -748,6 +781,26 @@ pub fn install(installed_by: &str) -> io::Result<Value> {
     )
 }
 
+/// §5: «Arrancar», for an agent that is installed but does not run. Starts the installed binary with the
+/// system startup (writing it again if it is missing), never a copy from the app. Not in QA, where there is
+/// no startup (§1).
+pub fn start() -> io::Result<Value> {
+    let dir = agent_dir().ok_or_else(|| other("no agent folder"))?;
+    let Some(found) = installed(&dir) else {
+        return Ok(json!({"started": false, "reason": "absent"}));
+    };
+    if serve::running_pid(&dir).is_some() {
+        return Ok(json!({"started": false, "reason": "running"}));
+    }
+    if qa() {
+        return Ok(json!({"started": false, "reason": "qa"}));
+    }
+    let _lock = install_lock(&dir, INSTALL_WAIT)?;
+    let binary = dir.join(found["binary"].as_str().unwrap_or(binary_name()));
+    let startup = startup::add(&binary, &dir)?;
+    Ok(json!({"started": true, "startup": startup, "version": found["version"]}))
+}
+
 /// §4: removes the startup, the binary and `agent.json`. Never `device.json`, the device key or the
 /// exchange folder, nor the agent's own state (`seq`, pairings): another agent installed later uses them.
 pub fn uninstall() -> io::Result<Value> {
@@ -779,6 +832,18 @@ mod tests {
     fn pair(v: &Value) -> Option<(&str, &str)> {
         v.as_array()
             .map(|a| (a[0].as_str().unwrap(), a[1].as_str().unwrap()))
+    }
+
+    #[test]
+    fn one_installer_at_a_time() {
+        let dir = std::env::temp_dir().join(format!("nu9ve-install-lock-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let first = install_lock(&dir, Duration::ZERO).unwrap();
+        let second = install_lock(&dir, Duration::from_millis(50)).unwrap_err();
+        assert!(second.to_string().contains("another installer"), "{second}");
+        drop(first);
+        install_lock(&dir, Duration::ZERO).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

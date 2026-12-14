@@ -245,7 +245,21 @@ public final class SurfaceClient {
     }
 
     /// Call when the app comes to the front (`applicationDidBecomeActive`): the page follows it (§5).
+    /// §7.1: whether the app has no window open (it closed the last one and stays in the menu bar). While
+    /// hidden the agent gives its page to another app or to the suite page; the app keeps its zones and the
+    /// suite page's actions. `focus()` ends it, as does `setHidden(false)` when a window opens.
+    public private(set) var hidden = false
+
+    /// §7.1: the app closed its last window (`true`) or opened one (`false`). Sent at once while connected,
+    /// and in `hello` after a reconnection. An agent before 0.9.0 ignores it and the page stays.
+    public func setHidden(_ next: Bool) {
+        guard next != hidden else { return }
+        hidden = next
+        connection?.send(["type": "hidden", "hidden": next])
+    }
+
     public func focus() {
+        hidden = false
         connection?.send(["type": "focus", "active": true])
     }
 
@@ -271,11 +285,13 @@ public final class SurfaceClient {
         }
         connection = c
         folderWatch?.cancel(); folderWatch = nil
-        let hello: [String: Any] = [
+        var hello: [String: Any] = [
             "type": "hello", "contract": Self.contract, "app": app, "pid": Int(getpid()),
             "process_start_us": Self.processStartUS() ?? 0, "profile_id": profileID ?? NSNull(),
             "catalog": catalog.map(Self.json), "states": states.values.sorted { $0.key < $1.key }.map(Self.json)
         ]
+        // An app that starts hidden (opened by the suite page for an action, §12.3) never takes the page.
+        if hidden { hello["hidden"] = true }
         c.send(hello)
         return true
     }

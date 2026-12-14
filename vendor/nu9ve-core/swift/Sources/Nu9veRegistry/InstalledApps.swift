@@ -62,9 +62,12 @@ public enum InstalledApps {
         if let team, !validTeam(team) { return .failure(.code("bad_team_id")) }
         let written = text("written_at")
         guard validUTC(written) else { return .failure(.code("bad_time")) }
+        // An unknown color is ignored, not the record.
+        let color = map["color"]?.stringValue.flatMap { InstalledApp.colors.contains($0) ? $0 : nil }
         return .success(InstalledApp(
             app: app, appVersion: version, bundle: bundle, engine: engine, serve: serve,
-            profileArgument: map["profile_arg"]?.boolValue ?? false, teamID: team, writtenAt: written))
+            profileArgument: map["profile_arg"]?.boolValue ?? false, teamID: team, writtenAt: written,
+            color: color))
     }
 
     /// One app's record: nil when it has no file (or the folder is not private), else the record or why not.
@@ -171,7 +174,7 @@ public enum InstalledApps {
     /// own signature, never passed in.
     @discardableResult
     public static func publish(
-        app: String, engine: String, serve: InstalledApp.Serve, profileArgument: Bool,
+        app: String, engine: String, serve: InstalledApp.Serve, profileArgument: Bool, color: String? = nil,
         bundle: Bundle = .main, environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> PublishResult {
         let explicit = environment[environmentKey] != nil
@@ -181,7 +184,8 @@ public enum InstalledApps {
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let record = InstalledApp(
             app: app, appVersion: version, bundle: path, engine: engine, serve: serve,
-            profileArgument: profileArgument, teamID: ownTeamID(), writtenAt: utcNow())
+            profileArgument: profileArgument, teamID: ownTeamID(), writtenAt: utcNow(),
+            color: color.flatMap { InstalledApp.colors.contains($0) ? $0 : nil })
         return try publish(record, in: directory)
     }
 
@@ -315,9 +319,15 @@ public struct InstalledApp: Equatable, Sendable {
     public var profileArgument: Bool
     public var teamID: String?
     public var writtenAt: String
+    /// §10.1: the app's own color, one of `colors`, for what shows it among others (the suite page of
+    /// nu9ve-surface-v1 §12), or nil.
+    public var color: String?
+
+    /// The nine colors of nu9ve-controller-map-v1 §2.
+    public static let colors: Set<String> = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "white"]
 
     public init(app: String, appVersion: String, bundle: String, engine: String, serve: Serve,
-                profileArgument: Bool, teamID: String?, writtenAt: String) {
+                profileArgument: Bool, teamID: String?, writtenAt: String, color: String? = nil) {
         self.app = app
         self.appVersion = appVersion
         self.bundle = bundle
@@ -326,6 +336,7 @@ public struct InstalledApp: Equatable, Sendable {
         self.profileArgument = profileArgument
         self.teamID = teamID
         self.writtenAt = writtenAt
+        self.color = color
     }
 
     /// §10.3 without touching the disk: the arguments after the executable.
@@ -337,12 +348,13 @@ public struct InstalledApp: Equatable, Sendable {
     }
 
     var jsonData: Data {
-        let object: EngineObject = [
+        var object: EngineObject = [
             "contract": .string(InstalledApps.contract), "app": .string(app), "app_version": .string(appVersion),
             "bundle": .string(bundle), "engine": .string(engine), "serve": .string(serve.rawValue),
             "profile_arg": .bool(profileArgument), "team_id": teamID.map(EngineValue.string) ?? .null,
             "written_at": .string(writtenAt),
         ]
+        if let color { object["color"] = .string(color) }
         return EngineValue.object(object).jsonData
     }
 }

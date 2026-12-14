@@ -84,6 +84,7 @@ Si pasan las siete, `auto` es `update` y se instala exactamente como en §4: cop
 ## 4. Instalar, actualizar, quitar
 
 - **Debe:** copiar el binario a un temporal dentro de la carpeta, comprobar que `nu9ve --version` da la versión que se espera, y publicarlo con rename ([`nu9ve-fs`](nu9ve-fs-v1.md)). Después se escribe `agent.json`. Si algo falla, queda el agente anterior.
+- **Debe — un instalador a la vez:** instalar, actualizar y arrancar toman un candado exclusivo en `<carpeta del agente>/install.lock` (`0600`) y **vuelven a leer `agent.json` y a resolver §3 con el candado tomado**. Dos apps que corren `--auto` en el mismo segundo con versiones distintas pasarían §3 las dos y el último rename ganaría, quizá el más viejo. Quien espera más de 60 s se rinde sin cambiar nada. No es el candado con el que el agente sirve (`serve.lock`): ése lo tiene el agente que se reemplaza. Versión menor del 2026-12-14 (agente 0.9.0).
 - **Debe:** al actualizar, pedir al agente que pare (cooperativo, como [motor §8](nu9ve-engine-v1.md)) antes del rename, y arrancarlo de nuevo con el arranque del sistema (`launchctl kickstart` o la tarea). No hay dos agentes a la vez.
 - **Debe:** quitar el agente borra el arranque, el binario y `agent.json`. **Nunca** borra `device.json`, la clave del dispositivo ni la carpeta de intercambio: son de la persona, y otro agente que se instale después los usa.
 - **Debe** en macOS: carpeta `0700`, `agent.json` `0600`, binario `0700`.
@@ -95,7 +96,7 @@ Al arrancar, y cada vez que abre Ajustes, una app calcula uno de estos estados:
 | Estado | Cuándo | Qué muestra |
 | --- | --- | --- |
 | `absent` | No hay `agent.json` válido | Ajustes ofrece «Instalar el agente», una vez, sin aviso que interrumpa |
-| `installed` | Hay `agent.json`, pero su registro en `engines/` no está vivo | «El agente está instalado pero no corre», con «Arrancar» |
+| `installed` | Hay `agent.json`, pero su registro en `engines/` no está vivo | «El agente está instalado pero no corre», con «Arrancar», que corre `nu9ve agent start` (abajo) |
 | `running` | Su registro está `live` ([registro §6](nu9ve-registry-v1.md#6-qué-ve-el-cliente)) | Usa lo que diga su `engine_info`: `devices_v1`, `exchange_v1`, `cloud_v1`… |
 | `outdated` | Corre o está instalado, y la app trae una versión que §3 resuelve como `offer_update` | Además, «Actualizar» en Ajustes |
 
@@ -103,6 +104,7 @@ Al arrancar, y cada vez que abre Ajustes, una app calcula uno de estos estados:
 - **Métodos del motor `suite`** (protocolo `nu9ve-suite/1`, un marco por conexión como todo motor registrado). Con `devices_v1`: `devices` y `volumes`. Con `exchange_v1`: `where`, `leases`, `lease_take`, `lease_release` y `pull` (con `drop` lo deshace) ([intercambio §3 y §7](nu9ve-exchange-v1.md#3-qué-lleva-cada-kind)), `offer` y `unoffer` para lo que la máquina da cuando se lo piden, `shared`, `share` y `unshare` para lo que la persona marcó «en todas mis máquinas» ([exportar §5](nu9ve-export-v1.md#5-ofrecer-sola-lo-compartido)), y `app_publish`, `app_append` y `app_read` para `apps/<app>/`. Con `mcp_tools_v1`: `mcp_tools` y `mcp_call`, que dan los mismos como `suite_*`; por MCP, `lease_take`, `lease_release` y `pull` son de nivel editar, piden `grant: "edit"` y quedan en el registro de cambios del agente (`changes.ndjson`). Con `lights_v1` (agente 0.4.0): los `lights_*` de [luces §8](nu9ve-lights-v1.md#8-métodos-del-motor-suite), con su MCP `suite_lights_*`. Con `models_v1` (agente 0.6.0): `model_call`, `model_call_status`, `model_usage`, `model_catalog`, `model_key_set` y `model_key_state` ([abajo](#51-modelos-models_v1)), sólo como métodos, sin herramientas MCP. Además `engine_shutdown`, que lo para en orden (§4). Lo que viene de otra máquina sale en campos `_untrusted`, y de lo personal, sólo su forma, también por los métodos. Para responder el pedido de un dataset, el agente pide sus bytes al motor dueño con `data_export` ([exportar un dataset](nu9ve-export-v1.md#3-cómo-lo-usa-el-agente)).
 - **Conviene:** una app calcula el estado con `nu9ve agent state`, corriendo el binario que trae (sólo consulta: no es correr su propia copia), o en Rust con `nu9ve_mcp::agent::install::state_of`. Así ninguna repite las reglas de §3 y §5.
 - **Debe:** **ninguna app arranca su propia copia** del agente ni lo corre desde su bundle. Si no está, no hay agente.
+- **«Arrancar»:** `nu9ve agent start`, corrido con el binario que trae la app, arranca **el instalado** con el arranque del sistema (en macOS, el LaunchAgent; lo vuelve a escribir si falta) y responde `{"started": true}`, o `{"started": false, "reason": …}` con `absent`, `running` o `qa` (en QA no hay arranque, §1). No es correr la copia de la app. Desde el agente 0.9.0; con uno anterior, la app no muestra el botón.
 - **Debe:** sin agente, la app funciona completa en lo suyo. Lo que pide al agente no aparece.
 
 ### 5.1 Modelos (`models_v1`)

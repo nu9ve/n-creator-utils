@@ -155,7 +155,8 @@ Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el
   "serve": "lines",
   "profile_arg": true,
   "team_id": "CL6T53DD56",
-  "written_at": "2026-11-28T18:00:00Z"
+  "written_at": "2026-11-28T18:00:00Z",
+  "color": "cyan"
 }
 ```
 
@@ -170,6 +171,7 @@ Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el
 | `profile_arg` | Sí | `true` si el motor acepta `--profile <profile_id>` ([`nu9ve-profile-v1`](nu9ve-profile-v1.md)) |
 | `team_id` | Sí | El identificador de equipo de la firma de la app (`^[A-Z0-9]{10}$`), o `null` si va firmada ad hoc o sin firmar |
 | `written_at` | Sí | RFC 3339 en UTC con `Z` |
+| `color` | No | El color propio de la app, uno de los nueve de [mapa §2](nu9ve-controller-map-v1.md#2-luces-que-pide-una-app) (`red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `white`), para lo que muestra la app entre otras: la página de la suite la pinta con él ([surface §12.4](nu9ve-surface-v1.md#124-luces)). Lo elige la app, distinto del de las demás; la persona lo cambia en cada mapeo. Uno que no es de los nueve se ignora, no el archivo. Versión menor del 2026-12-14 |
 
 - **Debe** al cliente: ignorar campos que no conoce. El primer problema da su código, en este orden: `unsafe_permissions`, `too_large`, `not_json`, `not_object`, `missing_field`/`wrong_type` (en el orden de la tabla), `unknown_contract`, `bad_app`, `app_mismatch`, `bad_version`, `bad_bundle`, `bad_engine`, `bad_serve`, `bad_team_id`, `bad_time`.
 - **No debe:** argumentos, variables de entorno, ni nada que se ejecute tal cual. El archivo dice **dónde** está la app; qué se ejecuta lo dice este contrato.
@@ -235,6 +237,7 @@ Cada vez, en este orden; la primera que falla da el motivo y no se lanza nada:
 
 ### 10.6 Implementaciones y lo abierto
 
-- **Rust:** `nu9ve_ipc::installed` (`parse`, `read`, `publish`, `find`, que da la línea de comando de §10.3).
-- **Swift:** `Nu9veRegistry` (`InstalledApps.publish` desde la propia app y `InstalledApps.find`, que da un `EngineConfiguration` de `Nu9veEngine`).
+- **Rust:** `nu9ve_ipc::installed` (`parse`, `read`, `publish` y `publish_with_color`, `color`, `find`, que da la línea de comando de §10.3).
+- **Swift:** `Nu9veRegistry` (`InstalledApps.publish(…, color:)` desde la propia app y `InstalledApps.find`, que da un `EngineConfiguration` de `Nu9veEngine`).
+- **Una app sin motor en Rust** sirve su motor con el servidor de `Nu9veEngine` en Swift: su propio ejecutable con el argumento `serve`, que habla por stdin y stdout y empieza con `engine_info` como cualquier motor ([motor](nu9ve-engine-v1.md)).
 - **Abierto:** Windows. La carpeta sin virtualizar, la firma con Authenticode (`WinVerifyTrust`) y que la carpeta de un paquete MSIX cambia en cada actualización (la app reescribe al arrancar) están sin escribir ni probar. Hoy en Windows `find` da `rejected` con `unsupported`.

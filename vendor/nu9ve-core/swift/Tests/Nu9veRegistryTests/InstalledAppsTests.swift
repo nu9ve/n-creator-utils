@@ -208,3 +208,17 @@ final class Sandbox {
         == "/tmp/qa/installed")
     #expect(InstalledApps.directory(environment: ["HOME": "/Users/ana", "NU9VE_INSTALLED_DIR": "qa"]) == nil)
 }
+
+@Test func anAppColorIsWrittenReadAndAnUnknownOneIgnored() throws {
+    let sandbox = try Sandbox()
+    var record = try sandbox.app()
+    record.color = "cyan"
+    #expect(try InstalledApps.publish(record, in: sandbox.apps) == .written)
+    #expect(try InstalledApps.read(app: "fake", in: sandbox.apps)?.get().color == "cyan")
+    #expect(try InstalledApps.publish(record, in: sandbox.apps) == .unchanged)
+    record.color = "pink"
+    #expect(try InstalledApps.publish(record, in: sandbox.apps) == .written, "another color rewrites it")
+    let teal = Data(#"{"contract":"nu9ve-installed/1","app":"fake","app_version":"1","bundle":"/Applications/Fake.app","engine":"e","serve":"lines","profile_arg":false,"team_id":null,"written_at":"2026-11-28T18:00:00Z","color":"teal"}"#.utf8)
+    let parsed = try InstalledApps.parse(fileName: "fake.json", data: teal).get()
+    #expect(parsed.color == nil, "an unknown color is ignored, not the record")
+}

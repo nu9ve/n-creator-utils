@@ -323,3 +323,22 @@ fn a_live_engine_comes_before_the_installed_one() {
     // The live engine serves another profile: the installed one is launched for this one.
     assert!(matches!(found(Some("work")), Ok(Found::Installed(_))));
 }
+
+#[test]
+fn an_app_color_is_written_read_and_an_unknown_one_ignored() {
+    let apps = private_dir();
+    let root = tempfile::tempdir().unwrap();
+    let record = fake_app(root.path(), None);
+    assert!(installed::publish(apps.path(), &record).unwrap());
+    assert_eq!(installed::color(apps.path(), "fake"), None);
+    assert!(installed::publish_with_color(apps.path(), &record, Some("cyan")).unwrap());
+    assert_eq!(installed::color(apps.path(), "fake"), Some("cyan"));
+    // The same record and color: not rewritten.
+    assert!(!installed::publish_with_color(apps.path(), &record, Some("cyan")).unwrap());
+    // A color that is not one of the nine is not written, and the record still reads.
+    assert!(installed::publish_with_color(apps.path(), &record, Some("teal")).unwrap());
+    assert_eq!(installed::color(apps.path(), "fake"), None);
+    assert!(matches!(find(apps.path(), None), Ok(Found::Installed(_))));
+    assert_eq!(installed::color_of(br#"{"color":"Cyan"}"#), None);
+    assert_eq!(installed::color_of(br#"{"color":"pink"}"#), Some("pink"));
+}

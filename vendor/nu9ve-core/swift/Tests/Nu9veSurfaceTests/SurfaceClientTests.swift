@@ -30,6 +30,28 @@ private func client(_ dir: URL) -> SurfaceClient {
 
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct SurfaceClientTests {
+    @Test func hiddenIsSentOnceAndSaidAgainInHello() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let agent = try FakeAgent(folder: dir)
+        defer { agent.stop() }
+        let surface = client(dir)
+        // Hidden before it connects (opened by the suite page for an action): said in hello.
+        surface.setHidden(true)
+        surface.start()
+        #expect(await eventually { agent.types() == ["hello"] })
+        #expect(agent.received[0]["hidden"] as? Bool == true)
+        // A window opens, then closes twice: each change once; focus ends it.
+        surface.setHidden(false)
+        surface.setHidden(true)
+        surface.setHidden(true)
+        surface.focus()
+        #expect(!surface.hidden)
+        surface.stop()
+        #expect(await eventually { agent.types() == ["hello", "hidden", "hidden", "focus", "bye"] })
+        #expect(agent.received[1]["hidden"] as? Bool == false && agent.received[2]["hidden"] as? Bool == true)
+    }
+
     @Test func helloStatesFocusActionsAndBye() async throws {
         let dir = folder()
         defer { try? FileManager.default.removeItem(at: dir) }

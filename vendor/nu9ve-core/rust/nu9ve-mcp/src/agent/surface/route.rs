@@ -3,7 +3,7 @@
 //! do ([`Out`]); the server does it. Tables are rebuilt when an app, a map, a page or the mode changes,
 //! never per message.
 
-use super::suite_page::{self, Action as SuiteAction, Do, LookView, SuitePage};
+use super::suite_page::{self, Action as SuiteAction, Do, InstalledApp, LookView, SuitePage};
 use nu9ve_midi::effect::{self, Effect, Face, Pixel, Read};
 use nu9ve_midi::{
     ActionState, Argument, CatalogArgument, CatalogItem, Color, DeviceClass, DeviceMap, Discovery,
@@ -12,11 +12,12 @@ use nu9ve_midi::{
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
 pub const CONTRACT: &str = "nu9ve-surface/1";
 /// §4: the feature an app names in `hello` (and the agent in `welcome`) to get object arguments.
 pub const OBJECT_ARGUMENTS: &str = "object_arguments";
+/// §7.1: the agent understands `hidden` (an app without a window lets go of its page).
+pub const HIDDEN: &str = "hidden";
 /// §4.2: the device is redrawn at most this often when it leaves its mode.
 pub const REDRAW_EVERY: f64 = 2.0;
 
@@ -77,6 +78,9 @@ struct App {
     effects: Vec<Live>,
     /// §4: it named `object_arguments` in `hello`: a mapping's object argument reaches it.
     objects: bool,
+    /// §7.1: it closed its last window (`hidden`) and is not a page until it comes to the front again. It
+    /// keeps its zones and the suite page's actions.
+    hidden: bool,
 }
 
 /// An effect the agent draws: its own clock since it was asked for, and the one it replaced while they
@@ -196,7 +200,7 @@ pub struct Surface {
     last_frame: f64,
     /// §12: the installed apps and their bundles (`installed/`), the looks each app of the page sees, the
     /// page of each present port, and the presses waiting for their app to connect.
-    installed: BTreeMap<String, PathBuf>,
+    installed: BTreeMap<String, InstalledApp>,
     looks: BTreeMap<String, LookView>,
     suite_maps: BTreeMap<String, DeviceMap>,
     pending: Vec<Pending>,
@@ -385,6 +389,7 @@ fn hello_app(v: &Value) -> Result<App, &'static str> {
             .get("features")
             .and_then(Value::as_array)
             .is_some_and(|f| f.iter().any(|x| x.as_str() == Some(OBJECT_ARGUMENTS))),
+        hidden: v.get("hidden").and_then(Value::as_bool) == Some(true),
     })
 }
 
@@ -434,6 +439,7 @@ impl Surface {
             pages: BTreeMap::new(),
             effects: Vec::new(),
             objects: true,
+            hidden: false,
         }
     }
 
@@ -531,7 +537,7 @@ impl Surface {
     /// §12: the installed apps and the looks the page's apps see, read again when their folders change.
     pub fn set_suite_inputs(
         &mut self,
-        installed: BTreeMap<String, PathBuf>,
+        installed: BTreeMap<String, InstalledApp>,
         looks: BTreeMap<String, LookView>,
     ) -> Vec<Out> {
         if installed == self.installed && looks == self.looks {
@@ -620,7 +626,7 @@ impl Surface {
         };
         match action {
             SuiteAction::Open { app, url, keys } => {
-                let Some(bundle) = self.installed.get(&app).cloned() else {
+                let Some(bundle) = self.installed.get(&app).map(|a| a.bundle.clone()) else {
                     return Vec::new();
                 };
                 let mut out = vec![Out::Suite(Do::Open {
@@ -660,7 +666,7 @@ impl Surface {
                 if self.pending_at(port, control) {
                     return Vec::new();
                 }
-                let Some(bundle) = self.installed.get(&app).cloned() else {
+                let Some(bundle) = self.installed.get(&app).map(|a| a.bundle.clone()) else {
                     return Vec::new();
                 };
                 let mut p = wait(Some((action, argument)));
@@ -1050,7 +1056,7 @@ impl Surface {
             conn,
             json!({"type":"welcome","contract":CONTRACT,"agent":super::super::install::VERSION,"devices":self.devices_json(),
                 "effects":effect::EffectKind::ALL.map(effect::EffectKind::name),"fps":effect::FPS,
-                "features":[OBJECT_ARGUMENTS]}),
+                "features":[OBJECT_ARGUMENTS, HIDDEN]}),
         ));
         // §12.3: what the suite page kept for this app, after the welcome.
         let name = self.apps[&conn].name.clone();
@@ -1122,7 +1128,19 @@ impl Surface {
                     let focus = self.focus;
                     if let Some(app) = self.apps.get_mut(&conn) {
                         app.focus = focus;
+                        // In front means it has a window again (§7.1).
+                        app.hidden = false;
                     }
+                }
+                self.recompute()
+            }
+            Some("hidden") => {
+                let Some(hidden) = v.get("hidden").and_then(Value::as_bool) else {
+                    return Vec::new();
+                };
+                match self.apps.get_mut(&conn) {
+                    Some(app) if app.hidden != hidden => app.hidden = hidden,
+                    _ => return Vec::new(),
                 }
                 self.recompute()
             }
@@ -1279,9 +1297,17 @@ impl Surface {
         apps.into_iter().map(|(_, c)| c).collect()
     }
 
+    /// Apps that can have the page of `port` (§5): those with a map for it that are not hidden (§7.1), in
+    /// connection order. The suite page is last.
+    fn page_apps(&self, port: &str) -> Vec<Conn> {
+        let mut apps = self.apps_for(port);
+        apps.retain(|c| !self.apps[c].hidden);
+        apps
+    }
+
     /// §5: the pinned app, else the app most recently in front, else the first connected.
     fn page_for(&self, port: &str, pinned: Option<Conn>) -> Option<Conn> {
-        let apps = self.apps_for(port);
+        let apps = self.page_apps(port);
         if let Some(p) = pinned.filter(|p| apps.contains(p)) {
             return Some(p);
         }
@@ -1667,7 +1693,7 @@ impl Surface {
     /// The page control (§5): each press pins the next app with a map; past the last one, the page
     /// follows the front again.
     fn cycle_page(&mut self, port: &str) -> Vec<Out> {
-        let apps = self.apps_for(port);
+        let apps = self.page_apps(port);
         let Some(device) = self.devices.get(port) else {
             return Vec::new();
         };

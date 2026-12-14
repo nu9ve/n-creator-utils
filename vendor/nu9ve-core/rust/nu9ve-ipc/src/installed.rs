@@ -240,18 +240,52 @@ pub fn read(dir: &Path, app: &str) -> io::Result<Option<Result<Installed, &'stat
     ))
 }
 
+/// §10.1: the colors an app may declare as its own, the nine of controller-map §2.
+pub const COLORS: [&str; 9] = [
+    "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "white",
+];
+
+/// §10.1: the app's own color (`color`), for what shows the app among others (the suite page of surface
+/// §12). `None` when the record is missing or invalid, or has no color or one that is not of [`COLORS`]: an
+/// unknown color is ignored, not the record.
+pub fn color(dir: &Path, app: &str) -> Option<&'static str> {
+    let Ok(Some(Ok(_))) = read(dir, app) else {
+        return None;
+    };
+    let bytes = read_private(&dir.join(format!("{app}.json"))).ok()?;
+    color_of(&bytes)
+}
+
+/// The `color` of a record's bytes, if it is one of [`COLORS`].
+pub fn color_of(bytes: &[u8]) -> Option<&'static str> {
+    let value: Value = serde_json::from_slice(bytes).ok()?;
+    let color = value.get("color")?.as_str()?;
+    COLORS.into_iter().find(|c| *c == color)
+}
+
 /// §10.2: the app writes its own record. Rewrites only when something but `written_at` changed.
 pub fn publish(dir: &Path, record: &Installed) -> io::Result<bool> {
+    publish_with_color(dir, record, None)
+}
+
+/// [`publish`] with the app's own `color` (§10.1), one of [`COLORS`]; another is not written.
+pub fn publish_with_color(dir: &Path, record: &Installed, color: Option<&str>) -> io::Result<bool> {
+    let color = color.and_then(|c| COLORS.into_iter().find(|k| *k == c));
     if let Ok(Some(Ok(current))) = read(dir, &record.app)
         && (Installed {
             written_at: record.written_at.clone(),
             ..current
         }) == *record
+        && self::color(dir, &record.app) == color
     {
         return Ok(false);
     }
     create_private_dir(dir)?;
-    let bytes = serde_json::to_vec(&record.to_json()).map_err(io::Error::other)?;
+    let mut value = record.to_json();
+    if let Some(color) = color {
+        value["color"] = json!(color);
+    }
+    let bytes = serde_json::to_vec(&value).map_err(io::Error::other)?;
     let path = dir.join(format!("{}.json", record.app));
     nu9ve_fs::atomic_write_with(&path, &bytes, nu9ve_fs::SyncMode::Plain)?;
     #[cfg(unix)]

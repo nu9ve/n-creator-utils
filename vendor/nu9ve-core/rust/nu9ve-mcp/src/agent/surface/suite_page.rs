@@ -2,7 +2,7 @@
 //! agent's own: open an installed app, send an action to an app (opening it hidden when it is closed) and set
 //! a look. Pure: what to read, what each mapping means and how `fill` lays out the rest.
 
-use nu9ve_midi::{Argument, DeviceMap, Mapping, Profile};
+use nu9ve_midi::{Argument, Color, DeviceMap, Mapping, Profile};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -15,6 +15,13 @@ pub const WAIT: f64 = 20.0;
 /// §12.4: how long the control of a `suite.app.open` flashes after a press, in seconds: an app without a map
 /// never connects, so its light cannot wait for it.
 pub const ACK: f64 = 3.0;
+
+/// An installed app the page can open (registry §10): its bundle and its own color, if it declares one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstalledApp {
+    pub bundle: PathBuf,
+    pub color: Option<Color>,
+}
 
 /// One device of the suite page: a map v1 entry and how to fill what it leaves free.
 #[derive(Clone, Debug, PartialEq)]
@@ -252,7 +259,7 @@ pub fn resolve(
     device: &PageDevice,
     port: &str,
     profiles: &[Profile],
-    installed: &BTreeMap<String, PathBuf>,
+    installed: &BTreeMap<String, InstalledApp>,
     looks: &BTreeMap<String, LookView>,
 ) -> DeviceMap {
     let mut map = device.map.clone();
@@ -339,6 +346,15 @@ pub fn resolve(
             }
         }
     }
+    // §12.4: an app's control without its own color takes the app's (registry §10.1), so each app is told
+    // apart on the page.
+    for m in &mut map.mappings {
+        if m.color.is_none()
+            && let Some(Action::Open { app, .. }) = Action::of(m)
+        {
+            m.color = installed.get(&app).and_then(|a| a.color);
+        }
+    }
     map
 }
 
@@ -393,7 +409,10 @@ mod tests {
             .map(|a| {
                 (
                     a.to_owned(),
-                    PathBuf::from(format!("/Applications/{a}.app")),
+                    InstalledApp {
+                        bundle: PathBuf::from(format!("/Applications/{a}.app")),
+                        color: (a == "beta").then_some(Color::Pink),
+                    },
                 )
             })
             .into();
@@ -438,6 +457,15 @@ mod tests {
             ]
             .map(|(c, w)| (c.to_owned(), w.to_owned()))
         );
+        // §12.4: an app's control takes the app's own color; one without stays without.
+        let color = |c: &str| {
+            map.mappings
+                .iter()
+                .find(|m| m.control.as_deref() == Some(c))
+                .and_then(|m| m.color)
+        };
+        assert_eq!(color("left-3"), Some(Color::Pink));
+        assert_eq!(color("left-2"), None);
     }
 
     #[test]

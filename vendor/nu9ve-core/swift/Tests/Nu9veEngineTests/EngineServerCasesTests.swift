@@ -47,3 +47,9 @@ enum ServerCases {
 @Test func twentyCasesAgainstTheFixture() async throws {
     try await ServerCases.run(Fixture.configuration())
 }
+
+@Test func twentyCasesAgainstTheSwiftServer() async throws {
+    var configuration = Fixture.configuration()
+    configuration.arguments = ["server"]
+    try await ServerCases.run(configuration)
+}

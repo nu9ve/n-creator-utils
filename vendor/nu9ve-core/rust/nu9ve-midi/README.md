@@ -143,7 +143,7 @@ data/midi/akai-apc-mini-v1.json
 data/midi/akai-mpk-mini-mk3-v1.json
 ```
 
-Desde el perfil v2, el crate embebe también el Launchpad Pro, y desde 0.3.0 los tres perfiles de §7.6: una app que vuelve a fijar suma esas rutas.
+El crate **lee esos archivos al compilar** (`include_str!` en `profile.rs`): sin ellos no compila, aunque la app no use ningún perfil. Lo mismo vale para quien compila algo que depende de él, como el agente (`nu9ve-mcp`). Desde el perfil v2 embebe también el Launchpad Pro, y desde 0.3.0 los tres perfiles de §7.6: una app que vuelve a fijar suma esas rutas. Un perfil nuevo en `profile.rs` es una ruta más aquí y en cada app que fija el crate.
 
 Referenciar `nu9ve-midi` por ruta desde el manifiesto consumidor. El crate
 incluye sus pruebas, la captura original y la salida esperada del replay.

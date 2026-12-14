@@ -2,6 +2,7 @@
 // wait for the next requests, crash, break the protocol or hold a lease. Only the package's tests run it.
 //
 //   nu9ve-engine-fixture serve [--contract <c>] [--protocol <p>] [--info-delay-ms <n>] [--crash-on-start]
+//   nu9ve-engine-fixture server     (the same as an app's engine on `EngineServer`, in lines)
 
 import Foundation
 import Nu9veEngine
@@ -11,6 +12,19 @@ var contract = "nu9ve-engine/1"
 var proto = "fixture-engine/1"
 var infoDelay: UInt32 = 0
 var arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["server"] {
+    let server = EngineServer(info: .init(protocol: "fixture-engine/1", version: "0.1.0", ported: ["echo"], native: ["pid"])) { request in
+        switch request.method {
+        case "echo": .value(.object(request.params))
+        default: .value(.number(EngineNumber(Int(getpid()))))
+        }
+    }
+    Task {
+        try? await server.serve(.lines)
+        exit(0)
+    }
+    dispatchMain()
+}
 guard arguments.first == "serve" else {
     FileHandle.standardError.write(Data("usage: nu9ve-engine-fixture serve [options]\n".utf8))
     exit(2)
