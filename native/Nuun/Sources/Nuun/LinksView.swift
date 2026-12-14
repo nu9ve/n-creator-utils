@@ -3,23 +3,31 @@ import NuMacShell
 import SwiftUI
 import NuunCore
 
+/// Enlaces: the Bandeja locked to `link` (nu9ve-items-v1). nüün's saved links are its `link` elements; under them,
+/// «En notas» lists the URLs that appear in notes and ideas of any app, with the note they come from. In Inicio it
+/// is a quick list (favorites first); expanded it is the whole manager, with the «Preparar tanda» downloads.
 struct LinksView: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     @Binding var expanded: Bool
+    @State private var store: TrayStore
     @State private var input = ""
-    @State private var query = ""
-    @State private var entries: JSONValue = .null
-    @State private var editor: LinkDraft?
+    @State private var draft: LinkDraft?
     @State private var selected: Set<String> = []
     @State private var decisions: [String: String] = [:]
     @State private var reviewing = false
     @State private var batch = ""
-    @State private var busy = false
-    @State private var status = ""
     @State private var downloadResults: [String: String] = [:]
     @AppStorage("nuun.ytdlp.path") private var youtube = ""
     @AppStorage("nuun.scdl.path") private var soundcloud = ""
+
+    init(model: Model, expanded: Binding<Bool>) {
+        _model = Bindable(model)
+        _expanded = expanded
+        _store = State(initialValue: TrayStore(model: model, kind: "link"))
+    }
+
+    private var links: [TrayItem] { store.page.items }
 
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
@@ -37,51 +45,68 @@ struct LinksView: View {
                 if expanded {
                     Button("Guardar", systemImage: "plus") { saveInput() }
                         .buttonStyle(Nu9veButtonStyle(prominent: true))
-                        .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(store.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } else {
                     SquareIconButton("Guardar", systemImage: "plus") { saveInput() }
-                        .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(store.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             if expanded {
                 controls
                 if reviewing { ScrollView { review } }
                 else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 16) {
-                            ScrollView { linkList }.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
-                            if editor != nil { ScrollView { inspector }.frame(width: 280) }
-                        }
+                    HStack(alignment: .top, spacing: 12) {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 12) {
-                                linkList
-                                if editor != nil { inspector }
+                                TrayList(store: store, selection: $selected, empty: "Sin enlaces con estos filtros")
+                                noteLinks
                             }
                         }
+                        .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        if let item = store.selected {
+                            ScrollView {
+                                TrayDetail(model: model, store: store, item: item) { linkFields(item) }
+                            }
+                            .frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
+                            .modifier(Panel())
+                        }
                     }
+                    .frame(maxHeight: .infinity, alignment: .top)
                 }
             } else {
                 quickList
             }
-            if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3) }
+            if !store.status.isEmpty {
+                Text(store.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
+            }
         }
         .frame(maxHeight: expanded ? .infinity : nil, alignment: .top)
         .modifier(Panel())
-        .task(id: expanded) { await fetch() }
+        .task(id: store.filter) {
+            if !store.filter.query.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            await store.load()
+        }
+        .onChange(of: expanded) { _, now in
+            if !now { store.filter = TrayFilter(kind: "link"); store.selectedID = nil; reviewing = false }
+        }
+        .onChange(of: store.selectedID) { draft = store.selected.flatMap(LinkDraft.init) }
     }
 
     /// Quick access: favorites first, a click opens them (with their Brave profile); the rest live in «Ver enlaces».
     private var quickList: some View {
-        let shown = Array(links.prefix(5))
+        let shown = Tray.quickLinks(links)
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(shown) { link in
-                Button { open(link) } label: {
+                Button { LinkOpening.open(link.url, profile: link.browserProfile) { store.status = $0 } } label: {
                     HStack(spacing: 6) {
                         Image(systemName: link.favorite ? "star.fill" : "link").font(.caption)
                             .foregroundStyle(link.favorite ? palette.accentText : Color.secondary)
                         Text(link.label).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 4)
-                        if !link.profile.isEmpty { Text(link.profile).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                        if !link.browserProfile.isEmpty {
+                            Text(link.browserProfile).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
                     .padding(.vertical, 3).contentShape(Rectangle())
                 }
@@ -94,28 +119,102 @@ struct LinksView: View {
         }
     }
 
-    private var links: [LinkDraft] {
-        entries.object.values.map(LinkDraft.init).sorted {
-            if $0.favorite != $1.favorite { return $0.favorite }
-            return $0.label.localizedStandardCompare($1.label) == .orderedAscending
-        }
-    }
-
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Buscar enlaces y etiquetas", text: $query).textFieldStyle(.roundedBorder)
+            TrayFilterBar(store: store, lockKind: true, searchPrompt: "Buscar enlaces y etiquetas")
             HStack {
                 Button("Preparar tanda", systemImage: "music.note.list") {
                     decisions = Dictionary(uniqueKeysWithValues: selected.map { ($0, "keep") })
                     downloadResults = [:]
                     reviewing = true
-                }.disabled(selected.isEmpty || busy || reviewing)
+                }.disabled(selected.isEmpty || store.busy || reviewing)
                 Spacer()
                 if !selected.isEmpty { Text("\(selected.count) seleccionados").foregroundStyle(.secondary) }
             }
             DisclosureGroup("Descargadores") {
                 LabeledContent("yt-dlp") { executableField($youtube, tool: "yt-dlp") }
                 LabeledContent("scdl") { executableField($soundcloud, tool: "scdl") }
+            }
+        }
+    }
+
+    /// The URLs inside notes and ideas of every app, each with the note it comes from.
+    @ViewBuilder private var noteLinks: some View {
+        let found = store.page.noteLinks
+        if !found.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Nu9veSectionHeader("En notas", count: found.count)
+                ForEach(found) { link in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: Tray.symbol(kind: link.fromKind)).foregroundStyle(.secondary).frame(width: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: link.url).lineLimit(1).truncationMode(.middle)
+                            Text("De \(TrayText.kind(link.fromKind).lowercased()) · \(TrayText.origin(app: link.fromApp, trigger: link.trigger, at: link.createdAt))")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            let quote = link.fromTitle.isEmpty ? link.excerpt : link.fromTitle
+                            if !quote.isEmpty {
+                                Text(verbatim: "«\(quote)»").font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        if link.saved.isEmpty {
+                            Button("Guardar") { saveFromNote(link) }.controlSize(.small).disabled(store.busy)
+                                .help("Guardarlo en tus enlaces, apuntando a la nota")
+                        } else {
+                            Image(systemName: "checkmark.circle").foregroundStyle(palette.success)
+                                .help("Ya está en tus enlaces").accessibilityLabel("Ya está en tus enlaces")
+                        }
+                        Button { LinkOpening.open(link.url) { store.status = $0 } } label: { Image(systemName: "arrow.up.right") }
+                            .buttonStyle(.borderless).accessibilityLabel("Abrir")
+                    }
+                    .padding(5)
+                }
+            }
+            .modifier(Panel(padding: 8))
+        }
+    }
+
+    /// A saved link's own fields, as before the Bandeja: title, notes, Brave profile and favorite. Tags, project and
+    /// done are the Bandeja's (annotations), above.
+    @ViewBuilder private func linkFields(_ item: TrayItem) -> some View {
+        if item.own, let binding = Binding($draft), draft?.id == item.itemID {
+            VStack(alignment: .leading, spacing: 8) {
+                Nu9veSectionHeader("Detalle del enlace")
+                TextField("URL", text: binding.url)
+                TextField("Título", text: binding.title)
+                TextField("Notas", text: binding.notes, axis: .vertical).lineLimit(2...4)
+                TextField("Directorio de perfil de Brave", text: binding.profile)
+                    .help("Por ejemplo, Default o Profile 2")
+                Toggle("Favorito", isOn: binding.favorite)
+                Button("Guardar cambios") { persist(binding.wrappedValue) }
+                    .disabled(store.busy || LinkOpening.validURL(binding.wrappedValue.url) == nil)
+            }
+            .textFieldStyle(.roundedBorder)
+        }
+    }
+
+    private var review: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Nombre de la tanda en Descargas", text: $batch).textFieldStyle(.roundedBorder)
+            ForEach(links.filter { selected.contains($0.id) }) { link in
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker(link.label, selection: Binding(get: { decisions[link.id] ?? "keep" },
+                                                          set: { decisions[link.id] = $0 })) {
+                        Text("Sólo guardar").tag("keep")
+                        if LinkOpening.service(link.url) != nil { Text("Descargar audio").tag("audio") }
+                        if LinkOpening.service(link.url) == "yt-dlp" { Text("Descargar video").tag("video") }
+                    }.disabled(store.busy || downloadResults[link.id] == "")
+                    if let result = downloadResults[link.id] {
+                        Text(result.isEmpty ? "Descarga lista" : result).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            HStack {
+                Button("Volver") { reviewing = false }.disabled(store.busy)
+                Button("Descargar seleccionados", systemImage: "arrow.down") { download() }
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
+                    .disabled(store.busy || batch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                              !decisions.contains { $0.value != "keep" && downloadResults[$0.key] != "" })
             }
         }
     }
@@ -134,75 +233,6 @@ struct LinksView: View {
         }
     }
 
-    private var linkList: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(links.filter { link in
-                query.isEmpty || [link.label, link.url, link.tags, link.notes].contains { $0.localizedCaseInsensitiveContains(query) }
-            }) { link in
-                HStack(spacing: 8) {
-                    Toggle(isOn: Binding(get: { selected.contains(link.id) }, set: { value in
-                        if value { selected.insert(link.id) } else { selected.remove(link.id) }
-                    })) { Text(link.label) }.labelsHidden().toggleStyle(.checkbox)
-                    Button { editor = link } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label(link.label, systemImage: link.favorite ? "star.fill" : "link")
-                            Text(link.url).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.buttonStyle(.plain)
-                    Button { open(link) } label: { Image(systemName: "arrow.up.right") }
-                        .buttonStyle(.borderless).accessibilityLabel("Abrir")
-                }.padding(5)
-                Divider()
-            }
-        }
-    }
-
-    @ViewBuilder private var inspector: some View {
-        if let draft = Binding($editor) {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionTitle("Detalle del enlace")
-                TextField("Título", text: draft.title)
-                TextField("Etiquetas", text: draft.tags)
-                TextField("Notas", text: draft.notes, axis: .vertical).lineLimit(2...4)
-                TextField("Directorio de perfil de Brave", text: draft.profile)
-                    .help("Por ejemplo, Default o Profile 2")
-                Toggle("Favorito", isOn: draft.favorite)
-                HStack {
-                    Button("Guardar cambios") { persist(draft.wrappedValue) }.disabled(busy)
-                    Button("Abrir", systemImage: "arrow.up.right") { open(draft.wrappedValue) }
-                }
-                Button("Quitar enlace", role: .destructive) { persist(draft.wrappedValue, remove: true) }
-                    .disabled(busy)
-            }.textFieldStyle(.roundedBorder).modifier(Panel())
-        }
-    }
-
-    private var review: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Nombre de la tanda en Descargas", text: $batch).textFieldStyle(.roundedBorder)
-            ForEach(links.filter { selected.contains($0.id) }) { link in
-                VStack(alignment: .leading, spacing: 4) {
-                    Picker(link.label, selection: Binding(get: { decisions[link.id] ?? "keep" },
-                                                          set: { decisions[link.id] = $0 })) {
-                        Text("Sólo guardar").tag("keep")
-                        if link.service != nil { Text("Descargar audio").tag("audio") }
-                        if link.service == "yt-dlp" { Text("Descargar video").tag("video") }
-                    }.disabled(busy || downloadResults[link.id] == "")
-                    if let result = downloadResults[link.id] {
-                        Text(result.isEmpty ? "Descarga lista" : result).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            HStack {
-                Button("Volver") { reviewing = false }.disabled(busy)
-                Button("Descargar seleccionados", systemImage: "arrow.down") { download() }
-                    .buttonStyle(Nu9veButtonStyle(prominent: true))
-                    .disabled(busy || batch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                              !decisions.contains { $0.value != "keep" && downloadResults[$0.key] != "" })
-            }
-        }
-    }
-
     private func executable(_ preference: String, tool: String) -> String {
         let paths = ProcessInfo.processInfo.environment["PATH", default: ""]
             .split(separator: ":").map(String.init)
@@ -211,120 +241,72 @@ struct LinksView: View {
         return candidates.first { $0.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: $0) } ?? ""
     }
 
-    private func fetch() async {
-        guard let client = model.client else { return }
-        do { entries = try await client.call("bookmarks") }
-        catch { status = error.localizedDescription }
-    }
-
     private func saveInput() {
-        guard let client = model.client else { return }
         let urls = input.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard urls.allSatisfy({ LinkDraft.validURL($0) != nil }) else {
-            status = String(localized: "Usa enlaces HTTP o HTTPS, uno por línea.")
+        guard !urls.isEmpty else { return }
+        guard urls.allSatisfy({ LinkOpening.validURL($0) != nil }) else {
+            store.status = String(localized: "Usa enlaces HTTP o HTTPS, uno por línea.")
             return
         }
-        busy = true
         Task {
-            defer { busy = false }
-            do {
-                for url in urls { entries = try await client.call("bookmark_save", ["url": .string(url)]) }
-                input = ""
-                status = String(localized: "Enlaces guardados.")
-            } catch { status = error.localizedDescription }
+            for url in urls {
+                guard await store.perform("bookmark_save", ["url": .string(url)]) != nil else { return }
+            }
+            input = ""
+            store.status = String(localized: "Enlaces guardados.")
         }
     }
 
-    private func persist(_ draft: LinkDraft, remove: Bool = false) {
-        guard let client = model.client else { return }
-        busy = true
+    private func saveFromNote(_ link: TrayNoteLink) {
         Task {
-            defer { busy = false }
-            do {
-                var params = draft.params
-                params["remove"] = .bool(remove)
-                entries = try await client.call("bookmark_save", params)
-                if remove { selected.remove(draft.id); editor = nil }
-                status = ""
-            } catch { status = error.localizedDescription }
+            await store.perform("bookmark_save", ["url": .string(link.url),
+                                                  "from": .object(["app": .string(link.fromApp), "kind": .string(link.fromKind),
+                                                                   "id": .string(link.fromID)])])
         }
     }
 
-    private func open(_ draft: LinkDraft) {
-        guard let url = LinkDraft.validURL(draft.url) else { return }
-        guard !draft.profile.isEmpty else { NSWorkspace.shared.open(url); return }
-        guard !draft.profile.hasPrefix("."), !draft.profile.contains("/"), !draft.profile.contains("\\"),
-              let data = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
-              FileManager.default.fileExists(atPath: data.appendingPathComponent("BraveSoftware/Brave-Browser")
-                .appendingPathComponent(draft.profile).path),
-              let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.brave.Browser") else {
-            status = String(localized: "No se encontró ese perfil de Brave.")
-            return
-        }
-        let config = NSWorkspace.OpenConfiguration()
-        config.createsNewApplicationInstance = true
-        config.arguments = ["--profile-directory=\(draft.profile)", url.absoluteString]
-        NSWorkspace.shared.openApplication(at: app, configuration: config) { _, error in
-            if let error { Task { @MainActor in status = error.localizedDescription } }
-        }
+    private func persist(_ draft: LinkDraft) {
+        Task { await store.perform("bookmark_save", draft.params) }
     }
 
     private func download() {
-        guard let client = model.client else { return }
         let pending = links.filter { selected.contains($0.id) && decisions[$0.id] != "keep" && downloadResults[$0.id] != "" }
         let name = batch.trimmingCharacters(in: .whitespacesAndNewlines)
-        busy = true
         Task {
-            defer { busy = false }
             for link in pending {
-                guard let tool = link.service, let kind = decisions[link.id] else { continue }
-                status = String(localized: "Descargando \(link.label)…")
-                do {
-                    _ = try await client.call("bookmark_download", ["url": .string(link.url), "kind": .string(kind),
-                        "batch": .string(name), "executable": .string(executable(tool == "yt-dlp" ? youtube : soundcloud, tool: tool))])
-                    downloadResults[link.id] = ""
-                } catch { downloadResults[link.id] = error.localizedDescription }
+                guard let tool = LinkOpening.service(link.url), let kind = decisions[link.id] else { continue }
+                store.status = String(localized: "Descargando \(link.label)…")
+                let answer = await store.perform("bookmark_download", [
+                    "item": .object(["app": .string(link.app), "id": .string(link.itemID)]), "kind": .string(kind),
+                    "batch": .string(name), "executable": .string(executable(tool == "yt-dlp" ? youtube : soundcloud, tool: tool))])
+                downloadResults[link.id] = answer == nil ? store.status : ""
             }
-            status = ""
+            store.status = ""
         }
     }
 }
 
-private struct LinkDraft: Identifiable {
-    let url: String
+/// The fields of one of nüün's own links being edited.
+private struct LinkDraft: Equatable {
+    let id: String
+    var url: String
     var title: String
-    var tags: String
     var notes: String
     var profile: String
     var favorite: Bool
-    var id: String { url }
-    var label: String { title.isEmpty ? url : title }
 
-    init(_ value: JSONValue) {
-        url = value["url"].string
-        title = value["title"].string
-        tags = value["tags"].string
-        notes = value["notes"].string
-        profile = value["profile"].string
-        favorite = value["favorite"].bool
-    }
-
-    static func validURL(_ text: String) -> URL? {
-        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", let host = url.host(), !host.isEmpty,
-              url.user == nil, url.password == nil else { return nil }
-        return url
-    }
-
-    var service: String? {
-        guard let host = Self.validURL(url)?.host()?.lowercased() else { return nil }
-        if host == "youtube.com" || host == "youtu.be" || host.hasSuffix(".youtube.com") { return "yt-dlp" }
-        if host == "soundcloud.com" || host.hasSuffix(".soundcloud.com") { return "scdl" }
-        return nil
+    init?(_ item: TrayItem) {
+        guard item.own, item.kind == "link" else { return nil }
+        id = item.itemID
+        url = item.url
+        title = item.title
+        notes = item.text
+        profile = item.browserProfile
+        favorite = item.favorite
     }
 
     var params: [String: JSONValue] {
-        ["url": .string(url), "title": .string(title), "tags": .string(tags),
+        ["id": .string(id), "url": .string(url.trimmingCharacters(in: .whitespacesAndNewlines)), "title": .string(title),
          "notes": .string(notes), "profile": .string(profile), "favorite": .bool(favorite)]
     }
 }

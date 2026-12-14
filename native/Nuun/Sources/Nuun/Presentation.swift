@@ -267,6 +267,7 @@ struct LibraryShell: View {
                 switch model.librarySection {
                 case .projects: ProjectsView(model: model)
                 case .files: LibraryView(model: model)
+                case .items: TrayView(model: model)
                 case .disks: DisksView(model: model)
                 case .controllers: ControllersView(catchup: model.catchupSurface)
                 case .activity: ActivityView(model: model)
