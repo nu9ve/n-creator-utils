@@ -14,6 +14,8 @@ let package = Package(
                                                  .product(name: "Nu9veLights", package: "swift"),
                                                  // Nu9veWorkspace (nu9ve/core): Inicio's two columns as a saved layout.
                                                  .product(name: "Nu9veWorkspace", package: "swift"),
+                                                 // Nu9veAccount (nu9ve/core): the suite account through the agent (cloud_v1), for Ajustes.
+                                                 .product(name: "Nu9veAccount", package: "swift"),
                                                  .product(name: "Nu9veJSON", package: "swift")]),
         // NuMacShell (nu9ve/core): the square window, the bar of the three commons, About and the app's identity.
         // Nu9veAction and Nu9veActionProgress (nu9ve/core): the record of a long action and its common view.
@@ -32,7 +34,8 @@ let package = Package(
                                                        .product(name: "Nu9veNotify", package: "swift"),
                                                        // Nu9veWorkspace(UI) (nu9ve/core): Inicio's layout and its saving.
                                                        .product(name: "Nu9veWorkspace", package: "swift"),
-                                                       .product(name: "Nu9veWorkspaceUI", package: "swift")]),
+                                                       .product(name: "Nu9veWorkspaceUI", package: "swift"),
+                                                       .product(name: "Nu9veAccount", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift"),
@@ -41,7 +44,10 @@ let package = Package(
                                                           // The fake agent of the controller tests (core 946bd30).
                                                           .product(name: "Nu9veSurfaceTesting", package: "swift"),
                                                           .product(name: "Nu9veLights", package: "swift"),
-                                                          .product(name: "Nu9veWorkspace", package: "swift")],
+                                                          .product(name: "Nu9veWorkspace", package: "swift"),
+                                                          // The account and its fake agent (core b0128d3), for Ajustes › Cuenta.
+                                                          .product(name: "Nu9veAccount", package: "swift"),
+                                                          .product(name: "Nu9veAccountTesting", package: "swift")],
                     exclude: ["Fixtures"])
     ]
 )

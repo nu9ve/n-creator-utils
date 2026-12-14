@@ -438,6 +438,14 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
             Some(models) => models.method(method, args),
             None => Err(RpcError::new("internal_error", "no usage folder")),
         }
+    } else if super::cloud::owns(method) {
+        match super::cloud::Service::find(&a.dir) {
+            Some(cloud) => cloud.method(method, args),
+            None => Err(RpcError::new(
+                "unknown_method",
+                "This agent has no cloud module.",
+            )),
+        }
     } else if READ_TOOLS.contains(&method) || EDIT_TOOLS.contains(&method) {
         call(a, method, args, None)
     } else {
@@ -450,9 +458,20 @@ fn dispatch(
     agent: &Mutex<Agent>,
     lights: Option<&super::lights::Service>,
     models: Option<&super::models::Service>,
+    cloud: Option<&super::cloud::Service>,
     stopper: Stopper,
     request: Request<'_>,
 ) -> nu9ve_engine::Result {
+    // The account waits on the network and on the person in the browser: never under the agent's lock.
+    if super::cloud::owns(request.method) {
+        return match cloud {
+            Some(c) => c.method(request.method, request.params).map(Reply::Data),
+            None => Err(RpcError::new(
+                "unknown_method",
+                "This agent has no cloud module.",
+            )),
+        };
+    }
     // A model call waits on the provider for seconds: it never holds the agent's lock.
     if super::models::owns(request.method) {
         return match models {
@@ -536,9 +555,12 @@ impl Drop for Engine {
     }
 }
 
-fn native(lights: bool) -> Vec<&'static str> {
+fn native(lights: bool, cloud: bool) -> Vec<&'static str> {
     let mut all = vec!["engine_shutdown", "mcp_tools", "mcp_call"];
     all.extend(super::models::METHODS);
+    if cloud {
+        all.extend(super::cloud::METHODS);
+    }
     all.extend(READ_TOOLS);
     all.extend(EDIT_TOOLS);
     all.extend(super::trade::METHODS);
@@ -588,6 +610,7 @@ pub(super) fn start(
     surface: Option<PathBuf>,
     lights: Option<Arc<super::lights::Service>>,
     models: Option<Arc<super::models::Service>>,
+    cloud: Option<Arc<super::cloud::Service>>,
 ) -> io::Result<Option<Engine>> {
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
@@ -630,6 +653,9 @@ pub(super) fn start(
     if models.is_some() {
         capabilities.push(super::models::CAPABILITY);
     }
+    if cloud.is_some() {
+        capabilities.push(super::cloud::CAPABILITY);
+    }
     let record = nu9ve_ipc::Record::for_current_process(
         APP,
         install::VERSION,
@@ -647,7 +673,7 @@ pub(super) fn start(
     let shared = agent.clone();
     let capabilities: Arc<Vec<&'static str>> = Arc::new(capabilities);
     std::thread::spawn(move || {
-        let methods: Arc<Vec<&'static str>> = Arc::new(native(lights.is_some()));
+        let methods: Arc<Vec<&'static str>> = Arc::new(native(lights.is_some(), cloud.is_some()));
         let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         for stream in listener.incoming() {
             let Ok(stream) = stream else { continue };
@@ -655,10 +681,11 @@ pub(super) fn start(
             let Ok(reader) = stream.try_clone() else {
                 continue;
             };
-            let (agent, lights, models, methods, capabilities, extra, active) = (
+            let (agent, lights, models, cloud, methods, capabilities, extra, active) = (
                 shared.clone(),
                 lights.clone(),
                 models.clone(),
+                cloud.clone(),
                 methods.clone(),
                 capabilities.clone(),
                 extra.clone(),
@@ -675,7 +702,14 @@ pub(super) fn start(
                 };
                 let _ =
                     nu9ve_engine::serve_frames(io::BufReader::new(reader), &stream, info, |r| {
-                        dispatch(&agent, lights.as_deref(), models.as_deref(), stopper, r)
+                        dispatch(
+                            &agent,
+                            lights.as_deref(),
+                            models.as_deref(),
+                            cloud.as_deref(),
+                            stopper,
+                            r,
+                        )
                     });
             };
             use std::sync::atomic::Ordering;
@@ -712,6 +746,7 @@ pub(super) fn start(
     _: Option<PathBuf>,
     _: Option<Arc<super::lights::Service>>,
     _: Option<Arc<super::models::Service>>,
+    _: Option<Arc<super::cloud::Service>>,
 ) -> io::Result<Option<Engine>> {
     log("the suite engine has no named pipe on this system yet");
     Ok(None)

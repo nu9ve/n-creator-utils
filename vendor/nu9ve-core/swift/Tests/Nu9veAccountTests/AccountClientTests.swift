@@ -1,0 +1,163 @@
+import Foundation
+import Testing
+@testable import Nu9veAccount
+import Nu9veAccountTesting
+import Nu9veAgentLink
+import Nu9veAgentLinkTesting
+
+@Test func availabilityFollowsTheCapability() throws {
+    #expect(!AccountClient(engines: URL(fileURLWithPath: "/tmp/nu9ve-account-none-\(UUID().uuidString)")).isAvailable)
+    let account = try FakeAccount()
+    defer { account.stop() }
+    #expect(AccountClient(engines: account.engines).isAvailable)
+    // An agent before 0.10.0, or without the module beside it, announces no cloud_v1.
+    let old = try FakeAccount(capabilities: ["devices_v1", "lights_v1"])
+    defer { old.stop() }
+    let client = AccountClient(engines: old.engines)
+    #expect(!client.isAvailable)
+    #expect(AgentLink(engines: old.engines).record()?.version == "0.10.0")
+}
+
+@Test func withoutTheCapabilityNothingIsAsked() async throws {
+    let old = try FakeAccount(capabilities: ["devices_v1"])
+    defer { old.stop() }
+    await #expect(throws: AccountError(code: "not_supported", message: "Este agente no sirve cloud_v1.")) {
+        try await AccountClient(engines: old.engines).state()
+    }
+    #expect(old.agent.received.isEmpty)
+}
+
+@Test func loggingInGoesThroughTheBrowserAndBack() async throws {
+    let account = try FakeAccount()
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+
+    let before = try await client.state()
+    #expect(!before.loggedIn && before.device == nil && before.login == nil && !before.revoked)
+    await #expect(throws: AccountError.self) { try await client.devices() }
+
+    let waiting = try await client.login(deviceName: "Mac de prueba", openBrowser: false)
+    #expect(waiting.url.absoluteString.hasPrefix("http://localhost:8790/auth"))
+    #expect(account.agent.params(of: "cloud_login").first?["open_browser"] as? Bool == false)
+    #expect(account.agent.params(of: "cloud_login").first?["device_name"] as? String == "Mac de prueba")
+    // A second login answers the one in progress.
+    #expect(try await client.login() == waiting)
+    if case .waiting(let w) = try await client.state().login { #expect(w == waiting) } else { Issue.record("no login") }
+
+    let done = Task { try await client.waitForLogin(every: .milliseconds(20)) }
+    try await Task.sleep(for: .milliseconds(80))
+    account.finishLogin()
+    let after = try await done.value
+    #expect(after.loggedIn && after.login == nil)
+    #expect(after.principal == "00000000-0000-4000-8000-000000000001")
+    #expect(after.scopes == ["devices:manage"])
+    #expect(after.device?.keyThumbprint == FakeAccount.thisMachine && after.device?.current == true)
+}
+
+@Test func aFailedLoginStaysUntilTheNext() async throws {
+    let account = try FakeAccount()
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+    _ = try await client.login(openBrowser: false)
+    account.failLogin()
+    let after = try await client.waitForLogin(every: .milliseconds(20))
+    #expect(!after.loggedIn)
+    #expect(after.login == .failed(code: "auth_error", message: "El usuario no dio su consentimiento."))
+    // Cancelling with nothing in progress says so; a new login replaces the failure.
+    #expect(try await client.cancelLogin() == false)
+    _ = try await client.login(openBrowser: false, restart: true)
+    #expect(try await client.cancelLogin() == true)
+    #expect(try await client.state().login == nil)
+}
+
+@Test func devicesRenameRevokeAndLogout() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+
+    let devices = try await client.devices()
+    #expect(devices.map(\.name) == ["Mac de prueba", "PC del estudio"])
+    #expect(devices.filter(\.current).map(\.id) == [FakeAccount.thisMachine])
+    #expect(devices[1].platform == "windows" && devices[1].lastSeenAt != nil)
+
+    // Without a thumbprint, this machine.
+    #expect(try await client.rename("Mi Mac").name == "Mi Mac")
+    #expect(account.agent.params(of: "cloud_device_rename").last?["key_thumbprint"] == nil)
+    let other = try await client.rename("PC", thumbprint: FakeAccount.otherMachine)
+    #expect(other.name == "PC" && !other.current)
+
+    // A thumbprint that is not one never reaches the agent.
+    await #expect(throws: AccountError(code: "invalid_params", message: "Una huella son 43 caracteres base64url.")) {
+        try await client.revoke("../../etc")
+    }
+    #expect(account.agent.params(of: "cloud_device_revoke").isEmpty)
+
+    let revoked = try await client.revoke(FakeAccount.otherMachine)
+    #expect(revoked.keyThumbprint == FakeAccount.otherMachine && revoked.revokedAt == "2026-12-14T12:30:00Z")
+    #expect(try await client.devices().count == 1)
+
+    try await client.logout()
+    #expect(try await client.state().loggedIn == false)
+}
+
+@Test func revokedElsewhereAsksToLogInAgain() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+    account.revokeThisMachineElsewhere()
+    let state = try await client.state()
+    #expect(!state.loggedIn && state.revoked)
+    do {
+        _ = try await client.devices()
+        Issue.record("devices without a session")
+    } catch let e as AccountError {
+        #expect(e.code == "device_revoked" && e.needsLogin && !e.isTransient)
+    }
+}
+
+@Test func errorsOfTheCloudAndTheAgent() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+    account.fail("cloud_devices", code: "cloud_unreachable", message: "Sin red.")
+    do {
+        _ = try await client.devices()
+        Issue.record("devices without network")
+    } catch let e as AccountError {
+        #expect(e == AccountError(code: "cloud_unreachable", message: "Sin red.") && e.isTransient && !e.needsLogin)
+    }
+    account.fail("cloud_devices", code: nil)
+    #expect(try await client.devices().count == 2)
+
+    // The agent goes away.
+    account.stop()
+    #expect(!client.isAvailable)
+    await #expect(throws: AccountError(code: "engine_unavailable", message: "El agente no está corriendo.")) {
+        try await client.state()
+    }
+}
+
+@Test func thumbprints() {
+    #expect(AccountClient.isThumbprint(FakeAccount.thisMachine))
+    #expect(AccountClient.isThumbprint(String(repeating: "A", count: 43)))
+    #expect(!AccountClient.isThumbprint(String(repeating: "A", count: 42)))
+    #expect(!AccountClient.isThumbprint(String(repeating: "A", count: 42) + "="))
+    #expect(!AccountClient.isThumbprint(String(repeating: "A", count: 42) + "ñ"))
+}
+
+@Test func decodesWhatTheAgentAnswers() throws {
+    // Copied from the real agent 0.10.0 (cloud_state with a session), with the ids replaced.
+    let json = Data("""
+    {"device":{"created_at":"2026-12-14T11:58:29Z","current":true,"key_thumbprint":"\(FakeAccount.thisMachine)",
+    "last_seen_at":"2026-12-14T12:18:17Z","name":"Mac","platform":"macos"},"logged_in":true,"login":null,
+    "principal":"00000000-0000-4000-8000-000000000001","scopes":["devices:manage"]}
+    """.utf8)
+    let state = try AccountState.decoder.decode(AccountState.self, from: json)
+    #expect(state == AccountState(loggedIn: true, principal: "00000000-0000-4000-8000-000000000001",
+                                  scopes: ["devices:manage"],
+                                  device: AccountDevice(name: "Mac", platform: "macos", keyThumbprint: FakeAccount.thisMachine,
+                                                        createdAt: "2026-12-14T11:58:29Z",
+                                                        lastSeenAt: "2026-12-14T12:18:17Z", current: true)))
+    let unknown = Data(#"{"logged_in":false,"login":{"state":"later"}}"#.utf8)
+    #expect(throws: DecodingError.self) { try AccountState.decoder.decode(AccountState.self, from: unknown) }
+}

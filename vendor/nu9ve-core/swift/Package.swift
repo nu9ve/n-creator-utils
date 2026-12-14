@@ -45,6 +45,10 @@ let package = Package(
         .library(name: "Nu9veSurfaceTesting", targets: ["Nu9veSurfaceTesting"]),
         .library(name: "Nu9veLights", targets: ["Nu9veLights"]),
         .library(name: "Nu9veLightsTesting", targets: ["Nu9veLightsTesting"]),
+        .library(name: "Nu9veAgentLink", targets: ["Nu9veAgentLink"]),
+        .library(name: "Nu9veAgentLinkTesting", targets: ["Nu9veAgentLinkTesting"]),
+        .library(name: "Nu9veAccount", targets: ["Nu9veAccount"]),
+        .library(name: "Nu9veAccountTesting", targets: ["Nu9veAccountTesting"]),
         .library(name: "Nu9veSound", targets: ["Nu9veSound"]),
         .library(name: "Nu9veRegistry", targets: ["Nu9veRegistry"]),
         .library(name: "Nu9veProfiles", targets: ["Nu9veProfiles"]),
@@ -108,6 +112,15 @@ let package = Package(
         .target(name: "Nu9veLights", swiftSettings: strictSettings),
         // A fake agent for the tests of the apps that show the suite's lights: only for test targets. Foundation, Darwin.
         .target(name: "Nu9veLightsTesting", swiftSettings: strictSettings),
+        // The app's link to the agent's suite engine: its live registry record and one frame per call on its socket.
+        // A client of one capability is built on it. Foundation, Darwin.
+        .target(name: "Nu9veAgentLink", swiftSettings: strictSettings),
+        // A fake suite agent for the tests of the clients built on Nu9veAgentLink: only for test targets.
+        .target(name: "Nu9veAgentLinkTesting", swiftSettings: strictSettings),
+        // nu9ve-agent-v1 §5.2 (cloud_v1), the app side: the suite account through the agent. Foundation.
+        .target(name: "Nu9veAccount", dependencies: ["Nu9veAgentLink"], swiftSettings: strictSettings),
+        // A fake account (cloud_v1 kept in memory) for the tests of an app's account screen: only for test targets.
+        .target(name: "Nu9veAccountTesting", dependencies: ["Nu9veAgentLinkTesting"], swiftSettings: strictSettings),
         // The interface sounds of nu9ve-sound-v1: the web's engine v2 synthesized here (no audio files), its player,
         // and the settings, mix and silence rules every app shares.
         .target(name: "Nu9veSound", swiftSettings: strictSettings),
@@ -188,6 +201,11 @@ let package = Package(
             swiftSettings: strictSettings
         ),
         .testTarget(name: "Nu9veNotifyTests", dependencies: ["Nu9veNotify"], swiftSettings: strictSettings),
+        .testTarget(
+            name: "Nu9veAccountTests",
+            dependencies: ["Nu9veAccount", "Nu9veAccountTesting", "Nu9veAgentLink", "Nu9veAgentLinkTesting"],
+            swiftSettings: strictSettings
+        ),
         .testTarget(name: "Nu9veLightsTests", dependencies: ["Nu9veLights", "Nu9veLightsTesting"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veSoundTests", dependencies: ["Nu9veSound", "Nu9veTheme"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veVisionTests", dependencies: ["Nu9veVision"], swiftSettings: strictSettings),

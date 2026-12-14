@@ -13,8 +13,10 @@ struct SettingsView: View {
     @State private var work = ""
     @State private var archive = ""
     @State private var deviceName = ""
+    /// Ajustes › Cuenta, only with an agent that announces cloud_v1 (nu9ve-agent-v1 §5.2).
+    @State private var account = SuiteAccountStore()
     private let sections: [(String, LocalizedStringKey, String)] = [("profiles", "Perfiles", "person.crop.square"), ("disks", "Discos", "externaldrive"),
-        ("suite", "Suite", "point.3.connected.trianglepath.dotted"),
+        ("suite", "Suite", "point.3.connected.trianglepath.dotted"), ("account", "Cuenta", "person.crop.circle"),
         ("conversations", "Conversaciones", "bubble.left.and.text.bubble.right"),
         ("ingest", "Ingreso", "sdcard"), ("capture", "Capturas", "record.circle"),
         ("snapshots", "Respaldos del catálogo", "clock.arrow.circlepath"), ("appearance", "Apariencia", "paintpalette"),
@@ -22,7 +24,7 @@ struct SettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(sections, id: \.0) { key, title, icon in
+                ForEach(sections.filter { $0.0 != "account" || account.isAvailable }, id: \.0) { key, title, icon in
                     Button { section = key } label: {
                         Label(title, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -40,6 +42,7 @@ struct SettingsView: View {
                     case "profiles": profiles
                     case "disks": disks
                     case "suite": suite
+                    case "account" where account.isAvailable: AccountSettings(store: account)
                     case "conversations": ConversationsSettings(model: model)
                     case "ingest": IngestSettings(model: model)
                     case "appearance": AppearanceSettings()
@@ -52,7 +55,7 @@ struct SettingsView: View {
             }
         }
         // nu9ve-agent-v1 §5: every time Settings opens, the agent's state again.
-        .task { await model.loadSuiteAgent() }
+        .task { await model.loadSuiteAgent(); account.checkAvailability() }
         .onAppear {
             guard id.isEmpty else { return }
             // Saving must not blank what the current profile already has.
