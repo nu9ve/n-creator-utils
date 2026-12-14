@@ -88,8 +88,9 @@ private extension NSToolbarItem.Identifier {
         let engine = "Contents/Resources/backend/nuun-engine"
         guard FileManager.default.isExecutableFile(atPath: Bundle.main.bundleURL.appendingPathComponent(engine).path) else { return }
         do {
+            // Registry §10.1: nüün's own color, which the suite page paints it with (surface §12.4).
             let result = try InstalledApps.publish(app: "nuun", engine: engine, serve: .lines, profileArgument: false,
-                                                   environment: EngineEnvironment.values)
+                                                   color: SuitePage.ownColor, environment: EngineEnvironment.values)
             Logger(subsystem: "app.nu9ve.media", category: "suite").info("installed record: \(String(describing: result), privacy: .public)")
         } catch {
             Logger(subsystem: "app.nu9ve.media", category: "suite").error("installed record not written: \(String(describing: error), privacy: .public)")
@@ -239,6 +240,8 @@ private extension NSToolbarItem.Identifier {
                 window.animator().setFrame(frame, display: true)
             }
         }
+        // Surface §7.1: a window opens, so nüün takes the page back, before the activation's `focus()`.
+        model.catchupSurface?.setHidden(false)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
     }
@@ -357,6 +360,8 @@ private extension NSToolbarItem.Identifier {
             settingsWindow = value
             applySkinChrome(force: true)
         }
+        // Surface §7.1: a window opens, so nüün takes the page back, before the activation's `focus()`.
+        model.catchupSurface?.setHidden(false)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
@@ -381,6 +386,8 @@ private extension NSToolbarItem.Identifier {
             aboutWindow = value
             applySkinChrome(force: true)
         }
+        // Surface §7.1: a window opens, so nüün takes the page back, before the activation's `focus()`.
+        model.catchupSurface?.setHidden(false)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         aboutWindow?.makeKeyAndOrderFront(nil)

@@ -530,6 +530,37 @@ private func press(_ agent: CatchupFakeAgent, _ action: String = CatchupCycle.ac
         return (agent, surface)
     }
 
+    /// Surface §7.1 (agent 0.9.0): closing the last window sends `hidden: true` and keeps the connection; opening one
+    /// sends `hidden: false`, then the activation's `focus`. Started hidden (at login), the `hello` already says it.
+    @Test func closingTheLastWindowLetsThePageGo() async throws {
+        let dir = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (agent, surface) = try await connected(dir)
+        defer { surface.stop(); agent.stop() }
+        #expect(agent.received[0]["hidden"] == nil)
+        agent.send(welcome05)
+        surface.setHidden(true)
+        surface.setHidden(true)
+        #expect(await eventually { agent.types().contains("hidden") })
+        let hiddenFrames = { agent.received.filter { $0["type"] as? String == "hidden" }.compactMap { $0["hidden"] as? Bool } }
+        #expect(hiddenFrames() == [true])
+        #expect(!agent.types().contains("bye") && surface.mode == .agent && surface.hidden)
+        surface.setHidden(false)
+        surface.focus()
+        #expect(await eventually { agent.types().last == "focus" })
+        #expect(hiddenFrames() == [true, false] && !surface.hidden)
+
+        let dir2 = shortFolder()
+        defer { try? FileManager.default.removeItem(at: dir2) }
+        let agent2 = try CatchupFakeAgent(folder: dir2)
+        let background = CatchupSurface(agentFolder: dir2, controllers: dir2.appendingPathComponent("controllers"), opensMIDI: false)
+        defer { background.stop(); agent2.stop() }
+        background.setHidden(true)
+        background.start()
+        #expect(await eventually { agent2.types().first == "hello" })
+        #expect(agent2.received[0]["hidden"] as? Bool == true)
+    }
+
     @Test func fullCycle() async throws {
         let dir = shortFolder()
         defer { try? FileManager.default.removeItem(at: dir) }

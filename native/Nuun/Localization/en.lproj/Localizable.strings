@@ -981,7 +981,7 @@
 "Arrancando el agente de la suite" = "Starting the suite agent";
 "El agente instalado ya está al día" = "The installed agent is already up to date";
 "Agente %@ instalado" = "Agent %@ installed";
-"macOS no pudo arrancar el agente" = "macOS could not start the agent";
+"No se pudo arrancar el agente: %@" = "The agent could not start: %@";
 "Lo crea el agente de la suite." = "The suite agent creates it.";
 "Trabajar aquí" = "Work here";
 "Dejar de trabajar aquí" = "Stop working here";
@@ -1692,6 +1692,7 @@
 "Nuevo preset" = "New preset";
 "Poner" = "Apply";
 "Por omisión" = "Default";
+"El de la app" = "The app's own";
 "Pad %@ del Launchpad: fila·columna" = "Launchpad pad %@: row·column";
 "Pulsa el botón del puente; nüün lo espera" = "Press the bridge's button; nüün is waiting for it";
 "Pulsa el botón del puente; nüün vuelve a intentar mientras tanto" = "Press the bridge's button; nüün keeps trying meanwhile";
@@ -1957,6 +1958,6 @@
 "Sin página de la suite: con todas las apps cerradas, el Launchpad queda apagado." = "No suite page: with every app closed, the Launchpad stays off.";
 "URL de una vista (opcional)" = "URL of a view (optional)";
 "Una URL con el esquema propio de la app, si tiene uno. Vacío abre su Inicio." = "A URL with the app's own scheme, if it has one. Empty opens its home.";
-"Usar la propuesta" = "Use the proposal";
+"Usar la de omisión" = "Use the default";
 "controllers/suite.json no es JSON válido: nüün no lo toca hasta que se arregle." = "controllers/suite.json is not valid JSON: nüün leaves it alone until it is fixed.";
-"nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz abajo a la derecha; escenas favoritas arriba a la izquierda" = "nüün and Stalker on the left, then the installed apps; record and voice note at the bottom right; favorite scenes at the top left";
+"nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda" = "nüün and Stalker on the left, then the installed apps; record and voice note at the top right; favorite scenes at the bottom left";

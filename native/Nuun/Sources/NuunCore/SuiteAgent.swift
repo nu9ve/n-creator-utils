@@ -57,6 +57,13 @@ public enum SuiteAgent {
         try await run(binary, ["agent", "install", "--by", "nuun"], environment: environment)
     }
 
+    /// `nu9ve agent start` (§5 «Arrancar», agent 0.9.0): the bundled binary starts the installed agent with the system
+    /// startup (the LaunchAgent, written again if it went missing), never a copy from the bundle. `{"started": true}`,
+    /// or `false` with `reason` (`absent`, `running`, `qa`).
+    public static func start(binary: String, environment: [String: String] = EngineEnvironment.values) async throws -> JSONValue {
+        try await run(binary, ["agent", "start"], environment: environment)
+    }
+
     /// `nu9ve agent install --by nuun --auto` (§3.1): run once at launch, before `state`, without asking. The binary
     /// decides; any `auto` other than `update` leaves the agent as it was and is not an error. Returns the version
     /// it updated to, or nil. Never run in QA (`NU9VE_AGENT_DIR`): the binary would answer `qa` anyway.

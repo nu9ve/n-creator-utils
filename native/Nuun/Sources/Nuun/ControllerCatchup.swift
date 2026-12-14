@@ -363,11 +363,18 @@ extension AppDelegate {
         }
         model.catchupSurface = surface
         surface.setColor(Self.controllerColor())
+        // Started at login without a window (`--background`): its `hello` says hidden, so it never takes the page.
+        surface.setHidden(CommandLine.arguments.contains("--background"))
         surface.start()
         trackController()
-        // Surface §5: the page follows nüün when it comes to the front.
+        // Surface §5: the page follows nüün when it comes to the front, with a window: activating it from the menu bar
+        // with every window closed does not take the page back (§7.1).
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.model.catchupSurface?.focus(); self?.trackController() }
+            Task { @MainActor in
+                guard let self else { return }
+                if self.hasOpenWindow { self.model.catchupSurface?.focus() }
+                self.trackController()
+            }
         })
         // The window's visibility is not observable: closing, minimizing or hiding nüün turns its buttons and effects off.
         for name in [NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
@@ -375,12 +382,23 @@ extension AppDelegate {
                      NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 // After AppKit has finished closing or showing the window.
-                Task { @MainActor in self?.trackController() }
+                Task { @MainActor in self?.updateSurfaceHidden(); self?.trackController() }
             })
         }
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.model.catchupSurface?.setColor(Self.controllerColor()) }
         })
+    }
+
+    /// nüün's own windows: the main one, Ajustes and Acerca de. Minimized still counts as open.
+    var hasOpenWindow: Bool {
+        [window, settingsWindow, aboutWindow].contains { $0.map { $0.isVisible || $0.isMiniaturized } ?? false }
+    }
+
+    /// Surface §7.1: closing the last window lets the page go (the suite page comes back on the Launchpad); opening
+    /// one takes it back, before `focus()`. nüün stays connected in the menu bar.
+    func updateSurfaceHidden() {
+        model.catchupSurface?.setHidden(!hasOpenWindow)
     }
 
     /// Which screen is in front, for the controller.

@@ -873,19 +873,17 @@ enum OperationScope { case ingest, library, space, settings, source }
         }
     }
 
-    /// «Arrancar»: the installed agent's own startup (`launchctl kickstart`), never a copy from this bundle.
-    /// In QA (`NU9VE_AGENT_DIR`) there is no startup to kick.
+    /// «Arrancar» (agent §5): `nu9ve agent start` with the bundled binary, which starts the installed agent with its
+    /// own startup (the LaunchAgent), never a copy from this bundle. In QA (`NU9VE_AGENT_DIR`) there is no startup.
     var agentIsQA: Bool { EngineEnvironment.values["NU9VE_AGENT_DIR"] != nil }
 
     func startSuiteAgent() {
         guard !agentIsQA else { return }
         operation(String(localized: "Arrancando el agente de la suite"), scope: .settings) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            process.arguments = ["kickstart", "gui/\(getuid())/xyz.nu9ve.agent"]
-            try process.run(); process.waitUntilExit()
-            guard process.terminationStatus == 0 else {
-                throw BackendFailure(code: "agent_start_failed", message: String(localized: "macOS no pudo arrancar el agente"))
+            let result = try await SuiteAgent.start(binary: self.agentBinary)
+            guard result["started"].bool || result["reason"].string == "running" else {
+                throw BackendFailure(code: "agent_start_failed",
+                                     message: String(localized: "No se pudo arrancar el agente: \(result["reason"].string)"))
             }
             try await Task.sleep(for: .seconds(1))
             await self.loadSuiteAgent()

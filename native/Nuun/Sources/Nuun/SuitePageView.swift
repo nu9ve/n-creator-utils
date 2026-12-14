@@ -12,6 +12,7 @@ struct SuitePageView: View {
     @State private var page: SuitePage?
     @State private var saved: SuitePage?
     @State private var installed: [String] = []
+    @State private var appColors: [String: String] = [:]
     @State private var control: String?
     @State private var problem: String?
     @State private var status = ""
@@ -40,8 +41,8 @@ struct SuitePageView: View {
                 }
                 .frame(maxHeight: .infinity)
                 HStack {
-                    Button("Usar la propuesta") { page = .proposal; control = nil }
-                        .help("nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz abajo a la derecha; escenas favoritas arriba a la izquierda")
+                    Button("Usar la de omisión") { page = .proposal; control = nil }
+                        .help("nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda")
                     Button("Quitar la página", role: .destructive) { save(nil) }
                     Spacer()
                     if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
@@ -51,7 +52,8 @@ struct SuitePageView: View {
             } else {
                 Nu9veEmptyState("Sin página de la suite: con todas las apps cerradas, el Launchpad queda apagado.", systemImage: "square.grid.3x3")
                 HStack {
-                    Button("Usar la propuesta") { page = .proposal }.buttonStyle(Nu9veButtonStyle(prominent: true))
+                    Button("Usar la de omisión") { writeDefault() }.buttonStyle(Nu9veButtonStyle(prominent: true))
+                        .help("nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda")
                     Button("Empezar vacía") { page = SuitePage() }
                 }
                 Spacer()
@@ -63,12 +65,25 @@ struct SuitePageView: View {
 
     private func load() {
         installed = SuitePage.installedApps(home: home)
+        appColors = SuitePage.installedColors(home: home)
         do {
             saved = try SuitePage.read(folder: folder)
             page = saved
             problem = nil
         } catch {
             problem = String(localized: "controllers/suite.json no es JSON válido: nüün no lo toca hasta que se arregle.")
+        }
+    }
+
+    /// Only with no `suitePage` in the file: never over a page the person already has.
+    private func writeDefault() {
+        do {
+            if try SuitePage.writeDefault(folder: folder) {
+                status = String(localized: "Guardada: el agente la aplica en el acto.")
+            }
+            load()
+        } catch {
+            status = String(localized: "No se pudo guardar: \(error.localizedDescription)")
         }
     }
 
@@ -86,7 +101,7 @@ struct SuitePageView: View {
     // MARK: Face
 
     private func grid(_ current: SuitePage) -> some View {
-        let cells = current.preview(installed: installed)
+        let cells = current.preview(installed: installed, colors: appColors)
         return GeometryReader { proxy in
             let side = max(20, min((proxy.size.width - 9 * 5 - 12) / 9, (proxy.size.height - 8 * 5) / 8))
             HStack(alignment: .top, spacing: 12) {
@@ -220,7 +235,7 @@ struct SuitePageView: View {
             TextField("Id de la escena", text: binding(mapping, \.look))
         }
         Picker("Color", selection: binding(mapping, \.color)) {
-            Text("Por omisión").tag("")
+            Text(mapping.action == .open ? "El de la app" : "Por omisión").tag("")
             ForEach(SuitePage.colors, id: \.self) { Text(verbatim: $0).tag($0) }
         }
     }

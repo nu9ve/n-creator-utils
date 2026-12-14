@@ -21,7 +21,7 @@ struct SuitePageTests {
         let saved = try JSONValue.parse(Data(contentsOf: SuitePage.suiteFile(in: dir)))
         #expect(saved["devices"].array.first?["pageControl"] == .string("top-5"))
         #expect(saved["other"]["x"] == .integer(1))
-        let record = saved["suitePage"]["devices"].array[0]["mappings"].array.first { $0["control"] == .string("pad-8-7") }
+        let record = saved["suitePage"]["devices"].array[0]["mappings"].array.first { $0["control"] == .string("pad-1-7") }
         #expect(record?["argument"] == .object(["app": .string("stalker"), "action": .string("notes.capture"),
                                                "argument": .string("toggle")]))
         #expect(saved["suitePage"]["devices"].array[0]["fill"].array[1]["from"] == .array([.string("nuun"), .string("stalker")]))
@@ -60,15 +60,97 @@ struct SuitePageTests {
 
     @Test func previewPutsMappingsFirstThenFillsInOrder() {
         var page = SuitePage.proposal
-        page.set("pad-1-1", SuitePage.Mapping(control: "", action: .look, app: "nuun", look: "relax"))
+        page.set("pad-8-1", SuitePage.Mapping(control: "", action: .look, app: "nuun", look: "relax"))
         let cells = page.preview(installed: ["stalker", "nuun", "curado", "atlas"])
         #expect(cells["left-1"]?.app == "nuun" && cells["left-2"]?.app == "stalker")
         // Apps no mapping opens, alphabetically, on the free controls of the fill.
         #expect(cells["left-3"]?.app == "atlas" && cells["left-4"]?.app == "curado" && cells["left-5"] == nil)
-        #expect(cells["pad-1-1"]?.kind == .look && cells["pad-1-2"]?.kind == .fillLook)
-        #expect(cells["pad-8-7"]?.detail == "notes.capture · toggle")
+        #expect(cells["pad-8-1"]?.kind == .look && cells["pad-8-2"]?.kind == .fillLook)
+        #expect(cells["pad-1-7"]?.detail == "notes.capture · toggle")
         page.set("left-1", nil)
         #expect(page.mapping("left-1") == nil && page.preview(installed: ["nuun"])["left-3"]?.app == "nuun")
+    }
+
+    /// The default with the ids of the Launchpad Pro profile the agent reads (pinned core, data/midi): record and the
+    /// note on the top row (`pad-1-x`), right side; the looks on the two bottom rows, left side; nüün and Stalker on
+    /// the left column, Stalker opening its Controles; no `color` on the `suite.app.open`.
+    @Test func theDefaultUsesTheLaunchpadProControls() throws {
+        let profileURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../vendor/nu9ve-core/data/midi/novation-launchpad-pro-v2.json").standardized
+        let profile = try JSONValue.parse(Data(contentsOf: profileURL))
+        let ids = Set(profile["controls"].array.map { $0["id"].string })
+        let page = SuitePage.proposal
+        #expect(page.profile == profile["id"].string && page.match == "Launchpad Pro")
+        let used = page.mappings.map(\.control) + page.fills.flatMap(\.controls)
+        #expect(used.allSatisfy(ids.contains), "\(used.filter { !ids.contains($0) })")
+        // pad-<row>-<column>: row 1 is the top.
+        let pad = { (id: String) -> (Int, Int) in let p = id.split(separator: "-"); return (Int(p[1])!, Int(p[2])!) }
+        #expect(page.mapping("pad-1-8")?.appAction == "recording.toggle" && page.mapping("pad-1-8")?.color == "red")
+        #expect(page.mapping("pad-1-7")?.appAction == "notes.capture" && page.mapping("pad-1-7")?.argument == "toggle"
+                && page.mapping("pad-1-7")?.color == "orange" && page.mapping("pad-1-7")?.app == "stalker")
+        let looks = try #require(page.fills.first { $0.with == "looks" })
+        #expect(looks.from == ["nuun", "stalker"] && looks.controls == ["pad-8-1", "pad-8-2", "pad-8-3", "pad-7-1", "pad-7-2", "pad-7-3"])
+        #expect(looks.controls.map(pad).allSatisfy { $0.0 >= 7 && $0.1 <= 3 })
+        #expect(page.mapping("left-1")?.app == "nuun" && page.mapping("left-2")?.app == "stalker"
+                && page.mapping("left-2")?.url == "stalker://controls")
+        #expect(page.fills.first { $0.with == "apps" }?.controls == (3...8).map { "left-\($0)" })
+        let opens = page.mappings.filter { $0.action == .open }
+        #expect(opens.count == 2 && opens.allSatisfy { $0.color.isEmpty })
+        let json = page.json["devices"].array[0]["mappings"].array.filter { $0["action"] == .string("suite.app.open") }
+        #expect(json.allSatisfy { $0["color"] == .null })
+        #expect(json.first { $0["control"] == .string("left-2") }?["argument"]
+                == .object(["app": .string("stalker"), "url": .string("stalker://controls")]))
+    }
+
+    /// The default only applies to someone without `suitePage`: a `suite.json` with the person's own page (here the
+    /// shape the person has had since 2026-12-13, with colors and no Stalker URL) stays byte for byte.
+    @Test func theDefaultNeverReplacesAPageThePersonHas() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let own = Data(#"""
+        {"schemaVersion": 1, "suitePage": {"enabled": true, "devices": [{"match": "Launchpad Pro", "profile": "novation-launchpad-pro",
+          "mappings": [{"control": "left-1", "action": "suite.app.open", "argument": {"app": "nuun"}, "color": "cyan"},
+                       {"control": "left-2", "action": "suite.app.open", "argument": {"app": "stalker"}, "color": "pink"},
+                       {"control": "pad-1-8", "action": "suite.app.action", "argument": {"app": "stalker", "action": "recording.toggle"}, "color": "red"}],
+          "fill": [{"with": "apps", "controls": ["left-3"]}]}]}}
+        """#.utf8)
+        try own.write(to: SuitePage.suiteFile(in: dir))
+        #expect(try SuitePage.writeDefault(folder: dir) == false)
+        #expect(try Data(contentsOf: SuitePage.suiteFile(in: dir)) == own)
+        // A switched off or removed-to-empty page is still the person's.
+        let off = Data(#"{"schemaVersion":1,"suitePage":{"enabled":false,"devices":[]}}"#.utf8)
+        try off.write(to: SuitePage.suiteFile(in: dir))
+        #expect(try SuitePage.writeDefault(folder: dir) == false)
+        #expect(try Data(contentsOf: SuitePage.suiteFile(in: dir)) == off)
+        // Without suitePage (other keys kept) or without the file, the default is written.
+        try Data(#"{"schemaVersion":1,"pageControl":"top-5"}"#.utf8).write(to: SuitePage.suiteFile(in: dir))
+        #expect(try SuitePage.writeDefault(folder: dir))
+        #expect(try SuitePage.read(folder: dir) == .proposal)
+        #expect(try JSONValue.parse(Data(contentsOf: SuitePage.suiteFile(in: dir)))["pageControl"] == .string("top-5"))
+        let empty = try folder()
+        defer { try? FileManager.default.removeItem(at: empty) }
+        #expect(try SuitePage.writeDefault(folder: empty))
+        #expect(try SuitePage.read(folder: empty) == .proposal)
+        try Data("not json".utf8).write(to: SuitePage.suiteFile(in: empty))
+        #expect(throws: SuitePage.Problem.invalidSuiteFile) { try SuitePage.writeDefault(folder: empty) }
+    }
+
+    @Test func eachAppShowsItsOwnColorWhenTheMappingHasNone() throws {
+        let home = try folder()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let installed = home.appendingPathComponent("Library/Application Support/nu9ve/installed")
+        try FileManager.default.createDirectory(at: installed, withIntermediateDirectories: true)
+        try Data(#"{"app":"nuun","color":"cyan"}"#.utf8).write(to: installed.appendingPathComponent("nuun.json"))
+        try Data(#"{"app":"stalker","color":"pink"}"#.utf8).write(to: installed.appendingPathComponent("stalker.json"))
+        try Data(#"{"app":"curado","color":"magenta"}"#.utf8).write(to: installed.appendingPathComponent("curado.json"))
+        let colors = SuitePage.installedColors(home: home)
+        #expect(colors == ["nuun": "cyan", "stalker": "pink"])
+        var page = SuitePage.proposal
+        page.set("left-2", SuitePage.Mapping(control: "", action: .open, app: "stalker", color: "white"))
+        let cells = page.preview(installed: SuitePage.installedApps(home: home), colors: colors)
+        #expect(cells["left-1"]?.color == "cyan" && cells["left-2"]?.color == "white")
+        #expect(cells["left-3"]?.app == "curado" && cells["left-3"]?.color == "")
+        #expect(cells["pad-1-8"]?.color == "red")
     }
 
     @Test func installedAppsReadsOnlyValidRecords() throws {

@@ -61,18 +61,24 @@ public struct SuitePage: Equatable, Sendable {
         self.enabled = enabled; self.match = match; self.profile = profile; self.mappings = mappings; self.fills = fills
     }
 
-    /// The page the person asked for on 2026-12-13: nüün and Stalker on the left column, then the other installed
-    /// apps; record and voice note at the bottom right; the favorite scenes of nüün and Stalker at the top left.
+    /// The default page, in the order the person chose (2026-12-13, set on the Launchpad on 2026-12-14): nüün on
+    /// `left-1`, Stalker on `left-2` opening its Controles, then the other installed apps; record and voice note at the
+    /// top right (in the Launchpad Pro profile `pad-1-x` is the top row); the favorite looks of nüün and Stalker at the
+    /// bottom left. The `suite.app.open` carry no `color`: agent 0.9.0 paints each app with its own (surface §12.4).
+    /// It only applies to someone without `suitePage` (`writeDefault`): an existing page is never replaced.
     public static let proposal = SuitePage(mappings: [
         Mapping(control: "left-1", action: .open, app: "nuun"),
-        Mapping(control: "left-2", action: .open, app: "stalker"),
-        Mapping(control: "pad-8-8", action: .appAction, app: "stalker", appAction: "recording.toggle", color: "red"),
-        Mapping(control: "pad-8-7", action: .appAction, app: "stalker", appAction: "notes.capture", argument: "toggle",
+        Mapping(control: "left-2", action: .open, app: "stalker", url: "stalker://controls"),
+        Mapping(control: "pad-1-8", action: .appAction, app: "stalker", appAction: "recording.toggle", color: "red"),
+        Mapping(control: "pad-1-7", action: .appAction, app: "stalker", appAction: "notes.capture", argument: "toggle",
                 color: "orange"),
     ], fills: [
         Fill(with: "apps", controls: (3...8).map { "left-\($0)" }),
-        Fill(with: "looks", from: ["nuun", "stalker"], controls: ["pad-1-1", "pad-1-2", "pad-1-3", "pad-2-1", "pad-2-2", "pad-2-3"]),
+        Fill(with: "looks", from: ["nuun", "stalker"], controls: ["pad-8-1", "pad-8-2", "pad-8-3", "pad-7-1", "pad-7-2", "pad-7-3"]),
     ])
+
+    /// nüün's own color in `installed/nuun.json` (nu9ve-registry-v1 §10.1); Stalker's is pink.
+    public static let ownColor = "cyan"
 
     public static let colors = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "white"]
 
@@ -185,6 +191,19 @@ public struct SuitePage: Equatable, Sendable {
         try encoder.encode(JSONValue.object(suite)).write(to: file, options: .atomic)
     }
 
+    /// Writes `proposal` only when `suite.json` has no `suitePage` (missing file included) and says whether it
+    /// did. A page the person already has, even an empty or switched off one, is left byte for byte.
+    @discardableResult
+    public static func writeDefault(folder: URL) throws -> Bool {
+        let file = suiteFile(in: folder)
+        if let data = try? Data(contentsOf: file) {
+            guard case .object(let suite) = try? JSONValue.parse(data) else { throw Problem.invalidSuiteFile }
+            if suite["suitePage"] != nil { return false }
+        }
+        try write(.proposal, folder: folder)
+        return true
+    }
+
     // MARK: What the device shows
 
     public enum CellKind: Equatable, Sendable { case open, appAction, look, fillApp, fillLook }
@@ -200,11 +219,15 @@ public struct SuitePage: Equatable, Sendable {
     /// The agent's §12.2 rule, as far as nüün can tell without the lights library: the mappings, then `fill` in
     /// order on the controls no mapping uses. `apps` takes the installed apps no mapping opens, alphabetically; a
     /// `looks` fill marks its controls as «a favorite of these apps» (which favorite is the agent's to resolve).
-    public func preview(installed: [String]) -> [String: Cell] {
+    /// `colors` are the apps' own colors of `installed/` (`installedColors`): a `suite.app.open` without `color`, and
+    /// an app a fill puts, shows that one, as the agent paints it from 0.9.0 (surface §12.4).
+    public func preview(installed: [String], colors: [String: String] = [:]) -> [String: Cell] {
         var cells: [String: Cell] = [:]
         for m in mappings {
             switch m.action {
-            case .open: cells[m.control] = Cell(kind: .open, app: m.app, detail: m.url.isEmpty ? m.keys : m.url, color: m.color)
+            case .open:
+                cells[m.control] = Cell(kind: .open, app: m.app, detail: m.url.isEmpty ? m.keys : m.url,
+                                        color: m.color.isEmpty ? colors[m.app] ?? "" : m.color)
             case .appAction:
                 cells[m.control] = Cell(kind: .appAction, app: m.app,
                                         detail: m.argument.isEmpty ? m.appAction : "\(m.appAction) · \(m.argument)", color: m.color)
@@ -217,7 +240,9 @@ public struct SuitePage: Equatable, Sendable {
             switch fill.with {
             case "apps":
                 let apps = installed.filter { !opened.contains($0) }.sorted()
-                for (control, app) in zip(free, apps) { cells[control] = Cell(kind: .fillApp, app: app, detail: "", color: "") }
+                for (control, app) in zip(free, apps) {
+                    cells[control] = Cell(kind: .fillApp, app: app, detail: "", color: colors[app] ?? "")
+                }
             case "looks":
                 for control in free {
                     cells[control] = Cell(kind: .fillLook, app: fill.from.joined(separator: ", "), detail: "", color: "")
@@ -229,14 +254,23 @@ public struct SuitePage: Equatable, Sendable {
     }
 
     /// The apps of `installed/` (nu9ve-registry-v1 §10): one valid `<app>.json` each. In QA `home` is the QA root.
-    public static func installedApps(home: URL) -> [String] {
+    public static func installedApps(home: URL) -> [String] { installedRecords(home: home).map(\.app).sorted() }
+
+    /// The own color of each installed app that names one of the nine (registry §10.1); any other is ignored.
+    public static func installedColors(home: URL) -> [String: String] {
+        Dictionary(installedRecords(home: home).compactMap { record in
+            colors.contains(record.color) ? (record.app, record.color) : nil
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func installedRecords(home: URL) -> [(app: String, color: String)] {
         let folder = home.appendingPathComponent("Library/Application Support/nu9ve/installed", isDirectory: true)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        return names.compactMap { name -> String? in
+        return names.compactMap { name -> (app: String, color: String)? in
             guard name.hasSuffix(".json"), let data = try? Data(contentsOf: folder.appendingPathComponent(name)),
                   let doc = try? JSONValue.parse(data), !doc["app"].string.isEmpty,
                   doc["app"].string + ".json" == name else { return nil }
-            return doc["app"].string
-        }.sorted()
+            return (doc["app"].string, doc["color"].string)
+        }
     }
 }

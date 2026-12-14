@@ -513,8 +513,24 @@ public final class CatchupSurface {
         onChange?()
     }
 
-    /// Call when nüün comes to the front (surface §5).
-    public func focus() { client?.focus() }
+    /// Call when nüün comes to the front with a window (surface §5). It also ends `hidden`.
+    public func focus() {
+        hidden = false
+        client?.focus()
+    }
+
+    /// Surface §7.1 (agent 0.9.0, the person's decision of 2026-12-14): nüün has no window open and stays in the menu
+    /// bar (`true`), or opened one (`false`). While hidden the agent gives the page to another app or to the suite
+    /// page; nüün stays connected, with its zones and «Poner al día». Kept across reconnections: a new client says
+    /// it in its `hello`.
+    public private(set) var hidden = false
+
+    public func setHidden(_ next: Bool) {
+        guard next != hidden else { return }
+        hidden = next
+        client?.setHidden(next)
+        log.info("escondida: \(next)")
+    }
 
     /// nüün's state: the screen in front, what is pending and whether an operation runs.
     /// `advance` and `transfer` describe the ingest footer and the copy progress.
@@ -856,6 +872,7 @@ public final class CatchupSurface {
         }
         self.client = client
         for effect in cycle.effects { client.effect(effect) }
+        if hidden { client.setHidden(true) }
         client.start()
     }
 
