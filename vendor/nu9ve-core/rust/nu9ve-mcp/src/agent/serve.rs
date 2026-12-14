@@ -489,7 +489,8 @@ type SurfaceServer = ();
 /// The surface socket, with CoreMIDI. If it cannot be served the agent goes on without it: apps then
 /// open their controller directly (surface §1).
 #[cfg(target_os = "macos")]
-fn start_surface(dir: &Path) -> SurfaceServer {
+fn start_surface(dir: &Path, lights: Option<Arc<super::lights::Service>>) -> SurfaceServer {
+    use super::surface::{Do, LookView};
     use nu9ve_midi::coremidi::{SERVER_STARTING, client_status};
     use nu9ve_midi::{MidiSystem, coremidi::CoreMidi};
     let (socket, controllers, recording) = super::surface::paths(dir);
@@ -516,6 +517,46 @@ fn start_surface(dir: &Path) -> SurfaceServer {
             after: STUCK,
             then: Box::new(|why| restart(why)),
         }),
+        // nu9ve-surface-v1 §12: the suite page opens installed apps and sets looks.
+        installed: nu9ve_ipc::installed::default_dir(),
+        lights: lights.as_ref().map(|_| super::lights::library_dir(dir)),
+        looks: lights.clone().map(|service| {
+            Box::new(move |app: &str| {
+                service.look_view(app).map(|(favorites, looks)| LookView {
+                    favorites,
+                    colors: looks.into_iter().collect(),
+                })
+            }) as super::surface::LooksFn
+        }),
+        suite: Some(Box::new(move |what: Do| {
+            let lights = lights.clone();
+            // Never on the surface loop: `open` and a look can take a while.
+            std::thread::spawn(move || match what {
+                Do::Open {
+                    app,
+                    bundle,
+                    url,
+                    keys,
+                    hidden,
+                } => super::launch::open(&app, &bundle, url.as_deref(), keys.as_deref(), hidden),
+                Do::Look {
+                    app,
+                    look,
+                    transition,
+                } => {
+                    let Some(service) = lights else { return };
+                    let mut args = serde_json::Map::new();
+                    args.insert("app".into(), json!(app));
+                    args.insert("look".into(), json!(look));
+                    if let Some(t) = transition {
+                        args.insert("transition".into(), t);
+                    }
+                    if let Err(e) = service.method("lights_look_set", &args) {
+                        log(&format!("suite page: look {look} of {app}: {}", e.error()));
+                    }
+                }
+            });
+        })),
     };
     match super::surface::Server::start(config) {
         Ok(server) => Some(server),
@@ -532,7 +573,7 @@ fn surface_socket(surface: &SurfaceServer) -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn start_surface(_: &Path) -> SurfaceServer {}
+fn start_surface(_: &Path, _: Option<Arc<super::lights::Service>>) -> SurfaceServer {}
 
 #[cfg(not(target_os = "macos"))]
 fn surface_socket(_: &SurfaceServer) -> Option<PathBuf> {
@@ -553,11 +594,12 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
             "started by hand"
         }
     ));
-    // nu9ve-surface-v1: dropped on every way out, which darkens the controller and tells the apps (§7).
-    let surface = start_surface(&agent.dir);
-    let socket = surface_socket(&surface);
-    // nu9ve-lights-v1: its threads stop when it is dropped, after the engine stops serving.
+    // nu9ve-lights-v1: its threads stop when it is dropped, after the engine and the surface stop. First,
+    // because the surface's suite page sets looks (surface §12).
     let lights = super::lights::Service::start(&agent.dir);
+    // nu9ve-surface-v1: dropped on every way out, which darkens the controller and tells the apps (§7).
+    let surface = start_surface(&agent.dir, lights.clone());
+    let socket = surface_socket(&surface);
     // A QA agent whose test went away without stopping it (its temporary folder deleted) stops too.
     let qa_dir = super::qa().then(|| agent.dir.clone());
     // nu9ve-usage-v1: model calls and their usage entries, served without the agent's lock.

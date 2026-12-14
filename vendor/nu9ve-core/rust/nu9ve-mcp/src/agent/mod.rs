@@ -9,6 +9,9 @@ mod lights;
 // nu9ve-usage-v1: calls to language models with the person's own key, and their usage entries.
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod models;
+// nu9ve-surface-v1 §12: the suite page opens apps and sends their shortcuts.
+#[cfg(target_os = "macos")]
+mod launch;
 mod serve;
 // nu9ve-surface-v1: the controller of the whole suite. CoreMIDI, so macOS only for now (§10.4).
 #[cfg(target_os = "macos")]

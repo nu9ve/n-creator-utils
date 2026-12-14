@@ -3,6 +3,7 @@
 //! do ([`Out`]); the server does it. Tables are rebuilt when an app, a map, a page or the mode changes,
 //! never per message.
 
+use super::suite_page::{self, Action as SuiteAction, Do, LookView, SuitePage};
 use nu9ve_midi::effect::{self, Effect, Face, Pixel, Read};
 use nu9ve_midi::{
     ActionState, Argument, CatalogArgument, CatalogItem, Color, DeviceClass, DeviceMap, Discovery,
@@ -11,6 +12,7 @@ use nu9ve_midi::{
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 pub const CONTRACT: &str = "nu9ve-surface/1";
 /// §4: the feature an app names in `hello` (and the agent in `welcome`) to get object arguments.
@@ -20,6 +22,8 @@ pub const REDRAW_EVERY: f64 = 2.0;
 
 /// A connection to an app.
 pub type Conn = u64;
+/// §12: the suite page, kept as an app of the agent's own. Connections of apps start at 1.
+pub const SUITE: Conn = 0;
 
 /// What the server has to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +39,10 @@ pub enum Out {
     Open(String),
     Close(String),
     Midi(String, Vec<Vec<u8>>),
+    /// §12: what the agent does itself for a press of the suite page.
+    Suite(Do),
+    /// A line for the agent's log.
+    Log(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,13 +137,19 @@ struct Device {
 pub struct SuiteFile {
     /// (substring of the port name, control id that cycles the page, or `None` for no page control).
     pub page_controls: Vec<(String, Option<String>)>,
+    /// §12: `suitePage`, when it is there and on.
+    pub page: Option<SuitePage>,
 }
 
 impl SuiteFile {
     pub fn from_json(text: &str) -> Option<Self> {
         let v: Value = serde_json::from_str(text).ok()?;
-        let devices = v.get("devices")?.as_array()?;
+        let devices = match v.get("devices") {
+            None => &Vec::new(),
+            Some(d) => d.as_array()?,
+        };
         Some(Self {
+            page: SuitePage::from_value(v.get("suitePage")),
             page_controls: devices
                 .iter()
                 .filter_map(|d| {
@@ -180,6 +194,25 @@ pub struct Surface {
     /// Seconds on the server's monotonic clock, set before each input.
     now: f64,
     last_frame: f64,
+    /// §12: the installed apps and their bundles (`installed/`), the looks each app of the page sees, the
+    /// page of each present port, and the presses waiting for their app to connect.
+    installed: BTreeMap<String, PathBuf>,
+    looks: BTreeMap<String, LookView>,
+    suite_maps: BTreeMap<String, DeviceMap>,
+    pending: Vec<Pending>,
+}
+
+/// §12.3: a press of the suite page waiting for its app to connect.
+#[derive(Clone, Debug)]
+struct Pending {
+    app: String,
+    port: String,
+    control: Option<String>,
+    /// The action to give it, or `None` for a `suite.app.open` (only its light waits).
+    action: Option<(String, Option<Value>)>,
+    device: String,
+    host_ns: u64,
+    until: f64,
 }
 
 fn send(conn: Conn, message: Value) -> Out {
@@ -375,6 +408,35 @@ impl Surface {
         }
     }
 
+    /// §12: the suite page's own app: last in connection order, never in front.
+    fn suite_app() -> App {
+        App {
+            name: String::new(),
+            profile_id: None,
+            order: u64::MAX,
+            focus: 0,
+            catalog: [suite_page::OPEN, suite_page::ACTION, suite_page::LOOK]
+                .into_iter()
+                .map(|id| {
+                    (
+                        id.to_owned(),
+                        Item {
+                            kind: Kind::Trigger,
+                            momentary: false,
+                            color: None,
+                        },
+                    )
+                })
+                .collect(),
+            ordered: Vec::new(),
+            states: BTreeMap::new(),
+            toggles: BTreeMap::new(),
+            pages: BTreeMap::new(),
+            effects: Vec::new(),
+            objects: true,
+        }
+    }
+
     fn map_of(&self, app: &App) -> Option<&MapFile> {
         let folder = app.profile_id.as_deref().unwrap_or("_");
         self.maps
@@ -386,6 +448,9 @@ impl Surface {
     /// `match: "Launchpad Pro"` is in «Launchpad Pro Live Port» as well, which the profile does not list
     /// (two devices, and two sources connecting at once).
     fn device_map(&self, app: &App, port: &str) -> Option<&DeviceMap> {
+        if app.name.is_empty() {
+            return self.suite_maps.get(port);
+        }
         let file = self.map_of(app)?;
         if !file.classes.is_empty() {
             return self.resolved.get(&(app.name.clone(), port.to_owned()));
@@ -435,11 +500,281 @@ impl Surface {
             }
         }
         self.resolved = resolved;
+        self.resolve_suite();
+    }
+
+    /// §12.2: the suite page of every present port it matches, with `fill` laid out.
+    fn resolve_suite(&mut self) {
+        let mut maps = BTreeMap::new();
+        if let Some(page) = &self.suite.page {
+            for port in &self.present {
+                let Some(device) = page.devices.iter().find(|d| {
+                    d.map.matches_port(port)
+                        && d.map.profile.as_ref().is_none_or(|id| {
+                            self.profiles
+                                .iter()
+                                .find(|p| p.id == *id)
+                                .is_none_or(|p| p.matches(port))
+                        })
+                }) else {
+                    continue;
+                };
+                maps.insert(
+                    port.clone(),
+                    suite_page::resolve(device, port, &self.profiles, &self.installed, &self.looks),
+                );
+            }
+        }
+        self.suite_maps = maps;
+    }
+
+    /// §12: the installed apps and the looks the page's apps see, read again when their folders change.
+    pub fn set_suite_inputs(
+        &mut self,
+        installed: BTreeMap<String, PathBuf>,
+        looks: BTreeMap<String, LookView>,
+    ) -> Vec<Out> {
+        if installed == self.installed && looks == self.looks {
+            return Vec::new();
+        }
+        self.installed = installed;
+        self.looks = looks;
+        self.resolve_suite();
+        self.recompute()
+    }
+
+    /// The apps whose looks the suite page shows.
+    pub fn look_apps(&self) -> BTreeSet<String> {
+        self.suite
+            .page
+            .as_ref()
+            .map(SuitePage::look_apps)
+            .unwrap_or_default()
+    }
+
+    /// A connected app by name (the suite page is no app).
+    fn conn_of(&self, name: &str) -> Option<Conn> {
+        self.apps
+            .iter()
+            .find(|(c, a)| **c != SUITE && a.name == name)
+            .map(|(c, _)| *c)
+    }
+
+    fn pending_at(&self, port: &str, control: Option<&str>) -> bool {
+        self.pending
+            .iter()
+            .any(|p| p.port == port && p.control.as_deref() == control)
+    }
+
+    /// The action message of §4 for a press of the suite page (§12.3).
+    fn suite_action(
+        app: &App,
+        action: &str,
+        argument: Option<&Value>,
+        device: &str,
+        control: Option<&str>,
+        host_ns: u64,
+    ) -> Option<Value> {
+        if !app.catalog.contains_key(action) {
+            return None;
+        }
+        if matches!(argument, Some(Value::Object(_))) && !app.objects {
+            return None;
+        }
+        let mut m = Map::new();
+        m.insert("type".into(), json!("action"));
+        m.insert("action".into(), json!(action));
+        if let Some(a) = argument {
+            m.insert("argument".into(), a.clone());
+        }
+        m.insert("device".into(), json!(device));
+        m.insert("control".into(), json!(control));
+        m.insert("via".into(), json!("suite"));
+        m.insert("host_ns".into(), json!(host_ns));
+        Some(Value::Object(m))
+    }
+
+    /// §12.2 and §12.3: a press on the suite page.
+    fn suite_press(
+        &mut self,
+        port: &str,
+        mapping: &Mapping,
+        control: Option<&str>,
+        host_ns: u64,
+    ) -> Vec<Out> {
+        let Some(action) = SuiteAction::of(mapping) else {
+            return Vec::new();
+        };
+        let Some(device) = self.devices.get(port).map(|d| d.id.clone()) else {
+            return Vec::new();
+        };
+        let until = self.now + suite_page::WAIT;
+        let wait = |action| Pending {
+            app: String::new(),
+            port: port.to_owned(),
+            control: control.map(str::to_owned),
+            action,
+            device: device.clone(),
+            host_ns,
+            until,
+        };
+        match action {
+            SuiteAction::Open { app, url, keys } => {
+                let Some(bundle) = self.installed.get(&app).cloned() else {
+                    return Vec::new();
+                };
+                let mut out = vec![Out::Suite(Do::Open {
+                    app: app.clone(),
+                    bundle,
+                    url,
+                    keys,
+                    hidden: false,
+                })];
+                if self.conn_of(&app).is_none() && !self.pending_at(port, control) {
+                    let mut p = wait(None);
+                    p.until = self.now + suite_page::ACK;
+                    p.app = app;
+                    self.pending.push(p);
+                    out.extend(self.recompute());
+                }
+                out
+            }
+            SuiteAction::Send {
+                app,
+                action,
+                argument,
+            } => {
+                if let Some(conn) = self.conn_of(&app) {
+                    return Self::suite_action(
+                        &self.apps[&conn],
+                        &action,
+                        argument.as_ref(),
+                        &device,
+                        control,
+                        host_ns,
+                    )
+                    .map(|m| vec![send(conn, m)])
+                    .unwrap_or_default();
+                }
+                // A second press while it waits does nothing: no on and off again (§12.3).
+                if self.pending_at(port, control) {
+                    return Vec::new();
+                }
+                let Some(bundle) = self.installed.get(&app).cloned() else {
+                    return Vec::new();
+                };
+                let mut p = wait(Some((action, argument)));
+                p.app = app.clone();
+                self.pending.push(p);
+                let mut out = vec![Out::Suite(Do::Open {
+                    app,
+                    bundle,
+                    url: None,
+                    keys: None,
+                    hidden: true,
+                })];
+                out.extend(self.recompute());
+                out
+            }
+            SuiteAction::Look {
+                app,
+                look,
+                transition,
+            } => {
+                if !self
+                    .looks
+                    .get(&app)
+                    .is_some_and(|v| v.colors.contains_key(&look))
+                {
+                    return Vec::new();
+                }
+                vec![Out::Suite(Do::Look {
+                    app,
+                    look,
+                    transition,
+                })]
+            }
+        }
+    }
+
+    /// §12.4: the light of a control of the suite page.
+    fn suite_light(&self, port: &str, control: &str, mapping: &Mapping) -> Light {
+        let Some(action) = SuiteAction::of(mapping) else {
+            return Light::OFF;
+        };
+        let color = mapping.color.unwrap_or(Color::White);
+        let waiting = self.pending_at(port, Some(control));
+        let flash = Light::new(Some(color), false, Motion::Flash);
+        match action {
+            SuiteAction::Open { app, .. } => {
+                if !self.installed.contains_key(&app) {
+                    Light::OFF
+                } else if waiting {
+                    flash
+                } else if self.conn_of(&app).is_some() {
+                    Light::for_state(ActionState::Active, color)
+                } else {
+                    Light::for_state(ActionState::Available, color)
+                }
+            }
+            SuiteAction::Send {
+                app,
+                action,
+                argument,
+            } => {
+                if waiting {
+                    return flash;
+                }
+                let Some(conn) = self.conn_of(&app) else {
+                    return if self.installed.contains_key(&app) {
+                        Light::for_state(ActionState::Available, color)
+                    } else {
+                        Light::OFF
+                    };
+                };
+                let a = &self.apps[&conn];
+                if !a.catalog.contains_key(&action) {
+                    return Light::OFF;
+                }
+                let key = match &argument {
+                    None => None,
+                    Some(Value::String(t)) => Some(t.clone()),
+                    Some(Value::Object(o)) if a.objects => {
+                        Some(argument_key(&Argument::Object(o.clone())))
+                    }
+                    Some(_) => return Light::OFF,
+                };
+                let (state, asked) = a
+                    .states
+                    .get(&(action, key))
+                    .cloned()
+                    .unwrap_or((ActionState::Available, None));
+                match asked.as_ref().and_then(light_from) {
+                    Some(light) if light.is_off() => Light::OFF,
+                    Some(light) => {
+                        Light::new(mapping.color.or(light.color), light.dim, light.motion)
+                            .with_rgb(light.rgb.filter(|_| mapping.color.is_none()))
+                    }
+                    None => Light::for_state(state, color),
+                }
+            }
+            SuiteAction::Look { app, look, .. } => {
+                let Some(own) = self.looks.get(&app).and_then(|v| v.colors.get(&look)) else {
+                    return Light::OFF;
+                };
+                let own = own.as_deref();
+                let named = own.and_then(Color::from_name);
+                let rgb = own.and_then(Rgb::parse);
+                let base = mapping.color.or(named).unwrap_or(Color::White);
+                Light::for_state(ActionState::Available, base)
+                    .with_rgb(rgb.filter(|_| mapping.color.is_none()))
+            }
+        }
     }
 
     /// §8: MIDI is open only while a connected app has a map turned on.
     pub fn wants_midi(&self) -> bool {
-        self.apps.values().any(|a| self.map_of(a).is_some())
+        self.suite.page.is_some() || self.apps.values().any(|a| self.map_of(a).is_some())
     }
 
     pub fn needs_blink(&self) -> bool {
@@ -484,6 +819,9 @@ impl Surface {
     pub fn next_wake(&self) -> Option<f64> {
         let mut wake: Option<f64> = None;
         let mut at = |t: f64| wake = Some(wake.map_or(t, |w| w.min(t)));
+        for p in &self.pending {
+            at(p.until);
+        }
         if self.visible() {
             at(self.last_frame + 1.0 / f64::from(effect::FPS));
         }
@@ -533,6 +871,24 @@ impl Surface {
             .collect();
         for port in due {
             out.extend(self.redraw(&port));
+        }
+        // §12.3: presses whose app did not connect in time.
+        let before = self.pending.len();
+        self.pending.retain(|p| {
+            if p.until > now {
+                return true;
+            }
+            if let Some((action, _)) = &p.action {
+                out.push(Out::Log(format!(
+                    "surface: {} did not connect within {} s; the suite page dropped {action}",
+                    p.app,
+                    suite_page::WAIT
+                )));
+            }
+            false
+        });
+        if self.pending.len() != before {
+            out.extend(self.recompute());
         }
         out.extend(self.paint_all());
         out
@@ -663,6 +1019,7 @@ impl Surface {
         self.last_devices = devices.clone();
         self.apps
             .keys()
+            .filter(|c| **c != SUITE)
             .map(|conn| send(*conn, json!({"type":"devices","devices":devices})))
             .collect()
     }
@@ -695,7 +1052,31 @@ impl Surface {
                 "effects":effect::EffectKind::ALL.map(effect::EffectKind::name),"fps":effect::FPS,
                 "features":[OBJECT_ARGUMENTS]}),
         ));
+        // §12.3: what the suite page kept for this app, after the welcome.
+        let name = self.apps[&conn].name.clone();
+        let (mine, rest) = std::mem::take(&mut self.pending)
+            .into_iter()
+            .partition::<Vec<_>, _>(|p| p.app == name);
+        self.pending = rest;
         out.extend(self.recompute());
+        for p in mine {
+            let Some((action, argument)) = p.action else {
+                continue;
+            };
+            match Self::suite_action(
+                &self.apps[&conn],
+                &action,
+                argument.as_ref(),
+                &p.device,
+                p.control.as_deref(),
+                p.host_ns,
+            ) {
+                Some(m) => out.push(send(conn, m)),
+                None => out.push(Out::Log(format!(
+                    "surface: {name} connected without {action} in its catalog; the suite page dropped it"
+                ))),
+            }
+        }
         out
     }
 
@@ -822,6 +1203,19 @@ impl Surface {
         }
         self.maps = maps;
         self.suite = suite;
+        if self.suite.page.is_some() {
+            self.apps.entry(SUITE).or_insert_with(Self::suite_app);
+        } else if self.apps.remove(&SUITE).is_some() {
+            self.pending.clear();
+            for d in self.devices.values_mut() {
+                if d.pinned == Some(SUITE) {
+                    d.pinned = None;
+                }
+                if d.page == Some(SUITE) {
+                    d.page = None;
+                }
+            }
+        }
         self.resolve_maps();
         self.recompute()
     }
@@ -964,6 +1358,9 @@ impl Surface {
         let Some(mapping) = self.mapping_for(conn, port, Some(&control.id), control.key()) else {
             return Light::OFF;
         };
+        if conn == SUITE {
+            return self.suite_light(port, &control.id, &mapping);
+        }
         let app = &self.apps[&conn];
         let Some(item) = app.catalog.get(&mapping.action) else {
             // Unknown action: kept in the map, shown unavailable (map §3), dark here.
@@ -1095,7 +1492,7 @@ impl Surface {
             device.page = page;
             let id = device.id.clone();
             let is_pinned = device.pinned.is_some();
-            for (conn, app) in self.apps.iter_mut() {
+            for (conn, app) in self.apps.iter_mut().filter(|(c, _)| **c != SUITE) {
                 let has = page == Some(*conn);
                 let now = has.then_some(is_pinned);
                 if now != app.pages.get(port).copied() {
@@ -1204,6 +1601,12 @@ impl Surface {
             let Some(mapping) = self.mapping_for(conn, port, control, reading.key) else {
                 continue;
             };
+            if conn == SUITE {
+                if reading.gesture == Gesture::Press {
+                    out.extend(self.suite_press(port, &mapping, control, host_ns));
+                }
+                continue;
+            }
             let app = self.apps.get_mut(&conn).unwrap();
             let Some(item) = app.catalog.get(&mapping.action).cloned() else {
                 continue;
@@ -1305,7 +1708,7 @@ impl Surface {
             out.push(Out::Close(port.clone()));
         }
         self.devices.clear();
-        for conn in self.apps.keys() {
+        for conn in self.apps.keys().filter(|c| **c != SUITE) {
             out.push(send(*conn, json!({"type":"released"})));
         }
         out

@@ -3,7 +3,7 @@
 //! test plays). Nothing touches CoreMIDI or the person's folders.
 #![cfg(target_os = "macos")]
 
-use nu9ve_mcp::agent::surface::{Config, Server, Stuck};
+use nu9ve_mcp::agent::surface::{Config, Do, LookView, Server, Stuck};
 use nu9ve_midi::{MidiSystem, PortEvent, Sink};
 use serde_json::{Value, json};
 use std::io::{self, Read, Write};
@@ -218,6 +218,8 @@ struct Setup {
     root: PathBuf,
     midi: FakeMidi,
     stuck: Option<Stuck>,
+    /// §12: what the suite page asked the agent to do.
+    done: Arc<Mutex<Vec<Do>>>,
     _dir: tempfile::TempDir,
 }
 
@@ -233,6 +235,7 @@ impl Setup {
             midi: FakeMidi::default(),
             stuck: None,
             server: None,
+            done: Arc::default(),
         }
     }
     fn map(&self, app: &str, map: Value) {
@@ -249,11 +252,53 @@ impl Setup {
             recording: Some(self.root.join("recording")),
             midi: self.midi.factory(),
             stuck: self.stuck.take(),
+            installed: Some(self.root.join("installed")),
+            lights: None,
+            looks: Some(Box::new(|app: &str| {
+                (app == "demo").then(|| LookView {
+                    favorites: vec!["warm".into(), "cold".into()],
+                    colors: [
+                        ("warm".to_owned(), Some("#ff8000".to_owned())),
+                        ("cold".to_owned(), Some("blue".to_owned())),
+                        ("night".to_owned(), None),
+                    ]
+                    .into(),
+                })
+            })),
+            suite: Some({
+                let done = self.done.clone();
+                Box::new(move |what| done.lock().unwrap().push(what))
+            }),
         })
         .unwrap();
         self.server = Some(server);
         socket
     }
+    /// nu9ve-registry-v1 §10: an installed app with its bundle, a folder.
+    fn install(&self, app: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = self.root.join("installed");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let bundle = self.root.join(format!("apps/{app}.app"));
+        std::fs::create_dir_all(&bundle).unwrap();
+        let record = json!({"contract":"nu9ve-installed/1","app":app,"app_version":"1.0",
+            "bundle":bundle,"engine":"Contents/MacOS/engine","serve":"lines","profile_arg":false,
+            "team_id":null,"written_at":"2026-12-13T12:00:00Z"});
+        let path = dir.join(format!("{app}.json"));
+        std::fs::write(&path, serde_json::to_vec(&record).unwrap()).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    fn suite_json(&self, v: Value) {
+        let path = self.root.join("controllers/suite.json");
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, serde_json::to_vec(&v).unwrap()).unwrap();
+        std::fs::rename(tmp, path).unwrap();
+    }
+    fn done(&self) -> Vec<Do> {
+        self.done.lock().unwrap().clone()
+    }
+
     /// A live file of nu9ve-recording-v1 for `app`, as this process.
     fn recording(&self, app: &str, state: &str) {
         let me = nu9ve_ipc::process(std::process::id()).unwrap();
@@ -1352,4 +1397,298 @@ fn generic_opens_an_unknown_device_and_learns_it_as_it_is_touched() {
     // The app leaves: the unknown device closes with it.
     drop(app);
     assert!(eventually(|| open(&s).is_empty()));
+}
+
+/// §12: a suite page with an app to open, two actions of another app, apps and looks filled in.
+fn suite_page() -> Value {
+    json!({"schemaVersion":1,"suitePage":{"devices":[{"match":"Launchpad Pro","profile":"novation-launchpad-pro",
+        "mappings":[
+            {"control":"left-1","action":"suite.app.open","argument":{"app":"demo"}},
+            {"control":"pad-8-8","action":"suite.app.action","argument":{"app":"recorder","action":"recording.toggle"},"color":"red"},
+            {"control":"pad-8-7","action":"suite.app.action","argument":{"app":"recorder","action":"notes.capture","argument":"toggle"},"color":"orange"}],
+        "fill":[{"with":"apps","controls":["left-2","left-3","left-4"]},
+                {"with":"looks","from":["demo"],"controls":["pad-1-1","pad-1-2"]}]}]}})
+}
+
+fn recorder_catalog() -> Value {
+    json!([{"id":"recording.toggle","title":"Grabar","kind":"trigger"},
+           {"id":"notes.capture","title":"Nota","kind":"trigger","momentary":true}])
+}
+
+fn press(m: &FakeMidi, bytes: [u8; 3], t: u64) {
+    m.play(bytes, t);
+    m.play([bytes[0], bytes[1], 0], t + 1);
+}
+
+#[test]
+fn with_every_app_closed_the_suite_page_shows_and_acts_by_the_agent() {
+    let mut s = Setup::new();
+    for app in ["demo", "recorder", "extra"] {
+        s.install(app);
+    }
+    s.suite_json(suite_page());
+    s.map(
+        "recorder",
+        launchpad(json!([{"control":"pad-1-1","action":"recording.toggle"}])),
+    );
+    let socket = s.start();
+
+    // No app is connected, yet the page opens the device (§8, §12.1): the app to open white and dim
+    // (left-1, CC 0x50), the installed apps that fill in alphabetical order (left-2 extra, left-3
+    // recorder), the recording pad red and dim (pad-8-8, note 0x12), the note orange and dim (pad-8-7), the
+    // favorite looks with their color, dim (pad-1-1 its exact orange by RGB, pad-1-2 blue) and Session dim.
+    assert!(
+        eventually(|| s.midi.is_open()),
+        "MIDI opens for the suite page"
+    );
+    assert!(
+        eventually(|| {
+            let sent = s.midi.sent();
+            [
+                "B0 50 01", "B0 46 01", "B0 3C 01", "90 12 07", "90 11 0B", "90 52 2F", "B0 5F 01",
+            ]
+            .iter()
+            .all(|m| sent.iter().any(|x| x == m))
+                && sent
+                    .iter()
+                    .any(|x| x == "F0 00 20 29 02 10 0B 51 10 08 00 F7")
+        }),
+        "{:?}",
+        s.midi.sent()
+    );
+    assert!(
+        !s.midi
+            .sent()
+            .iter()
+            .any(|m| m.starts_with("B0 32 ") && !m.ends_with(" 00")),
+        "left-4 has no app left to fill it"
+    );
+
+    // An app to open, in front; a look, by the agent.
+    press(&s.midi, [0xb0, 0x50, 127], 1_000);
+    press(&s.midi, [0x90, 0x51, 127], 2_000);
+    assert!(eventually(|| s.done().len() == 2), "{:?}", s.done());
+    let done = s.done();
+    assert!(
+        matches!(&done[0], Do::Open { app, url: None, keys: None, hidden: false, bundle }
+            if app == "demo" && bundle.ends_with("apps/demo.app")),
+        "{done:?}"
+    );
+    assert_eq!(
+        done[1],
+        Do::Look {
+            app: "demo".into(),
+            look: "warm".into(),
+            transition: None
+        }
+    );
+
+    // The recorder is closed: the agent opens it hidden and keeps the action; the pad flashes, and a
+    // second press while it waits does nothing.
+    s.midi.take_sent();
+    press(&s.midi, [0x90, 0x12, 127], 3_000);
+    assert!(eventually(|| s.done().len() == 3));
+    assert!(matches!(&s.done()[2], Do::Open { app, hidden: true, .. } if app == "recorder"));
+    assert!(
+        eventually(|| s
+            .midi
+            .sent()
+            .iter()
+            .any(|m| m.contains("12") && m != "90 12 07")),
+        "the pad flashes while it waits: {:?}",
+        s.midi.sent()
+    );
+    press(&s.midi, [0x90, 0x12, 127], 4_000);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(s.done().len(), 3, "no on and off again");
+
+    // It connects: the page is its own, and after the welcome it gets the action the suite page kept.
+    let mut recorder = App::connect(&socket);
+    recorder.hello("recorder", recorder_catalog(), json!([]));
+    let action = recorder.next("action");
+    assert_eq!(
+        (
+            &action["action"],
+            &action["via"],
+            &action["control"],
+            &action["host_ns"]
+        ),
+        (
+            &json!("recording.toggle"),
+            &json!("suite"),
+            &json!("pad-8-8"),
+            &json!(3_000)
+        )
+    );
+    assert!(action.get("value").is_none());
+    assert!(
+        eventually(|| s.midi.sent().iter().any(|m| m == "B0 50 00")),
+        "the app's page: the suite page's lights go"
+    );
+
+    // Session: the suite page is the last stop. Pinned there, a press reaches the connected app at once,
+    // as a press without value even for a momentary action, and the pad shows the app's state.
+    s.midi.take_sent();
+    press(&s.midi, [0xb0, 0x5f, 127], 5_000);
+    let page = recorder.next("page");
+    assert_eq!(page["page"], false);
+    // The fill's first app is back, white and dim.
+    assert!(
+        eventually(|| s.midi.sent().iter().any(|m| m == "B0 46 01")),
+        "{:?}",
+        s.midi.sent()
+    );
+    press(&s.midi, [0x90, 0x11, 127], 6_000);
+    let action = recorder.next("action");
+    assert_eq!(
+        (&action["action"], &action["argument"], &action["via"]),
+        (&json!("notes.capture"), &json!("toggle"), &json!("suite"))
+    );
+    assert!(action.get("value").is_none());
+    recorder
+        .send(json!({"type":"states","states":[{"action":"recording.toggle","state":"active"}]}));
+    assert!(
+        eventually(|| s.midi.sent().iter().any(|m| m == "90 12 05")),
+        "red and bright while it records"
+    );
+    // The app to open shows it runs: the recorder's fill pad (left-3) is bright.
+    assert!(s.midi.sent().iter().any(|m| m == "B0 3C 03"));
+
+    // Past the suite page the page follows the front again.
+    press(&s.midi, [0xb0, 0x5f, 127], 7_000);
+    assert_eq!(recorder.next("page")["page"], true);
+
+    // The app leaves: the suite page comes back, and MIDI stays open for it.
+    s.midi.take_sent();
+    recorder.send(json!({"type":"bye"}));
+    assert!(eventually(|| s.midi.sent().iter().any(|m| m == "B0 46 01")));
+    assert!(s.midi.is_open());
+    assert_eq!(s.midi.systems(), 1);
+
+    // Without `suitePage`, nothing is left to show: everything off and MIDI closes, as before.
+    s.suite_json(json!({"schemaVersion":1}));
+    assert!(eventually(|| !s.midi.is_open()));
+}
+
+#[test]
+fn a_kept_action_is_dropped_after_twenty_seconds_and_the_pad_stops_flashing() {
+    use nu9ve_mcp::agent::surface::{Out, SuiteFile, Surface};
+    let mut surface = Surface::new(nu9ve_midi::bundled_profiles());
+    surface.set_now(0.0);
+    let suite = SuiteFile::from_json(&suite_page().to_string()).unwrap();
+    let _ = surface.set_maps(Default::default(), suite);
+    assert!(surface.wants_midi());
+    let _ = surface.set_suite_inputs(
+        [(
+            "recorder".to_owned(),
+            PathBuf::from("/Applications/Recorder.app"),
+        )]
+        .into(),
+        Default::default(),
+    );
+    let opened = surface.port_connected(PORT);
+    assert!(opened.contains(&Out::Open(PORT.into())));
+    assert_eq!(surface.next_wake(), None, "nothing runs by time");
+
+    let out = surface.midi(PORT, [0x90, 0x12, 127], 9);
+    assert!(
+        out.iter()
+            .any(|o| matches!(o, Out::Suite(Do::Open { hidden: true, .. })))
+    );
+    assert_eq!(surface.next_wake(), Some(20.0));
+
+    surface.set_now(20.0);
+    let out = surface.frame();
+    assert!(
+        out.iter()
+            .any(|o| matches!(o, Out::Log(l) if l.contains("recording.toggle"))),
+        "{out:?}"
+    );
+    assert!(
+        out.iter().any(
+            |o| matches!(o, Out::Midi(_, m) if m.iter().any(|b| b.as_slice() == [0x90, 0x12, 0x07]))
+        ),
+        "red and dim again: {out:?}"
+    );
+    assert_eq!(surface.next_wake(), None);
+
+    // A `suite.app.open` flashes only 3 s: an app without a map never connects.
+    let suite = SuiteFile::from_json(
+        &json!({"schemaVersion":1,"suitePage":{"devices":[{"match":"Launchpad Pro","mappings":[
+            {"control":"left-1","action":"suite.app.open","argument":{"app":"recorder"}}]}]}})
+        .to_string(),
+    )
+    .unwrap();
+    let _ = surface.set_maps(Default::default(), suite);
+    let out = surface.midi(PORT, [0xb0, 0x50, 127], 11);
+    assert!(
+        out.iter()
+            .any(|o| matches!(o, Out::Suite(Do::Open { hidden: false, .. })))
+    );
+    assert_eq!(surface.next_wake(), Some(23.0));
+    surface.set_now(23.0);
+    let out = surface.frame();
+    assert!(
+        out.iter().any(
+            |o| matches!(o, Out::Midi(_, m) if m.iter().any(|b| b.as_slice() == [0xb0, 0x50, 0x01]))
+        ),
+        "white and dim again: {out:?}"
+    );
+    assert!(
+        !out.iter().any(|o| matches!(o, Out::Log(_))),
+        "an open has nothing to drop"
+    );
+
+    // It connects later: nothing kept for it.
+    let out = surface.hello(
+        7,
+        &json!({"type":"hello","contract":"nu9ve-surface/1","app":"recorder","pid":1,"process_start_us":1,
+                "catalog":recorder_catalog()}),
+    );
+    assert!(
+        !out.iter()
+            .any(|o| matches!(o, Out::Send { message, .. } if message["type"] == "action"))
+    );
+}
+
+#[test]
+fn a_page_mapping_that_does_not_read_stays_dark_and_an_uninstalled_app_too() {
+    use nu9ve_mcp::agent::surface::{Out, SuiteFile, Surface};
+    let mut surface = Surface::new(nu9ve_midi::bundled_profiles());
+    let suite = SuiteFile::from_json(
+        &json!({"schemaVersion":1,"suitePage":{"devices":[{"match":"Launchpad Pro","mappings":[
+            {"control":"left-1","action":"suite.app.open","argument":{"app":"gone"}},
+            {"control":"left-2","action":"suite.app.open","argument":{"app":"demo","url":"https://example.com"}},
+            {"control":"left-3","action":"recording.toggle"}]}]}})
+        .to_string(),
+    )
+    .unwrap();
+    let _ = surface.set_maps(Default::default(), suite);
+    let _ = surface.set_suite_inputs(
+        [("demo".to_owned(), PathBuf::from("/Applications/Demo.app"))].into(),
+        Default::default(),
+    );
+    let out = surface.port_connected(PORT);
+    let lit: Vec<&Vec<u8>> = out
+        .iter()
+        .filter_map(|o| match o {
+            Out::Midi(_, m) => Some(m),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    // Without a profile in the page, the port's own gives the lights: only Session is lit.
+    assert!(!lit.is_empty());
+    for cc in [0x50u8, 0x46, 0x3c] {
+        assert!(
+            !lit.iter().any(|m| m.len() == 3 && m[1] == cc && m[2] != 0),
+            "left control {cc:#x} stays dark: {lit:?}"
+        );
+    }
+    for press in [0x50u8, 0x46, 0x3c] {
+        assert!(
+            surface.midi(PORT, [0xb0, press, 127], 1).is_empty(),
+            "a press there does nothing"
+        );
+    }
 }

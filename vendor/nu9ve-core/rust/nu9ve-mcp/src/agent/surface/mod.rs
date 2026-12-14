@@ -2,11 +2,15 @@
 //! `<agent folder>/runtime/surface` (frames of 4 bytes big-endian plus JSON, at most 64 KiB), declare
 //! their catalog and states, and receive the actions of the controls they own. The agent reads every
 //! app's map from the controllers folder and the recording signal, both by kqueue: nothing polls.
-//! MIDI opens only while a connected app has a map turned on (§8). macOS only, like CoreMIDI.
+//! MIDI opens only while a connected app has a map turned on, or the suite page is on (§8, §12). macOS only,
+//! like CoreMIDI.
 
+pub mod keys;
 mod route;
+pub mod suite_page;
 
-pub use route::{CONTRACT, Conn, Out, SuiteFile, Surface};
+pub use route::{CONTRACT, Conn, Out, SUITE, SuiteFile, Surface};
+pub use suite_page::{Do, LookView};
 
 use nu9ve_midi::{MapFile, MidiSystem, PortEvent, Sink};
 use serde_json::Value;
@@ -35,6 +39,11 @@ const MAX_FILE: u64 = 1024 * 1024;
 /// Opens the MIDI system. Called when an app with a map connects; dropped when none is left.
 pub type MidiFactory = Box<dyn FnMut(Sink) -> io::Result<Box<dyn MidiSystem>> + Send>;
 
+/// §12: the looks an app sees in the lights library, or `None` when there is no lights service.
+pub type LooksFn = Box<dyn Fn(&str) -> Option<LookView> + Send>;
+/// §12: what the agent does for a press of the suite page. It must not block the surface loop.
+pub type SuiteFn = Box<dyn FnMut(Do) + Send>;
+
 /// What the agent does when the central loop is stuck on one event for longer than `after`: the agent
 /// starts again (`serve`). Nothing else can unstick a call into CoreMIDI that never returns.
 pub struct Stuck {
@@ -52,6 +61,13 @@ pub struct Config {
     pub midi: MidiFactory,
     /// The watchdog of the central loop, or `None` for none.
     pub stuck: Option<Stuck>,
+    /// §12: `installed/` of nu9ve-registry-v1 §10, for the apps the suite page opens, or `None`.
+    pub installed: Option<PathBuf>,
+    /// §12: the lights library folder, watched so the page's looks follow it, or `None`.
+    pub lights: Option<PathBuf>,
+    pub looks: Option<LooksFn>,
+    /// §12: the agent's own actions. `None`: the suite page shows but its presses do nothing.
+    pub suite: Option<SuiteFn>,
 }
 
 /// §2 and §6: the socket in the agent folder, and the controllers and recording folders as its siblings
@@ -113,6 +129,25 @@ pub fn read_maps(dir: &Path) -> (BTreeMap<(String, String), MapFile>, SuiteFile)
         .and_then(|t| SuiteFile::from_json(&t))
         .unwrap_or_default();
     (maps, suite)
+}
+
+/// §12: the installed apps whose record reads and whose bundle is a folder, by app.
+pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, PathBuf> {
+    let mut apps = BTreeMap::new();
+    let Some(dir) = dir else { return apps };
+    for file in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = file.file_name().to_string_lossy().into_owned();
+        let Some(app) = name.strip_suffix(".json") else {
+            continue;
+        };
+        if let Ok(Some(Ok(record))) = nu9ve_ipc::installed::read(dir, app)
+            && let Ok(bundle) = fs::canonicalize(&record.bundle)
+            && bundle.is_dir()
+        {
+            apps.insert(app.to_owned(), bundle);
+        }
+    }
+    apps
 }
 
 /// nu9ve-recording-v1 §4, with `nu9ve-recording`: the apps with a live file in `recording`, and whether
@@ -291,6 +326,8 @@ impl Server {
 
         let mut folders = vec![config.controllers.clone()];
         folders.extend(config.recording.clone());
+        folders.extend(config.installed.clone());
+        folders.extend(config.lights.clone());
         let watch = Arc::new(Mutex::new(None));
         let watch_tx = tx.clone();
         let stopper = watch.clone();
@@ -577,6 +614,16 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
                 }
                 let (maps, suite) = read_maps(&config.controllers);
                 let mut outs = surface.set_maps(maps, suite);
+                let installed = read_installed(config.installed.as_deref());
+                let looks = match &config.looks {
+                    Some(f) => surface
+                        .look_apps()
+                        .into_iter()
+                        .filter_map(|app| f(&app).map(|v| (app, v)))
+                        .collect(),
+                    None => BTreeMap::new(),
+                };
+                outs.extend(surface.set_suite_inputs(installed, looks));
                 let (recording, capturing) = read_recording(config.recording.as_deref());
                 outs.extend(surface.set_recording(recording, capturing));
                 outs
@@ -588,7 +635,7 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
             Event::Tick => surface.frame(),
             Event::Stop => {
                 let outs = surface.release();
-                deliver(outs, &mut apps, &mut midi);
+                deliver(outs, &mut apps, &mut midi, &mut config.suite);
                 drop(midi);
                 blinking.store(false, Ordering::SeqCst);
                 for (_, o) in std::mem::take(&mut apps) {
@@ -597,7 +644,7 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
                 return;
             }
         };
-        deliver(outs, &mut apps, &mut midi);
+        deliver(outs, &mut apps, &mut midi, &mut config.suite);
         if ticked {
             surface.set_now(clock());
             surface.frame_sent();
@@ -644,6 +691,7 @@ fn deliver(
     outs: Vec<Out>,
     apps: &mut BTreeMap<Conn, Arc<Outbox>>,
     midi: &mut Option<Box<dyn MidiSystem>>,
+    suite: &mut Option<SuiteFn>,
 ) {
     for out in outs {
         match out {
@@ -673,6 +721,12 @@ fn deliver(
                     m.close(&port);
                 }
             }
+            Out::Suite(what) => {
+                if let Some(f) = suite {
+                    f(what);
+                }
+            }
+            Out::Log(line) => super::serve::log(&line),
             Out::Midi(port, messages) => {
                 if let Some(m) = midi
                     && let Err(e) = m.send(&port, &messages)

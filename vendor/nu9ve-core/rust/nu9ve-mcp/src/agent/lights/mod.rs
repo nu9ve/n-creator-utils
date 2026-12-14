@@ -566,6 +566,9 @@ fn drive(mut p: Box<dyn Protocol>, key: String, shared: Arc<Shared>, signal: Arc
     }
 }
 
+/// A look's id and its pad color (nu9ve-surface-v1 §12).
+pub type LookColor = (String, Option<String>);
+
 pub struct Service {
     shared: Arc<Shared>,
     dir: PathBuf,
@@ -1176,6 +1179,20 @@ impl Service {
             own.as_ref(),
             prof.as_ref(),
         ))
+    }
+
+    /// nu9ve-surface-v1 §12: an app's favorite looks, in order, and every look it can use with its pad
+    /// color. `None` for an app name that is not valid.
+    pub fn look_view(&self, app: &str) -> Option<(Vec<String>, Vec<LookColor>)> {
+        let mut args = Map::new();
+        args.insert("app".into(), json!(app));
+        let view = self.view(&args).ok()?;
+        let looks = view
+            .looks
+            .iter()
+            .map(|(_, l)| (l.id.clone(), l.color.clone()))
+            .collect();
+        Some((view.favorites, looks))
     }
 
     fn library(&self, args: &Map<String, Value>) -> Result<Value, RpcError> {
