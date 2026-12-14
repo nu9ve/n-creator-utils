@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 60] = [
+const NATIVE: [&str; 61] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -169,6 +169,7 @@ const NATIVE: [&str; 60] = [
     "items_migrate",
     "items_annotate",
     "items_delete",
+    "items_save",
     "project_keys",
     "project_key_set",
     "project_picks",
@@ -351,7 +352,12 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
     // nu9ve-data-v1 §2: the suite key the person chose for a project; only the catalog.
     writes.extend(["project_key_set", "bookmark_save"]);
     // nu9ve-items-v1: only nüün's own folder, `items/nuun/` (links, annotations), and the record of the migration.
-    writes.extend(["items_migrate", "items_annotate", "items_delete"]);
+    writes.extend([
+        "items_migrate",
+        "items_annotate",
+        "items_delete",
+        "items_save",
+    ]);
     if macos && can_write {
         writes.extend([
             "download_batch_plan",
@@ -617,6 +623,7 @@ impl Engine {
             "items_migrate" => nuun_media::items::migrate(&self.home(), &self.items_root()?),
             "items_annotate" => nuun_media::items::annotate(&self.items_root()?, params),
             "items_delete" => nuun_media::items::delete(&self.items_root()?, params),
+            "items_save" => nuun_media::items::save_item(&self.home(), &self.items_root()?, params),
             "suite_device" => nuun_media::suite_device::current(isolated, params),
             "project_keys" => nuun_media::project_keys::keys(&self.catalog()?),
             "project_key_set" => nuun_media::project_keys::set(&self.home(), params),
@@ -2231,6 +2238,7 @@ mod tests {
             "items_migrate",
             "items_annotate",
             "items_delete",
+            "items_save",
         ] {
             assert!(
                 info["data"]["native"]

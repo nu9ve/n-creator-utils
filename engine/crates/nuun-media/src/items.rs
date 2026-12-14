@@ -326,18 +326,8 @@ pub fn save_bookmark(home: &Path, root: &Path, params: &Value) -> Result<Value> 
     if params.get("tags").is_some() {
         changes.insert("tags".into(), json!(tag_list(params.get("tags"), true)?));
     }
-    match params.get("profile_id") {
-        None => {}
-        Some(Value::Null) => {
-            changes.insert("profile_id".into(), Value::Null);
-        }
-        Some(Value::String(p)) if p.is_empty() => {
-            changes.insert("profile_id".into(), Value::Null);
-        }
-        Some(Value::String(p)) if is_profile_id(p) => {
-            changes.insert("profile_id".into(), json!(p));
-        }
-        Some(_) => return Err(Error::new("invalid_params", "Invalid profile_id")),
+    if let Some(profile_id) = profile_change(params)? {
+        changes.insert("profile_id".into(), profile_id);
     }
     let mut body = existing
         .as_ref()
@@ -395,6 +385,126 @@ pub fn save_bookmark(home: &Path, root: &Path, params: &Value) -> Result<Value> 
         }
     };
     Ok(json!({"item": doc}))
+}
+
+/// A `profile_id` given in `params`: `null` or `""` clear it, a valid id sets it, absent leaves it alone.
+fn profile_change(params: &Value) -> Result<Option<Value>> {
+    match params.get("profile_id") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(Value::Null)),
+        Some(Value::String(p)) if p.is_empty() => Ok(Some(Value::Null)),
+        Some(Value::String(p)) if is_profile_id(p) => Ok(Some(json!(p))),
+        Some(_) => Err(Error::new("invalid_params", "Invalid profile_id")),
+    }
+}
+
+/// The only URL of a quick entry, if the text is nothing but one HTTP or HTTPS URL.
+fn lone_url(text: &str) -> Option<&str> {
+    let text = text.trim();
+    (!text.chars().any(char::is_whitespace) && check_url(text).is_ok()).then_some(text)
+}
+
+/// `items_save`: nüün's own notes and ideas, typed from its quick entry. Without `id`, a text that is only one
+/// URL is saved as a `link` (through `bookmark_save`, so it migrates first and never repeats a URL); any other text
+/// is a `note` (`input: typed`) or, with `kind: "idea"`, an `idea`, whose `links` are the URLs in the text. With
+/// `id` it edits one of nüün's notes or ideas (`text`, `title`, `tags`, `profile_id`), or with `remove` deletes it
+/// and its annotations. Never another app's element: what nüün says of those is an annotation.
+pub fn save_item(home: &Path, root: &Path, params: &Value) -> Result<Value> {
+    let kind = params["kind"].as_str().unwrap_or("note");
+    require(
+        matches!(kind, "note" | "idea"),
+        "invalid_params",
+        "kind is note or idea; links are saved with bookmark_save",
+    )?;
+    let id = params.get("id").and_then(Value::as_str);
+    let entry = optional_text(params, "text", nu9ve_items::MAX_TEXT)?;
+    if id.is_none()
+        && let Some(Some(entry)) = &entry
+        && let Some(url) = lone_url(entry)
+    {
+        let mut link = json!({"url": url});
+        for key in ["title", "tags", "profile_id"] {
+            if let Some(v) = params.get(key) {
+                link[key] = v.clone();
+            }
+        }
+        let mut saved = save_bookmark(home, root, &link)?;
+        saved["saved_as"] = json!("link");
+        return Ok(saved);
+    }
+    let writer = open(root)?;
+    let folder = writer.read();
+    let existing = match id {
+        Some(id) => Some(
+            live(&folder)
+                .find(|doc| {
+                    doc["id"] == id && matches!(doc["kind"].as_str(), Some("note" | "idea"))
+                })
+                .cloned()
+                .ok_or_else(|| Error::new("not_found", format!("No note {id}")))?,
+        ),
+        None => None,
+    };
+    if params["remove"] == true {
+        let doc = existing.ok_or_else(|| Error::new("invalid_params", "remove needs an id"))?;
+        let id = doc["id"].as_str().unwrap_or_default();
+        writer.delete(id).map_err(writer_error)?;
+        drop_annotations(&writer, APP, id)?;
+        return Ok(json!({"removed": id, "kind": doc["kind"]}));
+    }
+    let mut changes = Map::new();
+    if let Some(entry) = &entry {
+        require(
+            entry.is_some() || existing.is_some(),
+            "invalid_params",
+            "Write something to save",
+        )?;
+        let urls: Vec<String> = entry.as_deref().map(urls_in_text).unwrap_or_default();
+        changes.insert("text".into(), json!(entry));
+        changes.insert(
+            "links".into(),
+            json!(urls.into_iter().take(64).collect::<Vec<_>>()),
+        );
+    } else {
+        require(
+            existing.is_some(),
+            "invalid_params",
+            "Write something to save",
+        )?;
+    }
+    if let Some(title) = optional_text(params, "title", 2048)? {
+        changes.insert("title".into(), json!(title.map(|t| single_line(&t, 512))));
+    }
+    if params.get("tags").is_some() {
+        changes.insert("tags".into(), json!(tag_list(params.get("tags"), true)?));
+    }
+    if let Some(profile_id) = profile_change(params)? {
+        changes.insert("profile_id".into(), profile_id);
+    }
+    let doc = match existing {
+        Some(doc) => {
+            require(
+                params.get("kind").is_none() || doc["kind"] == kind,
+                "invalid_params",
+                "An element never changes its kind",
+            )?;
+            writer
+                .update(doc["id"].as_str().unwrap_or_default(), changes)
+                .map_err(writer_error)?
+        }
+        None => {
+            changes.insert("privacy".into(), json!("personal"));
+            changes.insert("source".into(), json!({"trigger": "ui"}));
+            let body = if kind == "note" {
+                json!({"input": "typed"})
+            } else {
+                json!({})
+            };
+            changes.insert("body".into(), body);
+            writer.create(kind, changes).map_err(writer_error)?
+        }
+    };
+    Ok(json!({"item": doc, "saved_as": kind}))
 }
 
 /// nüün's live annotation of `(app, id)`, if it has one.
@@ -1009,6 +1119,128 @@ mod tests {
         assert_eq!(old["https://new.example/x"]["tags"], "a, b");
         assert_eq!(old[url]["profile"], "Profile 2");
         assert_eq!(old.as_object().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn quick_entry_saves_notes_and_a_lone_url_as_a_link() {
+        let s = setup();
+        let root = items_root(&s.home);
+        let note = save_item(
+            &s.home,
+            &root,
+            &json!({"text": "revisar la mezcla https://example.com/mix. y luego", "tags": ["set"],
+                "profile_id": "e64"}),
+        )
+        .unwrap();
+        assert_eq!(note["saved_as"], "note");
+        let doc = &note["item"];
+        assert_eq!(doc["kind"], "note");
+        assert_eq!(doc["body"], json!({"input": "typed"}));
+        assert_eq!(doc["links"], json!(["https://example.com/mix"]));
+        assert_eq!(doc["privacy"], "personal");
+        assert_eq!(doc["source"]["trigger"], "ui");
+        assert_eq!(doc["profile_id"], "e64");
+        // Only a URL: a link, through bookmark_save (it migrates first and never repeats the URL).
+        let link = save_item(
+            &s.home,
+            &root,
+            &json!({"text": "  https://example.com/solo  "}),
+        )
+        .unwrap();
+        assert_eq!(link["saved_as"], "link");
+        assert_eq!(link["item"]["kind"], "link");
+        assert_eq!(link["item"]["body"]["url"], "https://example.com/solo");
+        let again =
+            save_item(&s.home, &root, &json!({"text": "https://example.com/solo"})).unwrap();
+        assert_eq!(again["item"]["id"], link["item"]["id"]);
+        assert!(
+            Catalog::open(&s.home)
+                .unwrap()
+                .get(MIGRATION_KEY)
+                .unwrap()
+                .is_some()
+        );
+        // A URL that is not HTTP stays a note; an idea is an idea.
+        let ftp = save_item(&s.home, &root, &json!({"text": "ftp://example.com/x"})).unwrap();
+        assert_eq!(ftp["item"]["kind"], "note");
+        let idea = save_item(
+            &s.home,
+            &root,
+            &json!({"text": "una escena con humo", "kind": "idea"}),
+        )
+        .unwrap();
+        assert_eq!(idea["item"]["body"], json!({}));
+        let page = inbox(None, &root, &json!({})).unwrap();
+        assert_eq!(page["items"].as_array().unwrap().len(), 4);
+        assert_eq!(page["note_links"][0]["url"], "https://example.com/mix");
+        for bad in [
+            json!({"text": "  "}),
+            json!({}),
+            json!({"text": "x", "kind": "link"}),
+            json!({"text": "x", "profile_id": "No Válido"}),
+        ] {
+            assert_eq!(
+                save_item(&s.home, &root, &bad).unwrap_err().code,
+                "invalid_params"
+            );
+        }
+    }
+
+    #[test]
+    fn quick_notes_are_edited_and_deleted_only_when_they_are_nuuns() {
+        let s = setup();
+        let root = items_root(&s.home);
+        let id = save_item(&s.home, &root, &json!({"text": "primera"})).unwrap()["item"]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let edited = save_item(
+            &s.home,
+            &root,
+            &json!({"id": id, "text": "segunda https://a.example/b", "title": "Título"}),
+        )
+        .unwrap();
+        assert_eq!(edited["item"]["rev"], 2);
+        assert_eq!(edited["item"]["text"], "segunda https://a.example/b");
+        assert_eq!(edited["item"]["links"], json!(["https://a.example/b"]));
+        assert_eq!(edited["item"]["title"], "Título");
+        // An id alone, with a text that is a URL, edits the note: it never turns into a link.
+        let url_text = save_item(
+            &s.home,
+            &root,
+            &json!({"id": id, "text": "https://a.example/c"}),
+        )
+        .unwrap();
+        assert_eq!(url_text["item"]["kind"], "note");
+        let error = save_item(
+            &s.home,
+            &root,
+            &json!({"id": id, "kind": "idea", "text": "x"}),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "invalid_params");
+        // Another app's note is never edited here, even with the same id.
+        let foreign = foreign_note(&root, "de Stalker");
+        let foreign_id = foreign["id"].as_str().unwrap();
+        let error = save_item(&s.home, &root, &json!({"id": foreign_id, "text": "x"})).unwrap_err();
+        assert_eq!(error.code, "not_found");
+        annotate(
+            &root,
+            &json!({"target": {"app": APP, "id": id}, "set": {"done": true}}),
+        )
+        .unwrap();
+        let removed = save_item(&s.home, &root, &json!({"id": id, "remove": true})).unwrap();
+        assert_eq!(removed["removed"], json!(id));
+        let page = inbox(None, &root, &json!({})).unwrap();
+        let apps: Vec<&str> = page["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["app"].as_str().unwrap())
+            .collect();
+        assert_eq!(apps, ["stalker"]);
+        let own = Writer::open(&root, APP).unwrap().read();
+        assert_eq!(live(&own).count(), 0);
     }
 
     #[test]
