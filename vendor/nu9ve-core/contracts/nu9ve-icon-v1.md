@@ -37,7 +37,7 @@ Sale del ícono de Mac de Fractos y es igual para todas:
 6. **Borde de vidrio:** un filo de luz arriba y un reflejo del acento abajo.
 
 - **Debe:** el glifo es geométrico y de línea; el ornamento cultural (kanji de sello, rotulación, diagonales) va en el original y en las superficies de marca de la app, no en el Bender. Las excepciones son el 九 de kyū y el cristal de Fractos, que son su glifo.
-- **Debe:** el cristal de Fractos se toma de `nu9ve.xyz` (`apps/fractos/public/logos/fracto.svg`), su dueño. `brand/sources/fracto.svg` es una copia: si la web lo cambia, se copia otra vez y se regenera.
+- **Debe:** el cristal de Fractos se toma del sitio `nu9ve.xyz`, su dueño. `brand/sources/fracto.svg` es una copia: si la web lo cambia, se copia otra vez y se regenera.
 - **No debe** usar marcas ajenas, como dice el tema: ni cruz suiza ni logos de cámaras, navajas o fabricantes.
 
 ## 3. El ícono original

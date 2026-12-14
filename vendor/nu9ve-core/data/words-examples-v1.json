@@ -1,0 +1,285 @@
+{
+  "contract": "nu9ve-words/1",
+  "list_sha256": "0c639b0d58b6e56c18dcf418017ff341418a129e45fbf303361e8569edb02efe",
+  "keys": [
+    {
+      "hex": "00ac6a6446433774aba51a1aba25cc42",
+      "words": [
+        "abono",
+        "gerente",
+        "néctar",
+        "menor",
+        "clan",
+        "premio",
+        "peine",
+        "onda",
+        "bahía",
+        "salón",
+        "inmenso",
+        "lustro"
+      ]
+    },
+    {
+      "hex": "d1419a4e2497a21af2f87a3dad57d1d7435d26be",
+      "words": [
+        "salsa",
+        "ancla",
+        "morsa",
+        "edición",
+        "lamer",
+        "anillo",
+        "rodeo",
+        "apetito",
+        "cuneta",
+        "hebilla",
+        "vagar",
+        "peine",
+        "cola",
+        "morir",
+        "vigor"
+      ]
+    },
+    {
+      "hex": "e1cfe702b59cee79b5280b5ad45e144ba58aae81e5b977be",
+      "words": [
+        "tarifa",
+        "lienzo",
+        "ración",
+        "helio",
+        "rulo",
+        "cuidar",
+        "sello",
+        "acabar",
+        "flauta",
+        "olor",
+        "luto",
+        "nadar",
+        "fiebre",
+        "feroz",
+        "alacrán",
+        "podio",
+        "junco",
+        "varón"
+      ]
+    },
+    {
+      "hex": "7b5626cd6b41326ec1c15ae4c248e2901d208f7e6f38227fc03f49c8",
+      "words": [
+        "larva",
+        "perla",
+        "pieza",
+        "sesenta",
+        "arruga",
+        "conde",
+        "aislar",
+        "carga",
+        "tenis",
+        "armonía",
+        "corcho",
+        "bolero",
+        "sandía",
+        "dulce",
+        "víctima",
+        "tierra",
+        "brillo",
+        "yate",
+        "aporte",
+        "morsa",
+        "máscara"
+      ]
+    },
+    {
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c",
+      "words": [
+        "semana",
+        "obra",
+        "demora",
+        "pomelo",
+        "arduo",
+        "erizo",
+        "grieta",
+        "funda",
+        "ceniza",
+        "peine",
+        "famoso",
+        "uña",
+        "vivo",
+        "niebla",
+        "red",
+        "gaita",
+        "maleta",
+        "agotar",
+        "trozo",
+        "laico",
+        "ámbito",
+        "líder",
+        "órbita",
+        "máscara"
+      ]
+    },
+    {
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "words": [
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ábaco",
+        "ancla"
+      ]
+    },
+    {
+      "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "words": [
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "zurdo",
+        "varón"
+      ]
+    }
+  ],
+  "readable": [
+    {
+      "name": "as shown",
+      "text": "semana obra demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita máscara",
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c"
+    },
+    {
+      "name": "without accents, upper case",
+      "text": "SEMANA OBRA DEMORA POMELO ARDUO ERIZO GRIETA FUNDA CENIZA PEINE FAMOSO UNA VIVO NIEBLA RED GAITA MALETA AGOTAR TROZO LAICO AMBITO LIDER ORBITA MASCARA",
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c"
+    },
+    {
+      "name": "four letters each",
+      "text": "sema obra demo pome ardu eriz grie fund ceni pein famo una vivo nieb red gait male agot troz laic ambi lide orbi masc",
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c"
+    },
+    {
+      "name": "commas and line breaks",
+      "text": "semana,\nobra,\ndemora,\npomelo,\narduo,\nerizo,\ngrieta,\nfunda,\nceniza,\npeine,\nfamoso,\nuña,\nvivo,\nniebla,\nred,\ngaita,\nmaleta,\nagotar,\ntrozo,\nlaico,\námbito,\nlíder,\nórbita,\nmáscara",
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c"
+    },
+    {
+      "name": "combining accents (NFD)",
+      "text": "semana obra demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita máscara",
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c"
+    },
+    {
+      "name": "extra spaces around",
+      "text": "   semana  obra  demora  pomelo  arduo  erizo  grieta  funda  ceniza  peine  famoso  uña  vivo  niebla  red  gaita  maleta  agotar  trozo  laico  ámbito  líder  órbita  máscara\n",
+      "hex": "d4f3d1035c211c9d99aafb2e55d155f96fcb3531030386a0bbbfbd00bafde93c"
+    }
+  ],
+  "unreadable": [
+    {
+      "name": "23 words",
+      "text": "semana obra demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita",
+      "problem": "wrong_count"
+    },
+    {
+      "name": "25 words",
+      "text": "semana obra demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita máscara semana",
+      "problem": "wrong_count"
+    },
+    {
+      "name": "nothing",
+      "text": "   ",
+      "problem": "wrong_count"
+    },
+    {
+      "name": "a word not in the list",
+      "text": "semana obra demora pomelo arduo mantel grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita máscara",
+      "problem": "unknown_word",
+      "position": 6
+    },
+    {
+      "name": "three letters",
+      "text": "sem obra demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita máscara",
+      "problem": "unknown_word",
+      "position": 1
+    },
+    {
+      "name": "another word in place of the last",
+      "text": "semana obra demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita masivo",
+      "problem": "bad_checksum"
+    },
+    {
+      "name": "two words swapped",
+      "text": "obra semana demora pomelo arduo erizo grieta funda ceniza peine famoso uña vivo niebla red gaita maleta agotar trozo laico ámbito líder órbita máscara",
+      "problem": "bad_checksum"
+    }
+  ],
+  "fingerprints": [
+    {
+      "hex": "37ee82ade5ff8a4cba4b0caf15be2801128a2410a45c2768cd38a6dd454d8598",
+      "words": [
+        "ficción",
+        "diana",
+        "noche",
+        "aduana",
+        "sangre",
+        "atento"
+      ]
+    },
+    {
+      "hex": "c632f7e29dc17bb3c99352261db4a44db76a4c56f6d54072a9bde4cb258b7e84",
+      "words": [
+        "novato",
+        "dosis",
+        "mes",
+        "abrazo",
+        "pasta",
+        "tipo"
+      ]
+    },
+    {
+      "hex": "fa36b769e13e6800d9b67c25d89136d55d042b17646b3ee269ed42c5df060075",
+      "words": [
+        "ebrio",
+        "nube",
+        "bebida",
+        "asistir",
+        "cúpula",
+        "dibujo"
+      ]
+    }
+  ]
+}
