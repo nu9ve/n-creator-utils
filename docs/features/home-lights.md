@@ -57,8 +57,19 @@ Si una escena o un preset pide encender un foco con color o temperatura, el agen
 
 Aceptado por el usuario el 2026-12-08: elegir un foco y un color en dos pulsaciones sin cambiar de página, y un enchufe. Queda probar un preset y un foco blanco regulable desde el Launchpad. Comprobar que la escena de grupo conserva su alcance, que actualizar un foco deja intactos los demás, y que al abrir «Poner al día» desaparecen los controles de luces y se mantiene la selección del lote.
 
+## Luces de la suite
+
+L2-nüün (decisiones del usuario del 2026-12-15): **Controladores › Luces de la suite** edita los *looks* y grupos de la capa suite y la selección de nüün (`nuun.json`: lo que muestra y sus favoritos), junto a la página de la suite. Aparece sólo con un agente que anuncia `lights_v1`.
+
+- **Borrador y revisión.** Crear, renombrar, reordenar (arrastre) y borrar *looks* y grupos, cambiar color y transición, marcar favoritos y elegidos de nüün y ordenar los favoritos sólo cambia un borrador. «Revisar cambios…» lista lo creado, renombrado, cambiado, movido y borrado; al guardar, el agente lo escribe ([contrato §5 y §5.1](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md#5-biblioteca-por-capas)).
+- **Orden de la escritura:** primero los *looks* (`lights_library_write` de la capa suite, con grupos, transiciones, `recording` y campos desconocidos como estaban), luego los grupos uno a uno (`lights_group_set`, `lights_group_delete`, `lights_groups_order` sólo si el orden que quedaría difiere) y al final la selección (`lights_library_write` de `nuun.json`, con sus *looks* propios). Así un *look* que deja de nombrar un grupo ya no está cuando se borra el grupo.
+- **Sin pisar a otra app:** antes de escribir se vuelven a leer los dos archivos; si difieren de lo leído al empezar, no se escribe nada y se vuelve a leer. Un archivo inválido nunca se sobrescribe. Un `in_use` del agente (un *look* de otra app o perfil usa el grupo) se muestra tal cual; lo anterior a ese paso queda guardado.
+- **Un *look* nuevo** toma el estado confirmado de las luces marcadas (por omisión, las encendidas), como el editor de Inicio. «Tomar lo que muestran las luces ahora» sólo se ofrece si el *look* pide aparatos que el agente ve: uno que nombra un grupo, habitación o zona conserva sus estados.
+- **No se borra** el *look* de grabación (`recording.look`, lo cambia Stalker) ni un grupo que nombra un *look* del borrador. Un grupo necesita al menos una luz; los ids nuevos salen del nombre (`suite:group:<nombre>`, `<nombre>` para un *look*).
+- Piezas: `SuiteLightsLibrary` y `SuiteLightsEditor` en [`SuiteLightsLibrary.swift`](../../native/Nuun/Sources/NuunCore/SuiteLightsLibrary.swift), la vista en [`SuiteLightsView.swift`](../../native/Nuun/Sources/Nuun/SuiteLightsView.swift); pruebas con agente falso en carpetas temporales en `SuiteLightsLibraryTests.swift` (7); QA aislada con `--qa-snapshots DIR --qa-suite-lights` (`controllers-lights-*.png`, sin agente ni luces de esta Mac).
+
 ## Pendiente
 
 - Ver el editor de presets y la sección expandida en los skins (la sección expandida y «Configurar escenas» ya se vieron en ventana el 8 dic). El 9 dic se comprobó que los dos KL125 conocidos siguieron listados al cambiar el agente y que el reintento recuperó el descubrimiento. Falta guardar un preset nuevo con la biblioteca real. [Prueba con agente 0.6.9](https://github.com/nu9ve/n-creator-utils/commit/2eaa2b1).
 - **Para la sesión del core:** publicar el agente falso de `Nu9veLightsTests` como producto de prueba (como `Nu9veSurfaceTesting`): nüün lo copió en `HomeLightsTests.swift` con su origen. Que los eventos `state` traigan `preview` (hoy nüün lo calcula de `xy`/`mirek`, también para `expected`). `LightsLook` no decodifica `states`, por eso el editor lee el archivo de la capa.
-- Grupos de la suite (`suite:group:*`) se muestran pero no se crean desde nüün; ordenar favoritos (`selection` de `nuun.json`) tampoco.
+- Aceptar en ventana «Controladores › Luces de la suite» (L2) y guardar una vez contra la biblioteca real.
