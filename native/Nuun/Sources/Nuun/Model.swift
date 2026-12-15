@@ -163,7 +163,11 @@ enum OperationScope { case ingest, library, space, settings, source }
 }
 
 @MainActor @Observable final class Model {
-    var route: Route = .home
+    var route: Route = .home {
+        // nu9ve-sound-v1 §2: a move between destinations sounds `tab`, towards where it goes.
+        didSet { NuunSounds.shared.moved(from: Route.allCases.firstIndex(of: oldValue) ?? 0,
+                                         to: Route.allCases.firstIndex(of: route) ?? 0) }
+    }
     /// What is worth suggesting for the connected disks (`suite_suggestions`), and the ones «Ahora no» hid until the
     /// next disk arrives (docs/features/suite-disks-flows.md §3).
     var suiteSuggestions: [JSONValue] = []

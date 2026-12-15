@@ -279,6 +279,8 @@ struct ActionBarIndicator: View {
                     snapshot.display.isFinished && before.contains { $0.record?.progressID == snapshot.record?.progressID && !$0.display.isFinished }
                 }
                 if !NSApp.isActive { ended.forEach(model.notifyActionEnded) }
+                // nu9ve-sound-v1 §2: the end of a long action, once for all that ended now; a failure wins.
+                if !ended.isEmpty { NuunSounds.shared.actionsEnded(failed: ended.contains { $0.display == .failed }) }
             }
     }
 }

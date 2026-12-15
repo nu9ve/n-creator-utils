@@ -268,6 +268,8 @@ struct AppearanceSettings: View {
                                     : "La paleta de la época, siempre clara; tu color queda en el acento.")
                     .font(.caption).foregroundStyle(palette.muted)
             }
+            Divider()
+            SoundSettingsSection()
         }
         .onAppear(perform: readColor)
     }

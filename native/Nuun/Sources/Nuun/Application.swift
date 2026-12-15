@@ -44,6 +44,7 @@ private extension NSToolbarItem.Identifier {
         menu.addItem(withTitle: String(localized: "Cancelar operación"), action: #selector(cancel), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Ajustes…"), action: #selector(settings), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Silenciar sonidos"), action: #selector(toggleSounds), keyEquivalent: "")
         menu.addItem(withTitle: String(localized: "Salir"), action: #selector(quit), keyEquivalent: "q")
         for item in menu.items { item.target = self }
         status.menu = menu
@@ -76,6 +77,8 @@ private extension NSToolbarItem.Identifier {
         if QASnapshots.run(self) { return }
         #endif
         publishInstalled()
+        // nu9ve-sound-v1: after QA (which returned above), so captures never open audio.
+        NuunSounds.shared.attach()
         startController()
         if !CommandLine.arguments.contains("--background") { show() }
         model.mountChanged()
@@ -409,6 +412,8 @@ private extension NSToolbarItem.Identifier {
         let app = submenu("nüün")
         add(app, String(localized: "Acerca de nüün"), #selector(showAbout), "", target: self)
         add(app, String(localized: "Ajustes…"), #selector(settings), ",", target: self)
+        // nu9ve-sound-v1 §7: Silenciar a un paso, con su estado en el título.
+        add(app, String(localized: "Silenciar sonidos"), #selector(toggleSounds), "s", [.command, .option], target: self)
         app.addItem(.separator())
         add(app, String(localized: "Ocultar nüün"), #selector(NSApplication.hide(_:)), "h")
         add(app, String(localized: "Salir de nüün"), #selector(quit), "q", target: self)
@@ -456,9 +461,14 @@ private extension NSToolbarItem.Identifier {
         case #selector(cancel): return model.busy
         case #selector(previousStep), #selector(nextStep): return model.route == .ingest && !model.ingestLocked
         case #selector(chooseSource), #selector(newIngest): return !model.ingestLocked
+        case #selector(toggleSounds):
+            menuItem.title = NuunSounds.shared.muted ? String(localized: "Activar sonidos") : String(localized: "Silenciar sonidos")
+            return true
         default: return true
         }
     }
+    /// nu9ve-sound-v1 §7: durable, in the Appearance record.
+    @objc func toggleSounds() { NuunSounds.shared.toggleMuted() }
     @objc func goRoute(_ sender: NSMenuItem) {
         switch sender.tag {
         case 0: model.route = .home

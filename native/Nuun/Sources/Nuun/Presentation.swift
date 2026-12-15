@@ -25,6 +25,7 @@ struct WindowRoot: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 3).background(Color.yellow)
                         .help(sandbox)
                 }
+                SoundNoticeLine { model.openSettings?("appearance") }
                 Group {
                     switch model.presentation {
                     case .full: MainView(model: model)
