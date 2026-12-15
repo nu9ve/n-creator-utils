@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import NuMacShell
+import Nu9veLights
 import NuunCore
 import Nu9veSurface
 import Nu9veTheme
@@ -460,6 +461,11 @@ import Nu9veTheme
             NSApp.terminate(nil)
             return
         }
+        if CommandLine.arguments.contains("--qa-suite-lights") {
+            await suiteLightsSnapshots(folder: folder)
+            NSApp.terminate(nil)
+            return
+        }
         fixture(model, media: folder.appendingPathComponent("media"))
         let full = NSSize(width: 1180, height: 860), selection = NSSize(width: 780, height: 820), compact = NSSize(width: 440, height: 700)
         model.presentation = .full
@@ -547,6 +553,7 @@ import Nu9veTheme
         let controllers = ControllersState()
         controllers.show(controllerFixture(), folder: URL(fileURLWithPath: "/Users/demo/Library/Application Support/nu9ve/controllers"))
         await render(ControllersView(state: controllers, live: false), size: full, to: folder.appendingPathComponent("controllers-conflicts.png"))
+        await suiteLightsSnapshots(folder: folder)
         // Acumulados (U2) with a fixture scan: groups to pick and the analysis menu; nothing on this Mac is read.
         model.accumulations = try? JSONValue.parse(Data(#"""
         {"state": "ok", "scanned_at": "2026-11-29T09:00:00Z", "kinds": null, "volumes": [{"mount": "/", "label": "Macintosh HD", "internal": true, "free_bytes": 19327352832, "total_bytes": 530428461056, "min_free_bytes": 21474836480, "almost_full": true, "accumulated": {"bytes": 56041773465}}], "summary": {"bytes": 56041773465, "findings": 7}, "history": [], "findings": [{"id": "r1", "path": "/Users/demo/code/editor/target", "rule": "rust-target", "kind": "rust", "label": "Rust target/", "bytes_on_disk": 38654705664, "last_used_at": "2026-09-02T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "Se recompila; horas en release", "repo": "/Users/demo/code/editor"}, {"id": "m1", "path": "/Users/demo/.cache/huggingface", "rule": "model-cache", "kind": "model-cache", "label": "Modelos y cachés de ML", "bytes_on_disk": 12884901888, "last_used_at": "2026-08-11T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "Se vuelven a descargar", "repo": null}, {"id": "n1", "path": "/Users/demo/code/site/node_modules", "rule": "node-modules", "kind": "node-modules", "label": "node_modules/", "bytes_on_disk": 1932735283, "last_used_at": "2026-11-27T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "npm install (red)", "repo": "/Users/demo/code/site"}, {"id": "n2", "path": "/Users/demo/code/old-web/node_modules", "rule": "node-modules", "kind": "node-modules", "label": "node_modules/", "bytes_on_disk": 1181116006, "last_used_at": "2026-07-01T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "npm install (red)", "repo": "/Users/demo/code/old-web"}, {"id": "b1", "path": "/Users/demo/Library/Application Support/nove-update-backups/2026-11-01", "rule": "nove-update-backups", "kind": "app-backups", "label": "Respaldos de actualización de nove", "bytes_on_disk": 220200960, "last_used_at": "2026-11-01T10:00:00Z", "regenerates": "no", "action": "trash", "confirmations": 2, "cost_note": "No se regenera", "repo": null}, {"id": "b2", "path": "/Users/demo/Library/Application Support/nove-update-backups/2026-11-24", "rule": "nove-update-backups", "kind": "app-backups", "label": "Respaldos de actualización de nove", "bytes_on_disk": 224395264, "last_used_at": "2026-11-24T10:00:00Z", "regenerates": "no", "action": "trash", "confirmations": 2, "cost_note": "No se regenera", "repo": null}, {"id": "g1", "path": "/Users/demo/code/editor/.git", "rule": "git", "kind": "git", "label": "Objetos de git", "bytes_on_disk": 943718400, "last_used_at": "2026-11-28T10:00:00Z", "regenerates": "partial", "action": "manual", "confirmations": 2, "cost_note": "git gc", "repo": "/Users/demo/code/editor"}], "plan": {"groups": [{"rule": "rust-target", "kind": "rust", "label": "Rust target/", "regenerates": "yes", "cost_note": "Se recompila; horas en release", "action": "trash", "confirmations": 1, "bytes": 38654705664, "findings": 1, "ids": ["r1"]}, {"rule": "model-cache", "kind": "model-cache", "label": "Modelos y cachés de ML", "regenerates": "yes", "cost_note": "Se vuelven a descargar", "action": "trash", "confirmations": 1, "bytes": 12884901888, "findings": 1, "ids": ["m1"]}, {"rule": "node-modules", "kind": "node-modules", "label": "node_modules/", "regenerates": "yes", "cost_note": "npm install (red)", "action": "trash", "confirmations": 1, "bytes": 3113851289, "findings": 2, "ids": ["n1", "n2"]}, {"rule": "git", "kind": "git", "label": "Objetos de git", "regenerates": "partial", "cost_note": "git gc", "action": "manual", "confirmations": 2, "bytes": 943718400, "findings": 1, "ids": ["g1"]}, {"rule": "nove-update-backups", "kind": "app-backups", "label": "Respaldos de actualización de nove", "regenerates": "no", "cost_note": "No se regenera", "action": "trash", "confirmations": 2, "bytes": 444596224, "findings": 2, "ids": ["b1", "b2"]}], "in_use_days": 14, "selections": [{"id": "previous_builds", "ids": ["b1"], "findings": 1, "bytes": 220200960, "held_in_use": {"findings": 0, "bytes": 0}, "confirmations": 2}, {"id": "regenerable_caches", "ids": ["r1", "n2"], "findings": 2, "bytes": 39835821670, "held_in_use": {"findings": 1, "bytes": 1932735283}, "confirmations": 1}, {"id": "hidden_downloads", "ids": ["m1"], "findings": 1, "bytes": 12884901888, "held_in_use": {"findings": 0, "bytes": 0}, "confirmations": 1}, {"id": "everything", "ids": ["r1", "m1", "n1", "n2", "b1", "b2"], "findings": 6, "bytes": 55098055065, "held_in_use": {"findings": 0, "bytes": 0}, "confirmations": 2}]}, "settings": {"kinds": null}, "libraries": [], "analysis_kinds": [{"kind": "rust", "rules": []}, {"kind": "js-build", "rules": []}, {"kind": "node-modules", "rules": []}, {"kind": "python", "rules": []}, {"kind": "xcode", "rules": []}, {"kind": "packaging", "rules": []}, {"kind": "git", "rules": []}, {"kind": "model-cache", "rules": []}, {"kind": "caches", "rules": []}, {"kind": "docker", "rules": []}, {"kind": "app-backups", "rules": []}]}
@@ -627,6 +634,54 @@ import Nu9veTheme
         await render(MainView(model: model), size: full, to: folder.appendingPathComponent("empty-content.png"))
         print("QA snapshots written to \(folder.path)")
         NSApp.terminate(nil)
+    }
+
+    /// Controladores › Luces de la suite (L2-nüün) with a fixture library and inventory: no agent, no lights of this Mac.
+    /// The draft has pending edits, so the footer and the review show them.
+    static func suiteLightsSnapshots(folder: URL) async {
+        let full = NSSize(width: 1180, height: 860)
+        func editor() -> SuiteLightsEditor {
+            let inventory = try! JSONDecoder().decode(LightsInventory.self, from: Data(#"""
+            {"revision": 1, "bridges": [], "groups": [], "scenes": [], "holds": {}, "protocols": [],
+             "fixtures": [
+              {"id": "hue:techo", "brand": "hue", "name": "Techo", "capabilities": ["on", "brightness", "temperature"], "reachable": true, "state": {"on": true, "brightness": 80, "mirek": 366}, "preview": "#ffc58f"},
+              {"id": "hue:pie", "brand": "hue", "name": "Lámpara de pie", "capabilities": ["on", "brightness", "color"], "reachable": true, "state": {"on": true, "brightness": 60, "xy": [0.6, 0.3]}, "preview": "#ff4030"},
+              {"id": "hue:escritorio", "brand": "hue", "name": "Escritorio", "capabilities": ["on", "brightness", "color"], "reachable": true, "state": {"on": false}, "preview": null},
+              {"id": "kasa:letrero", "brand": "kasa", "name": "Letrero EN EL AIRE", "capabilities": ["on", "switch"], "reachable": true, "state": {"on": false}, "preview": null}]}
+            """#.utf8))
+            let library = SuiteLightsLibrary(suite: [
+                "looks": [["id": "relax", "title": "Relax", "color": "#ff8800", "states": [["target": "hue:techo", "state": ["on": true]]]],
+                          ["id": "aire", "title": "En el aire", "color": "#ff2020", "transition": "fast",
+                           "states": [["target": "suite:group:estudio", "state": ["on": true]], ["target": "kasa:letrero", "state": ["on": true]]]],
+                          ["id": "leer", "title": "Leer", "scene": "hue:scene:leer"],
+                          ["id": "vela", "title": "Vela", "color": "#ffb060", "transition": "slow", "states": [["target": "hue:pie", "state": ["on": true, "brightness": 20]]]]],
+                "groups": [["id": "suite:group:estudio", "title": "Estudio", "members": ["hue:techo", "hue:escritorio", "kasa:letrero"]],
+                           ["id": "suite:group:sala", "title": "Sala", "members": ["hue:pie"]]],
+                "recording": ["look": "aire"]
+            ], app: ["looks": [["id": "tenue", "title": "Tenue", "scene": "hue:scene:tenue"]],
+                     "selection": ["show": ["relax"], "favorites": ["relax", "tenue"]]])
+            let transitions = try! JSONDecoder().decode([LightsTransitionInfo].self, from: Data(#"""
+            [{"id": "cut", "title": "Corte", "ms": 0}, {"id": "fast", "title": "Rápida", "ms": 300}, {"id": "slow", "title": "Lenta", "ms": 3000}]
+            """#.utf8))
+            let editor = SuiteLightsEditor(fixture: library, inventory: inventory, transitions: transitions)
+            editor.draft.rename(look: "relax", to: "Relax cálido")
+            editor.draft.addLook(title: "Noche", states: editor.capture(["hue:pie"]), color: "#3040ff")
+            editor.draft.moveLooks(from: [3], to: 0)
+            editor.draft.addGroup(title: "Escritorio y letrero", members: ["hue:escritorio", "kasa:letrero"])
+            editor.draft.setFavorite("vela", true)
+            return editor
+        }
+        let state = ControllersState()
+        state.show(controllerFixture(), folder: URL(fileURLWithPath: "/Users/demo/Library/Application Support/nu9ve/controllers"))
+        await render(ControllersView(state: state, live: false, showLights: true, lights: editor(), selectedLook: "look:relax"),
+                     size: full, to: folder.appendingPathComponent("controllers-lights-look.png"))
+        await render(ControllersView(state: state, live: false, showLights: true, lights: editor(), selectedLook: "group:suite:group:estudio"),
+                     size: full, to: folder.appendingPathComponent("controllers-lights-group.png"))
+        await render(ControllersView(state: state, live: false, showLights: true, lights: editor(), selectedLook: "look:aire"),
+                     size: full, to: folder.appendingPathComponent("controllers-lights-recording.png"))
+        await render(SuiteLightsView(editor: editor(), live: false).review, size: NSSize(width: 460, height: 520),
+                     to: folder.appendingPathComponent("controllers-lights-review.png"))
+        print("QA suite lights written to \(folder.path)")
     }
 
     /// Render the same dialog host with a reviewed plan, a move in flight and a receipt. No Trash calls.

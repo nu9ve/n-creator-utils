@@ -71,6 +71,11 @@ struct ControllersView: View {
     @State private var appFilter: String?
     /// The suite page editor (surface §12) replaces the face while it is on.
     @State private var showSuitePage = false
+    /// The suite's looks and groups (L2-nüün) replace the face and the inspector while they are on.
+    @State var showLights = false
+    @State var lights = SuiteLightsEditor()
+    /// QA: what the lights editor opens with selected.
+    var selectedLook: String?
 
     private var devices: [ControllerOverview.Device] { state.overview.people.flatMap(\.devices) }
     private var device: ControllerOverview.Device? { devices.first { $0.id == deviceID } ?? devices.first }
@@ -78,7 +83,7 @@ struct ControllersView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             PageHeader(title: "Controladores",
-                       subtitle: "Qué app tiene cada control de tus aparatos MIDI y qué choca entre ellas. Cada app edita su propio mapa; aquí sólo se edita la página de la suite.") {
+                       subtitle: "Qué app tiene cada control de tus aparatos MIDI y qué choca entre ellas. Cada app edita su propio mapa; aquí se editan la página y las luces de la suite.") {
                 if let folder = state.folder {
                     Button("Mostrar la carpeta", systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                         .disabled(!FileManager.default.fileExists(atPath: folder.path))
@@ -88,17 +93,22 @@ struct ControllersView: View {
                 Label("Los mapas de controladores están desactivados: NU9VE_CONTROLLERS_DIR no es una ruta absoluta.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(palette.warning)
                 Spacer()
-            } else if state.overview.mapCount == 0 && !showSuitePage {
+            } else if state.overview.mapCount == 0 && !showSuitePage && !showLights {
                 ContentUnavailableView("Ninguna app tiene mapas de controladores", systemImage: "slider.horizontal.3",
                                        description: Text("Cuando una app de la suite guarde su mapa, aparece aquí con sus controles."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let catchup { CatchupToggle(surface: catchup).modifier(Panel(padding: 10)) }
                 Button("Página de la suite", systemImage: "square.grid.3x3") { showSuitePage = true }
+                if lights.isAvailable { Button("Luces de la suite", systemImage: "lightbulb.2") { showLights = true } }
             } else {
                 HStack(alignment: .top, spacing: 12) {
                     sidebar.frame(width: 220)
-                    center.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    inspector.frame(width: 290)
+                    if showLights {
+                        SuiteLightsView(editor: lights, live: live, selection: selectedLook).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        center.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        inspector.frame(width: 290)
+                    }
                 }
                 .frame(maxHeight: .infinity)
             }
@@ -115,7 +125,7 @@ struct ControllersView: View {
     private var sidebar: some View {
         let conflicts = state.overview.conflicts
         return VStack(alignment: .leading, spacing: 0) {
-            Button { showConflicts = true; showSuitePage = false; controlID = nil } label: {
+            Button { showConflicts = true; showSuitePage = false; showLights = false; controlID = nil } label: {
                 HStack {
                     Label(conflicts.isEmpty ? "Sin conflictos" : "Conflictos",
                           systemImage: conflicts.isEmpty ? "checkmark.circle" : "exclamationmark.triangle")
@@ -127,7 +137,7 @@ struct ControllersView: View {
                 .background(showConflicts ? palette.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain).disabled(conflicts.isEmpty)
-            Button { showSuitePage = true; showConflicts = false; controlID = nil } label: {
+            Button { showSuitePage = true; showConflicts = false; showLights = false; controlID = nil } label: {
                 Label("Página de la suite", systemImage: "square.grid.3x3")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8).contentShape(Rectangle())
@@ -135,6 +145,16 @@ struct ControllersView: View {
             }
             .buttonStyle(.plain)
             .help("Lo que muestra el Launchpad con todas las apps cerradas")
+            if lights.isAvailable {
+                Button { showLights = true; showSuitePage = false; showConflicts = false; controlID = nil } label: {
+                    Label("Luces de la suite", systemImage: "lightbulb.2")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8).contentShape(Rectangle())
+                        .background(showLights ? palette.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .help("Looks y grupos de luces de la suite, y los favoritos de nüün")
+            }
             if !state.recording.isEmpty {
                 Label("Graba ahora: \(state.recording.joined(separator: ", "))", systemImage: "record.circle")
                     .font(.caption).foregroundStyle(palette.danger).padding(.horizontal, 8).padding(.bottom, 4)
@@ -165,9 +185,9 @@ struct ControllersView: View {
     }
 
     private func deviceRow(_ item: ControllerOverview.Device) -> some View {
-        let picked = !showConflicts && !showSuitePage && item.id == device?.id
+        let picked = !showConflicts && !showSuitePage && !showLights && item.id == device?.id
         let clashes = conflicts(of: item).count
-        return Button { deviceID = item.id; showConflicts = false; showSuitePage = false } label: {
+        return Button { deviceID = item.id; showConflicts = false; showSuitePage = false; showLights = false } label: {
             HStack(spacing: 8) {
                 Image(systemName: "pianokeys").foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
