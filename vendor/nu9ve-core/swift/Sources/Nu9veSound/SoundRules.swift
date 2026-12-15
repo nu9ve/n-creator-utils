@@ -39,7 +39,7 @@ public struct SoundCue: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
         case hover, press, select, step, tab, toggleOn, toggleOff, focus, expand, collapse, popupOpen, popupClose
         case link, brand, spaceEntered, worldEntered
-        case windowZoom, windowRestore, windowMinimize, windowClose, fullScreenEnter, fullScreenExit
+        case windowOpen, windowZoom, windowRestore, windowMinimize, windowClose, fullScreenEnter, fullScreenExit
         case formSend, formSignedIn, formFailed, formBlocked
         case undo, drop, jobSucceeded, jobFailed, attention, arrived, milestone, startup
     }
@@ -69,6 +69,7 @@ public struct SoundCue: Hashable, Sendable {
         .collapse: (.collapse, .interface, 1), .popupOpen: (.popupOpen, .interface, 1),
         .popupClose: (.popupClose, .interface, 1), .link: (.enter, .interface, 1), .brand: (.discovery, .interface, 1),
         .spaceEntered: (.shift, .interface, 1), .worldEntered: (.portal, .interface, 1),
+        .windowOpen: (.open, .interface, 1),
         .windowZoom: (.expand, .interface, 1), .windowRestore: (.collapse, .interface, 1),
         .windowMinimize: (.collapse, .interface, 1), .windowClose: (.close, .interface, 1),
         .fullScreenEnter: (.enter, .interface, 1), .fullScreenExit: (.back, .interface, 1),

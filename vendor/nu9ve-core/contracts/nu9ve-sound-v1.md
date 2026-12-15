@@ -67,7 +67,7 @@ La tabla es la de Fractos ([origen](#9-implementación-compartida)); aquí se fi
 | `brand` | Interacción deliberada con la marca | `discovery` |
 | `spaceEntered` | Otro material o skin | `shift` |
 | `worldEntered` | Otro tema | `portal` |
-| Ventana | Ampliar y restaurar, minimizar, cerrar, pantalla completa | `expand`/`collapse`, `collapse`, `close`, `enter`/`back` |
+| Ventana | Abrir una ventana propia (Acerca de, Ajustes), ampliar y restaurar, minimizar, cerrar, pantalla completa | `open`, `expand`/`collapse`, `collapse`, `close`, `enter`/`back` |
 | Formulario | Enviar, entrar, fallo, no se puede enviar | `send`, `discovery`, `error`, `warning` |
 
 Extensiones para apps de trabajo (nüün, nove, curado), **propuestas** y por confirmar con la fuente:
@@ -236,3 +236,5 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 ## Cambios
 
 Regla nueva o más estricta: añadirla aquí, actualizar la tabla y avisar en cada app afectada. Cambiar una voz de §3 la cambia en todas las apps que tienen ese skin. Un cambio de receta en la web sube `FRACTOS_SOUND_RECIPE_VERSION` y obliga a regenerar todo paquete.
+
+- **2026-12-15:** la señal `windowOpen` (§2): la app abre una ventana propia, como Acerca de o Ajustes, y suena `open`. Una ventana que se abre sola, sin un gesto de la persona, no suena.

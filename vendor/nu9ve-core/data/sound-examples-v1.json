@@ -104,6 +104,12 @@
    "level": 1.0
   },
   {
+   "signal": "windowOpen",
+   "gesture": "open",
+   "category": "interface",
+   "level": 1.0
+  },
+  {
    "signal": "windowZoom",
    "gesture": "expand",
    "category": "interface",
