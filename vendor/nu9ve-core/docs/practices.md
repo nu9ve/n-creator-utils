@@ -54,9 +54,9 @@ nüün (`install_media_app.py` y `build_media_app.py`), nove (`package-macos.py`
 
 - **Identidad, en este orden:** `--ad-hoc`; la de la app (`STALKER_SIGNING_IDENTITY`, `NOVE_SIGN_IDENTITY`…, que la app pasa como `--identity`); `NU9VE_SIGN_IDENTITY`; la única «Apple Development» válida del llavero, o la única «Developer ID Application» con `--distribution`; y si no, ad hoc. Dos candidatas son ambiguas: firma ad hoc y lo dice. Con ad hoc, macOS pide otra vez los permisos (pantalla, micrófono, discos) en cada build.
 - **El log nunca lleva el nombre del certificado**, que trae el de la persona: sólo el principio de su SHA-1.
-- **De dentro hacia fuera:** cada Mach-O de las carpetas `--nested` (el runtime de Python de nüün), los más profundos primero; después cada `--inner` en el orden dado (motor, ayudantes); al final la app, la única con `--entitlements`. Siempre con runtime endurecido (`--options runtime`). El sello de tiempo seguro, sólo con `--distribution`, porque necesita red. Después, `codesign --verify --deep --strict`.
-- **Requisito por equipo** (`--team-requirement <ruta>`, desde el 2026-11-29): firma otra vez esa pieza (una `--inner`, o `.` para la app) con `designated => identifier "<su identificador>" and anchor apple generic and certificate leaf[subject.OU] = "<su equipo>"`. El requisito por omisión de `codesign` fija el nombre del certificado, y el llavero y los permisos del sistema confían en el código por ese requisito: con él vuelven a preguntar al renovar el certificado, al firmar en otra Mac con otro Apple Development o al pasar a Developer ID. Con el del equipo no, después de una última aprobación al cambiarlo. Lo lleva el agente `nu9ve` (`xyz.nu9ve.agent`), que guarda la clave del dispositivo en el llavero. Con ad hoc no hay equipo y queda el de siempre.
-- **Notarizar** (`notarize --profile <perfil de notarytool>`): rechaza una app que no esté firmada con Developer ID, la comprime con `ditto` en una carpeta temporal, la manda con `notarytool submit --wait`, engrapa el ticket con `stapler` y la evalúa con `spctl`. Ninguna app tiene todavía Developer ID: es la pasada de release.
+- **De dentro hacia fuera:** cada Mach-O de las carpetas `--nested` (el runtime de Python de nüün), los más profundos primero; después cada `--inner` en el orden dado (motor, ayudantes, el agente); al final la app, la única con `--entitlements`. Siempre con runtime endurecido (`--options runtime`). El sello de tiempo seguro, sólo con `--distribution`, porque necesita red. Después, `codesign --verify --deep --strict`.
+- **Requisito por equipo** (`--team-requirement <ruta>`, desde el 2026-11-29): firma otra vez esa pieza (una `--inner`, o `.` para la app) con `designated => identifier "<su identificador>" and anchor apple generic and certificate leaf[subject.OU] = "<su equipo>"`. El requisito por omisión de `codesign` fija el nombre del certificado, y el llavero y los permisos del sistema confían en el código por ese requisito: con él vuelven a preguntar al renovar el certificado, al firmar en otra Mac con otro Apple Development o al pasar a Developer ID. Con el del equipo no, después de una última aprobación al cambiarlo. Lo lleva el agente `nu9ve` (`xyz.nu9ve.agent`), que guarda la clave del dispositivo en el llavero, en cada bundle que lo trae ([agente §3.2](../contracts/nu9ve-agent-v1.md)). Con ad hoc no hay equipo y queda el de siempre.
+- **Notarizar** (`notarize --profile <perfil de notarytool>`): rechaza una app que no esté firmada con Developer ID, la comprime con `ditto` en una carpeta temporal, la manda con `notarytool submit --wait`, engrapa el ticket con `stapler` y la evalúa con `spctl`.
 
 ```bash
 python3 -I vendor/nu9ve-core/scripts/nu9ve_sign.py sign dist/App.app --identity "$APP_SIGNING_IDENTITY" \
@@ -65,6 +65,79 @@ python3 -I vendor/nu9ve-core/scripts/nu9ve_sign.py notarize dist/App.app --profi
 ```
 
 Cada app lo adopta en su sesión, en un cambio propio, y comprueba que su build instalada conserva los permisos con la misma identidad.
+
+Cómo firma cada app de Mac hoy (releído el 2026-12-14):
+
+| App | Firma | Su variable de identidad | El agente en el bundle | Fecha de build (`Nu9veBuildDate`) | Release |
+| --- | --- | --- | --- | --- | --- |
+| SoundBender | `nu9ve_sign.py` en `package-app.sh` | `SOUNDBENDER_SIGN_IDENTITY` | No | Sí, con `Nu9veBuildID` | `scripts/release.sh` sobre `nu9ve_sign.py release`; sin publicar, espera el Developer ID |
+| Stalker | `nu9ve_sign.py` en `build-app.sh`, con requisito por equipo en el agente | `STALKER_SIGNING_IDENTITY` | `Contents/MacOS/nu9ve` | Sí | No |
+| nüün | `nu9ve_sign` importado en `build_media_app.py` | — (`NU9VE_SIGN_IDENTITY`) | `Contents/Resources/backend/nu9ve` | Sí | No |
+| nove | `nu9ve_sign.py` en `package-macos.py`; notariza con `--notary-profile` | `NOVE_SIGN_IDENTITY` | No | No | No (sin `.dmg` ni `.zip`) |
+| kyu | `nu9ve_sign.py` en `package-app.sh` | `KYU_SIGN_IDENTITY` | No | Sí | No |
+| jiu | `nu9ve_sign.py` en `package-app.sh` | `JIU_SIGN_IDENTITY` | No | Sí | No |
+| neuf | `nu9ve_sign.py` en `install.sh` | — (`NU9VE_SIGN_IDENTITY`) | No | No | No |
+| curado | `nu9ve_sign.py` en `sign-local.ts` (Tauri) | `CURADO_SIGNING_IDENTITY` | No | No | No en la Mac; Windows tiene el suyo |
+| Fractos | Xcode, firma manual con Apple Development | — | No | Sí | No |
+
+Ninguna tiene todavía Developer ID. Las dos que traen el agente no lo ofrecen al primer uso todavía (sólo en Ajustes), y lo ponen en carpetas distintas.
+
+### 2.2 Publicar una release
+
+Una release es la `.app` que la persona descarga: firmada con Developer ID, notarizada y engrapada, en un `.dmg` (o un `.zip`), con su `sha256` y un manifiesto que lee la página de descargas. La pasada es `release` de [`nu9ve_sign.py`](../scripts/nu9ve_sign.py), sobre una `.app` ya construida: no compila ni sabe de qué app se trata.
+
+**Lo que hace el usuario una vez** (cuenta y llaves; nada de esto entra en un repo):
+
+1. **Contratar el Apple Developer Program** (developer.apple.com, cuota anual), con la cuenta de la persona o de una organización. El equipo (`TeamIdentifier`, diez caracteres) es el mismo que ya firma con Apple Development.
+2. **Crear el certificado «Developer ID Application»**: Xcode → Ajustes → Cuentas → Administrar certificados → `+` → Developer ID Application (sólo lo puede crear la persona titular de la cuenta). Queda en el llavero de inicio de sesión con su llave privada. Comprobarlo con `python3 -I scripts/nu9ve_sign.py identity --distribution`: debe dar un SHA-1, no `-`. **Respaldar** el certificado con su llave (`.p12` exportado desde Acceso a Llaveros) en el gestor de contraseñas: si se pierde, hay que pedir otro, y las builds firmadas siguen valiendo.
+3. **Guardar el perfil de notarización** en el llavero, una vez por Mac, con una contraseña de app de appleid.apple.com:
+   ```bash
+   xcrun notarytool store-credentials nu9ve-notary --apple-id <correo> --team-id <equipo>
+   ```
+   El perfil (`nu9ve-notary`, u otro nombre) es lo único que las apps reciben; la contraseña no sale del llavero. Un perfil sirve a todas las apps del mismo equipo.
+4. **Crear la llave real de licencias**, para las apps de pago, con el emisor de licencias de la suite (`nu9ve-license-issuer keygen --key-id <año>-1`), que la guarda en el llavero e imprime la línea `<key_id> <llave pública>`. Esa línea es la que trae cada app de pago; ninguna release trae una llave `test-`. Respaldar el secreto en el gestor de contraseñas.
+
+**Lo que hace cada app por release** (en su sesión, con su script):
+
+1. **Subir la versión** (`CFBundleShortVersionString`) y construir como siempre, con la fecha de build estampada en `Nu9veBuildDate` (ISO 8601, como la lee `AppIdentity`). Sin esa fecha la release se niega: es la que una licencia compara con `updates_until`.
+2. **Correr el gate** de la app (§3).
+3. **La pasada de release**, con las mismas `--inner`, `--nested`, `--entitlements` y `--team-requirement` con que firma al instalar:
+   ```bash
+   python3 -I vendor/nu9ve-core/scripts/nu9ve_sign.py release dist/App.app --product app \
+       --identity "$APP_SIGNING_IDENTITY" --profile nu9ve-notary --out releases \
+       --inner Contents/Helpers/app-engine --inner Contents/MacOS/nu9ve \
+       --team-requirement Contents/MacOS/nu9ve --entitlements packaging/App.entitlements
+   ```
+   Elige la única «Developer ID Application» del llavero si la app no pasa `--identity`, y se niega con ad hoc. Firma con sello de tiempo, notariza y engrapa la app; la empaqueta en `App-<versión>.dmg` con un enlace a Aplicaciones, firma ese `.dmg`, lo notariza y lo engrapa también (es lo que se descarga). Con `--format zip`, un `.zip` de `ditto` de la app engrapada. Al lado deja `App-<versión>.dmg.sha256` y, al final, el manifiesto `<producto>-<versión>.json`.
+4. **Probar la descarga** en otra cuenta o Mac: abrir el `.dmg`, arrastrar la app y abrirla sin aviso de Gatekeeper.
+5. **Subir el archivo, su `sha256` y el manifiesto** al sitio de descargas, y anotar la release en la bitácora de la app.
+
+Nunca sobrescribe: si en `--out` ya está esa versión (el archivo, su `sha256` o el manifiesto), se niega antes de firmar. Las releases anteriores se quedan donde estaban; `--out` vive fuera de git (`releases/` en el `.gitignore` de la app). Si algo falla al empaquetar o notarizar el `.dmg`, lo borra y no escribe el manifiesto: un manifiesto presente quiere decir una release completa.
+
+El manifiesto:
+
+```json
+{
+  "manifest": 1,
+  "product": "app",
+  "version": "1.2.0",
+  "build": "42",
+  "bundle_id": "xyz.nu9ve.app",
+  "build_date": "2026-12-14",
+  "built_at": "2026-12-14T09:30:00Z",
+  "build_id": "abc1234",
+  "minimum_system": "14.0",
+  "file": "App-1.2.0.dmg",
+  "size": 48123904,
+  "sha256": "…",
+  "notarized": true
+}
+```
+
+- `product` es la clave del producto con que se emiten sus licencias (minúsculas, cifras y guiones).
+- `build_date` es el día de `Nu9veBuildDate`, `AAAA-MM-DD`: una licencia cubre esta build si su `updates_until` es ese día o posterior. La página de descargas lo usa para decir qué licencias la abren.
+- `built_at` y `build_id` son los de `Info.plist` sin tocar; `build_id` y `minimum_system` son `null` si la app no los trae.
+- `manifest` sube si un campo cambia de sentido; uno nuevo no lo sube.
 
 ## 3. El gate local
 
@@ -115,7 +188,8 @@ Releído en los repos el 2026-11-28. Cada práctica, con quién ya la tiene; la 
 | --- | --- | --- |
 | `vendor/nu9ve-core/** -text` en `.gitattributes` ([README](../README.md#cómo-lo-usa-una-app)) | neuf; nüün y curado fuerzan LF en todo el repo | Clipper, kyu, SoundBender, Stalker y Fractos; nove pasa de `text eol=lf` a `-text` |
 | Un gate local de un comando que corre `--check` (§3) | kyu y SoundBender (`scripts/validate.sh`), Stalker (`scripts/check.sh`), Fractos (`scripts/verify-packages.sh`) | Clipper, nove y nüün (está en su CI, no en un script); neuf (lo corre al construir); curado (repartido en varios comandos) |
-| Firmar con `scripts/nu9ve_sign.py` (§2.1) | nüün, neuf | nove (en su plan), Stalker, curado, SoundBender, kyu y Fractos |
+| Firmar con `scripts/nu9ve_sign.py` (§2.1) | SoundBender, Stalker, nüün, nove, kyu, jiu, neuf y curado | Fractos (firma con Xcode) |
+| Publicar con `nu9ve_sign.py release` y estampar `Nu9veBuildDate` (§2.2) | SoundBender (lista, sin publicar: espera el Developer ID); la fecha, también Stalker, nüün, kyu, jiu y Fractos | Las demás |
 | Guardar la build anterior al instalar (§2) | nüün, Fractos | kyu (la borra), Stalker (copia encima), nove (a mano), Clipper (sin instalador) |
 | QA por `<APP>_QA_ROOT` (§1) | nüün, nove, Stalker, neuf | curado (sólo propuesto), kyu (un argumento), Clipper (raíces sueltas), Fractos (`MAC_QA_*`); SoundBender usa el nombre viejo `SOUNDSHOP_` |
 | Comprobar que no falte ninguna cadena traducida (`scripts/check_localization.py`) | nüün | curado, nove y SoundBender, que tienen interfaz en dos idiomas |
@@ -133,12 +207,12 @@ Dónde están hoy, app por app:
 | App | QA | Respaldo | Gate | Decisiones | Localización | Dorados | Firma | Windows | `-text` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Clipper | Parcial | No | Parcial | No | No | Sí | No | No | No |
-| curado | No | Parcial | Parcial | Sí | Parcial | Parcial | No | Sí | Parcial |
-| nove | Sí | Parcial | Parcial | Sí | No | Parcial | No | Sí | Parcial |
+| curado | No | Parcial | Parcial | Sí | Parcial | Parcial | Sí | Sí | Parcial |
+| nove | Sí | Parcial | Parcial | Sí | No | Parcial | Sí | Sí | Parcial |
 | neuf | Sí | Parcial | Parcial | No | No | No | Sí | No | Sí |
-| kyu | Parcial | No | Sí | Parcial | No | No | No | No | No |
-| SoundBender | Sí | Parcial | Sí | Sí | No | Sí | No | No | No |
-| Stalker | Sí | No | Sí | No | No | Parcial | No | No | No |
+| kyu | Parcial | No | Sí | Parcial | No | No | Sí | No | No |
+| SoundBender | Sí | Parcial | Sí | Sí | No | Sí | Sí | No | No |
+| Stalker | Sí | No | Sí | No | No | Parcial | Sí | No | No |
 | nüün | Sí | Sí | Parcial | Parcial | Sí | Sí | Sí | Sí | Parcial |
 | Fractos | Parcial | Sí | Sí | Parcial | No | Parcial | No | No | No |
 

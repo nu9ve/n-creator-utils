@@ -53,7 +53,7 @@ Un instalador trae una versión `(v, build)` y encuentra la instalada `(i, build
 | `build` `public` sobre un `cloud` instalado, de cualquier versión | `keep`: la nube se actualiza con su propio instalador |
 
 - **Debe:** las versiones se comparan por sus tres números, en ese orden.
-- **Debe:** una app **nunca** instala en silencio un agente que no está: «Instalar el agente» lo pide la persona en Ajustes. **Actualiza** sin preguntar sólo como dice §3.1; fuera de eso, ofrece «Actualizar» en Ajustes.
+- **Debe:** una app **nunca** instala en silencio un agente que no está: lo ofrece al primer uso con la hoja de §3.2 (un clic, «Activar» por omisión) y en Ajustes («Instalar el agente»), y sólo instala si la persona acepta. **Actualiza** sin preguntar sólo como dice §3.1; fuera de eso, ofrece «Actualizar» en Ajustes.
 
 ### 3.1 Actualizar solo (versión menor del 2026-11-29)
 
@@ -81,6 +81,25 @@ Si pasan las siete, `auto` es `update` y se instala exactamente como en §4: cop
 - **En Windows**, `auto` es `unsupported` hasta que la suite tenga certificado de firma: sigue «Actualizar» en Ajustes.
 - **El instalador propio** (§8, punto 2) no usa `--auto`: lo corre la persona, que ya eligió.
 
+### 3.2 Ofrecerlo al primer uso (versión menor del 2026-12-14, por implementar)
+
+Decisión del usuario del 2026-12-14 (§8, punto 5): da igual qué app de la suite se instale primero, o si es la única; con ella la persona debe poder tener las funciones del agente (la cuenta, sus otras máquinas, el MCP, el controlador y las luces) sin saber que existe otra app que lo instala. Antes, sólo lo instalaba desde Ajustes la app que lo traía, y una máquina con otras apps de la suite quedaba sin agente sin que nadie lo dijera.
+
+- **Debe:** toda app de la suite firmada con un Team ID de la suite trae el binario `nu9ve` en su paquete y corre `--auto` al arrancar (§3.1). No hace falta que la app use hoy el agente: lo trae para que la máquina lo tenga.
+- **Debe:** cuando `--auto` responde `ask_install`, la app muestra **una vez**, en su primer arranque desde Aplicaciones o en el siguiente en que no haya agente, una hoja **«Funciones de la suite»**:
+  - **Qué habilita, en palabras de la persona:** la lista común (entrar con tu cuenta y ver tus máquinas; que tus otras Macs sepan qué tiene ésta; que Claude u otro asistente use tus apps por MCP; el controlador y las luces) más, primero, lo que habilita en **esta** app (por ejemplo, «Ajustes › Cuenta y Otras máquinas»).
+  - **Qué instala y qué no:** un servicio pequeño que corre al iniciar sesión, uno por máquina y compartido por todas las apps de la suite; no sube nada a ningún lado sin que entres con tu cuenta; se quita desde Ajustes de cualquier app.
+  - **Por qué pide permisos, si los pide después:** el sistema puede avisar «Se agregó un elemento de inicio de sesión» (macOS) o pedir Accesibilidad para los atajos de la página de la suite; la hoja lo dice antes, para que no sorprenda.
+  - **Botones:** **«Activar»**, el principal y el que responde a Return, y «Ahora no». Nada se instala si se cierra la hoja sin elegir.
+- **Debe:** «Activar» corre `nu9ve agent install --by <app>` con el binario que trae y, al terminar, dice «Listo: las funciones de la suite están activas en esta Mac» o el motivo si falló, sin otra hoja. Después se comporta como `running` (§5).
+- **Debe:** «Ahora no» se recuerda **por app y por máquina** (en las preferencias de la app): esa app no vuelve a mostrar la hoja al arrancar. Sigue «Instalar el agente» en Ajustes, sin aviso que interrumpa.
+- **Debe:** si la persona pide algo que necesita el agente (Ajustes › Cuenta, Otras máquinas, una acción del controlador), la app ofrece instalarlo **ahí**, con la misma explicación corta y el mismo «Activar», aunque antes haya dicho «Ahora no». Nunca un error seco ni un botón que no hace nada.
+- **Debe:** la hoja no aparece en QA (`NU9VE_AGENT_DIR`), en una build de desarrollo fuera de Aplicaciones, en un DMG montado ni sin la firma de la suite: las mismas condiciones 4 a 7 de §3.1. Desde el agente 0.11.0, `--auto` las comprueba **antes** de la 2, así que `ask_install` sólo llega a una app oficial e instalada; con un agente anterior, la app lo comprueba ella misma antes de mostrar la hoja.
+- **Debe:** si otra app ya lo instaló, no hay hoja: `--auto` da `keep` o `update`.
+- **La cuenta:** el agente que traen las apps es `public` y no lleva el módulo `nu9ve-cloud` (§5.2). Mientras no haya una compilación `cloud` que se distribuya, la sección Cuenta dice que falta y cómo tenerla; cuando la haya, la hoja la instala con el agente.
+- **Conviene:** una pieza común, `Nu9veAgentOffer` en Swift (y su par en WinUI), con la hoja, el texto común en español e inglés, el recuerdo de «Ahora no» y la oferta en contexto. Cada app sólo pasa su línea de «qué habilita aquí». Así todas se ven y se comportan igual.
+- **En Windows,** lo mismo, con la tarea programada en lugar del LaunchAgent, en cuanto `install` sea compatible allá.
+
 ## 4. Instalar, actualizar, quitar
 
 - **Debe:** copiar el binario a un temporal dentro de la carpeta, comprobar que `nu9ve --version` da la versión que se espera, y publicarlo con rename ([`nu9ve-fs`](nu9ve-fs-v1.md)). Después se escribe `agent.json`. Si algo falla, queda el agente anterior.
@@ -95,7 +114,7 @@ Al arrancar, y cada vez que abre Ajustes, una app calcula uno de estos estados:
 
 | Estado | Cuándo | Qué muestra |
 | --- | --- | --- |
-| `absent` | No hay `agent.json` válido | Ajustes ofrece «Instalar el agente», una vez, sin aviso que interrumpa |
+| `absent` | No hay `agent.json` válido | La hoja «Funciones de la suite» una vez por app (§3.2); después, y siempre, Ajustes ofrece «Instalar el agente», sin aviso que interrumpa, y la app lo ofrece en contexto cuando se pide algo que lo necesita |
 | `installed` | Hay `agent.json`, pero su registro en `engines/` no está vivo | «El agente está instalado pero no corre», con «Arrancar», que corre `nu9ve agent start` (abajo) |
 | `running` | Su registro está `live` ([registro §6](nu9ve-registry-v1.md#6-qué-ve-el-cliente)) | Usa lo que diga su `engine_info`: `devices_v1`, `exchange_v1`, `cloud_v1`… |
 | `outdated` | Corre o está instalado, y la app trae una versión que §3 resuelve como `offer_update` | Además, «Actualizar» en Ajustes |
@@ -166,3 +185,4 @@ Reglas:
 2. **Abierta:** si el instalador propio es un paquete (`.pkg`) firmado y notarizado, o un ejecutable que se copia a sí mismo. Se decide con la firma de las apps.
 3. **Abierta:** el nombre de la etiqueta del LaunchAgent usa el dominio `xyz.nu9ve`. Si las apps se firman con otro identificador de equipo, se cambia antes de la primera instalación real.
 4. **Decidido (el usuario, 2026-11-29):** el agente se actualiza solo desde las apps, sin red, cuando una app instalada y firmada con un Team ID de la suite trae uno más nuevo (§3.1). Cuenta como oficial la firma de ese equipo, también la de desarrollo. Que las apps se actualicen solas, o que el agente busque versiones por internet, queda fuera.
+5. **Decidido (el usuario, 2026-12-14):** cualquier app de la suite trae el agente y lo ofrece al primer uso, con «Activar» por omisión y una explicación de qué habilita y por qué pide acceso (§3.2). No importa qué app sea ni si es la única: la persona tiene las funciones del agente desde la primera. Nunca se instala en silencio. Reemplaza «sólo desde Ajustes» del punto 1.

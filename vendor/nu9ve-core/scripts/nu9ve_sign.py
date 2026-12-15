@@ -1,4 +1,4 @@
-"""Signing and notarizing a macOS app of the suite, as nüün, nove and Stalker each did on their own.
+"""Signing, notarizing and releasing a macOS app of the suite, as nüün, nove and Stalker each did on their own.
 
 Standard library only and Python 3.9, so an app runs its pinned copy with the system Python:
 
@@ -6,6 +6,8 @@ Standard library only and Python 3.9, so an app runs its pinned copy with the sy
     python3 -I vendor/nu9ve-core/scripts/nu9ve_sign.py sign dist/App.app --inner Contents/Helpers/app-engine \\
         --entitlements packaging/App.entitlements
     python3 -I vendor/nu9ve-core/scripts/nu9ve_sign.py notarize dist/App.app --profile app-notary
+    python3 -I vendor/nu9ve-core/scripts/nu9ve_sign.py release dist/App.app --product app --profile app-notary \\
+        --out releases --inner Contents/Helpers/app-engine --entitlements packaging/App.entitlements
 
 or imports it (sys.dont_write_bytecode = True first: a __pycache__ in vendor/ fails sync-core.sh --check).
 
@@ -25,10 +27,18 @@ The rules (docs/practices.md §2.1):
 - Then `codesign --verify --deep --strict`.
 - Notarizing refuses an app not signed with Developer ID, zips it with ditto outside the bundle's folder, submits it
   with a notarytool keychain profile and waits, staples the ticket and asks Gatekeeper.
+- Releasing takes an .app already built and stamped (Nu9veBuildDate in its Info.plist), signs it with --distribution,
+  notarizes and staples it, packs it in a .dmg (signed, notarized and stapled too) or a .zip, and writes next to it
+  `<file>.sha256` and `<product>-<version>.json`, the manifest, last. It refuses to overwrite a release of the same
+  version, so the previous ones stay.
 """
 
 import argparse
+import datetime
+import hashlib
+import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -45,6 +55,11 @@ KINDS = {'development': 'Apple Development', 'distribution': 'Developer ID Appli
 
 TEAM = re.compile(r'^[A-Z0-9]{10}$')
 IDENTIFIER = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
+PRODUCT = re.compile(r'^[a-z0-9][a-z0-9-]*$')
+VERSION = re.compile(r'^[0-9][0-9A-Za-z.+-]*$')
+DAY = re.compile(r'^([0-9]{4})-([0-9]{2})-([0-9]{2})')
+FORMATS = ('dmg', 'zip')
+MANIFEST_VERSION = 1
 
 
 class SignError(Exception):
@@ -179,6 +194,11 @@ def signed_with_developer_id(app, run=subprocess.run):
     return 'Authority=Developer ID Application:' in (shown.stderr or '') + (shown.stdout or '')
 
 
+def submit(path, profile, run=subprocess.run):
+    """notarytool submit --wait: returns when Apple accepted it, fails (non-zero) when it did not."""
+    run(['/usr/bin/xcrun', 'notarytool', 'submit', str(path), '--keychain-profile', profile, '--wait'], check=True)
+
+
 def notarize(app, profile, run=subprocess.run):
     """Submits, waits, staples and asks Gatekeeper. The zip lives in a temporary folder and is removed."""
     app = Path(app)
@@ -187,14 +207,149 @@ def notarize(app, profile, run=subprocess.run):
     with tempfile.TemporaryDirectory(prefix='nu9ve-notary-') as folder:
         archive = Path(folder) / (app.stem + '.zip')
         run(['/usr/bin/ditto', '-c', '-k', '--keepParent', str(app), str(archive)], check=True)
-        run(['/usr/bin/xcrun', 'notarytool', 'submit', str(archive), '--keychain-profile', profile, '--wait'],
-            check=True)
+        submit(archive, profile, run)
     run(['/usr/bin/xcrun', 'stapler', 'staple', str(app)], check=True)
     run(['/usr/sbin/spctl', '--assess', '--type', 'execute', '--verbose', str(app)], check=True)
 
 
+def bundle_facts(app):
+    """What a release says about the app, from its Info.plist. The build date is the day of Nu9veBuildDate, the one
+    a license compares with updates_until, so a release without it is refused."""
+    try:
+        with open(Path(app) / 'Contents' / 'Info.plist', 'rb') as handle:
+            info = plistlib.load(handle)
+    except (OSError, plistlib.InvalidFileException, ValueError) as error:
+        raise SignError('cannot read Contents/Info.plist: %s' % error)
+    version = str(info.get('CFBundleShortVersionString') or '')
+    if not VERSION.match(version):
+        raise SignError('CFBundleShortVersionString is missing or not a version: %r' % version)
+    stamped = str(info.get('Nu9veBuildDate') or '')
+    day = DAY.match(stamped)
+    if not day or not valid_day(*(int(part) for part in day.groups())):
+        raise SignError('Nu9veBuildDate is missing or not an ISO 8601 date: %r (the install script stamps it)'
+                        % stamped)
+    return {
+        'version': version,
+        'build': str(info.get('CFBundleVersion') or ''),
+        'bundle_id': str(info.get('CFBundleIdentifier') or ''),
+        'build_date': day.group(0),
+        'built_at': stamped,
+        'build_id': info.get('Nu9veBuildID') or None,
+        'minimum_system': info.get('LSMinimumSystemVersion') or None,
+    }
+
+
+def valid_day(year, month, day):
+    try:
+        datetime.date(year, month, day)
+        return True
+    except ValueError:
+        return False
+
+
+def file_stem(app, version):
+    """`<App>-<version>`, with anything but letters, digits, dot, dash and underscore made a dash."""
+    return re.sub(r'[^A-Za-z0-9._-]+', '-', Path(app).stem).strip('-') + '-' + version
+
+
+def release_paths(out, app, product, version, fmt):
+    """(artifact, its .sha256, the manifest)."""
+    out = Path(out)
+    artifact = out / ('%s.%s' % (file_stem(app, version), fmt))
+    return artifact, Path(str(artifact) + '.sha256'), out / ('%s-%s.json' % (product, version))
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for block in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def pack(app, artifact, fmt, identity, run=subprocess.run):
+    """The stapled app in a .zip (ditto, as Finder makes it) or a .dmg with a link to /Applications, the .dmg
+    signed with the same identity (not when ad hoc)."""
+    app, artifact = Path(app), Path(artifact)
+    if fmt == 'zip':
+        run(['/usr/bin/ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(artifact)], check=True)
+        return
+    with tempfile.TemporaryDirectory(prefix='nu9ve-dmg-') as folder:
+        staging = Path(folder) / app.stem
+        staging.mkdir()
+        run(['/usr/bin/ditto', str(app), str(staging / app.name)], check=True)
+        os.symlink('/Applications', str(staging / 'Applications'))
+        run(['/usr/bin/hdiutil', 'create', '-quiet', '-volname', app.stem, '-srcfolder', str(staging), '-ov',
+             '-format', 'UDZO', str(artifact)], check=True)
+    if identity != AD_HOC:
+        run(['/usr/bin/codesign', '--force', '--sign', identity, '--timestamp', str(artifact)], check=True)
+
+
+def notarize_disk_image(dmg, profile, run=subprocess.run):
+    """The .dmg is what is downloaded, so it gets its own ticket: submit, staple and ask Gatekeeper to open it."""
+    submit(dmg, profile, run)
+    run(['/usr/bin/xcrun', 'stapler', 'staple', str(dmg)], check=True)
+    run(['/usr/sbin/spctl', '--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose',
+         str(dmg)], check=True)
+
+
+def manifest(product, facts, artifact, digest):
+    """The manifest a download page reads. build_date is what a license compares with updates_until."""
+    return {
+        'manifest': MANIFEST_VERSION,
+        'product': product,
+        'version': facts['version'],
+        'build': facts['build'],
+        'bundle_id': facts['bundle_id'],
+        'build_date': facts['build_date'],
+        'built_at': facts['built_at'],
+        'build_id': facts['build_id'],
+        'minimum_system': facts['minimum_system'],
+        'file': Path(artifact).name,
+        'size': Path(artifact).stat().st_size,
+        'sha256': digest,
+        'notarized': True,
+    }
+
+
+def release(app, product, profile, out, identity, fmt='dmg', inner=(), nested=(), entitlements=None,
+            team_requirement_paths=(), run=subprocess.run):
+    """Sign with Developer ID, notarize, staple, pack, hash and write the manifest. Returns (artifact, manifest)."""
+    if not PRODUCT.match(product or ''):
+        raise SignError('the product key is lowercase letters, digits and dashes: %r' % product)
+    if fmt not in FORMATS:
+        raise SignError('the format is dmg or zip: %r' % fmt)
+    if identity == AD_HOC:
+        raise SignError('a release needs a Developer ID Application identity, not ad hoc')
+    app = Path(app)
+    facts = bundle_facts(app)
+    artifact, checksum, described = release_paths(out, app, product, facts['version'], fmt)
+    taken = [p.name for p in (artifact, checksum, described) if p.exists()]
+    if taken:
+        raise SignError('release %s already exists (%s): raise the version, or move it away yourself'
+                        % (facts['version'], ', '.join(taken)))
+    Path(out).mkdir(parents=True, exist_ok=True)
+    sign(app, identity, inner, nested, entitlements, True, team_requirement_paths, run)
+    notarize(app, profile, run)
+    try:
+        pack(app, artifact, fmt, identity, run)
+        if fmt == 'dmg':
+            notarize_disk_image(artifact, profile, run)
+        digest = sha256(artifact)
+    except BaseException:
+        if artifact.exists():
+            artifact.unlink()
+        raise
+    checksum.write_text('%s  %s\n' % (digest, artifact.name), encoding='utf-8')
+    text = json.dumps(manifest(product, facts, artifact, digest), indent=2, ensure_ascii=False) + '\n'
+    partial = Path(str(described) + '.partial')
+    partial.write_text(text, encoding='utf-8')
+    os.replace(str(partial), str(described))
+    return artifact, described
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Sign and notarize a macOS app of the suite.')
+    parser = argparse.ArgumentParser(description='Sign, notarize and release a macOS app of the suite.')
     commands = parser.add_subparsers(dest='command', required=True)
 
     def identity_options(command):
@@ -205,24 +360,45 @@ def main(argv=None):
 
     show = commands.add_parser('identity', help='print the identity that sign would use')
     identity_options(show)
+    def layout_options(command):
+        command.add_argument('app')
+        command.add_argument('--inner', action='append', default=[], help='a path inside the app to sign before it')
+        command.add_argument('--nested', action='append', default=[],
+                             help='a folder inside the app whose Mach-O files are all signed, deepest first')
+        command.add_argument('--entitlements', help='entitlements for the app itself')
+        command.add_argument('--team-requirement', action='append', default=[], metavar='PATH',
+                             help='an --inner path (or . for the app) to sign with a designated requirement by team')
+
+    def profile_option(command):
+        command.add_argument('--profile', required=True,
+                             help='notarytool keychain profile (xcrun notarytool store-credentials)')
+
     signer = commands.add_parser('sign', help='sign an .app inside out and verify it')
-    signer.add_argument('app')
+    layout_options(signer)
     identity_options(signer)
-    signer.add_argument('--inner', action='append', default=[], help='a path inside the app to sign before it')
-    signer.add_argument('--nested', action='append', default=[],
-                        help='a folder inside the app whose Mach-O files are all signed, deepest first')
-    signer.add_argument('--entitlements', help='entitlements for the app itself')
-    signer.add_argument('--team-requirement', action='append', default=[], metavar='PATH',
-                        help='an --inner path (or . for the app) to sign with a designated requirement by team')
     notary = commands.add_parser('notarize', help='notarize, staple and assess a Developer ID app')
     notary.add_argument('app')
-    notary.add_argument('--profile', required=True, help='notarytool keychain profile (xcrun notarytool store-credentials)')
+    profile_option(notary)
+    releaser = commands.add_parser('release', help='sign with Developer ID, notarize and pack a built .app')
+    layout_options(releaser)
+    releaser.add_argument('--identity', help="the app's own Developer ID (name or SHA-1), before NU9VE_SIGN_IDENTITY")
+    releaser.add_argument('--product', required=True, help='the product key, as licenses name it (e.g. myapp)')
+    profile_option(releaser)
+    releaser.add_argument('--out', required=True, help='the folder for the .dmg or .zip, its .sha256 and the manifest')
+    releaser.add_argument('--format', choices=FORMATS, default='dmg')
     args = parser.parse_args(argv)
 
     try:
         if args.command == 'notarize':
             notarize(args.app, args.profile)
             print('Notarized and stapled: ' + args.app)
+            return 0
+        if args.command == 'release':
+            identity, note = choose_identity(args.identity, distribution=True)
+            print('Signing: ' + note, file=sys.stderr)
+            artifact, described = release(args.app, args.product, args.profile, args.out, identity, args.format,
+                                          args.inner, args.nested, args.entitlements, args.team_requirement)
+            print('Released: %s\nManifest: %s' % (artifact, described))
             return 0
         identity, note = choose_identity(args.identity, ad_hoc=args.ad_hoc, distribution=args.distribution)
         if args.command == 'identity':

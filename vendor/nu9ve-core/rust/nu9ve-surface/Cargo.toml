@@ -15,7 +15,7 @@ nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
 # The current uid and this process's start time, for the socket check and `hello` (registry §4).
 nu9ve-ipc = { path = "../nu9ve-ipc", version = "=0.1.1" }
 # Page definitions in an app's own file.
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 # The frames are JSON.
 serde_json = "=1.0.157"
 

@@ -32,8 +32,12 @@ pub struct PageDevice {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fill {
-    /// The installed apps no mapping opens, in alphabetical order.
-    Apps(Vec<String>),
+    /// The installed apps no mapping opens: those of `order` first, in that order, then the rest in
+    /// alphabetical order.
+    Apps {
+        order: Vec<String>,
+        controls: Vec<String>,
+    },
     /// The favorite looks of each app of `from`, in that order.
     Looks {
         from: Vec<String>,
@@ -56,7 +60,13 @@ fn strings(v: Option<&Value>) -> Option<Vec<String>> {
 fn fill_of(v: &Value) -> Option<Fill> {
     let controls = strings(v.get("controls"))?;
     match v.get("with")?.as_str()? {
-        "apps" => Some(Fill::Apps(controls)),
+        "apps" => Some(Fill::Apps {
+            order: match v.get("order") {
+                None => Vec::new(),
+                o => strings(o)?,
+            },
+            controls,
+        }),
         "looks" => Some(Fill::Looks {
             from: strings(v.get("from"))?,
             controls,
@@ -292,9 +302,16 @@ pub fn resolve(
         .collect();
     for fill in &device.fill {
         let (controls, items): (&Vec<String>, Vec<Laid>) = match fill {
-            Fill::Apps(controls) => {
-                let apps = installed.keys().filter(|a| !opened.contains(*a)).cloned();
+            Fill::Apps { order, controls } => {
+                let mut apps: Vec<&String> = Vec::new();
+                for app in order.iter().chain(installed.keys()) {
+                    if installed.contains_key(app) && !opened.contains(app) && !apps.contains(&app)
+                    {
+                        apps.push(app);
+                    }
+                }
                 let items = apps
+                    .into_iter()
                     .map(|app| {
                         let mut a = Map::new();
                         a.insert("app".into(), json!(app));
@@ -466,6 +483,60 @@ mod tests {
         };
         assert_eq!(color("left-3"), Some(Color::Pink));
         assert_eq!(color("left-2"), None);
+    }
+
+    #[test]
+    fn fill_puts_the_apps_of_order_first_then_the_rest_alphabetically() {
+        let page = SuitePage::from_value(Some(
+            &json!({"devices":[{"match":"Launchpad Pro","mappings":[
+            {"control":"left-1","action":OPEN,"argument":{"app":"beta"}}],
+            "fill":[{"with":"apps","order":["zeta","missing","beta","gamma","zeta"],
+                     "controls":["left-1","left-2","left-3","left-4","bottom-1"]}]}]}),
+        ))
+        .unwrap();
+        let installed = ["alpha", "beta", "delta", "gamma", "zeta"]
+            .map(|a| {
+                (
+                    a.to_owned(),
+                    InstalledApp {
+                        bundle: PathBuf::from(format!("/Applications/{a}.app")),
+                        color: None,
+                    },
+                )
+            })
+            .into();
+        let map = resolve(
+            &page.devices[0],
+            "Launchpad Pro",
+            &[],
+            &installed,
+            &BTreeMap::new(),
+        );
+        let laid: Vec<(String, String)> = map
+            .mappings
+            .iter()
+            .map(|m| match Action::of(m).unwrap() {
+                Action::Open { app, .. } => (m.control.clone().unwrap(), app),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        // An app of `order` that is not installed, already opened by a mapping or repeated is skipped.
+        assert_eq!(
+            laid,
+            [
+                ("left-1", "beta"),
+                ("left-2", "zeta"),
+                ("left-3", "gamma"),
+                ("left-4", "alpha"),
+                ("bottom-1", "delta")
+            ]
+            .map(|(c, w)| (c.to_owned(), w.to_owned()))
+        );
+        // An `order` that is not a list of names drops its fill entry, like any fill that does not read.
+        let bad = SuitePage::from_value(Some(&json!({"devices":[{"match":"Launchpad Pro",
+            "fill":[{"with":"apps","order":"zeta","controls":["left-1"]}]}]})))
+        .unwrap();
+        assert!(bad.devices[0].fill.is_empty());
     }
 
     #[test]

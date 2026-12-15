@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Tests of scripts/nu9ve_sign.py: identity choice, order and commands with a fake runner, and on macOS a real
-ad-hoc signature of a throwaway bundle. Nothing touches the keychain or the network.
+"""Tests of scripts/nu9ve_sign.py: identity choice, order and commands with a fake runner, the release pass with a fake
+runner that writes what the tools would, and on macOS a real ad-hoc signature of a throwaway bundle and a real .dmg
+and .zip of it. Nothing touches the keychain or the network.
 
     python3 -I scripts/test-nu9ve-sign.py
 """
 
+import hashlib
+import json
 import plistlib
 import shutil
 import subprocess
@@ -42,7 +45,28 @@ class Runner:
         return subprocess.CompletedProcess(command, 0, stdout='', stderr=self.authority)
 
 
-def bundle(root):
+class Packer(Runner):
+    """A runner that writes the file ditto -c, hdiutil create or ditto (a copy) would, so the release goes on."""
+
+    def __init__(self, authority='Authority=Developer ID Application: x\n', fail=None):
+        Runner.__init__(self, authority)
+        self.fail = fail
+
+    def __call__(self, command, check=False, capture_output=False, text=False):
+        result = Runner.__call__(self, command, check, capture_output, text)
+        tool = Path(command[0]).name
+        if self.fail and self.fail in command:
+            if tool == 'hdiutil':
+                Path(command[-1]).write_bytes(b'partial')
+            raise subprocess.CalledProcessError(1, command)
+        if tool == 'hdiutil' or (tool == 'ditto' and '-c' in command):
+            Path(command[-1]).write_bytes(('packed by ' + tool).encode())
+        elif tool == 'ditto':
+            Path(command[-1]).mkdir(parents=True)
+        return result
+
+
+def bundle(root, info=None):
     app = Path(root) / 'QA.app'
     for folder in ('Contents/MacOS', 'Contents/Helpers', 'Contents/Resources/runtime/lib/deep'):
         (app / folder).mkdir(parents=True)
@@ -52,9 +76,13 @@ def bundle(root):
         (app / target).chmod(0o755)
     (app / 'Contents/Resources/runtime/lib/notes.txt').write_text('not Mach-O')
     with open(app / 'Contents/Info.plist', 'wb') as handle:
-        plistlib.dump({'CFBundleExecutable': 'QA', 'CFBundleIdentifier': 'xyz.nu9ve.qa.sign',
-                       'CFBundlePackageType': 'APPL', 'CFBundleName': 'QA'}, handle)
+        plistlib.dump(dict({'CFBundleExecutable': 'QA', 'CFBundleIdentifier': 'xyz.nu9ve.qa.sign',
+                            'CFBundlePackageType': 'APPL', 'CFBundleName': 'QA'}, **(info or {})), handle)
     return app
+
+
+RELEASABLE = {'CFBundleShortVersionString': '1.2.0', 'CFBundleVersion': '42', 'LSMinimumSystemVersion': '14.0',
+              'Nu9veBuildDate': '2026-12-14T09:30:00Z', 'Nu9veBuildID': 'abc1234'}
 
 
 def identity_cases():
@@ -150,6 +178,103 @@ def team_cases(root):
           ('xyz.nu9ve.agent', 'CL6T53DD56'))
 
 
+def facts_cases(root):
+    facts = sign.bundle_facts(bundle(Path(root) / 'facts', RELEASABLE))
+    check('build date is the day of Nu9veBuildDate', facts['build_date'], '2026-12-14')
+    check('version and build', (facts['version'], facts['build']), ('1.2.0', '42'))
+    for name, info in (('no build date', {'CFBundleShortVersionString': '1.2.0'}),
+                       ('a date that does not exist', dict(RELEASABLE, Nu9veBuildDate='2026-02-30T00:00:00Z')),
+                       ('no version', {'Nu9veBuildDate': '2026-12-14T09:30:00Z'}),
+                       ('a version with a slash', dict(RELEASABLE, CFBundleShortVersionString='1/2'))):
+        try:
+            sign.bundle_facts(bundle(Path(root) / ('facts-' + name.replace(' ', '-')), info))
+            failures.append('accepted: ' + name)
+        except sign.SignError:
+            pass
+    check('file stem', sign.file_stem('/x/Sound Bender QA.app', '1.2.0'), 'Sound-Bender-QA-1.2.0')
+
+
+def tools(calls):
+    return [c[1] if c[0] == '/usr/bin/xcrun' else Path(c[0]).name for c in calls]
+
+
+def release_cases(root):
+    app = bundle(Path(root) / 'release', RELEASABLE)
+    out = Path(root) / 'releases'
+    runner = Packer()
+    artifact, described = sign.release(app, 'qa', 'qa-profile', out, DIST, inner=['Contents/Helpers/qa-engine'],
+                                       entitlements='e.plist', run=runner)
+    check('dmg release steps', tools(runner.calls), [
+        'codesign', 'codesign', 'codesign',  # engine, app, verify
+        'codesign', 'ditto', 'notarytool', 'stapler', 'spctl',  # the app notarized and stapled
+        'ditto', 'hdiutil', 'codesign',  # packed and the .dmg signed
+        'notarytool', 'stapler', 'spctl'])  # the .dmg notarized and stapled
+    check('signed with a secure timestamp', '--timestamp' in runner.calls[1], True)
+    check('the dmg is signed by the same identity', runner.calls[10][-4:], ['--sign', DIST, '--timestamp', str(artifact)])
+    check('the dmg is assessed to open', runner.calls[-1][:4], ['/usr/sbin/spctl', '--assess', '--type', 'open'])
+    check('artifact name', artifact.name, 'QA-1.2.0.dmg')
+    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    check('sha256 file', (out / 'QA-1.2.0.dmg.sha256').read_text(), digest + '  QA-1.2.0.dmg\n')
+    shown = json.loads(described.read_text())
+    check('manifest', shown, {
+        'manifest': 1, 'product': 'qa', 'version': '1.2.0', 'build': '42', 'bundle_id': 'xyz.nu9ve.qa.sign',
+        'build_date': '2026-12-14', 'built_at': '2026-12-14T09:30:00Z', 'build_id': 'abc1234',
+        'minimum_system': '14.0', 'file': 'QA-1.2.0.dmg', 'size': artifact.stat().st_size, 'sha256': digest,
+        'notarized': True})
+    check('manifest name', described.name, 'qa-1.2.0.json')
+
+    runner = Packer()
+    try:
+        sign.release(app, 'qa', 'qa-profile', out, DIST, run=runner)
+        failures.append('overwrote a release of the same version')
+    except sign.SignError:
+        pass
+    check('nothing runs when the version exists', runner.calls, [])
+
+    runner = Packer()
+    artifact, _ = sign.release(app, 'qa', 'qa-profile', Path(root) / 'zips', DIST, fmt='zip', run=runner)
+    check('zip release steps', tools(runner.calls)[-2:], ['spctl', 'ditto'])
+    check('zip is made with ditto -c -k', runner.calls[-1][:3], ['/usr/bin/ditto', '-c', '-k'])
+    check('zip artifact', artifact.name, 'QA-1.2.0.zip')
+
+    failing = Path(root) / 'failing'
+    try:
+        sign.release(app, 'qa', 'qa-profile', failing, DIST, run=Packer(fail='notarytool'))
+        failures.append('a failed notarization went on')
+    except subprocess.CalledProcessError:
+        pass
+    runner = Packer(fail='-format')
+    try:
+        sign.release(app, 'qa', 'qa-profile', failing, DIST, run=runner)
+        failures.append('a failed hdiutil went on')
+    except subprocess.CalledProcessError:
+        pass
+    check('a failed pack leaves nothing', sorted(p.name for p in failing.iterdir()), [])
+
+    for name, args in (('ad hoc', dict(identity='-')), ('a product with capitals', dict(product='QA')),
+                       ('a format that is not dmg or zip', dict(fmt='pkg')),
+                       ('an app without Developer ID', dict(run=Packer(authority='Authority=Apple Development: x\n')))):
+        call = dict(app=app, product='qa', profile='p', out=Path(root) / 'refused', identity=DIST, run=Packer())
+        call.update(args)
+        try:
+            sign.release(**call)
+            failures.append('released: ' + name)
+        except sign.SignError:
+            pass
+
+
+def real_pack(app, root):
+    """hdiutil and ditto themselves, ad hoc: a .dmg that mounts with the app and the link, and a .zip."""
+    dmg = Path(root) / 'QA-0.0.0.dmg'
+    sign.pack(app, dmg, 'dmg', '-')
+    shown = subprocess.run(['/usr/bin/hdiutil', 'imageinfo', str(dmg)], capture_output=True, text=True)
+    check('real: the dmg is an image', (shown.returncode, 'UDZO' in shown.stdout), (0, True))
+    archive = Path(root) / 'QA-0.0.0.zip'
+    sign.pack(app, archive, 'zip', '-')
+    listed = subprocess.run(['/usr/bin/zipinfo', '-1', str(archive)], capture_output=True, text=True).stdout
+    check('real: the zip keeps the bundle folder', 'QA.app/Contents/Info.plist' in listed.splitlines(), True)
+
+
 def real_requirement_compiles():
     """csreq compiles the requirement by team, so codesign will accept it."""
     text = sign.team_requirement('xyz.nu9ve.agent', 'CL6T53DD56')
@@ -175,8 +300,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='nu9ve-sign-test-') as root:
         app = order_and_run_cases(root)
         team_cases(root)
+        facts_cases(root)
+        release_cases(root)
         if sys.platform == 'darwin':
             real_ad_hoc(app)
+            real_pack(app, root)
             real_requirement_compiles()
     if failures:
         print('\n'.join(failures), file=sys.stderr)

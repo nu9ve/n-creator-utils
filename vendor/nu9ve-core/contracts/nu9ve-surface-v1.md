@@ -313,7 +313,7 @@ En `controllers/suite.json` (§6), bajo `suitePage`. Tiene la forma de un [mapa 
 - `keys`: modificadores y una tecla, separados por `+` o escritos con sus signos: `cmd+shift+9`, `⌘⇧9`. Modificadores: `cmd`, `shift`, `alt` (u `opt`), `ctrl`. Teclas: letras, cifras, `f1`–`f20`, `space`, `return`, `tab`, `escape`, `delete`, flechas (`left`, `right`, `up`, `down`) y los signos de un teclado US. Uno que no se lee deja el control apagado. **Debe:** mandar teclas pide el permiso de Accesibilidad para el agente. Sin él, el agente abre la app igual, lo dice en su registro y lo pide al sistema una vez por proceso.
 - Un mapeo con otra acción, o con un argumento que no es de su tabla, se ignora y el control queda apagado.
 - **`fill`**, en orden, llena los `controls` de la lista que ningún mapeo usa:
-  - `"with": "apps"`: un `suite.app.open` por cada app instalada que ningún mapeo abre, en orden alfabético.
+  - `"with": "apps"`: un `suite.app.open` por cada app instalada que ningún mapeo abre: primero las de `order`, si lo trae (una lista de nombres del registro), en ese orden, y después las demás en orden alfabético. Un nombre de `order` que no está instalado, que un mapeo ya abre o que se repite se salta; un `order` que no es una lista de nombres deja sin leer ese `fill`. Así la persona reordena la página sin poner cada app a mano, y una app recién instalada entra sola al final. `order`, desde el agente 0.10.1.
   - `"with": "looks"`: los favoritos de cada app de `from`, en ese orden ([luces §5](nu9ve-lights-v1.md#5-biblioteca-por-capas)), sin repetir un *look* ya puesto. Un *look* puesto a mano en `mappings` cuenta como puesto.
   - Lo que sobra queda sin poner; los controles que sobran quedan apagados.
 - **Debe:** el agente vuelve a leer `suite.json`, `installed/` y la biblioteca de luces cuando cambian, por eventos, como los mapas (§6).
@@ -334,6 +334,7 @@ En `controllers/suite.json` (§6), bajo `suitePage`. Tiene la forma de un [mapa 
 
 ## Cambios
 
+- **2026-12-14, `nu9ve agent` 0.10.1:** `order` en el `fill` de apps (§12.2): las apps que nombra van primero, en ese orden, y las demás después, en orden alfabético. Versión menor: un agente anterior lo ignora y las pone todas en orden alfabético.
 - **2026-12-14, `nu9ve agent` 0.9.0:** `hidden` (§4, §7.1): una app sin ventana suelta la página, que pasa a otra app o a la de la suite, y conserva sus zonas y las acciones de la suite; `hidden` en `hello` y en las `features` de `welcome`. Una app a la que la página de la suite manda acciones se conecta sin mapa (§8). El color propio de cada app en `suite.app.open` (§12.4, [registro §10.1](nu9ve-registry-v1.md#101-dónde-y-qué)). Versión menor: un agente anterior ignora `hidden` y `color`.
 - **2026-12-13, `nu9ve agent` 0.8.0:** la página de la suite (§12): `suitePage` en `suite.json`, las acciones `suite.app.open`, `suite.app.action` y `suite.lights.look`, `via: "suite"`, el MIDI abierto también por ella (§8) y su lugar en el recorrido del control de página (§5). Versión menor: sin `suitePage`, nada cambia, y un agente anterior lo ignora.
 - **2026-12-11, `nu9ve agent` 0.7.1:** con `generic`, el agente abre un aparato sin perfil y aprende sus controles; nunca un puerto de software. Versión menor.
