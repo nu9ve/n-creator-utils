@@ -61,19 +61,35 @@ struct SuitePageTests {
     @Test func previewPutsMappingsFirstThenFillsInOrder() {
         var page = SuitePage.proposal
         page.set("pad-8-1", SuitePage.Mapping(control: "", action: .look, app: "nuun", look: "relax"))
-        let cells = page.preview(installed: ["stalker", "nuun", "curado", "atlas"])
-        #expect(cells["left-1"]?.app == "nuun" && cells["left-2"]?.app == "stalker")
-        // Apps no mapping opens, alphabetically, on the free controls of the fill.
-        #expect(cells["left-3"]?.app == "atlas" && cells["left-4"]?.app == "curado" && cells["left-5"] == nil)
+        let cells = page.preview(installed: ["stalker", "nuun", "curado", "atlas", "fractos"])
+        // Stalker is mapped by hand on left-8; the fill puts the apps of `order` first, then the rest alphabetically.
+        #expect(cells["left-8"]?.kind == .open && cells["left-8"]?.app == "stalker")
+        #expect(cells["left-1"]?.app == "curado" && cells["left-2"]?.app == "nuun" && cells["left-3"]?.app == "fractos")
+        #expect(cells["left-4"]?.app == "atlas" && cells["left-5"] == nil && cells["bottom-1"] == nil)
         #expect(cells["pad-8-1"]?.kind == .look && cells["pad-8-2"]?.kind == .fillLook)
         #expect(cells["pad-1-7"]?.detail == "notes.capture · toggle")
-        page.set("left-1", nil)
-        #expect(page.mapping("left-1") == nil && page.preview(installed: ["nuun"])["left-3"]?.app == "nuun")
+        page.set("left-8", nil)
+        #expect(page.mapping("left-8") == nil && page.preview(installed: ["nuun", "stalker"])["left-2"]?.app == "stalker")
+    }
+
+    /// The nine of the suite installed: alphabetically down the left column, Fractos on bottom-1 (decision of
+    /// 2026-12-14), as the agent 0.10.1 lays them out (surface §12.2).
+    @Test func theNineGoDownTheLeftColumnWithFractosAtTheBottom() {
+        let cells = SuitePage.proposal.preview(installed: SuitePage.suiteOrder.shuffled())
+        let column = (1...8).map { cells["left-\($0)"]?.app } + [cells["bottom-1"]?.app]
+        #expect(column == SuitePage.suiteOrder)
+        #expect(cells["left-8"]?.kind == .open && cells["bottom-1"]?.kind == .fillApp)
+        // An order with repeats and unknown names still puts each installed app once.
+        var page = SuitePage.proposal
+        page.fills[0].order = ["nove", "x", "nove", "curado"]
+        let again = page.preview(installed: ["curado", "nove", "kyu"])
+        #expect(again["left-1"]?.app == "nove" && again["left-2"]?.app == "curado" && again["left-3"]?.app == "kyu")
     }
 
     /// The default with the ids of the Launchpad Pro profile the agent reads (pinned core, data/midi): record and the
-    /// note on the top row (`pad-1-x`), right side; the looks on the two bottom rows, left side; nüün and Stalker on
-    /// the left column, Stalker opening its Controles; no `color` on the `suite.app.open`.
+    /// note on the top row (`pad-1-x`), right side; the looks on the two bottom rows, left side; the apps down the left
+    /// column and `bottom-1` in the suite's order, Stalker on `left-8` opening its Controles; no `color` on the
+    /// `suite.app.open`.
     @Test func theDefaultUsesTheLaunchpadProControls() throws {
         let profileURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../vendor/nu9ve-core/data/midi/novation-launchpad-pro-v2.json").standardized
@@ -91,14 +107,17 @@ struct SuitePageTests {
         let looks = try #require(page.fills.first { $0.with == "looks" })
         #expect(looks.from == ["nuun", "stalker"] && looks.controls == ["pad-8-1", "pad-8-2", "pad-8-3", "pad-7-1", "pad-7-2", "pad-7-3"])
         #expect(looks.controls.map(pad).allSatisfy { $0.0 >= 7 && $0.1 <= 3 })
-        #expect(page.mapping("left-1")?.app == "nuun" && page.mapping("left-2")?.app == "stalker"
-                && page.mapping("left-2")?.url == "stalker://controls")
-        #expect(page.fills.first { $0.with == "apps" }?.controls == (3...8).map { "left-\($0)" })
+        #expect(page.mapping("left-8")?.app == "stalker" && page.mapping("left-8")?.url == "stalker://controls")
+        let apps = try #require(page.fills.first { $0.with == "apps" })
+        #expect(apps.controls == (1...8).map { "left-\($0)" } + ["bottom-1"])
+        #expect(apps.order == ["curado", "jiu", "kyu", "neuf", "nove", "nuun", "soundbender", "stalker", "fractos"])
+        #expect(page.json["devices"].array[0]["fill"].array[0]["order"].array.count == 9)
+        #expect(page.json["devices"].array[0]["fill"].array[1]["order"] == .null)
         let opens = page.mappings.filter { $0.action == .open }
-        #expect(opens.count == 2 && opens.allSatisfy { $0.color.isEmpty })
+        #expect(opens.count == 1 && opens.allSatisfy { $0.color.isEmpty })
         let json = page.json["devices"].array[0]["mappings"].array.filter { $0["action"] == .string("suite.app.open") }
         #expect(json.allSatisfy { $0["color"] == .null })
-        #expect(json.first { $0["control"] == .string("left-2") }?["argument"]
+        #expect(json.first { $0["control"] == .string("left-8") }?["argument"]
                 == .object(["app": .string("stalker"), "url": .string("stalker://controls")]))
     }
 
@@ -146,10 +165,12 @@ struct SuitePageTests {
         let colors = SuitePage.installedColors(home: home)
         #expect(colors == ["nuun": "cyan", "stalker": "pink"])
         var page = SuitePage.proposal
-        page.set("left-2", SuitePage.Mapping(control: "", action: .open, app: "stalker", color: "white"))
+        page.set("left-8", SuitePage.Mapping(control: "", action: .open, app: "stalker", color: "white"))
         let cells = page.preview(installed: SuitePage.installedApps(home: home), colors: colors)
-        #expect(cells["left-1"]?.color == "cyan" && cells["left-2"]?.color == "white")
-        #expect(cells["left-3"]?.app == "curado" && cells["left-3"]?.color == "")
+        #expect(cells["left-8"]?.color == "white")
+        #expect(cells["left-2"]?.app == "nuun" && cells["left-2"]?.color == "cyan" && cells["left-2"]?.kind == .fillApp)
+        #expect(cells["left-1"]?.app == "curado" && cells["left-1"]?.color == "")
+        #expect(SuitePage.ownColor == "yellow")
         #expect(cells["pad-1-8"]?.color == "red")
     }
 

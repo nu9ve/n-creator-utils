@@ -182,6 +182,7 @@ public enum Tray {
         case "clipper": "Clipper"
         case "atlas": "Atlas"
         case "kyu": "Kyū"
+        case "fractos": "Fractos"
         default: app
         }
     }

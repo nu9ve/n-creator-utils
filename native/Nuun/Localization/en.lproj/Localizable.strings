@@ -1960,7 +1960,7 @@
 "Una URL con el esquema propio de la app, si tiene uno. Vacío abre su Inicio." = "A URL with the app's own scheme, if it has one. Empty opens its home.";
 "Usar la de omisión" = "Use the default";
 "controllers/suite.json no es JSON válido: nüün no lo toca hasta que se arregle." = "controllers/suite.json is not valid JSON: nüün leaves it alone until it is fixed.";
-"nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda" = "nüün and Stalker on the left, then the installed apps; record and voice note at the top right; favorite scenes at the bottom left";
+"Las apps de la suite en la columna izquierda, en orden alfabético, y Fractos abajo; Stalker abre sus Controles; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda" = "The suite's apps down the left column, alphabetically, and Fractos at the bottom; Stalker opens its Controls; record and voice note at the top right; favorite scenes at the bottom left";
 "Cuenta" = "Account";
 "Cuenta de la suite" = "Suite account";
 "La cuenta la guarda el agente de la suite. nüün nunca guarda una contraseña, un token ni una llave." = "The suite agent keeps the account. nüün never stores a password, a token or a key.";
@@ -1984,3 +1984,9 @@
 "No se pudo entrar: %@" = "Could not sign in: %@";
 "Sin conexión con la cuenta." = "No connection to the account.";
 "visto %@" = "seen %@";
+"Hay una página por omisión nueva: las apps de la suite en la columna izquierda, cada una con su color, y Fractos abajo. Aplicarla reemplaza la tuya; revísala y guarda." = "There is a new default page: the suite's apps down the left column, each in its own color, and Fractos at the bottom. Applying it replaces yours; review it and save.";
+"Ver la de omisión" = "See the default";
+"Orden: arrastra para cambiarlo. Las apps que no están en la lista van después, en orden alfabético." = "Order: drag to change it. Apps not on the list go after, alphabetically.";
+"Quitar %@ del orden" = "Remove %@ from the order";
+"sin instalar" = "not installed";
+"Añadir al orden" = "Add to the order";

@@ -42,9 +42,12 @@ public struct SuitePage: Equatable, Sendable {
         public var with: String
         public var from: [String]
         public var controls: [String]
+        /// `apps` only (surface §12.2, agent 0.10.1): these apps first, in this order, then the rest alphabetically.
+        /// Empty writes no `order`.
+        public var order: [String]
 
-        public init(with: String, from: [String] = [], controls: [String]) {
-            self.with = with; self.from = from; self.controls = controls
+        public init(with: String, from: [String] = [], controls: [String], order: [String] = []) {
+            self.with = with; self.from = from; self.controls = controls; self.order = order
         }
     }
 
@@ -61,24 +64,29 @@ public struct SuitePage: Equatable, Sendable {
         self.enabled = enabled; self.match = match; self.profile = profile; self.mappings = mappings; self.fills = fills
     }
 
-    /// The default page, in the order the person chose (2026-12-13, set on the Launchpad on 2026-12-14): nüün on
-    /// `left-1`, Stalker on `left-2` opening its Controles, then the other installed apps; record and voice note at the
-    /// top right (in the Launchpad Pro profile `pad-1-x` is the top row); the favorite looks of nüün and Stalker at the
-    /// bottom left. The `suite.app.open` carry no `color`: agent 0.9.0 paints each app with its own (surface §12.4).
-    /// It only applies to someone without `suitePage` (`writeDefault`): an existing page is never replaced.
+    /// The nine apps of the suite page, in the order the person chose on 2026-12-14: alphabetically down the left
+    /// column, Fractos in the bottom corner (`bottom-1`).
+    public static let suiteOrder = ["curado", "jiu", "kyu", "neuf", "nove", "nuun", "soundbender", "stalker", "fractos"]
+
+    /// The default page (decision of 2026-12-14): the installed apps fill `left-1`…`left-8` and `bottom-1` in
+    /// `suiteOrder`, none placed by hand except Stalker on `left-8`, which opens its Controles (the fill skips it);
+    /// record and voice note at the top right (in the Launchpad Pro profile `pad-1-x` is the top row); the favorite
+    /// looks of nüün and Stalker at the bottom left. The `suite.app.open` carry no `color`: the agent paints each app
+    /// with its own (surface §12.4). It only applies by itself to someone without `suitePage` (`writeDefault`); the
+    /// editor offers it over an existing page.
     public static let proposal = SuitePage(mappings: [
-        Mapping(control: "left-1", action: .open, app: "nuun"),
-        Mapping(control: "left-2", action: .open, app: "stalker", url: "stalker://controls"),
+        Mapping(control: "left-8", action: .open, app: "stalker", url: "stalker://controls"),
         Mapping(control: "pad-1-8", action: .appAction, app: "stalker", appAction: "recording.toggle", color: "red"),
         Mapping(control: "pad-1-7", action: .appAction, app: "stalker", appAction: "notes.capture", argument: "toggle",
                 color: "orange"),
     ], fills: [
-        Fill(with: "apps", controls: (3...8).map { "left-\($0)" }),
+        Fill(with: "apps", controls: (1...8).map { "left-\($0)" } + ["bottom-1"], order: suiteOrder),
         Fill(with: "looks", from: ["nuun", "stalker"], controls: ["pad-8-1", "pad-8-2", "pad-8-3", "pad-7-1", "pad-7-2", "pad-7-3"]),
     ])
 
-    /// nüün's own color in `installed/nuun.json` (nu9ve-registry-v1 §10.1); Stalker's is pink.
-    public static let ownColor = "cyan"
+    /// nüün's own color in `installed/nuun.json` (nu9ve-registry-v1 §10.1), one of the nine and unique in the suite
+    /// (decision of 2026-12-14).
+    public static let ownColor = "yellow"
 
     public static let colors = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "white"]
 
@@ -139,7 +147,8 @@ public struct SuitePage: Equatable, Sendable {
             page.mappings.append(mapping)
         }
         page.fills = device["fill"].array.map {
-            Fill(with: $0["with"].string, from: $0["from"].array.map(\.string), controls: $0["controls"].array.map(\.string))
+            Fill(with: $0["with"].string, from: $0["from"].array.map(\.string), controls: $0["controls"].array.map(\.string),
+                 order: $0["order"].array.map(\.string))
         }
         return page
     }
@@ -169,6 +178,7 @@ public struct SuitePage: Equatable, Sendable {
             device["fill"] = .array(fills.map { fill in
                 var entry: [String: JSONValue] = ["with": .string(fill.with), "controls": .array(fill.controls.map(JSONValue.string))]
                 if fill.with == "looks" { entry["from"] = .array(fill.from.map(JSONValue.string)) }
+                if fill.with == "apps", !fill.order.isEmpty { entry["order"] = .array(fill.order.map(JSONValue.string)) }
                 return .object(entry)
             })
         }
@@ -217,7 +227,8 @@ public struct SuitePage: Equatable, Sendable {
     }
 
     /// The agent's §12.2 rule, as far as nüün can tell without the lights library: the mappings, then `fill` in
-    /// order on the controls no mapping uses. `apps` takes the installed apps no mapping opens, alphabetically; a
+    /// order on the controls no mapping uses. `apps` takes the installed apps no mapping opens: those of `order` first,
+    /// in that order (skipping repeats), then the rest alphabetically; a
     /// `looks` fill marks its controls as «a favorite of these apps» (which favorite is the agent's to resolve).
     /// `colors` are the apps' own colors of `installed/` (`installedColors`): a `suite.app.open` without `color`, and
     /// an app a fill puts, shows that one, as the agent paints it from 0.9.0 (surface §12.4).
@@ -234,14 +245,18 @@ public struct SuitePage: Equatable, Sendable {
             case .look: cells[m.control] = Cell(kind: .look, app: m.app, detail: m.look, color: m.color)
             }
         }
-        let opened = Set(mappings.filter { $0.action == .open }.map(\.app))
+        var opened = Set(mappings.filter { $0.action == .open }.map(\.app))
         for fill in fills {
             let free = fill.controls.filter { cells[$0] == nil }
             switch fill.with {
             case "apps":
-                let apps = installed.filter { !opened.contains($0) }.sorted()
+                let available = Set(installed).subtracting(opened)
+                var apps: [String] = []
+                for app in fill.order where available.contains(app) && !apps.contains(app) { apps.append(app) }
+                apps += available.subtracting(apps).sorted()
                 for (control, app) in zip(free, apps) {
                     cells[control] = Cell(kind: .fillApp, app: app, detail: "", color: colors[app] ?? "")
+                    opened.insert(app)
                 }
             case "looks":
                 for control in free {

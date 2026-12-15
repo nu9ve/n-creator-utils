@@ -16,6 +16,7 @@ struct SuitePageView: View {
     @State private var control: String?
     @State private var problem: String?
     @State private var status = ""
+    @AppStorage("suitePage.proposalDismissed.2026-12-14") private var proposalDismissed = false
 
     private var dirty: Bool { page != saved }
 
@@ -34,6 +35,11 @@ struct SuitePageView: View {
                 }
             }
             if let problem { Nu9veBanner(.warning, message: problem) }
+            if let saved, saved != .proposal, page == saved, !proposalDismissed {
+                Nu9veBanner(.info, message: String(localized: "Hay una página por omisión nueva: las apps de la suite en la columna izquierda, cada una con su color, y Fractos abajo. Aplicarla reemplaza la tuya; revísala y guarda."),
+                            action: Nu9veInlineAction("Ver la de omisión") { page = .proposal; control = nil },
+                            onClose: { proposalDismissed = true })
+            }
             if let current = page {
                 HStack(alignment: .top, spacing: 12) {
                     grid(current).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -42,7 +48,7 @@ struct SuitePageView: View {
                 .frame(maxHeight: .infinity)
                 HStack {
                     Button("Usar la de omisión") { page = .proposal; control = nil }
-                        .help("nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda")
+                        .help("Las apps de la suite en la columna izquierda, en orden alfabético, y Fractos abajo; Stalker abre sus Controles; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda")
                     Button("Quitar la página", role: .destructive) { save(nil) }
                     Spacer()
                     if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
@@ -53,7 +59,7 @@ struct SuitePageView: View {
                 Nu9veEmptyState("Sin página de la suite: con todas las apps cerradas, el Launchpad queda apagado.", systemImage: "square.grid.3x3")
                 HStack {
                     Button("Usar la de omisión") { writeDefault() }.buttonStyle(Nu9veButtonStyle(prominent: true))
-                        .help("nüün y Stalker a la izquierda, luego las apps instaladas; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda")
+                        .help("Las apps de la suite en la columna izquierda, en orden alfabético, y Fractos abajo; Stalker abre sus Controles; grabar y nota de voz arriba a la derecha; escenas favoritas abajo a la izquierda")
                     Button("Empezar vacía") { page = SuitePage() }
                 }
                 Spacer()
@@ -103,14 +109,18 @@ struct SuitePageView: View {
     private func grid(_ current: SuitePage) -> some View {
         let cells = current.preview(installed: installed, colors: appColors)
         return GeometryReader { proxy in
-            let side = max(20, min((proxy.size.width - 9 * 5 - 12) / 9, (proxy.size.height - 8 * 5) / 8))
-            HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 5) { ForEach(1...8, id: \.self) { cell("left-\($0)", cells, side: side, round: true) } }
-                VStack(spacing: 5) {
-                    ForEach(1...8, id: \.self) { row in
-                        HStack(spacing: 5) { ForEach(1...8, id: \.self) { column in cell("pad-\(row)-\(column)", cells, side: side) } }
+            let side = max(20, min((proxy.size.width - 9 * 5 - 12) / 9, (proxy.size.height - 9 * 5 - 12) / 9))
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 5) { ForEach(1...8, id: \.self) { cell("left-\($0)", cells, side: side, round: true) } }
+                    VStack(spacing: 5) {
+                        ForEach(1...8, id: \.self) { row in
+                            HStack(spacing: 5) { ForEach(1...8, id: \.self) { column in cell("pad-\(row)-\(column)", cells, side: side) } }
+                        }
                     }
                 }
+                HStack(spacing: 5) { ForEach(1...8, id: \.self) { cell("bottom-\($0)", cells, side: side, round: true) } }
+                    .padding(.leading, side + 12)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
@@ -258,6 +268,8 @@ struct SuitePageView: View {
                 if fill.with == "looks" {
                     TextField("De las apps", text: Binding(get: { fill.from.joined(separator: ", ") },
                                                            set: { page?.fills[index].from = Self.list($0) }))
+                } else {
+                    order(fill, index: index)
                 }
             }
         }
@@ -266,6 +278,35 @@ struct SuitePageView: View {
             Button("Escenas", systemImage: "plus") { page?.fills.append(.init(with: "looks", from: ["nuun"], controls: [])) }
         }
         .controlSize(.small)
+    }
+
+    /// `order` of an apps fill (surface §12.2, agent 0.10.1): drag to reorder; apps not in it go after, alphabetically.
+    @ViewBuilder private func order(_ fill: SuitePage.Fill, index: Int) -> some View {
+        Text("Orden: arrastra para cambiarlo. Las apps que no están en la lista van después, en orden alfabético.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        List {
+            ForEach(fill.order, id: \.self) { app in
+                HStack {
+                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+                    Text(verbatim: installed.contains(app) ? Tray.appName(app) : "\(Tray.appName(app)) · \(String(localized: "sin instalar"))")
+                        .foregroundStyle(installed.contains(app) ? .primary : .secondary)
+                    Spacer()
+                    Button { page?.fills[index].order.removeAll { $0 == app } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).accessibilityLabel("Quitar \(Tray.appName(app)) del orden")
+                }
+            }
+            .onMove { from, to in page?.fills[index].order.move(fromOffsets: from, toOffset: to) }
+        }
+        .frame(height: CGFloat(max(1, fill.order.count)) * 26 + 8)
+        let missing = Array(Set(installed + SuitePage.suiteOrder).subtracting(fill.order)).sorted()
+        if !missing.isEmpty {
+            Menu("Añadir al orden") {
+                ForEach(missing, id: \.self) { app in
+                    Button(Tray.appName(app)) { page?.fills[index].order.append(app) }
+                }
+            }
+            .controlSize(.small).fixedSize()
+        }
     }
 
     private static func list(_ text: String) -> [String] {
