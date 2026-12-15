@@ -18,7 +18,9 @@ let package = Package(
                                                  .product(name: "Nu9veAccount", package: "swift"),
                                                  .product(name: "Nu9veJSON", package: "swift"),
                                                  // Nu9veSound (nu9ve/core): the sound settings of the Appearance record.
-                                                 .product(name: "Nu9veSound", package: "swift")]),
+                                                 .product(name: "Nu9veSound", package: "swift"),
+                                                 // Nu9veCommands (nu9ve/core): nüün's catalog (nu9ve-commands-v1), menu and keys.
+                                                 .product(name: "Nu9veCommands", package: "swift")]),
         // NuMacShell (nu9ve/core): the square window, the bar of the three commons, About and the app's identity.
         // Nu9veAction and Nu9veActionProgress (nu9ve/core): the record of a long action and its common view.
         .executableTarget(name: "Nuun", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
@@ -39,7 +41,8 @@ let package = Package(
                                                        .product(name: "Nu9veWorkspaceUI", package: "swift"),
                                                        .product(name: "Nu9veAccount", package: "swift"),
                                                        // Nu9veSound (nu9ve/core): interface sounds (nu9ve-sound-v1).
-                                                       .product(name: "Nu9veSound", package: "swift")]),
+                                                       .product(name: "Nu9veSound", package: "swift"),
+                                                       .product(name: "Nu9veCommands", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           .product(name: "NuMacShell", package: "swift"),
                                                           .product(name: "Nu9veAction", package: "swift"),
@@ -52,7 +55,8 @@ let package = Package(
                                                           // The account and its fake agent (core b0128d3), for Ajustes › Cuenta.
                                                           .product(name: "Nu9veAccount", package: "swift"),
                                                           .product(name: "Nu9veAccountTesting", package: "swift"),
-                                                          .product(name: "Nu9veSound", package: "swift")],
+                                                          .product(name: "Nu9veSound", package: "swift"),
+                                                          .product(name: "Nu9veCommands", package: "swift")],
                     exclude: ["Fixtures"])
     ]
 )
