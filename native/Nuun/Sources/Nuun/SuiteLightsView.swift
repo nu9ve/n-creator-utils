@@ -149,7 +149,7 @@ struct SuiteLightsView: View {
 
     private var newLook: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle("Nuevo look")
+            Nu9veSectionHeader("Nuevo look")
             TextField("Nombre", text: $newTitle).textFieldStyle(.roundedBorder)
             Text("Ajusta las luces antes de crearlo: se toma el estado confirmado de las que marques (encendido, brillo y color o temperatura según el foco).")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -166,7 +166,7 @@ struct SuiteLightsView: View {
 
     private var newGroup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle("Nuevo grupo")
+            Nu9veSectionHeader("Nuevo grupo")
             TextField("Nombre", text: $newTitle).textFieldStyle(.roundedBorder)
             Text("Un grupo de la suite puede mezclar marcas: el agente reparte lo que se le pide a cada puente.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -183,7 +183,7 @@ struct SuiteLightsView: View {
 
     @ViewBuilder private func lookInspector(_ look: SuiteLightsLibrary.Look) -> some View {
         let own = editor.draft.own.contains { $0.id == look.id } && !editor.draft.looks.contains { $0.id == look.id }
-        SectionTitle(own ? "Look de nüün" : "Look de la suite")
+        Nu9veSectionHeader(own ? "Look de nüün" : "Look de la suite")
         if own {
             Text("Es propio de nüün (por ejemplo, una escena marcada como favorita en Inicio). Aquí sólo cambia si es favorito.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -235,7 +235,7 @@ struct SuiteLightsView: View {
     }
 
     @ViewBuilder private func groupInspector(_ group: SuiteLightsLibrary.Group) -> some View {
-        SectionTitle("Grupo de la suite")
+        Nu9veSectionHeader("Grupo de la suite")
         TextField("Nombre", text: Binding(get: { group.title }, set: { editor.draft.rename(group: group.id, to: $0) }))
             .textFieldStyle(.roundedBorder)
         Text(verbatim: group.id).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
