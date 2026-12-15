@@ -112,6 +112,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Sonidos de interfaz (`Nu9veSound`) · 2026-12-15
+
+nüün adopta [sonido v1](../vendor/nu9ve-core/contracts/nu9ve-sound-v1.md) con `Nu9veSound` del core ([`Sounds.swift`](../native/Nuun/Sources/Nuun/Sounds.swift), el mismo pegamento que `NoveSounds` de nove). Los ajustes van en `sound` del registro de Apariencia (§7: encendido por omisión, volumen general, mezcla Interfaz/Resultados/Avisos y «Mientras se graba») y se editan en Ajustes › Apariencia. «Silenciar sonidos» está en el menú de la app (⌥⌘S) y en el de la barra, con su estado en el título; la primera vez que suena aparece una línea con Silenciar y Ajustes. Suenan `tab` al cambiar de destino (hacia donde va), el skin nuevo en su voz (`shift`) y el fin de una acción larga (`success` o `error`, también en segundo plano). Calla según la señal de grabación de la suite (`quiet`), los efectos de interfaz del sistema y VoiceOver; en QA no se abre audio. Faltan: más señales (interruptores, hojas, pasos del ingreso), el sonido de tema en los avisos del sistema (necesita el paquete de archivos del core) y la háptica.
+
+Evidencia: `AppearanceSoundTests` (3: omisión, ida y vuelta con los nombres del contrato, lectura campo por campo sin perder otras claves); Swift 170 en verde, también sobre el árbol del commit sin los cambios de otra sesión; `check_localization.py` sin faltantes. No hay build instalada con sonidos ni se escuchó: falta oírlo en los cinco skins, con bocinas y audífonos, y que calle con Stalker grabando (§10, a mano).
+
 ### La página de la suite con las nueve apps · 2026-12-15
 
 Decisión del usuario del 2026-12-14. Con el core en `3f04861` ([surface §12.2](../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md#122-dónde-y-cómo-se-configura), agente 0.10.1), la página por omisión ([`SuitePage.proposal`](../native/Nuun/Sources/NuunCore/SuitePage.swift)) llena `left-1`…`left-8` y `bottom-1` con `{"with": "apps", "order": ["curado", "jiu", "kyu", "neuf", "nove", "nuun", "soundbender", "stalker", "fractos"]}`. Stalker va a mano en `left-8` con `stalker://controls` y el llenado la salta; grabar, nota y luces quedan igual. El color propio de nüün pasa a `yellow`. El editor lee y escribe `order`, lo reordena con arrastre, dibuja la fila de abajo y, sobre una página propia distinta de la omisión, ofrece verla para guardarla («Ahora no» se recuerda). La página del usuario no se cambia sola.
