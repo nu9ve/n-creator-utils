@@ -31,10 +31,9 @@ jobs:
         run: |
           export TMPDIR="$(cd "$TMPDIR" && pwd -P)"
           python -m unittest discover -s tests
-      - name: Golden answers are the ones in git
-        run: |
-          python scripts/engine_golden.py --check
-          python scripts/media_answers.py --check
+      # The golden is frozen since F5 (g): engine_golden.py went with media/, and Rust reads the fixtures in git.
+      - name: Frozen media answers are the ones in git
+        run: python scripts/media_answers.py --check
 
   engine-macos:
     runs-on: macos-15
