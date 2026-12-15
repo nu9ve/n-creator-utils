@@ -344,6 +344,7 @@ private extension NSToolbarItem.Identifier {
 
     @objc func settings() { openSettings("") }
     func openSettings(_ section: String) {
+        NuunSounds.shared.windowOpened()
         if !section.isEmpty { UserDefaults.standard.set(section, forKey: "settingsSection") }
         if settingsWindow == nil {
             let value = ShellWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -375,6 +376,7 @@ private extension NSToolbarItem.Identifier {
 
     /// macos-app-v1 §5: the app's own About, in its theme and skin, fixed size, never restored.
     @objc func showAbout() {
+        NuunSounds.shared.windowOpened()
         if aboutWindow == nil {
             let value = ShellWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 400), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             let title = String(localized: "Acerca de nüün")

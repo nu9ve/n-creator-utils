@@ -69,6 +69,11 @@ import SwiftUI
         play(SoundCue(.tab, direction: new > old ? 1 : -1))
     }
 
+    /// One of nüün's own windows (Ajustes, Acerca de) opens at the person's gesture: `windowOpen` (§2, core 6401bbb).
+    func windowOpened() {
+        play(SoundCue(.windowOpen))
+    }
+
     /// The end of one or more long actions: a failure wins over a success (§2, `jobFailed`/`jobSucceeded`). It also
     /// sounds with nüün in the background (§6).
     func actionsEnded(failed: Bool) {
