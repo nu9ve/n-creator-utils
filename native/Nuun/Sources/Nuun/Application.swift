@@ -4,6 +4,7 @@ import NuMacShell
 import NuunCore
 import Nu9veTheme
 import Nu9veRegistry
+import Nu9veCommands
 import os
 
 private extension NSToolbarItem.Identifier {
@@ -398,84 +399,91 @@ private extension NSToolbarItem.Identifier {
 
     // MARK: Menus and shortcuts
 
+    /// The action of each catalog command (`NuunCommands`), and whether nüün is its target (nil: the responder chain).
+    static let commandActions: [String: (action: Selector, own: Bool)] = [
+        "app.about": (#selector(showAbout), true),
+        "app.settings": (#selector(settings), true),
+        "app.toggle_sounds": (#selector(toggleSounds), true),
+        "app.hide": (#selector(NSApplication.hide(_:)), false),
+        "app.quit": (#selector(quit), true),
+        "file.new_ingest": (#selector(newIngest), true),
+        "file.choose_source": (#selector(chooseSource), true),
+        "file.quick_importer": (#selector(showImporter), true),
+        "file.eject_sd": (#selector(eject), true),
+        "file.close_window": (#selector(NSWindow.performClose(_:)), false),
+        "edit.undo": (Selector(("undo:")), false),
+        "edit.redo": (Selector(("redo:")), false),
+        "edit.cut": (#selector(NSText.cut(_:)), false),
+        "edit.copy": (#selector(NSText.copy(_:)), false),
+        "edit.paste": (#selector(NSText.paste(_:)), false),
+        "edit.select_all": (#selector(NSText.selectAll(_:)), false),
+        "view.home": (#selector(goRoute(_:)), true),
+        "view.ingest": (#selector(goRoute(_:)), true),
+        "view.files": (#selector(goRoute(_:)), true),
+        "view.activity": (#selector(goRoute(_:)), true),
+        "view.disks": (#selector(goRoute(_:)), true),
+        "view.flows": (#selector(goRoute(_:)), true),
+        "view.toggle_compact": (#selector(toggleMode), true),
+        "view.fullscreen": (#selector(NSWindow.toggleFullScreen(_:)), false),
+        "ingest.previous_step": (#selector(previousStep), true),
+        "ingest.next_step": (#selector(nextStep), true),
+        "ingest.review_plan": (#selector(reviewPlan), true),
+        "ingest.apply_plan": (#selector(applyPlan), true),
+        "ingest.cancel": (#selector(cancel), true),
+        "window.minimize": (#selector(NSWindow.performMiniaturize(_:)), false),
+        "window.reset_compact_frame": (#selector(resetCompactFrame), true),
+    ]
+
+    /// nu9ve-commands-v1: the bar is `NuunCommands.menuLayout`, each item's title and keys from its catalog entry and
+    /// its id as `representedObject`. An id without an action here is left out of the bar.
     func installMenus() {
         let bar = NSMenu()
-        func submenu(_ title: String) -> NSMenu {
-            let item = NSMenuItem(); bar.addItem(item)
-            let menu = NSMenu(title: title); item.submenu = menu
-            return menu
+        let catalog = NuunCommands.catalog
+        var windowMenu: NSMenu?
+        for layout in NuunCommands.menuLayout.menus {
+            let parent = NSMenuItem(); bar.addItem(parent)
+            let menu = NSMenu(title: layout.title); parent.submenu = menu
+            for entry in layout.items {
+                switch entry {
+                case .separator: menu.addItem(.separator())
+                case .command(let id):
+                    guard let command = catalog.command(id), let action = Self.commandActions[id] else { continue }
+                    let shortcut = command.shortcut
+                    let item = menu.addItem(withTitle: command.title, action: action.action,
+                                            keyEquivalent: shortcut?.menuKeyEquivalent ?? "")
+                    item.keyEquivalentModifierMask = shortcut?.modifierFlags ?? []
+                    item.representedObject = id
+                    if action.own { item.target = self }
+                default: continue
+                }
+            }
+            if layout.title == NuunCommands.windowGroup { windowMenu = menu }
         }
-        func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0, target: AnyObject? = nil) {
-            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
-            item.keyEquivalentModifierMask = modifiers; item.tag = tag; item.target = target
-        }
-        let app = submenu("nüün")
-        add(app, String(localized: "Acerca de nüün"), #selector(showAbout), "", target: self)
-        add(app, String(localized: "Ajustes…"), #selector(settings), ",", target: self)
-        // nu9ve-sound-v1 §7: Silenciar a un paso, con su estado en el título.
-        add(app, String(localized: "Silenciar sonidos"), #selector(toggleSounds), "s", [.command, .option], target: self)
-        app.addItem(.separator())
-        add(app, String(localized: "Ocultar nüün"), #selector(NSApplication.hide(_:)), "h")
-        add(app, String(localized: "Salir de nüün"), #selector(quit), "q", target: self)
-        let file = submenu(String(localized: "Archivo"))
-        add(file, String(localized: "Nueva ingesta"), #selector(newIngest), "n", target: self)
-        add(file, String(localized: "Elegir fuente…"), #selector(chooseSource), "o", target: self)
-        add(file, String(localized: "Importador rápido…"), #selector(showImporter), "i", target: self)
-        add(file, String(localized: "Expulsar SD"), #selector(eject), "e", target: self)
-        file.addItem(.separator())
-        add(file, String(localized: "Cerrar ventana"), #selector(NSWindow.performClose(_:)), "w")
-        let edit = submenu(String(localized: "Edición"))
-        add(edit, String(localized: "Deshacer"), Selector(("undo:")), "z")
-        add(edit, String(localized: "Rehacer"), Selector(("redo:")), "z", [.command, .shift])
-        edit.addItem(.separator())
-        add(edit, String(localized: "Cortar"), #selector(NSText.cut(_:)), "x")
-        add(edit, String(localized: "Copiar"), #selector(NSText.copy(_:)), "c")
-        add(edit, String(localized: "Pegar"), #selector(NSText.paste(_:)), "v")
-        add(edit, String(localized: "Seleccionar todo"), #selector(NSText.selectAll(_:)), "a")
-        let view = submenu(String(localized: "Ver"))
-        // ⌘4 and ⌘5 keep pointing where Actividad and Espacio always were.
-        let destinations = [String(localized: "Inicio"), String(localized: "Ingreso"), String(localized: "Archivos"), String(localized: "Actividad"), String(localized: "Discos"), String(localized: "Flujos")]
-        for (index, title) in destinations.enumerated() {
-            add(view, title, #selector(goRoute(_:)), String(index + 1), tag: index, target: self)
-        }
-        view.addItem(.separator())
-        add(view, String(localized: "Vista compacta / completa"), #selector(toggleMode), "\\", target: self)
-        add(view, String(localized: "Pantalla completa"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
-        let ingest = submenu(String(localized: "Ingreso"))
-        add(ingest, String(localized: "Paso anterior"), #selector(previousStep), "[", target: self)
-        add(ingest, String(localized: "Siguiente paso"), #selector(nextStep), "]", target: self)
-        add(ingest, String(localized: "Revisar plan"), #selector(reviewPlan), "r", target: self)
-        add(ingest, String(localized: "Ejecutar plan revisado…"), #selector(applyPlan), "\r", target: self)
-        add(ingest, String(localized: "Cancelar operación"), #selector(cancel), ".", target: self)
-        let windowMenu = submenu(String(localized: "Ventana"))
-        add(windowMenu, String(localized: "Minimizar"), #selector(NSWindow.performMiniaturize(_:)), "m")
-        add(windowMenu, String(localized: "Restablecer posición de la ventana compacta"), #selector(resetCompactFrame), "", target: self)
         NSApp.windowsMenu = windowMenu
         NSApp.mainMenu = bar
     }
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        switch menuItem.action {
-        case #selector(reviewPlan): return !model.busy && model.planBlockers.isEmpty
-        case #selector(applyPlan): return !model.busy && model.plan != nil
-        case #selector(eject): return !model.busy && model.selectedCard != nil
-        case #selector(cancel): return model.busy
-        case #selector(previousStep), #selector(nextStep): return model.route == .ingest && !model.ingestLocked
-        case #selector(chooseSource), #selector(newIngest): return !model.ingestLocked
-        case #selector(toggleSounds):
+        let state = NuunCommands.State(busy: model.busy, planBlocked: !model.planBlockers.isEmpty, hasPlan: model.plan != nil,
+                                       hasSelectedCard: model.selectedCard != nil, onIngest: model.route == .ingest,
+                                       ingestLocked: model.ingestLocked)
+        // nu9ve-sound-v1 §7: Silenciar says its state in the title, in the bar and in the status item's menu.
+        if menuItem.action == #selector(toggleSounds) {
             menuItem.title = NuunSounds.shared.muted ? String(localized: "Activar sonidos") : String(localized: "Silenciar sonidos")
-            return true
-        default: return true
         }
+        if let id = menuItem.representedObject as? String { return NuunCommands.enabled(id, in: state) }
+        // The status item's menu has no ids: its «Cancelar operación» is the catalog's.
+        if menuItem.action == #selector(cancel) { return NuunCommands.enabled("ingest.cancel", in: state) }
+        return true
     }
     /// nu9ve-sound-v1 §7: durable, in the Appearance record.
     @objc func toggleSounds() { NuunSounds.shared.toggleMuted() }
     @objc func goRoute(_ sender: NSMenuItem) {
-        switch sender.tag {
-        case 0: model.route = .home
-        case 1: model.route = .ingest
-        case 2: model.open(.files)
-        case 3: model.open(.activity)
-        case 4: model.open(.disks)
+        switch sender.representedObject as? String {
+        case "view.home": model.route = .home
+        case "view.ingest": model.route = .ingest
+        case "view.files": model.open(.files)
+        case "view.activity": model.open(.activity)
+        case "view.disks": model.open(.disks)
         default: model.route = .flows
         }
         if model.presentation != .full { present(.full) } else { show() }
