@@ -350,6 +350,7 @@ struct AccumulationsSheet: View {
     @Environment(\.creatorPalette) private var palette
     @Environment(\.closeSheet) private var dismiss
     @Bindable var model: Model
+    var showNotices = false
     @State private var group = ""
     /// U2: a group from plan.selections; the table shows only its findings. Exclusive with `group`.
     @State private var selection = ""
@@ -366,7 +367,6 @@ struct AccumulationsSheet: View {
             } else if model.accumulationPendingReceipt != nil {
                 compact {
                     Text("Recibo pendiente").font(.headline)
-                    ErrorBanner(model: model)
                     HStack {
                         Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
                         Spacer()
@@ -382,7 +382,7 @@ struct AccumulationsSheet: View {
                     }
                 }
             } else {
-                browse
+                browse.windowNotices(model, visible: showNotices)
             }
         }
         .presentationSizing(.fitted)
@@ -397,6 +397,7 @@ struct AccumulationsSheet: View {
     private func compact<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12, content: content)
             .padding(20)
+            .windowNotices(model, visible: showNotices)
             .frame(idealWidth: 500, maxWidth: 500)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -404,15 +405,14 @@ struct AccumulationsSheet: View {
     private var browse: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Acumulados", subtitle: "Builds, dependencias, cachés y respaldos que crecen solos. Escanear sólo lee; un grupo va a la Papelera sólo después de revisarlo.")
-            ErrorBanner(model: model)
             let data = model.accumulations
             if let release = model.accumulationRelease {
                 AccumulationReleaseReview(model: model, plan: release)
             } else if let data {
                 volumes(data["volumes"].array)
                 if data["state"].string == "none" {
-                    ContentUnavailableView("Sin escanear", systemImage: "shippingbox",
-                                           description: Text("Se leen sólo nombres, tamaños y fechas de tus carpetas de código y de las cachés conocidas. Sólo se abre el .git/config de cada repo, para su remoto."))
+                    Nu9veEmptyState("Se leen sólo nombres, tamaños y fechas de tus carpetas de código y de las cachés conocidas. Sólo se abre el .git/config de cada repo, para su remoto.",
+                                    systemImage: "shippingbox")
                 } else {
                     summary(data)
                     HStack(alignment: .top, spacing: 12) {

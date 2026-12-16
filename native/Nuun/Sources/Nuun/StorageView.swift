@@ -218,7 +218,6 @@ struct ReleaseSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Revisar liberación", subtitle: "Comprueba las copias actuales antes de retirar nada. No se borra sin tu confirmación.")
-            ErrorBanner(model: model)
             if model.runningAction == "release" {
                 ActionProgressScreen(model.actionSnapshot(.action), title: "Liberando copias verificadas",
                                      note: "Cada copia del respaldo se vuelve a verificar y cada original se relee antes de retirarlo. Puedes pausar: lo retirado queda en el registro y se reanuda el mismo plan.")

@@ -18,7 +18,6 @@ struct IngestFlow: View {
             StepBar(model: model, compact: compact).padding(.horizontal, compact ? 14 : 20).padding(.vertical, 10)
             if [.source, .content].contains(model.ingestStep) {
                 VStack(alignment: .leading, spacing: 10) {
-                    ErrorBanner(model: model)
                     if compact {
                         Button { inputOptionsExpanded.toggle() } label: {
                             HStack(spacing: 6) {
@@ -52,7 +51,6 @@ struct IngestFlow: View {
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            ErrorBanner(model: model)
                             if model.ingestStep == .run { RunStep(model: model) }
                             else {
                                 if model.sourceKind != "delivery" {
@@ -227,7 +225,7 @@ struct SourceStep: View {
     let projectFocused: FocusState<Bool>.Binding
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle("Fuente")
+            Nu9veSectionHeader("Fuente")
             if !model.ingestDrafts.isEmpty {
                 Menu("Retomar otro ingreso de esta sesión") {
                     ForEach(model.ingestDrafts.keys.sorted(), id: \.self) { path in
@@ -238,19 +236,12 @@ struct SourceStep: View {
             SourceTiles(model: model, compact: compact)
             StalkerFolderChoice(model: model)
             if !compact {
-                SectionTitle("Proyecto")
+                Nu9veSectionHeader("Proyecto")
                 ProjectField(model: model, compact: false, projectFocused: projectFocused)
             }
             DetailsRow(model: model, compact: compact)
         }.disabled(model.ingestLocked)
     }
-}
-
-struct SectionTitle: View {
-    let title: LocalizedStringKey
-    @Environment(\.creatorPalette) private var palette
-    init(_ title: LocalizedStringKey) { self.title = title }
-    var body: some View { Text(title).font(palette.heading(.headline)) }
 }
 
 struct SourceTiles: View {
@@ -529,7 +520,7 @@ struct DestinationSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                SectionTitle("Destinos")
+                Nu9veSectionHeader("Destinos")
                 Spacer()
                 Button("Cambiar") { model.nextStep() }.buttonStyle(.link)
             }
@@ -629,7 +620,9 @@ struct ContentStep: View {
                 }
             }
             if model.discoveryLoading { HStack { ProgressView().controlSize(.small); Text("Leyendo archivos… Las miniaturas se cargan conforme aparecen.").font(.caption) } }
-            if !model.discoveryError.isEmpty { HStack { Label(model.discoveryError, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning); Button("Reintentar") { model.discover() } } }
+            if !model.discoveryError.isEmpty {
+                Nu9veBanner(.warning, message: model.discoveryError, action: Nu9veInlineAction("Reintentar") { model.discover() })
+            }
             if compact {
                 ImportGrid(model: model, dense: true).frame(minHeight: 92, maxHeight: .infinity).layoutPriority(1)
                 if !model.targetIDs.isEmpty {
@@ -784,7 +777,7 @@ struct DestinationsStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 5) {
-                SectionTitle(model.ingestFromSaveAll ? "Poner al día" : "Ingreso individual")
+                Nu9veSectionHeader(model.ingestFromSaveAll ? "Poner al día" : "Ingreso individual")
                 if !model.source.isEmpty {
                     Label(sourceTitle, systemImage: model.isHandycamArchiveOnly ? "film" : "tray.and.arrow.down")
                         .font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
@@ -802,17 +795,17 @@ struct DestinationsStep: View {
                     ProjectNamePreview(model: model, name: model.project)
                 }
             }
-            SectionTitle("Respaldo")
+            Nu9veSectionHeader("Respaldo")
             VolumeChoices(model: model, role: "archive", selection: $model.archive, allowNone: false)
             if model.isHandycamArchiveOnly {
                 Label("Sólo respaldo · sin copia para editar", systemImage: "externaldrive")
                     .font(.caption).foregroundStyle(.secondary)
             } else if let volume = model.sourceWorkVolume {
-                SectionTitle("Copia para editar")
+                Nu9veSectionHeader("Copia para editar")
                 Label("Esta carpeta ya está en \(volume["name"].string): es su propia copia para editar, así que sólo se respalda.", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
             } else {
-                SectionTitle("Copia para editar")
+                Nu9veSectionHeader("Copia para editar")
                 EditingChoice(model: model, compact: compact)
             }
             if !model.isHandycamArchiveOnly && model.copyChoice != "none" {
@@ -822,7 +815,7 @@ struct DestinationsStep: View {
             if !model.isHandycamArchiveOnly && !model.noWork && !model.volumes.contains(where: { $0["id"].string == model.work && $0["online"].bool }) {
                 Toggle("Esta vez, continuar sin el SSD y respaldar primero", isOn: $model.archiveExceptionConfirmed).toggleStyle(.checkbox)
             }
-            SectionTitle("Después de verificar")
+            Nu9veSectionHeader("Después de verificar")
             if model.waitsForMissionExport || model.ingestPrimaryImportsMissions {
                 ContentMissionBanner(model: model).id("mission-requirement")
             }
@@ -898,7 +891,7 @@ struct ReviewStep: View {
             } else if model.busy {
                 HStack { ProgressView().controlSize(.small); Text(model.message) }
             } else {
-                SectionTitle("Antes de revisar")
+                Nu9veSectionHeader("Antes de revisar")
                 if model.planBlockers.isEmpty {
                     Text("«Preparar plan» calcula rutas y espacio para que los revises.").foregroundStyle(.secondary)
                 } else {

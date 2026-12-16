@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -37,7 +38,6 @@ struct SettingsView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ErrorBanner(model: model)
                     switch section {
                     case "profiles": profiles
                     case "disks": disks
@@ -54,6 +54,7 @@ struct SettingsView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
         }
+        .windowNotices(model, visible: model.settingsOwnsNotices)
         // nu9ve-agent-v1 §5: every time Settings opens, the agent's state again.
         .task { await model.loadSuiteAgent(); account.checkAvailability() }
         .onAppear {
@@ -89,7 +90,7 @@ struct SettingsView: View {
     var disks: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Discos registrados", systemImage: "externaldrive").font(palette.heading(.title3))
-            HStack { Button("Añadir disco de respaldo…") { model.registerVolume(role: "archive") }; Button("Añadir SSD para editar…") { model.registerVolume(role: "work") }; Button("Actualizar estado") { Task { await model.refresh() } } }
+            HStack { Button("Añadir disco de respaldo…") { model.registerVolume(role: "archive") }; Button("Añadir SSD para editar…") { model.registerVolume(role: "work") } }
             Button("Adoptar este disco…") { model.adoptSuiteVolume() }.disabled(model.busy)
             HStack {
                 Text("Nombre de este dispositivo")
@@ -167,7 +168,7 @@ struct SettingsView: View {
             Button("Guardar y redescubrir bibliotecas") { model.watchCaptures() }
             Text("Vacío: biblioteca publicada por Stalker. Una carpeta manual se añade a la actual y a las anteriores.").font(.caption)
             ForEach(model.captureRoots, id: \.self) { Text($0).font(.caption).textSelection(.enabled) }
-            if !model.captureError.isEmpty { Text(model.captureError).font(.caption).foregroundStyle(palette.warning) }
+            if !model.captureError.isEmpty { Nu9veBanner(.warning, message: model.captureError) }
             Divider()
             TextField("Ejecutable de Clipper (para dependencias y reenlace)", text: $model.clipperExecutable)
             Button("Elegir ejecutable Clipper…") {

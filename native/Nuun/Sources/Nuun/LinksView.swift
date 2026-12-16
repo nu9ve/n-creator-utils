@@ -35,7 +35,7 @@ struct LinksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
-            HomeSectionHeader(symbol: "note.text", title: "Notas rápidas", detail: items.isEmpty ? nil : Text(verbatim: "\(items.count)")) {
+            HomeSectionHeader(symbol: "note.text", title: "Notas rápidas", count: items.count) {
                 if expanded {
                     Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
                 } else {

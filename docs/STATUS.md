@@ -172,13 +172,17 @@ Evidencia:
 
 Instalada en la M1 el 13 dic como `d10657429cf2`. Falta abrirla, que migra los enlaces reales, y aceptarla en ventana. No hubo QA visual: abre ventanas y no se pidió. Las capturas del producto no se tocaron.
 
+### Avisos, cabeceras y estados vacíos (U6) · 2026-12-09
+
+La app adopta `Nu9veBanner`, `Nu9veSectionHeader` y `Nu9veEmptyState` del core fijado. La nota del agente y el error general aparecen juntos en la superficie activa, incluida Ajustes o el diálogo abierto. Las listas usan cabeceras con sus conteos y acciones cuando corresponde. Inicio presenta estados vacíos compactos en las cabeceras de Stalker y Tandas. Se retiraron las acciones de actualización redundantes de Stalker y Ajustes → Discos. Pasaron 139 pruebas Swift, localización y QA visual aislada en Windows 9x y Terminal (Proyectos, el diálogo compacto de Acumulados e Inicio). Instalado en la M1 como `eef3e906d6d6`. Falta aceptarlo en ventana. [Tema §8](../vendor/nu9ve-core/contracts/nu9ve-theme-v1.md#8-barras-del-sistema-menús-y-controles).
+
 ### Progreso y recibo de Acumulados · 2026-12-09
 
-Instalado en la M1 como `0fa8f69b7b71`. El envío a la Papelera usa una barra con el conteo de carpetas y muestra la carpeta en curso. La app mueve cada carpeta fuera del hilo de la interfaz y presenta un recibo compacto con lo movido y lo que sigue en su sitio. El registro del recibo se puede reintentar durante la misma sesión. Pasaron 139 pruebas Swift, localización y cuatro capturas de QA con datos de prueba (revisión, progreso, recibo y resultado parcial). Pendiente la aceptación en ventana con la build instalada. [Acumulados](features/storage-map.md#acumulados).
+Instalado en la M1 como `0fa8f69b7b71`. El envío a la Papelera usa una barra con el conteo de carpetas y muestra la carpeta en curso. La app mueve cada carpeta fuera del hilo de la interfaz y presenta un recibo compacto con lo movido y lo que sigue en su sitio. El registro del recibo se puede reintentar durante la misma sesión. Pasaron 139 pruebas Swift, localización y cuatro capturas de QA con datos de prueba (revisión, progreso, recibo y resultado parcial). El usuario confirmó la build instalada. [Acumulados](features/storage-map.md#acumulados).
 
 ### Progreso del recorrido (U7) · 2026-12-09
 
-La vista grande usa `ActionProgressScreen` con `ActionRun` del core. En un lote, la barra muestra el total y debajo se leen el paso y su avance. «Procesando» comparte el cálculo. Un ingreso individual o una página de copia o cierre conserva el avance de su acción. Pasaron las 139 pruebas Swift. Se revisaron las capturas de QA aislada con el skin Windows 9x para un lote en ambas vistas y una copia entre discos en «Procesando». Instalado en la M1 como `0fa8f69b7b71`. Pendiente la aceptación en ventana. [Recorrido](features/flow-runner.md#fase-2--progreso-y-modo-procesando).
+La vista grande usa `ActionProgressScreen` con `ActionRun` del core. En un lote, la barra muestra el total y debajo se leen el paso y su avance. «Procesando» comparte el cálculo. Un ingreso individual o una página de copia o cierre conserva el avance de su acción. Pasaron las 139 pruebas Swift. Se revisaron las capturas de QA aislada con el skin Windows 9x para un lote en ambas vistas y una copia entre discos en «Procesando». Instalado en la M1 como `0fa8f69b7b71`. El usuario confirmó la build instalada. Sigue pendiente la comprobación específica de Resultado y reconexión con Launchpad. [Recorrido](features/flow-runner.md#fase-2--progreso-y-modo-procesando).
 
 ### Acumulados por carpeta y Controladores en tres paneles · 2026-12-09
 

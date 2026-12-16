@@ -12,6 +12,28 @@ private struct ProcessingKey: Equatable {
 
 struct WindowRoot: View {
     @Bindable var model: Model
+
+    private var closureSheetVisible: Bool {
+        model.showClosure && !model.flowRunHostsPages && model.presentation != .processing
+    }
+
+    private var workCopySheet: WorkCopyRequest? {
+        model.flowRunHostsPages || model.presentation == .processing ? nil : model.workCopyRequest
+    }
+
+    private var noticeSurface: NoticeSurface {
+        if model.settingsOwnsNotices { return .settings }
+        if workCopySheet != nil { return .workCopy }
+        if model.showAccumulations { return .accumulations }
+        if closureSheetVisible { return .closure }
+        if model.showRelease { return .release }
+        if model.presentation == .full && model.route == .home {
+            if model.musicReview != nil { return .music }
+            if model.homeDiscardReview != nil && !model.homeLightsExpanded && !model.homeLinksExpanded { return .discard }
+        }
+        return .main
+    }
+
     var body: some View {
         // Skins with their own window draw nüün's bar in the content instead of the toolbar row. Macintosh and
         // Windows 9x put it on their caption, which writes the name once (nu9ve-theme-v1 §8).
@@ -26,6 +48,7 @@ struct WindowRoot: View {
                         .help(sandbox)
                 }
                 SoundNoticeLine { model.openSettings?("appearance") }
+                if noticeSurface == .main { WindowNotices(model: model) }
                 Group {
                     switch model.presentation {
                     case .full: MainView(model: model)
@@ -40,18 +63,23 @@ struct WindowRoot: View {
                     if model.presentation == .processing, model.flowRun?.stage != .applying { model.leaveFlowRunProcessing() }
                 }
             }
-            .skinSheet(isPresented: $model.showRelease) { ReleaseSheet(model: model) }
+            .environment(\.noticeSurface, noticeSurface)
+            .skinSheet(isPresented: $model.showRelease) {
+                ReleaseSheet(model: model).windowNotices(model, visible: noticeSurface == .release)
+            }
             // Fase 4b: inside the run they are its pages (MainView), not sheets.
             // While the window is `processing` (the copy or the closure applying) the sheet waits, and comes back with
             // its result: its state is the model's.
-            .skinSheet(isPresented: Binding(get: { model.showClosure && !model.flowRunHostsPages && model.presentation != .processing },
+            .skinSheet(isPresented: Binding(get: { closureSheetVisible },
                                             set: { if model.presentation != .processing { model.showClosure = $0 } })) {
-                ProjectClosureSheet(model: model)
+                ProjectClosureSheet(model: model).windowNotices(model, visible: noticeSurface == .closure)
             }
-            .skinSheet(isPresented: $model.showAccumulations) { AccumulationsSheet(model: model) }
-            .skinSheet(item: Binding(get: { model.flowRunHostsPages || model.presentation == .processing ? nil : model.workCopyRequest },
+            .skinSheet(isPresented: $model.showAccumulations) {
+                AccumulationsSheet(model: model, showNotices: noticeSurface == .accumulations)
+            }
+            .skinSheet(item: Binding(get: { workCopySheet },
                                      set: { if model.presentation != .processing { model.workCopyRequest = $0 } })) {
-                WorkCopySheet(model: model, request: $0)
+                WorkCopySheet(model: model, request: $0).windowNotices(model, visible: noticeSurface == .workCopy)
             }
         }
         // nu9ve-icon-v1 §6: the core's period bars draw it before the name; nüün's own bar draws it itself.
@@ -206,13 +234,6 @@ struct TitleBarDisks: View {
 struct MainView: View {
     @Bindable var model: Model
     var body: some View {
-        VStack(spacing: 0) {
-            if let note = model.showNote { ShowNoteBar(note: note) { model.showNote = nil } }
-            routeContent
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-    private var routeContent: some View {
         Group {
             switch model.route {
             case .ingest:
@@ -237,21 +258,48 @@ struct MainView: View {
     }
 }
 
-/// The `note` an agent sent with `show_in_app` (MCP §2.1): its own words, verbatim (no Markdown, no links), marked as
-/// the agent's and closable. Nothing in it is acted on.
-struct ShowNoteBar: View {
-    let note: String
-    let close: () -> Void
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "text.bubble").foregroundStyle(.secondary).accessibilityHidden(true)
-            Text("Nota del agente:").font(.callout.weight(.semibold))
-            Text(verbatim: note).font(.callout).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
-            Spacer(minLength: 4)
-            Button(action: close) { Image(systemName: "xmark") }
-                .buttonStyle(.plain).help("Cerrar nota").accessibilityLabel(Text("Cerrar nota"))
+enum NoticeSurface {
+    case main, settings, release, closure, accumulations, workCopy, music, discard
+}
+
+extension EnvironmentValues {
+    @Entry var noticeSurface: NoticeSurface = .main
+}
+
+extension View {
+    func windowNotices(_ model: Model, visible: Bool) -> some View {
+        VStack(spacing: 0) {
+            if visible { WindowNotices(model: model) }
+            self
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+}
+
+/// The global note and error follow the visible dialog. An agent's note stays verbatim (MCP §2.1).
+private struct WindowNotices: View {
+    @Bindable var model: Model
+
+    var body: some View {
+        if model.showNote != nil || !model.error.isEmpty {
+            ViewThatFits(in: .vertical) {
+                notices.fixedSize(horizontal: false, vertical: true)
+                ScrollView { notices }.scrollBounceBehavior(.basedOnSize)
+            }
+            .frame(maxHeight: 150)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12).padding(.top, 8)
+        }
+    }
+
+    private var notices: some View {
+        VStack(spacing: 6) {
+            if let note = model.showNote {
+                Nu9veBanner(.info, message: String(localized: "Nota del agente: \(note)")) { model.showNote = nil }
+            }
+            if !model.error.isEmpty {
+                Nu9veBanner(.danger, message: model.error) { model.error = "" }
+            }
+        }
     }
 }
 
@@ -279,41 +327,24 @@ struct LibraryShell: View {
     }
 }
 
-struct ErrorBanner: View {
-    @Environment(\.creatorPalette) private var palette
-    @Bindable var model: Model
-    var body: some View {
-        if !model.error.isEmpty {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(palette.warning)
-                Text(model.error).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button { model.error = "" } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Descartar")
-            }
-            .padding(10)
-            .background(palette.warningSoft, in: palette.control)
-        }
-    }
-}
-
 struct PageHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
+    var count: Int? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.creatorPalette) private var palette
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(palette.heading(.title2))
-                if let subtitle { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
-            }
-            Spacer()
-            trailing
+        VStack(alignment: .leading, spacing: 2) {
+            Nu9veSectionHeader(title, count: count) { trailing }
+                .environment(\.skinHeadingFont, palette.heading(.title2))
+            if let subtitle { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
         }
     }
 }
 extension PageHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil) { self.init(title: title, subtitle: subtitle) { EmptyView() } }
+    init(title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, count: Int? = nil) {
+        self.init(title: title, subtitle: subtitle, count: count) { EmptyView() }
+    }
 }
 
 struct ActionFooter<Content: View>: View {
@@ -366,12 +397,11 @@ struct LibraryView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PageHeader(title: "Biblioteca", subtitle: "Respaldos verificados y copias para editar") {
+            PageHeader(title: "Biblioteca", subtitle: "Respaldos verificados y copias para editar", count: rows.count) {
                 if !model.pendingCaptures.isEmpty {
                     Button("\(model.pendingCaptures.count) sesiones Stalker pendientes") { model.route = .home }.buttonStyle(.link)
                 }
             }
-            ErrorBanner(model: model)
             HStack {
                 TextField("Buscar proyecto, perfil, cámara o lugar", text: $model.libraryQuery).frame(maxWidth: 360)
                 Picker("Copias para editar", selection: $workFilter) {
@@ -381,7 +411,6 @@ struct LibraryView: View {
                     Text("Omitidas").tag("skipped")
                 }.pickerStyle(.segmented).fixedSize()
                 Spacer()
-                Text("\(rows.count) elementos").font(.caption).foregroundStyle(.secondary)
             }
             if model.runningAction == "deliver" {
                 ActionProgressScreen(model.actionSnapshot(.action), title: "Copiando desde el respaldo",
@@ -398,8 +427,13 @@ struct LibraryView: View {
             }
             .modifier(CreatorListSurface())
             .overlay {
-                if model.assets.isEmpty {
-                    ContentUnavailableView("Biblioteca vacía", systemImage: "square.stack", description: Text("Lo que respaldes desde Ingreso aparecerá aquí."))
+                if rows.isEmpty {
+                    if model.assets.isEmpty {
+                        Nu9veEmptyState("Lo que respaldes desde Ingreso aparecerá aquí.", systemImage: "square.stack",
+                                        action: Nu9veInlineAction("Ingreso") { model.route = .ingest })
+                    } else {
+                        Nu9veEmptyState("Ningún archivo coincide con estos filtros.", systemImage: "line.3.horizontal.decrease.circle")
+                    }
                 }
             }
             }
@@ -432,10 +466,9 @@ struct ActivityView: View {
     @State private var expanded: Set<String> = []
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PageHeader(title: "Actividad", subtitle: "Operaciones recientes, su estado y lo que requiere atención") {
+            PageHeader(title: "Actividad", subtitle: "Operaciones recientes, su estado y lo que requiere atención", count: model.jobs.count) {
                 Button("Actualizar", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
             }
-            ErrorBanner(model: model)
             List(model.jobs, id: \.["id"].string) { job in
                 let id = job["id"].string
                 VStack(alignment: .leading, spacing: 6) {
@@ -488,7 +521,7 @@ struct ActivityView: View {
                 }.padding(.vertical, 4)
             }
             .modifier(CreatorListSurface())
-            .overlay { if model.jobs.isEmpty { ContentUnavailableView("Sin actividad", systemImage: "clock") } }
+            .overlay { if model.jobs.isEmpty { Nu9veEmptyState("Sin actividad", systemImage: "clock") } }
             if !model.releaseHistory.isEmpty {
                 DisclosureGroup("Planes de liberación guardados / reanudar") {
                     ForEach(model.releaseHistory, id: \.["id"].string) { value in

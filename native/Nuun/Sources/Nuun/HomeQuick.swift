@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -16,14 +17,14 @@ struct MusicQuickPanel: View {
         let backup = model.musicCatchupItems.first { $0.id == Model.musicBackupItem }
         let ready = model.musicCatchupItems.filter { $0.blocked == nil }
         let isCollapsed = collapsed?.wrappedValue ?? false
+        let empty = model.downloadBatches.isEmpty && backup == nil && unfinished.isEmpty
         VStack(alignment: .leading, spacing: 6) {
             HomeSectionHeader(symbol: "music.note.list", title: "Tandas", detail: summary(backup: backup, unfinished: unfinished.count),
-                              collapsed: collapsed) {
+                              collapsed: collapsed, loading: refreshing, empty: empty ? "Sin carpetas de audio nuevas" : nil) {
                 if isCollapsed && !ready.isEmpty {
                     Button("Revisar · \(ready.count)") { model.startFlowRun(ready, title: String(localized: "Tandas")) }
                         .controlSize(.small).disabled(model.busy)
                 }
-                if refreshing { ProgressView().controlSize(.small) }
                 SquareIconButton("Destinos de música", systemImage: "slider.horizontal.3") { model.showMusicDestinations = true }
                     .popover(isPresented: $model.showMusicDestinations, arrowEdge: .bottom) { MusicDestinationsForm(model: model) }
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") {
@@ -38,7 +39,6 @@ struct MusicQuickPanel: View {
 
     private func summary(backup: SaveAllItem?, unfinished: Int) -> Text {
         let batches = model.downloadBatches.count
-        if batches == 0 && backup == nil && unfinished == 0 { return Text("Sin carpetas de audio nuevas") }
         var parts: [String] = []
         if batches > 0 { parts.append(String(localized: "\(batches) en Descargas")) }
         if unfinished > 0 { parts.append(String(localized: "\(unfinished) sin terminar")) }

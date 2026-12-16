@@ -16,6 +16,9 @@ struct HomeSectionHeader<Actions: View>: View {
     let title: LocalizedStringKey
     var detail: Text?
     var collapsed: Binding<Bool>?
+    var count: Int? = nil
+    var loading = false
+    var empty: LocalizedStringKey? = nil
     @ViewBuilder var actions: Actions
     var body: some View {
         HStack(spacing: 6) {
@@ -29,20 +32,21 @@ struct HomeSectionHeader<Actions: View>: View {
                 .help(collapsed.wrappedValue ? Text("Abrir") : Text("Plegar"))
                 .accessibilityLabel(collapsed.wrappedValue ? Text("Abrir") : Text("Plegar"))
             }
-            Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true)
-            SectionTitle(title)
-            if let detail { detail.font(.caption).foregroundStyle(.secondary).truncationMode(.tail) }
-            Spacer(minLength: 6)
-            actions
+            if empty == nil { Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true) }
+            Nu9veSectionHeader(title, count: count, loading: loading) {
+                HStack(spacing: 6) {
+                    if let empty {
+                        Nu9veEmptyState(empty, systemImage: symbol, compact: true)
+                            .frame(maxWidth: 235).layoutPriority(-1)
+                    } else if let detail {
+                        detail.font(.caption).foregroundStyle(.secondary).truncationMode(.tail).layoutPriority(-1)
+                    }
+                    actions
+                }
+            }
         }
         .lineLimit(1)
         .frame(minHeight: 24)
-    }
-}
-
-extension HomeSectionHeader where Actions == EmptyView {
-    init(symbol: String, title: LocalizedStringKey, detail: Text? = nil, collapsed: Binding<Bool>? = nil) {
-        self.init(symbol: symbol, title: title, detail: detail, collapsed: collapsed) { EmptyView() }
     }
 }
 

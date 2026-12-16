@@ -329,9 +329,8 @@ struct DisksView: View {
                 Button("Acumulados…", systemImage: "shippingbox") { model.showAccumulations = true }
                     .help("Builds, dependencias, cachés y respaldos que se acumulan. Sólo lee.")
             }
-            ErrorBanner(model: model)
             if !model.storageError.isEmpty {
-                Label(model.storageError, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning).textSelection(.enabled)
+                Nu9veBanner(.warning, message: model.storageError)
             }
             TargetStrip(model: model)
             if let target = model.storageTarget {
@@ -355,8 +354,8 @@ struct DisksView: View {
                     notIndexed(target).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                ContentUnavailableView("Sin discos", systemImage: "externaldrive", description: Text("Registra tus discos en Ajustes o añade una carpeta para ver qué ocupa."))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Nu9veEmptyState("Registra tus discos en Ajustes o añade una carpeta para ver qué ocupa.", systemImage: "externaldrive",
+                                action: Nu9veInlineAction("Ajustes") { model.openSettings?("disks") })
             }
         }
         .padding(.horizontal, 20).padding(.top, 14)
@@ -364,19 +363,19 @@ struct DisksView: View {
         .task { await model.loadStorage() }
     }
     private func notIndexed(_ target: JSONValue) -> some View {
-        ContentUnavailableView {
-            Label(target["online"].bool ? String(localized: "\(model.storageName(target)) aún no se ha analizado") : String(localized: "\(model.storageName(target)) está desconectado"), systemImage: "externaldrive")
-        } description: {
-            if target["builtin"].bool {
-                Text("Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo. Puede tardar varios minutos y macOS puede pedirte permisos.")
-            } else {
-                Text(target["online"].bool ? "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo." : "Conéctalo para analizarlo. Después podrás consultarlo aunque esté guardado.")
-            }
-        } actions: {
-            if target["online"].bool {
-                Button("Analizar") { model.analyze() }.buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(model.storageRunning || model.analysisRunning)
-            }
+        let name = model.storageName(target)
+        let online = target["online"].bool
+        let title = online ? String(localized: "\(name) aún no se ha analizado") : String(localized: "\(name) está desconectado")
+        let detail: String
+        if target["builtin"].bool {
+            detail = String(localized: "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo. Puede tardar varios minutos y macOS puede pedirte permisos.")
+        } else {
+            detail = online ? String(localized: "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo.")
+                : String(localized: "Conéctalo para analizarlo. Después podrás consultarlo aunque esté guardado.")
         }
+        return Nu9veEmptyState(verbatim: "\(title). \(detail)", systemImage: "externaldrive",
+                               action: online ? Nu9veInlineAction("Analizar") { model.analyze() } : nil)
+            .disabled(online && (model.storageRunning || model.analysisRunning))
     }
     private var navigation: some View {
         HStack(spacing: 4) {

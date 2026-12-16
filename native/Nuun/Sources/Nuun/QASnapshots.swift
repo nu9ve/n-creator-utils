@@ -466,6 +466,11 @@ import Nu9veTheme
             NSApp.terminate(nil)
             return
         }
+        if CommandLine.arguments.contains("--qa-u6") {
+            await sharedComponentSnapshots(model, folder: folder)
+            NSApp.terminate(nil)
+            return
+        }
         fixture(model, media: folder.appendingPathComponent("media"))
         let full = NSSize(width: 1180, height: 860), selection = NSSize(width: 780, height: 820), compact = NSSize(width: 440, height: 700)
         model.presentation = .full
@@ -682,6 +687,29 @@ import Nu9veTheme
         await render(SuiteLightsView(editor: editor(), live: false).review, size: NSSize(width: 460, height: 520),
                      to: folder.appendingPathComponent("controllers-lights-review.png"))
         print("QA suite lights written to \(folder.path)")
+    }
+
+    private static func sharedComponentSnapshots(_ model: Model, folder: URL) async {
+        let size = NSSize(width: 980, height: 680)
+        model.presentation = .full
+        model.route = .library
+        model.librarySection = .projects
+        model.showNote = "Revisa el proyecto antes de continuar."
+        model.error = "No se encontró el disco del catálogo de prueba."
+        await render(WindowRoot(model: model), size: size, to: folder.appendingPathComponent("u6-projects.png"))
+
+        model.showAccumulations = true
+        model.accumulationPendingReceipt = [:]
+        await render(WindowRoot(model: model), size: size, to: folder.appendingPathComponent("u6-dialog.png"))
+
+        model.showAccumulations = false
+        model.accumulationPendingReceipt = nil
+        model.showNote = nil
+        model.error = ""
+        model.capturesFrozenForQA = true
+        model.captureError = ""
+        model.route = .home
+        await render(WindowRoot(model: model), size: size, to: folder.appendingPathComponent("u6-home.png"))
     }
 
     /// Render the same dialog host with a reviewed plan, a move in flight and a receipt. No Trash calls.

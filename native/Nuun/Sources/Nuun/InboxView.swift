@@ -21,6 +21,7 @@ struct JobStatusIcon: View {
 /// them in its title bar).
 struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
+    @Environment(\.noticeSurface) private var noticeSurface
     @Bindable var model: Model
     private var lights: HomeLightsStore { model.homeLights }
     var body: some View {
@@ -36,7 +37,6 @@ struct InboxView: View {
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     PageHeader(title: "Inicio") { HomePanelsMenu(workspace: model.homeWorkspace) }
-                    ErrorBanner(model: model)
                     CatchupPanel(model: model)
                     HomeColumns(model: model, workspace: model.homeWorkspace, width: geometry.size.width)
                 }
@@ -68,7 +68,9 @@ struct InboxView: View {
             model.homeDiscardReview = nil
             Task { await model.homeWorkspace.flush() }
         }
-        .skinSheet(item: $model.musicReview) { MusicBatchSheet(model: model, request: $0) }
+        .skinSheet(item: $model.musicReview) {
+            MusicBatchSheet(model: model, request: $0).windowNotices(model, visible: noticeSurface == .music)
+        }
     }
 }
 
@@ -122,6 +124,7 @@ struct Panel: ViewModifier {
 /// A folder only shows up when there is more than one to prepare.
 struct StalkerSection: View {
     @Environment(\.creatorPalette) private var palette
+    @Environment(\.noticeSurface) private var noticeSurface
     @Bindable var model: Model
     var scrolls = true
     /// Folded to its header (Inicio's flows column); nil, it does not fold.
@@ -131,24 +134,25 @@ struct StalkerSection: View {
     private var unassigned: [JSONValue] { model.pendingCaptures.filter { $0["tag"]["name"].string.isEmpty } }
     private var roots: [String] { model.pendingCaptureRoots }
     private var previews: [URL] { model.pendingCaptures.compactMap(model.capturePreviewURL) }
-    private var summary: Text {
-        if model.pendingCaptures.isEmpty { return Text("Sin sesiones pendientes") }
-        let pending = Text("\(model.pendingCaptures.count) pendientes")
-        guard !unassigned.isEmpty else { return pending }
-        return pending + Text(verbatim: " · ") + Text("\(unassigned.count) sin proyecto").foregroundColor(palette.warning)
+    private var summary: Text? {
+        guard !unassigned.isEmpty else { return nil }
+        return Text("\(unassigned.count) sin proyecto").foregroundColor(palette.warning)
     }
     var body: some View {
         let isCollapsed = collapsed?.wrappedValue ?? false
         VStack(alignment: .leading, spacing: 8) {
-            HomeSectionHeader(symbol: "record.circle", title: "Stalker", detail: summary, collapsed: collapsed) {
+            HomeSectionHeader(symbol: "record.circle", title: "Stalker", detail: summary, collapsed: collapsed,
+                              count: model.pendingCaptures.isEmpty ? nil : model.pendingCaptures.count,
+                              empty: model.pendingCaptures.isEmpty && model.captureError.isEmpty ? "Sin sesiones pendientes" : nil) {
                 ForEach(roots, id: \.self) { root in
                     Button(roots.count > 1 ? "Preparar lote · \(URL(fileURLWithPath: root).lastPathComponent) · \(model.pendingSessions(in: root))" : "Preparar lote · \(model.pendingSessions(in: root))") { model.prepareCaptureBatch(root) }
                         .controlSize(.small)
                 }
-                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.captureChanged([]) }
             }
             if !isCollapsed {
-                if !model.captureError.isEmpty { Text(model.captureError).font(.caption).foregroundStyle(palette.warning) }
+                if !model.captureError.isEmpty {
+                    Nu9veBanner(.warning, message: model.captureError, action: Nu9veInlineAction("Reintentar") { model.captureChanged([]) })
+                }
                 if !model.lastTagged.isEmpty && !unassigned.isEmpty {
                     Button("Usar «\(model.lastTagged)» en las \(unassigned.count) sin proyecto") {
                         model.tagCaptures(unassigned, project: model.lastTagged, country: model.country)
@@ -163,7 +167,9 @@ struct StalkerSection: View {
         }
         .modifier(Panel())
         .quickLookPreview($model.quickLookURL, in: previews)
-        .skinSheet(item: $model.homeDiscardReview) { review in DiscardCaptureSheet(model: model, review: review.value) }
+        .skinSheet(item: $model.homeDiscardReview) { review in
+            DiscardCaptureSheet(model: model, review: review.value).windowNotices(model, visible: noticeSurface == .discard)
+        }
     }
 
     private var list: some View {

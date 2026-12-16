@@ -1,3 +1,4 @@
+import NuMacShell
 import AppKit
 import SwiftUI
 import NuunCore
@@ -325,7 +326,7 @@ struct FlowNow: View {
     let items: [SaveAllItem]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Ahora")
+            Nu9veSectionHeader("Ahora")
             if items.isEmpty {
                 Text("Nada pendiente en este flujo.").font(.callout).foregroundStyle(.secondary)
             }
@@ -355,7 +356,7 @@ struct FlowDisksAndGaps: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Discos")
+                Nu9veSectionHeader("Discos")
                 if flow.disks.isEmpty {
                     Text("Ningún disco por ahora.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -366,7 +367,7 @@ struct FlowDisksAndGaps: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .modifier(Panel())
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Falta")
+                Nu9veSectionHeader("Falta")
                 if flow.gaps.isEmpty {
                     Text("Nada pendiente de construir o probar.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -593,7 +594,7 @@ struct FinalsRetirementSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            SectionTitle("Retiro editorial de Clipper")
+            Nu9veSectionHeader("Retiro editorial de Clipper")
             Label(clipperAvailable ? "Clipper disponible" : "Clipper no detectado",
                   systemImage: clipperAvailable ? "checkmark.circle" : "questionmark.circle")
                 .font(.caption).foregroundStyle(.secondary)
@@ -614,7 +615,7 @@ struct FinalsFolders: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                SectionTitle("Carpetas de finales")
+                Nu9veSectionHeader("Carpetas de finales")
                 if !(model.finals?["archive"].string ?? "").isEmpty { Text("contra \(model.finals?["archive"].string ?? "")").font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 if model.finalsChecking { ProgressView().controlSize(.small) }

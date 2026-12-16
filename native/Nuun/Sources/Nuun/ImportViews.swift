@@ -243,7 +243,9 @@ struct ImportGrid: View {
         }
         .overlay {
             if model.visibleUnits.isEmpty && !model.discoveryLoading {
-                ContentUnavailableView("Sin archivos disponibles", systemImage: "photo.stack", description: Text(model.source.isEmpty ? "Elige una fuente para comenzar." : !model.contentLoaded ? "Pulsa «Inspeccionar» para ver sus archivos." : "No hay archivos de este tipo o capturas terminadas nuevas."))
+                Nu9veEmptyState(model.source.isEmpty ? "Elige una fuente para comenzar."
+                               : !model.contentLoaded ? "Pulsa «Inspeccionar» para ver sus archivos."
+                               : "No hay archivos de este tipo o capturas terminadas nuevas.", systemImage: "photo.stack")
             }
         }
         .onTapGesture { focused = true }

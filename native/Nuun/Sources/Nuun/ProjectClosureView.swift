@@ -162,7 +162,6 @@ struct ProjectClosureSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PageHeader(title: "Completar y liberar", subtitle: LocalizedStringKey(title))
-            ErrorBanner(model: model)
             if model.closureReviewing {
                 ActionProgressScreen(model.actionSnapshot(.closure), title: "Preparando revisión del cierre",
                                      note: "nüün está leyendo los archivos para verificar sus huellas. Las copias y retiradas empiezan al aplicar el plan.")

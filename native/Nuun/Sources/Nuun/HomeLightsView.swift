@@ -31,10 +31,10 @@ struct HomeLightsSection: View {
                         }
                     }
                 } else {
-                    Text("No hay luces disponibles").foregroundStyle(.secondary)
+                    Nu9veEmptyState("No hay luces disponibles", systemImage: "lightbulb.slash", compact: true)
                 }
                 if let error = store.error {
-                    Text(lightsErrorText(error)).font(.caption).foregroundStyle(palette.warning).textSelection(.enabled).lineLimit(3)
+                    Nu9veBanner(.warning, message: lightsErrorText(error))
                 }
                 skips
             }
@@ -65,8 +65,8 @@ struct HomeLightsSection: View {
 
     private var header: some View {
         HomeSectionHeader(symbol: "lightbulb.2", title: "Luces",
-                          detail: Text(lit == 0 ? String(localized: "Todas apagadas") : String(localized: "\(lit) encendidas"))) {
-            if store.busy { ProgressView().controlSize(.small) }
+                          detail: Text(lit == 0 ? String(localized: "Todas apagadas") : String(localized: "\(lit) encendidas")),
+                          loading: store.busy) {
             if expanded {
                 Button(showCatalog ? "Volver a focos" : "Configurar escenas", systemImage: "star") {
                     showCatalog.toggle()
@@ -156,7 +156,7 @@ struct HomeLightsSection: View {
         if showCatalog && editorSession == nil {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    SectionTitle("Escenas")
+                    Nu9veSectionHeader("Escenas")
                     Spacer()
                     Button("Nuevo preset", systemImage: "plus") { Task { await openEditor(for: nil) } }
                 }
@@ -246,7 +246,7 @@ struct HomeLightsSection: View {
             @Bindable var session = session
             let d = session.draft
             VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(d.id == nil ? "Nuevo preset" : "Editar preset")
+                Nu9veSectionHeader(d.id == nil ? "Nuevo preset" : "Editar preset")
                 Text("Se guarda como look de la suite: lo ven Stalker y las demás apps.").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 TextField("Nombre", text: $session.draft.title).textFieldStyle(.roundedBorder)

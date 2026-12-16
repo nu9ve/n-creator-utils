@@ -117,9 +117,14 @@ private extension NSToolbarItem.Identifier {
         return true
     }
     func windowDidBecomeKey(_ notification: Notification) {
-        guard notification.object as? NSWindow === window, model.route == .home,
+        let key = notification.object as? NSWindow
+        model.settingsOwnsNotices = key === settingsWindow
+        guard key === window, model.route == .home,
               model.presentation == .full else { return }
         Task { await model.checkConversationUpdates() }
+    }
+    func windowDidResignKey(_ notification: Notification) {
+        if notification.object as? NSWindow === settingsWindow { model.settingsOwnsNotices = false }
     }
 
     // MARK: Main window
@@ -296,10 +301,12 @@ private extension NSToolbarItem.Identifier {
         proposedOptions.subtracting(.autoHideToolbar)
     }
     func windowWillEnterFullScreen(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
         if model.presentation != .full { model.presentation = .full }
         applyWindowBehavior(.full)
     }
     func windowDidEnterFullScreen(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
         flattenFullScreenToolbar()
         // AppKit can rebuild the overlay after the transition settles.
         Task { @MainActor in try? await Task.sleep(for: .milliseconds(400)); self.flattenFullScreenToolbar() }
@@ -330,6 +337,7 @@ private extension NSToolbarItem.Identifier {
         fill.layer?.backgroundColor = barWindow.backgroundColor.cgColor
     }
     func windowDidExitFullScreen(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
         window?.toolbar?.items.first?.view?.superview?.superview?.subviews
             .filter { $0.identifier == NSUserInterfaceItemIdentifier("nuun.fullscreen.fill") }.forEach { $0.removeFromSuperview() }
         if let mode = pendingMode { pendingMode = nil; present(mode) }
@@ -349,6 +357,7 @@ private extension NSToolbarItem.Identifier {
         if settingsWindow == nil {
             let value = ShellWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             value.title = String(localized: "Ajustes de nüün"); value.isReleasedWhenClosed = false
+            value.delegate = self
             value.minSize = NSSize(width: 620, height: 440)
             let title = String(localized: "Ajustes de nüün")
             let host = NSHostingView(rootView: SkinnedWindow(title: title, barRow: { $0.captionHeight == 0 }, bar: {

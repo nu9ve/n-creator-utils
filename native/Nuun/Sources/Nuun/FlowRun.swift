@@ -687,7 +687,7 @@ struct FlowRunView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         PageHeader(title: LocalizedStringKey(run.title), subtitle: "Un paso a la vez. Nada se mueve hasta «Aplicar».") { EmptyView() }
                         if let failure = run.failure {
-                            Label(failure, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
+                            Nu9veBanner(.warning, message: failure)
                         }
                         FlowRunStepPage(model: model, item: item, run: run).background(padMark(item.id))
                     }
@@ -698,7 +698,7 @@ struct FlowRunView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     PageHeader(title: LocalizedStringKey(run.title), subtitle: subtitle(run.stage)) { EmptyView() }
                     if let failure = run.failure {
-                        Label(failure, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
+                        Nu9veBanner(.warning, message: failure)
                     }
                     if let notice = run.notice {
                         Label(notice, systemImage: "checkmark.circle").font(.callout).foregroundStyle(.secondary)
@@ -731,7 +731,7 @@ struct FlowRunView: View {
                     }
                     let others = model.flowRunOthers
                     if run.stage == .review && !others.isEmpty {
-                        SectionTitle("Otros pendientes").padding(.top, 6)
+                        Nu9veSectionHeader("Otros pendientes").padding(.top, 6)
                         ForEach(others) { item in
                             HStack(spacing: 8) {
                                 PadBadge(model: model, id: item.id)

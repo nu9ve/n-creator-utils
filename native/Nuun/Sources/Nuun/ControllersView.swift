@@ -2,6 +2,7 @@ import Foundation
 import Nu9veMIDI
 import Nu9veRecording
 import Nu9veSurface
+import NuMacShell
 import NuunCore
 import SwiftUI
 
@@ -90,13 +91,10 @@ struct ControllersView: View {
                 }
             }
             if state.folder == nil {
-                Label("Los mapas de controladores están desactivados: NU9VE_CONTROLLERS_DIR no es una ruta absoluta.", systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(palette.warning)
+                Nu9veBanner(.warning, message: String(localized: "Los mapas de controladores están desactivados: NU9VE_CONTROLLERS_DIR no es una ruta absoluta."))
                 Spacer()
             } else if state.overview.mapCount == 0 && !showSuitePage && !showLights {
-                ContentUnavailableView("Ninguna app tiene mapas de controladores", systemImage: "slider.horizontal.3",
-                                       description: Text("Cuando una app de la suite guarde su mapa, aparece aquí con sus controles."))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Nu9veEmptyState("Cuando una app de la suite guarde su mapa, aparece aquí con sus controles.", systemImage: "slider.horizontal.3")
                 if let catchup { CatchupToggle(surface: catchup).modifier(Panel(padding: 10)) }
                 Button("Página de la suite", systemImage: "square.grid.3x3") { showSuitePage = true }
                 if lights.isAvailable { Button("Luces de la suite", systemImage: "lightbulb.2") { showLights = true } }

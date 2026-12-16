@@ -288,7 +288,7 @@ struct WorkCopySheet: View {
             }
             if let plan, done == nil { review(plan) }
             if let done { result(done) }
-            if !failure.isEmpty { Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning).textSelection(.enabled) }
+            if !failure.isEmpty { Nu9veBanner(.warning, message: failure) }
             Spacer(minLength: 0)
             HStack {
                 if inFlight { ProgressView().controlSize(.small) }

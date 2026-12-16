@@ -1,3 +1,4 @@
+import NuMacShell
 import SwiftUI
 import NuunCore
 
@@ -29,8 +30,7 @@ struct ProjectsView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PageHeader(title: "Proyectos", subtitle: "Qué tienes, en qué estado y cuánto tiene ligado")
-            ErrorBanner(model: model)
+            PageHeader(title: "Proyectos", subtitle: "Qué tienes, en qué estado y cuánto tiene ligado", count: rows.count)
             HStack {
                 TextField("Buscar proyecto", text: $model.projectsQuery).frame(maxWidth: 260)
                 Picker("Estado", selection: $filter) {
@@ -51,9 +51,11 @@ struct ProjectsView: View {
             .overlay {
                 if rows.isEmpty {
                     if model.projectIndex.isEmpty {
-                        ContentUnavailableView("Sin proyectos", systemImage: "folder", description: Text("Nombra una sesión en Inicio o respalda algo desde Ingreso."))
+                        Nu9veEmptyState("Nombra una sesión en Inicio o respalda algo desde Ingreso.", systemImage: "folder",
+                                        action: Nu9veInlineAction("Inicio") { model.route = .home })
                     } else {
-                        ContentUnavailableView("Nada aquí", systemImage: "line.3.horizontal.decrease.circle", description: Text("Ningún proyecto coincide con este filtro."))
+                        Nu9veEmptyState("Ningún proyecto coincide con este filtro.", systemImage: "line.3.horizontal.decrease.circle",
+                                        action: Nu9veInlineAction("Quitar filtros") { filter = "all"; model.projectsQuery = "" })
                     }
                 }
             }

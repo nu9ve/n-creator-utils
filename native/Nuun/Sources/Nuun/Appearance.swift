@@ -180,6 +180,7 @@ struct CreatorAppearance: ViewModifier {
             // nu9ve-theme-v1 §8: the core's buttons, fields and skin cards read these two.
             .environment(\.skinControls, SkinControlColors(skin: skin, roles: palette.roles))
             .environment(\.skinSurface, SkinSurface(skin: skin, roles: palette.roles))
+            .environment(\.skinHeadingFont, palette.heading(.headline))
             .environment(\.actionProgressStyle, ActionProgressStyle(palette))
             .preferredColorScheme(followsSystem ? nil : palette.dark ? .dark : .light)
     }
