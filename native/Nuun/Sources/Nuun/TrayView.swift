@@ -15,6 +15,7 @@ import NuunCore
     var status = ""
     /// The old links are migrated once, the first time a Bandeja finds them pending (the engine records it).
     @ObservationIgnored private var migrationTried = false
+    @ObservationIgnored private var reads = LatestRead()
     @ObservationIgnored private weak var model: Model?
 
     init(model: Model, kind: String? = nil) {
@@ -24,10 +25,14 @@ import NuunCore
 
     var selected: TrayItem? { page.items.first { $0.id == selectedID } }
 
+    /// Reads the Bandeja for the current filter. Only the newest read lands, so a slow one never covers a later
+    /// one (a filter change and Navi's notice can overlap). Filter, selection and drafts are the view's: kept.
     func load() async {
         guard let client = model?.client else { return }
+        let ticket = reads.begin()
+        let filter = filter
         loading = true
-        defer { loading = false }
+        defer { if reads.isCurrent(ticket) { loading = false } }
         do {
             var page = TrayPage(try await client.call("items_inbox", filter.params))
             if page.migration == "pending", !migrationTried {
@@ -35,10 +40,24 @@ import NuunCore
                 _ = try await client.call("items_migrate")
                 page = TrayPage(try await client.call("items_inbox", filter.params))
             }
-            self.page = page
+            guard reads.isCurrent(ticket) else { return }
+            if self.page != page { self.page = page }
             if let selectedID, !page.items.contains(where: { $0.id == selectedID }) { self.selectedID = nil }
         } catch is CancellationError {
-        } catch { status = error.localizedDescription }
+        } catch { if reads.isCurrent(ticket) { status = error.localizedDescription } }
+    }
+
+    /// While the view is open: read again when Navi says its notes changed, or when nüün comes back to the front
+    /// (a notice can be lost). A burst is one read, a moment after the last notice (inner-core, «Notas móviles»).
+    func follow() async {
+        let signal = TrayChangeSignal([(DistributedNotificationCenter.default(), Tray.naviChanged),
+                                       (NotificationCenter.default, NSApplication.didBecomeActiveNotification)])
+        defer { signal.stop() }
+        for await _ in signal.changes {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            await load()
+        }
     }
 
     /// One write, then the Bandeja again. The answer, or `nil` after showing why it failed.
@@ -153,6 +172,24 @@ enum TrayText {
         [Tray.appName(app), trigger.isEmpty ? "" : self.trigger(trigger), at.isEmpty ? "" : Timestamps.label(at)]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
+
+    /// What a row calls an element: its label, or «Nota de voz» while its text has not come.
+    static func label(_ item: TrayItem) -> String {
+        item.untranscribedVoice ? String(localized: "Nota de voz sin texto") : item.label
+    }
+
+    /// The app as a row names it: «Navi · móvil» for what a phone wrote.
+    static func source(_ item: TrayItem) -> String {
+        item.mobile ? "\(Tray.appName(item.app)) · \(String(localized: "móvil"))" : Tray.appName(item.app)
+    }
+
+    /// A row's origin. A phone's note says where it came from and when it was captured; «ventana» would be the
+    /// phone's window, not one of this Mac's, so its trigger is left out.
+    static func origin(_ item: TrayItem) -> String {
+        item.mobile ? [source(item), item.shownAt.isEmpty ? "" : Timestamps.label(item.shownAt)]
+                          .filter { !$0.isEmpty }.joined(separator: " · ")
+                    : origin(app: item.app, trigger: item.trigger, at: item.createdAt)
+    }
 }
 
 /// Biblioteca → Bandeja: notes, links, ideas and sounds of every app, filtered by kind, profile and project.
@@ -195,6 +232,7 @@ struct TrayView: View {
             guard !Task.isCancelled else { return }
             await store.load()
         }
+        .task { await store.follow() }
     }
 }
 
@@ -318,9 +356,9 @@ struct TrayRow: View {
                 .foregroundStyle(item.favorite ? palette.accentText : Color.secondary)
                 .accessibilityLabel(TrayText.kind(item.kind))
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.label).lineLimit(2).strikethrough(item.done)
+                Text(TrayText.label(item)).lineLimit(2).strikethrough(item.done)
                     .foregroundStyle(item.done ? palette.muted : palette.ink)
-                Text(verbatim: TrayText.origin(app: item.app, trigger: item.trigger, at: item.createdAt))
+                Text(verbatim: TrayText.origin(item))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if !item.project.isEmpty || !item.tags.isEmpty {
                     Text(verbatim: ([item.project] + item.tags.map { "#\($0)" }).filter { !$0.isEmpty }.joined(separator: "  "))
@@ -356,7 +394,7 @@ struct TrayDetail<Extra: View>: View {
                 Spacer()
                 SquareIconButton("Cerrar", systemImage: "xmark") { store.selectedID = nil }
             }
-            Text(item.label).font(.headline).textSelection(.enabled)
+            Text(TrayText.label(item)).font(.headline).textSelection(.enabled)
             origin
             if item.voice || !item.audioPath.isEmpty {
                 AudioClipView(path: item.audioPath, duration: item.duration)
@@ -387,7 +425,7 @@ struct TrayDetail<Extra: View>: View {
             extra()
             actions
             if !item.own {
-                Text("Es de \(Tray.appName(item.app)): nüün le agrega anotaciones y la app dueña lo edita o lo borra.")
+                Text("Es de \(TrayText.source(item)): nüün le agrega anotaciones y la app dueña lo edita o lo borra.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -407,12 +445,15 @@ struct TrayDetail<Extra: View>: View {
 
     private var origin: some View {
         VStack(alignment: .leading, spacing: 3) {
-            LabeledContent("App", value: Tray.appName(item.app))
+            LabeledContent("App", value: TrayText.source(item))
             if !item.trigger.isEmpty {
                 LabeledContent("Disparador", value: item.command.isEmpty ? TrayText.trigger(item.trigger)
                                                                           : "\(TrayText.trigger(item.trigger)) · \(item.command)")
             }
-            if !item.createdAt.isEmpty { LabeledContent("Hora", value: Timestamps.label(item.createdAt)) }
+            if !item.shownAt.isEmpty { LabeledContent(item.mobile ? "Grabada" : "Hora", value: Timestamps.label(item.shownAt)) }
+            if item.mobile, !item.capturedAt.isEmpty, !item.createdAt.isEmpty {
+                LabeledContent("Llegó a esta Mac", value: Timestamps.label(item.createdAt))
+            }
             if !item.profileID.isEmpty { LabeledContent("Perfil", value: item.profileID) }
         }
         .font(.caption)

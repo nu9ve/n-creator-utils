@@ -91,6 +91,7 @@ struct LinksView: View {
             guard !Task.isCancelled else { return }
             await store.load()
         }
+        .task { await store.follow() }
         .onChange(of: expanded) { _, now in
             if !now { store.filter = TrayFilter(); store.selectedID = nil; reviewing = false }
         }
@@ -111,10 +112,10 @@ struct LinksView: View {
                         Image(systemName: Tray.symbol(kind: item.kind, voice: item.voice, favorite: item.favorite))
                             .font(.caption)
                             .foregroundStyle(item.favorite || item.pinned ? palette.accentText : Color.secondary)
-                        Text(item.label).lineLimit(1).truncationMode(.middle)
+                        Text(TrayText.label(item)).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 4)
                         if !item.own {
-                            Text(verbatim: Tray.appName(item.app)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(verbatim: TrayText.source(item)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         } else if !item.browserProfile.isEmpty {
                             Text(item.browserProfile).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }

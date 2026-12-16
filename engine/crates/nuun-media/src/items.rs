@@ -1301,6 +1301,138 @@ mod tests {
         assert!(!log.contains("reference\""), "{log}");
     }
 
+    /// Navi's receiver on this Mac (inner-core «Notas móviles», 2026-12-16): the audio first, then the same element
+    /// with its text. The Bandeja shows one mobile row through both, beside a note of nüün's with the same id, never
+    /// changes Navi's folder, and drops the note once Navi deletes it.
+    #[test]
+    fn inbox_follows_a_mobile_navi_note_without_touching_it() {
+        let s = setup();
+        let root = items_root(&s.home);
+        let navi = Writer::open(&root, "navi").unwrap();
+        let mut fields = Map::new();
+        fields.insert("privacy".into(), json!("personal"));
+        fields.insert("tags".into(), json!(["source:mobile"]));
+        fields.insert(
+            "source".into(),
+            json!({"trigger": "ui", "command": "notes.capture"}),
+        );
+        fields.insert(
+            "files".into(),
+            json!([{"role": "audio", "path": "/tmp/navi/Notes/m7/audio.m4a", "sha256": null, "bytes": 2048}]),
+        );
+        fields.insert(
+            "body".into(),
+            json!({"input": "voice", "mobile_id": "6F0E", "captured_at": "2026-12-16T17:58:00Z"}),
+        );
+        let first = navi.create("note", fields).unwrap();
+        let id = first["id"].as_str().unwrap().to_owned();
+        let mobile = |answer: &Value| -> Vec<Value> {
+            answer["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|i| i["app"] == "navi")
+                .cloned()
+                .collect()
+        };
+        let before = inbox(None, &root, &json!({})).unwrap();
+        let rows = mobile(&before);
+        assert_eq!(rows.len(), 1, "{before}");
+        assert_eq!(rows[0]["text"], Value::Null);
+        assert_eq!(rows[0]["voice"], true);
+        assert_eq!(rows[0]["own"], false);
+        assert_eq!(rows[0]["tags"], json!(["source:mobile"]));
+        assert_eq!(rows[0]["body"]["captured_at"], "2026-12-16T17:58:00Z");
+        assert_eq!(rows[0]["audio"]["path"], "/tmp/navi/Notes/m7/audio.m4a");
+
+        let mut text = Map::new();
+        text.insert("text".into(), json!("Comprar cinta"));
+        text.insert("language".into(), json!("es"));
+        text.insert(
+            "body".into(),
+            json!({"input": "voice", "mobile_id": "6F0E", "captured_at": "2026-12-16T17:58:00Z",
+                   "transcript": {"model": "whisper-base", "final": true}}),
+        );
+        navi.update(&id, text).unwrap();
+        // nüün's own note with the very same id: another element, since the key is (app, id) (§5).
+        let mut own = first.as_object().unwrap().clone();
+        own.insert("app".into(), json!(APP));
+        own.insert("seq".into(), json!(1));
+        own.insert("tags".into(), json!([]));
+        own.insert("text".into(), json!("Propia"));
+        own.insert("files".into(), json!([]));
+        own.insert("source".into(), json!({"trigger": "ui"}));
+        own.insert("body".into(), json!({"input": "typed"}));
+        assert_eq!(
+            nu9ve_items::value_problem(&Value::Object(own.clone())),
+            None
+        );
+        let own_log = root.join(APP).join("log");
+        std::fs::create_dir_all(&own_log).unwrap();
+        let month = &first["updated_at"].as_str().unwrap()[..7];
+        std::fs::write(
+            own_log.join(format!("{month}.ndjson")),
+            serde_json::to_string(&Value::Object(own)).unwrap() + "\n",
+        )
+        .unwrap();
+        let on_disk = |dir: &Path| -> BTreeMap<String, Vec<u8>> {
+            walkdir(dir)
+                .into_iter()
+                .map(|p| (p.display().to_string(), std::fs::read(&p).unwrap()))
+                .collect()
+        };
+        let navi_before = on_disk(&root.join("navi"));
+
+        let after = inbox(None, &root, &json!({})).unwrap();
+        let rows = mobile(&after);
+        assert_eq!(rows.len(), 1, "one row through both versions: {after}");
+        assert_eq!(rows[0]["text"], "Comprar cinta");
+        assert_eq!(rows[0]["rev"], 2);
+        assert_eq!(rows[0]["transcript"]["final"], true);
+        let same_id: Vec<&Value> = after["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["id"] == id.as_str())
+            .collect();
+        assert_eq!(same_id.len(), 2, "{after}");
+        assert!(same_id.iter().any(|i| i["app"] == APP && i["own"] == true));
+        // Reading again, with no notice in between, gives the same answer and leaves Navi's files as they were.
+        assert_eq!(
+            inbox(None, &root, &json!({})).unwrap()["items"],
+            after["items"]
+        );
+        assert_eq!(on_disk(&root.join("navi")), navi_before);
+        // Searching finds it by its words; filtering by kind keeps it.
+        assert_eq!(
+            mobile(&inbox(None, &root, &json!({"q": "cinta"})).unwrap()).len(),
+            1
+        );
+        assert_eq!(
+            mobile(&inbox(None, &root, &json!({"kind": "note"})).unwrap()).len(),
+            1
+        );
+
+        navi.delete(&id).unwrap();
+        let gone = inbox(None, &root, &json!({})).unwrap();
+        assert!(mobile(&gone).is_empty(), "{gone}");
+        assert_eq!(gone["items"].as_array().unwrap().len(), 1);
+    }
+
+    fn walkdir(dir: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                out.extend(walkdir(&path));
+            } else if path.file_name().is_some_and(|n| n != "writer.lock") {
+                out.push(path);
+            }
+        }
+        out.sort();
+        out
+    }
+
     #[test]
     fn inbox_joins_folders_by_app_and_id_and_shows_note_links() {
         let s = setup();

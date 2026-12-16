@@ -85,4 +85,71 @@ struct TrayTests {
         #expect(Tray.quickItems(page.items).map(\.id) == ["nuun/a1"])
         #expect(Tray.quickItems(page.items, limit: 0).isEmpty)
     }
+
+    // MARK: Navi's mobile notes (inner-core «Notas móviles», 2026-12-16)
+
+    /// The two versions Navi's receiver leaves for one recording: the audio first, then the same id with its text.
+    private func naviNote(text: String?) throws -> TrayItem {
+        let words = text.map { "\"\($0)\"" } ?? "null"
+        return TrayItem(try JSONValue.parse(Data("""
+        {"app": "navi", "id": "m7", "kind": "note", "own": false, "title": null, "text": \(words),
+         "tags": ["source:mobile"], "done": false, "pinned": false, "project": null, "profile_id": null,
+         "created_at": "2026-12-16T18:00:05Z", "updated_at": "2026-12-16T18:00:09Z",
+         "source": {"trigger": "ui", "command": "notes.capture"}, "urls": [], "url": null, "favorite": false,
+         "voice": true, "duration_s": 3.2, "audio": {"role": "audio", "path": "/tmp/navi/Notes/m7/audio.m4a"},
+         "transcript": {"model": null, "final": null}, "annotated_by": [],
+         "body": {"input": "voice", "mobile_id": "6F0E", "captured_at": "2026-12-16T17:58:00Z"}}
+        """.utf8)))
+    }
+
+    @Test func aPhonesNoteIsMobileAndShowsWhenItWasCaptured() throws {
+        let note = try naviNote(text: nil)
+        #expect(note.mobile && Tray.appName("navi") == "Navi")
+        #expect(note.capturedAt == "2026-12-16T17:58:00Z" && note.shownAt == note.capturedAt)
+        // Before its text arrives it still shows, by its audio, and never by its id.
+        #expect(note.untranscribedVoice && note.audioPath == "/tmp/navi/Notes/m7/audio.m4a")
+        let heard = try naviNote(text: "Comprar cinta")
+        #expect(!heard.untranscribedVoice && heard.label == "Comprar cinta" && heard.id == note.id)
+        // A note of this Mac keeps its own time and is not mobile.
+        let page = TrayPage(try answer())
+        #expect(page.items.allSatisfy { !$0.mobile && $0.shownAt == $0.createdAt })
+    }
+
+    @Test func aBurstOfNoticesIsOneReadAndStopEndsIt() async {
+        let center = NotificationCenter()
+        let other = Notification.Name("app.example.unrelated")
+        let signal = TrayChangeSignal([(center, Tray.naviChanged)])
+        for _ in 0..<3 { center.post(name: Tray.naviChanged, object: nil) }
+        center.post(name: other, object: nil)
+        signal.stop()
+        // Posted after stop: not heard.
+        center.post(name: Tray.naviChanged, object: nil)
+        var reads = 0
+        for await _ in signal.changes { reads += 1 }
+        #expect(reads == 1)
+    }
+
+    @Test func aNoticeDuringAReadLeavesExactlyOneMore() async {
+        let center = NotificationCenter()
+        let signal = TrayChangeSignal([(center, Tray.naviChanged)])
+        center.post(name: Tray.naviChanged, object: nil)
+        var iterator = signal.changes.makeAsyncIterator()
+        _ = await iterator.next()
+        // While that read runs, the audio and then the text arrive.
+        center.post(name: Tray.naviChanged, object: nil)
+        center.post(name: Tray.naviChanged, object: nil)
+        signal.stop()
+        var more = 0
+        while await iterator.next() != nil { more += 1 }
+        #expect(more == 1)
+    }
+
+    @Test func onlyTheNewestReadLands() {
+        var reads = LatestRead()
+        let first = reads.begin()
+        let second = reads.begin()
+        // The first answers last: it no longer counts.
+        #expect(!reads.isCurrent(first) && reads.isCurrent(second))
+    }
 }
+

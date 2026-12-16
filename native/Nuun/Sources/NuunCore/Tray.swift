@@ -35,6 +35,12 @@ public struct TrayItem: Identifiable, Equatable, Sendable {
     public let transcriptFinal: Bool?
     /// Who annotated it, in the order the annotations were applied.
     public let annotatedBy: [String]
+    /// A phone wrote it (the `source:mobile` tag, Navi's convention): the app's own receiver on this Mac keeps it.
+    public var mobile: Bool { tags.contains(Tray.mobileTag) }
+    /// When the phone captured it (`body.captured_at`); `createdAt` is when it reached this Mac.
+    public let capturedAt: String
+    /// The time a person reads as the element's: the capture on the phone when there is one.
+    public var shownAt: String { capturedAt.isEmpty ? createdAt : capturedAt }
 
     public init(_ value: JSONValue) {
         app = value["app"].string
@@ -62,6 +68,7 @@ public struct TrayItem: Identifiable, Equatable, Sendable {
         transcriptModel = value["transcript"]["model"].string
         transcriptFinal = { if case .bool(let b) = value["transcript"]["final"] { return b }; return nil }()
         annotatedBy = value["annotated_by"].array.map { $0["app"].string }
+        capturedAt = value["body"]["captured_at"].string
     }
 
     /// What a row shows: its title, else the first line of its text, else its URL.
@@ -73,6 +80,12 @@ public struct TrayItem: Identifiable, Equatable, Sendable {
     }
 
     public var symbol: String { Tray.symbol(kind: kind, voice: voice, favorite: favorite) }
+
+    /// A voice note whose words have not arrived (the audio comes first) or never will (silence, recognition off):
+    /// it still shows, by its audio, instead of by its id.
+    public var untranscribedVoice: Bool {
+        voice && title.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && url.isEmpty && urls.isEmpty
+    }
 }
 
 /// A URL inside a note or an idea, with the element it comes from (Enlaces shows them under the saved links).
@@ -183,9 +196,59 @@ public enum Tray {
         case "atlas": "Atlas"
         case "kyu": "Kyū"
         case "fractos": "Fractos"
+        case "navi": "Navi"
         default: app
         }
     }
+
+    /// The tag a phone's element carries (Navi's convention, kept as one more tag by every reader).
+    public static let mobileTag = "source:mobile"
+
+    /// What Navi's receiver posts, with no object and no data, after it writes a note's audio and again after its text
+    /// (inner-core, «Notas móviles»). Only a reason to read again: it may repeat or be lost.
+    public static let naviChanged = Notification.Name("app.nu9ve.navi.items.changed")
+}
+
+/// Reasons to read the Bandeja again (another app's notice, the app coming back to the front), folded so that a burst
+/// becomes one read: while a read runs, any number of new notices leave exactly one more to do.
+public final class TrayChangeSignal: @unchecked Sendable {
+    public let changes: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+    private var tokens: [(NotificationCenter, NSObjectProtocol)] = []
+    private let lock = NSLock()
+
+    /// Listens to each `(center, name)` from now until `stop()` (or until the reader goes away).
+    public init(_ sources: [(NotificationCenter, Notification.Name)]) {
+        (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let continuation = continuation
+        tokens = sources.map { center, name in
+            (center, center.addObserver(forName: name, object: nil, queue: nil) { _ in continuation.yield() })
+        }
+    }
+
+    public func stop() {
+        lock.lock()
+        let tokens = self.tokens
+        self.tokens = []
+        lock.unlock()
+        for (center, token) in tokens { center.removeObserver(token) }
+        continuation.finish()
+    }
+
+    deinit { stop() }
+}
+
+/// Only the newest read may show: a read that started earlier and answers later never covers a newer one.
+public struct LatestRead: Sendable {
+    private var started = 0
+    public init() {}
+    /// Call before a read; keep the ticket.
+    public mutating func begin() -> Int { started += 1; return started }
+    /// Whether the read with `ticket` is still the newest one.
+    public func isCurrent(_ ticket: Int) -> Bool { ticket == started }
+}
+
+public extension Tray {
 
     /// The annotation of `set` to send for a tag typed by the person: several separated by commas, trimmed, and
     /// only those the element does not have yet. `nil` when there is nothing to add.
