@@ -112,6 +112,12 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Instalada en la M1: U8 a C4 · 2026-12-17
+
+Build `1dc4cc1202ee`, desde `5f4cc5d`, en `~/Applications/nuun.app`. Está firmada con Apple Development, sin notarizar y sin `release_ready`. La anterior se guardó como `603cfa8f.app` en `app-backups`. `codesign --verify --deep --strict` pasó, y el motor instalado anuncia los ocho métodos `code_*`.
+
+Falta la revisión del usuario en la ventana: Inicio (U8), Flujos (U9), Proyectos (U10) y Código (C1 a C4). Para C2, traer, bajar y subir con sus remotos reales de GitHub. Las entradas de abajo que dicen «sin instalar» quedan instaladas con esta build.
+
 ### Proyectos de código: commit desde nüün (C4) · 2026-12-17
 
 [Proyectos de código, C4](features/code-projects.md#6-fases). La tarjeta de un repo con cambios ofrece «Hacer commit…»: eliges las rutas, escribes el mensaje y nüün hace el commit sólo de eso, con tu identidad de git, tus hooks y tu firma. Lo que parece un secreto no se marca solo y pide confirmación; el motor lo rechaza sin `allow_secrets`. No sube nada: subir sigue siendo «Subir». Secretos (S5) y Respaldos (R4) esperan K4 en la suite.
