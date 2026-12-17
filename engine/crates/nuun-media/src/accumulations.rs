@@ -235,7 +235,7 @@ fn repo_of(start: &Path, stop: &Path) -> Option<PathBuf> {
 
 /// U2 (2026-11-27): the repository's remote, `origin` or else the first one, from its `.git/config` (the one file
 /// read besides worktree `gitdir`s). A user name or token in an `https` URL is left out.
-fn repo_remote(repo: &Path) -> Option<String> {
+pub(crate) fn repo_remote(repo: &Path) -> Option<String> {
     let mut git = repo.join(".git");
     if git.is_file() {
         // A worktree: `gitdir: <path>/.git/worktrees/<name>`, whose `commondir` leads to the shared config.

@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **propuesta con decisiones del usuario** (17 dic 2026, [revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Nada está en código. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
+Estado: **C1 en código, sin instalar** (17 dic 2026); C2 a C4 son propuesta con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
 
 ## 1. Lo que pidió el usuario
 
@@ -65,6 +65,15 @@ Cuando hay repos por subir o por bajar, un chip «Código» en «Poner al día»
 | C2 | Fetch, pull fast-forward y push desde la tarjeta, «Actualizar todo», cada 15 minutos con la vista abierta, y el editor o la terminal sólo para lo que no se resuelve | Subir y bajar un repo de prueba desde nüün; uno divergido o que pide contraseña lo dice sin quedarse colgado y ofrece el editor |
 | C3 | Grupos desde cero con sugerencias, el chip de Inicio y la pasada diaria con su aviso | La persona arma sus grupos de cmux; tras un día sin preguntar, nüün avisa de lo que falta subir o bajar |
 | C4 | Commit desde nüün, para no tener que ir a la terminal, y de la suite, Secretos (S5) y Respaldos (R4) en la tarjeta | Un commit con mensaje desde la tarjeta; S5 y R4 según su orden en inner-core |
+
+**C1, cómo quedó (17 dic).** [`code_projects.rs`](../../engine/crates/nuun-media/src/code_projects.rs):
+
+- `code_projects` recorre las raíces elegidas (o, sin elegir, las carpetas de código de siempre que existan, como los acumulados) hasta 6 niveles. Se para en el primer `.git` y no entra en carpetas ocultas, de dependencias ni en enlaces.
+- Por repo devuelve `path`, `name`, `key` (remoto normalizado o ruta), `remote`, `host`, `service` (`github`, `gitlab`, `other`, `local` para un remoto en disco, `none`), `branch`, `upstream`, `ahead`, `behind`, `staged`, `unstaged`, `untracked`, `conflicts`, `last_commit`, `last_fetch` (fecha de `FETCH_HEAD`) y un `state`: `conflict`, `error`, `no_remote`, `no_upstream`, `diverged`, `behind`, `ahead`, `changes` o `clean`.
+- `code_projects_settings` guarda `roots` (null vuelve a las de siempre) y `repos` sueltos en el catálogo.
+- No hay inventario guardado: cada lectura recorre de nuevo, que es barato porque se para en cada repo. Si con muchas raíces resulta lento, se guarda.
+
+En la app, Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene lista o cuadrícula, filtros por estado que sólo salen con repos, insignias, «Sin grupo», «Mostrar en Finder» y el menú «Carpetas».
 
 **Pruebas:** con repos de prueba creados en carpetas temporales (un remoto `--bare` local, ramas adelante, atrás y divergidas, cambios sin commit) y nunca con los repos reales del usuario. Fixtures con `git init` en `tempdir`.
 

@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 61] = [
+const NATIVE: [&str; 63] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -179,6 +179,9 @@ const NATIVE: [&str; 61] = [
     "storage_accumulations",
     "storage_accumulations_scan",
     "storage_accumulations_settings",
+    // C1: the person's git repos, read only and without network; the roots and loose repos in the catalog.
+    "code_projects",
+    "code_projects_settings",
     "storage_accumulations_release_plan",
     "storage_accumulations_release_check",
     "storage_accumulations_released",
@@ -345,6 +348,8 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
         "storage_accumulations_release_check",
         "storage_accumulations_released",
     ]);
+    // C1: which folders hold the person's repos, and the loose ones; only the catalog.
+    writes.push("code_projects_settings");
     // Only the catalog: which conversations may leave, to which disk, and when (the person's decision).
     writes.push("conversations_settings");
     // «No volver a preguntar» for a disk and flow: only the catalog.
@@ -477,7 +482,7 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 31] = [
+const ONCE_READS: [&str; 32] = [
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
     "catalog_snapshots",
     "catalog_snapshot_verify",
@@ -489,6 +494,7 @@ const ONCE_READS: [&str; 31] = [
     "project_keys",
     "suite_profiles",
     "storage_accumulations",
+    "code_projects",
     "suite_adopt_volume",
     "suite_suggestions",
     "conversations_status",
@@ -638,6 +644,8 @@ impl Engine {
                 )
             }
             "storage_accumulations" => nuun_media::accumulations::read(&self.home()),
+            "code_projects" => nuun_media::code_projects::inventory(&self.home(), &user_home()?),
+            "code_projects_settings" => nuun_media::code_projects::settings(&self.home(), params),
             "storage_accumulations_scan" => {
                 nuun_media::accumulations::scan(&self.home(), &user_home()?, isolated, params)
             }

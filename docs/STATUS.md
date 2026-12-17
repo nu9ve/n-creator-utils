@@ -112,6 +112,20 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Proyectos de código (C1) · 2026-12-17
+
+[Proyectos de código §6](features/code-projects.md#6-fases). Es el inventario de los repos de git de la persona, de sólo lectura y sin red:
+
+- **Motor:** `code_projects` y `code_projects_settings`. Se corre `git status --porcelain=v2 --branch` con `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, SSH en modo batch y un tiempo límite de 10 s. La clave del repo es su remoto normalizado.
+- **Pruebas:** 4 de Rust con repos en `tempdir` y un remoto `--bare` local: adelante, atrás, sin remoto, carpetas de dependencias y ocultas ignoradas, raíces elegidas y repos sueltos, más el parser y la clave del remoto.
+- **App:** Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene lista o cuadrícula, filtros por estado sólo con datos, insignias ↑/↓/cambios, «Sin grupo», «Mostrar en Finder» y «Carpetas» (elegir raíces, volver a las de siempre, repos sueltos).
+
+Fetch, pull y push son C2; los grupos, C3. Los dos se presentan como próximos.
+
+Pruebas: `cargo test --workspace` con el `TMPDIR` y la `TZ` de [desarrollo](development.md) en verde (364 de `nuun-media`). Sin ese `TMPDIR`, `project_picks_are_a_kept_read_and_pinning_is_a_write` falla igual que antes de este cambio. Swift 197 en verde, `check_localization.py` sin faltantes, y en Python `test_engine_examples`, `test_nuun_fixture` y `test_suite_storage` en OK.
+
+No se probó contra los repos reales del usuario ni se instaló.
+
 ### Proyectos en lista o cuadrícula (U10) · 2026-12-17
 
 [Revisión de UX §4](features/ux-review-2026-12-17.md#4-biblioteca--proyectos). Biblioteca → Proyectos:

@@ -10,6 +10,9 @@ struct ProjectsView: View {
     /// A profile, kind of material or camera (`ProjectFacets`); empty, all.
     @AppStorage("projectFacet") private var facet = ""
     @AppStorage("projectLayout") private var layout = "list"
+    /// «Medios» (what nüün backs up) or «Código» (C1: the person's git repos), offered once there are repos.
+    @AppStorage("projectsKind") private var kind = "media"
+    private var showsCode: Bool { kind == "code" }
     @State private var expanded: String?
     private let filters: [(String, LocalizedStringKey)] = [("progress", "En progreso"), ("backed_up", "Respaldados"), ("awaiting", "Por publicar"), ("finished", "Terminados"), ("all", "Todos")]
     private func matches(_ item: JSONValue, _ key: String) -> Bool {
@@ -35,19 +38,30 @@ struct ProjectsView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PageHeader(title: "Proyectos", subtitle: "Qué tienes, en qué estado y cuánto tiene ligado", count: rows.count)
+            PageHeader(title: "Proyectos", subtitle: "Qué tienes, en qué estado y cuánto tiene ligado", count: showsCode ? model.codeRepos.count : rows.count)
             HStack {
+                if !model.codeRepos.isEmpty || showsCode {
+                    Picker("Tipo de proyecto", selection: $kind) {
+                        Text("Medios").tag("media")
+                        Text("Código").tag("code")
+                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
                 TextField("Buscar proyecto", text: $model.projectsQuery).frame(maxWidth: 260)
+                if !showsCode {
                 Picker("Estado", selection: $filter) {
                     ForEach(shownFilters, id: \.0) { key, title in Text(title) + Text(" \(count(key))").foregroundStyle(.secondary) }
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 facetMenu
+                }
                 Spacer()
                 Picker("Vista", selection: $layout) {
                     Image(systemName: "list.bullet").help("Lista").tag("list")
                     Image(systemName: "square.grid.2x2").help("Cuadrícula").tag("grid")
                 }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("Vista")
             }
+            if showsCode {
+                CodeProjectsList(model: model, layout: layout)
+            } else {
             ScrollView {
                 if layout == "grid" {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 12)], alignment: .leading, spacing: 12) {
@@ -76,9 +90,14 @@ struct ProjectsView: View {
                     }
                 }
             }
+            }
         }
         .padding(.horizontal, 20).padding(.top, 14)
-        .task { await model.loadSuiteAgent(); await model.loadProjectKeys(); await model.loadProjectLeases() }
+        .task {
+            await model.loadSuiteAgent(); await model.loadProjectKeys(); await model.loadProjectLeases()
+            // Local only (no network): it decides whether «Código» is offered.
+            if model.codeInventory == .null { await model.loadCodeProjects() }
+        }
     }
 
     /// Profiles, kinds and cameras that some project has: nothing is offered that no project has.

@@ -12,6 +12,7 @@ pub mod catalog_snapshots;
 pub mod clipper;
 mod clipper_release;
 pub mod closeout;
+pub mod code_projects;
 #[cfg(target_os = "macos")]
 pub mod collection_release;
 pub mod conversations;

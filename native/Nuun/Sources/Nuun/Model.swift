@@ -220,6 +220,9 @@ enum OperationScope { case ingest, library, space, settings, source }
     var projectIndex: [JSONValue] = [] {
         didSet { if projectIndex != oldValue { projectPicksRevision &+= 1 } }
     }
+    /// C1: `code_projects`, the person's git repos read without network; `.null` until the first read.
+    var codeInventory: JSONValue = .null
+    var codeLoading = false
     /// Project fields ask `project_picks` again when it changes: a pin, a rename, a new tag or overview.
     var projectPicksRevision = 0
     var projectClosures: [JSONValue] = []
