@@ -1118,10 +1118,22 @@ fn working_copy(
     let mut files = Map::new();
     let (mut copied, mut same, mut changed_during, mut links) = (0usize, 0usize, 0usize, 0usize);
     let mut bytes = 0u64;
+    let disk = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    // Listed first, so the measure knows how many files this collection will copy (2026-12-17: the percent
+    // stayed at 0 with no total); the kept ones are settled here and never counted.
+    let mut listed = Vec::new();
     history_files(&origin, k, |path, stamp| {
+        listed.push((path, stamp));
+        Ok(())
+    })?;
+    let mut pending = Vec::new();
+    for (path, stamp) in listed {
         let Some(stamp) = stamp else {
             links += 1;
-            return Ok(());
+            continue;
         };
         let rel = format!("{folder}/{path}");
         let saved = previous.and_then(|p| p.get(&path));
@@ -1133,12 +1145,15 @@ fn working_copy(
         }) {
             same += 1;
             files.insert(path, kept.clone());
-            return Ok(());
+            continue;
         }
-        let disk = target
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default();
+        pending.push((path, rel, saved));
+    }
+    if let Some(progress) = progress.as_deref_mut() {
+        progress.meter.files_total += pending.len();
+        progress.report()?;
+    }
+    for (path, rel, saved) in pending {
         if let Some(progress) = progress.as_deref_mut() {
             progress.meter.holding(&path, k.title, disk, "copy");
             progress.report()?;
@@ -1162,11 +1177,21 @@ fn working_copy(
             Some((verified, false)) => {
                 same += 1;
                 files.insert(path, verified);
+                // Already there after all: it counts as gone through, without a line in the log.
+                if let Some(progress) = progress.as_deref_mut() {
+                    progress.meter.files_done += 1;
+                    progress.report()?;
+                }
             }
-            None => changed_during += 1,
+            None => {
+                changed_during += 1;
+                if let Some(progress) = progress.as_deref_mut() {
+                    progress.meter.files_done += 1;
+                    progress.report()?;
+                }
+            }
         }
-        Ok(())
-    })?;
+    }
     let gone = previous
         .into_iter()
         .flat_map(|p| p.keys())
@@ -1561,9 +1586,11 @@ mod tests {
             (
                 record["action"].as_str(),
                 record["state"].as_str(),
-                record["files_done"].as_u64()
+                record["files_done"].as_u64(),
+                // Known before the copy (2026-12-17), so the percent moves with the files.
+                record["files_total"].as_u64()
             ),
-            (Some("copy"), Some("complete"), Some(2))
+            (Some("copy"), Some("complete"), Some(2), Some(2))
         );
         let manifest = target.join(&folder).join("_nuun/working.json");
         let initial = nu9ve_volumes::stamp(&manifest).unwrap();

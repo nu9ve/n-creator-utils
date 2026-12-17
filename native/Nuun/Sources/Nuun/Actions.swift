@@ -99,8 +99,11 @@ extension Model {
     }
 
     /// What `slot` shows: the monitor's last snapshot, or «Preparando» before the first read.
+    /// Conversations also advance by files (2026-12-17): their records measure bytes, and a few large histories
+    /// kept the percent at 0 while thousands of small files went by (or the working copy had no byte total at all).
     func actionSnapshot(_ slot: ActionSlot) -> ActionSnapshot {
-        actionMonitors[slot]?.snapshot ?? .preparing
+        let snapshot = actionMonitors[slot]?.snapshot ?? .preparing
+        return slot == .conversations ? snapshot.advancingByFiles : snapshot
     }
 
     /// What a step is doing when it has no percentage yet (a closeout copies and checks before it knows its total):
@@ -198,6 +201,20 @@ extension Model {
     }
 }
 
+extension ActionSnapshot {
+    /// The files' fraction when it is ahead of the bytes' one (or the record has no byte total): never lower than
+    /// what the record says, so it never goes back for this reason. A finished action keeps its own closing.
+    var advancingByFiles: ActionSnapshot {
+        guard !display.isFinished, let record, let total = record.filesTotal, total > 0 else { return self }
+        let files = min(Double(min(record.filesDone ?? 0, total)) / Double(total), 0.999)
+        guard files > (fraction ?? 0) else { return self }
+        var copy = self
+        copy.fraction = files
+        copy.percent = max(percent ?? 0, Int(files * 100))
+        return copy
+    }
+}
+
 struct ActionLine: View {
     @Environment(\.creatorPalette) private var palette
     let snapshot: ActionSnapshot
@@ -213,7 +230,12 @@ struct ActionLine: View {
     }
 
     private var text: String {
-        guard let percent = snapshot.percent, let record = snapshot.record, let total = record.overallTotal, total > 0 else { return idle }
+        guard let percent = snapshot.percent, let record = snapshot.record else { return idle }
+        // Advancing by files (ActionSnapshot.advancingByFiles): the count goes with the percent, not the bytes.
+        if let files = record.filesTotal, files > 0, snapshot.fraction != record.fraction {
+            return "\(percent) % · " + String(localized: "\(record.filesDone ?? 0) de \(files) archivos")
+        }
+        guard let total = record.overallTotal, total > 0 else { return idle }
         guard record.unit == .bytes else { return "\(percent) %" }
         return "\(percent) % · " + String(localized: "\(bytesLabel(Double(record.overallDone))) de \(bytesLabel(Double(total)))")
     }
