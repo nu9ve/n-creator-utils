@@ -72,6 +72,11 @@ extension Model {
     var visibleSuiteSuggestions: [JSONValue] {
         suiteSuggestions.filter { !hiddenSuggestions.contains($0["key"].string) }
     }
+    /// The engine's keys behind a row: the conversations' one step holds several suggestions.
+    func suggestionKeys(_ suggestion: JSONValue) -> [String] {
+        let steps = suggestion["steps"].array
+        return steps.isEmpty ? [suggestion["key"].string] : steps.map { $0["key"].string }
+    }
     func hideSuggestion(_ key: String) {
         hiddenSuggestions.insert(key)
         // U1.7: «Ahora no» to a copy between work disks is kept for these changes, so they never open the window again.

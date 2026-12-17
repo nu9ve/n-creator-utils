@@ -41,6 +41,7 @@ struct SaveAllItem: Identifiable {
             case .music(.backup): "Revisar respaldo"
             case .suite(let suggestion):
                 switch suggestion["flow"].string {
+                case "conversations_catchup": "Poner al día"
                 case "conversations_backup": "Respaldar ahora"
                 case "conversations_update": "Actualizar copia"
                 default: "Revisar copia"

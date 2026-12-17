@@ -127,31 +127,58 @@ extension Model {
         return items
     }
 
-    /// The suite's suggestions for the disks that are here: conversations to back up or to copy, work to copy between
-    /// work disks. «Ahora no» hides them until the next disk arrives, as before.
+    /// The suite's suggestions for the disks that are here: conversations to bring up to date, work to copy between
+    /// work disks. «Ahora no» hides them until the next disk arrives, as before. The conversations' suggestions are
+    /// one row (2026-12-17, voice notes): the person sees one thing, «Poner al día las conversaciones».
     var suiteCatchupItems: [SaveAllItem] {
-        visibleSuiteSuggestions.map { suggestion in
+        let suggestions = visibleSuiteSuggestions
+        let conversations = suggestions.filter { $0["flow"].string.hasPrefix("conversations_") }
+        let others = suggestions.filter { !$0["flow"].string.hasPrefix("conversations_") }
+        return (conversations.isEmpty ? [] : [conversationsCatchupItem(conversations)]) + others.map { suggestion in
             let flow = suggestion["flow"].string
-            let title: String, detail: String
-            switch flow {
-            case "conversations_backup":
-                title = String(localized: "Conversaciones sin respaldar")
-                detail = suggestion["archive"]["name"].string
-            case "conversations_update":
-                title = String(localized: "Conversaciones por copiar")
-                detail = suggestion["destination"]["label"].string
-            case "work_copy":
-                title = String(localized: "Trabajo por copiar entre discos")
-                detail = "\(suggestion["source"]["label"].string) → \(suggestion["destination"]["label"].string)"
-            case "work_copy_changed":
-                title = String(localized: "Trabajo nuevo o cambiado entre discos")
-                detail = "\(suggestion["source"]["label"].string) → \(suggestion["destination"]["label"].string)"
-            default:
-                title = String(localized: "La copia de trabajo de tus conversaciones quedó atrás")
-                detail = suggestion["destination"]["label"].string
-            }
+            let title = flow == "work_copy_changed" ? String(localized: "Trabajo nuevo o cambiado entre discos")
+                : String(localized: "Trabajo por copiar entre discos")
+            let detail = "\(suggestion["source"]["label"].string) → \(suggestion["destination"]["label"].string)"
             return SaveAllItem(id: "suite:" + suggestion["key"].string, title: title, detail: detail, action: .suite(suggestion))
         }
+    }
+
+    static let conversationsCatchupKey = "conversations"
+
+    /// One step for the conversations: the engine's suggestions (copies to update on work disks, a backup that is
+    /// due, a working copy behind) under `steps`, copies first. The step also backs up when the backup is set up and
+    /// its disk is here, even if no backup was due (`backup`).
+    func conversationsCatchupItem(_ suggestions: [JSONValue]) -> SaveAllItem {
+        let updates = suggestions.filter { $0["flow"].string == "conversations_update" }
+        let rest = suggestions.filter { $0["flow"].string != "conversations_update" }
+        let backup = !rest.isEmpty || canRunConversations
+        let archive = suggestions.first { $0["flow"].string == "conversations_backup" }?["archive"]["name"].string
+            ?? conversationArchiveName
+        var parts = updates.map { String(localized: "Copia en \($0["destination"]["label"].string)") }
+        if backup, !archive.isEmpty { parts.append(String(localized: "Respaldo en \(archive)")) }
+        let suggestion = JSONValue.object([
+            "flow": .string("conversations_catchup"), "key": .string(Self.conversationsCatchupKey),
+            "steps": .array(updates + rest), "backup": .bool(backup)
+        ])
+        return SaveAllItem(id: "suite:" + Self.conversationsCatchupKey, title: String(localized: "Poner al día las conversaciones"),
+                           detail: parts.joined(separator: " · "), action: .suite(suggestion))
+    }
+
+    /// The backup disk's name for the conversations, as Ajustes chose it.
+    private var conversationArchiveName: String {
+        let id = conversations?["archive"]["id"].string ?? ""
+        return volumes.first { $0["id"].string == id }?["name"].string ?? conversations?["settings"]["archive"].string ?? ""
+    }
+
+    /// The conversations step in order: each copy on a work disk, then the backup (which also refreshes the decided
+    /// working copy). A failure is said on the step, and the rest still goes.
+    func runConversationsCatchup(_ suggestion: JSONValue) async -> String? {
+        var failures: [String] = []
+        for step in suggestion["steps"].array where step["flow"].string == "conversations_update" {
+            if let failure = await updateConversationCopy(step) { failures.append(failure) }
+        }
+        if suggestion["backup"].bool, let failure = await runConversations(when: "now") { failures.append(failure) }
+        return failures.isEmpty ? nil : failures.joined(separator: " · ")
     }
 
     /// Runs from the batch without an ingest plan.
@@ -263,8 +290,12 @@ extension Model {
                 activeScope = nil
             case .suite(let suggestion):
                 // Fase 4b: a failure stays on its step instead of reading «Hecho».
-                let failure = suggestion["flow"].string == "conversations_update"
-                    ? await updateConversationCopy(suggestion) : await runConversations(when: "now")
+                let failure: String?
+                switch suggestion["flow"].string {
+                case "conversations_catchup": failure = await runConversationsCatchup(suggestion)
+                case "conversations_update": failure = await updateConversationCopy(suggestion)
+                default: failure = await runConversations(when: "now")
+                }
                 catchupOutcomes[item.id] = failure ?? ""
             default: break
             }
@@ -296,7 +327,7 @@ extension Model {
         case .suite(let suggestion):
             switch suggestion["flow"].string {
             // Fase 4b: a row's conversations are a one-step run, reviewed and applied in the main window.
-            case "conversations_backup", "conversations_update": startFlowRun([item], title: item.title)
+            case "conversations_catchup", "conversations_backup", "conversations_update": startFlowRun([item], title: item.title)
             default: openWorkCopy(suggestion)
             }
         }
@@ -483,8 +514,9 @@ struct CatchupChipView: View {
                     Button("Ver contenido") { model.previewCard(path) }
                     Button("Expulsar SD de forma segura") { model.eject(path) }.disabled(model.busy)
                 case .suite(let suggestion):
-                    Button("Ahora no") { model.hideSuggestion(suggestion["key"].string) }
-                    Button("No volver a preguntar") { model.silenceSuggestion(suggestion["key"].string) }
+                    // The conversations' row holds several suggestions: each one is hidden or silenced.
+                    Button("Ahora no") { for key in model.suggestionKeys(suggestion) { model.hideSuggestion(key) } }
+                    Button("No volver a preguntar") { for key in model.suggestionKeys(suggestion) { model.silenceSuggestion(key) } }
                 case .job(let id):
                     Button("Descartar aviso; la operación sigue en Actividad") { model.dismissJob(id) }
                 default:
