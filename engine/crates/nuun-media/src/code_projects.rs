@@ -11,7 +11,10 @@
 //! - La clave del repo es su remoto normalizado (`github.com/dueño/repo`), la misma de la bóveda de la suite; sin
 //!   remoto, su ruta.
 //!
-//! Nada aquí hace fetch, pull ni push (C2), ni agrupa (C3).
+//! C2 son tres escrituras, cada una de un repo y por un clic: `fetch` (sólo refs remotas, sin podar), `pull` (sólo
+//! fast-forward, nunca mezcla ni rebasa) y `push` (nunca con force; una rama nueva se publica sólo si se pide). Usan
+//! las credenciales de git y del agente SSH de la persona; si algo pide contraseña, la respuesta dice
+//! `needs_terminal` en vez de quedarse esperando. Nada hace stash, checkout ni cambia de rama. No agrupa (C3).
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
 use nu9ve_json::{Error, Result, require};
 use serde_json::{Value, json};
@@ -193,51 +196,68 @@ fn walk(dir: &Path, depth: usize, found: &mut BTreeSet<PathBuf>, visited: &mut u
     }
 }
 
-/// Runs git in `repo` with no prompt and no optional locks; stdout, or the error git gave.
+/// Runs git in `repo` with no prompt and no optional locks; stdout, or the last line of what git said.
 fn git(repo: &Path, args: &[&str]) -> std::result::Result<String, String> {
+    git_with(repo, args, GIT_TIMEOUT)
+        .map_err(|e| e.lines().last().unwrap_or("git failed").to_owned())
+}
+
+/// Like [`git`], with its own time limit and the whole of what git said on failure. Nothing can ask for a password:
+/// no terminal prompt, SSH in batch mode, stdin closed. Both pipes are read while git runs, so its progress on
+/// stderr never fills a pipe and stalls it.
+fn git_with(repo: &Path, args: &[&str], timeout: Duration) -> std::result::Result<String, String> {
     let mut child = Command::new("git")
         .arg("-C")
         .arg(repo)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+        .env(
+            "GIT_SSH_COMMAND",
+            "ssh -o BatchMode=yes -o ConnectTimeout=15",
+        )
+        .env("GCM_INTERACTIVE", "never")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("git: {e}"))?;
-    let mut stdout = child.stdout.take().expect("stdout");
-    let reader = std::thread::spawn(move || {
-        let mut out = String::new();
-        let _ = stdout.read_to_string(&mut out);
-        out
-    });
+    let read = |mut pipe: Box<dyn Read + Send>| {
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = pipe.read_to_string(&mut text);
+            text
+        })
+    };
+    let out = read(Box::new(child.stdout.take().expect("stdout")));
+    let err = read(Box::new(child.stderr.take().expect("stderr")));
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < GIT_TIMEOUT => {
-                std::thread::sleep(Duration::from_millis(10))
-            }
+            Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(10)),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("git took too long".to_owned());
+                return Err(TIMED_OUT.to_owned());
             }
         }
     };
-    let out = reader.join().unwrap_or_default();
+    let out = out.join().unwrap_or_default();
+    let err = err.join().unwrap_or_default();
     if status.success() {
         Ok(out)
     } else {
-        let mut err = String::new();
-        if let Some(mut stderr) = child.stderr.take() {
-            let _ = stderr.read_to_string(&mut err);
-        }
-        Err(err.trim().lines().last().unwrap_or("git failed").to_owned())
+        let err = err.trim();
+        Err(if err.is_empty() {
+            "git failed".to_owned()
+        } else {
+            err.to_owned()
+        })
     }
 }
+
+const TIMED_OUT: &str = "git took too long";
 
 /// What `git status --porcelain=v2 --branch` says.
 #[derive(Default, Debug, PartialEq)]
@@ -428,6 +448,137 @@ fn repo(path: &Path) -> Value {
     value
 }
 
+// ------------------------------------------------------------------ C2: fetch, pull, push
+
+/// Long enough for a slow network, short enough that a stuck remote does not hold a card.
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Why git did not do it, in the words the app shows: `needs_terminal` (it wants a password, a key or a host
+/// confirmation), `diverged` (no fast-forward), `rejected` (the remote has commits this one lacks), `timeout`,
+/// `local_changes` (the pull would overwrite uncommitted files), or `failed`.
+pub fn failure_reason(message: &str) -> &'static str {
+    let m = message.to_lowercase();
+    if m == TIMED_OUT {
+        "timeout"
+    } else if [
+        "terminal prompts disabled",
+        "could not read username",
+        "could not read password",
+        "authentication failed",
+        "permission denied",
+        "host key verification failed",
+        "could not read from remote repository",
+    ]
+    .iter()
+    .any(|s| m.contains(s))
+    {
+        "needs_terminal"
+    } else if m.contains("not possible to fast-forward") || m.contains("diverg") {
+        "diverged"
+    } else if m.contains("[rejected]")
+        || m.contains("non-fast-forward")
+        || m.contains("fetch first")
+    {
+        "rejected"
+    } else if m.contains("would be overwritten") || m.contains("commit your changes or stash") {
+        "local_changes"
+    } else {
+        "failed"
+    }
+}
+
+fn known_repo(params: &Value) -> Result<PathBuf> {
+    let path = params["path"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .ok_or_else(|| Error::new("invalid_params", "path is the absolute folder of a repo"))?;
+    require(has_git(&path), "not_found", "That folder is not a git repo")?;
+    Ok(path)
+}
+
+fn outcome(path: &Path, done: std::result::Result<String, String>) -> Value {
+    match done {
+        Ok(_) => json!({"ok": true, "repo": repo(path)}),
+        Err(message) => json!({
+            "ok": false, "reason": failure_reason(&message), "message": message, "repo": repo(path),
+        }),
+    }
+}
+
+/// `code_project_fetch {path}`: `git fetch` of its remotes. Only remote-tracking refs change; nothing is pruned.
+pub fn fetch(params: &Value) -> Result<Value> {
+    let path = known_repo(params)?;
+    require(
+        crate::accumulations::repo_remote(&path).is_some(),
+        "invalid_params",
+        "This repo has no remote",
+    )?;
+    let done = git_with(&path, &["fetch", "--all", "--quiet"], NETWORK_TIMEOUT);
+    Ok(outcome(&path, done))
+}
+
+/// `code_project_pull {path}`: only a fast-forward to its upstream. Diverged branches are never merged or rebased,
+/// whatever `pull.rebase` says: the reply says `diverged` and the app offers the terminal.
+pub fn pull(params: &Value) -> Result<Value> {
+    let path = known_repo(params)?;
+    let status = git(&path, &["status", "--porcelain=v2", "--branch"]).map(|t| parse_status(&t));
+    require(
+        status
+            .as_ref()
+            .is_ok_and(|s| s.upstream.is_some() && !s.detached),
+        "invalid_params",
+        "Pull needs a branch with an upstream",
+    )?;
+    let done = git_with(
+        &path,
+        &["pull", "--ff-only", "--no-rebase", "--quiet"],
+        NETWORK_TIMEOUT,
+    );
+    Ok(outcome(&path, done))
+}
+
+/// `code_project_push {path, publish?}`: the current branch to its upstream, never with force. With `publish` and no
+/// upstream yet, it is pushed to `origin` (or the only remote) under the same name and set as its upstream.
+pub fn push(params: &Value) -> Result<Value> {
+    let path = known_repo(params)?;
+    let status = git(&path, &["status", "--porcelain=v2", "--branch"])
+        .map(|t| parse_status(&t))
+        .map_err(|e| Error::new("git_failed", e))?;
+    require(
+        !status.detached && !status.head.is_empty(),
+        "invalid_params",
+        "Push needs a branch",
+    )?;
+    let done = if status.upstream.is_some() {
+        git_with(&path, &["push", "--quiet"], NETWORK_TIMEOUT)
+    } else {
+        require(
+            params["publish"] == json!(true),
+            "invalid_params",
+            "The branch has no upstream: publish it",
+        )?;
+        let remotes = git(&path, &["remote"]).unwrap_or_default();
+        let remotes: Vec<&str> = remotes.lines().collect();
+        let remote = if remotes.contains(&"origin") {
+            "origin"
+        } else if remotes.len() == 1 {
+            remotes[0]
+        } else {
+            return Err(Error::new(
+                "invalid_params",
+                "Choose the remote in the terminal",
+            ));
+        };
+        git_with(
+            &path,
+            &["push", "--quiet", "--set-upstream", remote, &status.head],
+            NETWORK_TIMEOUT,
+        )
+    };
+    Ok(outcome(&path, done))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -601,5 +752,87 @@ mod tests {
         assert_eq!(s.upstream.as_deref(), Some("origin/feat"));
         let d = parse_status("# branch.oid (initial)\n# branch.head (detached)\n");
         assert!(d.initial && d.detached && d.head.is_empty());
+    }
+
+    fn head(dir: &Path) -> String {
+        git(dir, &["rev-parse", "HEAD"]).unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn fetch_shows_what_to_pull_and_pull_only_fast_forwards() {
+        let (_dir, _home, user) = fixture();
+        let web = user.join("code/apps/web");
+        let copy = user.join("code/other/web-copy");
+        run(&web, &["push", "-q"]);
+        let fetched = fetch(&json!({"path": copy})).unwrap();
+        assert_eq!(fetched["ok"], true, "{fetched}");
+        assert_eq!(fetched["repo"]["behind"], 2);
+        let pulled = pull(&json!({"path": copy})).unwrap();
+        assert_eq!(pulled["ok"], true, "{pulled}");
+        assert_eq!(pulled["repo"]["state"], "clean");
+        assert_eq!(head(&copy), head(&web));
+        // Both sides move: no merge and no rebase, HEAD stays where it was.
+        commit(&web, "four");
+        run(&web, &["push", "-q"]);
+        commit(&copy, "local");
+        let before = head(&copy);
+        fetch(&json!({"path": copy})).unwrap();
+        let diverged = pull(&json!({"path": copy})).unwrap();
+        assert_eq!(diverged["ok"], false);
+        assert_eq!(diverged["reason"], "diverged", "{diverged}");
+        assert_eq!(diverged["repo"]["state"], "diverged");
+        assert_eq!(head(&copy), before);
+    }
+
+    #[test]
+    fn push_never_forces_and_publishes_a_new_branch_only_when_asked() {
+        let (_dir, _home, user) = fixture();
+        let web = user.join("code/apps/web");
+        let copy = user.join("code/other/web-copy");
+        let pushed = push(&json!({"path": web})).unwrap();
+        assert_eq!(pushed["ok"], true, "{pushed}");
+        assert_eq!(pushed["repo"]["ahead"], 0);
+        // The copy is behind and ahead: the remote refuses, and nothing is forced.
+        commit(&copy, "mine");
+        let rejected = push(&json!({"path": copy})).unwrap();
+        assert_eq!(rejected["ok"], false);
+        assert_eq!(rejected["reason"], "rejected", "{rejected}");
+        run(&web, &["checkout", "-q", "-b", "feature"]);
+        commit(&web, "feature");
+        assert!(push(&json!({"path": web})).is_err());
+        let published = push(&json!({"path": web, "publish": true})).unwrap();
+        assert_eq!(published["ok"], true, "{published}");
+        assert_eq!(published["repo"]["upstream"], "origin/feature");
+        assert!(fetch(&json!({"path": user.join("code/solo")})).is_err());
+        assert!(pull(&json!({"path": "relative"})).is_err());
+    }
+
+    #[test]
+    fn git_failures_become_reasons() {
+        assert_eq!(
+            failure_reason(
+                "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+            ),
+            "needs_terminal"
+        );
+        assert_eq!(
+            failure_reason("git@github.com: Permission denied (publickey)."),
+            "needs_terminal"
+        );
+        assert_eq!(
+            failure_reason("fatal: Not possible to fast-forward, aborting."),
+            "diverged"
+        );
+        assert_eq!(
+            failure_reason(" ! [rejected]        main -> main (fetch first)"),
+            "rejected"
+        );
+        assert_eq!(
+            failure_reason(
+                "error: Your local changes to the following files would be overwritten by merge"
+            ),
+            "local_changes"
+        );
+        assert_eq!(failure_reason(TIMED_OUT), "timeout");
     }
 }

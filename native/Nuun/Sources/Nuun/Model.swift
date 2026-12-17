@@ -223,6 +223,11 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// C1: `code_projects`, the person's git repos read without network; `.null` until the first read.
     var codeInventory: JSONValue = .null
     var codeLoading = false
+    /// C2: repos with a fetch, pull or push running, and what git said the last time one did not go through.
+    var codeBusy: Set<String> = []
+    var codeNotes: [String: JSONValue] = [:]
+    /// «Actualizar todo»: how many repos are fetched of how many; nil when none is running.
+    var codeFetchProgress: (done: Int, total: Int)?
     /// Project fields ask `project_picks` again when it changes: a pin, a rename, a new tag or overview.
     var projectPicksRevision = 0
     var projectClosures: [JSONValue] = []

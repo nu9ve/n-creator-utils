@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 63] = [
+const NATIVE: [&str; 66] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -182,6 +182,10 @@ const NATIVE: [&str; 63] = [
     // C1: the person's git repos, read only and without network; the roots and loose repos in the catalog.
     "code_projects",
     "code_projects_settings",
+    // C2: fetch, pull fast-forward only and push without force, one repo at a time, from a click.
+    "code_project_fetch",
+    "code_project_pull",
+    "code_project_push",
     "storage_accumulations_release_plan",
     "storage_accumulations_release_check",
     "storage_accumulations_released",
@@ -350,6 +354,12 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
     ]);
     // C1: which folders hold the person's repos, and the loose ones; only the catalog.
     writes.push("code_projects_settings");
+    // C2: the person's repos, never media; git's own credentials, nothing asked or kept by nüün.
+    writes.extend([
+        "code_project_fetch",
+        "code_project_pull",
+        "code_project_push",
+    ]);
     // Only the catalog: which conversations may leave, to which disk, and when (the person's decision).
     writes.push("conversations_settings");
     // «No volver a preguntar» for a disk and flow: only the catalog.
@@ -646,6 +656,9 @@ impl Engine {
             "storage_accumulations" => nuun_media::accumulations::read(&self.home()),
             "code_projects" => nuun_media::code_projects::inventory(&self.home(), &user_home()?),
             "code_projects_settings" => nuun_media::code_projects::settings(&self.home(), params),
+            "code_project_fetch" => nuun_media::code_projects::fetch(params),
+            "code_project_pull" => nuun_media::code_projects::pull(params),
+            "code_project_push" => nuun_media::code_projects::push(params),
             "storage_accumulations_scan" => {
                 nuun_media::accumulations::scan(&self.home(), &user_home()?, isolated, params)
             }

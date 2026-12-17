@@ -112,6 +112,17 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Proyectos de código: traer, bajar y subir (C2) · 2026-12-17
+
+[Proyectos de código, C2](features/code-projects.md#6-fases). Desde la tarjeta: traer (fetch), bajar sólo fast-forward y subir sin force, más publicar una rama nueva si se pide. «Actualizar todo» trae todos con progreso, y con la vista abierta se trae cada 15 minutos lo que lleva ese tiempo sin fetch. Nada pide contraseña: si git la necesita, la tarjeta lo dice y ofrece la terminal. Con un conflicto o cambios que se pisarían, ofrece también el editor que la persona elige.
+
+**Pruebas:**
+
+- Rust, 3 nuevas con un remoto `--bare` en `tempdir`: fetch y pull fast-forward; un pull divergido que no mueve HEAD; un push rechazado que no fuerza; publicar una rama sólo si se pide; y cómo se clasifican los errores de git.
+- `cargo test --workspace` en verde (367 de `nuun-media`), con el entorno de [desarrollo](development.md). Swift 197 en verde, `check_localization.py` sin faltantes y las pruebas de Python del límite en OK.
+
+**Sin probar:** contra los remotos reales del usuario (GitHub por SSH o HTTPS con llavero) y sin instalar. Esa es la aceptación de C2.
+
 ### Proyectos de código (C1) · 2026-12-17
 
 [Proyectos de código §6](features/code-projects.md#6-fases). Es el inventario de los repos de git de la persona, de sólo lectura y sin red:

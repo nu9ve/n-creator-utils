@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **C1 en código, sin instalar** (17 dic 2026); C2 a C4 son propuesta con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
+Estado: **C1 y C2 en código, sin instalar** (17 dic 2026); C3 y C4 son propuesta con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
 
 ## 1. Lo que pidió el usuario
 
@@ -74,6 +74,19 @@ Cuando hay repos por subir o por bajar, un chip «Código» en «Poner al día»
 - No hay inventario guardado: cada lectura recorre de nuevo, que es barato porque se para en cada repo. Si con muchas raíces resulta lento, se guarda.
 
 En la app, Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene lista o cuadrícula, filtros por estado que sólo salen con repos, insignias, «Sin grupo», «Mostrar en Finder» y el menú «Carpetas».
+
+**C2, cómo quedó (17 dic).**
+
+- **Motor:** `code_project_fetch` (`git fetch --all`, sin podar), `code_project_pull` (`--ff-only --no-rebase`, sea cual sea `pull.rebase`) y `code_project_push` (sin force). Una rama sin upstream se publica sólo con `publish: true`, en `origin` o en el único remoto.
+- **Límites:** 120 s por operación, `GIT_TERMINAL_PROMPT=0`, SSH en batch con `ConnectTimeout=15` y `GCM_INTERACTIVE=never`.
+- **Respuesta:** `{ok, reason, message, repo}`, con el repo ya releído. `reason` vale `needs_terminal`, `diverged`, `rejected`, `local_changes`, `timeout` o `failed`.
+- **App:** con la vista abierta se trae lo que lleva más de 15 minutos sin fetch, al entrar y cada 15 minutos. «Actualizar todo» trae los demás de cuatro en cuatro, con progreso.
+- **Tarjeta:**
+  - ↓ sólo si es fast-forward; ↑ sólo si no hay nada por bajar.
+  - «Publicar la rama» si no tiene upstream; ⟳ y Finder siempre.
+  - Si algo no pasa, queda una línea naranja con lo que dijo git.
+- **Terminal y editor:** la terminal sale con una rama divergida, un conflicto o un fallo que la pide; el editor, con un conflicto o cambios que se pisarían.
+- **Preferencias:** el editor y la terminal se eligen en el menú «Carpetas», no en Ajustes como decía el diseño. La terminal por omisión es la de macOS. El editor abre la carpeta del repo, no cada archivo en conflicto.
 
 **Pruebas:** con repos de prueba creados en carpetas temporales (un remoto `--bare` local, ramas adelante, atrás y divergidas, cambios sin commit) y nunca con los repos reales del usuario. Fixtures con `git init` en `tempdir`.
 
