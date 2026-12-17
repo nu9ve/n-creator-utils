@@ -704,6 +704,155 @@ pub fn push(params: &Value) -> Result<Value> {
     Ok(outcome(&path, done))
 }
 
+// ------------------------------------------------------------------ C4: commit
+
+const MAX_FILES: usize = 2000;
+const MAX_MESSAGE: usize = 5000;
+
+/// Names that usually hold a secret: they are listed but never picked by default, and a commit with one needs
+/// `allow_secrets` (the suite's vault is where secrets go, proyectos y secretos S5).
+pub fn secret_like(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path).to_lowercase();
+    name == ".env"
+        || (name.starts_with(".env.") && !name.ends_with(".example") && !name.ends_with(".sample"))
+        || [
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "credentials.json",
+            ".netrc",
+            ".npmrc",
+            ".pypirc",
+        ]
+        .contains(&name.as_str())
+        || [
+            ".pem",
+            ".key",
+            ".p12",
+            ".pfx",
+            ".keystore",
+            ".mobileprovision",
+        ]
+        .iter()
+        .any(|e| name.ends_with(e))
+}
+
+/// One changed path of `git status --porcelain=v2 -z --untracked-files=all`.
+fn parse_changes(text: &str) -> Vec<Value> {
+    let mut tokens = text.split('\0').filter(|t| !t.is_empty());
+    let mut files = Vec::new();
+    while let Some(entry) = tokens.next() {
+        let (kind, fields) = match entry.as_bytes().first() {
+            Some(b'1') => ('1', 9),
+            Some(b'2') => ('2', 10),
+            Some(b'u') => ('u', 11),
+            Some(b'?') => ('?', 2),
+            _ => continue,
+        };
+        let parts: Vec<&str> = entry.splitn(fields, ' ').collect();
+        let Some(path) = parts.last().filter(|_| parts.len() == fields) else {
+            continue;
+        };
+        let xy = parts.get(1).copied().unwrap_or("..").as_bytes();
+        let original = if kind == '2' { tokens.next() } else { None };
+        let tracked = kind == '1' || kind == '2';
+        files.push(json!({
+            "path": path,
+            "original": original,
+            "staged": tracked && xy.first().is_some_and(|c| *c != b'.'),
+            "unstaged": tracked && xy.get(1).is_some_and(|c| *c != b'.'),
+            "untracked": kind == '?',
+            "conflict": kind == 'u',
+            "secret_like": secret_like(path),
+        }));
+    }
+    files
+}
+
+fn changes_of(path: &Path) -> Result<Vec<Value>> {
+    git(
+        path,
+        &["status", "--porcelain=v2", "-z", "--untracked-files=all"],
+    )
+    .map(|t| parse_changes(&t))
+    .map_err(|e| Error::new("git_failed", e))
+}
+
+/// `code_project_changes {path}`: every uncommitted path (staged, unstaged, untracked, in conflict), with whether it
+/// looks like a secret. Read only.
+pub fn changes(params: &Value) -> Result<Value> {
+    let path = known_repo(params)?;
+    let files = changes_of(&path)?;
+    let truncated = files.len() > MAX_FILES;
+    Ok(
+        json!({"files": files.into_iter().take(MAX_FILES).collect::<Vec<_>>(), "truncated": truncated}),
+    )
+}
+
+/// `code_project_commit {path, message, files, allow_secrets?}`: commits exactly the picked paths with the person's
+/// own git identity, hooks and signing. Other staged paths stay staged and out of the commit (`--only`). A path that
+/// is not among the changes, a repo in conflict, or a secret-looking path without `allow_secrets` is refused before
+/// git runs. Nothing is amended, pushed or reset.
+pub fn commit(params: &Value) -> Result<Value> {
+    let path = known_repo(params)?;
+    let message = params["message"]
+        .as_str()
+        .map(str::trim)
+        .unwrap_or_default();
+    require(
+        !message.is_empty() && message.chars().count() <= MAX_MESSAGE,
+        "invalid_params",
+        "message is 1–5000 characters",
+    )?;
+    let picked = params["files"]
+        .as_array()
+        .filter(|l| !l.is_empty() && l.len() <= MAX_FILES)
+        .ok_or_else(|| {
+            Error::new(
+                "invalid_params",
+                "files is a non-empty list of changed paths",
+            )
+        })?;
+    let current = changes_of(&path)?;
+    require(
+        !current.iter().any(|f| f["conflict"] == true),
+        "conflict",
+        "Resolve the conflict first",
+    )?;
+    let mut paths: Vec<String> = Vec::new();
+    for file in picked {
+        let name = file.as_str().unwrap_or_default();
+        let found = current.iter().find(|f| f["path"] == name).ok_or_else(|| {
+            Error::new(
+                "invalid_params",
+                format!("{name} has no uncommitted change"),
+            )
+        })?;
+        require(
+            found["secret_like"] != true || params["allow_secrets"] == json!(true),
+            "secret_like",
+            format!("{name} looks like a secret"),
+        )?;
+        for p in [Some(name), found["original"].as_str()]
+            .into_iter()
+            .flatten()
+        {
+            if !paths.iter().any(|q| q == p) {
+                paths.push(p.to_owned());
+            }
+        }
+    }
+    let mut add: Vec<&str> = vec!["add", "-A", "--"];
+    add.extend(paths.iter().map(String::as_str));
+    if let Err(message) = git_with(&path, &add, NETWORK_TIMEOUT) {
+        return Ok(outcome(&path, Err(message)));
+    }
+    let mut args: Vec<&str> = vec!["commit", "--quiet", "--only", "-m", message, "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let done = git_with(&path, &args, NETWORK_TIMEOUT);
+    Ok(outcome(&path, done))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1030,5 +1179,77 @@ mod tests {
         assert!(groups(&home, &json!({"action": "rename", "id": "g9", "name": "x"})).is_err());
         assert!(groups(&home, &json!({"action": "create", "name": " "})).is_err());
         assert!(groups(&home, &json!({"action": "explode"})).is_err());
+    }
+
+    #[test]
+    fn a_commit_takes_only_the_picked_paths_and_refuses_secrets() {
+        let (_dir, _home, user) = fixture();
+        let web = user.join("code/apps/web");
+        fs::write(web.join(".gitignore"), "node_modules/\n").unwrap();
+        fs::write(web.join("one"), "changed").unwrap();
+        fs::write(web.join("with space.txt"), "x").unwrap();
+        fs::write(web.join(".env"), "TOKEN=1").unwrap();
+        run(&web, &["add", "two"]);
+        fs::remove_file(web.join("three")).unwrap();
+        let listed = changes(&json!({"path": web})).unwrap();
+        let file = |name: &str| {
+            listed["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["path"] == name)
+                .cloned()
+        };
+        assert_eq!(file("one").unwrap()["unstaged"], true);
+        assert_eq!(file("with space.txt").unwrap()["untracked"], true);
+        assert_eq!(file(".env").unwrap()["secret_like"], true);
+        assert!(file("node_modules/pkg").is_none());
+        let refused = super::commit(&json!({"path": web, "message": "x", "files": [".env"]}));
+        assert!(refused.is_err());
+        assert!(
+            super::commit(&json!({"path": web, "message": "x", "files": ["nothing-here"]}))
+                .is_err()
+        );
+        assert!(super::commit(&json!({"path": web, "message": " ", "files": ["one"]})).is_err());
+        let before = head(&web);
+        let done = super::commit(
+            &json!({"path": web, "message": "picked", "files": ["one", "with space.txt", "three"]}),
+        )
+        .unwrap();
+        assert_eq!(done["ok"], true, "{done}");
+        assert_ne!(head(&web), before);
+        let committed = git(&web, &["show", "--name-only", "--format=%s", "HEAD"]).unwrap();
+        assert_eq!(
+            committed
+                .lines()
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>(),
+            ["picked", "one", "three", "with space.txt"]
+        );
+        // What was not picked is where it was: .env, .gitignore and the fixture's loose.txt, untracked.
+        let left = changes(&json!({"path": web})).unwrap();
+        let paths: Vec<&str> = left["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["path"].as_str().unwrap())
+            .collect();
+        assert_eq!(paths, [".env", ".gitignore", "loose.txt"]);
+    }
+
+    #[test]
+    fn secret_names_are_recognized() {
+        for name in [
+            ".env",
+            "app/.env.local",
+            "certs/server.pem",
+            "id_ed25519",
+            "android/release.keystore",
+        ] {
+            assert!(secret_like(name), "{name}");
+        }
+        for name in [".env.example", "env.md", "keys.rs", "README.md"] {
+            assert!(!secret_like(name), "{name}");
+        }
     }
 }

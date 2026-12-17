@@ -18,7 +18,7 @@ extension Model {
         catch { self.error = error.localizedDescription }
     }
 
-    private func replaceCodeRepo(_ repo: JSONValue) {
+    func replaceCodeRepo(_ repo: JSONValue) {
         guard case .object(var inventory) = codeInventory else { return }
         let path = repo["path"].string
         inventory["repos"] = .array(codeRepos.map { $0["path"].string == path ? repo : $0 })
@@ -148,6 +148,7 @@ struct CodeProjectsList: View {
             }
         }
         .sheet(item: $model.codeNewGroup) { draft in NewCodeGroupSheet(model: model, draft: draft) }
+        .sheet(item: $model.codeCommit) { target in CodeCommitSheet(model: model, repo: target.repo) }
         .alert("Renombrar grupo", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nombre", text: $newName)
             Button("Renombrar") {
@@ -390,6 +391,10 @@ struct CodeRepoActions: View {
             if state == "no_upstream" && !repo["branch"].string.isEmpty {
                 action("arrow.up.to.line", "Publicar la rama en el remoto") { await model.runCodeAction("code_project_push", repo, publish: true) }
             }
+            if CodeProjects.changes(repo) > 0 && state != "conflict" {
+                Button { model.codeCommit = CodeCommitTarget(repo: repo) } label: { Image(systemName: "checkmark.circle") }
+                    .disabled(busy).help("Hacer commit…").accessibilityLabel("Hacer commit…")
+            }
             if repo["remote"] != .null {
                 action("arrow.triangle.2.circlepath", "Traer del remoto (fetch)") { await model.runCodeAction("code_project_fetch", repo) }
             }
@@ -623,5 +628,117 @@ struct CodeQuickPanel: View {
             if !(collapsed?.wrappedValue ?? false) { HomeFlowRows(rows: rows, limit: limit, showAll: showAll) }
         }
         .modifier(Panel())
+    }
+}
+
+// MARK: Commit (C4)
+
+struct CodeCommitTarget: Identifiable {
+    let repo: JSONValue
+    var id: String { repo["path"].string }
+}
+
+/// A commit from nüün, so the terminal is not needed for it: the uncommitted paths to pick and a message. It uses
+/// the person's own git identity, hooks and signing, and commits only what is picked (other staged paths stay
+/// staged). What looks like a secret is never picked by default and needs an explicit «sí».
+struct CodeCommitSheet: View {
+    @Bindable var model: Model
+    let repo: JSONValue
+    @Environment(\.dismiss) private var dismiss
+    @State private var files: [JSONValue] = []
+    @State private var picked: Set<String> = []
+    @State private var message = ""
+    @State private var allowSecrets = false
+    @State private var loading = true
+    @State private var working = false
+    @State private var failure = ""
+    private var pickedSecrets: Bool { files.contains { picked.contains($0["path"].string) && $0["secret_like"].bool } }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Commit en \(repo["name"].string)").font(.title3.weight(.semibold))
+                Spacer()
+                if !repo["branch"].string.isEmpty { Text(verbatim: repo["branch"].string).font(.callout.monospaced()).foregroundStyle(.secondary) }
+            }
+            HStack {
+                Nu9veSectionHeader("Cambios")
+                Spacer()
+                Button("Todos") { picked = Set(files.filter { !$0["secret_like"].bool }.map(\.["path"].string)) }.buttonStyle(.link)
+                Button("Ninguno") { picked = [] }.buttonStyle(.link)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if loading { ProgressView().controlSize(.small) }
+                    ForEach(files, id: \.["path"].string) { file in
+                        let path = file["path"].string
+                        Toggle(isOn: Binding(get: { picked.contains(path) }, set: { if $0 { picked.insert(path) } else { picked.remove(path) } })) {
+                            HStack(spacing: 6) {
+                                Text(verbatim: Self.mark(file)).font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 18)
+                                Text(verbatim: path).lineLimit(1).truncationMode(.middle)
+                                if file["secret_like"].bool {
+                                    Label("Parece un secreto", systemImage: "key").font(.caption).foregroundStyle(.orange)
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 180)
+            if pickedSecrets {
+                Toggle("Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)", isOn: $allowSecrets)
+                    .foregroundStyle(.orange)
+            }
+            Nu9veSectionHeader("Mensaje")
+            TextEditor(text: $message).font(.body).frame(height: 80)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            if !failure.isEmpty {
+                Label(failure, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).lineLimit(4).textSelection(.enabled)
+            }
+            HStack {
+                Text("Con tu nombre de git y tus hooks. No se sube: eso es «Subir».").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if working { ProgressView().controlSize(.small) }
+                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Hacer commit") { Task { await commit() } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(working || picked.isEmpty || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (pickedSecrets && !allowSecrets))
+            }
+        }
+        .padding(20).frame(width: 560, height: 560)
+        .task { await load() }
+    }
+
+    /// `M `, ` M`, `??`, `UU`: what git shows, staged first.
+    static func mark(_ file: JSONValue) -> String {
+        if file["untracked"].bool { return "??" }
+        if file["conflict"].bool { return "UU" }
+        return (file["staged"].bool ? "●" : "·") + (file["unstaged"].bool ? "●" : "·")
+    }
+
+    private func load() async {
+        defer { loading = false }
+        do {
+            let reply = try await model.oneShot("code_project_changes", ["path": repo["path"]])
+            files = reply["files"].array
+            // What is staged, if anything is; otherwise every change. Never what looks like a secret.
+            let staged = files.filter { $0["staged"].bool && !$0["secret_like"].bool }
+            let base = staged.isEmpty ? files.filter { !$0["secret_like"].bool && !$0["conflict"].bool } : staged
+            picked = Set(base.map(\.["path"].string))
+        } catch { failure = error.localizedDescription }
+    }
+
+    private func commit() async {
+        working = true
+        defer { working = false }
+        failure = ""
+        var params: [String: JSONValue] = ["path": repo["path"], "message": .string(message),
+                                           "files": .array(picked.sorted().map(JSONValue.string))]
+        if allowSecrets { params["allow_secrets"] = .bool(true) }
+        do {
+            let reply = try await model.oneShot("code_project_commit", params)
+            if reply["repo"] != .null { model.replaceCodeRepo(reply["repo"]) }
+            if reply["ok"].bool { dismiss() } else { failure = reply["message"].string }
+        } catch { failure = error.localizedDescription }
     }
 }

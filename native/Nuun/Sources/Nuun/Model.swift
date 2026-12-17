@@ -230,6 +230,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var codeFetchProgress: (done: Int, total: Int)?
     /// C3: «Nuevo grupo» open, with the repos picked so far.
     var codeNewGroup: NewCodeGroup?
+    /// C4: the repo whose commit sheet is open.
+    var codeCommit: CodeCommitTarget?
     /// Project fields ask `project_picks` again when it changes: a pin, a rename, a new tag or overview.
     var projectPicksRevision = 0
     var projectClosures: [JSONValue] = []

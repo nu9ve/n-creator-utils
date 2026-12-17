@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 67] = [
+const NATIVE: [&str; 69] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -188,6 +188,9 @@ const NATIVE: [&str; 67] = [
     "code_project_push",
     // C3: the person's groups of repos, made from scratch; only the catalog.
     "code_project_groups",
+    // C4: the uncommitted paths of a repo, and a commit of the picked ones.
+    "code_project_changes",
+    "code_project_commit",
     "storage_accumulations_release_plan",
     "storage_accumulations_release_check",
     "storage_accumulations_released",
@@ -362,6 +365,7 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
         "code_project_pull",
         "code_project_push",
         "code_project_groups",
+        "code_project_commit",
     ]);
     // Only the catalog: which conversations may leave, to which disk, and when (the person's decision).
     writes.push("conversations_settings");
@@ -495,7 +499,7 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 32] = [
+const ONCE_READS: [&str; 33] = [
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
     "catalog_snapshots",
     "catalog_snapshot_verify",
@@ -508,6 +512,7 @@ const ONCE_READS: [&str; 32] = [
     "suite_profiles",
     "storage_accumulations",
     "code_projects",
+    "code_project_changes",
     "suite_adopt_volume",
     "suite_suggestions",
     "conversations_status",
@@ -663,6 +668,8 @@ impl Engine {
             "code_project_pull" => nuun_media::code_projects::pull(params),
             "code_project_push" => nuun_media::code_projects::push(params),
             "code_project_groups" => nuun_media::code_projects::groups(&self.home(), params),
+            "code_project_changes" => nuun_media::code_projects::changes(params),
+            "code_project_commit" => nuun_media::code_projects::commit(params),
             "storage_accumulations_scan" => {
                 nuun_media::accumulations::scan(&self.home(), &user_home()?, isolated, params)
             }
@@ -1153,7 +1160,7 @@ impl Engine {
             extra: serde_json::Map::from_iter([
                 ("writes".into(), json!(ported_writes(platform))),
                 ("volume_backend".into(), json!(platform_backend_name())),
-                ("once".into(), json!(ONCE_READS)),
+                ("once".into(), json!(ONCE_READS.as_slice())),
                 ("kept".into(), json!(KEPT_READS)),
                 (
                     "state_dir".into(),

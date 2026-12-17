@@ -2208,3 +2208,12 @@
 "Vacío: mueve repos aquí desde su menú." = "Empty: move repos here from their menu.";
 "Ver repos" = "See repos";
 "Ver…" = "See…";
+"Cambios" = "Changes";
+"Commit en %@" = "Commit in %@";
+"Con tu nombre de git y tus hooks. No se sube: eso es «Subir»." = "With your git name and hooks. It is not pushed: that is «Push».";
+"Hacer commit" = "Commit";
+"Hacer commit…" = "Commit…";
+"Mensaje" = "Message";
+"Ninguno" = "None";
+"Parece un secreto" = "Looks like a secret";
+"Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)" = "Yes, include what looks like a secret (a secret belongs in the vault, not in git)";

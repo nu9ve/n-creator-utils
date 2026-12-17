@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **C1, C2 y C3 en código, sin instalar** (17 dic 2026); C4 es propuesta con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
+Estado: **C1 a C4 (el commit) en código, sin instalar** (17 dic 2026); Secretos (S5) y Respaldos (R4) esperan a la suite con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
 
 ## 1. Lo que pidió el usuario
 
@@ -103,6 +103,18 @@ En la app, Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene
   - Es un panel y no un chip de «Poner al día»: así subir o bajar es siempre un clic de la persona y no entra en la tanda.
 - **Pasada diaria:** nüün la hace al abrir y al despertar la Mac, como mucho una vez al día. Trae todos los repos y, si hay algo por subir o bajar, avisa con una notificación (nu9ve-notifications-v1, sólo con nüün en segundo plano).
   - Con nüün cerrada no hay pasada: queda como la recomendación de abajo, para el agente.
+
+**C4, cómo quedó (17 dic).**
+
+- **Motor, `code_project_changes`:** lista cada ruta sin commit (preparada, sin preparar, sin rastrear o en conflicto) con `secret_like`. Lee `git status --porcelain=v2 -z`, así que los nombres con espacios o acentos salen bien.
+- **Motor, `code_project_commit {path, message, files, allow_secrets?}`:** hace `git add -A -- <rutas>` y `git commit --only`, así que sólo entra lo elegido y lo demás preparado se queda preparado.
+  - En un renombre se incluye también la ruta original.
+  - Usa la identidad de git, los hooks y la firma de la persona. No hace amend, no sube y no resetea nada.
+  - Rechaza antes de llamar a git: una ruta que no tiene cambios, un repo en conflicto, o algo que parece un secreto (`.env`, llaves, `.pem`, `credentials.json`…) sin `allow_secrets`.
+- **App:** «Hacer commit…» sale en la tarjeta cuando hay cambios y no hay conflicto. La hoja lista los cambios y marca lo ya preparado, o si no hay nada preparado, todo lo que no parece secreto.
+  - Lo que parece secreto lleva una advertencia y pide un «sí» explícito.
+  - Si git falla (un hook, la firma), su mensaje queda en la hoja.
+- **S5 y R4:** no se tocaron. En inner-core esperan K4 y sus fases previas; la tarjeta es donde llegarán.
 
 **Pruebas:** con repos de prueba creados en carpetas temporales (un remoto `--bare` local, ramas adelante, atrás y divergidas, cambios sin commit) y nunca con los repos reales del usuario. Fixtures con `git init` en `tempdir`.
 

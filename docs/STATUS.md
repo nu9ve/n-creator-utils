@@ -112,6 +112,18 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Proyectos de código: commit desde nüün (C4) · 2026-12-17
+
+[Proyectos de código, C4](features/code-projects.md#6-fases). La tarjeta de un repo con cambios ofrece «Hacer commit…»: eliges las rutas, escribes el mensaje y nüün hace el commit sólo de eso, con tu identidad de git, tus hooks y tu firma. Lo que parece un secreto no se marca solo y pide confirmación; el motor lo rechaza sin `allow_secrets`. No sube nada: subir sigue siendo «Subir». Secretos (S5) y Respaldos (R4) esperan K4 en la suite.
+
+**Pruebas:**
+
+- Rust, 2 nuevas en `tempdir`: commit sólo de lo elegido, incluido un nombre con espacio y un borrado; lo demás queda igual; y se rechazan secretos, rutas sin cambios y mensajes vacíos. También qué nombres parecen secretos.
+- `cargo test --workspace` en verde (370 de `nuun-media`), Swift 199, `check_localization.py` y las pruebas de Python del límite.
+- La lista de lecturas del motor pasó de 32 y `engine_info` la serializa como slice. Sin ese arreglo no compilaba, y fallaban una prueba de Swift y siete de Python que llaman al motor.
+
+Sin instalar ni probar con los repos reales.
+
 ### Proyectos de código: grupos, Inicio y pasada diaria (C3) · 2026-12-17
 
 [Proyectos de código, C3](features/code-projects.md#6-fases).
