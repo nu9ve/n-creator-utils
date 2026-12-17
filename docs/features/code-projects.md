@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **propuesta** (pedido del usuario, 17 dic 2026, en la [revisión de UX](ux-review-2026-12-17.md)). Nada está en código. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
+Estado: **propuesta con decisiones del usuario** (17 dic 2026, [revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Nada está en código. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
 
 ## 1. Lo que pidió el usuario
 
@@ -39,15 +39,17 @@ En Rust, en `nuun-media`, llamando al `git` del sistema. No hace falta una depen
 - **Pull sólo fast-forward.** Si las ramas divergieron, no se mezcla ni se rebasa: se dice «divergió» y se ofrece abrirlo en la terminal.
 - **Push sin force,** y sólo con un clic de la persona.
 - **No se toca nada más:** ni stash ni checkout ni cambios de rama. Los cambios sin commit se cuentan, no se mueven.
-- **Fetch sólo a pedido o con la vista abierta** (pregunta 3 de la revisión): nunca en segundo plano ni al arrancar la app.
+- **Cuándo se pregunta a los remotos** (decidido, §7): a pedido; cada 15 minutos con la vista abierta (para probar, se ajusta con el uso); y en segundo plano como mucho una vez al día, cuando pasó un día sin preguntar. Esa pasada diaria puede avisar «tienes commits por subir» o «hay cambios por bajar».
+- **Dónde están los repos:** en carpetas distintas, sin un orden por carpeta. La persona elige las carpetas raíz que se recorren (las que quiera, en cualquier disco interno) y puede agregar un repo suelto. El inventario encuentra todos los repos debajo; la carpeta no decide nada más.
 
 ## 4. La vista
 
 - **Biblioteca → Proyectos, tipo «Código».** Hay lista o cuadrícula. Cada tarjeta lleva:
   - el nombre, el ícono del proyecto y el servicio del remoto;
   - la rama y una insignia de estado: al día, ↑N por subir, ↓N por bajar, divergió, cambios sin commit, sin remoto, necesita la terminal;
-  - acciones directas: ↓ pull, ↑ push y ⟳ fetch. Debajo, Abrir en Finder, Abrir en terminal (la de la persona, cmux incluida) y Abrir en el editor.
-- **Grupos como los de cmux:** se arman solos por carpeta padre y la persona los renombra, junta o reordena. Un grupo muestra su resumen («core: 1 por subir»).
+  - acciones directas: ↓ pull, ↑ push y ⟳ fetch, y Abrir en Finder.
+- **Todo se resuelve en la app.** La terminal y el editor no son el camino normal: aparecen sólo cuando nüün no puede resolverlo (ramas divergidas, un conflicto, un remoto que pide credenciales). Entonces la tarjeta ofrece abrir los archivos en conflicto en el editor de preferencia (Ajustes) o el repo en la terminal.
+- **Grupos como los de cmux, desde cero:** ningún repo entra en un grupo por omisión. La persona crea un grupo y elige sus repos, o asigna un repo a un grupo existente o nuevo. Al crear un grupo, nüün puede **sugerir** repos que parecen ir juntos (misma carpeta, mismo dueño en el remoto), sin agregarlos. Lo que no tiene grupo va en «Sin grupo». Un grupo muestra su resumen («core: 1 por subir»).
 - **Arriba,** «Actualizar todo», que hace fetch de todos con progreso como acción común, y los filtros por estado (por subir, por bajar, con cambios, al día).
 - **El detalle** de un repo muestra los últimos commits, qué archivos cambiaron sin commit y, cuando lleguen, Secretos (S5) y Respaldos (R4).
 
@@ -59,9 +61,20 @@ Cuando hay repos por subir o por bajar, un chip «Código» en «Poner al día»
 
 | Fase | Qué | Cierra cuando |
 | --- | --- | --- |
-| C1 | `code_projects` sin red y el tipo «Código» en Proyectos, con insignias, grupos por carpeta y Abrir en terminal, editor o Finder | La persona ve sus repos de `~/code` agrupados, con rama, cambios y ahead/behind según el último fetch |
-| C2 | Fetch, pull fast-forward y push desde la tarjeta y «Actualizar todo» | Subir y bajar un repo de prueba desde nüün; uno divergido o que pide contraseña lo dice sin quedarse colgado |
-| C3 | Grupos editables y el chip de Inicio | La persona arma sus grupos de cmux y ve en Inicio lo que falta subir |
-| C4 | Commit desde nüün (pregunta 4) y, de la suite, Secretos (S5) y Respaldos (R4) en la tarjeta | Lo que decida el usuario; S5 y R4 según su orden en inner-core |
+| C1 | `code_projects` sin red, las carpetas raíz y los repos sueltos que elige la persona, y el tipo «Código» en Proyectos con insignias y «Sin grupo» | La persona ve todos sus repos, estén donde estén, con rama, cambios y ahead/behind según el último fetch |
+| C2 | Fetch, pull fast-forward y push desde la tarjeta, «Actualizar todo», cada 15 minutos con la vista abierta, y el editor o la terminal sólo para lo que no se resuelve | Subir y bajar un repo de prueba desde nüün; uno divergido o que pide contraseña lo dice sin quedarse colgado y ofrece el editor |
+| C3 | Grupos desde cero con sugerencias, el chip de Inicio y la pasada diaria con su aviso | La persona arma sus grupos de cmux; tras un día sin preguntar, nüün avisa de lo que falta subir o bajar |
+| C4 | Commit desde nüün, para no tener que ir a la terminal, y de la suite, Secretos (S5) y Respaldos (R4) en la tarjeta | Un commit con mensaje desde la tarjeta; S5 y R4 según su orden en inner-core |
 
 **Pruebas:** con repos de prueba creados en carpetas temporales (un remoto `--bare` local, ramas adelante, atrás y divergidas, cambios sin commit) y nunca con los repos reales del usuario. Fixtures con `git init` en `tempdir`.
+
+## 7. Lo que decidió el usuario
+
+El 17 dic, sobre las preguntas de la [revisión §6](ux-review-2026-12-17.md#6-lo-que-decidió-el-usuario):
+
+- **Los repos están en carpetas distintas** y hay que tomarlos todos en cuenta: la carpeta no agrupa ni decide.
+- **Los grupos se hacen desde cero.** Nada entra a un grupo por omisión; al crear uno, nüün sólo sugiere.
+- **Fetch:** cada 15 minutos con la vista abierta, para probar; en segundo plano, una vez al día si pasó un día sin preguntar, con avisos de lo pendiente.
+- **Sin terminal en el camino normal.** Primero el estado y lo que se puede hacer (pull, push); la terminal o el editor, sólo para lo que nüün no resuelve.
+
+**Abierto, técnico:** con nüün cerrada, ¿quién hace la pasada diaria? Recomendación: al principio, nüün al abrir o al despertar la Mac, si pasó un día; después, el agente (que ya corre como LaunchAgent) como tarea programada, cuando el core tenga cómo despertar el host de fondo de una app ([proyectos y flujos](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md)).
