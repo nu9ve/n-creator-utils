@@ -99,11 +99,11 @@ extension SoundTheme {
 
 /// What the app does with its sounds while this machine records (nu9ve-recording-v1 `quiet`).
 public enum SoundRecordingPolicy: String, CaseIterable, Sendable {
-    /// Everything keeps sounding: the person is showing the app and wants it heard.
+    /// Everything keeps sounding. The default: quieting is the person's choice.
     case keepPlaying = "keep_playing"
     /// The interface is quiet; results of the app's work and notices still sound.
     case quietInterface = "quiet_interface"
-    /// Nothing sounds, notices included. The default.
+    /// Nothing sounds, notices included.
     case quietAll = "quiet_all"
 }
 
@@ -117,18 +117,22 @@ public struct SoundSettings: Equatable, Sendable {
     /// Each channel's volume under the master; a channel not listed plays at 1.
     public var mix: [SoundCategory: Double]
     public var whileRecording: SoundRecordingPolicy
+    /// The interface and results are quiet while the app plays or records audio of its own (`SoundContext.playback`).
+    /// Off by default: they sound over it unless the person turns this on.
+    public var quietWhilePlaying: Bool
 
     public static let `default` = SoundSettings(
         enabled: true, volume: 0.6, haptics: true,
-        mix: [.interface: 1, .alerts: 1, .notifications: 1], whileRecording: .quietAll)
+        mix: [.interface: 1, .alerts: 1, .notifications: 1], whileRecording: .keepPlaying, quietWhilePlaying: false)
 
     public init(enabled: Bool, volume: Double, haptics: Bool, mix: [SoundCategory: Double],
-                whileRecording: SoundRecordingPolicy) {
+                whileRecording: SoundRecordingPolicy, quietWhilePlaying: Bool = false) {
         self.enabled = enabled
         self.volume = volume
         self.haptics = haptics
         self.mix = mix
         self.whileRecording = whileRecording
+        self.quietWhilePlaying = quietWhilePlaying
     }
 
     /// From the bytes of the `sound` object; anything unreadable gives the defaults.
@@ -147,6 +151,7 @@ public struct SoundSettings: Equatable, Sendable {
         if let policy = (doc["while_recording"] as? String).flatMap(SoundRecordingPolicy.init(rawValue:)) {
             whileRecording = policy
         }
+        if let on = Self.bool(doc["quiet_while_playing"]) { quietWhilePlaying = on }
     }
 
     /// Canonical JSON (sorted keys), as the app stores it in its Appearance record.
@@ -154,7 +159,7 @@ public struct SoundSettings: Equatable, Sendable {
         let object: [String: Any] = [
             "enabled": enabled, "volume": volume, "haptics": haptics,
             "mix": Dictionary(uniqueKeysWithValues: mix.map { ($0.key.rawValue, $0.value) }),
-            "while_recording": whileRecording.rawValue,
+            "while_recording": whileRecording.rawValue, "quiet_while_playing": quietWhilePlaying,
         ]
         return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
     }
@@ -181,7 +186,8 @@ public struct SoundContext: Equatable, Sendable {
     public var systemEffects: Bool
     /// nu9ve-recording-v1 `quiet`: someone on this machine records or counts down to it.
     public var recording: Bool
-    /// The app plays or records audio of its own, or shows video full screen.
+    /// The app plays or records audio of its own, or shows video full screen (`PlaybackRegistry.isPlaying` on macOS).
+    /// It quiets only with `SoundSettings.quietWhilePlaying`.
     public var playback: Bool
     /// VoiceOver or Narrator is on: they have their own sounds, so no hover.
     public var screenReader: Bool
@@ -230,7 +236,7 @@ public enum SoundDecision: Equatable, Sendable {
         }
         if let signal {
             guard context.systemEffects else { return .quiet(.system) }
-            guard !context.playback else { return .quiet(.playback) }
+            guard !(context.playback && settings.quietWhilePlaying) else { return .quiet(.playback) }
             guard context.active || signal.soundsInBackground else { return .quiet(.background) }
             if context.screenReader, signal.gesture == .hover { return .quiet(.screenReader) }
         }

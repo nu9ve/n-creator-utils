@@ -107,11 +107,28 @@ struct PlaybackRegistryTests {
         #expect(players.isEmpty && registry.activeCount == 0)
     }
 
-    @Test func hapticsStayQuietWhileAnythingPlays() {
+    @Test func hapticsKeepTouchingWhileSomethingPlaysByDefault() {
         let registry = PlaybackRegistry()
         let recording = Recording()
         let player = HapticPlayer(minimumGap: 0.05, clock: { recording.now }, playback: registry) { recording.played.append($0) }
+        #expect(!registry.quietWhilePlaying)
+        let playing = registry.begin()
+        let recorder = registry.begin()
+        #expect(registry.isPlaying && !registry.keepsInterfaceQuiet)
+        player.play([(0, .thud)])
+        #expect(recording.played == [.thud], "playing or recording does not quiet the touch unless the person chose it")
+        playing.end()
+        recorder.end()
+    }
+
+    @Test func hapticsStayQuietWhileSomethingPlaysWhenChosen() {
+        let registry = PlaybackRegistry()
+        registry.quietWhilePlaying = true
+        let recording = Recording()
+        let player = HapticPlayer(minimumGap: 0.05, clock: { recording.now }, playback: registry) { recording.played.append($0) }
+        #expect(!registry.keepsInterfaceQuiet, "nothing plays yet")
         let token = registry.begin()
+        #expect(registry.keepsInterfaceQuiet)
         player.play([(0, .thud)])
         #expect(recording.played.isEmpty)
         token.end()
@@ -120,8 +137,28 @@ struct PlaybackRegistryTests {
         #expect(recording.played == [.tick], "a quiet touch does not count toward the gap")
     }
 
+    @Test func theChoiceCanChangeWhilePlaying() {
+        let registry = PlaybackRegistry()
+        let recording = Recording()
+        func watch() {
+            withObservationTracking { _ = registry.keepsInterfaceQuiet } onChange: {
+                MainActor.assumeIsolated { recording.changes += 1 }
+            }
+        }
+        let token = registry.begin()
+        watch()
+        registry.quietWhilePlaying = true
+        #expect(registry.keepsInterfaceQuiet && recording.changes == 1)
+        watch()
+        registry.quietWhilePlaying = true
+        token.end()
+        #expect(!registry.keepsInterfaceQuiet && recording.changes == 2, "setting the same value tells nobody")
+        registry.quietWhilePlaying = false
+    }
+
     @Test func withoutARegistryHapticsNeverStayQuiet() {
         let registry = PlaybackRegistry()
+        registry.quietWhilePlaying = true
         let recording = Recording()
         let player = HapticPlayer(minimumGap: 0.05, clock: { recording.now }, playback: nil) { recording.played.append($0) }
         let token = registry.begin()

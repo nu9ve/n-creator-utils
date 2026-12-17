@@ -212,15 +212,4 @@ extension Items {
         readDirectory(root.appendingPathComponent(app, isDirectory: true), app: app)
     }
 
-    /// §4 and §5: every app folder under the root, by app. Folders that are not app names, and links, are skipped.
-    public static func readRoot(_ root: URL) -> [String: Folder] {
-        var folders: [String: Folder] = [:]
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [] where isApp(name) {
-            let url = root.appendingPathComponent(name, isDirectory: true)
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-                  attributes[.type] as? FileAttributeType == .typeDirectory else { continue }
-            folders[name] = readDirectory(url, app: name)
-        }
-        return folders
-    }
 }

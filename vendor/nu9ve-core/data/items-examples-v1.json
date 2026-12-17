@@ -1,7 +1,7 @@
 {
   "contract": "contracts/nu9ve-items-v1.md",
   "regenerate": "python3 -I scripts/items-examples.py",
-  "note": "folders: §1, qa_root is the app's QA root or null; names: which app folders and month files are listed (§1); records: problem null means valid (§2.5), with every PAD marker in text replaced by pad times 'a' first; next: whether a writer may append new after last, the latest version of the same id, in a folder whose last line has last_seq (§3); reads: one folder from its index text (or null) and its month files, as the latest version of each id with the invalid lines and the same-rev conflicts (§4); resolves: the views of several folders with their annotations (§5).",
+  "note": "folders: §1, qa_root is the app's QA root or null; names: which app folders and month files are listed (§1); records: problem null means valid (§2.5), with every PAD marker in text replaced by pad times 'a' first; next: whether a writer may append new after last, the latest version of the same id, in a folder whose last line has last_seq (§3); reads: one folder from its index text (or null) and its month files, as the latest version of each id with the invalid lines and the same-rev conflicts (§4); resolves: the views of several folders with their annotations (§5). 1.1: replica_paths: which _remote/<space_id>/<device_id>/<app>/ a reader reads (§1.1); joins: app folders and replicas joined by (app, id), with the folder each winner came from (§5.1); replicas: what the writer of a replica writes from the lines of its source, each with the replica's own seq: before and before_seq are the replica, after and seq what it is after the lines (§3.2); feed_heads: heads of nu9ve-items-feed/1 with their problem, PAD as in records (§10.1); feed_plans: what a replica at seq_applied does with a head; feed_takes: the versions it applies from the clear parts it fetched, or gap (§10.3); feed_spills and base_parts: how a writer keeps its tail and cuts a base, lines given by their size in bytes, without newline (§10.2).",
   "folders": [
     {
       "platform": "macos",
@@ -80,6 +80,11 @@
     },
     {
       "name": "9app",
+      "kind": "app",
+      "listed": false
+    },
+    {
+      "name": "_remote",
       "kind": "app",
       "listed": false
     },
@@ -2699,6 +2704,2369 @@
           "annotated_by": []
         }
       ]
+    }
+  ],
+  "replica_paths": [
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "listed": true
+    },
+    {
+      "space_id": "K7Q2M9X4B8C1D5F6G0H3J7N2P4",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "listed": false
+    },
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "listed": false
+    },
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+      "device_id": "M1",
+      "app": "example-app",
+      "listed": false
+    },
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+      "device_id": "8A1F2B3C-4D5E-4F60-8A71-B2C3D4E5F607",
+      "app": "example-app",
+      "listed": false
+    },
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+      "device_id": "8a1f2b3c-4d5e-1f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "listed": false
+    },
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "Example",
+      "listed": false
+    },
+    {
+      "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "_remote",
+      "listed": false
+    }
+  ],
+  "joins": [
+    {
+      "name": "a replica alone",
+      "folders": [
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "deleted": false,
+          "from": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app"
+        }
+      ],
+      "conflicts": 0
+    },
+    {
+      "name": "a local folder and a replica of the same app",
+      "folders": [
+        {
+          "path": "example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-13T18:02:11.204Z",
+              "updated_at": "2026-12-13T18:02:11.204Z",
+              "device_id": "6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+              "profile_id": "e64",
+              "deleted": false,
+              "privacy": "personal",
+              "title": null,
+              "text": "Claude, en el grabador revisa por qué la escena tarda en abrir",
+              "language": "es",
+              "tags": [],
+              "links": [],
+              "files": [
+                {
+                  "role": "audio",
+                  "path": "/Users/ana/Movies/Example/Notes/3f1c9a2e/audio.m4a",
+                  "sha256": "9b2c000000000000000000000000000000000000000000000000000000000000",
+                  "bytes": 48213
+                }
+              ],
+              "refs": [
+                {
+                  "rel": "during",
+                  "target": {
+                    "app": "example-app",
+                    "kind": "session",
+                    "id": "ded6fcd1-7019-42e1-835e-c25896147a7f"
+                  },
+                  "t_us": 812400000
+                }
+              ],
+              "source": {
+                "trigger": "midi",
+                "command": "notes.capture"
+              },
+              "body": {
+                "input": "voice",
+                "duration_s": 6.4,
+                "transcript": {
+                  "model": "apple-speech",
+                  "revision": null,
+                  "final": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "deleted": false,
+          "from": "example-app"
+        },
+        {
+          "app": "example-app",
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "deleted": false,
+          "from": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app"
+        }
+      ],
+      "conflicts": 0
+    },
+    {
+      "name": "the same (app, id): the higher rev wins, also from a replica",
+      "folders": [
+        {
+          "path": "example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-13T18:02:11.204Z",
+              "updated_at": "2026-12-13T18:02:11.204Z",
+              "device_id": "6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+              "profile_id": "e64",
+              "deleted": false,
+              "privacy": "personal",
+              "title": null,
+              "text": "Claude, en el grabador revisa por qué la escena tarda en abrir",
+              "language": "es",
+              "tags": [],
+              "links": [],
+              "files": [
+                {
+                  "role": "audio",
+                  "path": "/Users/ana/Movies/Example/Notes/3f1c9a2e/audio.m4a",
+                  "sha256": "9b2c000000000000000000000000000000000000000000000000000000000000",
+                  "bytes": 48213
+                }
+              ],
+              "refs": [
+                {
+                  "rel": "during",
+                  "target": {
+                    "app": "example-app",
+                    "kind": "session",
+                    "id": "ded6fcd1-7019-42e1-835e-c25896147a7f"
+                  },
+                  "t_us": 812400000
+                }
+              ],
+              "source": {
+                "trigger": "midi",
+                "command": "notes.capture"
+              },
+              "body": {
+                "input": "voice",
+                "duration_s": 6.4,
+                "transcript": {
+                  "model": "apple-speech",
+                  "revision": null,
+                  "final": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 2,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:04:00Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "deleted": false,
+          "from": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app"
+        }
+      ],
+      "conflicts": 0
+    },
+    {
+      "name": "the same rev with other content: the local folder wins, and it is a conflict",
+      "folders": [
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        },
+        {
+          "path": "example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-13T18:02:11.204Z",
+              "updated_at": "2026-12-13T18:02:11.204Z",
+              "device_id": "6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+              "profile_id": "e64",
+              "deleted": false,
+              "privacy": "personal",
+              "title": null,
+              "text": "Claude, en el grabador revisa por qué la escena tarda en abrir",
+              "language": "es",
+              "tags": [],
+              "links": [],
+              "files": [
+                {
+                  "role": "audio",
+                  "path": "/Users/ana/Movies/Example/Notes/3f1c9a2e/audio.m4a",
+                  "sha256": "9b2c000000000000000000000000000000000000000000000000000000000000",
+                  "bytes": 48213
+                }
+              ],
+              "refs": [
+                {
+                  "rel": "during",
+                  "target": {
+                    "app": "example-app",
+                    "kind": "session",
+                    "id": "ded6fcd1-7019-42e1-835e-c25896147a7f"
+                  },
+                  "t_us": 812400000
+                }
+              ],
+              "source": {
+                "trigger": "midi",
+                "command": "notes.capture"
+              },
+              "body": {
+                "input": "voice",
+                "duration_s": 6.4,
+                "transcript": {
+                  "model": "apple-speech",
+                  "revision": null,
+                  "final": true
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "deleted": false,
+          "from": "example-app"
+        }
+      ],
+      "conflicts": 1
+    },
+    {
+      "name": "the same rev and the same content is no conflict",
+      "folders": [
+        {
+          "path": "example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        },
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "deleted": false,
+          "from": "example-app"
+        }
+      ],
+      "conflicts": 0
+    },
+    {
+      "name": "two replicas with the same rev: the first path wins",
+      "folders": [
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "otra",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        },
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "deleted": false,
+          "from": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f/example-app"
+        }
+      ],
+      "conflicts": 1
+    },
+    {
+      "name": "a deletion in a replica hides the element",
+      "folders": [
+        {
+          "path": "example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "rev": 1,
+              "seq": 1,
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "updated_at": "2026-12-16T18:02:11.204Z",
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+              "deleted": false,
+              "privacy": "personal",
+              "text": "Comprar cuerdas",
+              "tags": [
+                "source:mobile"
+              ],
+              "body": {
+                "input": "typed"
+              }
+            }
+          ]
+        },
+        {
+          "path": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app",
+          "items": [
+            {
+              "contract": "nu9ve-items/1",
+              "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+              "app": "example-app",
+              "kind": "note",
+              "created_at": "2026-12-16T18:02:11.204Z",
+              "privacy": "personal",
+              "rev": 2,
+              "seq": 2,
+              "updated_at": "2026-12-16T19:00:00Z",
+              "deleted": true,
+              "body": {},
+              "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607"
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "app": "example-app",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "deleted": true,
+          "from": "_remote/k7q2m9x4b8c1d5f6g0h3j7n2p4/8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607/example-app"
+        }
+      ],
+      "conflicts": 0
+    }
+  ],
+  "replicas": [
+    {
+      "name": "the first lines",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [],
+      "before_seq": 0,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        },
+        {
+          "contract": "nu9ve-items/1",
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 2,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Afinar",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        },
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "seq": 2,
+          "deleted": false
+        }
+      ],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        },
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "seq": 2,
+          "deleted": false
+        }
+      ],
+      "seq": 2,
+      "seq_applied": 2,
+      "invalid": 0,
+      "skipped": 0,
+      "conflicts": 0
+    },
+    {
+      "name": "rev may jump: a base brings only the latest version",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [],
+      "before_seq": 0,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 3,
+          "seq": 7,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:05:00Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 3,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 3,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "seq": 1,
+      "seq_applied": 7,
+      "invalid": 0,
+      "skipped": 0,
+      "conflicts": 0
+    },
+    {
+      "name": "a version already applied is not applied again",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "before_seq": 1,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "seq": 1,
+      "seq_applied": 1,
+      "invalid": 0,
+      "skipped": 1,
+      "conflicts": 0
+    },
+    {
+      "name": "a lower rev is not applied",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 2,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:04:00Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "before_seq": 1,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "seq": 1,
+      "seq_applied": 1,
+      "invalid": 0,
+      "skipped": 1,
+      "conflicts": 0
+    },
+    {
+      "name": "the same rev with other content is applied and counted",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "before_seq": 1,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 4,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas de nylon",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 2,
+          "deleted": false
+        }
+      ],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 2,
+          "deleted": false
+        }
+      ],
+      "seq": 2,
+      "seq_applied": 4,
+      "invalid": 0,
+      "skipped": 0,
+      "conflicts": 1
+    },
+    {
+      "name": "another app or another device is invalid",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [],
+      "before_seq": 0,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "organizer",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        },
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        },
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 3,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "seq": 1,
+      "seq_applied": 3,
+      "invalid": 2,
+      "skipped": 0,
+      "conflicts": 0
+    },
+    {
+      "name": "an invalid version is skipped and counted",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [],
+      "before_seq": 0,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 0,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:00Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        },
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 2,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "seq": 1,
+      "seq_applied": 2,
+      "invalid": 1,
+      "skipped": 0,
+      "conflicts": 0
+    },
+    {
+      "name": "a deletion is written",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "before_seq": 1,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "privacy": "personal",
+          "rev": 2,
+          "seq": 2,
+          "updated_at": "2026-12-16T19:00:00Z",
+          "deleted": true,
+          "body": {},
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607"
+        }
+      ],
+      "written": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "seq": 2,
+          "deleted": true
+        }
+      ],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "seq": 2,
+          "deleted": true
+        }
+      ],
+      "seq": 2,
+      "seq_applied": 2,
+      "invalid": 0,
+      "skipped": 0,
+      "conflicts": 0
+    },
+    {
+      "name": "a deleted element does not come back",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "privacy": "personal",
+          "rev": 2,
+          "seq": 2,
+          "updated_at": "2026-12-16T19:00:00Z",
+          "deleted": true,
+          "body": {},
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607"
+        }
+      ],
+      "before_seq": 2,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 3,
+          "seq": 3,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:05:00Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "written": [],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "seq": 2,
+          "deleted": true
+        }
+      ],
+      "seq": 2,
+      "seq_applied": 3,
+      "invalid": 0,
+      "skipped": 1,
+      "conflicts": 0
+    },
+    {
+      "name": "the kind cannot change",
+      "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+      "app": "example-app",
+      "before": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "note",
+          "rev": 1,
+          "seq": 1,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:02:11.204Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {
+            "input": "typed"
+          }
+        }
+      ],
+      "before_seq": 1,
+      "lines": [
+        {
+          "contract": "nu9ve-items/1",
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "app": "example-app",
+          "kind": "idea",
+          "rev": 2,
+          "seq": 2,
+          "created_at": "2026-12-16T18:02:11.204Z",
+          "updated_at": "2026-12-16T18:04:00Z",
+          "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+          "deleted": false,
+          "privacy": "personal",
+          "text": "Comprar cuerdas",
+          "tags": [
+            "source:mobile"
+          ],
+          "body": {}
+        }
+      ],
+      "written": [],
+      "after": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 1,
+          "seq": 1,
+          "deleted": false
+        }
+      ],
+      "seq": 1,
+      "seq_applied": 2,
+      "invalid": 1,
+      "skipped": 0,
+      "conflicts": 0
+    }
+  ],
+  "feed_heads": [
+    {
+      "name": "only a tail",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":1,\"base\":null,\"segments\":[],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "a base, a segment and a tail",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":5,\"base\":{\"objects\":[\"0000000000000000000000000000000000000000000000000000000000000001\",\"0000000000000000000000000000000000000000000000000000000000000002\"],\"seq_through\":2},\"segments\":[{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000003\",\"seq_from\":3,\"seq_to\":4}],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":5,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Afinar\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "nothing published yet",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "turning it on publishes nothing before",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":4,\"base\":{\"objects\":[],\"seq_through\":4},\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "the tail goes on after the base",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":3,\"base\":{\"objects\":[\"0000000000000000000000000000000000000000000000000000000000000001\"],\"seq_through\":2},\"segments\":[],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":2,\"seq\":3,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:04:00Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas 0.10\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "unknown fields are ignored",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\",\"future\":{\"x\":1}}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "too large",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":1,\"base\":null,\"segments\":[],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"@PAD@\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 61440,
+      "problem": "too_large"
+    },
+    {
+      "name": "not JSON",
+      "text": "{\"contract\":",
+      "pad": 0,
+      "problem": "not_json"
+    },
+    {
+      "name": "not an object",
+      "text": "[]",
+      "pad": 0,
+      "problem": "not_object"
+    },
+    {
+      "name": "no writer",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "missing_writer"
+    },
+    {
+      "name": "no tail",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "missing_tail"
+    },
+    {
+      "name": "another major",
+      "text": "{\"contract\":\"nu9ve-items-feed/2\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "unknown_contract"
+    },
+    {
+      "name": "an uppercase space",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"K7Q2M9X4B8C1D5F6G0H3J7N2P4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_space_id"
+    },
+    {
+      "name": "a device that is not a UUID",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"M1\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_device_id"
+    },
+    {
+      "name": "a bad app",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"_remote\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_app"
+    },
+    {
+      "name": "a short thumbprint",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"abc\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_writer"
+    },
+    {
+      "name": "a writer without platform",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_writer"
+    },
+    {
+      "name": "a negative seq",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":-1,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_seq"
+    },
+    {
+      "name": "a base past the seq",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":1,\"base\":{\"objects\":[\"0000000000000000000000000000000000000000000000000000000000000001\"],\"seq_through\":2},\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_base"
+    },
+    {
+      "name": "a base with one object id",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":2,\"base\":{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000001\",\"seq_through\":2},\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_base"
+    },
+    {
+      "name": "a segment that ends before it starts",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":4,\"base\":null,\"segments\":[{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000003\",\"seq_from\":4,\"seq_to\":3}],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_segments"
+    },
+    {
+      "name": "more than 32 segments",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":33,\"base\":null,\"segments\":[{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000001\",\"seq_from\":1,\"seq_to\":1},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000002\",\"seq_from\":2,\"seq_to\":2},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000003\",\"seq_from\":3,\"seq_to\":3},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000004\",\"seq_from\":4,\"seq_to\":4},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000005\",\"seq_from\":5,\"seq_to\":5},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000006\",\"seq_from\":6,\"seq_to\":6},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000007\",\"seq_from\":7,\"seq_to\":7},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000008\",\"seq_from\":8,\"seq_to\":8},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000009\",\"seq_from\":9,\"seq_to\":9},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000000a\",\"seq_from\":10,\"seq_to\":10},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000000b\",\"seq_from\":11,\"seq_to\":11},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000000c\",\"seq_from\":12,\"seq_to\":12},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000000d\",\"seq_from\":13,\"seq_to\":13},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000000e\",\"seq_from\":14,\"seq_to\":14},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000000f\",\"seq_from\":15,\"seq_to\":15},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000010\",\"seq_from\":16,\"seq_to\":16},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000011\",\"seq_from\":17,\"seq_to\":17},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000012\",\"seq_from\":18,\"seq_to\":18},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000013\",\"seq_from\":19,\"seq_to\":19},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000014\",\"seq_from\":20,\"seq_to\":20},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000015\",\"seq_from\":21,\"seq_to\":21},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000016\",\"seq_from\":22,\"seq_to\":22},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000017\",\"seq_from\":23,\"seq_to\":23},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000018\",\"seq_from\":24,\"seq_to\":24},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000019\",\"seq_from\":25,\"seq_to\":25},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000001a\",\"seq_from\":26,\"seq_to\":26},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000001b\",\"seq_from\":27,\"seq_to\":27},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000001c\",\"seq_from\":28,\"seq_to\":28},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000001d\",\"seq_from\":29,\"seq_to\":29},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000001e\",\"seq_from\":30,\"seq_to\":30},{\"object_id\":\"000000000000000000000000000000000000000000000000000000000000001f\",\"seq_from\":31,\"seq_to\":31},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000020\",\"seq_from\":32,\"seq_to\":32},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000021\",\"seq_from\":33,\"seq_to\":33}],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_segments"
+    },
+    {
+      "name": "a tail line without seq",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":1,\"base\":null,\"segments\":[],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "bad_tail"
+    },
+    {
+      "name": "a time without Z",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":0,\"base\":null,\"segments\":[],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12\"}",
+      "pad": 0,
+      "problem": "bad_written_at"
+    },
+    {
+      "name": "a segment missing between the base and the tail",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":5,\"base\":{\"objects\":[\"0000000000000000000000000000000000000000000000000000000000000001\"],\"seq_through\":2},\"segments\":[],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":5,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "gap"
+    },
+    {
+      "name": "the tail does not reach the seq",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":2,\"base\":null,\"segments\":[],\"tail\":[{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "gap"
+    },
+    {
+      "name": "two segments out of order",
+      "text": "{\"contract\":\"nu9ve-items-feed/1\",\"space_id\":\"k7q2m9x4b8c1d5f6g0h3j7n2p4\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"app\":\"example-app\",\"writer\":{\"key_thumbprint\":\"Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA\",\"name\":\"iPhone\",\"platform\":\"ios\"},\"seq\":4,\"base\":null,\"segments\":[{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000004\",\"seq_from\":3,\"seq_to\":4},{\"object_id\":\"0000000000000000000000000000000000000000000000000000000000000003\",\"seq_from\":1,\"seq_to\":2}],\"tail\":[],\"written_at\":\"2026-12-16T18:02:12Z\"}",
+      "pad": 0,
+      "problem": "gap"
+    }
+  ],
+  "feed_plans": [
+    {
+      "name": "up to date",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 5,
+      "action": "up_to_date",
+      "base": null,
+      "segments": []
+    },
+    {
+      "name": "only the tail is new",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 4,
+      "action": "apply",
+      "base": null,
+      "segments": []
+    },
+    {
+      "name": "a segment and the tail",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 2,
+      "action": "apply",
+      "base": null,
+      "segments": [
+        "0000000000000000000000000000000000000000000000000000000000000003"
+      ]
+    },
+    {
+      "name": "a replica behind the base rebuilds",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 1,
+      "action": "rebuild",
+      "base": [
+        "0000000000000000000000000000000000000000000000000000000000000001",
+        "0000000000000000000000000000000000000000000000000000000000000002"
+      ],
+      "segments": [
+        "0000000000000000000000000000000000000000000000000000000000000003"
+      ]
+    },
+    {
+      "name": "a new replica with a base rebuilds",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 0,
+      "action": "rebuild",
+      "base": [
+        "0000000000000000000000000000000000000000000000000000000000000001",
+        "0000000000000000000000000000000000000000000000000000000000000002"
+      ],
+      "segments": [
+        "0000000000000000000000000000000000000000000000000000000000000003"
+      ]
+    },
+    {
+      "name": "a new replica without a base applies everything",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 2,
+        "base": null,
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 1,
+            "seq_to": 1
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 2,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Comprar cuerdas",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 0,
+      "action": "apply",
+      "base": null,
+      "segments": [
+        "0000000000000000000000000000000000000000000000000000000000000003"
+      ]
+    },
+    {
+      "name": "a head behind the replica is a conflict",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 6,
+      "action": "conflict",
+      "base": null,
+      "segments": []
+    }
+  ],
+  "feed_takes": [
+    {
+      "name": "only the tail",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 4,
+      "parts": {},
+      "problem": null,
+      "versions": [
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "seq": 5
+        }
+      ]
+    },
+    {
+      "name": "a segment and the tail",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 2,
+      "parts": {
+        "0000000000000000000000000000000000000000000000000000000000000003": "{\"contract\":\"nu9ve-items/1\",\"id\":\"7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2919\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":3,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Llamar\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"created_at\":\"2026-12-16T18:02:11.204Z\",\"privacy\":\"personal\",\"rev\":3,\"seq\":4,\"updated_at\":\"2026-12-16T19:00:00Z\",\"deleted\":true,\"body\":{},\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\"}\n"
+      },
+      "problem": null,
+      "versions": [
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2919",
+          "rev": 1,
+          "seq": 3
+        },
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 3,
+          "seq": 4
+        },
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "seq": 5
+        }
+      ]
+    },
+    {
+      "name": "a rebuild from a base in two parts",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 0,
+      "parts": {
+        "0000000000000000000000000000000000000000000000000000000000000001": "{\"contract\":\"nu9ve-items/1\",\"id\":\"7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Afinar\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n",
+        "0000000000000000000000000000000000000000000000000000000000000002": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":2,\"seq\":2,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:04:00Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas 0.10\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n",
+        "0000000000000000000000000000000000000000000000000000000000000003": "{\"contract\":\"nu9ve-items/1\",\"id\":\"7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2919\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":3,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Llamar\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"created_at\":\"2026-12-16T18:02:11.204Z\",\"privacy\":\"personal\",\"rev\":3,\"seq\":4,\"updated_at\":\"2026-12-16T19:00:00Z\",\"deleted\":true,\"body\":{},\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\"}\n"
+      },
+      "problem": null,
+      "versions": [
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 2,
+          "seq": 2
+        },
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "seq": 1
+        },
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2919",
+          "rev": 1,
+          "seq": 3
+        },
+        {
+          "id": "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b",
+          "rev": 3,
+          "seq": 4
+        },
+        {
+          "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+          "rev": 1,
+          "seq": 5
+        }
+      ]
+    },
+    {
+      "name": "a missing segment is a gap",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 2,
+      "parts": {},
+      "problem": "gap",
+      "versions": []
+    },
+    {
+      "name": "a segment that does not number its range is a gap",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 2,
+      "parts": {
+        "0000000000000000000000000000000000000000000000000000000000000003": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":3,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n"
+      },
+      "problem": "gap",
+      "versions": []
+    },
+    {
+      "name": "a base line past its seq_through is a gap",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 0,
+      "parts": {
+        "0000000000000000000000000000000000000000000000000000000000000001": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":3,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Comprar cuerdas\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n",
+        "0000000000000000000000000000000000000000000000000000000000000002": "",
+        "0000000000000000000000000000000000000000000000000000000000000003": "{\"contract\":\"nu9ve-items/1\",\"id\":\"7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2919\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":3,\"created_at\":\"2026-12-16T18:02:11.204Z\",\"updated_at\":\"2026-12-16T18:02:11.204Z\",\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\",\"deleted\":false,\"privacy\":\"personal\",\"text\":\"Llamar\",\"tags\":[\"source:mobile\"],\"body\":{\"input\":\"typed\"}}\n{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"created_at\":\"2026-12-16T18:02:11.204Z\",\"privacy\":\"personal\",\"rev\":3,\"seq\":4,\"updated_at\":\"2026-12-16T19:00:00Z\",\"deleted\":true,\"body\":{},\"device_id\":\"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607\"}\n"
+      },
+      "problem": "gap",
+      "versions": []
+    },
+    {
+      "name": "up to date takes nothing",
+      "head": {
+        "contract": "nu9ve-items-feed/1",
+        "space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4",
+        "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "app": "example-app",
+        "writer": {
+          "key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+          "name": "iPhone",
+          "platform": "ios"
+        },
+        "seq": 5,
+        "base": {
+          "objects": [
+            "0000000000000000000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "seq_through": 2
+        },
+        "segments": [
+          {
+            "object_id": "0000000000000000000000000000000000000000000000000000000000000003",
+            "seq_from": 3,
+            "seq_to": 4
+          }
+        ],
+        "tail": [
+          {
+            "contract": "nu9ve-items/1",
+            "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918",
+            "app": "example-app",
+            "kind": "note",
+            "rev": 1,
+            "seq": 5,
+            "created_at": "2026-12-16T18:02:11.204Z",
+            "updated_at": "2026-12-16T18:02:11.204Z",
+            "device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+            "deleted": false,
+            "privacy": "personal",
+            "text": "Afinar",
+            "tags": [
+              "source:mobile"
+            ],
+            "body": {
+              "input": "typed"
+            }
+          }
+        ],
+        "written_at": "2026-12-16T18:02:12Z"
+      },
+      "seq_applied": 5,
+      "parts": {},
+      "problem": null,
+      "versions": []
+    }
+  ],
+  "feed_spills": [
+    {
+      "name": "a new line fits in the tail",
+      "tail": [
+        300,
+        400
+      ],
+      "new": [
+        500
+      ],
+      "kept": 3,
+      "segment": 0
+    },
+    {
+      "name": "the oldest lines go out to a segment",
+      "tail": [
+        8000,
+        7000
+      ],
+      "new": [
+        2000
+      ],
+      "kept": 2,
+      "segment": 1
+    },
+    {
+      "name": "a line larger than the tail goes out alone",
+      "tail": [],
+      "new": [
+        20000
+      ],
+      "kept": 0,
+      "segment": 1
+    },
+    {
+      "name": "exactly at the limit stays",
+      "tail": [
+        16383
+      ],
+      "new": [],
+      "kept": 1,
+      "segment": 0
+    },
+    {
+      "name": "one byte over goes out",
+      "tail": [
+        16384
+      ],
+      "new": [],
+      "kept": 0,
+      "segment": 1
+    }
+  ],
+  "base_parts": [
+    {
+      "name": "a small base is one part",
+      "sizes": [
+        300,
+        400,
+        500
+      ],
+      "parts": [
+        3
+      ]
+    },
+    {
+      "name": "a big base is cut at 1000 KiB",
+      "sizes": [
+        131072,
+        131072,
+        131072,
+        131072,
+        131072,
+        131072,
+        131072,
+        131072,
+        131072
+      ],
+      "parts": [
+        7,
+        2
+      ]
+    },
+    {
+      "name": "an empty base has no parts",
+      "sizes": [],
+      "parts": []
     }
   ]
 }

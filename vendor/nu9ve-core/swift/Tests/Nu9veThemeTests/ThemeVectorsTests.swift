@@ -35,7 +35,7 @@ private struct ThemeVectors: Decodable {
             "accent": roles.accent.hex, "onAccent": roles.onAccent.hex, "accentText": roles.accentText.hex,
             "accentSoft": roles.accentSoft.hex, "danger": roles.danger.hex, "warning": roles.warning.hex,
             "success": roles.success.hex, "info": roles.info.hex, "warningSoft": roles.warningSoft.hex,
-            "dangerSoft": roles.dangerSoft.hex, "infoSoft": roles.infoSoft.hex
+            "dangerSoft": roles.dangerSoft.hex, "infoSoft": roles.infoSoft.hex, "successSoft": roles.successSoft.hex
         ]
         #expect(roles.dark == vector.resolvedDark, "\(label)")
         #expect(Set(actual.keys) == Set(vector.roles.keys), "\(label)")
@@ -54,7 +54,7 @@ private struct ThemeVectors: Decodable {
                 let roles = ThemeRoles(skin: skin, dark: dark, base: try #require(ThemeColor(hex: hex)))
                 let label = "skin=\(skin) dark=\(dark) base=\(hex)"
                 for (soft, state) in [(roles.dangerSoft, roles.danger), (roles.warningSoft, roles.warning),
-                                      (roles.infoSoft, roles.info)] {
+                                      (roles.infoSoft, roles.info), (roles.successSoft, roles.success)] {
                     #expect(roles.ink.contrast(with: soft) >= 7, "\(label) ink on \(soft.hex)")
                     #expect(state.contrast(with: soft) >= 4.5, "\(label) \(state.hex) on \(soft.hex)")
                 }

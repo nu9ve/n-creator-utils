@@ -36,6 +36,18 @@ case "$1" in
   rename) [ -f "$s/in" ] || out; shift; for last; do :; done; printf '{"ok":true,"data":%s}\n' "$(device "$last")" ;;
   revoke) [ -f "$s/in" ] || out; printf '{"ok":true,"data":{"key_thumbprint":"%s","revoked_at":"2026-12-14T12:00:00Z"}}\n' "$2" ;;
   logout) rm -f "$s/in"; printf '{"ok":true,"data":{}}\n' ;;
+  space-state) [ -f "$s/in" ] || out
+    printf '{"ok":true,"data":{"space_id":"k7q2m9x4b8c1d5f6g0h3j7n2p4","epoch":1,"here":"ready","rotate":false,"pending":[{"key_thumbprint":"THUMB","name":"iPhone","platform":"ios","created_at":"2026-12-16T18:02:00Z","words":["uno","dos","tres","cuatro","cinco","seis"]}],"holders":[]}}\n' ;;
+  device-approve) printf '%s\n' "$*" > "$s/approve-args"; cat > "$s/approve-input"
+    if grep -q '"uno","dos","tres","cuatro","cinco","seis"' "$s/approve-input"; then
+      printf '{"ok":true,"data":{"epoch":1}}\n'
+    else printf '{"ok":false,"error":{"code":"words_mismatch","message":"not the words of that key"}}\n'; exit 1; fi ;;
+  device-reject) printf '{"ok":true,"data":{"key_thumbprint":"%s","state":"rejected"}}\n' "$2" ;;
+  space-recover) printf '%s\n' "$*" > "$s/recover-args"; cat > "$s/recover-input"; printf '{"ok":true,"data":{"epoch":2}}\n' ;;
+  sync-state) printf '{"ok":true,"data":{"enabled":true,"feeds":[]}}\n' ;;
+  sync-set) printf '{"ok":true,"data":{"enabled":%s}}\n' "$([ "$2" = on ] && echo true || echo false)" ;;
+  sync-now) printf '%s\n' "$*" >> "$s/sync-calls"; printf '{"ok":true,"data":{"changed":0,"feeds":[]}}\n' ;;
+  sync-forget) printf '%s\n' "$*" > "$s/forget-args"; printf '{"ok":true,"data":{"removed":true}}\n' ;;
   *) exit 2 ;;
 esac
 "#;
@@ -275,5 +287,120 @@ fn no_module_no_cloud() {
     let (mut agent, record) = serve(&s);
     assert!(!record.has_capability("cloud_v1"));
     let _ = agent.kill();
+    let _ = agent.wait();
+}
+
+fn read(s: &Setup, name: &str) -> String {
+    std::fs::read_to_string(s.state.join(name)).unwrap_or_default()
+}
+
+#[test]
+fn the_agent_asks_for_passes_and_serves_the_space_and_the_sources() {
+    let s = setup(0o755);
+    let (mut agent, record) = serve(&s);
+    // A pass when the agent starts (it starts at login).
+    assert!(eventually(10, || read(&s, "sync-calls").contains("--reason start")));
+    assert_eq!(
+        ask(&record, "cloud_sync_now", json!({})).unwrap(),
+        json!({"started": true})
+    );
+    assert!(eventually(10, || read(&s, "sync-calls").contains("--reason asked")));
+    let state = ask(&record, "cloud_sync_state", json!({})).unwrap();
+    assert_eq!(state["enabled"], true);
+    assert!(state["last_poll_at"].is_string(), "{state}");
+    assert!(state["next_poll_at"].is_string(), "{state}");
+
+    browser(&s, "ok");
+    std::fs::write(s.state.join("in"), "").unwrap();
+    let space = ask(&record, "cloud_space_state", json!({})).unwrap();
+    assert_eq!(space["here"], "ready");
+    assert_eq!(space["pending"][0]["words"][5], "seis");
+
+    // The six words go on the module's standard input, never in its arguments.
+    let words = json!(["uno", "dos", "tres", "cuatro", "cinco", "seis"]);
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_device_approve",
+            json!({"key_thumbprint": THUMBPRINT, "words": words})
+        )
+        .unwrap(),
+        json!({"epoch": 1})
+    );
+    assert_eq!(
+        read(&s, "approve-args").trim(),
+        format!("device-approve {THUMBPRINT}")
+    );
+    assert!(read(&s, "approve-input").contains("cuatro"));
+    let other = json!(["uno", "dos", "tres", "cuatro", "cinco", "siete"]);
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_device_approve",
+            json!({"key_thumbprint": THUMBPRINT, "words": other})
+        )
+        .unwrap_err(),
+        "words_mismatch"
+    );
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_device_approve",
+            json!({"key_thumbprint": THUMBPRINT, "words": ["uno"]})
+        )
+        .unwrap_err(),
+        "invalid_params"
+    );
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_device_reject",
+            json!({"key_thumbprint": THUMBPRINT})
+        )
+        .unwrap()["state"],
+        "rejected"
+    );
+
+    // The 24 words too.
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_space_recover",
+            json!({"words": "semana obra demora"})
+        )
+        .unwrap(),
+        json!({"epoch": 2})
+    );
+    assert_eq!(read(&s, "recover-args").trim(), "space-recover");
+    assert!(read(&s, "recover-input").contains("semana obra demora"));
+
+    assert_eq!(
+        ask(&record, "cloud_sync_set", json!({"enabled": false})).unwrap(),
+        json!({"enabled": false})
+    );
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_sync_forget",
+            json!({"device_id": "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607", "app": "example-app"})
+        )
+        .unwrap(),
+        json!({"removed": true})
+    );
+    assert_eq!(
+        read(&s, "forget-args").trim(),
+        "sync-forget 8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607 example-app"
+    );
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_sync_forget",
+            json!({"device_id": "M1", "app": "example-app"})
+        )
+        .unwrap_err(),
+        "invalid_params"
+    );
+
+    agent.kill().unwrap();
     let _ = agent.wait();
 }

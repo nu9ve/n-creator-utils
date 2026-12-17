@@ -62,17 +62,28 @@ struct SkinControlsTests {
 
     @Test func bannerRolesTakeTheirThemeRoles() {
         for skin in ThemeSkin.allCases {
-            for dark in [false, true] {
-                let roles = ThemeRoles(skin: skin, dark: dark, base: base)
-                let colors = SkinControlColors(skin: skin, roles: roles)
-                #expect(Nu9veBannerRole.danger.colors(in: colors) == (color(roles.danger), color(roles.dangerSoft)))
-                #expect(Nu9veBannerRole.warning.colors(in: colors) == (color(roles.warning), color(roles.warningSoft)))
-                #expect(Nu9veBannerRole.info.colors(in: colors) == (color(roles.info), color(roles.infoSoft)))
-                #expect(colors.muted == color(roles.muted))
+            for era in ThemeEra.allCases {
+                for dark in [false, true] {
+                    let roles = ThemeRoles(skin: skin, dark: dark, base: base, era: era)
+                    let colors = SkinControlColors(skin: skin, roles: roles)
+                    #expect(Nu9veBannerRole.danger.colors(in: colors) == (color(roles.danger), color(roles.dangerSoft)))
+                    #expect(Nu9veBannerRole.warning.colors(in: colors) == (color(roles.warning), color(roles.warningSoft)))
+                    #expect(Nu9veBannerRole.info.colors(in: colors) == (color(roles.info), color(roles.infoSoft)))
+                    #expect(Nu9veBannerRole.success.colors(in: colors) == (color(roles.success), color(roles.successSoft)))
+                    #expect(colors.muted == color(roles.muted))
+                }
             }
         }
         // Not by color alone: each role has its own shape.
-        #expect(Set(Nu9veBannerRole.allCases.map(\.symbol)).count == 3)
+        #expect(Set(Nu9veBannerRole.allCases.map(\.symbol)).count == Nu9veBannerRole.allCases.count)
+        #expect(Nu9veBannerRole.success.symbol == "checkmark.circle.fill")
+    }
+
+    @Test func aSkinOfItsOwnStillHasASuccessBanner() {
+        let colors = SkinControlColors(skin: .glass, canvas: .white, surface: .gray, raised: .white, line: .gray,
+                                       ink: .black, accent: .blue, onAccent: .white, accentText: .teal, danger: .red,
+                                       controlRadius: 6)
+        #expect(Nu9veBannerRole.success.colors(in: colors) == (Color.teal, Color.gray))
     }
 
     @MainActor
@@ -84,13 +95,14 @@ struct SkinControlsTests {
                             action: Nu9veInlineAction("Reintentar") {}, onClose: {})
                 Nu9veBanner(.warning, message: "Quedan 3 GB.")
                 Nu9veBanner(.info, message: "Hay una versión nueva.", onClose: {})
+                Nu9veBanner(.success, message: "Copiado.", onClose: {})
             }
             .frame(width: 320)
             .environment(\.skinControls, colors)
             let image = try #require(ImageRenderer(content: view).cgImage)
             let scale = ImageRenderer(content: view).scale
             #expect(image.width == Int(320 * scale))
-            #expect(image.height > Int(90 * scale))
+            #expect(image.height > Int(120 * scale))
         }
     }
 

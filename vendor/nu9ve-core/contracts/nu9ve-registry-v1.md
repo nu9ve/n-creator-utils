@@ -126,6 +126,9 @@ Por cada `<app>.json`, uno de cuatro estados, que es lo que dicen las herramient
 
 ## 8. Adopción
 
+- **Rust:** `nu9ve_ipc::registry`. El motor: `Record::for_current_process` y `Registration` (escribe, no pisa uno vivo y borra sólo si es suyo). El cliente: `read_entry`, `scan` e `is_live`.
+- **Swift:** `Nu9veRegistry`, sólo el motor: `EngineRegistration` escribe el registro de §2 a §5 con la hora de `EngineProcess.info` (§4), y `EngineHost` sirve un `EngineServer` de `Nu9veEngine` por su socket y lo registra ([`swift/README.md`](../swift/README.md#nu9veregistry-el-registro-del-motor-vivo)). No hay lector de Swift: un cliente de Swift lanza el motor instalado (§10.3).
+
 ## 9. Decisiones abiertas
 
 1. **Windows sin probar.** La carpeta sin virtualizar desde una app MSIX y la hora de inicio con `GetProcessTimes` están escritas, no probadas en un paquete real. Lo prueba la primera app que se registre en Windows (nove).

@@ -1,11 +1,22 @@
 //! The suite's captured elements (nu9ve-items-v1): one format for notes, links, sounds and ideas, one writer
 //! per app folder, readers that join every folder and apply annotations.
 //!
-//! The pure rules (§1 names, §2 a version, §3 the next version, §4 a folder, §5 the views) follow
-//! `scripts/items-examples.py`, the reference, case by case. [`Writer`] and [`read_root`] do the file work.
+//! The pure rules (§1 names, §2 a version, §3 the next version, §4 a folder, §5 the views; since 1.1 the replicas
+//! of §1.1, §3.2 and §5.1 and the feed of §10) follow `scripts/items-examples.py`, the reference, case by case.
+//! [`Writer`], [`ReplicaWriter`] and [`read_root`] do the file work.
 
+mod feed;
+mod replica;
 mod writer;
 
+pub use feed::{
+    FEED_CONTRACT, MAX_BASE_PARTS, MAX_HEAD, MAX_PART, MAX_SEGMENTS, MAX_TAIL, Plan, Step,
+    base_parts, head_problem, ndjson, plan, spill, take,
+};
+pub use replica::{
+    Applied, REMOTE, REPLICA_CONTRACT, Remote, ReplicaWriter, Source, Winner, forget_space,
+    is_replica, is_space_id, join, read_sources, replica_apply,
+};
 pub use writer::{Writer, WriterError, read_app, read_root};
 
 use serde_json::{Map, Value};
@@ -212,14 +223,14 @@ fn control(c: char, allow_lines: bool) -> bool {
 }
 
 /// 1 to `max` code points, no control characters.
-fn short_text(value: Option<&Value>, max: usize) -> bool {
+pub(crate) fn short_text(value: Option<&Value>, max: usize) -> bool {
     value.and_then(Value::as_str).is_some_and(|s| {
         let n = s.chars().count();
         (1..=max).contains(&n) && !s.chars().any(|c| control(c, false))
     })
 }
 
-fn is_uuid4(value: &str) -> bool {
+pub(crate) fn is_uuid4(value: &str) -> bool {
     let b = value.as_bytes();
     b.len() == 36
         && b.iter().enumerate().all(|(i, c)| match i {
@@ -230,7 +241,7 @@ fn is_uuid4(value: &str) -> bool {
         && matches!(b[19], b'8' | b'9' | b'a' | b'b')
 }
 
-fn safe_int(value: &Value, min: u64) -> Option<u64> {
+pub(crate) fn safe_int(value: &Value, min: u64) -> Option<u64> {
     value.as_u64().filter(|n| (min..=MAX_SAFE).contains(n))
 }
 
@@ -322,7 +333,7 @@ fn app_kind(kind: &str) -> bool {
         .is_some_and(|(app, name)| lower_dash(app, 32) && lower_underscore(name, 32))
 }
 
-fn target_id(id: &str) -> bool {
+pub(crate) fn target_id(id: &str) -> bool {
     (1..=128).contains(&id.len())
         && id
             .bytes()

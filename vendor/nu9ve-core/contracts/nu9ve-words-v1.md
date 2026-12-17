@@ -43,4 +43,4 @@ Para comparar una llave pública en dos pantallas. La huella son los primeros **
 
 [`data/words-examples-v1.json`](../data/words-examples-v1.json), escrito por [`scripts/words-examples.py`](../scripts/words-examples.py), la referencia, que comprueba la lista (2048, en orden, su SHA-256, las cuatro letras) antes de escribirlo. Trae llaves con sus palabras (los cinco largos), textos escritos por una persona que deben leerse igual (sin acentos, con mayúsculas, sólo cuatro letras, separados por comas) y que no (con su problema), y huellas de seis palabras.
 
-El crate [`nu9ve-words`](../rust/nu9ve-words) los pasa todos.
+El crate [`nu9ve-words`](../rust/nu9ve-words) y `Nu9veWords` en Swift (macOS e iOS, con la lista dentro, escrita por el mismo script) los pasan todos.

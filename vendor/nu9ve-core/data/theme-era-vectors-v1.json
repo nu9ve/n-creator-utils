@@ -20,6 +20,7 @@
         "onAccent" : "#000000",
         "raised" : "#FFF4E5",
         "success" : "#288147",
+        "successSoft" : "#F7F9F2",
         "surface" : "#FFFCF8",
         "warning" : "#9F5D0A",
         "warningSoft" : "#FCECD8"
@@ -46,6 +47,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#F8DDDB",
         "success" : "#247440",
+        "successSoft" : "#E0EAE0",
         "surface" : "#FDF7F6",
         "warning" : "#965609",
         "warningSoft" : "#FAE7D6"
@@ -72,6 +74,7 @@
         "onAccent" : "#000000",
         "raised" : "#ECEFF1",
         "success" : "#257C45",
+        "successSoft" : "#E6F2EB",
         "surface" : "#FAFBFC",
         "warning" : "#9D5C0B",
         "warningSoft" : "#F8EBDA"
@@ -98,6 +101,7 @@
         "onAccent" : "#000000",
         "raised" : "#EAF6FB",
         "success" : "#267F48",
+        "successSoft" : "#EEF7F4",
         "surface" : "#FAFDFE",
         "warning" : "#9D5D0C",
         "warningSoft" : "#F7ECDC"
@@ -124,6 +128,7 @@
         "onAccent" : "#000000",
         "raised" : "#EBEBEB",
         "success" : "#247943",
+        "successSoft" : "#E1EFE6",
         "surface" : "#FAFAFA",
         "warning" : "#9B5B0A",
         "warningSoft" : "#F7EAD9"
@@ -150,6 +155,7 @@
         "onAccent" : "#000000",
         "raised" : "#FFFFD6",
         "success" : "#298548",
+        "successSoft" : "#FFFFF5",
         "surface" : "#FFFFF5",
         "warning" : "#9F5E09",
         "warningSoft" : "#FCEED4"
@@ -176,6 +182,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#D8D8D8",
         "success" : "#206C3B",
+        "successSoft" : "#D9E9DF",
         "surface" : "#F5F5F5",
         "warning" : "#8B5108",
         "warningSoft" : "#F3E6D5"
@@ -202,6 +209,7 @@
         "onAccent" : "#000000",
         "raised" : "#FDFDFD",
         "success" : "#29864B",
+        "successSoft" : "#FFFFFF",
         "surface" : "#FFFFFF",
         "warning" : "#A05E0C",
         "warningSoft" : "#FBEEDD"
@@ -228,6 +236,7 @@
         "onAccent" : "#000000",
         "raised" : "#DEE9F8",
         "success" : "#237743",
+        "successSoft" : "#DBEDE6",
         "surface" : "#F7FAFD",
         "warning" : "#995A0B",
         "warningSoft" : "#F5EADC"
@@ -254,6 +263,7 @@
         "onAccent" : "#000000",
         "raised" : "#F8E6E4",
         "success" : "#257843",
+        "successSoft" : "#E4EEE5",
         "surface" : "#FDF9F8",
         "warning" : "#9B5A0A",
         "warningSoft" : "#FAE9D7"
@@ -280,6 +290,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#DBEAEB",
         "success" : "#227742",
+        "successSoft" : "#DAEDE3",
         "surface" : "#F6FAFA",
         "warning" : "#98590A",
         "warningSoft" : "#F4EAD9"
@@ -306,6 +317,7 @@
         "onAccent" : "#000000",
         "raised" : "#3D2D16",
         "success" : "#47A96A",
+        "successSoft" : "#2A3019",
         "surface" : "#291E0F",
         "warning" : "#EB9529",
         "warningSoft" : "#442D0F"
@@ -332,6 +344,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#330A07",
         "success" : "#47A869",
+        "successSoft" : "#241C10",
         "surface" : "#220705",
         "warning" : "#EA9329",
         "warningSoft" : "#3E1906"
@@ -358,6 +371,7 @@
         "onAccent" : "#000000",
         "raised" : "#212528",
         "success" : "#46A96A",
+        "successSoft" : "#192B23",
         "surface" : "#16181B",
         "warning" : "#EA942A",
         "warningSoft" : "#332819"
@@ -384,6 +398,7 @@
         "onAccent" : "#000000",
         "raised" : "#1E3037",
         "success" : "#46A96B",
+        "successSoft" : "#18312C",
         "surface" : "#142025",
         "warning" : "#EA952B",
         "warningSoft" : "#322E22"
@@ -410,6 +425,7 @@
         "onAccent" : "#000000",
         "raised" : "#1F1F1F",
         "success" : "#46A86A",
+        "successSoft" : "#18281E",
         "surface" : "#141414",
         "warning" : "#EA942A",
         "warningSoft" : "#322514"
@@ -436,6 +452,7 @@
         "onAccent" : "#000000",
         "raised" : "#3D3D00",
         "success" : "#60B57D",
+        "successSoft" : "#2A390C",
         "surface" : "#292900",
         "warning" : "#EB9528",
         "warningSoft" : "#443602"
@@ -462,6 +479,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#020202",
         "success" : "#45A769",
+        "successSoft" : "#08170E",
         "surface" : "#020202",
         "warning" : "#E89329",
         "warningSoft" : "#221403"
@@ -488,6 +506,7 @@
         "onAccent" : "#000000",
         "raised" : "#3B3B3B",
         "success" : "#60B57F",
+        "successSoft" : "#28382E",
         "surface" : "#272727",
         "warning" : "#EB952B",
         "warningSoft" : "#423524"
@@ -514,6 +533,7 @@
         "onAccent" : "#000000",
         "raised" : "#0B1D33",
         "success" : "#45A86B",
+        "successSoft" : "#0D272A",
         "surface" : "#081322",
         "warning" : "#E9942B",
         "warningSoft" : "#27231F"
@@ -540,6 +560,7 @@
         "onAccent" : "#000000",
         "raised" : "#331714",
         "success" : "#47A86A",
+        "successSoft" : "#242318",
         "surface" : "#22100D",
         "warning" : "#EA9429",
         "warningSoft" : "#3E200E"
@@ -566,6 +587,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#071D20",
         "success" : "#45A86A",
+        "successSoft" : "#0A271E",
         "surface" : "#051415",
         "warning" : "#E9942A",
         "warningSoft" : "#242414"
@@ -592,6 +614,7 @@
         "onAccent" : "#000000",
         "raised" : "#FFFBF5",
         "success" : "#1C6035",
+        "successSoft" : "#CCD2BB",
         "surface" : "#E6DBCC",
         "warning" : "#7B4807",
         "warningSoft" : "#E6CFB1"
@@ -618,6 +641,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#FCF2F2",
         "success" : "#164C2A",
+        "successSoft" : "#C6BFB3",
         "surface" : "#DFC4C2",
         "warning" : "#623906",
         "warningSoft" : "#E0BBA9"
@@ -644,6 +668,7 @@
         "onAccent" : "#000000",
         "raised" : "#F8F9FA",
         "success" : "#1A5831",
+        "successSoft" : "#BCCEC6",
         "surface" : "#D3D5D8",
         "warning" : "#714207",
         "warningSoft" : "#D6CABC"
@@ -670,6 +695,7 @@
         "onAccent" : "#000000",
         "raised" : "#F7FCFE",
         "success" : "#1B5E34",
+        "successSoft" : "#BAD4CE",
         "surface" : "#D1DDE2",
         "warning" : "#794607",
         "warningSoft" : "#D4D1C4"
@@ -696,6 +722,7 @@
         "onAccent" : "#000000",
         "raised" : "#F7F7F7",
         "success" : "#19542E",
+        "successSoft" : "#BBCAC0",
         "surface" : "#D1D1D1",
         "warning" : "#6C3F07",
         "warningSoft" : "#D5C7B6"
@@ -722,6 +749,7 @@
         "onAccent" : "#000000",
         "raised" : "#FFFFF0",
         "success" : "#1E6739",
+        "successSoft" : "#CCDCAF",
         "surface" : "#E6E6BD",
         "warning" : "#844D08",
         "warningSoft" : "#E6D9A5"
@@ -748,6 +776,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#F0F0F0",
         "success" : "#123E22",
+        "successSoft" : "#AABAB0",
         "surface" : "#BFBFBF",
         "warning" : "#502F05",
         "warningSoft" : "#C4B7A6"
@@ -774,6 +803,7 @@
         "onAccent" : "#000000",
         "raised" : "#FEFEFE",
         "success" : "#1E6839",
+        "successSoft" : "#CBDAD0",
         "surface" : "#E4E4E4",
         "warning" : "#854E08",
         "warningSoft" : "#E5D7C6"
@@ -800,6 +830,7 @@
         "onAccent" : "#000000",
         "raised" : "#F3F7FD",
         "success" : "#18522D",
+        "successSoft" : "#AFC9CC",
         "surface" : "#C5D0DF",
         "warning" : "#693D06",
         "warningSoft" : "#C9C6C2"
@@ -826,6 +857,7 @@
         "onAccent" : "#000000",
         "raised" : "#FDF6F5",
         "success" : "#18532E",
+        "successSoft" : "#C6C6BA",
         "surface" : "#DFCDCA",
         "warning" : "#6B3E06",
         "warningSoft" : "#E0C3B0"
@@ -852,6 +884,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#F1F7F8",
         "success" : "#17502C",
+        "successSoft" : "#ADC9C1",
         "surface" : "#C2D1D2",
         "warning" : "#673C06",
         "warningSoft" : "#C7C6B7"
@@ -878,6 +911,7 @@
         "onAccent" : "#000000",
         "raised" : "#544E47",
         "success" : "#93CDA8",
+        "successSoft" : "#47503C",
         "surface" : "#4B4338",
         "warning" : "#F1B76F",
         "warningSoft" : "#614D32"
@@ -904,6 +938,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#504342",
         "success" : "#7BC295",
+        "successSoft" : "#434136",
         "surface" : "#463230",
         "warning" : "#EDA447",
         "warningSoft" : "#5D3E2C"
@@ -930,6 +965,7 @@
         "onAccent" : "#000000",
         "raised" : "#4A4C4D",
         "success" : "#8AC9A1",
+        "successSoft" : "#3B4D44",
         "surface" : "#3D3F41",
         "warning" : "#EFAE5C",
         "warningSoft" : "#55493A"
@@ -956,6 +992,7 @@
         "onAccent" : "#000000",
         "raised" : "#494F52",
         "success" : "#91CCA7",
+        "successSoft" : "#3A514B",
         "surface" : "#3C4548",
         "warning" : "#F1B468",
         "warningSoft" : "#544E40"
@@ -982,6 +1019,7 @@
         "onAccent" : "#000000",
         "raised" : "#4A4A4A",
         "success" : "#85C69D",
+        "successSoft" : "#3A4A40",
         "surface" : "#3C3C3C",
         "warning" : "#EFAB56",
         "warningSoft" : "#544736"
@@ -1008,6 +1046,7 @@
         "onAccent" : "#000000",
         "raised" : "#54543F",
         "success" : "#9CD1B0",
+        "successSoft" : "#475733",
         "surface" : "#4B4B2D",
         "warning" : "#F3C080",
         "warningSoft" : "#615429"
@@ -1034,6 +1073,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#404040",
         "success" : "#6DBB8A",
+        "successSoft" : "#2E3E34",
         "surface" : "#2E2E2E",
         "warning" : "#EB9932",
         "warningSoft" : "#483B2A"
@@ -1060,6 +1100,7 @@
         "onAccent" : "#000000",
         "raised" : "#535353",
         "success" : "#9ED2B1",
+        "successSoft" : "#46564C",
         "surface" : "#4A4A4A",
         "warning" : "#F3C080",
         "warningSoft" : "#605342"
@@ -1086,6 +1127,7 @@
         "onAccent" : "#000000",
         "raised" : "#434950",
         "success" : "#82C59A",
+        "successSoft" : "#324949",
         "surface" : "#333B47",
         "warning" : "#EEA851",
         "warningSoft" : "#4C463F"
@@ -1112,6 +1154,7 @@
         "onAccent" : "#000000",
         "raised" : "#504746",
         "success" : "#84C69C",
+        "successSoft" : "#43473B",
         "surface" : "#473937",
         "warning" : "#EFAA54",
         "warningSoft" : "#5D4431"
@@ -1138,6 +1181,7 @@
         "onAccent" : "#FFFFFF",
         "raised" : "#42494A",
         "success" : "#80C499",
+        "successSoft" : "#304941",
         "surface" : "#303C3D",
         "warning" : "#EEA74E",
         "warningSoft" : "#4A4636"

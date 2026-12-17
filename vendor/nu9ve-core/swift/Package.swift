@@ -21,7 +21,7 @@ let package = Package(
     name: "nu9ve-swift",
     platforms: [
         .macOS(.v15),
-        // Only Nu9veBench and Nu9veCommands are meant for iOS today; the rest is macOS code compiled empty elsewhere, or untried there.
+        // Only Nu9veBench, Nu9veCommands, Nu9veSealed and Nu9veWords are meant for iOS today; the rest is macOS code compiled empty elsewhere, or untried there.
         .iOS(.v18)
     ],
     products: [
@@ -38,6 +38,8 @@ let package = Package(
         .library(name: "Nu9veMIDI", targets: ["Nu9veMIDI"]),
         .library(name: "Nu9veRecording", targets: ["Nu9veRecording"]),
         .library(name: "Nu9veItems", targets: ["Nu9veItems"]),
+        .library(name: "Nu9veSealed", targets: ["Nu9veSealed"]),
+        .library(name: "Nu9veWords", targets: ["Nu9veWords"]),
         .library(name: "Nu9veSettings", targets: ["Nu9veSettings"]),
         .library(name: "Nu9veTranscript", targets: ["Nu9veTranscript"]),
         .library(name: "Nu9veSpeech", targets: ["Nu9veSpeech"]),
@@ -97,6 +99,10 @@ let package = Package(
         .target(name: "Nu9veRecording", swiftSettings: strictSettings),
         // nu9ve-items-v1: validation, the writer of an app folder, reading folders and the views with annotations.
         .target(name: "Nu9veItems", dependencies: ["Nu9veJSON"], swiftSettings: strictSettings),
+        // nu9ve-sealed-v1: seal and open an object with a keyring's key, with CryptoKit. macOS and iOS.
+        .target(name: "Nu9veSealed", dependencies: ["Nu9veJSON"], swiftSettings: strictSettings),
+        // nu9ve-words-v1: a key in 24 words and a fingerprint in six, with the Spanish BIP-39 list inside. macOS and iOS.
+        .target(name: "Nu9veWords", swiftSettings: strictSettings),
         // nu9ve-settings-v1: keys, the catalog, the layer files, resolving through the layers and writing one.
         .target(name: "Nu9veSettings", dependencies: ["Nu9veJSON"], swiftSettings: strictSettings),
         // nu9ve-transcript-v1: a document, its normal form and the lines of live captions.
@@ -177,6 +183,8 @@ let package = Package(
         .testTarget(name: "Nu9veMIDITests", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veRecordingTests", dependencies: ["Nu9veRecording"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veItemsTests", dependencies: ["Nu9veItems", "Nu9veJSON"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veSealedTests", dependencies: ["Nu9veSealed", "Nu9veJSON"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veWordsTests", dependencies: ["Nu9veWords", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veSettingsTests", dependencies: ["Nu9veSettings", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veTranscriptTests", dependencies: ["Nu9veTranscript", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veSpeechTests", dependencies: ["Nu9veSpeech", "Nu9veTranscript", "Nu9veJSON"], swiftSettings: strictSettings),

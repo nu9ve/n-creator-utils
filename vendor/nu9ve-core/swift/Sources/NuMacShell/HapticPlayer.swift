@@ -16,8 +16,9 @@ public typealias HapticPhrase = [(at: Double, touch: HapticTouch)]
 
 /// Plays phrases on a Force Touch trackpad. On anything else the system does nothing, so
 /// callers never need to ask. A motor cannot keep up with a pointer crossing a list, so
-/// touches closer than `minimumGap` are dropped. While anything in `playback` plays, every
-/// touch is dropped (nu9ve-sound-v1 §6 and §8), also the later ones of a phrase begun before.
+/// touches closer than `minimumGap` are dropped. While `playback` keeps the interface quiet
+/// (something plays and the person chose quiet over it, nu9ve-sound-v1 §6 and §8), every
+/// touch is dropped, also the later ones of a phrase begun before. By default it keeps touching.
 @MainActor
 public final class HapticPlayer {
     private let perform: @MainActor (HapticTouch) -> Void
@@ -26,7 +27,8 @@ public final class HapticPlayer {
     private let playback: PlaybackRegistry?
     private var lastTouch = -Double.infinity
 
-    /// `playback` is what keeps it quiet: by default the app's registry; `nil` never stays quiet.
+    /// `playback` is what may keep it quiet: by default the app's registry, which does only while something plays and
+    /// its `quietWhilePlaying` is on; `nil` never stays quiet.
     public convenience init(playback: PlaybackRegistry? = .shared) {
         self.init(minimumGap: 0.05, clock: { ProcessInfo.processInfo.systemUptime }, playback: playback) { touch in
             let pattern: NSHapticFeedbackManager.FeedbackPattern
@@ -65,7 +67,7 @@ public final class HapticPlayer {
     }
 
     func touch(_ kind: HapticTouch) {
-        guard playback?.isPlaying != true else { return }
+        guard playback?.keepsInterfaceQuiet != true else { return }
         let now = clock()
         guard now - lastTouch >= minimumGap else { return }
         lastTouch = now

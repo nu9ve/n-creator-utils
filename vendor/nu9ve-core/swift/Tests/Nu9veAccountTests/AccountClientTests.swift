@@ -161,3 +161,63 @@ import Nu9veAgentLinkTesting
     let unknown = Data(#"{"logged_in":false,"login":{"state":"later"}}"#.utf8)
     #expect(throws: DecodingError.self) { try AccountState.decoder.decode(AccountState.self, from: unknown) }
 }
+
+// MARK: 0.12, the space and the sources of other devices (§5.3)
+
+@Test func aWaitingPhoneIsApprovedWithItsSixWords() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+
+    let space = try await client.spaceState()
+    #expect(space.here == .ready && space.epoch == 1 && space.recovery)
+    #expect(space.pending.map(\.name) == ["iPhone"] && space.pending[0].words == FakeAccount.phoneWords)
+
+    var wrong = FakeAccount.phoneWords
+    wrong.swapAt(0, 1)
+    await #expect(throws: AccountError.self) { try await client.approve(FakeAccount.phone, words: wrong) }
+    await #expect(throws: AccountError(code: "invalid_params", message: "Son las seis palabras que la app mostró.")) {
+        try await client.approve(FakeAccount.phone, words: ["uno"])
+    }
+    #expect(try await client.approve(FakeAccount.phone, words: FakeAccount.phoneWords) == 1)
+    let after = try await client.spaceState()
+    #expect(after.pending.isEmpty && after.holders.map(\.name) == ["Mac de prueba", "iPhone"])
+    do {
+        _ = try await client.reject(FakeAccount.phone)
+        Issue.record("rejected twice")
+    } catch let e as AccountError { #expect(e.code == "not_pending") }
+}
+
+@Test func theKeyIsMadeWithItsWordsOrRecovered() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    account.setSpace(here: "no_space")
+    let client = AccountClient(engines: account.engines)
+    #expect(try await client.spaceState().here == .noSpace)
+    let made = try await client.createSpace()
+    #expect(made.words.count == 24)
+    #expect(try await client.confirmSpace(token: made.token) == 1)
+    #expect(try await client.spaceState().here == .ready)
+    account.setSpace(here: "needs_approval")
+    #expect(try await client.recoverSpace(words: FakeAccount.recoveryWords.joined(separator: " ")) == 1)
+}
+
+@Test func theSourcesOfOtherDevicesAndTheirPasses() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    account.addFeed(app: "example-app", items: 3)
+    account.addFeed(deviceID: "9b2c3d4e-5f60-4a71-8b2c-d3e4f5a6b7c8", name: "iPad", app: "example-app",
+                    state: "paused", active: false)
+    let client = AccountClient(engines: account.engines)
+
+    let before = try await client.syncState()
+    #expect(before.enabled && before.lastPollAt == nil)
+    #expect(before.feeds.map(\.state) == [.ok, .paused] && before.feeds[0].items == 3 && !before.feeds[1].device.active)
+    #expect(try await client.syncNow())
+    #expect(account.syncNowCalls == 1)
+    #expect(try await client.syncState().lastPollAt != nil)
+    #expect(try await client.forget(deviceID: "9b2c3d4e-5f60-4a71-8b2c-d3e4f5a6b7c8", app: "example-app"))
+    #expect(try await client.syncState().feeds.count == 1)
+    #expect(try await client.setSync(enabled: false) == false)
+    #expect(AccountClient.itemsChanged.rawValue == "app.nu9ve.items.changed")
+}

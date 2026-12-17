@@ -120,15 +120,7 @@ impl Writer {
     }
 
     fn write(&self, fields: Map<String, Value>, id: Option<&str>) -> Result<Value, WriterError> {
-        let mut options = OpenOptions::new();
-        options.create(true).truncate(false).write(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let lock_file = options.open(self.dir.join("writer.lock"))?;
-        lock(&lock_file, LockMode::Exclusive, LOCK_TIMEOUT)?;
+        let _lock = take_lock(&self.dir)?;
         let folder = self.read();
         let last = match id {
             Some(id) => Some(
@@ -180,10 +172,7 @@ impl Writer {
             return Err(WriterError::Invalid("too_large".into()));
         }
         // §3: the month of the write, never going back.
-        let month = match folder.month.as_deref() {
-            Some(last_month) if last_month > &now[..7] => last_month.to_owned(),
-            _ => now[..7].to_owned(),
-        };
+        let month = month_for(&folder, &now);
         append_line(&self.dir.join("log").join(format!("{month}.ndjson")), &line)?;
         let id = doc["id"].as_str().unwrap_or_default().to_owned();
         let mut after = folder;
@@ -191,63 +180,86 @@ impl Writer {
         after.seq += 1;
         after.month = Some(month);
         if doc["deleted"] == true {
-            self.purge(&id, after.seq)?;
+            purge(&self.dir, &id, after.seq)?;
         }
         // The line already counts: a failed index only makes the next reader read more of the log.
-        let _ = self.write_index(&after);
+        let _ = write_index(&self.dir, &self.app, &after);
         Ok(doc)
-    }
-
-    /// §3.1: rewrites each month with earlier versions of `id`, without them.
-    fn purge(&self, id: &str, tombstone_seq: u64) -> io::Result<()> {
-        let log = self.dir.join("log");
-        for entry in fs::read_dir(&log)? {
-            let entry = entry?;
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if !is_month_file(&name) || !entry.file_type()?.is_file() {
-                continue;
-            }
-            let path = entry.path();
-            let bytes = fs::read(&path)?;
-            let mut kept = Vec::with_capacity(bytes.len());
-            let mut changed = false;
-            for line in bytes.split_inclusive(|b| *b == b'\n') {
-                let content = line.strip_suffix(b"\n").unwrap_or(line);
-                let earlier = serde_json::from_slice::<Value>(content)
-                    .ok()
-                    .is_some_and(|v| {
-                        v["id"] == id && v["seq"].as_u64().is_some_and(|s| s < tombstone_seq)
-                    });
-                if earlier {
-                    changed = true;
-                } else {
-                    kept.extend_from_slice(line);
-                }
-            }
-            if changed {
-                atomic_write_with(&path, &kept, SyncMode::Plain)?;
-                set_private(&path)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn write_index(&self, folder: &Folder) -> io::Result<()> {
-        let index = json!({
-            "contract": CONTRACT,
-            "app": self.app,
-            "seq": folder.seq,
-            "log_month": folder.month,
-            "items": folder.items.values().collect::<Vec<_>>(),
-        });
-        let path = self.dir.join("index.json");
-        let bytes = serde_json::to_vec(&index).map_err(|e| io::Error::other(e.to_string()))?;
-        atomic_write_with(&path, &bytes, SyncMode::Plain)?;
-        set_private(&path)
     }
 }
 
-fn append_line(path: &Path, line: &str) -> io::Result<()> {
+/// The writer's lock of a folder, taken exclusively (§3). Held until the file is dropped.
+pub(crate) fn take_lock(dir: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let lock_file = options.open(dir.join("writer.lock"))?;
+    lock(&lock_file, LockMode::Exclusive, LOCK_TIMEOUT)?;
+    Ok(lock_file)
+}
+
+/// §3: the month a line written now goes to, never going back from the folder's last one.
+pub(crate) fn month_for(folder: &Folder, now: &str) -> String {
+    match folder.month.as_deref() {
+        Some(last_month) if last_month > &now[..7] => last_month.to_owned(),
+        _ => now[..7].to_owned(),
+    }
+}
+
+/// §3.1: rewrites each month with earlier versions of `id`, without them.
+pub(crate) fn purge(dir: &Path, id: &str, tombstone_seq: u64) -> io::Result<()> {
+    let log = dir.join("log");
+    for entry in fs::read_dir(&log)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !is_month_file(&name) || !entry.file_type()?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let bytes = fs::read(&path)?;
+        let mut kept = Vec::with_capacity(bytes.len());
+        let mut changed = false;
+        for line in bytes.split_inclusive(|b| *b == b'\n') {
+            let content = line.strip_suffix(b"\n").unwrap_or(line);
+            let earlier = serde_json::from_slice::<Value>(content)
+                .ok()
+                .is_some_and(|v| {
+                    v["id"] == id && v["seq"].as_u64().is_some_and(|s| s < tombstone_seq)
+                });
+            if earlier {
+                changed = true;
+            } else {
+                kept.extend_from_slice(line);
+            }
+        }
+        if changed {
+            atomic_write_with(&path, &kept, SyncMode::Plain)?;
+            set_private(&path)?;
+        }
+    }
+    Ok(())
+}
+
+/// §4.1: the index of a folder, written with a sibling temporary and rename.
+pub(crate) fn write_index(dir: &Path, app: &str, folder: &Folder) -> io::Result<()> {
+    let index = json!({
+        "contract": CONTRACT,
+        "app": app,
+        "seq": folder.seq,
+        "log_month": folder.month,
+        "items": folder.items.values().collect::<Vec<_>>(),
+    });
+    let path = dir.join("index.json");
+    let bytes = serde_json::to_vec(&index).map_err(|e| io::Error::other(e.to_string()))?;
+    atomic_write_with(&path, &bytes, SyncMode::Plain)?;
+    set_private(&path)
+}
+
+pub(crate) fn append_line(path: &Path, line: &str) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.create(true).append(true);
     #[cfg(unix)]
@@ -263,7 +275,7 @@ fn append_line(path: &Path, line: &str) -> io::Result<()> {
     sync_file(&file, SyncMode::Plain)
 }
 
-fn create_private_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn create_private_dir(dir: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
@@ -274,7 +286,7 @@ fn create_private_dir(dir: &Path) -> io::Result<()> {
     builder.create(dir)
 }
 
-fn set_private(path: &Path) -> io::Result<()> {
+pub(crate) fn set_private(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -286,7 +298,7 @@ fn set_private(path: &Path) -> io::Result<()> {
 }
 
 /// Reads a regular file (never through a link) up to `max` bytes; `None` when it is not one or is bigger.
-fn read_capped(path: &Path, max: u64) -> Option<Vec<u8>> {
+pub(crate) fn read_capped(path: &Path, max: u64) -> Option<Vec<u8>> {
     let meta = fs::symlink_metadata(path).ok()?;
     if !meta.file_type().is_file() || meta.len() > max {
         return None;
@@ -300,7 +312,7 @@ fn read_capped(path: &Path, max: u64) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= max).then_some(bytes)
 }
 
-fn read_dir(dir: &Path, app: &str) -> Folder {
+pub(crate) fn read_dir(dir: &Path, app: &str) -> Folder {
     let index = read_capped(&dir.join("index.json"), crate::MAX_INDEX as u64);
     let mut logs = BTreeMap::new();
     if let Ok(entries) = fs::read_dir(dir.join("log")) {
@@ -321,18 +333,38 @@ pub fn read_app(root: &Path, app: &str) -> Folder {
     read_dir(&root.join(app), app)
 }
 
-/// §4 and §5: every app folder under the root, by app. Folders that are not app names, and links, are skipped.
+/// §4, §5 and §5.1: every app folder under the root, by app, each joined with the replicas of that app (§1.1).
+/// Folders that are not app names or replicas, and links, are skipped. A joined folder keeps the `seq` and month of
+/// the local folder (none without one) and adds up the invalid lines and conflicts of all, those between folders
+/// too. [`read_sources`] gives each folder apart, with its replica's `replica.json`.
 pub fn read_root(root: &Path) -> BTreeMap<String, Folder> {
-    let mut folders = BTreeMap::new();
-    if let Ok(entries) = fs::read_dir(root) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if is_app(&name) && entry.file_type().is_ok_and(|t| t.is_dir()) {
-                folders.insert(name.clone(), read_dir(&entry.path(), &name));
-            }
-        }
+    let sources = crate::read_sources(root);
+    let mut by_app: BTreeMap<&str, Vec<&crate::Source>> = BTreeMap::new();
+    for source in &sources {
+        by_app.entry(source.app.as_str()).or_default().push(source);
     }
-    folders
+    by_app
+        .into_iter()
+        .map(|(app, group)| {
+            let mut folder = Folder::default();
+            if let Some(local) = group.iter().find(|s| s.remote.is_none()) {
+                folder.seq = local.folder.seq;
+                folder.month = local.folder.month.clone();
+            }
+            folder.invalid = group.iter().map(|s| s.folder.invalid).sum();
+            folder.conflicts = group.iter().map(|s| s.folder.conflicts).sum();
+            let inputs: Vec<(&str, Vec<&Value>)> = group
+                .iter()
+                .map(|s| (s.path.as_str(), s.folder.items.values().collect()))
+                .collect();
+            let (winners, conflicts) = crate::join(&inputs);
+            folder.conflicts += conflicts;
+            for (key, winner) in winners {
+                folder.items.insert(key.id, winner.version);
+            }
+            (app.to_owned(), folder)
+        })
+        .collect()
 }
 
 /// Now as RFC 3339 in UTC with milliseconds, as §2 writes it.

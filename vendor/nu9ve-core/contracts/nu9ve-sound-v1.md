@@ -1,6 +1,6 @@
 # Sonido de tema de las apps de nu9ve v1
 
-Estado: **vigente en el core** desde el 2026-12-08: el motor, el reproductor, las señales, los ajustes y las reglas de silencio están en `Nu9veSound` (Swift, [README](../swift/README.md#nu9vesound-sonidos-de-interfaz)), con los ejemplos de [`sound-examples-v1.json`](../data/sound-examples-v1.json). Ninguna app lo usa todavía; cada una lo adopta en su sesión. Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya.
+Estado: **vigente en el core** desde el 2026-12-08, versión **1.1** (2026-12-16: la interfaz y la háptica suenan también al reproducir y al grabar, y callarlas es una opción, §6 y §7). El motor, el reproductor, las señales, los ajustes y las reglas de silencio están en `Nu9veSound` (Swift, [README](../swift/README.md#nu9vesound-sonidos-de-interfaz)), con los ejemplos de [`sound-examples-v1.json`](../data/sound-examples-v1.json). Ninguna app lo usa todavía; cada una lo adopta en su sesión. Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -10,7 +10,7 @@ Escrito al principio (2026-11-10) leyendo `ios-fractos` (`main`, `f1a7bcb`), sin
 
 Se conservan los del tema §12; aquí sólo se resumen.
 
-- **Nunca es la única señal** ni suena encima del trabajo (grabación, reproducción, mezcla, video a pantalla completa).
+- **Nunca es la única señal.** Sobre el trabajo (grabación, reproducción, mezcla, video a pantalla completa) sigue sonando, y la persona puede callarlo ([§6](#6-cuándo-calla)); nunca sale por la salida de mezcla ni cae en lo que se graba como contenido.
 - **El tema decide el material; el gesto decide la forma.** Una voz por tema, un gesto por acción.
 - **Fractos es la fuente.** La receta canónica es la del motor v2 de la web; las demás apps consumen, no rediseñan.
 - **Los componentes no conocen el audio.** Un control avisa qué pasó (una señal) y la app decide qué suena y qué se siente. Es el diseño de Fractos (`\.fractosCue` → `SoundCues`) y es lo que permite adoptar sonido sin tocar las vistas.
@@ -149,12 +149,14 @@ Para el camino A:
 
 ## 6. Cuándo calla
 
-- **Debe** callar: mientras Stalker o cualquier captura de audio del sistema graba; mientras curado o SoundShop reproducen o graban; con video a pantalla completa; con la app en segundo plano, salvo `success` o `error` de un trabajo largo que termina.
+- **Debe** callar con la app en segundo plano, salvo `success` o `error` de un trabajo largo que termina.
+- **Al reproducir y al grabar sigue sonando, y callar lo decide la persona** (decisión del usuario, 2026-12-16). La interfaz, los resultados y la háptica suenan mientras la app reproduce o graba audio propio, o muestra video a pantalla completa, y mientras otra app graba. **Debe:** Ajustes ofrece callarlos, **apagado por omisión**: «Al reproducir o grabar» para lo propio y «Mientras se graba» para la señal de grabación (abajo). Una app no calla por su cuenta lo que la persona no eligió callar.
 - **Debe** respetar al sistema: «Reproducir efectos de sonido de la interfaz» en macOS; el esquema de sonidos y el silencio del sistema en Windows; «No molestar» y modos de concentración. Si el sistema los tiene apagados, Ajustes lo explica.
 - **Conviene** bajar o apagar `hover` con un lector de pantalla activo: VoiceOver y Narrador ya tienen sus sonidos.
-- **Mientras se graba, lo decide la persona** (decisión del usuario, 2026-12-08): a veces quiere que se oiga lo que muestra, y a veces callar todo, avisos incluidos. **Debe:** Ajustes ofrece «Mientras se graba» con tres valores: **callar todo** (por omisión: la interfaz, los resultados y el sonido de los avisos del sistema), **callar la interfaz** (siguen los resultados de un trabajo y los avisos) y **seguir sonando**. Se lee de la [señal de grabación](nu9ve-recording-v1.md): **debe** tomar su `quiet`, que empieza ya en la cuenta atrás, y así vale para cualquier app de la suite que grabe, no sólo la propia.
+- **Al reproducir o grabar, lo propio:** con la opción encendida callan la interfaz, los resultados y la háptica mientras la app reproduce o graba audio propio o muestra video a pantalla completa; el sonido de un aviso del sistema sigue. En Mac, la app lo sabe con `PlaybackRegistry` (`NuMacShell`).
+- **Mientras se graba, lo decide la persona** (decisión del usuario, 2026-12-08): a veces quiere que se oiga lo que muestra, y a veces callar todo, avisos incluidos. **Debe:** Ajustes ofrece «Mientras se graba» con tres valores: **seguir sonando** (por omisión), **callar la interfaz** (siguen los resultados de un trabajo y los avisos) y **callar todo** (la interfaz, los resultados y el sonido de los avisos del sistema). Se lee de la [señal de grabación](nu9ve-recording-v1.md): **debe** tomar su `quiet`, que empieza ya en la cuenta atrás, y así vale para cualquier app de la suite que grabe, no sólo la propia.
 - Esta sección es sobre los sonidos de **interfaz**. El sonido del programa (un sampler, los pads, la mezcla que va a una grabación o a una llamada, como el de Stalker) es contenido: no calla con estas reglas ni con la señal de grabación.
-- El orden de las reglas, en `SoundDecision` y en `decide` de [`sound-examples.py`](../scripts/sound-examples.py): apagado; grabación según la política; y sólo para la interfaz y los resultados (el sonido de un aviso del sistema no los consulta), los efectos de interfaz del sistema apagados, la reproducción propia, el segundo plano (salvo `success` o `error` de un trabajo largo) y, con lector de pantalla, sin `hover`. Lo que pasa suena a `volumen × canal × nivel de la señal`; si da 0, calla.
+- El orden de las reglas, en `SoundDecision` y en `decide` de [`sound-examples.py`](../scripts/sound-examples.py): apagado; grabación según la política; y sólo para la interfaz y los resultados (el sonido de un aviso del sistema no los consulta), los efectos de interfaz del sistema apagados, la reproducción propia si la persona eligió callarla, el segundo plano (salvo `success` o `error` de un trabajo largo) y, con lector de pantalla, sin `hover`. Lo que pasa suena a `volumen × canal × nivel de la señal`; si da 0, calla.
 
 ## 7. Valor por defecto, ajustes y formato
 
@@ -165,7 +167,7 @@ Encendido por defecto obliga a que silenciar sea inmediato y a que el sonido nun
 - **Debe:** un control de **Silenciar** a un paso, sin entrar a Ajustes: en el menú de la app en Mac, en el menú de la barra o de la bandeja en Windows, y con un atajo del catálogo. Dice su estado («Sonidos: silenciados»).
 - **Debe:** la primera vez que la app suena, una línea discreta y descartable: «Los sonidos de la interfaz están encendidos · Silenciar · Ajustes». Una sola vez por instalación.
 - **Debe:** silenciar es durable, sobrevive a reinstalar y también calla el sonido de tema de los avisos del sistema ([avisos §7](nu9ve-notifications-v1.md#7-sonido)).
-- **Debe:** las reglas de [§6](#6-cuándo-calla) pesan más que el valor por defecto: con el sistema en silencio, con sus efectos de sonido apagados o mientras se graba, la app calla aunque esté «encendida».
+- **Debe:** las reglas de [§6](#6-cuándo-calla) pesan más que el valor por defecto: con el sistema en silencio, con sus efectos de sonido apagados, o al reproducir o grabar si la persona eligió callar, la app calla aunque esté «encendida».
 - **Debe:** el volumen por defecto es moderado y lo frecuente es lo más bajo, como ya fija la receta (`hover` a −37 dB de sonoridad).
 - El Setup con identidad es la excepción: sigue arrancando en silencio, porque todavía no hay preferencia de nadie ([windows-app-v1 §9](windows-app-v1.md#instalador-con-identidad)).
 
@@ -176,7 +178,8 @@ Ajustes → Apariencia, después de Tipografía:
 | Sonidos de interfaz | Encendido / Silenciado | Encendido |
 | Volumen general | 0–100 % | 60 % |
 | Mezcla | Un volumen por canal bajo el general: Interfaz, Resultados (`alerts`), Avisos (`notifications`) y los que la app sume (por ejemplo Música) | 100 % cada uno |
-| Mientras se graba | Callar todo / Callar la interfaz / Seguir sonando | Callar todo |
+| Al reproducir o grabar | Seguir sonando / Callar (la interfaz, los resultados y la háptica, mientras la app reproduce o graba) | Seguir sonando |
+| Mientras se graba | Seguir sonando / Callar la interfaz / Callar todo (la señal de grabación, de cualquier app) | Seguir sonando |
 | Háptica | Encendido / Apagado; sólo si el equipo la tiene | Encendido |
 
 - **Mezcla** (decisión del usuario, 2026-12-08): hay sonidos de distinta clase, así que hay un volumen general y uno por canal. Cada señal del §2 tiene su canal (`interface` o `alerts`); el sonido de un aviso del sistema es `notifications`. Un canal propio de la app se nombra en minúsculas, cifras y `_`, hasta 32.
@@ -188,12 +191,12 @@ Se añade al formato del [tema §4](nu9ve-theme-v1.md#4-lo-que-el-usuario-config
   "sound": {
     "enabled": true, "volume": 0.6, "haptics": true,
     "mix": { "interface": 1, "alerts": 1, "notifications": 1 },
-    "while_recording": "quiet_all"
+    "while_recording": "keep_playing", "quiet_while_playing": false
   }
 }
 ```
 
-- Lo que falta o está mal toma su valor por defecto; los volúmenes se recortan a 0…1; una clave de `mix` que no es un nombre de canal se descarta; `while_recording` es `quiet_all`, `quiet_interface` o `keep_playing`. Los casos, en [`sound-examples-v1.json`](../data/sound-examples-v1.json).
+- Lo que falta o está mal toma su valor por defecto; los volúmenes se recortan a 0…1; una clave de `mix` que no es un nombre de canal se descarta; `while_recording` es `keep_playing`, `quiet_interface` o `quiet_all`; `quiet_while_playing` es un booleano. Un registro guardado antes de la versión 1.1 sin `while_recording` lee ahora `keep_playing`. Los casos, en [`sound-examples-v1.json`](../data/sound-examples-v1.json).
 
 - **Claves que ya existen:** `Nu9ve.Core` (`ThemePreferences.cs`, nüün Windows) guarda `app.interfaceSounds` sin que nada suene; Fractos Mac guarda `fractos.sound.enabled.v1` y `fractos.haptics.enabled.v1` en `UserDefaults` y no tiene volumen. Al adoptar el contrato, cada app migra su clave leyéndola una vez.
 - La preferencia sobrevive a reinstalar, como el resto del tema.
@@ -204,6 +207,7 @@ Fractos responde con sonido y tacto a la vez, para que se lean como un solo even
 
 - **Debe:** lo frecuente es lo más leve. Un tick al pasar por un control o dar un paso; un notch al pulsar un botón; dos toques para interruptor y pestaña con dirección; un golpe sólo para resultados y llegadas; nada para el foco y para cerrar un menú.
 - **Debe:** sólo donde el equipo la reproduce (trackpad Force Touch en Mac) y con su propio interruptor.
+- **Debe:** calla cuando calla el sonido por [§6](#6-cuándo-calla): al reproducir o grabar, sólo si la persona eligió callar. `HapticPlayer()` pregunta en cada toque a `PlaybackRegistry.shared.keepsInterfaceQuiet`; la app pone en `PlaybackRegistry.shared.quietWhilePlaying` la opción de sus ajustes.
 - En Windows y Linux no hay equivalente general; no se simula.
 
 ## 9. Implementación compartida
@@ -231,10 +235,11 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
   - la tabla de §2 no deja una señal de la app sin decidir (o la marca «sin sonido» a propósito);
   - los límites del reproductor y las reglas de silencio de §6 tienen prueba: las señales, voces, ajustes y decisiones de [`sound-examples-v1.json`](../data/sound-examples-v1.json), sin abrir el audio.
 - **Debe**, para un puerto del motor: las celdas de la referencia con sus tolerancias, como `SoundEngineTests`.
-- **Debe**, manual y registrado como tal: escuchar cada skin con bocinas y con audífonos; latencia percibida; que no suene al grabar con Stalker; comportamiento con el sistema en silencio. Fractos lo dice así: las medidas cuidan la jerarquía; el carácter lo decide el oído.
+- **Debe**, manual y registrado como tal: escuchar cada skin con bocinas y con audífonos; latencia percibida; que siga sonando al reproducir y al grabar con la opción apagada y que calle con ella encendida; comportamiento con el sistema en silencio. Fractos lo dice así: las medidas cuidan la jerarquía; el carácter lo decide el oído.
 
 ## Cambios
 
 Regla nueva o más estricta: añadirla aquí, actualizar la tabla y avisar en cada app afectada. Cambiar una voz de §3 la cambia en todas las apps que tienen ese skin. Un cambio de receta en la web sube `FRACTOS_SOUND_RECIPE_VERSION` y obliga a regenerar todo paquete.
 
+- **2026-12-16, versión 1.1 (menor, cambia el comportamiento por omisión):** la interfaz y la háptica suenan también al reproducir y al grabar (§0, §6 y §8). Callarlas es una opción de Ajustes, apagada por omisión: `quiet_while_playing` (nueva) y `while_recording`, que pasa a `keep_playing` por omisión (§7). Un registro que no traía `while_recording` cambia de comportamiento; uno que lo traía, no. En el core: `SoundSettings.quietWhilePlaying`, `PlaybackRegistry.quietWhilePlaying` y `keepsInterfaceQuiet`.
 - **2026-12-15:** la señal `windowOpen` (§2): la app abre una ventana propia, como Acerca de o Ajustes, y suena `open`. Una ventana que se abre sola, sin un gesto de la persona, no suena.

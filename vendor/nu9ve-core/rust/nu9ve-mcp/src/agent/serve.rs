@@ -606,6 +606,9 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     let models = super::models::Service::new(&agent.dir, agent.device_id()).map(Arc::new);
     // nu9ve-agent-v1 §5.2: the account, only when the cloud module is beside this binary and trusted.
     let cloud = super::cloud::Service::find(&agent.dir).map(Arc::new);
+    // §5.3: the passes over the sources of other devices, at start, on wake, when the network comes back, every
+    // 15 minutes of use and when an app asks. Stops when dropped, on every way out.
+    let _sync = cloud.as_ref().map(super::cloud::Service::start_sync);
     let agent = Arc::new(Mutex::new(agent));
     let _engine = super::suite::start(
         agent.clone(),

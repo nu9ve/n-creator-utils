@@ -2073,3 +2073,5 @@
 "Nota de voz sin texto" = "Voice note without text";
 "Grabada" = "Recorded";
 "Llegó a esta Mac" = "Reached this Mac";
+"Callar al reproducir" = "Quiet while playing";
+"Mientras suena una nota de voz en la Bandeja, la interfaz y los resultados callan." = "While a voice note plays in the Inbox, the interface and results stay quiet.";

@@ -6,6 +6,9 @@
 //! - `cloud_state`: logged in or not, who, and this device; and the login in progress or the last one failed.
 //! - `cloud_login`: starts a login in the system's browser and answers with its URL; `cloud_login_cancel` ends it.
 //! - `cloud_logout`, `cloud_devices`, `cloud_device_rename`, `cloud_device_revoke`.
+//! - 0.12 (§5.3): the space's key (`cloud_space_*`), approving and rejecting a device with its six words, and the
+//!   sources of other devices (`cloud_sync_*`). The module does the work; the agent asks it for a pass at the moments
+//!   of [`super::sync`] and posts `app.nu9ve.items.changed` after a pass that wrote a replica.
 
 use nu9ve_engine::RpcError;
 use serde_json::{Map, Value, json};
@@ -16,7 +19,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 pub const CAPABILITY: &str = "cloud_v1";
-pub const METHODS: [&str; 7] = [
+pub const METHODS: [&str; 17] = [
     "cloud_state",
     "cloud_login",
     "cloud_login_cancel",
@@ -24,6 +27,16 @@ pub const METHODS: [&str; 7] = [
     "cloud_devices",
     "cloud_device_rename",
     "cloud_device_revoke",
+    "cloud_space_state",
+    "cloud_space_create",
+    "cloud_space_create_confirm",
+    "cloud_space_recover",
+    "cloud_device_approve",
+    "cloud_device_reject",
+    "cloud_sync_state",
+    "cloud_sync_set",
+    "cloud_sync_now",
+    "cloud_sync_forget",
 ];
 /// In QA only: the module to run instead of the one beside the binary.
 const MODULE_OVERRIDE: &str = "NU9VE_CLOUD_BIN";
@@ -31,6 +44,8 @@ const MODULE_OVERRIDE: &str = "NU9VE_CLOUD_BIN";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// How long the module may take to give the login URL (it reads the server's metadata first).
 const URL_TIMEOUT: Duration = Duration::from_secs(20);
+/// A pass over the sources: a few small requests per source, and a rebuild may fetch a base.
+const SYNC_TIMEOUT: Duration = Duration::from_secs(180);
 
 pub fn owns(method: &str) -> bool {
     METHODS.contains(&method)
@@ -131,6 +146,8 @@ pub struct Service {
     /// In QA, the module keeps its key and session in the agent folder, never in the keychain.
     qa_dir: Option<PathBuf>,
     login: Arc<Mutex<LoginState>>,
+    /// The loop that asks for passes, when this agent serves (not for a one-off `nu9ve agent call`).
+    sync: Mutex<Option<Arc<super::sync::Shared>>>,
 }
 
 /// The module's error codes, as the agent gives them (§5.2).
@@ -142,6 +159,10 @@ fn mapped(code: &str, message: &str) -> RpcError {
         "cloud" => "cloud_error",
         "auth" => "auth_error",
         "config" => "invalid_params",
+        "words_mismatch" => "words_mismatch",
+        "not_pending" => "not_pending",
+        "no_space" => "no_space",
+        "space_locked" => "space_locked",
         _ => "cloud_module_error",
     };
     RpcError::new(code, message)
@@ -170,6 +191,41 @@ fn text<'a>(args: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>, 
         Some(Value::String(s)) => Ok(Some(s)),
         Some(_) => Err(invalid(format!("{key} es texto."))),
     }
+}
+
+/// The six words an app showed for a device's fingerprint (nu9ve-words-v1 §3): six short words, as shown.
+fn six_words(args: &Map<String, Value>) -> Result<Vec<String>, RpcError> {
+    let words: Option<Vec<String>> = args.get("words").and_then(Value::as_array).and_then(|a| {
+        a.iter()
+            .map(|w| {
+                w.as_str()
+                    .filter(|w| (1..=32).contains(&w.chars().count()))
+                    .map(str::to_owned)
+            })
+            .collect()
+    });
+    words
+        .filter(|w| w.len() == 6)
+        .ok_or_else(|| invalid("words son las seis palabras que la app mostró."))
+}
+
+fn is_uuid4(value: &str) -> bool {
+    let b = value.as_bytes();
+    b.len() == 36
+        && b.iter().enumerate().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => *c == b'-',
+            _ => c.is_ascii_digit() || (b'a'..=b'f').contains(c),
+        })
+        && b[14] == b'4'
+        && matches!(b[19], b'8' | b'9' | b'a' | b'b')
+}
+
+fn is_app(value: &str) -> bool {
+    let b = value.as_bytes();
+    (1..=32).contains(&b.len())
+        && b[0].is_ascii_lowercase()
+        && b.iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
 fn thumbprint(args: &Map<String, Value>) -> Result<Option<&str>, RpcError> {
@@ -210,7 +266,41 @@ impl Service {
             module,
             qa_dir: qa.then(|| agent_dir.join("cloud")),
             login: Arc::new(Mutex::new(LoginState::default())),
+            sync: Mutex::new(None),
         })
+    }
+
+    /// Starts the loop that asks the module for a pass (§5.3), for the agent that serves. Dropping it stops it.
+    pub fn start_sync(self: &Arc<Self>) -> super::sync::Loop {
+        let me = Arc::downgrade(self);
+        let looped = super::sync::start(
+            move |why| me.upgrade().and_then(|s| s.pass(why)),
+            || {
+                // In QA the notice would reach the person's own apps.
+                if !super::qa() {
+                    super::sync::notify();
+                }
+            },
+        );
+        if let Ok(mut slot) = self.sync.lock() {
+            *slot = Some(looped.shared());
+        }
+        looped
+    }
+
+    /// One pass: `sync-now`. How many replicas changed, or `None` when it did not run (no session, no key, no
+    /// network); the reason goes to the log.
+    fn pass(&self, why: super::sync::Reason) -> Option<u64> {
+        match self.run_for(&["sync-now", "--reason", why.as_str()], None, SYNC_TIMEOUT) {
+            Ok(data) => data["changed"].as_u64(),
+            Err(e) => {
+                let code = e.error().code.to_string();
+                if !matches!(code.as_str(), "not_logged_in" | "no_space" | "space_locked") {
+                    super::serve::log(&format!("cloud sync ({}): {code}", why.as_str()));
+                }
+                None
+            }
+        }
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -226,18 +316,42 @@ impl Service {
 
     /// One request to the module, waited for.
     fn run(&self, args: &[&str]) -> Result<Value, RpcError> {
+        self.run_for(args, None, REQUEST_TIMEOUT)
+    }
+
+    /// One request with `input` on its standard input: what must not go in its arguments (words), as JSON.
+    fn run_with(&self, args: &[&str], input: &Value) -> Result<Value, RpcError> {
+        self.run_for(args, Some(input), REQUEST_TIMEOUT)
+    }
+
+    fn run_for(
+        &self,
+        args: &[&str],
+        input: Option<&Value>,
+        timeout: Duration,
+    ) -> Result<Value, RpcError> {
         let unavailable = |e: std::io::Error| {
             RpcError::new(
                 "cloud_module_error",
                 format!("No se pudo correr el módulo de la nube: {e}"),
             )
         };
-        let mut child = self
-            .command(args)
+        let mut command = self.command(args);
+        if input.is_some() {
+            command.stdin(Stdio::piped());
+        }
+        let mut child = command
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(unavailable)?;
+        if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+            use std::io::Write;
+            let mut bytes = serde_json::to_vec(input).unwrap_or_default();
+            bytes.push(b'\n');
+            // A module that does not read it fails on its own; the pipe closes when dropped.
+            let _ = stdin.write_all(&bytes);
+        }
         let mut stdout = child.stdout.take().ok_or_else(|| {
             RpcError::new(
                 "cloud_module_error",
@@ -249,7 +363,7 @@ impl Service {
             let _ = stdout.read_to_string(&mut out);
             out
         });
-        let deadline = Instant::now() + REQUEST_TIMEOUT;
+        let deadline = Instant::now() + timeout;
         loop {
             match child.try_wait() {
                 Ok(Some(_)) => break,
@@ -289,6 +403,78 @@ impl Service {
             "cloud_device_revoke" => {
                 let t = thumbprint(args)?.ok_or_else(|| invalid("Falta key_thumbprint."))?;
                 self.run(&["revoke", t])
+            }
+            "cloud_space_state" => self.run(&["space-state"]),
+            "cloud_space_create" => self.run(&["space-create"]),
+            "cloud_space_create_confirm" => {
+                let token = text(args, "token")?
+                    .filter(|t| {
+                        (1..=128).contains(&t.len())
+                            && t.bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                    })
+                    .ok_or_else(|| invalid("Falta token."))?;
+                self.run(&["space-create-confirm", token])
+            }
+            "cloud_space_recover" => {
+                let words = text(args, "words")?
+                    .filter(|w| !w.trim().is_empty() && w.len() <= 4096)
+                    .ok_or_else(|| invalid("Faltan las 24 palabras."))?;
+                self.run_with(&["space-recover"], &json!({"words": words}))
+            }
+            "cloud_device_approve" => {
+                let t = thumbprint(args)?.ok_or_else(|| invalid("Falta key_thumbprint."))?;
+                let words = six_words(args)?;
+                self.run_with(&["device-approve", t], &json!({"words": words}))
+            }
+            "cloud_device_reject" => {
+                let t = thumbprint(args)?.ok_or_else(|| invalid("Falta key_thumbprint."))?;
+                self.run(&["device-reject", t])
+            }
+            "cloud_sync_state" => {
+                let mut state = self.run(&["sync-state"])?;
+                let schedule = match self.sync.lock().ok().and_then(|s| s.clone()) {
+                    Some(shared) => shared.view(),
+                    None => json!({"last_poll_at": null, "next_poll_at": null}),
+                };
+                if let (Some(state), Some(schedule)) = (state.as_object_mut(), schedule.as_object())
+                {
+                    for (key, value) in schedule {
+                        state.insert(key.clone(), value.clone());
+                    }
+                }
+                Ok(state)
+            }
+            "cloud_sync_set" => {
+                let on = match args.get("enabled") {
+                    Some(Value::Bool(b)) => *b,
+                    _ => return Err(invalid("enabled es true o false.")),
+                };
+                let answer = self.run(&["sync-set", if on { "on" } else { "off" }])?;
+                if on && let Some(shared) = self.sync.lock().ok().and_then(|s| s.clone()) {
+                    shared.ask();
+                }
+                Ok(answer)
+            }
+            "cloud_sync_now" => match self.sync.lock().ok().and_then(|s| s.clone()) {
+                Some(shared) => Ok(json!({"started": shared.ask()})),
+                // A one-off call, without the serving agent's loop: the pass runs here.
+                None => {
+                    let changed = self.pass(super::sync::Reason::Asked);
+                    if changed.is_some_and(|n| n > 0) && !super::qa() {
+                        super::sync::notify();
+                    }
+                    Ok(json!({"started": true}))
+                }
+            },
+            "cloud_sync_forget" => {
+                let device = text(args, "device_id")?
+                    .filter(|d| is_uuid4(d))
+                    .ok_or_else(|| invalid("device_id es el UUID de un dispositivo."))?;
+                let app = text(args, "app")?
+                    .filter(|a| is_app(a))
+                    .ok_or_else(|| invalid("app es el nombre de una app."))?;
+                self.run(&["sync-forget", device, app])
             }
             _ => Err(RpcError::new("unknown_method", "No hay ese método.")),
         }

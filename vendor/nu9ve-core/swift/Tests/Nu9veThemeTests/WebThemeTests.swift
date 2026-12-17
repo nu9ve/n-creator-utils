@@ -34,6 +34,7 @@ private func variables(_ roles: ThemeRoles) -> String {
         ("accentText", roles.accentText), ("accentSoft", roles.accentSoft), ("danger", roles.danger),
         ("warning", roles.warning), ("success", roles.success), ("info", roles.info),
         ("dangerSoft", roles.dangerSoft), ("warningSoft", roles.warningSoft), ("infoSoft", roles.infoSoft),
+        ("successSoft", roles.successSoft),
     ]
     return pairs.map { "--\(kebab($0.0)):\($0.1.hex)" }.joined(separator: ";")
 }

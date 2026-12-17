@@ -1,6 +1,6 @@
 # Elementos v1
 
-Estado: **propuesta** (2026-12-13). Define un solo formato para lo pequeño que una persona captura o guarda: una nota, un enlace, un sonido o una idea. Cada app escribe sólo su carpeta y quien lee junta las de todas. Para decir algo de un elemento ajeno (etiquetas, «hecho», a qué proyecto va), una app escribe una **anotación** suya; nunca edita lo de otra. La referencia es [`scripts/items-examples.py`](../scripts/items-examples.py); en Rust, [`nu9ve-items`](../rust/nu9ve-items/); en Swift, `Nu9veItems`. Ejemplos y vectores: [`data/items-examples-v1.json`](../data/items-examples-v1.json).
+Estado: **propuesta** (2026-12-13), versión **1.1** (2026-12-16: réplicas de otra máquina, §1.1, §3.2, §5.1 y §10). Define un solo formato para lo pequeño que una persona captura o guarda: una nota, un enlace, un sonido o una idea. Cada app escribe sólo su carpeta y quien lee junta las de todas. Para decir algo de un elemento ajeno (etiquetas, «hecho», a qué proyecto va), una app escribe una **anotación** suya; nunca edita lo de otra. La referencia es [`scripts/items-examples.py`](../scripts/items-examples.py); en Rust, [`nu9ve-items`](../rust/nu9ve-items/); en Swift, `Nu9veItems`. Ejemplos y vectores: [`data/items-examples-v1.json`](../data/items-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Escritor» es la app dueña de una carpeta; «lector», cualquier app que la lee. «Versión» es una línea del registro: un elemento tiene una o más.
 
@@ -11,7 +11,7 @@ Estado: **propuesta** (2026-12-13). Define un solo formato para lo pequeño que 
 - **No** es una base de datos con varios escritores. Nadie escribe en la carpeta de otra app (§3).
 - **No** lleva bytes grandes: los archivos (audio, sonidos) viven donde los guarda su app, y el elemento los nombra con su ruta y su `sha256` (§2.3).
 - **No** reemplaza sesiones, proyectos ni la media de una biblioteca: un elemento puede apuntarles, nada más.
-- **Local.** La carpeta no sale de la máquina salvo por la [carpeta de intercambio](nu9ve-exchange-v1.md), con las reglas de privacidad de §6.
+- **Local.** La carpeta no sale de la máquina salvo por la [carpeta de intercambio](nu9ve-exchange-v1.md) o como fuente de §10, con las reglas de privacidad de §6.
 
 ## 1. Dónde
 
@@ -31,6 +31,20 @@ items/<app>/
 - **Debe:** `NU9VE_ITEMS_DIR` (ruta absoluta) reemplaza la raíz, para escritor y lector. Si no es absoluta, no se escribe ni se lee nada.
 - **Debe:** una app en su modo QA no toca la carpeta de la persona. Sin `NU9VE_ITEMS_DIR`, la raíz cuelga de su raíz de QA en la misma ruta relativa, como la [señal de grabación §1](nu9ve-recording-v1.md#1-dónde).
 - **Debe:** carpetas `0700` y archivos `0600` en macOS, sin seguir enlaces; en Windows, la DACL del perfil. Como el [registro §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar).
+
+### 1.1 Réplicas (1.1)
+
+La copia, en esta máquina, de la carpeta de una app de **otro** dispositivo (un «escritor»: el par dispositivo y app) que llega por §10:
+
+```text
+items/_remote/<space_id>/<device_id>/<app>/
+├─ log/<AAAA-MM>.ndjson  index.json  writer.lock   como cualquier carpeta de §1
+└─ replica.json                                  de dónde viene y hasta dónde llegó (§3.2)
+```
+
+- **Debe** el lector juntar cada réplica cuyo `space_id` cumple `^[0-9a-z]{26}$`, su `device_id` es un UUID 4 en minúsculas y su `<app>` el nombre de §1; lo demás bajo `_remote/` se ignora. Se lee como una carpeta de §4 de esa app.
+- `_remote` no cumple el nombre de app, así que un lector 1.0 lo ignora sin error.
+- `space_id` separa cuentas o espacios: quien escribe las réplicas borra las de un espacio que deja. Cada réplica es una copia: perderla no pierde nada.
 
 ## 2. Una versión
 
@@ -136,6 +150,27 @@ El escritor es **la app dueña**, y escribe sólo `items/<su app>/`.
 
 Borrar es una versión con `deleted: true` (§2.1). Además, **debe** purgar: reescribir cada mes que tenga versiones anteriores de ese `id`, sin ellas, con temporal y rename. Así el texto de una nota borrada no queda en el registro. Los `seq` de las demás líneas no cambian.
 
+### 3.2 El escritor de una réplica (1.1)
+
+El escritor de una réplica es **un solo proceso de la máquina** (el que trae la fuente, §10), nunca una app; ninguna app escribe bajo `_remote/`. Sigue §3 con estas diferencias:
+
+- **Debe:** aplica las versiones de la fuente en el orden de su `seq` de origen. Cada una se escribe con el `seq` de **la réplica** (el último + 1, de uno en uno); el de origen no queda en la línea.
+- **Debe:** salta, y cuenta como inválida, una versión que no cumple §2, de otra `app` que la réplica, con otro `device_id` que el de la ruta, o con otro `kind` o `created_at` que la que ya tiene ese `id`.
+- **Debe:** `rev` **puede saltar** (una base trae sólo la última versión), pero sólo sube. No aplica una versión cuya `rev` es menor que la de la réplica para ese `id`, ni la misma con el mismo contenido (sin contar `seq`): es un duplicado. La misma `rev` con otro contenido se aplica, porque llega después, y se cuenta como conflicto. Nada revive un `id` borrado.
+- **Debe:** un borrado purga como §3.1.
+- **Debe:** después de las líneas y del índice, reescribe `replica.json` con temporal y rename. Si se corta en medio, la pasada siguiente vuelve a aplicar y los duplicados se saltan.
+- **Debe:** reconstruir (§10.3) es escribir la carpeta entera al lado (un nombre que no cumple §1, como `<app>.rebuild-…`) y cambiarla por la vieja con rename.
+
+`replica.json`, `0600`:
+
+```json
+{"contract":"nu9ve-items-replica/1","space_id":"k7q2m9x4b8c1d5f6g0h3j7n2p4","device_id":"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+ "app":"example-app","seq_applied":5,"writer":{"key_thumbprint":"Xv3c…","name":"iPhone","platform":"ios"},
+ "conflicts":0,"updated_at":"2026-12-16T18:02:20.511Z"}
+```
+
+`seq_applied` es el último `seq` de origen aplicado; `writer`, el de la cabeza (§10.1); `conflicts`, los de esta réplica desde que existe. Quien trae la fuente agrega sus campos (el cursor de su transporte); el lector ignora los que no conoce y puede mostrar `writer` como origen de cada elemento.
+
 ## 4. Leer una carpeta
 
 - **Debe:** leer `index.json` (hasta 64 MiB) y después, en orden de mes, las líneas de `log/` con `seq` mayor que el del índice, desde su `log_month`. Sin índice, o con uno inválido, lee todos los meses.
@@ -161,6 +196,11 @@ Borrar es una versión con `deleted: true` (§2.1). Además, **debe** purgar: re
 - **Debe:** lo que resulta es la **vista**: `title`, `tags`, `done` (falta = `false`), `pinned` (falta = `false`), `project` (falta = `null`) y `annotated_by` (los `(app, id)` aplicados, en orden). El elemento original no cambia.
 - Una anotación a algo que todavía no se ve (otra máquina, una app sin abrir) se guarda y se aplica cuando aparece.
 
+### 5.1 Juntar réplicas (1.1)
+
+- **Debe:** la clave sigue siendo `(app, id)`: una réplica de `<app>` se junta con la carpeta local de `<app>` y con las demás réplicas de esa app. Si dos carpetas traen el mismo `(app, id)`, gana la mayor `rev`; empatadas, la carpeta local y, entre réplicas, la primera por su ruta (orden de bytes). La misma `rev` con otro contenido se cuenta como conflicto.
+- Lo que resulta es una carpeta por app, como en 1.0: una app que ya junta las carpetas de la raíz trae las réplicas sin cambiar.
+
 ## 6. Privacidad
 
 - Es [datos §6](nu9ve-data-v1.md#6-privacidad): un elemento `personal` no sale del equipo salvo por decisión de la persona. Publicarlo en la carpeta de intercambio para **sus** otras máquinas sigue esa regla.
@@ -169,7 +209,7 @@ Borrar es una versión con `deleted: true` (§2.1). Además, **debe** purgar: re
 
 ## 7. Ejemplos
 
-[`data/items-examples-v1.json`](../data/items-examples-v1.json): la raíz por sistema y en QA, qué carpetas y meses se listan, versiones válidas e inválidas con su código (§2), qué versión siguiente acepta un escritor (§3), cómo se junta una carpeta con su índice y su registro (§4) y la vista de varias carpetas con anotaciones (§5). `python3 -I scripts/items-examples.py --check` comprueba el archivo contra la referencia del script.
+[`data/items-examples-v1.json`](../data/items-examples-v1.json): la raíz por sistema y en QA, qué carpetas y meses se listan, versiones válidas e inválidas con su código (§2), qué versión siguiente acepta un escritor (§3), cómo se junta una carpeta con su índice y su registro (§4) y la vista de varias carpetas con anotaciones (§5). Desde 1.1: qué réplicas se leen (§1.1), cómo se juntan con las carpetas locales (§5.1), qué escribe el escritor de una réplica (§3.2, con el salto de `rev`), cabezas válidas e inválidas, qué hace una réplica con una cabeza y qué versiones toma (con el hueco y la base que reconstruye), y cómo corta el escritor su cola y su base (§10). `python3 -I scripts/items-examples.py --check` comprueba el archivo contra la referencia del script.
 
 ## 8. Adopción
 
@@ -179,7 +219,67 @@ La primera app que escribe es la que captura notas; la que más lee es la que or
 
 1. **Rotar y compactar el registro.** Hoy sólo crece (salvo la purga). Cuándo se compacta un mes viejo a sus últimas versiones se decide cuando una carpeta pase de 10 000 líneas.
 2. **Windows.** El candado y los permisos siguen `nu9ve-fs`; falta probarlo allá.
-3. **Intercambio.** Cómo viaja exactamente el registro en `apps/<app>/` de la [carpeta de intercambio](nu9ve-exchange-v1.md) (firma por línea, sin `path`) se escribe con F1.
+3. **Resuelta en 1.1:** llevar una carpeta a otra máquina es §10 (`nu9ve-items-feed/1`), sin decir el transporte. La carpeta de intercambio, si un día lleva elementos, usa ese mismo formato.
+
+## 10. Llevar una carpeta a otra máquina (1.1)
+
+`nu9ve-items-feed/1`: cómo publica un escritor su carpeta para sus otras máquinas, **en claro**. No dice el transporte (dónde se guardan los objetos, cómo se nombran) ni el cifrado: eso lo pone quien lo usa, que **debe** cifrar lo `personal` (§6). Hay tres objetos, cada uno con su id en el almacén (`object_id`, de 1 a 128 caracteres de `[A-Za-z0-9._:-]`):
+
+| Objeto | Qué es | Tope en claro |
+| --- | --- | --- |
+| **Cabeza** | Un objeto JSON en UTF-8 (§10.1). La única que cambia de lugar: lo demás se nombra desde ella | 60 KiB |
+| **Lote** | NDJSON: las líneas de `seq_from` a `seq_to`, en orden y sin huecos, tal como están en la carpeta del escritor | 1000 KiB |
+| **Parte de la base** | NDJSON: la última versión de cada elemento hasta `seq_through`, **borrados incluidos**, ordenada por `id` y cortada en partes | 1000 KiB cada una |
+
+Los topes dejan sitio a un sobre (como [`nu9ve-sealed-v1`](nu9ve-sealed-v1.md)) dentro de 64 KiB y 1 MiB.
+
+- **Debe:** lo publicado sigue §6: sin `path` en `files` (en 1.1, `files` va vacío).
+- **Debe:** el escritor publica **todas** las versiones de su carpeta desde su base, sin huecos. Lo que la persona no quiere en sus otras máquinas no entra en esa carpeta, o entra en una base nueva.
+
+### 10.1 La cabeza
+
+```json
+{"contract":"nu9ve-items-feed/1","space_id":"k7q2m9x4b8c1d5f6g0h3j7n2p4","device_id":"8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+ "app":"example-app","writer":{"key_thumbprint":"Xv3c…","name":"iPhone","platform":"ios"},"seq":5,
+ "base":{"objects":["…","…"],"seq_through":2},"segments":[{"object_id":"…","seq_from":3,"seq_to":4}],
+ "tail":[{…la versión con seq 5…}],"written_at":"2026-12-16T18:02:12Z"}
+```
+
+| Campo | Qué es |
+| --- | --- |
+| `contract` | `"nu9ve-items-feed/1"` |
+| `space_id`, `device_id`, `app` | La réplica que forma, como §1.1 |
+| `writer` | `{key_thumbprint, name, platform}`: la huella de la llave del dispositivo que escribe (43 caracteres base64url), su nombre (1 a 128 caracteres sin control) y su plataforma (como un nombre de app: `ios`, `macos`) |
+| `seq` | El último `seq` publicado, de 0 a 2^53 − 1 |
+| `base` | `null`, o `{objects, seq_through}`: las partes en orden (hasta 64, puede no haber ninguna) y el `seq` hasta el que llega, ≤ `seq`. Una base sin partes publica nada de lo anterior: así empieza un escritor que no comparte lo que ya tenía |
+| `segments` | Hasta 32 lotes `{object_id, seq_from, seq_to}`, con 1 ≤ `seq_from` ≤ `seq_to` |
+| `tail` | Las últimas versiones, dentro de la cabeza; cada una lleva su `seq` entero |
+| `written_at` | RFC 3339 en UTC con `Z` |
+
+- **Debe:** lo cubierto empieza en `base.seq_through + 1` (o en 1 sin base) y llega a `seq` sin huecos: los lotes en orden y después `tail`, cada uno empezando donde terminó el anterior.
+- **Debe** el lector ignorar campos que no conoce y decir el primer problema, en este orden: `too_large`, `not_json`, `not_object`, `missing_<campo>` (en el orden de la tabla), `unknown_contract`, `bad_space_id`, `bad_device_id`, `bad_app`, `bad_writer`, `bad_seq`, `bad_base`, `bad_segments`, `bad_tail`, `bad_written_at`, `gap`.
+- La validez de cada versión (§2) se mira al aplicarla (§3.2), no en la cabeza.
+
+### 10.2 El escritor de la fuente
+
+- **Conviene** una sola cabeza por guardado: mientras las líneas nuevas caben en `tail`, no hay otro objeto. **Debe** `tail` pesar como mucho 16 KiB (sus líneas tal como están en la carpeta, cada una con su salto); al pasarse, sus líneas más viejas salen, en orden, a un lote nuevo.
+- **Debe:** con más de 32 lotes, **compacta**: escribe una base nueva con todo hasta su `seq`, cortada en partes de hasta 1000 KiB, y deja `segments` y `tail` vacíos.
+- **Debe:** borrar un elemento compacta también, para que su texto no quede en lotes ni bases viejos.
+- **Debe:** mover la cabeza y, **después**, borrar los objetos que dejó de nombrar.
+
+### 10.3 La réplica
+
+Con una cabeza válida y el `seq_applied` de su `replica.json` (0 sin réplica):
+
+| Caso | Qué hace |
+| --- | --- |
+| `seq` < `seq_applied` | `conflict`: no aplica nada (un escritor restaurado de un respaldo) |
+| `seq` = `seq_applied` | `up_to_date` |
+| `seq_applied` < `base.seq_through` | `rebuild`: baja las partes de la base y todos los lotes, y reconstruye la réplica (§3.2) |
+| Si no | `apply`: baja los lotes que terminan después de `seq_applied` y aplica, con `tail`, lo que pasa de `seq_applied` |
+
+- **Debe:** un objeto que falta, o un lote cuyas líneas no numeran exactamente de `seq_from` a `seq_to`, o una línea de la base con `seq` mayor que `seq_through`, es un **hueco** (`gap`): no aplica nada después de él.
+- Al reconstruir, primero van las versiones de la base, por `id`, y después las de los lotes y `tail`.
 
 ## Cambios
 

@@ -1,25 +1,23 @@
 #!/usr/bin/env bash
 #
-# Pins the parts of nu9ve/core (or nu9ve/inner-core) that an app uses into <app>/vendor/nu9ve-core/
-# (or vendor/nu9ve-inner-core/). The app lists them, one path per line, in vendor/nu9ve-core.paths
-# (or vendor/nu9ve-inner-core.paths).
+# Pins the parts of nu9ve/core that an app uses into <app>/vendor/nu9ve-core/. The app lists them,
+# one path per line, in vendor/nu9ve-core.paths. Another nu9ve repo pins the same way with --repo.
 #
 #   sync-core.sh [<commit>]        copy those paths from a commit of the repo (default: HEAD)
 #   sync-core.sh --from <folder>   copy from a working tree to try a change; --check rejects it
 #   sync-core.sh --check           the copy matches its manifest; warns if the repo moved on
 #   sync-core.sh --strict          --check, and fails if the repo moved on
-#   sync-core.sh --link-suite      if this machine has the private suite repo, write SUITE.local.md
-#                                  in the app pointing to it, kept out of git; otherwise do nothing
 #
-# Options: --repo <core|inner-core>  which repo (default: core)
+# Options: --repo <name>      which nu9ve repo (default: core). Another one goes to vendor/nu9ve-<name>/
+#                             from vendor/nu9ve-<name>.paths, and its checkout carries .nu9ve-repo
+#                             with "nu9ve/<name>"
 #          --app <folder>     the app checkout (default: the git checkout around the current folder)
-#          --source <folder>  the repo's checkout (default for core: $NU9VE_CORE_REPO, <app>/../core,
-#                             ~/code/ai/core; for inner-core: $NU9VE_INNER_CORE_REPO, <app>/../inner-core,
-#                             ~/code/ai/inner-core)
+#          --source <folder>  the repo's checkout (default: $NU9VE_<NAME>_REPO, as NU9VE_CORE_REPO,
+#                             then <app>/../<name>, then ~/code/ai/<name>)
 #
 # --check needs no checkout of the repo, so a clean CI runner can use it.
 # A core pin carries this script, so an app runs vendor/nu9ve-core/scripts/sync-core.sh, also with
-# --repo inner-core: an inner-core pin does not carry it. Written for the bash 3.2 that ships with macOS.
+# --repo: a pin of another repo does not carry it. Written for the bash 3.2 that ships with macOS.
 
 set -Eeuo pipefail
 
@@ -33,7 +31,7 @@ die() {
 }
 
 usage() {
-    sed -n '3,22p' "$0" | sed -E 's/^# ?//' >&2
+    sed -n '3,21p' "$0" | sed -E 's/^# ?//' >&2
     exit 64
 }
 
@@ -48,7 +46,6 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --check) mode="check" ;;
         --strict) mode="strict" ;;
-        --link-suite) mode="link" ;;
         --from)
             [[ $# -ge 2 ]] || usage
             mode="from"
@@ -80,17 +77,14 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 [[ -z "${commit}" || "${mode}" == "sync" ]] || usage
-# The entry to the suite's coordination lives in the private repo, never here.
-[[ "${mode}" != "link" ]] || repo="inner-core"
 
 if [[ -z "${app}" ]]; then
     app="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 fi
-case "${repo}" in
-    core) env_repo="${NU9VE_CORE_REPO:-}" ;;
-    inner-core) env_repo="${NU9VE_INNER_CORE_REPO:-}" ;;
-    *) usage ;;
-esac
+# A repo name is lowercase letters, digits and dashes: it becomes a folder and a variable name.
+[[ "${repo}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || usage
+repo_variable="NU9VE_$(echo "${repo}" | tr 'a-z-' 'A-Z_')_REPO"
+env_repo="${!repo_variable:-}"
 label="nu9ve/${repo}"
 dir_name="nu9ve-${repo}"
 app="$(cd -- "${app}" && pwd)" || die "no app folder at ${app}"
@@ -179,7 +173,7 @@ publish() {
     } > "${staging}/${source_file}"
 
     case "${vendor}" in
-        */vendor/nu9ve-core | */vendor/nu9ve-inner-core) ;;
+        */vendor/nu9ve-*) ;;
         *) die "refusing to replace ${vendor}" ;;
     esac
     mkdir -p -- "${app}/vendor"
@@ -190,9 +184,7 @@ publish() {
 }
 
 sync_commit() {
-    local variable="NU9VE_CORE_REPO"
-    [[ "${repo}" == inner-core ]] && variable="NU9VE_INNER_CORE_REPO"
-    source_available || die "no ${label} checkout at ${source_repo}. Use --source or ${variable}."
+    source_available || die "no ${label} checkout at ${source_repo}. Use --source or ${repo_variable}."
     local rev full date p
     rev="${commit:-HEAD}"
     full="$(git -C "${source_repo}" rev-parse --verify --quiet "${rev}^{commit}")" || die "${rev} is not a commit of ${source_repo}"
@@ -304,41 +296,6 @@ check_freshness() {
     [[ "${strict}" == "strict" ]] && exit 1
     return 0
 }
-
-# SUITE.local.md: one local door to the suite for whoever has its private repo on this machine.
-# Never committed: it goes to the checkout's info/exclude. Without the repo, nothing is written.
-link_suite() {
-    local local_file="${app}/SUITE.local.md" inner entry exclude
-    if ! is_repo "${source_repo}"; then
-        echo "No ${label} checkout on this machine: nothing to link."
-        return 0
-    fi
-    inner="$(cd -- "${source_repo}" && pwd)"
-    entry="${inner}/docs/SUITE.md"
-    [[ -f "${entry}" ]] || die "${entry} is missing: pull ${label} (git -C \"${inner}\" pull --ff-only)"
-    {
-        echo "<!-- Written by sync-core.sh --link-suite. Local to this machine: never committed. -->"
-        echo "# Suite nu9ve"
-        echo
-        echo "This machine has a checkout of ${label}, private: \`${inner}\`."
-        echo "Before reading it: \`git -C \"${inner}\" pull --ff-only\`."
-        echo
-        echo "Start with [the suite](${entry}): the session rules, the state of every app and piece, the"
-        echo "decisions and where this repo picks up."
-    } > "${local_file}"
-    if git -C "${app}" rev-parse --git-dir >/dev/null 2>&1; then
-        exclude="$(git -C "${app}" rev-parse --git-path info/exclude)"
-        [[ "${exclude}" == /* ]] || exclude="${app}/${exclude}"
-        mkdir -p "$(dirname -- "${exclude}")"
-        grep -qxF "/SUITE.local.md" "${exclude}" 2>/dev/null || echo "/SUITE.local.md" >> "${exclude}"
-    fi
-    echo "Linked ${local_file} to ${entry}"
-}
-
-if [[ "${mode}" == "link" ]]; then
-    link_suite
-    exit 0
-fi
 
 load_paths
 case "${mode}" in

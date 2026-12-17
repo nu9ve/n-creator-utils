@@ -31,6 +31,8 @@ public struct ThemeRoles: Sendable, Equatable {
     public let dangerSoft: ThemeColor
     /// Background of an information banner; ink stays at 7:1 and `info` at 4.5:1 on it.
     public let infoSoft: ThemeColor
+    /// Background of a banner for an action that went well; ink stays at 7:1 and `success` at 4.5:1 on it.
+    public let successSoft: ThemeColor
 
     /// `dark` is the user's mode unless the skin fixes its own.
     public init(skin: ThemeSkin = .glass, dark requested: Bool, hue: Double, saturation: Double, brightness: Double) {
@@ -82,9 +84,10 @@ public struct ThemeRoles: Sendable, Equatable {
         warning = state("#E8870E", also: [banner])
         success = state("#2E9E57")
         info = state("#2F78D6")
-        // Error and information banners: the same tint, lowered until ink and the state read on it.
+        // Error, information and success banners: the same tint, lowered until ink and the state read on it.
         dangerSoft = Self.banner(on: surfaces.surface, hue: "#E5372C", ink: ink, text: danger)
         infoSoft = Self.banner(on: surfaces.surface, hue: "#2F78D6", ink: ink, text: info)
+        successSoft = Self.banner(on: surfaces.surface, hue: "#2E9E57", ink: ink, text: success)
     }
 
     private static func banner(on surface: ThemeColor, hue hex: String, ink: ThemeColor, text: ThemeColor) -> ThemeColor {

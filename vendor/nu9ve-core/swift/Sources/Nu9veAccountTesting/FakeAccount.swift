@@ -5,6 +5,9 @@ import Nu9veAgentLinkTesting
 /// announces `cloud_v1` and keeps an account in memory, so the screen can go through logging in, the devices,
 /// renaming, revoking and logging out without a browser, a module or the network.
 ///
+/// Since 0.12 (§5.3) it also keeps a space (its key ready on this Mac, with a waiting iPhone when logged in) and
+/// the sources of other devices: `addPending`, `addFeed` and `setSpace` shape them; `syncNowCalls` counts passes.
+///
 /// `cloud_login` answers a waiting login at once; the test then calls `finishLogin()` (the person came back) or
 /// `failLogin(code:message:)`. `fail(_:code:message:)` makes the next calls of one method fail, to show errors.
 ///
@@ -26,7 +29,25 @@ public final class FakeAccount: @unchecked Sendable {
     private var login: [String: Any]?
     private var devices: [[String: Any]]
     private var failures: [String: (code: String, message: String)] = [:]
+    private var here = "ready"
+    private var epoch = 1
+    private var pending: [[String: Any]] = []
+    private var holders: [[String: Any]] = []
+    private var feeds: [[String: Any]] = []
+    private var syncEnabled = true
+    private var syncCalls = 0
+    private var creating: [String]?
     let principal = "00000000-0000-4000-8000-000000000001"
+
+    public static let space = "k7q2m9x4b8c1d5f6g0h3j7n2p4"
+    public static let phone = "telefono-de-prueba-000000000000000000000000"
+    public static let phoneDevice = "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607"
+    /// The six words of the waiting phone.
+    public static let phoneWords = ["ficción", "diana", "noche", "aduana", "sangre", "atento"]
+    /// The 24 words `cloud_space_create` gives, and `cloud_space_recover` takes.
+    public static let recoveryWords = ["semana", "obra", "demora", "pomelo", "arduo", "erizo", "grieta", "funda",
+                                       "ceniza", "peine", "famoso", "uña", "vivo", "niebla", "red", "gaita", "maleta",
+                                       "agotar", "trozo", "laico", "ámbito", "líder", "órbita", "máscara"]
 
     /// `loggedIn` starts with a session and two devices: this machine and another one.
     public init(loggedIn: Bool = false, capabilities: [String] = ["devices_v1", "cloud_v1"]) throws {
@@ -35,6 +56,11 @@ public final class FakeAccount: @unchecked Sendable {
             Self.device(name: "Mac de prueba", thumbprint: Self.thisMachine, platform: "macos"),
             Self.device(name: "PC del estudio", thumbprint: Self.otherMachine, platform: "windows")
         ] : []
+        if loggedIn {
+            pending = [["key_thumbprint": Self.phone, "name": "iPhone", "platform": "ios",
+                        "created_at": "2026-12-16T18:02:00Z", "words": Self.phoneWords]]
+            holders = [["key_thumbprint": Self.thisMachine, "name": "Mac de prueba", "platform": "macos"]]
+        }
         agent = try FakeSuiteAgent(capabilities: capabilities) { [unowned self] method, params in
             self.answer(method, params)
         }
@@ -78,6 +104,34 @@ public final class FakeAccount: @unchecked Sendable {
             if let code { failures[method] = (code, message) } else { failures[method] = nil }
         }
     }
+
+    /// Where this Mac stands with the space's key: `no_space`, `needs_approval` or `ready`.
+    public func setSpace(here: String) { lock.withLock { self.here = here } }
+
+    /// Another device waits to be approved.
+    public func addPending(name: String, platform: String, thumbprint: String, words: [String]) {
+        lock.withLock {
+            pending.append(["key_thumbprint": thumbprint, "name": name, "platform": platform,
+                            "created_at": "2026-12-16T18:02:00Z", "words": words])
+        }
+    }
+
+    /// A source of another device, as `cloud_sync_state` shows it.
+    public func addFeed(deviceID: String = FakeAccount.phoneDevice, name: String = "iPhone", app: String,
+                        state: String = "ok", items: Int = 1, active: Bool = true, message: String? = nil) {
+        lock.withLock {
+            var feed: [String: Any] = [
+                "device": ["device_id": deviceID, "name": name, "platform": "ios", "key_thumbprint": Self.phone,
+                           "active": active],
+                "app": app, "state": state, "seq_applied": items, "items": items,
+                "last_change_at": "2026-12-16T18:02:12Z", "conflicts": 0]
+            if let message { feed["message"] = message }
+            feeds.append(feed)
+        }
+    }
+
+    /// How many passes apps asked for (`cloud_sync_now`).
+    public var syncNowCalls: Int { lock.withLock { syncCalls } }
 
     // MARK: the agent's side
 
@@ -139,6 +193,61 @@ public final class FakeAccount: @unchecked Sendable {
                 devices.removeAll { $0["key_thumbprint"] as? String == target }
                 if target == Self.thisMachine { loggedIn = false }
                 return ["data": ["key_thumbprint": target, "revoked_at": "2026-12-14T12:30:00Z"]]
+            case "cloud_space_state":
+                guard loggedIn else { return needLogin }
+                var data: [String: Any] = ["space_id": Self.space, "here": here, "rotate": false,
+                                           "pending": pending, "holders": holders, "recovery": here != "no_space"]
+                data["epoch"] = here == "no_space" ? NSNull() : epoch
+                return ["data": data]
+            case "cloud_space_create":
+                guard loggedIn else { return needLogin }
+                creating = Self.recoveryWords
+                return ["data": ["words": Self.recoveryWords, "token": "crear-0001"]]
+            case "cloud_space_create_confirm":
+                guard creating != nil, params["token"] as? String == "crear-0001" else {
+                    return error("invalid_params", "Ese token no es de una llave por confirmar.")
+                }
+                creating = nil; here = "ready"; epoch = 1
+                return ["data": ["epoch": 1]]
+            case "cloud_space_recover":
+                guard let typed = params["words"] as? String,
+                      typed.split(separator: " ").count == 24 else {
+                    return error("invalid_params", "wrong_count")
+                }
+                here = "ready"
+                return ["data": ["epoch": epoch]]
+            case "cloud_device_approve", "cloud_device_reject":
+                guard loggedIn else { return needLogin }
+                guard here == "ready" else { return error("space_locked", "Esta Mac no tiene la llave.") }
+                let target = params["key_thumbprint"] as? String
+                guard let i = pending.firstIndex(where: { $0["key_thumbprint"] as? String == target }) else {
+                    return error("not_pending", "Ese dispositivo no espera aprobación.")
+                }
+                if method == "cloud_device_reject" {
+                    pending.remove(at: i)
+                    return ["data": ["key_thumbprint": target!, "state": "rejected"]]
+                }
+                guard params["words"] as? [String] == pending[i]["words"] as? [String] else {
+                    return error("words_mismatch", "Las palabras no son las de esa llave.")
+                }
+                let device = pending.remove(at: i)
+                holders.append(["key_thumbprint": target!, "name": device["name"]!, "platform": device["platform"]!])
+                return ["data": ["epoch": epoch]]
+            case "cloud_sync_state":
+                return ["data": ["enabled": syncEnabled, "feeds": feeds,
+                                 "last_poll_at": syncCalls > 0 ? "2026-12-16T18:03:00Z" : NSNull(),
+                                 "next_poll_at": syncCalls > 0 ? "2026-12-16T18:18:00Z" : NSNull()]]
+            case "cloud_sync_set":
+                syncEnabled = params["enabled"] as? Bool ?? syncEnabled
+                return ["data": ["enabled": syncEnabled]]
+            case "cloud_sync_now":
+                syncCalls += 1
+                return ["data": ["started": true]]
+            case "cloud_sync_forget":
+                let before = feeds.count
+                feeds.removeAll { ($0["device"] as? [String: Any])?["device_id"] as? String == params["device_id"] as? String
+                    && $0["app"] as? String == params["app"] as? String }
+                return ["data": ["removed": feeds.count < before]]
             default:
                 return error("unknown_method", method)
             }

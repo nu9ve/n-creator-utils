@@ -86,4 +86,4 @@ Se comprueban en ese orden, y el lector dice el primero.
 - `valid`: objetos con su llave, su encabezado y su contenido. **Debe** abrir cada uno y dar su contenido, y sellar ese contenido con esa llave y esa `salt` y dar los mismos bytes. Usan `chunk` 1024 para ser cortos.
 - `invalid`: objetos que no abren, cada uno con su problema de §5.
 
-El crate [`nu9ve-sealed`](../rust/nu9ve-sealed) los pasa todos.
+El crate [`nu9ve-sealed`](../rust/nu9ve-sealed) y `Nu9veSealed` en Swift (macOS e iOS, con CryptoKit) los pasan todos.

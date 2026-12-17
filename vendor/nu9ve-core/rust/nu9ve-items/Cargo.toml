@@ -1,9 +1,9 @@
 [package]
 name = "nu9ve-items"
-description = "The suite's captured elements (nu9ve-items-v1): validation, the writer of an app's folder, reading folders and joining them with annotations"
+description = "The suite's captured elements (nu9ve-items-v1): validation, the writer of an app's folder, reading folders and joining them with annotations, replicas of other machines and the feed that carries a folder (1.1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT OR Apache-2.0"
 publish = false
 

@@ -10,7 +10,8 @@ private struct Examples: Decodable {
     struct Signal: Decodable { let signal: String, gesture: String, category: String, level: Double }
     struct Skin: Decodable { let skin: String, dark: Bool, theme: String? }
     struct Settings: Decodable {
-        let enabled: Bool, volume: Double, haptics: Bool, mix: [String: Double], while_recording: String
+        let enabled: Bool, volume: Double, haptics: Bool, mix: [String: Double], while_recording: String,
+            quiet_while_playing: Bool
     }
     struct SettingsCase: Decodable { let name: String, text: String, settings: Settings }
     struct Context: Decodable { let active: Bool, system_effects: Bool, recording: Bool, playback: Bool, screen_reader: Bool }
@@ -35,7 +36,8 @@ private func examples() throws -> Examples {
 private func settings(_ s: Examples.Settings) throws -> SoundSettings {
     SoundSettings(enabled: s.enabled, volume: s.volume, haptics: s.haptics,
                   mix: Dictionary(uniqueKeysWithValues: try s.mix.map { (try #require(SoundCategory(rawValue: $0.key)), $0.value) }),
-                  whileRecording: try #require(SoundRecordingPolicy(rawValue: s.while_recording)))
+                  whileRecording: try #require(SoundRecordingPolicy(rawValue: s.while_recording)),
+                  quietWhilePlaying: s.quiet_while_playing)
 }
 
 @Suite("Sound rules")
@@ -73,7 +75,8 @@ struct SoundRulesTests {
         var s = SoundSettings.default
         s.volume = 0.35
         s.mix[try #require(SoundCategory(rawValue: "music"))] = 0.2
-        s.whileRecording = .keepPlaying
+        s.whileRecording = .quietInterface
+        s.quietWhilePlaying = true
         #expect(SoundSettings(data: s.data) == s)
     }
 
@@ -131,15 +134,30 @@ struct InterfaceSoundsTests {
         #expect(out.played[1].2.hint.durationMs == 300)
     }
 
-    @Test func recordingQuietsByDefaultAndCanKeepPlaying() {
+    @Test func recordingSoundsByDefaultAndQuietsByChoice() {
         let out = Silent()
         let sounds = InterfaceSounds(theme: .light, output: out)
         sounds.context.recording = true
+        #expect(sounds.play(SoundCue(.press)).gain == 0.6)
+        #expect(sounds.notificationSound().gain == 0.6)
+        sounds.settings.whileRecording = .quietAll
         #expect(sounds.play(SoundCue(.press)) == .quiet(.recording))
         #expect(sounds.notificationSound() == .quiet(.recording))
-        sounds.settings.whileRecording = .keepPlaying
-        #expect(sounds.play(SoundCue(.press)).gain == 0.6)
         #expect(out.played.count == 1)
+    }
+
+    @Test func ownPlaybackSoundsByDefaultAndQuietsByChoice() {
+        let out = Silent()
+        let sounds = InterfaceSounds(theme: .light, output: out)
+        sounds.context.playback = true
+        #expect(sounds.play(SoundCue(.press)).gain == 0.6, "the option is off by default")
+        sounds.settings.quietWhilePlaying = true
+        #expect(sounds.play(SoundCue(.press)) == .quiet(.playback))
+        #expect(sounds.play(SoundCue(.jobSucceeded)) == .quiet(.playback))
+        #expect(sounds.notificationSound().gain == 0.6, "a notice does not ask the playback")
+        sounds.context.playback = false
+        #expect(sounds.play(SoundCue(.press)).gain == 0.6)
+        #expect(out.played.count == 2)
     }
 
     @Test func theFirstSoundAsksForTheNoticeOnce() {

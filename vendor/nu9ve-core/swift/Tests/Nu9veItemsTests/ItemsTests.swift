@@ -158,3 +158,62 @@ private func temporaryRoot() -> URL {
 @Test func nowIsAnInstantOfTheContract() {
     #expect(Items.instant(Items.now()) != nil)
 }
+
+// MARK: 1.1, replicas
+
+@Test func onlyWellNamedReplicasAreRead() {
+    for c in cases("replica_paths") {
+        let got = Items.isReplica(spaceID: c["space_id"]!.stringValue!, deviceID: c["device_id"]!.stringValue!,
+                                  app: c["app"]!.stringValue!)
+        #expect(got == c["listed"]?.boolValue, "\(c.canonicalText)")
+    }
+}
+
+@Test func replicasJoinTheLocalFoldersByAppAndID() {
+    for c in cases("joins") {
+        let folders = c["folders"]!.arrayValue!.map { (path: $0["path"]!.stringValue!, versions: $0["items"]!.arrayValue!) }
+        let (winners, conflicts) = Items.join(folders)
+        let got: [JSONValue] = winners.keys.sorted().map { key in
+            let w = winners[key]!
+            return .object(["app": w.version["app"]!, "id": w.version["id"]!, "rev": w.version["rev"]!,
+                            "deleted": w.version["deleted"]!, "from": .string(w.from)])
+        }
+        #expect(JSONValue.array(got) == c["items"]!, "\(c["name"]!.stringValue!)")
+        #expect(conflicts == c["conflicts"]!.numberValue!.int!, "\(c["name"]!.stringValue!)")
+    }
+}
+
+@Test func aReplicaOnDiskIsReadAndJoinedAndNeverAnApp() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("items-replica-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let local = try ItemsWriter(root: root, app: "example-app")
+    let mine = try local.create(kind: "note", fields: ["privacy": .string("personal"), "text": .string("mía"),
+                                                       "body": .object(["input": .string("typed")])])
+    // A replica as the Rust writer leaves it: a folder of §1 and its replica.json.
+    let space = "k7q2m9x4b8c1d5f6g0h3j7n2p4", phone = "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607"
+    let replica = root.appendingPathComponent("_remote/\(space)/\(phone)/example-app", isDirectory: true)
+    try FileManager.default.createDirectory(at: replica.appendingPathComponent("log"), withIntermediateDirectories: true)
+    let joins = cases("joins").first { $0["name"]?.stringValue == "a local folder and a replica of the same app" }!
+    let phoneNote = joins["folders"]!.arrayValue![1]["items"]!.arrayValue![0]
+    try (phoneNote.canonicalText + "\n").write(to: replica.appendingPathComponent("log/2026-12.ndjson"),
+                                                atomically: true, encoding: .utf8)
+    let state: JSONValue = .object(["contract": .string("nu9ve-items-replica/1"), "space_id": .string(space),
+                                    "device_id": .string(phone), "app": .string("example-app"), "seq_applied": .int(1),
+                                    "writer": .object(["name": .string("iPhone"), "platform": .string("ios")])])
+    try state.canonicalText.write(to: replica.appendingPathComponent("replica.json"), atomically: true, encoding: .utf8)
+    // Ignored: a bad space id, and a folder that is not a replica's.
+    try FileManager.default.createDirectory(at: root.appendingPathComponent("_remote/BAD/\(phone)/example-app/log"),
+                                            withIntermediateDirectories: true)
+
+    let folders = Items.readRoot(root)
+    #expect(Array(folders.keys) == ["example-app"])
+    let folder = folders["example-app"]!
+    #expect(folder.items.count == 2)
+    #expect(folder.items[mine["id"]!.stringValue!]?["text"]?.stringValue == "mía")
+    #expect(folder.items[phoneNote["id"]!.stringValue!]?["text"]?.stringValue == "Comprar cuerdas")
+    #expect(folder.seq == 1)
+    #expect(Items.resolve(folder.versions).count == 2)
+    let sources = Items.readSources(root)
+    #expect(sources.count == 2)
+    #expect(sources[1].replica?["writer"]?["name"]?.stringValue == "iPhone")
+}

@@ -26,9 +26,11 @@ public struct SkinControlColors: Equatable, Sendable {
     /// The states of a banner as text or icon, and their backgrounds (nu9ve-theme-v1 §2).
     public var warning: Color
     public var info: Color
+    public var success: Color
     public var dangerSoft: Color
     public var warningSoft: Color
     public var infoSoft: Color
+    public var successSoft: Color
     /// The radius of buttons and fields (`ThemeSkin.controlRadius`).
     public var controlRadius: Double
     /// Windows 9x's bevel: the roles' `canvas`, `raised` and `line`.
@@ -37,7 +39,8 @@ public struct SkinControlColors: Equatable, Sendable {
     public init(skin: ThemeSkin, canvas: Color, surface: Color, raised: Color, line: Color, ink: Color, accent: Color,
                 onAccent: Color, accentText: Color, danger: Color, controlRadius: Double,
                 bevel: Win9xBevel.Palette = .original, muted: Color? = nil, warning: Color? = nil, info: Color? = nil,
-                dangerSoft: Color? = nil, warningSoft: Color? = nil, infoSoft: Color? = nil) {
+                dangerSoft: Color? = nil, warningSoft: Color? = nil, infoSoft: Color? = nil,
+                success: Color? = nil, successSoft: Color? = nil) {
         self.skin = skin
         self.canvas = canvas
         self.surface = surface
@@ -48,13 +51,16 @@ public struct SkinControlColors: Equatable, Sendable {
         self.onAccent = onAccent
         self.accentText = accentText
         self.danger = danger
-        // A skin of its own that leaves them out still reads: ink faded, danger and the accent, on its surface.
+        // A skin of its own that leaves them out still reads: ink faded, danger and the accent (success too), on
+        // its surface.
         self.muted = muted ?? ink.opacity(0.7)
         self.warning = warning ?? danger
         self.info = info ?? accentText
         self.dangerSoft = dangerSoft ?? surface
         self.warningSoft = warningSoft ?? surface
         self.infoSoft = infoSoft ?? surface
+        self.success = success ?? accentText
+        self.successSoft = successSoft ?? surface
         self.controlRadius = controlRadius
         self.bevel = bevel
     }
@@ -68,7 +74,8 @@ public struct SkinControlColors: Equatable, Sendable {
                   onAccent: color(roles.onAccent), accentText: color(roles.accentText), danger: color(roles.danger),
                   controlRadius: skin.controlRadius, bevel: Win9xBevel.Palette(roles), muted: color(roles.muted),
                   warning: color(roles.warning), info: color(roles.info), dangerSoft: color(roles.dangerSoft),
-                  warningSoft: color(roles.warningSoft), infoSoft: color(roles.infoSoft))
+                  warningSoft: color(roles.warningSoft), infoSoft: color(roles.infoSoft), success: color(roles.success),
+                  successSoft: color(roles.successSoft))
     }
 
     /// Glass with a neutral blue, for previews and for an app that has not set its own.

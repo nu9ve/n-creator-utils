@@ -11,7 +11,8 @@ import Testing
     @Test func aRecordWithoutSoundGivesTheDefaults() {
         let settings = NuunAppearance.sound(NuunAppearance.defaults)
         #expect(settings == .default)
-        #expect(settings.enabled && settings.volume == 0.6 && settings.whileRecording == .quietAll)
+        #expect(settings.enabled && settings.volume == 0.6 && settings.whileRecording == .keepPlaying
+                && !settings.quietWhilePlaying)
     }
 
     @Test func settingsRoundTripThroughTheSavedBytes() {
@@ -37,7 +38,7 @@ import Testing
         """#.utf8)
         let record = AppearanceRecord(data: raw, reading: reading)
         let settings = NuunAppearance.sound(record)
-        #expect(settings.enabled && settings.volume == 1 && settings.whileRecording == .quietAll)
+        #expect(settings.enabled && settings.volume == 1 && settings.whileRecording == .keepPlaying)
         #expect(settings.level(of: .interface) == 0.3 && settings.mix.count == 3)
         // Writing the sound back keeps the keys the record does not read.
         let written = NuunAppearance.setting(settings, in: record)

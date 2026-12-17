@@ -348,7 +348,7 @@ El target `Nu9veEngine` trae también el lado del motor ([`swift/README.md`](../
 | Ciclo de vida (§8) | Termina sin error en EOF y cuando se cierra la salida (`EPIPE`, sin `SIGPIPE`) |
 | Seguridad (§9) | Socket `0600` en una carpeta `0700` del usuario, `getpeereid` en cada conexión, 2 s por lectura y escritura |
 
-Lo prueban los 20 casos de motor de la §11 en líneas, en marcos y en proceso, y por el transporte del cliente de la §12.4 contra el servidor en otro proceso. No cubre: el modo de una vez, el named pipe de Windows, `--parent-pid` (el servidor corre dentro de la app) y escribir el registro del motor vivo ([registro §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar)), que todavía no tiene implementación de Swift.
+Lo prueban los 20 casos de motor de la §11 en líneas, en marcos y en proceso, y por el transporte del cliente de la §12.4 contra el servidor en otro proceso. No cubre: el modo de una vez, el named pipe de Windows, `--parent-pid` (el servidor corre dentro de la app). El registro del motor vivo ([registro §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar)) lo escribe `EngineHost` de `Nu9veRegistry`, que sirve este servidor por su socket y lo registra.
 
 ## 13. Decisiones abiertas
 

@@ -10,7 +10,7 @@ Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Dice a cualq
 - **Para** alinear: quien escribe otra línea de tiempo (`web.ndjson` del navegador, eventos de una escena) usa el mismo `t` que los eventos de la sesión (§5).
 - **No** lleva contenido: ni rutas, ni nombre del proyecto, ni la pantalla o la ventana capturada, ni títulos. Sólo el estado (§6).
 - **No** controla la grabación. En v1 nadie empieza ni detiene una grabación por aquí: sólo se lee.
-- **No** calla el contenido. `quiet` (§4) calla los sonidos de **interfaz** ([sonido v1](nu9ve-sound-v1.md)) y retiene los avisos. Nunca calla el sonido del programa: un sampler, un pad o la mezcla que va a la grabación o a una llamada. Ese sonido es lo que se graba.
+- **No** calla el contenido. `quiet` (§4) es cuándo callan los sonidos de **interfaz**, si la persona eligió callarlos ([sonido v1 §6](nu9ve-sound-v1.md#6-cuándo-calla)), y retiene los avisos. Nunca calla el sonido del programa: un sampler, un pad o la mezcla que va a la grabación o a una llamada. Ese sonido es lo que se graba.
 - **No** sustituye lo que el productor entrega al terminar (el bundle y su manifiesto de [`stalker-clipper`](https://github.com/nu9ve/stalker/blob/main/docs/clipper-contract.md)). Una sesión que terminó se busca allí, no aquí.
 - **Local.** La señal no sale de la máquina: el agente no la publica en la [carpeta de intercambio](nu9ve-exchange-v1.md).
 
@@ -103,7 +103,7 @@ El productor:
 | Pregunta | Respuesta | Quién la usa |
 | --- | --- | --- |
 | `capturing` | Algún archivo vivo en `recording` | Línea de tiempo del navegador, cámara virtual, nüün (no tocar un bundle en curso) |
-| `quiet` | Algún archivo vivo en `preparing` o `recording` [Sonido §6](nu9ve-sound-v1.md#6-cuándo-calla) y [avisos](nu9ve-notifications-v1.md): callar los sonidos de interfaz y retener los avisos, nunca el sonido del programa (§0). En `preparing` ya se calla, para que el sonido no caiga en el primer segundo |
+| `quiet` | Algún archivo vivo en `preparing` o `recording` [Sonido §6](nu9ve-sound-v1.md#6-cuándo-calla) y [avisos](nu9ve-notifications-v1.md): callar los sonidos de interfaz si la persona lo eligió y retener los avisos, nunca el sonido del programa (§0). En `preparing` ya se calla, para que el sonido no caiga en el primer segundo |
 | `sessions` | `session_id`, `app`, `captures` y `epoch` de cada archivo vivo en `preparing`, `recording` o `finalizing` | Quien escribe una línea de tiempo, o la cámara que se suma con el mismo epoch |
 
 - **No debe:** el consumidor borra o escribe archivos de otra app en esta carpeta.
@@ -156,3 +156,4 @@ Es la regla de `stalker-clipper` §3, para quien no es Stalker: **`t` es el tiem
 Un campo, un estado o un valor de `clock` nuevo es una versión menor, con el estado al día en su commit. Cambiar el significado de un campo o la regla de la §5 es `nu9ve-recording/2`.
 
 - **2026-11-27, versión menor** (pedidos de Stalker tras implementarlo): en QA, la carpeta cuelga de la raíz de QA aunque falte `NU9VE_RECORDING_DIR` (§1); `quiet` sólo calla la interfaz, nunca el sonido del programa (§0); el ejemplo con BOM trae sus bytes en base64 (§7). Nadie cambia de comportamiento: Stalker ya lo hacía así.
+- **2026-12-16:** la señal no cambia. Lo que hace un consumidor con `quiet` lo decide la persona: callar la interfaz al grabar es una opción, apagada por omisión ([sonido v1 §6](nu9ve-sound-v1.md#6-cuándo-calla), versión 1.1).

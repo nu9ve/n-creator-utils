@@ -630,7 +630,7 @@ struct AudioClipView: View {
     }
 
     private func toggle() {
-        if player == nil { player = AVPlayer(url: URL(fileURLWithPath: path)) }
+        if player == nil { player = PlaybackRegistry.shared.tracked(AVPlayer(url: URL(fileURLWithPath: path))) }
         if playing { player?.pause() } else { player?.play() }
         playing.toggle()
     }

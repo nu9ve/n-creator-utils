@@ -4,9 +4,10 @@ import Foundation
 import Observation
 import Synchronization
 
-/// What is playing in the app right now, so its interface stays quiet over it (nu9ve-sound-v1 §0 and §6: never over
-/// playback or recording; §8: sound and touch are one event, so the touch is quiet too). Every player, or every
-/// recording, takes a token when it starts and ends it when it stops; the app is playing while any token is open.
+/// What is playing in the app right now, and whether the person chose a quiet interface over it (nu9ve-sound-v1 §6:
+/// the interface sounds over playback and recording unless the person turns on «Callar al reproducir o grabar»; §8:
+/// sound and touch are one event, so the touch follows the same choice). Every player, or every recording, takes a
+/// token when it starts and ends it when it stops; the app is playing while any token is open.
 ///
 /// Thread-safe: tokens begin and end on any thread (a player's callback, an audio thread) and `isPlaying` is read
 /// right away. It is `Observable`; observers hear of a change on the main thread, when the app starts or stops
@@ -16,6 +17,7 @@ public final class PlaybackRegistry: Sendable {
     public static let shared = PlaybackRegistry()
 
     private let open = Mutex(0)
+    private let quiet = Mutex(false)
     private let registrar = ObservationRegistrar()
 
     public init() {}
@@ -30,6 +32,34 @@ public final class PlaybackRegistry: Sendable {
     public var isPlaying: Bool {
         registrar.access(self, keyPath: \.isPlaying)
         return open.withLock { $0 } > 0
+    }
+
+    /// The person's option, `SoundSettings.quietWhilePlaying`: the app sets it from its settings. Off by default, so
+    /// the interface and the touch keep sounding over playback and recording.
+    public var quietWhilePlaying: Bool {
+        get {
+            registrar.access(self, keyPath: \.quietWhilePlaying)
+            return quiet.withLock { $0 }
+        }
+        set {
+            let changed = quiet.withLock { old -> Bool in
+                defer { old = newValue }
+                return old != newValue
+            }
+            guard changed else { return }
+            notify { registrar in
+                registrar.withMutation(of: self, keyPath: \.quietWhilePlaying) {
+                    registrar.withMutation(of: self, keyPath: \.keepsInterfaceQuiet) {}
+                }
+            }
+        }
+    }
+
+    /// Whether the interface stays quiet now: something plays or records and the person chose quiet over it.
+    /// `HapticPlayer` asks this before every touch.
+    public var keepsInterfaceQuiet: Bool {
+        registrar.access(self, keyPath: \.keepsInterfaceQuiet)
+        return quiet.withLock { $0 } && open.withLock { $0 } > 0
     }
 
     /// Opens a token. Keep it while the player plays and call `end()` when it stops; a token that is dropped ends
@@ -67,12 +97,18 @@ public final class PlaybackRegistry: Sendable {
     /// Tells observers on the main thread, only when the app starts or stops playing.
     private func announce(_ crossed: Bool) {
         guard crossed else { return }
-        let notify: @Sendable () -> Void = { [self] in
+        notify { [self] registrar in
             registrar.withMutation(of: self, keyPath: \.isPlaying) {
-                registrar.withMutation(of: self, keyPath: \.activeCount) {}
+                registrar.withMutation(of: self, keyPath: \.activeCount) {
+                    registrar.withMutation(of: self, keyPath: \.keepsInterfaceQuiet) {}
+                }
             }
         }
-        if Thread.isMainThread { notify() } else { DispatchQueue.main.async(execute: notify) }
+    }
+
+    private func notify(_ change: @escaping @Sendable (ObservationRegistrar) -> Void) {
+        let registrar = registrar
+        if Thread.isMainThread { change(registrar) } else { DispatchQueue.main.async { change(registrar) } }
     }
 }
 

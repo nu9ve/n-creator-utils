@@ -9,6 +9,12 @@ Los [elementos](../../contracts/nu9ve-items-v1.md) de la suite: notas, enlaces, 
 - `Writer::open(raíz, app)` crea las carpetas (`0700`); `create`, `update` y `delete` toman el candado, releen la carpeta, completan `rev`, `seq` y las fechas, validan, agregan la línea al mes y reescriben el índice. `delete` purga las versiones anteriores del registro.
 - `directory_for` y `directory` resuelven la raíz de la §1, con `NU9VE_ITEMS_DIR` y la raíz de QA, en macOS y en Windows.
 
+**1.1, réplicas de otra máquina:**
+
+- `read_root` junta cada carpeta de app con sus réplicas de `_remote/<space_id>/<device_id>/<app>/` por `(app, id)` (§5.1): devuelve lo mismo que en 1.0, una carpeta por app, así que quien ya lo usa trae las réplicas sin cambiar. `read_sources` da cada carpeta aparte, con el `replica.json` de cada réplica (el `writer` sirve para mostrar el origen); `join` es la regla pura.
+- `ReplicaWriter::open(raíz, space_id, device_id, app)` es el escritor de una réplica (§3.2), para el proceso que trae la fuente, nunca una app: `apply(líneas, writer, cursor)` aplica en orden con el `seq` de la réplica, salta duplicados y lo inválido, purga al borrar y reescribe `replica.json` al final; `rebuild` la escribe entera al lado y la cambia con rename; `forget` la borra. `replica_apply` es la regla pura y `forget_space` borra las réplicas de un espacio.
+- `nu9ve-items-feed/1` (§10): `head_problem(bytes)` valida una cabeza en claro con sus códigos; `plan(cabeza, seq_applied)` dice `up_to_date`, `apply`, `rebuild` o `conflict` y qué objetos bajar; `take` da las versiones a aplicar o un hueco; del lado del escritor, `spill` mantiene la cola en 16 KiB, `base_parts` corta una base en partes de 1000 KiB y `ndjson` escribe un lote o una parte. Sin transporte ni cifrado: eso lo pone quien lo usa.
+
 ## Fijar y verificar
 
 ```text
@@ -17,4 +23,4 @@ rust/nu9ve-fs
 rust/nu9ve-json
 ```
 
-Desde `rust/`: `cargo test --locked -p nu9ve-items`, que pasa `data/items-examples-v1.json` caso por caso y prueba el escritor en una carpeta temporal, y `cargo clippy --locked -p nu9ve-items --all-targets -- -D warnings`.
+Desde `rust/`: `cargo test --locked -p nu9ve-items`, que pasa `data/items-examples-v1.json` caso por caso y prueba el escritor y una réplica (aplicar, purgar, juntar, reconstruir y olvidar) en una carpeta temporal, y `cargo clippy --locked -p nu9ve-items --all-targets -- -D warnings`.

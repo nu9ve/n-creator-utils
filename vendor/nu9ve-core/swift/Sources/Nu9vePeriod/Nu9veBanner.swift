@@ -1,9 +1,9 @@
 import Nu9veTheme
 import SwiftUI
 
-/// What a banner says: an error, a warning or information (nu9ve-theme-v1 §8, «Avisos»).
+/// What a banner says: an error, a warning, information or an action that went well (nu9ve-theme-v1 §8, «Avisos»).
 public enum Nu9veBannerRole: String, CaseIterable, Sendable {
-    case danger, warning, info
+    case danger, warning, info, success
 
     /// The icon: a different shape per role, so the role never depends on color alone.
     public var symbol: String {
@@ -11,6 +11,7 @@ public enum Nu9veBannerRole: String, CaseIterable, Sendable {
         case .danger: "xmark.octagon.fill"
         case .warning: "exclamationmark.triangle.fill"
         case .info: "info.circle.fill"
+        case .success: "checkmark.circle.fill"
         }
     }
 
@@ -20,6 +21,7 @@ public enum Nu9veBannerRole: String, CaseIterable, Sendable {
         case .danger: "Error"
         case .warning: "Aviso"
         case .info: "Información"
+        case .success: "Hecho"
         }
     }
 
@@ -29,6 +31,7 @@ public enum Nu9veBannerRole: String, CaseIterable, Sendable {
         case .danger: (c.danger, c.dangerSoft)
         case .warning: (c.warning, c.warningSoft)
         case .info: (c.info, c.infoSoft)
+        case .success: (c.success, c.successSoft)
         }
     }
 }
@@ -44,7 +47,7 @@ public struct Nu9veInlineAction {
     }
 }
 
-/// An error, warning or information banner drawn by its skin, with an optional action and close.
+/// An error, warning, information or success banner drawn by its skin, with an optional action and close.
 ///
 /// The message is selectable and wraps; the icon changes shape by role; VoiceOver reads «Error: <message>» and
 /// then the action and the close as buttons.

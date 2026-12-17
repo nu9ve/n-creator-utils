@@ -22,6 +22,7 @@ pub mod surface;
 // The suite engine serves a Unix socket; Windows has no named pipe server yet (not verified).
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod suite;
+mod sync;
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod trade;
 // Folder changes by kqueue, for the surface and the lights' recording trigger.

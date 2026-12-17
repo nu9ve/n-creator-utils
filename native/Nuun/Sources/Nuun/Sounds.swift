@@ -1,4 +1,5 @@
 import AppKit
+import NuMacShell
 import Nu9veRecording
 import Nu9veSound
 import Nu9veTheme
@@ -32,6 +33,7 @@ import SwiftUI
         let record = NuunAppearance.load()
         let settings = NuunAppearance.sound(record)
         muted = !settings.enabled
+        PlaybackRegistry.shared.quietWhilePlaying = settings.quietWhilePlaying
         skin = record.skin
         let interface = InterfaceSounds(settings: settings, context: Self.moment(active: NSApp.isActive),
                                         theme: Self.voice(record), noticeShown: UserDefaults.standard.bool(forKey: Self.noticeKey))
@@ -60,7 +62,9 @@ import SwiftUI
     /// A view's signal. `placement`: −1 the window's left edge, 1 its right.
     @discardableResult
     func play(_ cue: SoundCue, placement: Double = 0) -> SoundDecision? {
-        sounds?.play(cue, placement: placement)
+        // §6 (sound 1.1): a voice note playing in the Bandeja is nüün's own playback; it quiets only with the option.
+        sounds?.context.playback = PlaybackRegistry.shared.isPlaying
+        return sounds?.play(cue, placement: placement)
     }
 
     /// A move between the destinations of the bar: `tab`, towards where it goes (§2).
@@ -96,6 +100,7 @@ import SwiftUI
         let record = NuunAppearance.load()
         let settings = NuunAppearance.sound(record)
         muted = !settings.enabled
+        PlaybackRegistry.shared.quietWhilePlaying = settings.quietWhilePlaying
         guard let sounds else { return }
         sounds.settings = settings
         sounds.theme = Self.voice(record)
@@ -116,8 +121,8 @@ import SwiftUI
         return SoundTheme.forSkin(record.skin, dark: record.isDark(systemDark: systemDark))
     }
 
-    /// §6: in front or not, the system's interface effects, VoiceOver. Recording comes from the watcher; nüün plays
-    /// no media of its own.
+    /// §6: in front or not, the system's interface effects, VoiceOver. Recording comes from the watcher; playback, from
+    /// `PlaybackRegistry` when a cue plays (a voice note in the Bandeja).
     static func moment(active: Bool, recording: Bool = false) -> SoundContext {
         SoundContext(active: active, systemEffects: systemEffectsOn, recording: recording, playback: false,
                      screenReader: NSWorkspace.shared.isVoiceOverEnabled)
@@ -188,6 +193,10 @@ struct SoundSettingsSection: View {
                 }
                 .frame(maxWidth: 360)
                 Text("Cuando Stalker u otra app de la suite graba. Callar la interfaz deja sonar el fin de un trabajo largo y los avisos.")
+                    .font(.caption).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+                Toggle("Callar al reproducir", isOn: Binding(get: { settings.quietWhilePlaying },
+                                                             set: { on in change { $0.quietWhilePlaying = on } }))
+                Text("Mientras suena una nota de voz en la Bandeja, la interfaz y los resultados callan.")
                     .font(.caption).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
             }
             .disabled(!settings.enabled)
