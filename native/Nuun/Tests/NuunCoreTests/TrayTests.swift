@@ -115,6 +115,25 @@ struct TrayTests {
         #expect(page.items.allSatisfy { !$0.mobile && $0.shownAt == $0.createdAt })
     }
 
+    // MARK: Notes from other devices through the account (inner-core N2, items §1.1)
+
+    @Test func anotherDevicesNoteIsRemoteAndReadOnly() throws {
+        let item = TrayItem(try JSONValue.parse(Data("""
+        {"app": "nuun", "id": "b1", "kind": "note", "own": false, "title": null, "text": "Desde la M1",
+         "tags": [], "done": false, "pinned": false, "project": null, "profile_id": null,
+         "created_at": "2026-12-16T18:02:11Z", "updated_at": "2026-12-16T18:11:11Z", "source": null,
+         "urls": [], "url": null, "favorite": false, "voice": false, "annotated_by": [], "body": {"input": "typed"},
+         "remote": {"space_id": "k7q2m9x4b8c1d5f6g0h3j7n2p4", "device_id": "1b2c3d4e-5f60-4a71-8b82-c3d4e5f60718",
+                    "name": "M1", "platform": "macos"}}
+        """.utf8)))
+        #expect(item.remote && !item.own && !item.mobile)
+        #expect(item.remoteName == "M1" && item.remotePlatform == "macos")
+        // This Mac's elements carry no `remote`.
+        let page = TrayPage(try answer())
+        #expect(page.items.allSatisfy { !$0.remote && $0.remoteName.isEmpty })
+        #expect(Tray.itemsChanged.rawValue == "app.nu9ve.items.changed")
+    }
+
     @Test func aBurstOfNoticesIsOneReadAndStopEndsIt() async {
         let center = NotificationCenter()
         let other = Notification.Name("app.example.unrelated")

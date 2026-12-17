@@ -37,6 +37,12 @@ public struct TrayItem: Identifiable, Equatable, Sendable {
     public let annotatedBy: [String]
     /// A phone wrote it (the `source:mobile` tag, Navi's convention): the app's own receiver on this Mac keeps it.
     public var mobile: Bool { tags.contains(Tray.mobileTag) }
+    /// It came from another device through the suite account (items §1.1): the agent keeps its replica under
+    /// `_remote/`, and nüün only reads and annotates it, even a nüün note of another Mac. `remoteName` is the
+    /// writer's device name as its replica says it (empty if unknown).
+    public let remote: Bool
+    public let remoteName: String
+    public let remotePlatform: String
     /// When the phone captured it (`body.captured_at`); `createdAt` is when it reached this Mac.
     public let capturedAt: String
     /// The time a person reads as the element's: the capture on the phone when there is one.
@@ -69,6 +75,9 @@ public struct TrayItem: Identifiable, Equatable, Sendable {
         transcriptFinal = { if case .bool(let b) = value["transcript"]["final"] { return b }; return nil }()
         annotatedBy = value["annotated_by"].array.map { $0["app"].string }
         capturedAt = value["body"]["captured_at"].string
+        remote = value["remote"]["device_id"].string.isEmpty == false
+        remoteName = value["remote"]["name"].string
+        remotePlatform = value["remote"]["platform"].string
     }
 
     /// What a row shows: its title, else the first line of its text, else its URL.
@@ -207,6 +216,10 @@ public enum Tray {
     /// What Navi's receiver posts, with no object and no data, after it writes a note's audio and again after its text
     /// (inner-core, «Notas móviles»). Only a reason to read again: it may repeat or be lost.
     public static let naviChanged = Notification.Name("app.nu9ve.navi.items.changed")
+
+    /// What the agent posts, with no object and no data, after a pass that changed a replica of another device
+    /// (nu9ve-agent-v1 §5.3, `Items.changedNotice` of the core). Only a reason to read again.
+    public static let itemsChanged = Notification.Name("app.nu9ve.items.changed")
 }
 
 /// Reasons to read the Bandeja again (another app's notice, the app coming back to the front), folded so that a burst

@@ -63,6 +63,14 @@ public final class SuiteAccountStore {
     /// Reads again whether the agent serves the account (a file read, no call), for showing the section at all.
     public func checkAvailability() { isAvailable = client?.isAvailable ?? false }
 
+    /// The Bandeja opens: asks the agent for a pass over the other devices' notes now (`cloud_sync_now`, agent
+    /// §5.3), without waiting for it; its notice brings what changed. Quiet: with no agent, no session or the sync
+    /// off there is nothing to do, and the Bandeja reads what is on disk anyway.
+    public func syncNowQuietly() async {
+        guard isAvailable, let client else { return }
+        _ = try? await client.syncNow()
+    }
+
     // MARK: reading
 
     /// The state and, with a session, the devices. Picks up a login still waiting (Ajustes was closed meanwhile).

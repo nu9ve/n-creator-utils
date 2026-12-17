@@ -47,12 +47,16 @@ import NuunCore
         } catch { if reads.isCurrent(ticket) { status = error.localizedDescription } }
     }
 
-    /// While the view is open: read again when Navi says its notes changed, or when nüün comes back to the front
-    /// (a notice can be lost). A burst is one read, a moment after the last notice (inner-core, «Notas móviles»).
+    /// While the view is open: read again when Navi's receiver or the agent say notes changed (a phone's on this
+    /// Mac, or another device's through the account), or when nüün comes back to the front (a notice can be lost).
+    /// A burst is one read, a moment after the last notice (inner-core, «Notas móviles» and N2). Opening the view
+    /// also asks the agent for a pass now, so a note written elsewhere arrives without waiting for its next poll.
     func follow() async {
         let signal = TrayChangeSignal([(DistributedNotificationCenter.default(), Tray.naviChanged),
+                                       (DistributedNotificationCenter.default(), Tray.itemsChanged),
                                        (NotificationCenter.default, NSApplication.didBecomeActiveNotification)])
         defer { signal.stop() }
+        Task { await SuiteAccountStore().syncNowQuietly() }
         for await _ in signal.changes {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
@@ -178,17 +182,23 @@ enum TrayText {
         item.untranscribedVoice ? String(localized: "Nota de voz sin texto") : item.label
     }
 
-    /// The app as a row names it: «Navi · móvil» for what a phone wrote.
+    /// The app as a row names it: «Navi · móvil» for what a phone wrote, «nüün · M1» for another Mac's note that came
+    /// through the account.
     static func source(_ item: TrayItem) -> String {
-        item.mobile ? "\(Tray.appName(item.app)) · \(String(localized: "móvil"))" : Tray.appName(item.app)
+        if item.mobile { return "\(Tray.appName(item.app)) · \(String(localized: "móvil"))" }
+        if item.remote {
+            let device = item.remoteName.isEmpty ? String(localized: "otro dispositivo") : item.remoteName
+            return "\(Tray.appName(item.app)) · \(device)"
+        }
+        return Tray.appName(item.app)
     }
 
-    /// A row's origin. A phone's note says where it came from and when it was captured; «ventana» would be the
-    /// phone's window, not one of this Mac's, so its trigger is left out.
+    /// A row's origin. A phone's note, or another device's, says where it came from and when; «ventana» would be that
+    /// device's window, not one of this Mac's, so its trigger is left out.
     static func origin(_ item: TrayItem) -> String {
-        item.mobile ? [source(item), item.shownAt.isEmpty ? "" : Timestamps.label(item.shownAt)]
-                          .filter { !$0.isEmpty }.joined(separator: " · ")
-                    : origin(app: item.app, trigger: item.trigger, at: item.createdAt)
+        item.mobile || item.remote ? [source(item), item.shownAt.isEmpty ? "" : Timestamps.label(item.shownAt)]
+                                         .filter { !$0.isEmpty }.joined(separator: " · ")
+                                   : origin(app: item.app, trigger: item.trigger, at: item.createdAt)
     }
 }
 
@@ -453,6 +463,9 @@ struct TrayDetail<Extra: View>: View {
             if !item.shownAt.isEmpty { LabeledContent(item.mobile ? "Grabada" : "Hora", value: Timestamps.label(item.shownAt)) }
             if item.mobile, !item.capturedAt.isEmpty, !item.createdAt.isEmpty {
                 LabeledContent("Llegó a esta Mac", value: Timestamps.label(item.createdAt))
+            }
+            if item.remote {
+                LabeledContent("Desde", value: item.remoteName.isEmpty ? String(localized: "otro dispositivo") : item.remoteName)
             }
             if !item.profileID.isEmpty { LabeledContent("Perfil", value: item.profileID) }
         }

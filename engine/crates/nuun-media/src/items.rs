@@ -6,7 +6,7 @@
 //! read: it stays as a read-only backup until the person decides to remove it.
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
 use crate::download_batches::text;
-use nu9ve_items::{Folder, Writer, WriterError, read_root, resolve};
+use nu9ve_items::{Folder, Writer, WriterError, join, read_root, read_sources, resolve};
 use nu9ve_json::{Error, Result, require};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -807,6 +807,67 @@ fn matches_query(query: &str, haystack: &[&str]) -> bool {
     query.is_empty() || haystack.iter().any(|h| h.to_lowercase().contains(query))
 }
 
+/// The root as the Bandeja reads it (§1.1, §5.1): every app's folder joined with its replicas from other devices
+/// under `_remote/`, as `read_root` gives it; nüün's own local folder alone (its links and its annotations); and,
+/// for every `(app, id)` whose winning version came from a replica, where it came from. One read of the disk.
+struct Joined {
+    folders: BTreeMap<String, Folder>,
+    own: Option<Folder>,
+    remote: BTreeMap<(String, String), Value>,
+}
+
+fn read_joined(root: &Path) -> Joined {
+    let sources = read_sources(root);
+    let own = sources
+        .iter()
+        .find(|s| s.remote.is_none() && s.app == APP)
+        .map(|s| s.folder.clone());
+    let mut by_app: BTreeMap<&str, Vec<&nu9ve_items::Source>> = BTreeMap::new();
+    for source in &sources {
+        by_app.entry(source.app.as_str()).or_default().push(source);
+    }
+    let mut folders = BTreeMap::new();
+    let mut remote = BTreeMap::new();
+    for (app, group) in by_app {
+        let mut folder = Folder::default();
+        if let Some(local) = group.iter().find(|s| s.remote.is_none()) {
+            folder.seq = local.folder.seq;
+            folder.month = local.folder.month.clone();
+        }
+        folder.invalid = group.iter().map(|s| s.folder.invalid).sum();
+        folder.conflicts = group.iter().map(|s| s.folder.conflicts).sum();
+        let inputs: Vec<(&str, Vec<&Value>)> = group
+            .iter()
+            .map(|s| (s.path.as_str(), s.folder.items.values().collect()))
+            .collect();
+        let (winners, conflicts) = join(&inputs);
+        folder.conflicts += conflicts;
+        for (key, winner) in winners {
+            if let Some(source) = group.iter().find(|s| s.path == winner.from)
+                && let Some(r) = &source.remote
+            {
+                let writer = r.state.as_ref().map(|s| &s["writer"]);
+                remote.insert(
+                    (key.app.clone(), key.id.clone()),
+                    json!({
+                        "space_id": r.space_id,
+                        "device_id": r.device_id,
+                        "name": writer.and_then(|w| w["name"].as_str()),
+                        "platform": writer.and_then(|w| w["platform"].as_str()),
+                    }),
+                );
+            }
+            folder.items.insert(key.id, winner.version);
+        }
+        folders.insert(app.to_owned(), folder);
+    }
+    Joined {
+        folders,
+        own,
+        remote,
+    }
+}
+
 /// `items_inbox`, the Bandeja: every app's folder under the items root (§4), joined by `(app, id)` with the
 /// annotations applied (§5). Filters: `kind` (one or a list), `profile` (a `profile_id`; `""` for none), `project`
 /// (the annotated project; `""` for none), `done` (true or false) and `q` (text, case ignored, over title, text,
@@ -826,8 +887,12 @@ pub fn inbox(catalog: Option<&Catalog>, root: &Path, params: &Value) -> Result<V
         Some(Value::String(s)) => s.trim().to_lowercase(),
         Some(_) => return Err(Error::new("invalid_params", "Invalid q")),
     };
-    let folders = read_root(root);
-    let own = folders.get(APP);
+    let Joined {
+        folders,
+        own,
+        remote,
+    } = read_joined(root);
+    let own = own.as_ref();
     let views = resolve(folders.values().flat_map(|f| f.items.values()));
     let mut saved_urls: BTreeMap<String, String> = BTreeMap::new();
     if let Some(folder) = own {
@@ -904,11 +969,14 @@ pub fn inbox(catalog: Option<&Catalog>, root: &Path, params: &Value) -> Result<V
             .flatten()
             .find(|f| f["role"] == "transcript")
             .cloned();
+        let origin = remote.get(&(view.app.clone(), view.id.clone()));
         items.push(json!({
             "app": view.app,
             "id": view.id,
             "kind": view.kind,
-            "own": view.app == APP,
+            // A nüün element from another Mac is read only here: only its writer edits it (§3.2).
+            "own": view.app == APP && origin.is_none(),
+            "remote": origin,
             "title": view.title,
             "text": doc["text"],
             "language": doc["language"],
@@ -1676,5 +1744,163 @@ mod tests {
                 home.join("Library/Application Support/nu9ve/items")
             );
         }
+    }
+
+    /// A space id and two devices, as the agent writes their replicas (§1.1).
+    const SPACE: &str = "k7q2m9x4b8c1d5f6g0h3j7n2p4";
+    const PHONE: &str = "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607";
+    const OTHER_MAC: &str = "1b2c3d4e-5f60-4a71-8b82-c3d4e5f60718";
+
+    fn remote_note(
+        app: &str,
+        device: &str,
+        id: &str,
+        rev: u64,
+        seq: u64,
+        text: &str,
+        deleted: bool,
+    ) -> Value {
+        if deleted {
+            // §2.1: a deleted version keeps no content.
+            return json!({"contract": "nu9ve-items/1", "id": id, "app": app, "kind": "note", "rev": rev,
+                          "seq": seq, "created_at": "2026-12-16T18:02:11Z",
+                          "updated_at": format!("2026-12-16T18:1{rev}:11Z"), "device_id": device, "deleted": true,
+                          "privacy": "personal", "title": null, "text": null, "tags": [], "links": [], "files": [],
+                          "refs": [], "body": {}});
+        }
+        json!({"contract": "nu9ve-items/1", "id": id, "app": app, "kind": "note", "rev": rev, "seq": seq,
+               "created_at": "2026-12-16T18:02:11Z", "updated_at": format!("2026-12-16T18:1{rev}:11Z"),
+               "device_id": device, "deleted": deleted, "privacy": "personal", "text": text,
+               "tags": ["source:mobile"], "body": {"input": "typed", "captured_at": "2026-12-16T18:02:00Z"}})
+    }
+
+    fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        let mut out = BTreeMap::new();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            for entry in std::fs::read_dir(&d).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    out.insert(path.clone(), std::fs::read(&path).unwrap());
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn inbox_joins_notes_from_other_devices_read_only() {
+        let s = setup();
+        let root = items_root(&s.home);
+        let phone_info = json!({"key_thumbprint": "Xv3c0aW9e6mJ2bq8T5rUoYzN1hK4pLs7dFgQwE0iMnA",
+                                "name": "iPhone", "platform": "ios"});
+        let mac_info = json!({"key_thumbprint": "Yw4d1bX0f7nK3cr9U6sVpZaO2iL5qMt8eGhRxF1jNoB",
+                              "name": "M1", "platform": "macos"});
+        let cursor = Map::new();
+        let a = "3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b";
+        let b = "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918";
+        let phone = nu9ve_items::ReplicaWriter::open(&root, SPACE, PHONE, "navi").unwrap();
+        phone
+            .apply(
+                &[remote_note(
+                    "navi",
+                    PHONE,
+                    a,
+                    1,
+                    1,
+                    "Comprar cuerdas",
+                    false,
+                )],
+                &phone_info,
+                &cursor,
+            )
+            .unwrap();
+        let mac = nu9ve_items::ReplicaWriter::open(&root, SPACE, OTHER_MAC, APP).unwrap();
+        mac.apply(
+            &[remote_note(APP, OTHER_MAC, b, 1, 1, "Desde la M1", false)],
+            &mac_info,
+            &cursor,
+        )
+        .unwrap();
+        // nüün's own note on this Mac, beside the replicas.
+        let mine = save_item(&s.home, &root, &json!({"text": "Propia"})).unwrap();
+        let mine_id = mine["item"]["id"].as_str().unwrap().to_owned();
+
+        let rows = |answer: &Value| -> Vec<Value> { answer["items"].as_array().unwrap().clone() };
+        let find = |answer: &Value, app: &str, id: &str| -> Option<Value> {
+            rows(answer)
+                .into_iter()
+                .find(|i| i["app"] == app && i["id"] == id)
+        };
+        let first = inbox(None, &root, &json!({})).unwrap();
+        let note = find(&first, "navi", a).expect("the phone's note");
+        assert_eq!(note["text"], "Comprar cuerdas");
+        assert_eq!(note["own"], false);
+        assert_eq!(note["tags"], json!(["source:mobile"]));
+        assert_eq!(
+            note["remote"],
+            json!({"space_id": SPACE, "device_id": PHONE, "name": "iPhone", "platform": "ios"})
+        );
+        // A nüün note from another Mac is nüün's kind but read only here.
+        let other = find(&first, APP, b).expect("the other Mac's note");
+        assert_eq!(other["own"], false);
+        assert_eq!(other["remote"]["name"], "M1");
+        let own = find(&first, APP, &mine_id).expect("this Mac's note");
+        assert_eq!(
+            (own["own"].clone(), own["remote"].clone()),
+            (json!(true), Value::Null)
+        );
+        assert_eq!(first["facets"]["apps"], json!(["navi", APP]));
+
+        // Neither the edit nor the delete of nüün reaches another device's element.
+        let replicas = root.join("_remote");
+        let before = snapshot(&replicas);
+        assert!(save_item(&s.home, &root, &json!({"id": b, "text": "otra"})).is_err());
+        assert!(delete(&root, &json!({"id": b})).is_err());
+        // An annotation is nüün's and lives in nüün's folder.
+        annotate(
+            &root,
+            &json!({"target": {"app": "navi", "id": a}, "set": {"done": true}}),
+        )
+        .unwrap();
+        assert_eq!(snapshot(&replicas), before);
+        let annotated = inbox(None, &root, &json!({})).unwrap();
+        assert_eq!(find(&annotated, "navi", a).unwrap()["done"], true);
+
+        // The phone edits the note, then deletes it: one row with the new text, then none.
+        phone
+            .apply(
+                &[remote_note(
+                    "navi",
+                    PHONE,
+                    a,
+                    2,
+                    2,
+                    "Comprar cuerdas y cejilla",
+                    false,
+                )],
+                &phone_info,
+                &cursor,
+            )
+            .unwrap();
+        let edited = inbox(None, &root, &json!({})).unwrap();
+        let navi_rows: Vec<Value> = rows(&edited)
+            .into_iter()
+            .filter(|i| i["app"] == "navi")
+            .collect();
+        assert_eq!(navi_rows.len(), 1, "{edited}");
+        assert_eq!(navi_rows[0]["text"], "Comprar cuerdas y cejilla");
+        phone
+            .apply(
+                &[remote_note("navi", PHONE, a, 3, 3, "", true)],
+                &phone_info,
+                &cursor,
+            )
+            .unwrap();
+        let gone = inbox(None, &root, &json!({})).unwrap();
+        assert!(find(&gone, "navi", a).is_none(), "{gone}");
+        assert!(find(&gone, APP, &mine_id).is_some());
     }
 }
