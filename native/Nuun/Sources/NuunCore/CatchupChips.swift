@@ -1,4 +1,5 @@
 import Foundation
+import Nu9veJSON
 
 // «Poner al día» as one row of fixed height (2026-12-08, asked by the user): every pending thing is the same catch-up
 // with another icon or flow, so Inicio groups the rows by kind into chips (SD, Stalker, finals, batches,
@@ -64,6 +65,15 @@ public enum CatchupChips {
             guard let worst = rows.map(\.status).max() else { return nil }
             return Chip(kind: kind, ids: rows.map(\.id), status: worst, checked: rows.filter(\.checked).count)
         }
+    }
+
+    /// Whether a mounted card is a pending row (U8, 2026-12-17): only when nüün knows what to do with it, by its
+    /// family, its device or the project it last went to. A USB stick or a disk it does not recognize, or one read
+    /// without hints (no destination online), stays in Ingreso → Entrada to inspect by hand and is not a chip.
+    public static func cardActionable(_ hint: JSONValue) -> Bool {
+        let family = hint["family"].string
+        return (!family.isEmpty && family != "generic") || !hint["device"]["label"].string.isEmpty
+            || !hint["device"]["model"].string.isEmpty || !hint["last_project"].string.isEmpty
     }
 
     public struct Summary: Equatable, Sendable {

@@ -112,6 +112,19 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Inicio por pendientes (U8) · 2026-12-17
+
+[Revisión de UX §2](features/ux-review-2026-12-17.md#2-inicio-todo-lo-que-tiene-algo-que-hacer-es-principal). En la columna de flujos de Inicio:
+
+- **Sólo los flujos con algo que hacer** tienen panel, ordenados por urgencia: primero lo bloqueado, después lo que pide revisión y al final lo que se prepara solo. Los demás van a una línea «Al día» al pie; un clic en su nombre abre el panel completo en un popover, con sus ajustes y «Respaldar ahora».
+- **El alto se reparte.** Cada panel muestra las filas que caben, de una en una y por turnos (`HomeWorkspace.rowBudget`), con «Ver las N» si se corta. Stalker ya no corta en tres ni deja un hueco. Si ni una fila por panel cabe, o al pedir «Ver las N», la columna se desplaza.
+- **Finales vuelve** como panel con las filas de «Poner al día»; una carpeta sin publicados ofrece «Elegir carpeta…». Conversaciones lista sus sugerencias.
+- **El chevron sólo aparece** si abrir el panel muestra algo más.
+- **Un USB que nüün no reconoce** (familia `generic` sin dispositivo ni proyecto anterior, o leído sin pistas) ya no es chip de «Poner al día»; sigue en Ingreso → Entrada (`CatchupChips.cardActionable`). Una tarjeta genérica de una cámara que la receta no conoce tampoco entra: se ingresa desde Ingreso.
+- Las notas del teléfono dicen «Navi», sin «· móvil».
+
+Una disposición guardada antes cambia a la nueva por omisión, porque suma el panel Finales; conserva los paneles ocultos y plegados. Swift: 193 pruebas y XCTest en verde, con las nuevas de `HomeWorkspaceTests` y `CatchupChipsTests`; `check_localization.py` sin faltantes. **Sin instalar ni ver en ventana:** nüün estaba abierta en la M1.
+
 ### La llave del espacio en Ajustes › Cuenta (K4, lado de nüün) · 2026-12-17
 
 [Encargo K4](https://github.com/nu9ve/inner-core/blob/main/docs/estado.md#notas-entre-dispositivos), con lo que pide [§7.4](https://github.com/nu9ve/inner-core/blob/main/docs/notas-entre-dispositivos-next.md#74-lo-que-la-mac-muestra-en-ajustes--cuenta-nüün). Con sesión, Ajustes › Cuenta suma, bajo las máquinas ([vista](../native/Nuun/Sources/Nuun/AccountSpaceSettings.swift), [`SuiteAccountStore`](../native/Nuun/Sources/NuunCore/SuiteAccount.swift)), todo por el agente con `AccountSpace` del core:

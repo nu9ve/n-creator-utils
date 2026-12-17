@@ -66,7 +66,8 @@ extension Model {
                                      detail: missionArchiveOnline ? String(localized: "Revisar antes de planear DJI") : String(localized: "Conecta el disco de respaldo"),
                                      action: .missions))
         }
-        items += sourceCards.map { card in
+        // Only a card nüün knows what to do with (U8): an unknown USB stick stays in Ingreso → Entrada.
+        items += sourceCards.filter { CatchupChips.cardActionable($0["hint"]) }.map { card in
             SaveAllItem(id: "card:" + card["path"].string, title: card["name"].string,
                         detail: cardKindLabel(card["hint"]), action: .card(card["path"].string))
         }

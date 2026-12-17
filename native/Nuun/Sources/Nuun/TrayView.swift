@@ -182,10 +182,10 @@ enum TrayText {
         item.untranscribedVoice ? String(localized: "Nota de voz sin texto") : item.label
     }
 
-    /// The app as a row names it: «Navi · móvil» for what a phone wrote, «nüün · M1» for another Mac's note that came
-    /// through the account.
+    /// The app as a row names it: «Navi» for what a phone wrote (Navi is the phone already; the user, 2026-12-17),
+    /// «nüün · M1» for another Mac's note that came through the account.
     static func source(_ item: TrayItem) -> String {
-        if item.mobile { return "\(Tray.appName(item.app)) · \(String(localized: "móvil"))" }
+        if item.mobile { return Tray.appName(item.app) }
         if item.remote {
             let device = item.remoteName.isEmpty ? String(localized: "otro dispositivo") : item.remoteName
             return "\(Tray.appName(item.app)) · \(device)"

@@ -120,17 +120,18 @@ struct Panel: ViewModifier {
     }
 }
 
-/// Every library reads as one list, newest first: the latest three, and the rest on demand, scrolling inside the panel.
-/// A folder only shows up when there is more than one to prepare.
+/// Every library reads as one list, newest first: in Inicio the sessions that fit its share of the column (U8), and
+/// the rest on demand. A folder only shows up when there is more than one to prepare.
 struct StalkerSection: View {
     @Environment(\.creatorPalette) private var palette
     @Environment(\.noticeSurface) private var noticeSurface
     @Bindable var model: Model
-    var scrolls = true
+    /// The sessions that fit; nil, all of them.
+    var limit: Int? = nil
+    /// «Ver las N» lists them all (Inicio scrolls the column then).
+    var showAll: Binding<Bool>? = nil
     /// Folded to its header (Inicio's flows column); nil, it does not fold.
     var collapsed: Binding<Bool>? = nil
-    @State private var showAll = false
-    private let shown = 3
     private var unassigned: [JSONValue] { model.pendingCaptures.filter { $0["tag"]["name"].string.isEmpty } }
     private var roots: [String] { model.pendingCaptureRoots }
     private var previews: [URL] { model.pendingCaptures.compactMap(model.capturePreviewURL) }
@@ -158,11 +159,7 @@ struct StalkerSection: View {
                         model.tagCaptures(unassigned, project: model.lastTagged, country: model.country)
                     }.buttonStyle(.link).font(.callout)
                 }
-                if scrolls && !model.pendingCaptures.isEmpty {
-                    ScrollView { list }.frame(maxHeight: .infinity)
-                } else if !model.pendingCaptures.isEmpty {
-                    list
-                }
+                if !model.pendingCaptures.isEmpty { list }
             }
         }
         .modifier(Panel())
@@ -173,15 +170,16 @@ struct StalkerSection: View {
     }
 
     private var list: some View {
-        let captures = showAll ? model.pendingCaptures : Array(model.pendingCaptures.prefix(shown))
-        return LazyVStack(alignment: .leading, spacing: 0) {
+        let all = showAll?.wrappedValue ?? false
+        let captures = all || limit == nil ? model.pendingCaptures : Array(model.pendingCaptures.prefix(max(1, limit ?? 0)))
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(captures, id: \.["path"].string) { value in
                 CaptureInboxRow(model: model, capture: value) { review in model.homeDiscardReview = DiscardReview(value: review) }
                     .padding(.vertical, 6)
                 Divider()
             }
-            if model.pendingCaptures.count > shown {
-                Button(showAll ? "Ver sólo las últimas \(shown)" : "Ver las \(model.pendingCaptures.count)") { showAll.toggle() }
+            if let showAll, let limit, model.pendingCaptures.count > limit {
+                Button(showAll.wrappedValue ? "Ver menos" : "Ver las \(model.pendingCaptures.count)") { showAll.wrappedValue.toggle() }
                     .buttonStyle(.link).font(.callout).padding(.top, 6)
             }
         }

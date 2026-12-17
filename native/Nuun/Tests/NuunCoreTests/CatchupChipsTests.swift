@@ -1,4 +1,5 @@
 import Testing
+import Nu9veJSON
 @testable import NuunCore
 
 @Suite struct CatchupChipsTests {
@@ -39,5 +40,14 @@ import Testing
         #expect(CatchupChips.target(chips[.card]!, in: entries) == "card:/Volumes/A")
         #expect(CatchupChips.target(chips[.music]!, in: entries) == "music:t")
         #expect(CatchupChips.target(chips[.finals]!, in: entries) == nil)
+    }
+
+    @Test func onlyACardNuunKnowsWhatToDoWithIsAPendingRow() {
+        #expect(CatchupChips.cardActionable(.object(["family": .string("sony")])))
+        #expect(CatchupChips.cardActionable(.object(["family": .string("generic"), "device": .object(["label": .string("DJI Mavic Air 2")])])))
+        #expect(CatchupChips.cardActionable(.object(["family": .string("generic"), "last_project": .string("e64")])))
+        // A USB stick it does not recognize, or a card read without hints.
+        #expect(!CatchupChips.cardActionable(.object(["family": .string("generic")])))
+        #expect(!CatchupChips.cardActionable(.null))
     }
 }

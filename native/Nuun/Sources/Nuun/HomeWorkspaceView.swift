@@ -9,7 +9,7 @@ import Nu9veWorkspaceUI
 // saved with the order, the hidden panels and the ones the person folded; a short window folds more, unsaved; a
 // narrow one shows one column.
 
-/// The header of every Inicio panel (Stalker, Tandas, Conversaciones, Luces, Enlaces): its symbol and title, a short
+/// The header of every Inicio panel (Stalker, Finales, Tandas, Conversaciones, Luces, Enlaces): its symbol and title, a short
 /// summary, its actions, and the fold chevron for the panels that fold. Folded, the header is the whole panel.
 struct HomeSectionHeader<Actions: View>: View {
     let symbol: String
@@ -75,14 +75,19 @@ struct HomeColumns: View {
     let width: CGFloat
     private var lights: HomeLightsStore { model.homeLights }
     private let gap: CGFloat = 12
+    /// The flow panel whose «Ver las N» lists everything; the column scrolls while it does.
+    @State private var showingAll: HomeWorkspace.Kind?
 
     var body: some View {
         let columns = HomeWorkspace.columns(workspace.layout)
         if Double(width) < HomeWorkspace.narrowWidth || columns.flows.isEmpty || columns.controls.isEmpty {
-            // One column: everything in reading order, scrolling as one.
+            // One column: the flows with something to do, the «Al día» line and the controls, scrolling as one.
+            let demands = columns.flows.map(demand)
             ScrollView {
                 VStack(alignment: .leading, spacing: gap) {
-                    ForEach(columns.flows + columns.controls, id: \.self) { kind in panel(kind, folded: false, fills: false) }
+                    ForEach(HomeWorkspace.active(demands), id: \.kind) { flowPanel($0.kind, limit: nil) }
+                    idleLine(HomeWorkspace.idle(demands))
+                    ForEach(columns.controls, id: \.self) { kind in controlPanel(kind, folded: false) }
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -92,42 +97,90 @@ struct HomeColumns: View {
                                   children: [.panel("flows"), .panel("controls")]),
                            metrics: MosaicMetrics(gap: gap, minimumPane: 300),
                            setFractions: { fractions, _ in workspace.change { $0.setFractions(fractions, at: []) } }) { id in
-                column(id == "flows" ? columns.flows : columns.controls)
+                if id == "flows" { flowsColumn(columns.flows) } else { controlsColumn(columns.controls) }
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
-    /// A column: Stalker open with sessions takes the room left and scrolls inside; otherwise the column scrolls.
-    private func column(_ kinds: [HomeWorkspace.Kind]) -> some View {
+    private func demand(_ kind: HomeWorkspace.Kind) -> HomeWorkspace.FlowDemand {
+        model.homeFlowDemand(kind, folded: HomeWorkspace.isCollapsed(workspace.layout, kind.rawValue))
+    }
+
+    /// The flows (U8, 2026-12-17): the ones with something to do, the most urgent first, share the height and list
+    /// the rows that fit; the rest go to one line «Al día» at the foot. The column scrolls only when even one row each
+    /// does not fit, or while a panel lists everything.
+    private func flowsColumn(_ kinds: [HomeWorkspace.Kind]) -> some View {
+        GeometryReader { geometry in
+            let demands = kinds.map(demand)
+            let active = HomeWorkspace.active(demands)
+            let idle = HomeWorkspace.idle(demands)
+            let room = Double(geometry.size.height) - (idle.isEmpty ? 0 : HomeWorkspace.idleLineHeight + Double(gap))
+            let budget = HomeWorkspace.rowBudget(active, height: room, gap: Double(gap))
+            VStack(alignment: .leading, spacing: gap) {
+                if budget.fits && showingAll == nil {
+                    ForEach(active, id: \.kind) { flowPanel($0.kind, limit: budget.rows[$0.kind]) }
+                    Spacer(minLength: 0)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: gap) {
+                            ForEach(active, id: \.kind) { flowPanel($0.kind, limit: budget.rows[$0.kind]) }
+                        }
+                    }
+                }
+                idleLine(idle)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    /// The controls: folded by order when the window is short, scrolling as one.
+    private func controlsColumn(_ kinds: [HomeWorkspace.Kind]) -> some View {
         GeometryReader { geometry in
             let collapsed = Set(kinds.filter { HomeWorkspace.isCollapsed(workspace.layout, $0.rawValue) })
             let folded = HomeWorkspace.folded(kinds, collapsed: collapsed, height: Double(geometry.size.height))
-            let filler = kinds.first { $0 == .stalker && !collapsed.contains($0) && !folded.contains($0) && !model.pendingCaptures.isEmpty }
-            if let filler {
+            ScrollView {
                 VStack(alignment: .leading, spacing: gap) {
-                    ForEach(kinds, id: \.self) { kind in panel(kind, folded: folded.contains(kind), fills: kind == filler) }
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: gap) {
-                        ForEach(kinds, id: \.self) { kind in panel(kind, folded: folded.contains(kind), fills: false) }
-                    }
+                    ForEach(kinds, id: \.self) { kind in controlPanel(kind, folded: folded.contains(kind)) }
                 }
             }
         }
     }
 
-    @ViewBuilder private func panel(_ kind: HomeWorkspace.Kind, folded: Bool, fills: Bool) -> some View {
+    /// «Al día»: the flows with nothing to do, one word each. A click shows the whole panel (its settings, «Respaldar
+    /// ahora») in a popover, so nothing they could do is lost.
+    @ViewBuilder private func idleLine(_ kinds: [HomeWorkspace.Kind]) -> some View {
+        if !kinds.isEmpty {
+            HStack(spacing: 10) {
+                Label("Al día", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                ForEach(kinds, id: \.self) { kind in
+                    HomeIdleButton(title: homePanelName(kind)) { flowPanel(kind, limit: nil, folds: false).frame(width: 400) }
+                }
+                Spacer(minLength: 0)
+            }
+            .font(.callout).lineLimit(1)
+            .frame(height: CGFloat(HomeWorkspace.idleLineHeight))
+        }
+    }
+
+    /// A flow panel listing `limit` rows; nil, all. It folds only when opening it shows something more.
+    @ViewBuilder private func flowPanel(_ kind: HomeWorkspace.Kind, limit: Int?, folds: Bool = true) -> some View {
+        let fold = folds && model.homeFlowDemand(kind, folded: false).rows > 0 ? collapse(kind, folded: false) : nil
+        let all = Binding(get: { showingAll == kind }, set: { showingAll = $0 ? kind : nil })
         switch kind {
-        case .stalker:
-            StalkerSection(model: model, scrolls: fills, collapsed: collapse(kind, folded: folded))
-                .frame(maxHeight: fills ? .infinity : nil, alignment: .top)
-        case .music: MusicQuickPanel(model: model, collapsed: collapse(kind, folded: folded))
-        case .conversations: ConversationsQuickPanel(model: model, collapsed: collapse(kind, folded: folded))
+        case .stalker: StalkerSection(model: model, limit: limit, showAll: all, collapsed: fold)
+        case .finals: FinalsQuickPanel(model: model, limit: limit, showAll: all, collapsed: fold)
+        case .music: MusicQuickPanel(model: model, limit: limit, showAll: all, collapsed: fold)
+        case .conversations: ConversationsQuickPanel(model: model, limit: limit, showAll: all, collapsed: fold)
+        case .lights, .links: EmptyView()
+        }
+    }
+
+    @ViewBuilder private func controlPanel(_ kind: HomeWorkspace.Kind, folded: Bool) -> some View {
+        switch kind {
         case .lights: HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded, padPanel: model.homeLightPanel)
         case .links: LinksView(model: model, expanded: $model.homeLinksExpanded)
+        case .stalker, .finals, .music, .conversations: EmptyView()
         }
     }
 
@@ -139,6 +192,18 @@ struct HomeColumns: View {
                 guard !folded || value else { return }
                 workspace.change { $0 = HomeWorkspace.settingCollapsed($0, kind.rawValue, value) }
             })
+    }
+}
+
+/// One flow in the «Al día» line: its name, and its panel in a popover.
+struct HomeIdleButton<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+    @State private var open = false
+    var body: some View {
+        Button(title) { open.toggle() }
+            .buttonStyle(.link)
+            .popover(isPresented: $open, arrowEdge: .top) { content().padding(6) }
     }
 }
 
@@ -164,6 +229,7 @@ struct HomePanelsMenu: View {
 func homePanelName(_ kind: HomeWorkspace.Kind) -> LocalizedStringKey {
     switch kind {
     case .stalker: "Stalker"
+    case .finals: "Finales"
     case .music: "Tandas"
     case .conversations: "Conversaciones"
     case .lights: "Luces"
