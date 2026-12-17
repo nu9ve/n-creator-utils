@@ -14,6 +14,8 @@
 | Close the product loop: navigation, project lifecycle, per-type flows, recipes | [Product flows](features/product-flows.md) (proposal) |
 | Understand what fills the disks and what is safe to free | [Storage map](features/storage-map.md) |
 | Evolve dashboard/launcher | [Feature backlog](features/dashboard-launcher.md) |
+| Latest UX review: Inicio, development status, Projects | [UX review 2026-12-17](features/ux-review-2026-12-17.md) |
+| See and sync code repositories from nüün | [Code projects](features/code-projects.md) (proposal) |
 | Improve app shell, flows, performance, i18n, platforms | [App review 2026-10](features/app-review-2026-10.md) |
 | Change a cross-app boundary | [Contracts index](contracts/README.md) |
 | Build or review a native Mac app: title bar, menus, About, documents, distribution | [macOS app contract](../vendor/nu9ve-core/contracts/macos-app-v1.md) |
