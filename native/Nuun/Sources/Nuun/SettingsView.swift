@@ -223,7 +223,7 @@ struct SettingsView: View {
 struct IngestSettings: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
-    @AppStorage("autoInspect") private var autoInspect = false
+    @AppStorage("autoInspect") private var autoInspect = true
     @AppStorage("showQuickImporter") private var showQuickImporter = true
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {

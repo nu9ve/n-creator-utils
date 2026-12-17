@@ -36,6 +36,8 @@ struct LinksView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
             HomeSectionHeader(symbol: "note.text", title: "Notas rápidas", count: items.count) {
+                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.refreshNow() } }
+                    .disabled(store.loading)
                 if expanded {
                     Button("Volver a Inicio", systemImage: "arrow.left") { expanded = false }
                 } else {

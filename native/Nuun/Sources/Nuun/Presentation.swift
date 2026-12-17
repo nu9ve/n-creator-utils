@@ -96,7 +96,11 @@ struct AppNavigation: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Route.allCases) { route in
-                Button { model.route = route } label: {
+                Button {
+                    // Inicio again while Luces or Notas rápidas is expanded acts as «back» to the Home overview.
+                    if route == .home && model.route == .home { model.homeLightsExpanded = false; model.homeLinksExpanded = false }
+                    model.route = route
+                } label: {
                     HStack(spacing: 5) {
                         Image(systemName: route.symbol)
                         if !compact { Text(route.title) }

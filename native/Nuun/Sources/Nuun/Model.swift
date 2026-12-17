@@ -451,7 +451,7 @@ enum OperationScope { case ingest, library, space, settings, source }
 
     init() {
         let prefs = UserDefaults.standard
-        prefs.register(defaults: ["showQuickImporter": true, "ingestFlow": "quick"])
+        prefs.register(defaults: ["showQuickImporter": true, "autoInspect": true, "ingestFlow": "quick"])
         // F5 (g): the bundle carries only the engine and the agent (`backend/nuun-engine`, `backend/nu9ve`), no Python.
         if let resources = Bundle.main.resourceURL,
            FileManager.default.isExecutableFile(atPath: resources.appendingPathComponent("backend/nuun-engine").path) {

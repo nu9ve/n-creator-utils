@@ -47,6 +47,12 @@ import NuunCore
         } catch { if reads.isCurrent(ticket) { status = error.localizedDescription } }
     }
 
+    /// «Actualizar»: ask the agent for a pass through the account now (another device's notes), then read again.
+    func refreshNow() async {
+        await SuiteAccountStore().syncNowQuietly()
+        await load()
+    }
+
     /// While the view is open: read again when Navi's receiver or the agent say notes changed (a phone's on this
     /// Mac, or another device's through the account), or when nüün comes back to the front (a notice can be lost).
     /// A burst is one read, a moment after the last notice (inner-core, «Notas móviles» and N2). Opening the view
@@ -216,7 +222,7 @@ struct TrayView: View {
         VStack(alignment: .leading, spacing: 10) {
             PageHeader(title: "Bandeja", subtitle: "Notas, enlaces, ideas y sonidos de todas las apps") {
                 if store.loading { ProgressView().controlSize(.small) }
-                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.load() } }
+                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.refreshNow() } }
                     .disabled(store.loading)
             }
             TrayFilterBar(store: store)

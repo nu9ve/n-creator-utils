@@ -208,6 +208,8 @@ struct ImportGrid: View {
                         }
                     }
                 }.padding(4)
+                // The overlay scroller sits on the trailing edge: keep the last column's controls (the project pencil) clear.
+                .padding(.trailing, 10)
             }
             .scrollPosition($position)
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
@@ -260,6 +262,7 @@ struct UnitPreview: View {
     let singleBeside: Bool
     @Environment(\.creatorPalette) private var palette
     @State private var editingProject = false
+    @FocusState private var projectFieldFocused: Bool
     private var effectiveProject: String { unit.project.isEmpty ? model.project : unit.project }
     private var effectiveProfile: String { unit.profile.isEmpty ? model.profile : unit.profile }
     private var selected: Bool { model.gridSelection.contains(unit.id) }
@@ -382,6 +385,9 @@ struct UnitPreview: View {
             HStack(spacing: 4) {
                 TextField(unit.category == "stalker" ? "Proyecto de esta sesión" : "Proyecto de este archivo", text: $unit.project)
                     .textFieldStyle(.plain).font(.caption).onSubmit { editingProject = false }
+                    .focused($projectFieldFocused)
+                    // The pencil puts the cursor in the field: type and Enter saves, no second click.
+                    .onAppear { DispatchQueue.main.async { projectFieldFocused = true } }
                 Button { editingProject = false } label: { Image(systemName: "checkmark") }.buttonStyle(.plain).help("Listo")
             }
             ProjectNamePreview(model: model, name: unit.project)
