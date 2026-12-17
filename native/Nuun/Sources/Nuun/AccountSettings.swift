@@ -109,6 +109,7 @@ struct AccountSettings: View {
                 row(device)
                 Divider()
             }
+            AccountSpaceSettings(store: store)
             HStack {
                 Spacer()
                 Button("Salir") { Task { await store.logout() } }

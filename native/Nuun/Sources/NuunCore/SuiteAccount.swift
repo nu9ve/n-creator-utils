@@ -37,6 +37,15 @@ public final class SuiteAccountStore {
     public private(set) var devices: [AccountDevice] = []
     public private(set) var notice: Notice?
     public private(set) var busy = false
+    /// The space's key on this Mac and the devices waiting for it (`cloud_space_state`); nil before reading it,
+    /// without a session, or with an agent before 0.12.
+    public private(set) var space: SpaceState?
+    /// The notes of other devices this Mac brings (`cloud_sync_state`).
+    public private(set) var sync: SyncState?
+    /// False when the agent answered `unknown_method` to the space (before 0.12): Ajustes says so and asks nothing.
+    public private(set) var spaceSupported = true
+    /// The 24 words of a key being made, shown once until the person confirms or cancels.
+    public private(set) var creation: SpaceCreation?
     @ObservationIgnored let client: AccountClient?
     @ObservationIgnored let poll: Duration
     /// The wait for the person to come back from the browser (`waitForLogin()`).
@@ -85,7 +94,25 @@ public final class SuiteAccountStore {
         do {
             let now = try await client.state()
             apply(now)
-            if now.loggedIn { devices = try await client.devices() }
+            if now.loggedIn {
+                devices = try await client.devices()
+                await refreshSpace()
+            } else {
+                space = nil; sync = nil; creation = nil
+            }
+        } catch { show(error) }
+    }
+
+    /// The space and the notes of other devices. An agent before 0.12 does not know them: nothing to show, no notice.
+    public func refreshSpace() async {
+        guard let client else { return }
+        do {
+            space = try await client.spaceState()
+            spaceSupported = true
+            sync = try await client.syncState()
+        } catch let e as AccountError where e.code == "unknown_method" {
+            spaceSupported = false
+            space = nil; sync = nil
         } catch { show(error) }
     }
 
@@ -183,6 +210,71 @@ public final class SuiteAccountStore {
     /// Revokes a device. Revoking this machine takes it out of the account: its key and session go away here.
     public func revoke(_ device: AccountDevice) async {
         await act { _ = try await $0.revoke(device.keyThumbprint) }
+    }
+
+    // MARK: the space's key (cloud_v1 0.12, agent §5.3)
+
+    /// Makes the key and keeps its 24 words to show; nothing is uploaded until ``confirmCreation()``.
+    public func createSpace() async {
+        guard let client else { return }
+        busy = true
+        defer { busy = false }
+        notice = nil
+        do { creation = try await client.createSpace() } catch { show(error) }
+    }
+
+    /// The person said they kept the 24 words: the agent uploads the key. The words leave memory here either way.
+    public func confirmCreation() async {
+        guard let token = creation?.token else { return }
+        await act { _ = try await $0.confirmSpace(token: token) }
+        if notice == nil { creation = nil }
+    }
+
+    /// Drops the words without uploading; the agent forgets the key after 10 minutes.
+    public func cancelCreation() { creation = nil }
+
+    /// This Mac takes the key from the 24 words the person typed (spaces, commas or new lines between them).
+    /// Returns false when they are not 24, without asking the agent.
+    @discardableResult
+    public func recover(words: String) async -> Bool {
+        let list = Self.words(in: words)
+        guard list.count == 24 else {
+            notice = .message(String(localized: "Son 24 palabras; escribiste \(list.count)."))
+            return false
+        }
+        await act { _ = try await $0.recoverSpace(words: list.joined(separator: " ")) }
+        return notice == nil
+    }
+
+    /// The words of a recovery as typed: lowercase, split by spaces, commas, new lines or numbers.
+    nonisolated public static func words(in text: String) -> [String] {
+        text.lowercased().split { $0.isWhitespace || $0 == "," || $0 == "." || $0.isNumber }.map(String.init)
+    }
+
+    /// Approves a waiting device with the six words this view showed for it.
+    public func approve(_ device: PendingDevice) async {
+        await act { _ = try await $0.approve(device.keyThumbprint, words: device.words) }
+    }
+
+    /// Rejects a waiting device in the space: it gets no key. Revoking it from the account is a separate step.
+    public func reject(_ device: PendingDevice) async {
+        await act { _ = try await $0.reject(device.keyThumbprint) }
+    }
+
+    // MARK: notes of other devices
+
+    /// «Buscar ahora»: a pass now, then reads the state again.
+    public func syncNow() async {
+        await act { _ = try await $0.syncNow() }
+    }
+
+    public func setSync(enabled: Bool) async {
+        await act { _ = try await $0.setSync(enabled: enabled) }
+    }
+
+    /// «Quitar de esta Mac»: removes a source's replica and its cursor (a revoked device, or after `conflict`).
+    public func forget(_ feed: SyncFeed) async {
+        await act { _ = try await $0.forget(deviceID: feed.device.deviceId, app: feed.app) }
     }
 
     private func act(_ body: (AccountClient) async throws -> Void) async {
