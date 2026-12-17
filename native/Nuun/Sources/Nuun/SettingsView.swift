@@ -6,6 +6,7 @@ import NuunCore
 struct SettingsView: View {
     @Bindable var model: Model
     @AppStorage("settingsSection") private var section = "profiles"
+    @AppStorage(DevelopmentStatus.key) private var showDevelopment = true
     @Environment(\.creatorPalette) private var palette
     @State private var id = ""
     @State private var name = ""
@@ -184,6 +185,10 @@ struct SettingsView: View {
     var runtime: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Diagnóstico", systemImage: "stethoscope").font(palette.heading(.title3))
+            Toggle("Mostrar lo que falta (desarrollo)", isOn: $showDevelopment)
+            Text("Lo que falta construir o probar con equipo real va aparte, en Flujos → En desarrollo. Apagado, nüün se ve como la usaría cualquier persona. Antes de publicar, esa sección debe quedar vacía.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
             Text("Build: " + (Bundle.main.object(forInfoDictionaryKey: "Nu9veBuildID") as? String ?? "desde código")).textSelection(.enabled)
             Text(model.enginePath.isEmpty ? String(localized: "Sin el motor de nüün en esta instalación: nada puede responder.")
                  : String(localized: "Motor en Rust: ") + model.enginePath).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

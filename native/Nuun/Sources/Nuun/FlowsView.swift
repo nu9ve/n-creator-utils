@@ -231,40 +231,62 @@ extension Model {
     }
 }
 
+/// Whether nüün shows what is still to build or to accept with real equipment (U9, 2026-12-17, asked by the user):
+/// one switch in Ajustes → Diagnóstico, in every build, release included, so a release shows whether anything is left.
+/// Removing it is removing this, the «En desarrollo» section and the switch; the flows do not change.
+enum DevelopmentStatus {
+    static let key = "nuun.showDevelopment"
+}
+
 struct FlowsView: View {
     @Bindable var model: Model
     @Environment(\.creatorPalette) private var palette
+    @AppStorage(DevelopmentStatus.key) private var showDevelopment = true
     private var flows: [ProductFlow] { model.productFlows }
-    private var selected: ProductFlow { flows.first { $0.id == model.flowSelection } ?? flows[0] }
+    /// What a person sees: the flows that work, and Stalker only with a Stalker library on this Mac.
+    private var userFlows: [ProductFlow] {
+        flows.filter { $0.maturity != .planned && ($0.id != "stalker" || !model.captureRoots.isEmpty || !model.pendingCaptures.isEmpty) }
+    }
+    private var selected: ProductFlow { flows.first { $0.id == model.flowSelection } ?? userFlows.first ?? flows[0] }
     private var showsDisks: Bool { model.flowSelection == "disks" }
+    private var showsDevelopment: Bool { showDevelopment && model.flowSelection == "development" }
     var body: some View {
         let items = model.saveAllItems
         HStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    entry(id: "disks", symbol: "externaldrive.connected.to.line.below", title: "Discos y flujos", trailing: AnyView(EmptyView()))
-                    Divider().padding(.vertical, 4)
-                    ForEach(flows) { flow in
-                        let count = items.filter { model.flowID($0) == flow.id }.count
-                        entry(id: flow.id, symbol: flow.symbol, title: flow.title, trailing: AnyView(HStack(spacing: 6) {
-                            if count > 0 { Text("\(count)").font(.caption2.monospacedDigit().weight(.semibold)).foregroundStyle(palette.accentText) }
-                            Circle().fill(flow.maturity.color).frame(width: 6, height: 6).help(Text(flow.maturity.title))
-                        }))
-                    }
-                }.padding(10)
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        entry(id: "disks", symbol: "externaldrive.connected.to.line.below", title: "Discos y flujos", trailing: AnyView(EmptyView()))
+                        Divider().padding(.vertical, 4)
+                        ForEach(userFlows) { flow in
+                            let count = items.filter { model.flowID($0) == flow.id }.count
+                            entry(id: flow.id, symbol: flow.symbol, title: flow.title, trailing: AnyView(Group {
+                                if count > 0 { Text("\(count)").font(.caption2.monospacedDigit().weight(.semibold)).foregroundStyle(palette.accentText) }
+                            }))
+                        }
+                    }.padding(10)
+                }
+                if showDevelopment {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("En desarrollo").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 10)
+                        entry(id: "development", symbol: "hammer", title: "Lo que falta", trailing: AnyView(
+                            Text("\(flows.reduce(0) { $0 + $1.gaps.count })").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)))
+                    }.padding(10)
+                }
             }
             .frame(width: 210)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if showsDisks {
+                    if showsDevelopment {
+                        PageHeader(title: "Lo que falta", subtitle: "Lo que falta construir o probar con equipo real, por flujo. Se apaga en Ajustes → Diagnóstico.") { EmptyView() }
+                        DevelopmentGaps(model: model, flows: flows)
+                    } else if showsDisks {
                         PageHeader(title: "Discos y flujos", subtitle: "Qué flujo usa cada disco y para qué. Se elige en Ajustes, en Destinos de música y en Conversaciones.") { EmptyView() }
                         DiskFlowMap(model: model)
                     } else {
-                        PageHeader(title: selected.title, subtitle: selected.summary) {
-                            Label { Text(selected.maturity.title) } icon: { Circle().fill(selected.maturity.color).frame(width: 7, height: 7) }
-                                .font(.caption).foregroundStyle(.secondary).fixedSize()
-                        }
+                        PageHeader(title: selected.title, subtitle: selected.summary) { EmptyView() }
                         FlowNow(model: model, items: items.filter { model.flowID($0) == selected.id })
                         if selected.id == "finals" {
                             ViewThatFits(in: .horizontal) {
@@ -285,7 +307,7 @@ struct FlowsView: View {
                                 .font(.caption).foregroundStyle(.orange)
                         }
                         FlowLegend()
-                        FlowDisksAndGaps(model: model, flow: selected)
+                        FlowDisksAndNext(model: model, flow: selected)
                         if selected.id == "finals" { FinalsFolders(model: model) }
                         if selected.id == "drone" { ArchivedMissionReview(model: model) }
                         if selected.id == "camera" || selected.id == "drone" || selected.id == "photos",
@@ -349,11 +371,13 @@ struct FlowNow: View {
     }
 }
 
-/// The disks this flow uses (connected or not) and what is still to build or to accept before it is editable.
-struct FlowDisksAndGaps: View {
+/// The disks this flow uses (connected or not) and what the person can do next for it to work (U9): choose a disk
+/// nobody chose, connect one that is away. What is still to build or to test is not here: it is in «En desarrollo».
+struct FlowDisksAndNext: View {
     @Bindable var model: Model
     let flow: ProductFlow
     var body: some View {
+        let steps = model.flowNextSteps(flow)
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Nu9veSectionHeader("Discos")
@@ -367,18 +391,82 @@ struct FlowDisksAndGaps: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .modifier(Panel())
             VStack(alignment: .leading, spacing: 6) {
-                Nu9veSectionHeader("Falta")
-                if flow.gaps.isEmpty {
-                    Text("Nada pendiente de construir o probar.").font(.caption).foregroundStyle(.secondary)
+                Nu9veSectionHeader("Qué sigue")
+                if steps.isEmpty {
+                    Text("Listo: tiene todo lo que necesita.").font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(flow.gaps, id: \.self) { gap in
-                    Label { Text(verbatim: gap).font(.callout).fixedSize(horizontal: false, vertical: true) } icon: {
-                        Image(systemName: "clock.badge.questionmark").foregroundStyle(.orange)
+                ForEach(steps) { step in
+                    HStack(spacing: 8) {
+                        Text(verbatim: step.text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        if let action = step.action {
+                            Button(step.label, action: action).controlSize(.small)
+                        }
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .modifier(Panel())
+        }
+    }
+}
+
+struct FlowNextStep: Identifiable {
+    let id: String
+    let text: String
+    var label: LocalizedStringKey = "Elegir…"
+    var action: (() -> Void)?
+}
+
+extension Model {
+    /// What the person does for a flow to work: one step per disk nobody chose (with where it is chosen) and per
+    /// chosen disk that is not connected.
+    func flowNextSteps(_ flow: ProductFlow) -> [FlowNextStep] {
+        flow.disks.enumerated().compactMap { index, disk in
+            guard let volume = volumes.first(where: { $0["id"].string == disk.id }) else {
+                return FlowNextStep(id: "choose:\(index)", text: String(localized: "Elige el disco de \(disk.use)")) { [self] in
+                    switch flow.id {
+                    case "music": route = .home; showMusicDestinations = true
+                    case "conversations": openSettings?("conversations")
+                    default: openSettings?("disks")
+                    }
+                }
+            }
+            guard !volume["online"].bool else { return nil }
+            return FlowNextStep(id: "connect:\(index)", text: String(localized: "Conecta \(volume["name"].string) (\(disk.use))"))
+        }
+    }
+}
+
+/// «En desarrollo» → «Lo que falta»: each flow with how far it is and what is still to build or to accept with real
+/// equipment. Only with the switch on.
+struct DevelopmentGaps: View {
+    @Bindable var model: Model
+    let flows: [ProductFlow]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(flows) { flow in
+                VStack(alignment: .leading, spacing: 6) {
+                    Button { model.flowSelection = flow.id } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: flow.symbol).frame(width: 18).foregroundStyle(.secondary)
+                            Text(flow.title).font(.headline)
+                            Spacer(minLength: 4)
+                            Label { Text(flow.maturity.title) } icon: { Circle().fill(flow.maturity.color).frame(width: 7, height: 7) }
+                                .font(.caption).foregroundStyle(.secondary)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    if flow.gaps.isEmpty {
+                        Text("Nada pendiente de construir o probar.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(flow.gaps, id: \.self) { gap in
+                        Label { Text(verbatim: gap).font(.callout).fixedSize(horizontal: false, vertical: true) } icon: {
+                            Image(systemName: "clock.badge.questionmark").foregroundStyle(.orange)
+                        }
+                    }
+                }
+                .modifier(Panel())
+            }
         }
     }
 }
@@ -429,7 +517,6 @@ struct DiskFlowMap: View {
                                 Text(use.flow.title)
                                 Text(verbatim: use.use).font(.caption).foregroundStyle(.secondary)
                                 Spacer(minLength: 0)
-                                Circle().fill(use.flow.maturity.color).frame(width: 6, height: 6)
                             }.contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }

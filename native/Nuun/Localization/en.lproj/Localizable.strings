@@ -2117,3 +2117,12 @@
 "¿Rechazar «%@»?" = "Reject “%@”?";
 "Última búsqueda %@." = "Last checked %@.";
 "última %@" = "last %@";
+"Conecta %@ (%@)" = "Connect %1$@ (%2$@)";
+"Elige el disco de %@" = "Choose the disk for %@";
+"En desarrollo" = "In development";
+"Listo: tiene todo lo que necesita." = "Ready: it has everything it needs.";
+"Lo que falta" = "What is left";
+"Lo que falta construir o probar con equipo real va aparte, en Flujos → En desarrollo. Apagado, nüün se ve como la usaría cualquier persona. Antes de publicar, esa sección debe quedar vacía." = "What is still to build or to test with real equipment goes apart, in Flows → In development. Off, nüün looks as anyone would use it. Before a release, that section must be empty.";
+"Lo que falta construir o probar con equipo real, por flujo. Se apaga en Ajustes → Diagnóstico." = "What is still to build or to test with real equipment, by flow. Turn it off in Settings → Diagnostics.";
+"Mostrar lo que falta (desarrollo)" = "Show what is left (development)";
+"Qué sigue" = "What's next";

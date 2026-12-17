@@ -112,6 +112,17 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Lo de desarrollo, aparte (U9) · 2026-12-17
+
+[Revisión de UX §3](features/ux-review-2026-12-17.md#3-lo-que-es-de-desarrollo-aparte). En Flujos:
+
+- La barra lateral de arriba muestra los flujos como los vería una persona: sin el punto de madurez ni los flujos «por construir» de la receta, y Capturas Stalker sólo con una biblioteca de Stalker en esta Mac.
+- Cada flujo cambia el panel «Falta» por **«Qué sigue»**: elegir el disco que nadie eligió (con el botón que lleva a donde se elige: Discos, Conversaciones o Destinos de música) o conectar el que no está. Sin nada, «Listo».
+- Al pie de la barra, **En desarrollo → Lo que falta** junta, por flujo, la madurez y lo que falta construir o aceptar con equipo real.
+- Lo controla un solo interruptor, Ajustes → Diagnóstico → «Mostrar lo que falta (desarrollo)», en todas las builds y encendido por omisión (`DevelopmentStatus` en [FlowsView](../native/Nuun/Sources/Nuun/FlowsView.swift)).
+
+Swift 193 pruebas en verde y `check_localization.py` sin faltantes. Sin instalar.
+
 ### Inicio por pendientes (U8) · 2026-12-17
 
 [Revisión de UX §2](features/ux-review-2026-12-17.md#2-inicio-todo-lo-que-tiene-algo-que-hacer-es-principal). En la columna de flujos de Inicio:
