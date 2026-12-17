@@ -112,6 +112,16 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Proyectos en lista o cuadrícula (U10) · 2026-12-17
+
+[Revisión de UX §4](features/ux-review-2026-12-17.md#4-biblioteca--proyectos). Biblioteca → Proyectos:
+
+- **Lista o cuadrícula,** recordada. Cada tarjeta lleva la vista previa de su sesión (o el símbolo de lo que más tiene), el nombre y la etapa, insignias con conteo por material y sesiones por respaldar, el perfil y la fecha. Un clic abre en un popover el mismo detalle y las mismas acciones que la lista.
+- **Los estados sin proyectos no se ofrecen** (salvo el elegido y «Todos»), en vez de llevar a «Quitar filtros».
+- **Filtro «Tipo»** por perfil, material y cámara, sacado de los datos ([`ProjectFacets`](../native/Nuun/Sources/NuunCore/ProjectFacets.swift)): sólo aparece lo que algún proyecto tiene.
+
+Los proyectos de código entran como un tipo más con C1. El estilo común de tarjeta queda para el core cuando otra app lo pida. Swift 195 pruebas en verde y `check_localization.py` sin faltantes. Sin instalar.
+
 ### Lo de desarrollo, aparte (U9) · 2026-12-17
 
 [Revisión de UX §3](features/ux-review-2026-12-17.md#3-lo-que-es-de-desarrollo-aparte). En Flujos:

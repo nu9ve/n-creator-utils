@@ -7,6 +7,9 @@ import NuunCore
 struct ProjectsView: View {
     @Bindable var model: Model
     @AppStorage("projectFilter") private var filter = "progress"
+    /// A profile, kind of material or camera (`ProjectFacets`); empty, all.
+    @AppStorage("projectFacet") private var facet = ""
+    @AppStorage("projectLayout") private var layout = "list"
     @State private var expanded: String?
     private let filters: [(String, LocalizedStringKey)] = [("progress", "En progreso"), ("backed_up", "Respaldados"), ("awaiting", "Por publicar"), ("finished", "Terminados"), ("all", "Todos")]
     private func matches(_ item: JSONValue, _ key: String) -> Bool {
@@ -20,11 +23,13 @@ struct ProjectsView: View {
         default: return true
         }
     }
-    private func count(_ key: String) -> Int { model.projectIndex.filter { matches($0, key) }.count }
+    private func count(_ key: String) -> Int { model.projectIndex.filter { matches($0, key) && ProjectFacets.matches($0, facet) }.count }
+    /// A state with no project is not offered (U10): it only led to «Quitar filtros». The chosen one and «Todos» stay.
+    private var shownFilters: [(String, LocalizedStringKey)] { filters.filter { $0.0 == "all" || $0.0 == filter || count($0.0) > 0 } }
     /// Pinned ones first, as in every project field; otherwise the index order (newest first).
     private var rows: [JSONValue] {
         let found = model.projectIndex.filter { item in
-            matches(item, filter) && (model.projectsQuery.isEmpty || ([item["project"].string, item["profile"].string, model.profileName(item["profile"].string)] + item["aliases"].array.map(\.string)).contains { $0.localizedCaseInsensitiveContains(model.projectsQuery) })
+            matches(item, filter) && ProjectFacets.matches(item, facet) && (model.projectsQuery.isEmpty || ([item["project"].string, item["profile"].string, model.profileName(item["profile"].string)] + item["aliases"].array.map(\.string)).contains { $0.localizedCaseInsensitiveContains(model.projectsQuery) })
         }
         return found.filter { $0["pinned"].bool } + found.filter { !$0["pinned"].bool }
     }
@@ -34,17 +39,29 @@ struct ProjectsView: View {
             HStack {
                 TextField("Buscar proyecto", text: $model.projectsQuery).frame(maxWidth: 260)
                 Picker("Estado", selection: $filter) {
-                    ForEach(filters, id: \.0) { key, title in Text(title) + Text(" \(count(key))").foregroundStyle(.secondary) }
+                    ForEach(shownFilters, id: \.0) { key, title in Text(title) + Text(" \(count(key))").foregroundStyle(.secondary) }
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                facetMenu
                 Spacer()
+                Picker("Vista", selection: $layout) {
+                    Image(systemName: "list.bullet").help("Lista").tag("list")
+                    Image(systemName: "square.grid.2x2").help("Cuadrícula").tag("grid")
+                }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("Vista")
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(rows, id: \.["key"].string) { item in
-                        ProjectRow(model: model, item: item, expanded: Binding(
-                            get: { expanded == item["key"].string },
-                            set: { expanded = $0 ? item["key"].string : nil }))
-                        Divider()
+                if layout == "grid" {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 12)], alignment: .leading, spacing: 12) {
+                        ForEach(rows, id: \.["key"].string) { item in ProjectCard(model: model, item: item) }
+                    }
+                    .padding(.bottom, 12)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(rows, id: \.["key"].string) { item in
+                            ProjectRow(model: model, item: item, expanded: Binding(
+                                get: { expanded == item["key"].string },
+                                set: { expanded = $0 ? item["key"].string : nil }))
+                            Divider()
+                        }
                     }
                 }
             }
@@ -55,13 +72,54 @@ struct ProjectsView: View {
                                         action: Nu9veInlineAction("Inicio") { model.route = .home })
                     } else {
                         Nu9veEmptyState("Ningún proyecto coincide con este filtro.", systemImage: "line.3.horizontal.decrease.circle",
-                                        action: Nu9veInlineAction("Quitar filtros") { filter = "all"; model.projectsQuery = "" })
+                                        action: Nu9veInlineAction("Quitar filtros") { filter = "all"; facet = ""; model.projectsQuery = "" })
                     }
                 }
             }
         }
         .padding(.horizontal, 20).padding(.top, 14)
         .task { await model.loadSuiteAgent(); await model.loadProjectKeys(); await model.loadProjectLeases() }
+    }
+
+    /// Profiles, kinds and cameras that some project has: nothing is offered that no project has.
+    private var facetMenu: some View {
+        let facets = ProjectFacets.facets(model.projectIndex)
+        let chosen = facets.first { $0.id == facet }
+        return Menu {
+            Button("Todos los tipos") { facet = "" }
+            ForEach(ProjectFacets.Group.allCases, id: \.self) { group in
+                let inGroup = facets.filter { $0.group == group }
+                if !inGroup.isEmpty {
+                    Section(facetGroupTitle(group)) {
+                        ForEach(inGroup) { item in
+                            Toggle(isOn: Binding(get: { facet == item.id }, set: { facet = $0 ? item.id : "" })) {
+                                Text(verbatim: "\(facetLabel(item)) · \(item.count)")
+                            }
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label(chosen.map(facetLabel) ?? String(localized: "Tipo"), systemImage: "line.3.horizontal.decrease.circle")
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .disabled(facets.isEmpty)
+    }
+
+    private func facetGroupTitle(_ group: ProjectFacets.Group) -> LocalizedStringKey {
+        switch group {
+        case .profile: "Perfil"
+        case .kind: "Material"
+        case .camera: "Cámara"
+        }
+    }
+
+    private func facetLabel(_ facet: ProjectFacets.Facet) -> String {
+        switch facet.group {
+        case .profile: model.profileName(facet.value)
+        case .kind: projectKindLabel(facet.value)
+        case .camera: model.familyLabel(facet.value)
+        }
     }
 }
 
@@ -648,5 +706,77 @@ struct ProjectStageBadge: View {
     var body: some View {
         Text(label).font(.caption2.weight(.medium)).foregroundStyle(tint).padding(.horizontal, 6).padding(.vertical, 1)
             .background(palette.raised.opacity(0.7), in: palette.pill)
+    }
+}
+
+/// The name of a kind of material in a project.
+func projectKindLabel(_ kind: String) -> String {
+    switch kind {
+    case "stalker_session": String(localized: "Sesiones Stalker")
+    case "camera_bundle": String(localized: "Capturas")
+    case "file": String(localized: "Archivos")
+    case "delivery": String(localized: "Entregas")
+    default: kind
+    }
+}
+
+/// A project as a card (U10): its preview or symbol, name and stage, what it has as badges, and when it changed. A
+/// click shows the same detail and actions as the list, in a popover.
+struct ProjectCard: View {
+    @Bindable var model: Model
+    let item: JSONValue
+    @Environment(\.creatorPalette) private var palette
+    @State private var open = false
+    private static let kindSymbols: [(String, String)] = [("stalker_session", "record.circle"), ("camera_bundle", "camera"), ("file", "doc"), ("delivery", "film")]
+    private var badges: [(symbol: String, count: Int, label: String)] {
+        Self.kindSymbols.compactMap { key, symbol in
+            let total = Int(item["kinds"][key].double)
+            return total > 0 ? (symbol, total, projectKindLabel(key)) : nil
+        }
+    }
+    var body: some View {
+        Button { open = true } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6).fill(palette.raised.opacity(0.5))
+                    if let url = model.capturePreviewURL(item["preview"]) {
+                        AssetThumbnail(url: url, height: 110).clipShape(RoundedRectangle(cornerRadius: 6))
+                    } else {
+                        Image(systemName: badges.max { $0.count < $1.count }?.symbol ?? "folder").font(.largeTitle).foregroundStyle(palette.accentText)
+                    }
+                }
+                .frame(height: 110).frame(maxWidth: .infinity)
+                HStack(spacing: 6) {
+                    if item["pinned"].bool { Image(systemName: "pin.fill").font(.caption).foregroundStyle(palette.accentText).accessibilityLabel("Fijado") }
+                    Text(item["project"].string).fontWeight(.medium).lineLimit(1)
+                    Spacer(minLength: 4)
+                    ProjectStageBadge(item: item)
+                }
+                HStack(spacing: 10) {
+                    ForEach(badges, id: \.symbol) { badge in
+                        Label("\(badge.count)", systemImage: badge.symbol).help(Text(verbatim: badge.label))
+                    }
+                    if item["pending_sessions"].double > 0 {
+                        Label("\(Int(item["pending_sessions"].double))", systemImage: "tray.and.arrow.down").foregroundStyle(palette.warning)
+                            .help("Sesiones por respaldar")
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.caption).foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+                HStack {
+                    Text(item["profile"].string.isEmpty ? "" : model.profileName(item["profile"].string)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(Timestamps.label(item["updated_at"].string)).lineLimit(1)
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            .modifier(Panel(padding: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $open, arrowEdge: .trailing) {
+            ScrollView { ProjectRow(model: model, item: item, expanded: .constant(true)).padding(12) }
+                .frame(width: 560, height: 460)
+        }
     }
 }

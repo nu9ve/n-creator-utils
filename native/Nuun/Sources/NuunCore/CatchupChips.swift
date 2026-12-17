@@ -1,5 +1,4 @@
 import Foundation
-import Nu9veJSON
 
 // «Poner al día» as one row of fixed height (2026-12-08, asked by the user): every pending thing is the same catch-up
 // with another icon or flow, so Inicio groups the rows by kind into chips (SD, Stalker, finals, batches,
