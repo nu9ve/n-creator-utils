@@ -1110,9 +1110,15 @@ impl<'a> Transfer<'a> {
                     }
                     None if file["handycam_original_sha256"].is_string() => {
                         self.report(true, json!({"phase":"converting","file":path}))?;
-                        let archive = targets.first().ok_or_else(|| {
-                            Error::new("invalid_plan", "Falta el archivo de la Handycam")
-                        })?;
+                        // Converted once, staged on the archive, then copied to every pending target (also the
+                        // editing copy of a marked clip).
+                        let archive = targets
+                            .iter()
+                            .find(|t| t.record["role"] == "archive")
+                            .or(targets.first())
+                            .ok_or_else(|| {
+                                Error::new("invalid_plan", "Falta el archivo de la Handycam")
+                            })?;
                         let staged = crate::handycam::stage(&source, archive.root, file)?;
                         self.report(true, json!({"phase":"copying","file":path}))?;
                         self.copy_many(
@@ -2549,17 +2555,15 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
         assert_eq!(std::fs::read(&clip).unwrap(), b"new!");
     }
 
-    #[test]
-    fn handycam_conversion_runs_as_a_reviewed_batch_and_records_both_hashes() {
+    /// A one-second MPEG-2 movie on the card, as a Handycam HDD records it; `None` without ffmpeg/ffprobe.
+    fn handycam_movie(s: &Setup, movie: &str) -> Option<()> {
         let (Some(ffmpeg), Some(_)) = (
             crate::layout::which("ffmpeg"),
             crate::layout::which("ffprobe"),
         ) else {
-            return;
+            return None;
         };
-        let s = setup();
-        let movie = "MP_ROOT/101PNV01/M2U01204.MPG";
-        std::fs::create_dir_all(s.card.join("MP_ROOT/101PNV01")).unwrap();
+        std::fs::create_dir_all(s.card.join(movie).parent().unwrap()).unwrap();
         let made = std::process::Command::new(ffmpeg)
             .args([
                 "-loglevel",
@@ -2585,6 +2589,16 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
             .status()
             .unwrap();
         assert!(made.success());
+        Some(())
+    }
+
+    #[test]
+    fn handycam_conversion_runs_as_a_reviewed_batch_and_records_both_hashes() {
+        let s = setup();
+        let movie = "MP_ROOT/101PNV01/M2U01204.MPG";
+        if handycam_movie(&s, movie).is_none() {
+            return;
+        }
         let plan = plan(
             &s,
             json!({"work": null, "cleanup": false, "archive_only": true,
@@ -2620,6 +2634,39 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
                 .join(".ncreator/handycam-stage/output.mp4")
                 .exists()
         );
+    }
+
+    #[test]
+    fn a_marked_handycam_clip_is_converted_once_and_copied_to_archive_and_work() {
+        let s = setup();
+        let movie = "MP_ROOT/101PNV01/M2U01204.MPG";
+        if handycam_movie(&s, movie).is_none() {
+            return;
+        }
+        let plan = plan(
+            &s,
+            json!({"cleanup": false, "assignments": {movie: {"work": true}}}),
+        );
+        assert_eq!(plan["work_id"], "id-EDICION");
+        let mut batch = json!({"plans": [String::from_utf8(canonical(&plan)).unwrap()]});
+        let review = crate::save_all::review(&s.home, &s.backend, &batch).unwrap();
+        batch["digest"] = review["digest"].clone();
+        let result = crate::save_all::apply(&s.home, &s.backend, &batch).unwrap();
+        assert_eq!(result["results"][0]["state"], "source_retained", "{result}");
+        let archive = Root::open(&s.archive).unwrap();
+        let work = Root::open(&s.work).unwrap();
+        let archived = format!("001_raw/{}", text(&plan["layout"][movie], "archive"));
+        let edited = format!("001_proyectos/{}", text(&plan["layout"][movie], "work"));
+        let sha = crate::handycam::source_hash(&archive, &archived).unwrap();
+        assert_eq!(sha, crate::handycam::source_hash(&work, &edited).unwrap());
+        assert!(
+            edited.ends_with("-M2U01204[].MP4") || edited.ends_with("-M2U01204.MP4"),
+            "{edited}"
+        );
+        assert!(s.card.join(movie).exists());
+        for root in [&s.archive, &s.work] {
+            assert!(!root.join(".ncreator/handycam-stage/output.mp4").exists());
+        }
     }
 
     #[test]

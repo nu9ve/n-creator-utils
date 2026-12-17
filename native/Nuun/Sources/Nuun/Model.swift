@@ -52,7 +52,8 @@ struct DraftUnit: Identifiable, Equatable {
     }
     var isOther: Bool { category == "other" }
     var convertsHandycamMovie = false
-    var canCopyForEditing: Bool { !isSupport && !isOther && !discard && !convertsHandycamMovie }
+    /// A Handycam MPG counts too: the engine converts it once and copies the same MP4 to both disks.
+    var canCopyForEditing: Bool { !isSupport && !isOther && !discard }
     var previewPath: String? {
         if !manifestPreviewPath.isEmpty { return manifestPreviewPath }
         let candidates = paths.filter { !$0.lowercased().contains("/thmbnl/") }
@@ -414,7 +415,28 @@ enum OperationScope { case ingest, library, space, settings, source }
             if previous != newValue { archiveExceptionConfirmed = false; invalidatePlan() }
         }
     }
-    var noWork: Bool { isHandycamArchiveOnly || copyChoice == "none" || (copyChoice == "some" && !units.contains(where: \.copyForEditing)) }
+    var noWork: Bool {
+        copyChoice == "none" || (copyChoice == "some" && !units.contains(where: \.copyForEditing))
+            || (isHandycamArchiveOnly && copyChoice != "some")
+    }
+    /// The source is proposed as backup only (Insta360, the Handycam): nothing goes to editing unless a unit is marked.
+    /// docs/features/ingest-work-choice.md
+    var proposesBackupOnly: Bool { isHandycamArchiveOnly || units.contains(where: \.isInsta360) }
+    /// A unit can be marked for the editing copy from its thumbnail unless the whole batch already goes there, or the
+    /// folder already lives on the editing disk.
+    var marksEditingPerUnit: Bool { copyChoice != "all" && sourceWorkVolume == nil && sourceKind != "delivery" }
+    /// One mark on a thumbnail: this unit also goes to the editing copy. A batch with nothing chosen switches to
+    /// «Elegir archivos» on the first mark, and a source proposed as backup only goes back to it with the last one.
+    func toggleEditingCopy(_ id: String) {
+        guard marksEditingPerUnit, let index = units.firstIndex(where: { $0.id == id }), units[index].canCopyForEditing else { return }
+        units[index].copyForEditing.toggle()
+        if units[index].copyForEditing {
+            if copyChoice == "none" { copyChoice = "some" }
+        } else if copyChoice == "some" && proposesBackupOnly && !units.contains(where: \.copyForEditing) {
+            copyChoice = "none"
+        }
+        invalidatePlan()
+    }
     var ingestStep: IngestStep = .source
     var ingestInputRequest = 0
     var controllerPageFirstSource = ""

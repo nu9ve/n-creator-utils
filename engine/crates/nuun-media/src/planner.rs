@@ -403,7 +403,6 @@ pub fn validate_plan(plan: &Value) -> Result<()> {
                 require(
                     plan["handycam"] == "usb"
                         && plan["cleanup"] == false
-                        && plan["work_id"].is_null()
                         && crate::handycam::needs_conversion(path)
                         && file["handycam_original_sha256"]
                             .as_str()
@@ -462,11 +461,9 @@ pub fn validate_plan(plan: &Value) -> Result<()> {
             require(
                 kind == "card"
                     && plan["cleanup"] == false
-                    && plan["work_id"].is_null()
                     && plan["layout"].as_object().is_some_and(|layout| {
                         layout.iter().all(|(path, target)| {
                             crate::handycam::is_history_movie(path)
-                                && target["work"].is_null()
                                 && text(target, "archive").starts_with("handycam/")
                         })
                     }),
@@ -686,15 +683,12 @@ fn build_with_stamps(
     let finals_role = get("finals_role", Value::Null);
     let delivery_paths = get("delivery_paths", Value::Null);
     let history = get("handycam_history", json!(false));
+    // The Handycam history is never cleaned; its clips go to the archive and, only when the person marks a clip,
+    // also to the editing copy (docs/features/ingest-work-choice.md).
     require(
-        history.is_boolean()
-            && (history == false
-                || (source_kind == "card"
-                    && cleanup == false
-                    && archive_only == true
-                    && work.is_null())),
+        history.is_boolean() && (history == false || (source_kind == "card" && cleanup == false)),
         "invalid_policy",
-        "El histórico Handycam sólo se copia al archivo",
+        "El histórico Handycam no limpia su carpeta de origen",
     )?;
     require(
         archive_only.is_boolean() && confirm.is_boolean(),
@@ -871,11 +865,6 @@ fn build_with_stamps(
             .iter()
             .any(|f| crate::handycam::needs_conversion(text(f, "path")))
     {
-        require(
-            work.is_null() && archive_only == true,
-            "invalid_policy",
-            "Elige sólo respaldo para convertir los MPG de la Handycam",
-        )?;
         let tree = crate::tree::Root::open(&source)?;
         for file in &mut files {
             let path = text(file, "path");
@@ -1209,7 +1198,8 @@ fn build_with_stamps(
         if support {
             unit["support"] = json!(true);
         }
-        if support || selected_camera == "insta360" {
+        // Families proposed as backup only: a unit goes to the editing copy only when the person marks it.
+        if support || selected_camera == "insta360" || handycam.is_some() {
             unit["work_selected"] = json!(false);
         }
         if let Some(work) = assignment.get("work") {
@@ -1959,6 +1949,103 @@ mod tests {
         assert_eq!(
             validate_plan(&unsafe_plan).unwrap_err().code,
             "handycam_cleanup_in_camera"
+        );
+    }
+
+    #[test]
+    fn a_marked_handycam_clip_also_goes_to_the_editing_copy() {
+        let s = setup();
+        std::fs::create_dir_all(s.card.join("MP_ROOT/101PNV01")).unwrap();
+        let (marked, other) = (
+            "MP_ROOT/101PNV01/M2U00001.MPG",
+            "MP_ROOT/101PNV01/M2U00002.MPG",
+        );
+        std::fs::write(s.card.join(marked), b"one").unwrap();
+        std::fs::write(s.card.join(other), b"two").unwrap();
+        // Nothing marked and no archive-only confirmation: the plan asks for one or the other.
+        assert_eq!(
+            plan(&s, json!({})).unwrap_err().code,
+            "confirmation_required"
+        );
+        let copy = plan(&s, json!({"assignments": {marked: {"work": true}}})).unwrap();
+        assert_eq!(copy["handycam"], "usb");
+        assert_eq!(copy["work_id"], "id-EDICION");
+        let work = text(&copy["layout"][marked], "work");
+        let archive = text(&copy["layout"][marked], "archive");
+        assert!(archive.starts_with("handycam/"));
+        assert!(work.starts_with("canal-a_raw/intro/"), "{work}");
+        assert_eq!(work.rsplit('/').next(), archive.rsplit('/').next());
+        assert!(copy["layout"][other]["work"].is_null());
+        let unit_of = |path: &str| {
+            copy["units"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|u| u["paths"].as_array().unwrap().iter().any(|p| p == path))
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(unit_of(marked)["work_selected"], true);
+        assert_eq!(unit_of(other)["work_selected"], false);
+        assert!(
+            copy["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|f| f["handycam_original_sha256"].is_string())
+        );
+        validate_plan(&copy).unwrap();
+        // Unmarked, archive-only stays as before: no editing path at all.
+        let only = plan(
+            &s,
+            json!({"work": null, "archive_only": true, "confirm_archive_only": true, "work_decision": "skipped"}),
+        )
+        .unwrap();
+        assert!(
+            only["layout"]
+                .as_object()
+                .unwrap()
+                .values()
+                .all(|e| e["work"].is_null())
+        );
+    }
+
+    #[test]
+    fn a_marked_handycam_history_clip_also_goes_to_the_editing_copy() {
+        let s = setup();
+        std::fs::create_dir(s.card.join("a")).unwrap();
+        std::fs::write(s.card.join("a/M2U00001_720.mp4"), b"one").unwrap();
+        std::fs::write(s.card.join("a/M2U00002_720.mp4"), b"two").unwrap();
+        let marked = "a/M2U00001_720.mp4";
+        let copy = plan(
+            &s,
+            json!({"handycam_history": true, "assignments": {marked: {"work": true}}}),
+        )
+        .unwrap();
+        assert_eq!(copy["handycam"], "history");
+        assert!(
+            text(&copy["layout"][marked], "work").starts_with("canal-a_raw/intro/"),
+            "{copy}"
+        );
+        assert!(copy["layout"]["a/M2U00002_720.mp4"]["work"].is_null());
+        validate_plan(&copy).unwrap();
+        // Deferred: archive now, the marked clip's editing copy stays pending for the expected SSD.
+        let pending = plan(
+            &s,
+            json!({"handycam_history": true, "archive_only": true, "confirm_archive_only": true,
+            "work_decision": "pending", "assignments": {marked: {"work": true}}}),
+        )
+        .unwrap();
+        assert!(pending["work_id"].is_null());
+        assert_eq!(pending["expected_work_id"], "id-EDICION");
+        assert_eq!(pending["work_delivery_status"], "pending");
+        validate_plan(&pending).unwrap();
+        // Still never cleans the source folder.
+        assert_eq!(
+            plan(&s, json!({"handycam_history": true, "cleanup": true}))
+                .unwrap_err()
+                .code,
+            "invalid_policy"
         );
     }
 

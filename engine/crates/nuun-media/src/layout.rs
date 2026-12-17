@@ -914,7 +914,17 @@ pub fn build_layout(
                 );
                 let target = claim(&mut taken, &format!("handycam/{month}/{name}"));
                 primary.get_or_insert_with(|| (month.clone(), stem(&target).to_owned()));
-                layout.insert(path.to_owned(), json!({"archive": target, "work": null}));
+                // Backup only unless the person marked this clip: then the same MP4 also goes to the project's
+                // editing folder, like any other family (`<profile route>/<project>/<name>`).
+                let work = if unit["work_selected"] == true {
+                    json!(format!(
+                        "{work_root}/{}",
+                        target.rsplit('/').next().unwrap_or(&target)
+                    ))
+                } else {
+                    Value::Null
+                };
+                layout.insert(path.to_owned(), json!({"archive": target, "work": work}));
                 continue;
             }
             let claimed = claim(

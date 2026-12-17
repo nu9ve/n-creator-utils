@@ -100,7 +100,6 @@
 "Copiar" = "Copy";
 "Copiar al SSD" = "Copy to SSD";
 "Copiar comando para reanudar" = "Copy resume command";
-"Copiar también al SSD para editar" = "Also copy to the SSD for editing";
 "Copias para editar" = "Editing copies";
 "Copias para editar en %@ verificadas antes de limpiar" = "Editing copies on %@ verified before cleanup";
 "Copias para editar listas" = "Editing copies ready";
@@ -332,7 +331,6 @@
 "Sólo con un disco de respaldo o de trabajo conectado. No inicia copias ni limpia automáticamente." = "Only with a backup or work disk connected. It never starts copies or cleans automatically.";
 "Sólo respaldo ahora" = "Backup only for now";
 "Sólo respaldo · sin copias para editar" = "Backup only · no editing copies";
-"Sólo respaldo: nada se copia al SSD." = "Backup only: nothing is copied to the SSD.";
 "Tarjeta" = "Card";
 "Tarjeta detectada" = "Card detected";
 "Tema" = "Theme";
@@ -623,7 +621,6 @@
 "Video · Convertir a MP4" = "Video · convert to MP4";
 "Convierte a MP4 · sólo respaldo" = "Convert to MP4 · backup only";
 "Convierte los MPG a MP4 y conserva los originales en la cámara." = "Convert MPG files to MP4 and keep the originals on the camera.";
-"Sólo respaldo · sin copia para editar" = "Backup only · no editing copy";
 "Para borrar grabaciones, usa el menú de la Handycam." = "To delete recordings, use the Handycam menu.";
 "Los MP4 de la carpeta de origen se conservan." = "The MP4 files in the source folder are kept.";
 "«Preparar plan» calcula rutas y espacio para que los revises." = "Prepare plan checks destination paths and space for review.";
@@ -1232,7 +1229,6 @@
 "Sin perfiles de la suite en esta Mac." = "No suite profiles on this Mac.";
 "Sin snapshot del catálogo" = "No catalog snapshot";
 "Snapshot del catálogo verificado" = "Catalog snapshot verified";
-"Sólo respaldo" = "Backup only";
 "Ver como" = "Viewer";
 "Volver a las de siempre (~/code…)" = "Back to the usual ones (~/code…)";
 "nüün agrega su entrada en cada perfil (y crea los que no existan). No cambia lo que otras apps guardan ni mueve bibliotecas." = "nüün adds its entry to each profile (and creates the missing ones). It does not change what other apps keep or move libraries.";
@@ -2218,3 +2214,12 @@
 "Ninguno" = "None";
 "Parece un secreto" = "Looks like a secret";
 "Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)" = "Yes, include what looks like a secret (a secret belongs in the vault, not in git)";
+"+ Edición" = "+ Editing";
+"Copiar también al SSD para editar; el respaldo no cambia" = "Also copy to the SSD for editing; the backup does not change";
+"Va al respaldo y también al SSD para editar. Toca para dejarla sólo en el respaldo." = "Goes to the backup and also to the SSD for editing. Click to keep it in the backup only.";
+"Respaldo de todo · %lld clips también al SSD para editar" = "Everything backed up · %lld clips also to the SSD for editing";
+"Sólo respaldo · marca un clip con «+ Edición» para copiarlo también al SSD" = "Backup only · mark a clip with “+ Editing” to also copy it to the SSD";
+"Sólo respaldo, como propone esta fuente. Pasa el puntero sobre un clip y toca «+ Edición» para copiarlo también al SSD." = "Backup only, as this source proposes. Hover over a clip and click “+ Editing” to also copy it to the SSD.";
+"Sólo respaldo: nada se copia al SSD. Toca «+ Edición» en un archivo para copiarlo también." = "Backup only: nothing is copied to the SSD. Click “+ Editing” on a file to copy it too.";
+"Copiar también para editar" = "Also copy for editing";
+"Quitar de la copia para editar" = "Remove from the editing copy";

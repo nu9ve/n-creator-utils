@@ -729,9 +729,7 @@ struct AssignPanel: View {
         }
     }
     @ViewBuilder private var copyControls: some View {
-        if model.isHandycamArchiveOnly {
-            Text("Sólo respaldo").font(.caption).foregroundStyle(.secondary)
-        } else if model.copyChoice == "some" {
+        if model.copyChoice == "some" {
             HStack {
                 Button("Copiar al SSD") { model.updateTargets { if $0.canCopyForEditing { $0.copyForEditing = true } } }
                 Button("No copiar") { model.updateTargets { $0.copyForEditing = false } }
@@ -739,8 +737,13 @@ struct AssignPanel: View {
             if !compact { Text("\(model.units.filter(\.copyForEditing).count) de \(model.units.count) se copiarán al SSD para editar").font(.caption).foregroundStyle(.secondary) }
         } else if compact {
             Button("Elegir qué copiar al SSD") { model.copyChoice = "some" }.buttonStyle(.link).font(.caption)
+        } else if model.copyChoice == "all" && !model.isHandycamArchiveOnly {
+            Text("Todo el lote se copia al SSD para editar.").font(.caption).foregroundStyle(.secondary)
+            Button("Elegir qué copiar al SSD") { model.copyChoice = "some" }.buttonStyle(.link).font(.caption)
         } else {
-            Text(model.copyChoice == "all" ? "Todo el lote se copia al SSD para editar." : "Sólo respaldo: nada se copia al SSD.").font(.caption).foregroundStyle(.secondary)
+            Text(model.proposesBackupOnly ? "Sólo respaldo, como propone esta fuente. Pasa el puntero sobre un clip y toca «+ Edición» para copiarlo también al SSD."
+                 : "Sólo respaldo: nada se copia al SSD. Toca «+ Edición» en un archivo para copiarlo también.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("Elegir qué copiar al SSD") { model.copyChoice = "some" }.buttonStyle(.link).font(.caption)
         }
     }
@@ -798,7 +801,9 @@ struct DestinationsStep: View {
             Nu9veSectionHeader("Respaldo")
             VolumeChoices(model: model, role: "archive", selection: $model.archive, allowNone: false)
             if model.isHandycamArchiveOnly {
-                Label("Sólo respaldo · sin copia para editar", systemImage: "externaldrive")
+                let marked = model.noWork ? 0 : model.units.filter(\.copyForEditing).count
+                Label(marked == 0 ? String(localized: "Sólo respaldo · marca un clip con «+ Edición» para copiarlo también al SSD")
+                      : String(localized: "Respaldo de todo · \(marked) clips también al SSD para editar"), systemImage: "externaldrive")
                     .font(.caption).foregroundStyle(.secondary)
             } else if let volume = model.sourceWorkVolume {
                 Nu9veSectionHeader("Copia para editar")
@@ -808,11 +813,11 @@ struct DestinationsStep: View {
                 Nu9veSectionHeader("Copia para editar")
                 EditingChoice(model: model, compact: compact)
             }
-            if !model.isHandycamArchiveOnly && model.copyChoice != "none" {
+            if model.isHandycamArchiveOnly ? !model.noWork : model.copyChoice != "none" {
                 VolumeChoices(model: model, role: "work", selection: $model.work, allowNone: true)
                 Toggle("Si el SSD no está conectado, dejar la copia para editar pendiente", isOn: $model.deferWork)
             }
-            if !model.isHandycamArchiveOnly && !model.noWork && !model.volumes.contains(where: { $0["id"].string == model.work && $0["online"].bool }) {
+            if !model.noWork && !model.volumes.contains(where: { $0["id"].string == model.work && $0["online"].bool }) {
                 Toggle("Esta vez, continuar sin el SSD y respaldar primero", isOn: $model.archiveExceptionConfirmed).toggleStyle(.checkbox)
             }
             Nu9veSectionHeader("Después de verificar")

@@ -105,7 +105,13 @@ pub(crate) fn review_history(
             target = initial.replace("[]", &format!("-{variant}[]"));
         }
         taken.insert(target.to_ascii_lowercase());
-        layout.insert(path.to_owned(), json!({"archive": target, "work": null}));
+        // A clip marked for editing keeps its editing folder and takes the archive's final name.
+        let name = target.rsplit('/').next().unwrap_or(&target);
+        let work = layout[path]["work"]
+            .as_str()
+            .and_then(|work| work.rsplit_once('/'))
+            .map_or(Value::Null, |(folder, _)| json!(format!("{folder}/{name}")));
+        layout.insert(path.to_owned(), json!({"archive": target, "work": work}));
     }
     Ok(adopted)
 }

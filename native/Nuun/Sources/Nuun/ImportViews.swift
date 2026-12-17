@@ -263,6 +263,7 @@ struct UnitPreview: View {
     @Environment(\.creatorPalette) private var palette
     @State private var editingProject = false
     @FocusState private var projectFieldFocused: Bool
+    @State private var hovering = false
     private var effectiveProject: String { unit.project.isEmpty ? model.project : unit.project }
     private var effectiveProfile: String { unit.profile.isEmpty ? model.profile : unit.profile }
     private var selected: Bool { model.gridSelection.contains(unit.id) }
@@ -334,16 +335,24 @@ struct UnitPreview: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if model.copyChoice == "some" && unit.canCopyForEditing && !model.isHandycamArchiveOnly {
-                    Button { unit.copyForEditing.toggle() } label: {
-                        Image(systemName: unit.copyForEditing ? "checkmark.circle.fill" : "circle")
-                            .font(.title3).foregroundStyle(unit.copyForEditing ? palette.accentText : palette.ink)
-                            .padding(4).background(palette.canvas.opacity(0.9), in: Circle())
+                // One mark per unit: backed up as always and also copied to the editing disk. A badge, not a star, so it
+                // does not read as a favourite; shown on hover until marked (docs/features/ingest-work-choice.md).
+                let marked = model.copyChoice == "some" && unit.copyForEditing
+                if model.marksEditingPerUnit && unit.canCopyForEditing && (marked || hovering || model.copyChoice == "some") {
+                    Button { model.toggleEditingCopy(unit.id) } label: {
+                        Label(marked ? "Edición" : "+ Edición", systemImage: marked ? "checkmark" : "scissors")
+                            .font(.caption2.weight(.semibold)).lineLimit(1)
+                            .foregroundStyle(marked ? palette.canvas : palette.ink)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .background(marked ? palette.accentText : palette.canvas.opacity(0.9), in: Capsule())
                     }
-                    .buttonStyle(.plain).padding(4)
-                    .help("Copiar también al SSD para editar")
+                    .buttonStyle(.plain).padding(5)
+                    .help(marked ? "Va al respaldo y también al SSD para editar. Toca para dejarla sólo en el respaldo."
+                                 : "Copiar también al SSD para editar; el respaldo no cambia")
+                    .accessibilityLabel(marked ? "Quitar de la copia para editar" : "Copiar también para editar")
                 }
             }
+            .onHover { hovering = $0 }
             Text(model.profileName(effectiveProfile))
                 .font(.caption2.weight(.medium)).lineLimit(1)
                 .padding(.horizontal, 6).padding(.vertical, 3)
