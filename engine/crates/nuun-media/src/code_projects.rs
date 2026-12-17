@@ -52,6 +52,7 @@ fn settings_of(catalog: &Catalog) -> Result<Value> {
     Ok(json!({
         "roots": saved.get("roots").cloned().unwrap_or(Value::Null),
         "repos": saved.get("repos").cloned().unwrap_or(json!([])),
+        "groups": saved.get("groups").cloned().unwrap_or(json!([])),
     }))
 }
 
@@ -106,6 +107,118 @@ pub fn settings(home: &Path, params: &Value) -> Result<Value> {
     Ok(value)
 }
 
+// ------------------------------------------------------------------ C3: groups
+
+const MAX_GROUPS: usize = 64;
+const MAX_NAME: usize = 80;
+
+fn group_name(params: &Value) -> Result<String> {
+    let name = params["name"].as_str().map(str::trim).unwrap_or_default();
+    require(
+        !name.is_empty() && name.chars().count() <= MAX_NAME,
+        "invalid_params",
+        "name is 1–80 characters",
+    )?;
+    Ok(name.to_owned())
+}
+
+fn repo_keys(value: &Value) -> Result<Vec<String>> {
+    let list = value
+        .as_array()
+        .filter(|l| l.len() <= 512)
+        .ok_or_else(|| Error::new("invalid_params", "repos is a list of repo keys"))?;
+    let mut keys: Vec<String> = Vec::new();
+    for key in list {
+        let key = key
+            .as_str()
+            .filter(|k| !k.is_empty())
+            .ok_or_else(|| Error::new("invalid_params", "Each repo key is text"))?;
+        if !keys.iter().any(|k| k == key) {
+            keys.push(key.to_owned());
+        }
+    }
+    Ok(keys)
+}
+
+/// `code_project_groups`: the person's groups, made from scratch (decided 17 dic): no repo is in a group until the
+/// person puts it there, and a repo is in one group at most. Without `action` it reads; `create {name, repos?}`,
+/// `rename {id, name}`, `delete {id}` (its repos go back to «Sin grupo») and `assign {key, group}` (`group` null
+/// takes it out) save in the catalog under its lock. A repo is named by its key, so the group follows it to another
+/// folder or machine.
+pub fn groups(home: &Path, params: &Value) -> Result<Value> {
+    let action = params["action"].as_str().unwrap_or_default();
+    if action.is_empty() {
+        return Ok(settings_of(&Catalog::open(home)?)?["groups"].clone());
+    }
+    let _lock = writer_lock(home)?;
+    let mut value = settings_of(&Catalog::open(home)?)?;
+    let mut list: Vec<Value> = value["groups"].as_array().cloned().unwrap_or_default();
+    let find = |list: &[Value], id: &Value| list.iter().position(|g| g["id"] == *id);
+    // A repo leaves every group before it joins one.
+    let take_out = |list: &mut Vec<Value>, keys: &[String]| {
+        for group in list.iter_mut() {
+            if let Some(repos) = group["repos"].as_array_mut() {
+                repos.retain(|r| !keys.iter().any(|k| r == k));
+            }
+        }
+    };
+    match action {
+        "create" => {
+            require(list.len() < MAX_GROUPS, "invalid_params", "Too many groups")?;
+            let name = group_name(params)?;
+            let keys = if params["repos"].is_null() {
+                Vec::new()
+            } else {
+                repo_keys(&params["repos"])?
+            };
+            take_out(&mut list, &keys);
+            let next = list
+                .iter()
+                .filter_map(|g| g["id"].as_str()?.strip_prefix('g')?.parse::<u64>().ok())
+                .max()
+                .unwrap_or(0)
+                + 1;
+            list.push(json!({"id": format!("g{next}"), "name": name, "repos": keys}));
+        }
+        "rename" => {
+            let at = find(&list, &params["id"])
+                .ok_or_else(|| Error::new("not_found", "No such group"))?;
+            list[at]["name"] = json!(group_name(params)?);
+        }
+        "delete" => {
+            let at = find(&list, &params["id"])
+                .ok_or_else(|| Error::new("not_found", "No such group"))?;
+            list.remove(at);
+        }
+        "assign" => {
+            let keys = repo_keys(&json!([params["key"]]))?;
+            let target = if params["group"].is_null() {
+                None
+            } else {
+                Some(
+                    find(&list, &params["group"])
+                        .ok_or_else(|| Error::new("not_found", "No such group"))?,
+                )
+            };
+            take_out(&mut list, &keys);
+            if let Some(at) = target
+                && let Some(repos) = list[at]["repos"].as_array_mut()
+            {
+                repos.push(json!(keys[0]));
+            }
+        }
+        _ => {
+            return Err(Error::new(
+                "invalid_params",
+                "action is create, rename, delete or assign",
+            ));
+        }
+    }
+    value["groups"] = json!(list);
+    WritableCatalog::open(home)?.set(SETTINGS, &value)?;
+    Ok(value["groups"].clone())
+}
+
 // ------------------------------------------------------------------ inventory
 
 /// `code_projects`: los repos debajo de las raíces y los sueltos, con su estado local. `user_home` da las raíces de
@@ -145,7 +258,7 @@ pub fn inventory(home: &Path, user_home: &Path) -> Result<Value> {
         }
     }
     let paths: Vec<PathBuf> = found.into_iter().collect();
-    let repos: Vec<Value> = std::thread::scope(|scope| {
+    let mut repos: Vec<Value> = std::thread::scope(|scope| {
         paths
             .chunks(paths.len().div_ceil(8).max(1))
             .map(|chunk| scope.spawn(move || chunk.iter().map(|p| repo(p)).collect::<Vec<_>>()))
@@ -154,7 +267,19 @@ pub fn inventory(home: &Path, user_home: &Path) -> Result<Value> {
             .flat_map(|h| h.join().unwrap_or_default())
             .collect()
     });
+    let groups = settings["groups"].as_array().cloned().unwrap_or_default();
+    for repo in &mut repos {
+        repo["group"] = groups
+            .iter()
+            .find(|g| {
+                g["repos"]
+                    .as_array()
+                    .is_some_and(|r| r.contains(&repo["key"]))
+            })
+            .map_or(Value::Null, |g| g["id"].clone());
+    }
     Ok(json!({
+        "groups": groups,
         "roots": roots,
         "chosen_roots": settings["roots"].is_array(),
         "loose": loose,
@@ -834,5 +959,76 @@ mod tests {
             "local_changes"
         );
         assert_eq!(failure_reason(TIMED_OUT), "timeout");
+    }
+
+    #[test]
+    fn groups_start_empty_and_a_repo_is_in_one_at_most() {
+        let (_dir, home, user) = fixture();
+        let found = inventory(&home, &user).unwrap();
+        assert!(
+            found["repos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|r| r["group"].is_null())
+        );
+        let key = |name: &str| {
+            found["repos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["name"] == name)
+                .unwrap()["key"]
+                .clone()
+        };
+        groups(
+            &home,
+            &json!({"action": "create", "name": "apps", "repos": [key("web"), key("solo")]}),
+        )
+        .unwrap();
+        let list = groups(
+            &home,
+            &json!({"action": "create", "name": "core", "repos": [key("solo")]}),
+        )
+        .unwrap();
+        assert_eq!(list[0]["repos"], json!([key("web")]));
+        assert_eq!(list[1]["id"], "g2");
+        groups(
+            &home,
+            &json!({"action": "assign", "key": key("web-copy"), "group": "g2"}),
+        )
+        .unwrap();
+        groups(
+            &home,
+            &json!({"action": "rename", "id": "g2", "name": "Núcleo"}),
+        )
+        .unwrap();
+        // Saving the folders keeps the groups.
+        settings(&home, &json!({"repos": []})).unwrap();
+        let found = inventory(&home, &user).unwrap();
+        let group = |name: &str| {
+            found["repos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["name"] == name)
+                .unwrap()["group"]
+                .clone()
+        };
+        assert_eq!(
+            (group("web"), group("solo"), group("web-copy")),
+            (json!("g1"), json!("g2"), json!("g2"))
+        );
+        assert_eq!(found["groups"][1]["name"], "Núcleo");
+        groups(
+            &home,
+            &json!({"action": "assign", "key": key("web"), "group": null}),
+        )
+        .unwrap();
+        let list = groups(&home, &json!({"action": "delete", "id": "g2"})).unwrap();
+        assert_eq!(list, json!([{"id": "g1", "name": "apps", "repos": []}]));
+        assert!(groups(&home, &json!({"action": "rename", "id": "g9", "name": "x"})).is_err());
+        assert!(groups(&home, &json!({"action": "create", "name": " "})).is_err());
+        assert!(groups(&home, &json!({"action": "explode"})).is_err());
     }
 }

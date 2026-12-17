@@ -8,7 +8,7 @@ import Nu9veWorkspace
         let preset = HomeWorkspace.preset
         #expect(preset.isValid)
         let columns = HomeWorkspace.columns(preset)
-        #expect(columns.flows == [.stalker, .finals, .music, .conversations])
+        #expect(columns.flows == [.stalker, .finals, .music, .conversations, .code])
         #expect(columns.controls == [.lights, .links])
         #expect(abs(HomeWorkspace.flowsFraction(preset) - HomeWorkspace.flowsShare) < 1e-9)
     }
@@ -32,7 +32,7 @@ import Nu9veWorkspace
         odd = HomeWorkspace.settingCollapsed(odd, "stalker", true)
         _ = odd.setHidden("lights", true)
         let adopted = HomeWorkspace.adopted(odd.normalized())
-        #expect(HomeWorkspace.columns(adopted).flows == [.stalker, .finals, .music, .conversations])
+        #expect(HomeWorkspace.columns(adopted).flows == [.stalker, .finals, .music, .conversations, .code])
         #expect(HomeWorkspace.columns(adopted).controls == [.links])
         #expect(HomeWorkspace.isCollapsed(adopted, "stalker"))
     }

@@ -112,6 +112,22 @@ Esta página no autoriza operaciones sobre media real. Las pruebas automáticas 
 
 ## Entregas recientes
 
+### Proyectos de código: grupos, Inicio y pasada diaria (C3) · 2026-12-17
+
+[Proyectos de código, C3](features/code-projects.md#6-fases).
+
+- **Grupos:** se arman desde cero (`code_project_groups` en el catálogo). Cada grupo muestra su resumen, y un repo se mueve desde su menú. «Nuevo grupo» sugiere sin marcar los repos de la misma carpeta o del mismo dueño.
+- **Inicio:** un panel «Código» con lo que hay por bajar o subir, cada uno con su botón.
+- **Pasada diaria:** al abrir o despertar, si pasó un día, nüün trae todos los repos y avisa con una notificación.
+
+**Pruebas:**
+
+- Rust, 1 nueva: los grupos empiezan vacíos; un repo está en uno a lo sumo; renombrar, quitar y borrar; y guardar las carpetas conserva los grupos.
+- Swift, 2 nuevas: sugerencias y resumen. Inicio suma `.code` a sus flujos, así que una disposición guardada vuelve al preset y conserva lo oculto y lo plegado.
+- Todo en verde: `cargo test --workspace` (368 de `nuun-media`), Swift 199, `check_localization.py` y las pruebas de Python del límite.
+
+**Sin instalar ni probar** con los repos y remotos reales. Con nüün cerrada no hay pasada diaria: es la decisión técnica abierta (el agente, más adelante).
+
 ### Proyectos de código: traer, bajar y subir (C2) · 2026-12-17
 
 [Proyectos de código, C2](features/code-projects.md#6-fases). Desde la tarjeta: traer (fetch), bajar sólo fast-forward y subir sin force, más publicar una rama nueva si se pide. «Actualizar todo» trae todos con progreso, y con la vista abierta se trae cada 15 minutos lo que lleva ese tiempo sin fetch. Nada pide contraseña: si git la necesita, la tarjeta lo dice y ofrece la terminal. Con un conflicto o cambios que se pisarían, ofrece también el editor que la persona elige.

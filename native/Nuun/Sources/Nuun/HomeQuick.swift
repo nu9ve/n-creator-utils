@@ -255,6 +255,9 @@ extension Model {
             let status: CatchupChips.Status? = conversationsRunning ? .auto : rows.isEmpty ? nil : .review
             let extra = (conversationsOutcome == nil ? 0 : 44) + (conversationUpdateResult.isEmpty ? 0 : 20)
             return demand(status, rows: rows.count, extra: Double(extra), rowHeight: 28, spacing: 6)
+        case .code:
+            let rows = codeRows
+            return demand(rows.isEmpty ? nil : .review, rows: rows.count, extra: 0, rowHeight: 28, spacing: 6)
         case .lights, .links:
             return HomeWorkspace.FlowDemand(kind: kind, status: nil, rows: 0, fixed: 0, rowHeight: 0)
         }

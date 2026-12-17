@@ -64,6 +64,17 @@ extension Model {
         }
     }
 
+    /// `code_project_groups` (C3), then the inventory again: it is local and says each repo's group.
+    func codeGroups(_ action: String, _ params: [String: JSONValue]) {
+        var params = params
+        params["action"] = .string(action)
+        Task {
+            do { _ = try await oneShot("code_project_groups", params) }
+            catch { self.error = error.localizedDescription; return }
+            await loadCodeProjects()
+        }
+    }
+
     /// Saves the roots (nil: the usual code folders) or the loose repos, then reads again.
     func setCodeFolders(roots: [String]?? = nil, repos: [String]? = nil) {
         var params: [String: JSONValue] = [:]
@@ -81,6 +92,8 @@ struct CodeProjectsList: View {
     @Bindable var model: Model
     let layout: String
     @AppStorage("codeProjectFilter") private var filterKey = CodeProjects.Filter.all.rawValue
+    @State private var renaming: JSONValue?
+    @State private var newName = ""
     private var filter: CodeProjects.Filter { CodeProjects.Filter(rawValue: filterKey) ?? .all }
     private var rows: [JSONValue] {
         CodeProjects.sorted(model.codeRepos.filter { repo in
@@ -101,6 +114,8 @@ struct CodeProjectsList: View {
                     ProgressView().controlSize(.small)
                     Text("Trayendo \(progress.done) de \(progress.total)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 } else if model.codeLoading { ProgressView().controlSize(.small) }
+                Button { model.codeNewGroup = NewCodeGroup() } label: { Label("Nuevo grupo…", systemImage: "folder.badge.plus") }
+                    .disabled(model.codeRepos.isEmpty)
                 Button { Task { await model.fetchCode(staleOnly: false) } } label: { Label("Actualizar todo", systemImage: "arrow.triangle.2.circlepath") }
                     .disabled(model.codeLoading || model.codeFetchProgress != nil)
                     .help("Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada.")
@@ -109,17 +124,17 @@ struct CodeProjectsList: View {
             Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor.")
                 .font(.caption).foregroundStyle(.secondary)
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    Nu9veSectionHeader("Sin grupo")
-                    if layout == "grid" {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 12)], alignment: .leading, spacing: 12) {
-                            ForEach(rows, id: \.["path"].string) { CodeRepoCard(model: model, repo: $0) }
-                        }
-                    } else {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(rows, id: \.["path"].string) { CodeRepoRow(model: model, repo: $0); Divider() }
+                VStack(alignment: .leading, spacing: 16) {
+                    // C3: the person's groups in their order, then what is in none. An empty group shows only with
+                    // no filter or search, so a filter never leads to empty headers.
+                    ForEach(model.codeInventory["groups"].array, id: \.["id"].string) { group in
+                        let inGroup = rows.filter { $0["group"] == group["id"] }
+                        if !inGroup.isEmpty || (filter == .all && model.projectsQuery.isEmpty) {
+                            section(inGroup, group: group)
                         }
                     }
+                    let loose = rows.filter { $0["group"] == .null }
+                    if !loose.isEmpty { section(loose, group: nil) }
                 }
                 .padding(.bottom, 12)
             }
@@ -132,6 +147,14 @@ struct CodeProjectsList: View {
                 }
             }
         }
+        .sheet(item: $model.codeNewGroup) { draft in NewCodeGroupSheet(model: model, draft: draft) }
+        .alert("Renombrar grupo", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Nombre", text: $newName)
+            Button("Renombrar") {
+                if let group = renaming { model.codeGroups("rename", ["id": group["id"], "name": .string(newName)]) }
+            }
+            Button("Cancelar", role: .cancel) {}
+        }
         // While the view is open: what was not fetched in 15 minutes, now and every 15 minutes (decided 17 dic).
         .task {
             if model.codeInventory == .null { await model.loadCodeProjects() }
@@ -140,6 +163,44 @@ struct CodeProjectsList: View {
                 try? await Task.sleep(for: .seconds(15 * 60))
             }
         }
+    }
+
+    @ViewBuilder private func section(_ repos: [JSONValue], group: JSONValue?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Nu9veSectionHeader(group.map { LocalizedStringKey($0["name"].string) } ?? "Sin grupo")
+                Text(Self.summaryText(CodeProjects.summary(repos), count: repos.count)).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if let group {
+                    Menu {
+                        Button("Renombrar…") { newName = group["name"].string; renaming = group }
+                        Button("Borrar el grupo", role: .destructive) { model.codeGroups("delete", ["id": group["id"]]) }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Acciones del grupo")
+                }
+            }
+            if repos.isEmpty {
+                Text("Vacío: mueve repos aquí desde su menú.").font(.caption).foregroundStyle(.secondary)
+            } else if layout == "grid" {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 12)], alignment: .leading, spacing: 12) {
+                    ForEach(repos, id: \.["path"].string) { CodeRepoCard(model: model, repo: $0).modifier(CodeRepoMenu(model: model, repo: $0)) }
+                }
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(repos, id: \.["path"].string) { CodeRepoRow(model: model, repo: $0).modifier(CodeRepoMenu(model: model, repo: $0)); Divider() }
+                }
+            }
+        }
+    }
+
+    /// «3 repos · 1 por bajar · 2 por subir».
+    static func summaryText(_ s: CodeProjects.Summary, count: Int) -> String {
+        var parts = [String(localized: "\(count) repos")]
+        if s.pull > 0 { parts.append(String(localized: "\(s.pull) por bajar")) }
+        if s.push > 0 { parts.append(String(localized: "\(s.push) por subir")) }
+        if s.changes > 0 { parts.append(String(localized: "\(s.changes) con cambios")) }
+        if s.attention > 0 { parts.append(String(localized: "\(s.attention) por revisar")) }
+        return parts.joined(separator: " · ")
     }
 
     static func title(_ filter: CodeProjects.Filter) -> LocalizedStringKey {
@@ -412,5 +473,155 @@ enum CodeTools {
     @MainActor static func openInEditor(_ repo: JSONValue) {
         if editor == nil { chooseEditor() }
         if let editor { open(repo, with: editor) }
+    }
+}
+
+/// A group being made: the repos the person picked so far.
+struct NewCodeGroup: Identifiable {
+    let id = UUID()
+    var repos: Set<String> = []
+}
+
+/// A repo's menu: move it to a group, make a group with it, or take it out (C3).
+struct CodeRepoMenu: ViewModifier {
+    @Bindable var model: Model
+    let repo: JSONValue
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            let groups = model.codeInventory["groups"].array
+            Menu("Mover a") {
+                ForEach(groups.filter { $0["id"] != repo["group"] }, id: \.["id"].string) { group in
+                    Button(group["name"].string) { model.codeGroups("assign", ["key": repo["key"], "group": group["id"]]) }
+                }
+                if !groups.isEmpty { Divider() }
+                Button("Nuevo grupo…") { model.codeNewGroup = NewCodeGroup(repos: [repo["key"].string]) }
+            }
+            if repo["group"] != .null {
+                Button("Quitar del grupo") { model.codeGroups("assign", ["key": repo["key"], "group": .null]) }
+            }
+            Divider()
+            Button("Mostrar en Finder") { CodeRepoText.reveal(repo) }
+        }
+    }
+}
+
+/// «Nuevo grupo»: a name and the repos the person picks. Repos that seem to go with the picked ones are listed
+/// apart as suggestions, never picked by nüün (decided 17 dic).
+struct NewCodeGroupSheet: View {
+    @Bindable var model: Model
+    @State var draft: NewCodeGroup
+    @State private var name = ""
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let repos = CodeProjects.sorted(model.codeRepos)
+        let suggested = CodeProjects.suggestions(for: draft.repos, in: repos)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Nuevo grupo").font(.title3.weight(.semibold))
+            TextField("Nombre del grupo", text: $name)
+            if !suggested.isEmpty {
+                Nu9veSectionHeader("Parecen ir juntos")
+                Text("Misma carpeta o mismo dueño en el remoto que los que elegiste. No se agregan solos.").font(.caption).foregroundStyle(.secondary)
+                list(repos.filter { suggested.contains($0["key"].string) })
+            }
+            Nu9veSectionHeader("Repos")
+            ScrollView { list(repos.filter { !suggested.contains($0["key"].string) }) }.frame(minHeight: 160)
+            Text("Un repo que ya está en otro grupo se mueve a este.").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Crear grupo") {
+                    model.codeGroups("create", ["name": .string(name), "repos": .array(draft.repos.sorted().map(JSONValue.string))])
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20).frame(width: 460, height: 520)
+    }
+
+    private func list(_ repos: [JSONValue]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(repos, id: \.["key"].string) { repo in
+                let key = repo["key"].string
+                Toggle(isOn: Binding(get: { draft.repos.contains(key) }, set: { if $0 { draft.repos.insert(key) } else { draft.repos.remove(key) } })) {
+                    HStack(spacing: 6) {
+                        Text(repo["name"].string)
+                        if let group = model.codeInventory["groups"].array.first(where: { $0["id"] == repo["group"] }) {
+                            Text(verbatim: group["name"].string).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Text(verbatim: (repo["path"].string as NSString).abbreviatingWithTildeInPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Inicio and the daily pass (C3)
+
+extension Model {
+    static let codeDailyKey = "nuun.code.lastDailyPass"
+
+    /// Opens Biblioteca → Proyectos → Código.
+    func openCode() {
+        UserDefaults.standard.set("code", forKey: "projectsKind")
+        open(.projects)
+    }
+
+    /// Inicio's «Código» rows: repos with commits to pull or to push, or that diverged. Pull and push stay a click
+    /// of the person's (decided 17 dic): nothing runs by itself.
+    var codeRows: [HomeFlowRow] {
+        CodeProjects.sorted(codeRepos.filter { CodeProjects.toPull($0) > 0 || CodeProjects.toPush($0) > 0 }).map { repo in
+            let pull = CodeProjects.toPull(repo), push = CodeProjects.toPush(repo)
+            let detail = [pull > 0 ? "↓\(pull)" : nil, push > 0 ? "↑\(push)" : nil, repo["branch"].string].compactMap { $0 }.joined(separator: " · ")
+            let busy = codeBusy.contains(repo["path"].string)
+            if pull > 0 && push == 0 {
+                return HomeFlowRow(id: "code:" + repo["path"].string, symbol: "arrow.down", title: repo["name"].string, detail: detail,
+                                   label: "Bajar", disabled: busy) { [self] in Task { await runCodeAction("code_project_pull", repo) } }
+            }
+            if push > 0 && pull == 0 && repo["state"].string != "no_upstream" {
+                return HomeFlowRow(id: "code:" + repo["path"].string, symbol: "arrow.up", title: repo["name"].string, detail: detail,
+                                   label: "Subir", disabled: busy) { [self] in Task { await runCodeAction("code_project_push", repo) } }
+            }
+            return HomeFlowRow(id: "code:" + repo["path"].string, symbol: "arrow.triangle.branch", title: repo["name"].string, detail: detail,
+                               warning: true, label: "Ver…") { [self] in openCode() }
+        }
+    }
+
+    /// At most once a day, on launch or wake: the repos are read (local) and fetched, and a notice says how many have
+    /// commits to push or to pull. Quiet: no error banner, since nobody asked for it right now.
+    func codeDailyPass() async {
+        if codeInventory == .null, let inventory = try? await oneShot("code_projects", [:]) { codeInventory = inventory }
+        let now = Date().timeIntervalSince1970
+        guard !codeRepos.isEmpty, now - UserDefaults.standard.double(forKey: Self.codeDailyKey) > 24 * 60 * 60 else { return }
+        UserDefaults.standard.set(now, forKey: Self.codeDailyKey)
+        await fetchCode(staleOnly: false)
+        let push = codeRepos.filter { CodeProjects.toPush($0) > 0 }.count
+        let pull = codeRepos.filter { CodeProjects.toPull($0) > 0 }.count
+        guard push + pull > 0 else { return }
+        let body = [push > 0 ? String(localized: "\(push) con commits por subir") : nil,
+                    pull > 0 ? String(localized: "\(pull) con cambios por bajar") : nil].compactMap { $0 }.joined(separator: " · ")
+        NuunNotices.offer(kind: "action", id: "code:daily", title: String(localized: "Repos de código"), body: body)
+    }
+}
+
+/// Inicio's «Código» panel: what to pull or push, each with its button, and the whole list one click away.
+struct CodeQuickPanel: View {
+    @Bindable var model: Model
+    var limit: Int? = nil
+    var showAll: Binding<Bool>? = nil
+    var collapsed: Binding<Bool>? = nil
+    var body: some View {
+        let rows = model.codeRows
+        VStack(alignment: .leading, spacing: 6) {
+            HomeSectionHeader(symbol: "chevron.left.forwardslash.chevron.right", title: "Código", collapsed: collapsed,
+                              count: rows.isEmpty ? nil : rows.count, empty: rows.isEmpty ? "Sin repos por subir o bajar" : nil) {
+                Button("Ver repos") { model.openCode() }.controlSize(.small)
+            }
+            if !(collapsed?.wrappedValue ?? false) { HomeFlowRows(rows: rows, limit: limit, showAll: showAll) }
+        }
+        .modifier(Panel())
     }
 }

@@ -67,7 +67,12 @@ private extension NSToolbarItem.Identifier {
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification, NSWorkspace.didWakeNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
                 let arrival = notification.name == NSWorkspace.didMountNotification ? (notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.path : nil
-                Task { @MainActor in self?.model.mountChanged(arrival: arrival) }
+                let woke = notification.name == NSWorkspace.didWakeNotification
+                Task { @MainActor in
+                    self?.model.mountChanged(arrival: arrival)
+                    // C3: the daily pass over the repos, at most once a day, on wake as on launch.
+                    if woke { await self?.model.codeDailyPass() }
+                }
             })
         }
         // A skin with its own window changes the window itself; the content follows the record by @AppStorage.
@@ -83,6 +88,7 @@ private extension NSToolbarItem.Identifier {
         startController()
         if !CommandLine.arguments.contains("--background") { show() }
         model.mountChanged()
+        Task { await model.codeDailyPass() }
         // The quick importer defaults on; an explicit Settings opt-out stays respected. No idle timer.
     }
     /// nu9ve-registry-v1 §10.2: each launch from the installed bundle says where nüün and its engine are, so other

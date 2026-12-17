@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **C1 y C2 en código, sin instalar** (17 dic 2026); C3 y C4 son propuesta con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
+Estado: **C1, C2 y C3 en código, sin instalar** (17 dic 2026); C4 es propuesta con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
 
 ## 1. Lo que pidió el usuario
 
@@ -87,6 +87,22 @@ En la app, Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene
   - Si algo no pasa, queda una línea naranja con lo que dijo git.
 - **Terminal y editor:** la terminal sale con una rama divergida, un conflicto o un fallo que la pide; el editor, con un conflicto o cambios que se pisarían.
 - **Preferencias:** el editor y la terminal se eligen en el menú «Carpetas», no en Ajustes como decía el diseño. La terminal por omisión es la de macOS. El editor abre la carpeta del repo, no cada archivo en conflicto.
+
+**C3, cómo quedó (17 dic).**
+
+- **Grupos:** `code_project_groups` guarda los grupos en el catálogo, con las carpetas. Sin `action` los lee; con `create`, `rename`, `delete` o `assign` los cambia.
+  - Un grupo es `{id, name, repos}`, y los repos van por su clave, así que el grupo los sigue a otra carpeta o máquina.
+  - Ningún repo entra solo, y un repo está en un grupo a lo sumo.
+  - Al borrar un grupo, sus repos vuelven a «Sin grupo».
+  - El inventario dice el `group` de cada repo.
+- **En la vista:**
+  - Cada grupo va con su resumen («3 repos · 1 por bajar»), en el orden en que se crearon, y al final «Sin grupo».
+  - El menú de un repo (clic derecho) lo mueve a un grupo, a uno nuevo o lo quita del suyo.
+  - «Nuevo grupo…» muestra aparte, como sugerencia y sin marcar, los repos sin grupo de la misma carpeta o del mismo dueño en el remoto que los elegidos.
+- **En Inicio:** un panel de flujo «Código» lista los repos por bajar o por subir, con su botón (↓ sólo fast-forward, ↑ sin force). Uno divergido lleva a Proyectos → Código. Como el resto de Inicio, sin pendientes se va a la línea «Al día».
+  - Es un panel y no un chip de «Poner al día»: así subir o bajar es siempre un clic de la persona y no entra en la tanda.
+- **Pasada diaria:** nüün la hace al abrir y al despertar la Mac, como mucho una vez al día. Trae todos los repos y, si hay algo por subir o bajar, avisa con una notificación (nu9ve-notifications-v1, sólo con nüün en segundo plano).
+  - Con nüün cerrada no hay pasada: queda como la recomendación de abajo, para el agente.
 
 **Pruebas:** con repos de prueba creados en carpetas temporales (un remoto `--bare` local, ramas adelante, atrás y divergidas, cambios sin commit) y nunca con los repos reales del usuario. Fixtures con `git init` en `tempdir`.
 

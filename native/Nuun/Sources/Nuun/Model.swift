@@ -228,6 +228,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var codeNotes: [String: JSONValue] = [:]
     /// «Actualizar todo»: how many repos are fetched of how many; nil when none is running.
     var codeFetchProgress: (done: Int, total: Int)?
+    /// C3: «Nuevo grupo» open, with the repos picked so far.
+    var codeNewGroup: NewCodeGroup?
     /// Project fields ask `project_picks` again when it changes: a pin, a rename, a new tag or overview.
     var projectPicksRevision = 0
     var projectClosures: [JSONValue] = []
