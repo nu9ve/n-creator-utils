@@ -1,6 +1,6 @@
 # Música: liberar, analizar, respaldar y organizar
 
-Flujos definidos a partir del [inventario de SONIDO](music-sonido-inventory-2026-11-09.md). M1 y M2 están implementados por CLI/RPC. M3 y M4 siguen en diseño. Prioridad en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) y evidencia de corridas en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13).
+Flujos definidos a partir del [inventario de SONIDO](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/music-sonido-inventory-2026-11-09.md). M1 y M2 están implementados por CLI/RPC. M3 y M4 siguen en diseño. Prioridad en [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) y evidencia de corridas en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-09_2026-11-29.md#diagnóstico-de-edicion-y-música--2026-11-13).
 
 ## Quién es dueño de qué
 
@@ -175,7 +175,7 @@ Repetir `living-plan` + `living-apply` cuando se quiera: la segunda vez sólo co
 
 ## Para retomar
 
-Leer esta página → [inventario](music-sonido-inventory-2026-11-09.md) → la fila de la fase en curso. El código dueño de M1 es [release.rs](../../engine/crates/nuun-media/src/release.rs). Los números del inventario salieron de listados de sólo nombre y tamaño; repetirlos no requiere abrir archivos (`find … -print0 | xargs -0 stat -f '%z\t%m\t%N'`). Las referencias de Ableton se leen descomprimiendo cada `.als` (gzip XML) y buscando rutas `.wav`.
+Leer esta página → [inventario](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/music-sonido-inventory-2026-11-09.md) → la fila de la fase en curso. El código dueño de M1 es [release.rs](../../engine/crates/nuun-media/src/release.rs). Los números del inventario salieron de listados de sólo nombre y tamaño; repetirlos no requiere abrir archivos (`find … -print0 | xargs -0 stat -f '%z\t%m\t%N'`). Las referencias de Ableton se leen descomprimiendo cada `.als` (gzip XML) y buscando rutas `.wav`.
 
 ## Orden propuesto (resumen)
 

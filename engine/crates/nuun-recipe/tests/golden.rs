@@ -1,4 +1,4 @@
-//! Differential test against the Python oracle (rust-engine.md §7, phase 0).
+//! Differential test against the Python oracle (Rust analysis §7, bitácora history, phase 0).
 //!
 //! `tests/fixtures/engine-golden/recipe.json` was written by `scripts/engine_golden.py` from the Python engine; frozen in git since F5 (g)
 //! (the Mac today). Ignored by default so a machine without the file does not pass silently:

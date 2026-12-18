@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **C1 a C4 (el commit) en código, sin instalar** (17 dic 2026); Secretos (S5) y Respaldos (R4) esperan a la suite con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](../STATUS.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic).
+Estado: **C1 a C4 (el commit) en código, sin instalar** (17 dic 2026); Secretos (S5) y Respaldos (R4) esperan a la suite con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-12-09_2026-12-17.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic-pedido-del-usuario).
 
 ## 1. Lo que pidió el usuario
 
@@ -128,3 +128,17 @@ El 17 dic, sobre las preguntas de la [revisión §6](ux-review-2026-12-17.md#6-l
 - **Sin terminal en el camino normal.** Primero el estado y lo que se puede hacer (pull, push); la terminal o el editor, sólo para lo que nüün no resuelve.
 
 **Abierto, técnico:** con nüün cerrada, ¿quién hace la pasada diaria? Recomendación: al principio, nüün al abrir o al despertar la Mac, si pasó un día; después, el agente (que ya corre como LaunchAgent) como tarea programada, cuando el core tenga cómo despertar el host de fondo de una app ([proyectos y flujos](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md)).
+
+## 8. Hacia Navi y las otras máquinas
+
+El usuario pidió el 17 dic ver desde el celular los proyectos de cada máquina y actuar sobre ellos. El diseño de la suite está en [Proyectos en Navi](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md) (propuesta, sin código). Lo que le toca a nüün:
+
+- **P1b · la foto:** un método de sólo lectura, `code_projects_snapshot`, que arma `nu9ve-projects-snapshot/1` desde el inventario y los grupos.
+  - Lleva lo que muestra la tarjeta, por repo: clave, nombre, grupo, servicio, rama, estado, ahead/behind, número de cambios y de conflictos, último commit y último fetch.
+  - **No** lleva rutas locales, nombres de archivo ni diffs.
+  - En Ajustes › Cuenta, el interruptor «Publicar mis proyectos» de esta Mac, apagado por omisión. Quien publica es el agente, no nüün.
+- **P2 · los pedidos:** nüün atiende los pedidos que llegan de Navi como réplicas: `code.refresh`, `code.pull` y `code.push`.
+  - Usa los mismos métodos de C2, sólo si la acción está en la lista de permitidos de esta Mac, y deja un registro de cada pedido.
+  - `code.commit` nunca se ejecuta solo: el pedido abre la hoja de commit de C4 para que la persona elija las rutas.
+
+Antes de empezar hace falta K5a (publicar desde la Mac) y la prueba de K4 entre la M1 y la M4. También hay que revisar lo que decida la sesión de Navi sobre su enlace local con nüün.

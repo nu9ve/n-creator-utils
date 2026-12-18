@@ -1,4 +1,4 @@
-//! Differential test of `discover` against the Python oracle (rust-engine.md §7).
+//! Differential test of `discover` against the Python oracle (Rust analysis §7, bitácora history).
 //! `tests/fixtures/engine-golden/recipe.json` came from `scripts/engine_golden.py` (Python); frozen in git since F5 (g).
 //! Ignored by default so a machine without the file does not pass silently.
 

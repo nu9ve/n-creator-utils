@@ -177,7 +177,7 @@ public sealed class RpcEngine(RpcConnection connection, IAsyncDisposable? owner 
 }
 
 /// <summary>
-/// Method by method (rust-engine.md §7): ask <paramref name="primary"/> and, when it answers `not_ported`, ask
+/// Method by method (Rust analysis §7, bitácora history): ask <paramref name="primary"/> and, when it answers `not_ported`, ask
 /// <paramref name="fallback"/>. This is how the Windows window uses the Rust engine while it grows, and how the
 /// Mac app will switch from Python one method at a time. The window still says «Maqueta» while any read falls
 /// back to fixture data.

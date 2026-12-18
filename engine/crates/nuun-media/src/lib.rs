@@ -1,4 +1,4 @@
-//! nüün's media domain in Rust, ported method by method from `media/` (rust-engine.md §7).
+//! nüün's media domain in Rust, ported method by method from `media/` (Rust analysis §7, bitácora history).
 //! Read and write operations share the catalog and on-disk protocol with Python.
 
 #[cfg(target_os = "macos")]

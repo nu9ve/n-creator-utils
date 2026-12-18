@@ -188,7 +188,7 @@ Los rechazos de Kyū nunca borran por sí solos: nüün los lee y arma un plan r
 
 ### Carpetas vivas: música y samples
 
-Inventario real de SONIDO (9 nov): [music-sonido-inventory-2026-11-09](music-sonido-inventory-2026-11-09.md).
+Inventario real de SONIDO (9 nov): [music-sonido-inventory-2026-11-09](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/music-sonido-inventory-2026-11-09.md).
 
 Las fotos y el video de cámara **no** son carpetas vivas: siguen el respaldo general por tipo que ya aplica [layout.rs](../../engine/crates/nuun-media/src/layout.rs) (`images/`, `rimages/`, `360/images/`, por año y mes). Las selecciones terminadas de fotos son entregas y van a finales, organizadas por fecha y nombre de proyecto.
 
@@ -261,7 +261,7 @@ Pedido del usuario: «Poner al día» crecía mucho y variaba de alto; todos los
 
 ### Inicio por pendientes · 2026-12-17
 
-Reemplaza la columna de flujos de arriba (U8, [revisión](ux-review-2026-12-17.md#2-inicio-todo-lo-que-tiene-algo-que-hacer-es-principal)). Los flujos son Stalker, Finales, Tandas y Conversaciones. Sólo tienen panel los que tienen algo que hacer, del más urgente al que se prepara solo, y comparten el alto: cada uno lista las filas que caben (`HomeWorkspace.rowBudget`). Los demás quedan en la línea «Al día», y su panel se abre en un popover. Ya no hay un panel que llene la columna ni plegado por ventana baja en esta columna: si no cabe ni una fila por panel, la columna se desplaza. Luces y Notas rápidas siguen igual. [STATUS](../STATUS.md#inicio-por-pendientes-u8--2026-12-17)
+Reemplaza la columna de flujos de arriba (U8, [revisión](ux-review-2026-12-17.md#2-inicio-todo-lo-que-tiene-algo-que-hacer-es-principal)). Los flujos son Stalker, Finales, Tandas y Conversaciones. Sólo tienen panel los que tienen algo que hacer, del más urgente al que se prepara solo, y comparten el alto: cada uno lista las filas que caben (`HomeWorkspace.rowBudget`). Los demás quedan en la línea «Al día», y su panel se abre en un popover. Ya no hay un panel que llene la columna ni plegado por ventana baja en esta columna: si no cabe ni una fila por panel, la columna se desplaza. Luces y Notas rápidas siguen igual. [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-12-09_2026-12-17.md#inicio-por-pendientes-u8--2026-12-17)
 
 ### Por acomodar
 
@@ -375,7 +375,7 @@ Cada fase se puede usar por sí sola. Las primeras no pueden perder datos, por l
 | 5 · Flujos | Recetas con frase y automatización `preparar` | Bajo | Una receta genera el mismo plan que la UI manual |
 | 6 · Extensión | Vista de bloques; descargas y stems en catálogo | Bajo | Según uso real |
 
-La [revisión de app](app-review-2026-10.md) sigue vigente para DiskArbitration, progreso empujado y agrupación de la grilla; se atienden cuando toquen esas zonas.
+La [revisión de app](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/app-review-2026-10.md) sigue vigente para DiskArbitration, progreso empujado y agrupación de la grilla; se atienden cuando toquen esas zonas.
 
 ## Decisiones tomadas en esta propuesta
 

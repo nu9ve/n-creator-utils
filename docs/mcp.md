@@ -1,6 +1,6 @@
 # MCP de nüün
 
-El servidor MCP de nüün deja que un agente (Claude Code u otro cliente MCP) lea el catálogo de media y lleve la app a un lugar para que la persona lo vea. Sigue [`nu9ve-mcp-v1`](https://github.com/nu9ve/core/blob/main/contracts/nu9ve-mcp-v1.md). El código está en [`mcp.rs`](../engine/nuun-engine/src/mcp.rs), sobre el bucle común [`nu9ve-mcp-server`](../vendor/nu9ve-core/rust/nu9ve-mcp-server/README.md) desde el 2026-12-08; su historia y cómo se compara con el Python que reemplazó, en [media-cli-callers](platforms/media-cli-callers.md).
+El servidor MCP de nüün deja que un agente (Claude Code u otro cliente MCP) lea el catálogo de media y lleve la app a un lugar para que la persona lo vea. Sigue [`nu9ve-mcp-v1`](https://github.com/nu9ve/core/blob/main/contracts/nu9ve-mcp-v1.md). El código está en [`mcp.rs`](../engine/nuun-engine/src/mcp.rs), sobre el bucle común [`nu9ve-mcp-server`](../vendor/nu9ve-core/rust/nu9ve-mcp-server/README.md) desde el 2026-12-08; su historia y cómo se compara con el Python que reemplazó, en [media-cli-callers](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/media-cli-callers.md).
 
 ## Conectar
 

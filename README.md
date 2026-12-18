@@ -23,6 +23,12 @@ La app ofrece modos compacto, selección y completo con un ingreso en tres panta
 
 [Conocer la app](docs/features/nuun-window.md) · [Mapa del Launchpad](docs/features/save-all.md#resultado-en-el-launchpad--2026-12-01) · [Guía de uso y almacenamiento](docs/operations.md) · [Política de copias](docs/features/replication-policy.md)
 
+## Notas, cuenta y proyectos de código
+
+- **Bandeja y Notas rápidas:** las notas y enlaces de las apps de la suite en un solo lugar. Incluye las notas de voz de Stalker y las que llegan del iPhone por Navi, cifradas de punta a punta con la cuenta.
+- **Proyectos de código:** tus repos de git, estén donde estén. Muestra si les falta subir o bajar; traer, bajar, subir y hacer commit es un clic, sin terminal para lo normal.
+- **Hacia dónde va:** ver esos proyectos de cada máquina desde el celular y pedir acciones desde ahí ([diseño](docs/features/code-projects.md#8-hacia-navi-y-las-otras-máquinas)).
+
 ## Un ecosistema de herramientas
 
 nüün se ocupa de almacenamiento y coordinación; cada herramienta conserva la responsabilidad de sus propios datos:
@@ -71,11 +77,12 @@ El importador anterior sigue disponible como `legacy-save` y tiene garantías di
 ## Documentación
 
 - [Contexto del proyecto](docs/CONTEXT.md): flujo actual y decisiones importantes.
-- [Estado y evidencia](docs/STATUS.md): implementación, pruebas y límites pendientes.
-- [Plan de trabajo](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md): prioridades y próximos pasos.
+- [Estado y evidencia](docs/STATUS.md): qué funciona hoy, pruebas y límites pendientes.
+- [Features](docs/features/README.md): cada feature con su estado, su código y con qué se coordina.
+- [Mapa de la documentación](docs/README.md): por dónde empezar según lo que quieras hacer, también para instalar con ayuda de un agente.
 - [Operación e instalación](docs/operations.md): app, CLI, discos y recuperación.
-- Si tienes acceso a la coordinación de la suite, consulta el `SUITE.local.md` de tu checkout.
-- [Desarrollo](docs/development.md) · [Contratos entre apps](docs/contracts/README.md) · [Índice completo](docs/README.md).
+- [Desarrollo](docs/development.md) · [Contratos entre apps](docs/contracts/README.md) · [AGENTS](AGENTS.md) para agentes de código.
+- [Plan de trabajo](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) e historia, en la bitácora privada. Con acceso a la coordinación de la suite, consulta el `SUITE.local.md` de tu checkout.
 
 ## Licencia
 

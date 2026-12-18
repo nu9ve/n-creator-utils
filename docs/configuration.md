@@ -2,7 +2,7 @@
 
 El nuevo `save`/`media` usa catálogo, volúmenes registrados y defaults por servicio; ver [operations](operations.md). Este JSON sigue atendiendo legacy-save/download/split/doctor. El mapa `sd_src_name` también ayuda a `save all` a encontrar tarjetas, pero no registra destinos nuevos.
 
-Esta configuración pertenece a `n-creator-utils`. No configura el editor externo ni Stalker. El editor interno fue retirado. `clipper_font_file` y `debug` en un JSON antiguo se ignoran por compatibilidad; sus variables de entorno ya no tienen efecto. Las rutas y ajustes de los otros repos se describen en [manejo de archivos y flujos](file-workflows.md#ubicaciones-y-configuración-actuales).
+Esta configuración pertenece a `n-creator-utils`. No configura el editor externo ni Stalker. El editor interno fue retirado. `clipper_font_file` y `debug` en un JSON antiguo se ignoran por compatibilidad; sus variables de entorno ya no tienen efecto. Las rutas y ajustes de los otros repos se describen en [manejo de archivos y flujos](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/file-workflows.md#ubicaciones-y-configuración-actuales).
 
 ## Fuentes y precedencia
 

@@ -96,7 +96,7 @@ public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChange
                 Report($"Motor no disponible, se usa la maqueta: {error.Message}");
             }
         }
-        // The Rust engine answers what it has ported; the maqueta answers the rest (rust-engine.md §7).
+        // The Rust engine answers what it has ported; the maqueta answers the rest (Rust analysis §7, bitácora history).
         else if (!Program.RequestedMaqueta && EngineProcess.FindRustEngine() is { } rust)
         {
             try

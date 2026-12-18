@@ -28,7 +28,7 @@ ROOT = Path('/private/tmp/nuun-media-answers')
 # the Mondays of the agents' weekly growth, which move every week (`growth.weeks[].start`, counted back from today).
 MOVING = {'fs_total', 'fs_free', 'fs_used', 'measured_at', 'start'}
 
-# docs/platforms/media-cli-callers.md: Clipper, Kyū and Stalker's development fallback.
+# bitácora apps/nuun/history/media-cli-callers.md: Clipper, Kyū and Stalker's development fallback.
 ORDERS = {'reads': [
     ['projects'],
     ['sources', '--project', 'nope'],

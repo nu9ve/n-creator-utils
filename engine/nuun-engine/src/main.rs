@@ -3,7 +3,7 @@
 //! The same boundary as `python -S nu9ve.py media [--state-dir DIR] rpc-serve` (media/cli.py `serve_reads`):
 //! one JSON request per line `{id, method, params}`, one line back `{id, ok: true, data}` or
 //! `{id, ok: false, error: {code, message}}`; lines up to 1 MiB; only read methods. Python stays the oracle
-//! until each method reaches parity (rust-engine.md §7): a read method that is not ported yet answers
+//! until each method reaches parity (Rust analysis §7, bitácora history): a read method that is not ported yet answers
 //! `not_ported`, so a client can ask the Python engine (or the Windows maqueta) instead.
 
 use nu9ve_engine::{EngineInfo, Request, RpcError, serve_lines};
@@ -1395,7 +1395,7 @@ impl From<RpcFailure> for RpcError {
     }
 }
 
-/// F5 (b): the read orders other apps send to `nu9ve.py media` ([callers](../../docs/platforms/media-cli-callers.md)),
+/// F5 (b): the read orders other apps send to `nu9ve.py media` (callers: bitácora `apps/nuun/history/media-cli-callers.md`),
 /// as the method and params Python's `media/cli.py` builds from them. `Err` is a usage error (Python's argparse
 /// exits 2 for it).
 fn media_order(args: &[String]) -> std::result::Result<(&'static str, Value), String> {

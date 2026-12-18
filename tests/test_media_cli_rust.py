@@ -1,5 +1,5 @@
 """F5 (b) and (f): `nuun-engine media <order>` answers what `nu9ve.py media <order>` answered, for the orders other
-apps send (docs/platforms/media-cli-callers.md: Clipper, Kyū and Stalker's development fallback).
+apps send (bitácora apps/nuun/history/media-cli-callers.md: Clipper, Kyū and Stalker's development fallback).
 
 Since (f) Python's answers are frozen in tests/fixtures/engine-golden/media-answers.json (scripts/media_answers.py,
 which also says how the catalogs are built), so Rust is checked against them without running Python. Values are

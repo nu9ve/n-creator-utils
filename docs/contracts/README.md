@@ -107,7 +107,7 @@ nuun-engine media <comando>   # el motor de Rust de la app instalada (Contents/R
 python3 nu9ve.py media <comando>   # desde el checkout: cede el proceso a nuun-engine
 ```
 
-Desde el 2026-11-29 sólo responde el motor de Rust: `media/*.py` se borró ([F5 g](../platforms/media-cli-callers.md)). Las otras apps encuentran la instalación de nüün por el registro de la suite (§10) y pueden usar `nuun-engine rpc` (una petición JSON por stdin) o `nuun-engine serve` (persistente); los comandos de abajo son la forma de línea de órdenes.
+Desde el 2026-11-29 sólo responde el motor de Rust: `media/*.py` se borró ([F5 g](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/media-cli-callers.md)). Las otras apps encuentran la instalación de nüün por el registro de la suite (§10) y pueden usar `nuun-engine rpc` (una petición JSON por stdin) o `nuun-engine serve` (persistente); los comandos de abajo son la forma de línea de órdenes.
 
 - **Formato de respuesta:** stdout JSON `{"ok": true, "command": …, "data": …}` o `{"ok": false, "error": {"code", "message"}}`; código de salida 0/1.
 - **Catálogo:** por defecto el del usuario. `--state-dir DIR` o `NU9VE_MEDIA_HOME` dan un catálogo aislado; **las pruebas de otras apps usan siempre uno aislado con fixtures**.

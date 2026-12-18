@@ -4,9 +4,9 @@ Esta página describe `manager/file.py`, ahora accesible como **`legacy-save`**.
 
 ## Alcance frente a Stalker y Clipper
 
-El [diseño de media](media-architecture.md) define copiar, verificar destinos y después limpiar la SD en el mismo flujo; el motor nuevo ya existe con los límites de STATUS; este documento describe el importador histórico, que todavía borra originales y soporte Sony sin esas garantías. [Prueba Sony](sony-validation.md).
+El [diseño de media](media-architecture.md) define copiar, verificar destinos y después limpiar la SD en el mismo flujo; el motor nuevo ya existe con los límites de STATUS; este documento describe el importador histórico, que todavía borra originales y soporte Sony sin esas garantías. [Prueba Sony](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/sony-validation-2026-11.md).
 
-Este importador organiza archivos de cámaras/grabadoras; no entiende sesiones `.stalker`, proyectos `clipper-project.json` ni paquetes de entrega del editor. Ahora se rechazan fuentes dentro de paquetes Stalker/Clipper o que los contengan, antes de modificar esa fuente; también links/entradas especiales. Todavía no hay adaptador de copia para ellos. Paquetes de entrega, Final Cut y Atlas tampoco deben pasarse a este importador genérico. Además, mover fuentes ya importadas puede romper referencias de Clipper. El contrato y los flujos que necesitamos están documentados en [file-workflows.md](file-workflows.md).
+Este importador organiza archivos de cámaras/grabadoras; no entiende sesiones `.stalker`, proyectos `clipper-project.json` ni paquetes de entrega del editor. Ahora se rechazan fuentes dentro de paquetes Stalker/Clipper o que los contengan, antes de modificar esa fuente; también links/entradas especiales. Todavía no hay adaptador de copia para ellos. Paquetes de entrega, Final Cut y Atlas tampoco deben pasarse a este importador genérico. Además, mover fuentes ya importadas puede romper referencias de Clipper. El contrato y los flujos que necesitamos están documentados en [file-workflows.md](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/file-workflows.md).
 
 ## Contrato actual
 

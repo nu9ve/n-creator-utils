@@ -2842,7 +2842,7 @@ mod tests {
     }
 }
 
-/// Differential test of `plan` against the Python oracle (rust-engine.md §7), on the card trees of
+/// Differential test of `plan` against the Python oracle (Rust analysis §7, bitácora history), on the card trees of
 /// the frozen golden (was `scripts/engine_golden.py`): same bytes, mtimes, source identity, stamps and host zone (`TZ`). Ignored by default.
 #[cfg(test)]
 mod golden {

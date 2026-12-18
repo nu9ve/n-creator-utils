@@ -1,0 +1,72 @@
+# Features de nüün
+
+Una fila por feature: qué hace, en qué estado está, dónde vive su código y con qué se coordina. El estado con su evidencia está en [STATUS](../STATUS.md#por-área), y el orden de trabajo en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
+
+**Estados:**
+- **En uso:** el usuario lo usa o lo aceptó con equipo real.
+- **Instalado:** está en la app de la M1, pero falta que el usuario lo revise.
+- **En código:** está en `master`, sin instalar.
+- **Propuesta:** diseño, sin código.
+
+## Media: ingresar, respaldar y preparar
+
+| Feature | Qué hace | Estado | Código | Doc y contratos | Se coordina con |
+| --- | --- | --- | --- | --- | --- |
+| Ingreso (Entrada → Flujo → Resultado) | Lee una tarjeta o carpeta, asigna proyecto por unidad, arma un plan, copia, verifica con SHA-256 y libera la fuente según la política | En uso | `planner.rs`, `transfer.rs`, `layout.rs`, `handycam.rs`, `sony.rs`; app `IngestFlow.swift`, `ImportViews.swift`, `PlanTable.swift` | [ventana](nuun-window.md), [ingreso v1](../contracts/ingest-flow-v1.md), [nombres v1](../contracts/media-naming-v1.md) | Recetas (`engine/crates/nuun-recipe`) |
+| Archivo y trabajo por unidad | Qué va sólo a MEDIA y qué también a EDICION; «+ Edición» por clip | Instalado, con 4 decisiones abiertas | `planner.rs`, `handycam.rs`; `ImportViews.swift` | [ingest-work-choice](ingest-work-choice.md), [política de copias](replication-policy.md) | Flujos y recetas |
+| Recetas y Flujos | Familias de tarjeta, dispositivos por EXIF, categorías y flujos de misión como datos | En uso (lectura) | `engine/crates/nuun-recipe`; `FlowsView.swift` | [ingreso v1](../contracts/ingest-flow-v1.md) | — |
+| Dron y misiones | Registro de misiones, trabajo JPG, DNG a pedido y exports tardíos | En uso | `missions.rs`, `mission_review.rs`, `dng.rs`; `Missions.swift` | [atlas-drone v1](../contracts/atlas-drone-v1.md) | Atlas, nove (A77) |
+| Capturas de Stalker | Bandeja de sesiones terminadas, bundles completos, liberación con relink de Clipper | En uso | `captures.rs`, `clipper_release.rs` | [operaciones](../operations.md#bandeja-stalker-proyectos-y-liberar-espacio), [contratos](../contracts/README.md) | Stalker, Clipper |
+| Cierre de proyecto | Finales, publicados, regenerables de Clipper y transcripciones a MEDIA | En uso | `closeout.rs`, `editorial.rs`, `transcripts.rs`; `ProjectClosureView.swift` | [cierre v1](../contracts/project-closeout-v1.md) | Clipper |
+
+## Poner al día e Inicio
+
+| Feature | Qué hace | Estado | Código | Doc y contratos | Se coordina con |
+| --- | --- | --- | --- | --- | --- |
+| Poner al día | Junta lo pendiente (tarjetas, Stalker, finales, conversaciones, cierres) y lo corre en un solo recorrido | En uso, también desde el Launchpad | `save_all.rs`, `flow_plan.rs`; `FlowRun.swift`, `SaveAllView.swift` | [poner al día](save-all.md), [recorrido](flow-runner.md) | Agente (MIDI) |
+| Inicio por pendientes | Paneles sólo para lo que tiene algo que hacer, ordenados por urgencia | Instalado | `HomeWorkspaceView.swift`, `HomeCatchup.swift` | [revisión de UX](ux-review-2026-12-17.md) | — |
+| Luces en Inicio | Hue y Kasa por el agente; focos, colores, escenas y Launchpad | En uso | `HomeLightsView.swift`, `HomeLightPadStrip.swift`, `SuiteLightsView.swift` | [luces](home-lights.md), [luces v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-lights-v1.md) | Agente del core |
+| Launchpad y página de la suite | Recorrer ingreso y «Poner al día» con MIDI; la página que abre las apps de la suite | En uso | `ControllersView.swift`, `ControllerCatchup.swift`, `SuitePageView.swift` | [mapa del Launchpad](save-all.md#resultado-en-el-launchpad--2026-12-01), [surface v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-surface-v1.md) | Agente del core |
+
+## Biblioteca, discos y suite
+
+| Feature | Qué hace | Estado | Código | Doc y contratos | Se coordina con |
+| --- | --- | --- | --- | --- | --- |
+| Biblioteca y Proyectos | Catálogo, recuperar y entregar desde archivo, proyectos en lista o tarjetas | En uso (tarjetas instaladas) | `projects.rs`, `delivery.rs`, `restore.rs`; `ProjectsView.swift` | [flujos de producto](product-flows.md) | — |
+| Discos y espacio | Qué ocupa cada disco, qué tiene copia y qué se puede liberar; acumulados | En uso | `storage/`, `coverage.rs`, `accumulations.rs`; `StorageView.swift`, `DisksView.swift`, `AccumulationsView.swift` | [mapa de almacenamiento](storage-map.md) | — |
+| Identidad de discos y adopción (F0) | Un disco se reconoce en cualquier Mac; adoptar su índice en sólo lectura | En uso en la M1 | `suite_volume/`, `suite_device.rs` | [volumen v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-volume-v1.md), [suite-volume F0](../contracts/suite-volume-f0.md) | Agente, otras Macs |
+| Discos de trabajo y conversaciones | Copia verificada entre discos de trabajo y respaldo de conversaciones por dispositivo | En uso; un solo paso desde el 17 dic | `work_copy.rs`, `conversations.rs`; `SuiteFlowsView.swift` | [discos y conversaciones](suite-disks-flows.md), [copia de trabajo v1](../contracts/suite-work-copy-v1.md), [conversaciones v1](../contracts/suite-conversations-v1.md) | nove, Atlas |
+| Perfiles de la suite | Perfiles creativos por Mac y el registro de perfiles | En uso (inventario) | `suite_profiles.rs`, `settings.rs` | [STATUS](../STATUS.md#por-área) | Core (`nu9ve-profiles`) |
+| Música y carpetas vivas | Liberar, analizar y respaldar SONIDO y samples | En código (CLI y RPC) | `living.rs`, `ableton.rs` | [música](music-flows.md) | curado |
+
+## Notas, cuenta y proyectos de código
+
+| Feature | Qué hace | Estado | Código | Doc y contratos | Se coordina con |
+| --- | --- | --- | --- | --- | --- |
+| Bandeja y Notas rápidas | Las notas y enlaces de todas las apps (`nu9ve-items-v1`), con las de otros dispositivos | Instalado | `items.rs`, `links.rs`; `TrayView.swift`, `LinksView.swift`, `InboxView.swift` | [items v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-items-v1.md), [Bandeja](product-flows.md#bandeja) | Stalker, Navi, agente |
+| Cuenta y llave del espacio | Entrar a la cuenta, la llave cifrada, aprobar dispositivos y traer sus notas (K4, N2) | Instalado; falta volver a entrar | `AccountSettings.swift`, `AccountSpaceSettings.swift`, `NuunCore/SuiteAccount.swift` | [notas entre dispositivos (suite)](https://github.com/nu9ve/inner-core/blob/main/docs/notas-entre-dispositivos-next.md) | Agente, nube, Navi |
+| Proyectos de código | Repos con su estado, traer, bajar, subir, grupos, panel en Inicio y commit | Instalado (C1 a C4) | `code_projects.rs`; `CodeProjectsView.swift` | [proyectos de código](code-projects.md) | — |
+| Proyectos en Navi | Ver desde el celular los repos de cada Mac y, después, pedir traer, bajar o subir | Propuesta | — | [§8 de proyectos de código](code-projects.md#8-hacia-navi-y-las-otras-máquinas), [diseño de la suite](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md) | Agente, nube, Navi |
+| Servidor MCP | Un asistente lee el catálogo y lleva la app a un lugar | En código | `engine/nuun-engine` (`serve`) | [MCP](../mcp.md), [MCP v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-mcp-v1.md) | — |
+
+## Plataformas
+
+| Feature | Qué hace | Estado | Código | Doc y contratos |
+| --- | --- | --- | --- | --- |
+| App de macOS | Ventana compacta, selección y completa, temas del core, avisos y sonidos | En uso | `native/Nuun` | [ventana](nuun-window.md), [macOS app (core)](../../vendor/nu9ve-core/contracts/macos-app-v1.md) |
+| Motor en Rust | El único motor: CLI, RPC y MCP | En uso | `engine/` | [README del motor](../../engine/README.md) |
+| Cliente de Windows | WinUI 3 con el mismo motor; planea, respalda, pausa y reanuda | En código; falta SD y USB reales | `native/windows` | [README](../../native/windows/README.md), [Windows (core)](../../vendor/nu9ve-core/docs/platforms/windows.md) |
+
+## Propuestas y revisiones
+
+- [Flujos de producto](product-flows.md): navegación, ciclo de vida del proyecto y recetas (propuesta del 30 oct; lo hecho está marcado).
+- [Dashboard y launcher](dashboard-launcher.md): backlog de ideas. Conviene reconciliarlo con el PLAN antes de tomar una fila.
+- [Revisión de UX del 17 dic](ux-review-2026-12-17.md): lo que el usuario pidió en su recorrido y lo que decidió.
+- Las revisiones y auditorías ya cerradas están en la [historia de la bitácora](https://github.com/nu9ve/bitacora/tree/main/apps/nuun/history).
+
+## Agregar o actualizar una feature
+
+1. Si tiene diseño propio, va en `docs/features/<nombre>.md`, con una línea de estado arriba.
+2. Agrega o actualiza su fila aquí y la de su área en [STATUS](../STATUS.md#por-área).
+3. Si cambia un acuerdo con otra app, actualiza su contrato ([contratos](../contracts/README.md)).
+4. Lo fechado (corridas físicas, inventarios de discos, revisiones cerradas) va a la bitácora, no aquí.

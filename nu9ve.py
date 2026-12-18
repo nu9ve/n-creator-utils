@@ -13,7 +13,7 @@ COMMANDS = {'save', 'inspect', 'download', 'split', 'doctor', 'control', 'media'
 
 # F5 (g), 2026-11-29: `media/` is gone. `media …` and `save …` are the Rust engine's (`nuun-engine media <order>`,
 # `nuun-engine save`), with no Python behind them. `NUUN_ENGINE` names the engine, as for Stalker.
-# docs/platforms/media-cli-callers.md says who calls them.
+# bitácora apps/nuun/history/media-cli-callers.md says who calls them.
 ENGINE_ORDERS = {'rpc', 'rpc-serve', 'serve'}
 
 
