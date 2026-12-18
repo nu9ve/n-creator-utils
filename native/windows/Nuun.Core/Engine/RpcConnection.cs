@@ -257,6 +257,7 @@ public static class EngineWrites
         "invalid_tag" => "El nombre necesita al menos una letra o un número.",
         "unsafe_path" => "La carpeta dentro del disco debe ser relativa, con «/» y sin «..».",
         "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
+        "recycle_bin_unavailable" => "La unidad no tiene Papelera de reciclaje (extraíble o de red), así que no se borró nada. Revísalo y, si ya no lo necesitas, bórralo a mano desde el Explorador.",
         "volume_offline" => "Esa carpeta no está disponible. ¿El disco está conectado?",
         "volume_identity_unavailable" => "Windows no dijo en qué disco físico está ese volumen; nüün no registra un destino sin saberlo.",
         "confirmation_required" => "Sin copia para editar, confirma «sólo respaldo» para esta operación.",
