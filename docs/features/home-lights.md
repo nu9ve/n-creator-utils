@@ -68,6 +68,27 @@ L2-nüün (decisiones del usuario del 2026-12-15): **Controladores › Luces de 
 - **No se borra** el *look* de grabación (`recording.look`, lo cambia Stalker) ni un grupo que nombra un *look* del borrador. Un grupo necesita al menos una luz; los ids nuevos salen del nombre (`suite:group:<nombre>`, `<nombre>` para un *look*).
 - Piezas: `SuiteLightsLibrary` y `SuiteLightsEditor` en [`SuiteLightsLibrary.swift`](../../native/Nuun/Sources/NuunCore/SuiteLightsLibrary.swift), la vista en [`SuiteLightsView.swift`](../../native/Nuun/Sources/Nuun/SuiteLightsView.swift); pruebas con agente falso en carpetas temporales en `SuiteLightsLibraryTests.swift` (7); QA aislada con `--qa-snapshots DIR --qa-suite-lights` (`controllers-lights-*.png`, sin agente ni luces de esta Mac).
 
+## Equipos del hogar para Navi (propuesta, 2026-12-17)
+
+**Problema.** Navi en el iPhone no puede descubrir los Kasa: iOS bloquea toda difusión UDP sin el permiso de multicast de Apple (`com.apple.developer.networking.multicast`), que Navi no tiene. Por eso «Buscar» no encuentra nada nuevo y cada foco se agregó por IP. La regleta KP303 (izquierda, centro, derecha) no aparece, aunque nüün la controla. El receptor de Navi en la Mac no cambia esto: la ruta **Luces → iPhone** habla directo con cada aparato y no pasa por la Mac.
+
+**Quién sí puede buscar.** El agente de la suite en la Mac descubre desde cada interfaz con `nu9ve-kasa` (UDP 9999 y 20002, pregunta repetida) y guarda lo encontrado en `lights-kasa.json`; el puente Hue lo encuentra por mDNS. nüün ve ese inventario por `lights_v1`.
+
+**Propuesta: nüün le pasa a Navi el directorio del hogar.** Sólo lo necesario para que Navi ofrezca el aparato y lo verifique él mismo:
+
+```json
+{"kind": "x-nuun.home_device", "title": "Regleta",
+ "body": {"protocol": "kasa", "device_id": "8006…", "address": "192.168.68.110", "subnet": "192.168.68.0/22",
+          "model": "KP303(US)", "outlets": ["Izquierda", "Centro", "Derecha"], "seen_at": "2026-12-17T21:40:00Z"}}
+```
+
+- **Sin secretos.** Nunca la clave del puente Hue ni credenciales de TP-Link; Navi empareja Hue con su propio botón. La dirección es privada de la red de casa y viaja sellada con la llave del espacio.
+- **Navi verifica, no confía.** Sólo ofrece los de su misma subred; antes de guardarlo pregunta `get_sysinfo` por TCP 9999 y exige el mismo `device_id`, como ya hace al recuperar un foco que cambió de IP.
+- **Dos caminos, el mismo elemento.** En la red de casa, por el enlace local del receptor (sin nube). Fuera, por la fuente `items/nuun/` del agente (K5a), cuando exista. nüün escribe el elemento sólo si la persona lo activa («Compartir los equipos del hogar con Navi»).
+- **El tipo** queda como `x-nuun.home_device` mientras sólo nüün lo escriba; si el agente lo publica directamente, sube al core en `nu9ve-lights-v1` como una vista del inventario.
+
+**Decisión (2026-12-17): Navi busca solo.** Al abrir Luces o pulsar «Buscar», Navi pregunta por UDP 9999 a cada dirección de su subred Wi-Fi (hasta 1022, o su /24 en redes mayores), por unidifusión, que no necesita el permiso de multicast. Así Navi funciona completo sin nüün. Esta propuesta queda como complemento: útil fuera de casa, para equipos que no contestan por UDP o si algún día se quita el recorrido. Pedir a Apple el permiso de multicast sigue abierto.
+
 ## Pendiente
 
 - Ver el editor de presets y la sección expandida en los skins (la sección expandida y «Configurar escenas» ya se vieron en ventana el 8 dic). El 9 dic se comprobó que los dos KL125 conocidos siguieron listados al cambiar el agente y que el reintento recuperó el descubrimiento. Falta guardar un preset nuevo con la biblioteca real. [Prueba con agente 0.6.9](https://github.com/nu9ve/n-creator-utils/commit/2eaa2b1).
