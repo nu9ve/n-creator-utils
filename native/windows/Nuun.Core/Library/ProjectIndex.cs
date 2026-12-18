@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Library;
 
@@ -13,11 +14,11 @@ public static class ProjectIndex
 
     public static string FilterTitle(string key) => key switch
     {
-        "progress" => "En progreso",
-        "backed_up" => "Respaldados",
-        "awaiting" => "Por publicar",
-        "finished" => "Terminados",
-        _ => "Todos",
+        "progress" => Loc.T("En progreso"),
+        "backed_up" => Loc.T("Respaldados"),
+        "awaiting" => Loc.T("Por publicar"),
+        "finished" => Loc.T("Terminados"),
+        _ => Loc.T("Todos"),
     };
 
     public static string Title(JsonNode? item) => J.S(item, "project");
@@ -88,9 +89,9 @@ public static class ProjectIndex
 
     public static string GroupTitle(FacetGroup group) => group switch
     {
-        FacetGroup.Profile => "Perfil",
-        FacetGroup.Kind => "Material",
-        _ => "Cámara",
+        FacetGroup.Profile => Loc.T("Perfil"),
+        FacetGroup.Kind => Loc.T("Material"),
+        _ => Loc.T("Cámara"),
     };
 
     static IEnumerable<string> Values(JsonNode? item, FacetGroup group)
@@ -144,10 +145,10 @@ public static class ProjectIndex
     /// <summary>The name of a kind of material in a project.</summary>
     public static string KindLabel(string kind) => kind switch
     {
-        "stalker_session" => "Sesiones Stalker",
-        "camera_bundle" => "Capturas",
-        "file" => "Archivos",
-        "delivery" => "Entregas",
+        "stalker_session" => Loc.T("Sesiones Stalker"),
+        "camera_bundle" => Loc.T("Capturas"),
+        "file" => Loc.T("Archivos"),
+        "delivery" => Loc.T("Entregas"),
         _ => kind,
     };
 
@@ -155,7 +156,7 @@ public static class ProjectIndex
     public static IReadOnlyList<(string Glyph, string Label, int Count)> Kinds(JsonNode? item)
     {
         (string Key, string Glyph, string Label)[] all =
-            [("stalker_session", "\uE7C8", "Stalker"), ("camera_bundle", "\uE722", "Capturas"), ("file", "\uE8A5", "Archivos"), ("delivery", "\uE8B2", "Entregas")];
+            [("stalker_session", "\uE7C8", "Stalker"), ("camera_bundle", "\uE722", Loc.T("Capturas")), ("file", "\uE8A5", Loc.T("Archivos")), ("delivery", "\uE8B2", Loc.T("Entregas"))];
         return all.Select(k => (k.Glyph, k.Label, J.I(item, "kinds", k.Key))).Where(k => k.Item3 > 0).ToList();
     }
 
@@ -167,15 +168,15 @@ public static class ProjectIndex
     {
         var waiting = Waiting(item);
         var info = Stage(item) == "finished" && waiting > 0;
-        if (State(item) == "paused") return ("Pausado", info);
+        if (State(item) == "paused") return (Loc.T("Pausado"), info);
         return Stage(item) switch
         {
-            "draft" => ("Sin respaldar", info),
-            "in_progress" => ("En progreso", info),
-            "finished" when J.I(item, "deliveries", "awaiting") > 0 => ($"Terminado · {J.I(item, "deliveries", "awaiting")} por publicar", info),
-            "finished" when waiting > 0 => ($"Terminado · {waiting} por respaldar", info),
-            "finished" => ("Terminado", info),
-            _ => ("Respaldado", info),
+            "draft" => (Loc.T("Sin respaldar"), info),
+            "in_progress" => (Loc.T("En progreso"), info),
+            "finished" when J.I(item, "deliveries", "awaiting") > 0 => (Loc.F("Terminado · {0} por publicar", J.I(item, "deliveries", "awaiting")), info),
+            "finished" when waiting > 0 => (Loc.F("Terminado · {0} por respaldar", waiting), info),
+            "finished" => (Loc.T("Terminado"), info),
+            _ => (Loc.T("Respaldado"), info),
         };
     }
 
@@ -184,14 +185,14 @@ public static class ProjectIndex
     {
         var parts = new List<string>();
         if (J.S(item, "profile") is { Length: > 0 } profile) parts.Add(profileName(profile));
-        if (J.D(item, "assets") > 0) parts.Add($"Respaldados: {J.I(item, "assets")}");
-        if (J.I(item, "pending_sessions") > 0) parts.Add($"Sesiones por respaldar: {J.I(item, "pending_sessions")}");
-        if (J.I(item, "work_pending") > 0) parts.Add($"Copias pendientes: {J.I(item, "work_pending")}");
-        if (J.I(item, "open_jobs") > 0) parts.Add($"Operaciones abiertas: {J.I(item, "open_jobs")}");
-        if (J.I(item, "deliveries", "published") > 0) parts.Add($"Publicadas por respaldar: {J.I(item, "deliveries", "published")}");
-        if (J.I(item, "deliveries", "missing") > 0) parts.Add($"Entregas no encontradas: {J.I(item, "deliveries", "missing")}");
+        if (J.D(item, "assets") > 0) parts.Add(Loc.F("Respaldados: {0}", J.I(item, "assets")));
+        if (J.I(item, "pending_sessions") > 0) parts.Add(Loc.F("Sesiones por respaldar: {0}", J.I(item, "pending_sessions")));
+        if (J.I(item, "work_pending") > 0) parts.Add(Loc.F("Copias pendientes: {0}", J.I(item, "work_pending")));
+        if (J.I(item, "open_jobs") > 0) parts.Add(Loc.F("Operaciones abiertas: {0}", J.I(item, "open_jobs")));
+        if (J.I(item, "deliveries", "published") > 0) parts.Add(Loc.F("Publicadas por respaldar: {0}", J.I(item, "deliveries", "published")));
+        if (J.I(item, "deliveries", "missing") > 0) parts.Add(Loc.F("Entregas no encontradas: {0}", J.I(item, "deliveries", "missing")));
         var related = J.Arr(item, "related").Select(r => J.S(r, "title")).Where(t => t.Length > 0).ToList();
-        if (related.Count > 0) parts.Add($"Vinculado con {string.Join(", ", related)}");
+        if (related.Count > 0) parts.Add(Loc.F("Vinculado con {0}", string.Join(", ", related)));
         return string.Join(" · ", parts);
     }
 
@@ -217,14 +218,14 @@ public static class ProjectIndex
     /// <summary>The engine's words for the project actions.</summary>
     public static string Explain(string code, string message) => code switch
     {
-        "unknown_project" => "Ese proyecto ya no está en el catálogo: se volvió a leer la lista.",
-        "project_conflict" => "Ya hay un proyecto con ese nombre.",
-        "invalid_tag" => "El nombre necesita al menos una letra o un número, hasta 160.",
-        "project_key_taken" => "Esa clave ya la usa otro proyecto: una clave usada no vuelve a servir.",
-        "invalid_project_key" => "La clave lleva minúsculas, números y guiones, hasta 64.",
-        "invalid_project" => "«finales» reúne entregas: no se vincula con otro proyecto.",
-        "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
-        "not_ported" => "Esta versión del motor todavía no hace esto en este sistema.",
+        "unknown_project" => Loc.T("Ese proyecto ya no está en el catálogo: se volvió a leer la lista."),
+        "project_conflict" => Loc.T("Ya hay un proyecto con ese nombre."),
+        "invalid_tag" => Loc.T("El nombre necesita al menos una letra o un número, hasta 160."),
+        "project_key_taken" => Loc.T("Esa clave ya la usa otro proyecto: una clave usada no vuelve a servir."),
+        "invalid_project_key" => Loc.T("La clave lleva minúsculas, números y guiones, hasta 64."),
+        "invalid_project" => Loc.T("«finales» reúne entregas: no se vincula con otro proyecto."),
+        "job_busy" => Loc.T("Otra operación de media está en curso. Intenta de nuevo al terminar."),
+        "not_ported" => Loc.T("Esta versión del motor todavía no hace esto en este sistema."),
         _ => message,
     };
 }

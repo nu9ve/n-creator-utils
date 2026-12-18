@@ -536,7 +536,7 @@ public static class ProjectsPage
     static UIElement KeyEditor(JsonNode? item)
     {
         var info = KeyInfo(item);
-        var box = new TextBox { Text = keyDraft, PlaceholderText = "clave-del-proyecto", Width = 260, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas") };
+        var box = new TextBox { Text = keyDraft, PlaceholderText = Loc.T("clave-del-proyecto"), Width = 260, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas") };
         AutomationProperties.SetName(box, Loc.T("Clave del proyecto"));
         bool CanSave() => ProjectIndex.ValidKey(box.Text.Trim()) && !busy && !(J.B(info, "chosen") && box.Text.Trim() == J.S(info, "key"));
         var save = UI.Button(Loc.T("Guardar clave"));

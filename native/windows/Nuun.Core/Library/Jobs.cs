@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Library;
 
@@ -51,19 +52,19 @@ public static class Jobs
         var delivery = kind == "delivery";
         return state switch
         {
-            "copying" => "Copiando y verificando destinos",
-            "backup_verified" => "Archivo verificado",
-            "cleaning_source" => delivery ? "Liberando el disco de edición" : "Limpiando SD",
-            "completed" when delivery => "Respaldo verificado · liberado del disco de edición",
-            "source_has_new_material" when delivery => "Respaldo verificado · llegaron archivos nuevos a la carpeta; no están respaldados",
-            "completed" => stalker ? "Respaldo verificado · original Stalker liberado" : "Respaldo verificado · retiro completado",
-            "camera_action_required" => "Respaldo verificado · libera la tarjeta desde la cámara",
-            "source_retained" => stalker ? "Respaldo verificado · original Stalker conservado" : "Respaldo verificado · origen conservado",
-            "source_has_new_material" => "Respaldo verificado · aparecieron archivos nuevos en la SD; no están respaldados",
-            "paused" => "Pausado; se puede reanudar",
-            "interrupted" => "Interrumpido; se puede reanudar",
-            "failed" => "Fallo; revisa el job antes de reanudar",
-            "stale" => "Sin aplicar: la carpeta cambió desde su plan",
+            "copying" => Loc.T("Copiando y verificando destinos"),
+            "backup_verified" => Loc.T("Archivo verificado"),
+            "cleaning_source" => delivery ? Loc.T("Liberando el disco de edición") : Loc.T("Limpiando SD"),
+            "completed" when delivery => Loc.T("Respaldo verificado · liberado del disco de edición"),
+            "source_has_new_material" when delivery => Loc.T("Respaldo verificado · llegaron archivos nuevos a la carpeta; no están respaldados"),
+            "completed" => stalker ? Loc.T("Respaldo verificado · original Stalker liberado") : Loc.T("Respaldo verificado · retiro completado"),
+            "camera_action_required" => Loc.T("Respaldo verificado · libera la tarjeta desde la cámara"),
+            "source_retained" => stalker ? Loc.T("Respaldo verificado · original Stalker conservado") : Loc.T("Respaldo verificado · origen conservado"),
+            "source_has_new_material" => Loc.T("Respaldo verificado · aparecieron archivos nuevos en la SD; no están respaldados"),
+            "paused" => Loc.T("Pausado; se puede reanudar"),
+            "interrupted" => Loc.T("Interrumpido; se puede reanudar"),
+            "failed" => Loc.T("Fallo; revisa el job antes de reanudar"),
+            "stale" => Loc.T("Sin aplicar: la carpeta cambió desde su plan"),
             _ => state,
         };
     }
@@ -73,20 +74,20 @@ public static class Jobs
     {
         var kind = J.S(job, "source_kind") is { Length: > 0 } listed ? listed : J.S(job, "plan", "source_kind");
         if (State(job) == "completed" && J.Obj(job, "plan", "retained").Count > 0)
-            return "Respaldo verificado · otros archivos siguen en la SD";
+            return Loc.T("Respaldo verificado · otros archivos siguen en la SD");
         switch (J.S(job, "sony_stage"))
         {
-            case "formatted": return "Formato observado · SD lista para grabar";
+            case "formatted": return Loc.T("Formato observado · SD lista para grabar");
             case "originals_reappeared":
-                return $"Reaparecieron {Math.Max(1, J.Arr(job, "sony_reappeared").Count)} archivos respaldados en la SD · vuelve a revisarla";
-            case "removal_durable": return "Retiro comprobado al reconectar · falta formatear en la cámara";
-            case "removal_observed": return "Retiro observado · formatea en la cámara y vuelve a conectar la SD";
-            case "removal_recorded": return "Retiro de clips registrado · falta comprobar la SD";
+                return Loc.F("Reaparecieron {0} archivos respaldados en la SD · vuelve a revisarla", Math.Max(1, J.Arr(job, "sony_reappeared").Count));
+            case "removal_durable": return Loc.T("Retiro comprobado al reconectar · falta formatear en la cámara");
+            case "removal_observed": return Loc.T("Retiro observado · formatea en la cámara y vuelve a conectar la SD");
+            case "removal_recorded": return Loc.T("Retiro de clips registrado · falta comprobar la SD");
         }
         if (State(job) == "camera_action_required" && CleanupProfile(job) == "files")
-            return "Respaldo verificado · las sesiones Stalker se conservan en el origen";
+            return Loc.T("Respaldo verificado · las sesiones Stalker se conservan en el origen");
         if (State(job) == "camera_action_required" && CleanupProfile(job) == "sony_clips_then_format")
-            return "Respaldo verificado · clips borrados de la SD · formatéala en la cámara";
+            return Loc.T("Respaldo verificado · clips borrados de la SD · formatéala en la cámara");
         return StateLabel(State(job), kind);
     }
 
@@ -120,14 +121,14 @@ public static class Jobs
         var p = J.At(job, "progress");
         if (J.D(p, "bytes_total") <= 0) return StateLabel(State(job));
         var rate = J.D(p, "bytes_per_second") > 0 ? $" · {(J.D(p, "bytes_per_second") / 1e6).ToString("0", Spanish)} MB/s" : "";
-        var files = $" · {J.I(p, "files_done")}/{J.I(p, "files_total")} archivos";
+        var files = " · " + Loc.F("{0}/{1} archivos", J.I(p, "files_done"), J.I(p, "files_total"));
         return J.S(p, "phase") switch
         {
-            "converting" => "Convirtiendo a MP4 y comprobando el video",
-            "copying" => $"Copiando {Gb(J.D(p, "copied_bytes"))} de {Gb(J.D(p, "bytes_total"))} GB{rate}{files}",
-            "verifying" => $"Verificando destinos {Gb(J.D(p, "verified_bytes"))} de {Gb(J.D(p, "verify_total"))} GB{files}",
-            "cleaning" => "Limpiando SD tras verificar",
-            "checking_card" => "Comprobando el estado de la SD",
+            "converting" => Loc.T("Convirtiendo a MP4 y comprobando el video"),
+            "copying" => Loc.F("Copiando {0} de {1} GB", Gb(J.D(p, "copied_bytes")), Gb(J.D(p, "bytes_total"))) + rate + files,
+            "verifying" => Loc.F("Verificando destinos {0} de {1} GB", Gb(J.D(p, "verified_bytes")), Gb(J.D(p, "verify_total"))) + files,
+            "cleaning" => Loc.T("Limpiando SD tras verificar"),
+            "checking_card" => Loc.T("Comprobando el estado de la SD"),
             _ => StateLabel(State(job)),
         };
     }
@@ -150,13 +151,13 @@ public static class Jobs
     {
         var p = J.At(job, "progress");
         if (J.IsNull(p, "global_fraction")) return null;
-        var line = $"Avance global: {(int)(J.D(p, "global_fraction") * 100)} %";
+        var line = Loc.F("Avance global: {0} %", (int)(J.D(p, "global_fraction") * 100));
         if (J.D(p, "eta_seconds") > 0)
         {
             var minutes = Math.Max(1, (int)Math.Ceiling(J.D(p, "eta_seconds") / 60));
             line += J.S(p, "eta_scope") == "backup"
-                ? $" · Respaldo: ~{minutes} min; después se revisa la liberación"
-                : $" · Restante aproximado: {minutes} min";
+                ? " · " + Loc.F("Respaldo: ~{0} min; después se revisa la liberación", minutes)
+                : " · " + Loc.F("Restante aproximado: {0} min", minutes);
         }
         return line;
     }
@@ -172,11 +173,11 @@ public static class Jobs
     /// <summary>The engine's words for the failures Actividad can meet.</summary>
     public static string Explain(string code, string message) => code switch
     {
-        "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
-        "unknown_job" => "Ese job ya no está en el catálogo.",
-        "source_not_resumable" => "Ese job se recuperó de otro modo: no se reanuda.",
-        "not_ported" => "Esta versión del motor todavía no hace esto en este sistema.",
-        "cancelled" => "En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió.",
+        "job_busy" => Loc.T("Otra operación de media está en curso. Intenta de nuevo al terminar."),
+        "unknown_job" => Loc.T("Ese job ya no está en el catálogo."),
+        "source_not_resumable" => Loc.T("Ese job se recuperó de otro modo: no se reanuda."),
+        "not_ported" => Loc.T("Esta versión del motor todavía no hace esto en este sistema."),
+        "cancelled" => Loc.T("En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió."),
         _ => message,
     };
 }

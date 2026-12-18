@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Library;
 
@@ -27,27 +28,27 @@ public sealed record LibraryRow(string Id, string Project, string Profile, strin
 public static class LibraryText
 {
     /// <summary>«Copias para editar»: Todas / Pendientes / Listas / Omitidas, as the Mac's picker.</summary>
-    public static readonly (string Key, string Title)[] WorkFilters =
-        [("", "Todas"), ("pending", "Pendientes"), ("ready", "Listas"), ("skipped", "Omitidas")];
+    public static (string Key, string Title)[] WorkFilters =>
+        [("", Loc.T("Todas")), ("pending", Loc.T("Pendientes")), ("ready", Loc.T("Listas")), ("skipped", Loc.T("Omitidas"))];
 
     /// <summary>The table's columns, in the Mac's order, with the key each one sorts by.</summary>
-    public static readonly (string Key, string Title)[] Columns =
-        [("project", "Proyecto"), ("profile", "Perfil"), ("kind", "Tipo"), ("camera", "Cámara"), ("place", "Lugar"), ("files", "Archivos"), ("work", "Copia para editar")];
+    public static (string Key, string Title)[] Columns =>
+        [("project", Loc.T("Proyecto")), ("profile", Loc.T("Perfil")), ("kind", Loc.T("Tipo")), ("camera", Loc.T("Cámara")), ("place", Loc.T("Lugar")), ("files", Loc.T("Archivos")), ("work", Loc.T("Copia para editar"))];
 
     public static string Kind(string raw) => raw switch
     {
-        "file" => "Archivo",
-        "camera_bundle" => "Captura",
+        "file" => Loc.T("Archivo"),
+        "camera_bundle" => Loc.T("Captura"),
         "stalker_session" => "Stalker",
-        "delivery" => "Entrega",
+        "delivery" => Loc.T("Entrega"),
         _ => raw,
     };
 
     public static string Work(string raw) => raw switch
     {
-        "pending" => "Copia para editar pendiente",
-        "ready" => "Copias para editar listas",
-        "skipped" => "Sólo respaldo · sin copias para editar",
+        "pending" => Loc.T("Copia para editar pendiente"),
+        "ready" => Loc.T("Copias para editar listas"),
+        "skipped" => Loc.T("Sólo respaldo · sin copias para editar"),
         _ => raw,
     };
 
@@ -71,12 +72,12 @@ public static class LibraryText
     /// <summary>The engine's words for the Archivos actions.</summary>
     public static string Explain(string code, string message) => code switch
     {
-        "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
-        "volume_offline" => "Ese disco no está conectado.",
-        "insufficient_space" => "No hay espacio suficiente en el disco de edición.",
-        "destination_conflict" => "En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza.",
-        "cancelled" => "En pausa: lo verificado se conserva y se adopta al reintentar.",
-        "not_ported" => "Esta versión del motor todavía no hace esto en este sistema.",
+        "job_busy" => Loc.T("Otra operación de media está en curso. Intenta de nuevo al terminar."),
+        "volume_offline" => Loc.T("Ese disco no está conectado."),
+        "insufficient_space" => Loc.T("No hay espacio suficiente en el disco de edición."),
+        "destination_conflict" => Loc.T("En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza."),
+        "cancelled" => Loc.T("En pausa: lo verificado se conserva y se adopta al reintentar."),
+        "not_ported" => Loc.T("Esta versión del motor todavía no hace esto en este sistema."),
         _ => message,
     };
 }

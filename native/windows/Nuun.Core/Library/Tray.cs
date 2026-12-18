@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Library;
 
@@ -140,8 +141,8 @@ public sealed record TrayFilter(string? Kind = null, string? Profile = null, str
         return parameters;
     }
 
-    public string ProfileLabel => Profile switch { null => "Perfil", "" => "Sin perfil", { } p => p };
-    public string ProjectLabel => Project switch { null => "Proyecto", "" => "Sin proyecto", { } p => p };
+    public string ProfileLabel => Profile switch { null => Loc.T("Perfil"), "" => Loc.T("Sin perfil"), { } p => p };
+    public string ProjectLabel => Project switch { null => Loc.T("Proyecto"), "" => Loc.T("Sin proyecto"), { } p => p };
 }
 
 /// <summary>What the quick entry of Notas rápidas saves.</summary>
@@ -184,32 +185,32 @@ public static class Tray
 
     public static string KindName(string kind) => kind switch
     {
-        "note" => "Nota",
-        "link" => "Enlace",
-        "idea" => "Idea",
-        "sound" => "Sonido",
+        "note" => Loc.T("Nota"),
+        "link" => Loc.T("Enlace"),
+        "idea" => Loc.T("Idea"),
+        "sound" => Loc.T("Sonido"),
         _ => kind,
     };
 
     public static string KindsName(string kind) => kind switch
     {
-        "note" => "Notas",
-        "link" => "Enlaces",
-        "idea" => "Ideas",
-        "sound" => "Sonidos",
+        "note" => Loc.T("Notas"),
+        "link" => Loc.T("Enlaces"),
+        "idea" => Loc.T("Ideas"),
+        "sound" => Loc.T("Sonidos"),
         _ => kind,
     };
 
     public static string TriggerName(string trigger) => trigger switch
     {
-        "ui" => "ventana",
-        "hotkey" => "atajo",
+        "ui" => Loc.T("ventana"),
+        "hotkey" => Loc.T("atajo"),
         "midi" => "MIDI",
-        "menu" => "menú",
-        "mcp" => "agente",
-        "voice" => "voz",
-        "automation" => "automatización",
-        "import" => "importado",
+        "menu" => Loc.T("menú"),
+        "mcp" => Loc.T("agente"),
+        "voice" => Loc.T("voz"),
+        "automation" => Loc.T("automatización"),
+        "import" => Loc.T("importado"),
         _ => trigger,
     };
 
@@ -219,13 +220,13 @@ public static class Tray
             .Where(part => part.Length > 0));
 
     /// <summary>What a row calls an element: its label, or «Nota de voz sin texto» while its words have not come.</summary>
-    public static string Label(TrayItem item) => item.UntranscribedVoice ? "Nota de voz sin texto" : item.Label;
+    public static string Label(TrayItem item) => item.UntranscribedVoice ? Loc.T("Nota de voz sin texto") : item.Label;
 
     /// <summary>«Navi» for a phone's note; «nüün · PC» for another device's that came through the account.</summary>
     public static string Source(TrayItem item)
     {
         if (item.Mobile) return AppName(item.App);
-        if (item.Remote) return $"{AppName(item.App)} · {(item.RemoteName.Length == 0 ? "otro dispositivo" : item.RemoteName)}";
+        if (item.Remote) return $"{AppName(item.App)} · {(item.RemoteName.Length == 0 ? Loc.T("otro dispositivo") : item.RemoteName)}";
         return AppName(item.App);
     }
 
@@ -277,9 +278,9 @@ public static class Tray
     /// <summary>The engine's words for an annotation or deletion it refuses.</summary>
     public static string Explain(string code, string message) => code switch
     {
-        "not_owner" => "Es de otra app: nüün sólo le agrega anotaciones.",
-        "not_found" => "Ese elemento ya no está: se volvió a leer la Bandeja.",
-        "items_unavailable" => "No se encontró la carpeta de elementos de la suite en este equipo.",
+        "not_owner" => Loc.T("Es de otra app: nüün sólo le agrega anotaciones."),
+        "not_found" => Loc.T("Ese elemento ya no está: se volvió a leer la Bandeja."),
+        "items_unavailable" => Loc.T("No se encontró la carpeta de elementos de la suite en este equipo."),
         _ => message,
     };
 }

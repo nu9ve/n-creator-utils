@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Disks;
 
@@ -16,24 +17,24 @@ public static class DiskClasses
     public static readonly string[] SafetyOrder = ["only_here", "probable", "unknown", "verified", "derived", "backup"];
     public static readonly string[] KindOrder = ["video", "raw_image", "image", "audio", "capture", "editable", "derived", "other"];
 
-    public static string LensTitle(string lens) => lens == Content ? "Contenido" : "Seguridad";
+    public static string LensTitle(string lens) => lens == Content ? Loc.T("Contenido") : Loc.T("Seguridad");
 
     public static string Title(string key) => key switch
     {
-        "only_here" => "Sólo aquí",
-        "probable" => "Probable",
-        "unknown" => "Sin revisar",
-        "verified" => "En respaldo",
-        "derived" => "Regenerable (sugerido)",
-        "backup" => "Respaldo",
-        "mixed" => "Mixto",
-        "video" => "Video",
+        "only_here" => Loc.T("Sólo aquí"),
+        "probable" => Loc.T("Probable"),
+        "unknown" => Loc.T("Sin revisar"),
+        "verified" => Loc.T("En respaldo"),
+        "derived" => Loc.T("Regenerable (sugerido)"),
+        "backup" => Loc.T("Respaldo"),
+        "mixed" => Loc.T("Mixto"),
+        "video" => Loc.T("Video"),
         "raw_image" => "RAW",
-        "image" => "Fotos",
-        "audio" => "Audio",
-        "capture" => "Capturas",
-        "editable" => "Proyectos de edición",
-        _ => "Otros",
+        "image" => Loc.T("Fotos"),
+        "audio" => Loc.T("Audio"),
+        "capture" => Loc.T("Capturas"),
+        "editable" => Loc.T("Proyectos de edición"),
+        _ => Loc.T("Otros"),
     };
 
     /// <summary>The Mac's system colors for each class (`diskClassColor`), as #RRGGBB.</summary>
@@ -126,13 +127,13 @@ public sealed record DiskRow(string Id, string Name, bool IsFolder, bool Opaque,
     public string FileExplanation() => SafetyKey switch
     {
         "verified" => J.S(Value, "copy", "origin") == "receipt"
-            ? $"Copia en {J.S(Value, "copy", "volume")} › {J.S(Value, "copy", "path")}, según su recibo"
-            : $"Copia idéntica en {J.S(Value, "copy", "volume")} › {J.S(Value, "copy", "path")}",
-        "probable" => "Hay un archivo del mismo tamaño en el respaldo. Usa Comprobar para saber si es el mismo.",
-        "only_here" => "Sin copia conocida en el respaldo.",
-        "derived" => "Por su carpeta parece regenerable. Es sólo una sugerencia.",
-        "backup" => "Este disco es el respaldo.",
-        _ => "Analiza el disco de respaldo para comparar.",
+            ? Loc.F("Copia en {0} › {1}, según su recibo", J.S(Value, "copy", "volume"), J.S(Value, "copy", "path"))
+            : Loc.F("Copia idéntica en {0} › {1}", J.S(Value, "copy", "volume"), J.S(Value, "copy", "path")),
+        "probable" => Loc.T("Hay un archivo del mismo tamaño en el respaldo. Usa Comprobar para saber si es el mismo."),
+        "only_here" => Loc.T("Sin copia conocida en el respaldo."),
+        "derived" => Loc.T("Por su carpeta parece regenerable. Es sólo una sugerencia."),
+        "backup" => Loc.T("Este disco es el respaldo."),
+        _ => Loc.T("Analiza el disco de respaldo para comparar."),
     };
 }
 
@@ -145,14 +146,14 @@ public static class DiskTargets
     public static string Role(JsonNode? target) => J.S(target, "role");
 
     /// <summary>The built-in disk is «Este PC» (the Mac's «Esta Mac»); any other keeps its registered name.</summary>
-    public static string Name(JsonNode? target) => J.B(target, "builtin") ? "Este PC" : J.S(target, "name");
+    public static string Name(JsonNode? target) => J.B(target, "builtin") ? Loc.T("Este PC") : J.S(target, "name");
 
     /// <summary>The chip's line: free space, or why there is none.</summary>
     public static string Usage(JsonNode? target)
     {
-        if (J.At(target, "fs_total") is not JsonValue) return "desconectado";
-        var free = $"{Bytes(J.D(target, "fs_free"))} libres";
-        return Online(target) ? free : $"desconectado · {free}";
+        if (J.At(target, "fs_total") is not JsonValue) return Loc.T("desconectado");
+        var free = Loc.F("{0} libres", Bytes(J.D(target, "fs_free")));
+        return Online(target) ? free : Loc.F("desconectado · {0}", free);
     }
 
     /// <summary>A chip's glyph: this PC, an observed folder, a disk here or away.</summary>
@@ -160,7 +161,7 @@ public static class DiskTargets
         J.B(target, "builtin") ? "\uE7F8" : J.B(target, "observed") ? "\uE8B7" : Online(target) ? "\uEDA2" : "\uE8D8";
 
     /// <summary>An observed folder (not the system disk) leaves a «resto del disco»; elsewhere it is what was not counted.</summary>
-    public static string UncountedTitle(JsonNode? target) => J.B(target, "observed") && !J.B(target, "builtin") ? "Resto del disco" : "Sin contar";
+    public static string UncountedTitle(JsonNode? target) => J.B(target, "observed") && !J.B(target, "builtin") ? Loc.T("Resto del disco") : Loc.T("Sin contar");
 
     /// <summary>The first disk to show: a work disk in line, then any.</summary>
     public static string? Preferred(IReadOnlyList<JsonNode?> targets) =>
@@ -176,8 +177,8 @@ public static class DiskTargets
         var target = targets.FirstOrDefault(t => Id(t) == J.S(run, "target_id"));
         var name = target is null ? "" : Name(target);
         if (J.S(run, "kind") == "compare")
-            return $"Comparando con el respaldo · {J.I(run, "files")} de {J.I(run, "total_files")} archivos · {Bytes(J.D(run, "allocated"))} leídos";
-        return $"Analizando {name} · {J.I(run, "files")} archivos · {Bytes(J.D(run, "allocated"))}";
+            return Loc.F("Comparando con el respaldo · {0} de {1} archivos · {2} leídos", J.I(run, "files"), J.I(run, "total_files"), Bytes(J.D(run, "allocated")));
+        return Loc.F("Analizando {0} · {1} archivos · {2}", name, J.I(run, "files"), Bytes(J.D(run, "allocated")));
     }
 
     /// <summary>

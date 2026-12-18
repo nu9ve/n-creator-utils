@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Disks;
 
@@ -62,7 +63,7 @@ public static class WorkCopy
             return J.Arr(app, "roots").Select(root => J.S(root, "volume_path")).Where(path => path.Length > 0).Select(path =>
             {
                 var projects = string.Join(", ", J.Strings(J.At(app, "root_projects"), path));
-                return new Root(path, J.S(app, "app") + (projects.Length == 0 ? "" : " · " + projects) + $" · índice del {day}");
+                return new Root(path, J.S(app, "app") + (projects.Length == 0 ? "" : " · " + projects) + " · " + Loc.F("índice del {0}", day));
             });
         }).ToList();
 

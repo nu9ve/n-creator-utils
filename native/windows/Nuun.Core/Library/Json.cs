@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Library;
 
@@ -76,6 +77,10 @@ public static class Timestamps
 {
     static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-MX");
 
+    /// <summary>Dates in the window's language: Spanish (es-MX) as on Mac, or English in the system's own English culture (en-US otherwise).</summary>
+    static CultureInfo DateCulture => !Loc.English ? Spanish
+        : CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "en" ? CultureInfo.CurrentCulture : CultureInfo.GetCultureInfo("en-US");
+
     public static DateTimeOffset? Parse(string raw)
     {
         if (raw.Length < 16) return null;
@@ -85,7 +90,7 @@ public static class Timestamps
     /// <summary>«13 dic 2026, 18:02» in local time; anything unreadable as it came, without the «T».</summary>
     public static string Label(string raw)
     {
-        if (Parse(raw) is { } value) return value.ToLocalTime().ToString("d MMM yyyy, HH:mm", Spanish);
+        if (Parse(raw) is { } value) return value.ToLocalTime().ToString("d MMM yyyy, HH:mm", DateCulture);
         return (raw.Length > 19 ? raw[..19] : raw).Replace('T', ' ');
     }
 
@@ -94,12 +99,12 @@ public static class Timestamps
     {
         if (seconds <= 0) return "";
         var elapsed = (now ?? DateTimeOffset.UtcNow) - DateTimeOffset.FromUnixTimeSeconds((long)seconds);
-        if (elapsed.TotalSeconds < 60) return "hace un momento";
-        if (elapsed.TotalMinutes < 60) return $"hace {(int)elapsed.TotalMinutes} min";
-        if (elapsed.TotalHours < 24) return $"hace {(int)elapsed.TotalHours} h";
-        if (elapsed.TotalDays < 31) return $"hace {(int)elapsed.TotalDays} d";
-        if (elapsed.TotalDays < 365) return $"hace {(int)(elapsed.TotalDays / 30)} mes.";
-        return $"hace {(int)(elapsed.TotalDays / 365)} a";
+        if (elapsed.TotalSeconds < 60) return Loc.T("hace un momento");
+        if (elapsed.TotalMinutes < 60) return Loc.F("hace {0} min", (int)elapsed.TotalMinutes);
+        if (elapsed.TotalHours < 24) return Loc.F("hace {0} h", (int)elapsed.TotalHours);
+        if (elapsed.TotalDays < 31) return Loc.F("hace {0} d", (int)elapsed.TotalDays);
+        if (elapsed.TotalDays < 365) return Loc.F("hace {0} mes.", (int)(elapsed.TotalDays / 30));
+        return Loc.F("hace {0} a", (int)(elapsed.TotalDays / 365));
     }
 
     /// <summary>«1:05» for a voice note's length.</summary>

@@ -196,7 +196,7 @@ public static class CodeProjectsList
             CodeProjects.Offered(repos, filter).Select(f => (f.Filter, $"{CodeProjects.FilterTitle(f.Filter)} {f.Count}")).ToArray(),
             filter, key => { Prefs.CodeFilter = key; LibraryKit.SavePreferences(); Render(); });
         var order = new ComboBox { MinWidth = 170 };
-        foreach (var (_, title) in CodeProjects.Orders) order.Items.Add(Loc.T(title));
+        foreach (var (_, title) in CodeProjects.Orders) order.Items.Add(title);
         order.SelectedIndex = Math.Max(0, Array.FindIndex(CodeProjects.Orders, o => o.Key == Prefs.CodeOrder));
         AutomationProperties.SetName(order, Loc.T("Orden"));
         ToolTipService.SetToolTip(order, Loc.T("Ordenar los repos"));

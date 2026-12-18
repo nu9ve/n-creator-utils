@@ -243,7 +243,7 @@ public static class ReleaseView
         var watch = WatchAsync(state, shell, id, cancel.Token);
         JsonNode? answer = null;
         var parameters = new JsonObject { ["plan_id"] = id, ["digest"] = J.Copy(J.At(reviewed, "digest")) };
-        var problem = await state.OperateAsync("Liberando copias verificadas",
+        var problem = await state.OperateAsync(Loc.T("Liberando copias verificadas"),
             async () => answer = J.Copy(await state.Calls.WriteAsync("apply_release", parameters, cancel.Token)),
             Loc.T("Espacio liberado; respaldo y catálogo conservados"));
         applying = null;
@@ -286,7 +286,7 @@ public static class ReleaseView
         var bar = new ProgressBar { Minimum = 0, Maximum = 1, Height = 6, IsIndeterminate = now.Fraction is null };
         if (now.Fraction is { } fraction) bar.Value = fraction;
         AutomationProperties.SetName(bar, Loc.T("Avance de la liberación"));
-        var column = UI.Column(Space.S8, UI.Text("Liberando copias verificadas", TextRole.Heading, 15), bar,
+        var column = UI.Column(Space.S8, UI.Text(Loc.T("Liberando copias verificadas"), TextRole.Heading, 15), bar,
             UI.Text(now.Line(false), TextRole.Muted, 12));
         if (now.Current is { } current) column.Children.Add(UI.Text(current, TextRole.Body, 12));
         foreach (var line in now.Log.TakeLast(6)) column.Children.Add(UI.Text(line.Text, TextRole.Mono));

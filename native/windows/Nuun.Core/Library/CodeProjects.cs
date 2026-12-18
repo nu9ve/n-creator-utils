@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Library;
 
@@ -12,16 +13,16 @@ public static class CodeProjects
 
     public static string FilterTitle(string filter) => filter switch
     {
-        "push" => "Por subir",
-        "pull" => "Por bajar",
-        "changes" => "Con cambios",
-        "attention" => "Por revisar",
-        "clean" => "Al día",
-        _ => "Todos",
+        "push" => Loc.T("Por subir"),
+        "pull" => Loc.T("Por bajar"),
+        "changes" => Loc.T("Con cambios"),
+        "attention" => Loc.T("Por revisar"),
+        "clean" => Loc.T("Al día"),
+        _ => Loc.T("Todos"),
     };
 
-    public static readonly (string Key, string Title)[] Orders =
-        [("recent", "Últimos cambios"), ("pending", "Pendientes primero"), ("name", "Nombre")];
+    public static (string Key, string Title)[] Orders =>
+        [("recent", Loc.T("Últimos cambios")), ("pending", Loc.T("Pendientes primero")), ("name", Loc.T("Nombre"))];
 
     /// <summary>Commits to push, by the last fetch.</summary>
     public static int ToPush(JsonNode? repo) => J.I(repo, "ahead");
@@ -110,7 +111,7 @@ public static class CodeProjects
         var parts = new List<string>();
         if (ToPull(repo) > 0) parts.Add($"↓{ToPull(repo)}");
         if (ToPush(repo) > 0) parts.Add($"↑{ToPush(repo)}");
-        if (Changes(repo) > 0) parts.Add($"{Changes(repo)} cambios");
+        if (Changes(repo) > 0) parts.Add(Loc.Count(Changes(repo), "{0} cambio", "{0} cambios"));
         if (J.S(repo, "branch") is { Length: > 0 } branch) parts.Add(branch);
         return string.Join(" · ", parts);
     }
@@ -118,15 +119,15 @@ public static class CodeProjects
     /// <summary>«3 repos · 1 por bajar · 2 por subir»: a group's line (C3).</summary>
     public static string SummaryText(IReadOnlyCollection<JsonNode?> repos)
     {
-        var parts = new List<string> { $"{repos.Count} repos" };
+        var parts = new List<string> { Loc.Count(repos.Count, "{0} repo", "{0} repos") };
         var pull = repos.Count(repo => ToPull(repo) > 0);
         var push = repos.Count(repo => ToPush(repo) > 0);
         var changes = repos.Count(repo => Changes(repo) > 0);
         var attention = repos.Count(NeedsAttention);
-        if (pull > 0) parts.Add($"{pull} por bajar");
-        if (push > 0) parts.Add($"{push} por subir");
-        if (changes > 0) parts.Add($"{changes} con cambios");
-        if (attention > 0) parts.Add($"{attention} por revisar");
+        if (pull > 0) parts.Add(Loc.F("{0} por bajar", pull));
+        if (push > 0) parts.Add(Loc.F("{0} por subir", push));
+        if (changes > 0) parts.Add(Loc.F("{0} con cambios", changes));
+        if (attention > 0) parts.Add(Loc.F("{0} por revisar", attention));
         return string.Join(" · ", parts);
     }
 
@@ -134,34 +135,34 @@ public static class CodeProjects
     {
         "github" => "GitHub",
         "gitlab" => "GitLab",
-        "none" => "Sin remoto",
-        "local" => "Remoto local",
+        "none" => Loc.T("Sin remoto"),
+        "local" => Loc.T("Remoto local"),
         _ => J.S(repo, "host"),
     };
 
     public static string Fetched(JsonNode? repo) =>
-        J.D(repo, "last_fetch") > 0 ? $"Fetch {Timestamps.Ago(J.D(repo, "last_fetch"))}" : "Sin fetch";
+        J.D(repo, "last_fetch") > 0 ? Loc.F("Fetch {0}", Timestamps.Ago(J.D(repo, "last_fetch"))) : Loc.T("Sin fetch");
 
     /// <summary>A repo's state badge: its words and the role of its color; null when the state says nothing.</summary>
     public static (string Text, string Role)? StateBadge(JsonNode? repo) => State(repo) switch
     {
-        "conflict" => ("Conflicto", "warning"),
-        "error" => ("Git no respondió", "warning"),
-        "no_upstream" => ("Sin rama en el remoto", "warning"),
-        "no_remote" => ("Sin remoto", "muted"),
-        "clean" => ("Al día", "success"),
+        "conflict" => (Loc.T("Conflicto"), "warning"),
+        "error" => (Loc.T("Git no respondió"), "warning"),
+        "no_upstream" => (Loc.T("Sin rama en el remoto"), "warning"),
+        "no_remote" => (Loc.T("Sin remoto"), "muted"),
+        "clean" => (Loc.T("Al día"), "success"),
         _ => null,
     };
 
     /// <summary>What git said the last time an action did not go through (CodeRepoNote).</summary>
     public static string NoteTitle(string reason) => reason switch
     {
-        "needs_terminal" => "Pide contraseña o llave: ábrelo en la terminal",
-        "diverged" => "Las ramas divergieron: no se mezcla desde aquí",
-        "rejected" => "El remoto tiene commits que faltan aquí: baja primero",
-        "local_changes" => "Hay cambios sin commit que se pisarían",
-        "timeout" => "El remoto no respondió a tiempo",
-        _ => "Git no pudo hacerlo",
+        "needs_terminal" => Loc.T("Pide contraseña o llave: ábrelo en la terminal"),
+        "diverged" => Loc.T("Las ramas divergieron: no se mezcla desde aquí"),
+        "rejected" => Loc.T("El remoto tiene commits que faltan aquí: baja primero"),
+        "local_changes" => Loc.T("Hay cambios sin commit que se pisarían"),
+        "timeout" => Loc.T("El remoto no respondió a tiempo"),
+        _ => Loc.T("Git no pudo hacerlo"),
     };
 
     /// <summary>Diverged or in conflict, or git asked for a password: the terminal settles it.</summary>

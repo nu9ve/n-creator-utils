@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Disks;
 
@@ -46,44 +47,44 @@ public static class AccumulationPick
     public static string KindTitle(string kind) => kind switch
     {
         "rust" => "Rust target/",
-        "js-build" => "Builds de JS (Next, Turbo)",
+        "js-build" => Loc.T("Builds de JS (Next, Turbo)"),
         "node-modules" => "node_modules/",
-        "python" => "Entornos y cachés de Python",
-        "xcode" => "Xcode y SwiftPM",
-        "packaging" => "Empaquetado (dist/, build/)",
-        "git" => "Objetos de git",
-        "model-cache" => "Modelos de ML",
-        "caches" => "Cachés de apps",
+        "python" => Loc.T("Entornos y cachés de Python"),
+        "xcode" => Loc.T("Xcode y SwiftPM"),
+        "packaging" => Loc.T("Empaquetado (dist/, build/)"),
+        "git" => Loc.T("Objetos de git"),
+        "model-cache" => Loc.T("Modelos de ML"),
+        "caches" => Loc.T("Cachés de apps"),
         "docker" => "Docker",
-        "app-backups" => "Respaldos de apps",
+        "app-backups" => Loc.T("Respaldos de apps"),
         _ => kind,
     };
 
     /// <summary>U2: the groups the engine offers to pick at once (`plan.selections`).</summary>
     public static string SelectionTitle(string id) => id switch
     {
-        "previous_builds" => "Builds anteriores, menos la última",
-        "regenerable_caches" => "Cachés que se regeneran",
-        "hidden_downloads" => "Descargas grandes en carpetas ocultas",
-        "everything" => "Limpiar todo",
+        "previous_builds" => Loc.T("Builds anteriores, menos la última"),
+        "regenerable_caches" => Loc.T("Cachés que se regeneran"),
+        "hidden_downloads" => Loc.T("Descargas grandes en carpetas ocultas"),
+        "everything" => Loc.T("Limpiar todo"),
         _ => id,
     };
 
     public static string SelectionNote(string id, int days) => id switch
     {
-        "previous_builds" => "En cada carpeta con builds o respaldos, todas menos la más reciente.",
-        "regenerable_caches" => $"Turbo, .next, node_modules, entornos, cachés de compilación… Deja fuera lo que se usó en los últimos {days} días.",
-        "hidden_downloads" => $"Modelos y descargas de 1 GiB o más en carpetas ocultas, sin uso en {days} días.",
-        "everything" => "Todo lo que puede ir a la Papelera de reciclaje, también lo que usa el próximo build.",
+        "previous_builds" => Loc.T("En cada carpeta con builds o respaldos, todas menos la más reciente."),
+        "regenerable_caches" => Loc.F("Turbo, .next, node_modules, entornos, cachés de compilación… Deja fuera lo que se usó en los últimos {0} días.", days),
+        "hidden_downloads" => Loc.F("Modelos y descargas de 1 GiB o más en carpetas ocultas, sin uso en {0} días.", days),
+        "everything" => Loc.T("Todo lo que puede ir a la Papelera de reciclaje, también lo que usa el próximo build."),
         _ => "",
     };
 
     public static string RegenTitle(string value) => value switch
     {
-        "yes" => "Se regenera",
-        "depends" => "Depende",
-        "partial" => "Parcial",
-        _ => "No se regenera",
+        "yes" => Loc.T("Se regenera"),
+        "depends" => Loc.T("Depende"),
+        "partial" => Loc.T("Parcial"),
+        _ => Loc.T("No se regenera"),
     };
 
     /// <summary>A finding's owner: the app that keeps it, or its repo's folder name.</summary>
