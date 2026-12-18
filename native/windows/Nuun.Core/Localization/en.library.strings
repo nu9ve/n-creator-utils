@@ -22,7 +22,6 @@
 "hace {0} d" = "{0} d ago";
 "hace {0} mes." = "{0} mo ago";
 "hace {0} a" = "{0} y ago";
-"Otra operación de media está en curso. Intenta de nuevo al terminar." = "Another media operation is in progress. Try again when it finishes.";
 "Esta versión del motor todavía no hace esto en este sistema." = "This engine version does not do this on this system yet.";
 
 /* ----- Proyectos ----- */
