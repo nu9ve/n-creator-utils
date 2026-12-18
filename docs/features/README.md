@@ -17,6 +17,7 @@ Una fila por feature: qué hace, en qué estado está, dónde vive su código y 
 | Recetas y Flujos | Familias de tarjeta, dispositivos por EXIF, categorías y flujos de misión como datos | En uso (lectura) | `engine/crates/nuun-recipe`; `FlowsView.swift` | [ingreso v1](../contracts/ingest-flow-v1.md) | — |
 | Dron y misiones | Registro de misiones, trabajo JPG, DNG a pedido y exports tardíos | En uso | `missions.rs`, `mission_review.rs`, `dng.rs`; `Missions.swift` | [atlas-drone v1](../contracts/atlas-drone-v1.md) | Atlas, nove (A77) |
 | Capturas de Stalker | Bandeja de sesiones terminadas, bundles completos, liberación con relink de Clipper | En uso | `captures.rs`, `clipper_release.rs` | [operaciones](../operations.md#bandeja-stalker-proyectos-y-liberar-espacio), [contratos](../contracts/README.md) | Stalker, Clipper |
+| Stalker de otra Mac | Mover lo grabado en la M4 a MEDIA y EDICION de la M1 por la red local, verificado, y liberarlo en la M4 | Propuesta, rumbo decidido (18 dic); espera el canal del agente | — | [stalker de otra Mac](stalker-other-mac.md), [mover entre máquinas (suite)](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md) | Agente (`nu9ve-link-v1`), Stalker, Clipper |
 | Cierre de proyecto | Finales, publicados, regenerables de Clipper y transcripciones a MEDIA | En uso | `closeout.rs`, `editorial.rs`, `transcripts.rs`; `ProjectClosureView.swift` | [cierre v1](../contracts/project-closeout-v1.md) | Clipper |
 
 ## Poner al día e Inicio
@@ -63,6 +64,7 @@ Una fila por feature: qué hace, en qué estado está, dónde vive su código y 
 - [Flujos de producto](product-flows.md): navegación, ciclo de vida del proyecto y recetas (propuesta del 30 oct; lo hecho está marcado).
 - [Dashboard y launcher](dashboard-launcher.md): backlog de ideas. Conviene reconciliarlo con el PLAN antes de tomar una fila.
 - [Revisión de UX del 17 dic](ux-review-2026-12-17.md): lo que el usuario pidió en su recorrido y lo que decidió.
+- [Stalker de otra Mac](stalker-other-mac.md): mover lo grabado en la M4 a la M1 por la red local, con origen en el recibo, y mientras tanto grabar en el SSD de trabajo (18 dic).
 - [Windows a la par de la Mac](windows-parity.md): cómo es la app de Mac, qué tiene Windows y las fases W0 a W7 para cerrar la diferencia (18 dic).
 - Las revisiones y auditorías ya cerradas están en la [historia de la bitácora](https://github.com/nu9ve/bitacora/tree/main/apps/nuun/history).
 
