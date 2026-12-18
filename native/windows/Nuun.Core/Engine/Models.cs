@@ -3,9 +3,9 @@ using System.Text.Json.Nodes;
 namespace Nuun.Core.Engine;
 
 // Lectura tolerante del JSON del motor: un campo ausente toma un valor neutro y nunca se inventa.
-// Las formas de `snapshot` (volumes, projects, jobs, source_cards + hint) y de `recipe` (cards)
-// salen de media/service.py `_snapshot`, media/volumes.py `source_cards`/`card_hint` y
-// media/recipes.py `summary`, leídos el 2026-11-09. El plan (`PlanPreview.FromDocument`) lee `plan_document`
+// Las formas de `snapshot` (volumes, projects, jobs, profiles, integration_settings, source_cards + hint) y de
+// `recipe` (cards) son las del motor de Rust (engine/nuun-engine, congeladas desde el oráculo de Python en F5 g);
+// `storage_overview`/`storage_tree` salen de nuun-media `storage.rs`, leídos el 2026-12-18. El plan (`PlanPreview.FromDocument`) lee `plan_document`
 // (nu9ve-ingest-plan/2) y el progreso (`ActionProgress.FromJob`) lee `job`, del motor de Rust el 2026-11-16.
 static class Json
 {
@@ -24,10 +24,33 @@ public enum VolumeRole { Archive, Work, Other }
 
 public sealed record Volume(string Name, VolumeRole Role, bool Online, long? Free, long? Capacity, string Prefix)
 {
+    /// <summary>The catalog's id (what `suite_*_volume` and `storage_tree` name), or the name for the maqueta.</summary>
+    public string Id { get; init; } = "";
+    /// <summary>The registered root folder (`E:\`), as the engine saved it.</summary>
+    public string Root { get; init; } = "";
+
     public static Volume Parse(JsonNode node) => new(
         node.Str("name"),
         node.Str("role") switch { "archive" => VolumeRole.Archive, "work" => VolumeRole.Work, _ => VolumeRole.Other },
-        node.Bool("online"), node.NullableLong("free"), node.NullableLong("capacity"), node.Str("prefix"));
+        node.Bool("online"), node.NullableLong("free"), node.NullableLong("capacity"), node.Str("prefix"))
+    {
+        Id = node.Str("id", node.Str("name")),
+        Root = node.Str("root"),
+    };
+}
+
+/// <summary>A creative profile (Ajustes → Perfiles): where its raws go and the disks it suggests. `save_profile` writes it.</summary>
+public sealed record EngineProfile(string Id, string Name, string RawDir, string Work, string Archive, string ClipperProfile)
+{
+    public static EngineProfile Parse(JsonNode node) => new(node.Str("id"), node.Str("name", node.Str("id")), node.Str("raw_dir"),
+        node.Str("work"), node.Str("archive"), node.Str("clipper_profile"));
+}
+
+/// <summary>Ajustes → Capturas (`integration_settings`): Stalker's library, Clipper and whether Stalker's original stays.</summary>
+public sealed record IntegrationSettings(string CaptureOverride, string ClipperExecutable, bool RetainStalkerSource)
+{
+    public static IntegrationSettings Parse(JsonNode? node) =>
+        new(node.Str("capture_override"), node.Str("clipper_executable"), node.Bool("retain_stalker_source"));
 }
 
 /// <summary>A mounted card. `Family`/`Recommendation` come from the engine's recipe, never from the UI.</summary>
@@ -76,11 +99,74 @@ public sealed record JobSummary(string Id, string Title, string State, bool Need
 
 public sealed record Snapshot(IReadOnlyList<Volume> Volumes, IReadOnlyList<SourceCard> Cards, IReadOnlyList<ProjectSummary> Projects, IReadOnlyList<JobSummary> Jobs)
 {
+    /// <summary>Saved profiles (`profiles`); empty in the maqueta.</summary>
+    public IReadOnlyList<EngineProfile> Profiles { get; init; } = [];
+    /// <summary>`integration_settings`, as the catalog keeps them.</summary>
+    public IntegrationSettings Integrations { get; init; } = new("", "", false);
+
     public static Snapshot Parse(JsonNode? node) => new(
         node.Items("volumes").Select(Volume.Parse).ToList(),
         node.Items("source_cards").Select(SourceCard.Parse).ToList(),
         node.Items("projects").Select(ProjectSummary.Parse).ToList(),
-        node.Items("jobs").Select(JobSummary.Parse).ToList());
+        node.Items("jobs").Select(JobSummary.Parse).ToList())
+    {
+        Profiles = node.Items("profiles").Select(EngineProfile.Parse).ToList(),
+        Integrations = IntegrationSettings.Parse(node?["integration_settings"]),
+    };
+}
+
+/// <summary>
+/// One disk or folder in Biblioteca → Discos (`storage_overview` → `targets`). <see cref="Indexed"/> is false until
+/// an analysis walked it; the file system's own totals (`fs_*`) are there either way while it is online.
+/// </summary>
+public sealed record StorageTarget(string Id, string Name, string Role, string Root, bool Builtin, bool Online, bool Indexed,
+    string? IndexedAt, long? Allocated, long? FsTotal, long? FsUsed, long? FsFree, long? Uncounted)
+{
+    public static StorageTarget Parse(JsonNode node) => new(node.Str("id"), node.Str("name"), node.Str("role"), node.Str("root"),
+        node.Bool("builtin"), node.Bool("online"), node.Bool("indexed"),
+        node.Str("indexed_at") is { Length: > 0 } at ? at : null,
+        node.NullableLong("allocated"), node.NullableLong("fs_total"), node.NullableLong("fs_used"), node.NullableLong("fs_free"),
+        node.NullableLong("uncounted"));
+
+    public static IReadOnlyList<StorageTarget> ParseOverview(JsonNode? node) => node.Items("targets").Select(Parse).ToList();
+}
+
+/// <summary>A folder or a file inside the folder on screen (`storage_tree`). `State` only for files: backup, verified…</summary>
+public sealed record StorageEntry(string Path, string Name, long Allocated, bool Folder, string Kind, string? State);
+
+/// <summary>What fills one folder of an analyzed disk, largest first, and the rest the page did not list.</summary>
+public sealed record StorageTree(string Target, bool Indexed, string Path, string Name, string? Parent, long Allocated, long Rest,
+    IReadOnlyList<StorageEntry> Entries)
+{
+    public static StorageTree Parse(JsonNode? node)
+    {
+        var entries = node.Items("folders").Select(f => new StorageEntry(f.Str("path"), f.Str("name"), f.Long("allocated"), true, f.Str("kind"), null))
+            .Concat(node.Items("files").Select(f => new StorageEntry(f.Str("path"), f.Str("name"), f.Long("allocated"), false, f.Str("kind"),
+                f.Str("state") is { Length: > 0 } s ? s : null)))
+            .OrderByDescending(e => e.Allocated).ToList();
+        return new(node.Str("target"), node.Bool("indexed"), node.Str("path"), node.Str("name"),
+            node?["parent"] is JsonValue ? node.Str("parent") : null, node.Long("allocated"), node.Long("rest"), entries);
+    }
+}
+
+/// <summary>One copy of the catalog on a backup disk (`catalog_snapshots`).</summary>
+public sealed record CatalogSnapshot(string Path, string CreatedAt, long Size, bool Last)
+{
+    public static (IReadOnlyList<CatalogSnapshot> Snapshots, int KeepLast, int DailyDays, int WeeklyWeeks) ParseListing(JsonNode? node)
+    {
+        var policy = node?["policy"];
+        int Or(long value, int fallback) => value > 0 ? (int)value : fallback;
+        return (node.Items("snapshots").Select(s => new CatalogSnapshot(s.Str("path"), s.Str("created_at"), s.Long("size"), s.Bool("last"))).ToList(),
+            Or(policy.Long("keep_last"), 10), Or(policy.Long("daily_days"), 30), Or(policy.Long("weekly_weeks"), 52));
+    }
+}
+
+/// <summary>Small readers for the views' own JSON answers, with the same tolerant rule as the models above.</summary>
+public static class EngineValues
+{
+    public static string Text(JsonNode? node, string key, string fallback = "") => node.Str(key, fallback);
+    public static long Number(JsonNode? node, string key) => node.Long(key);
+    public static bool Flag(JsonNode? node, string key) => node.Bool(key);
 }
 
 /// <summary>What the recipe recognizes (Flujos → «Lo que reconoce»).</summary>

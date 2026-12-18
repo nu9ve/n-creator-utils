@@ -30,8 +30,9 @@ public class ShortcutCatalogTests
         Assert.Equal("F1", ShortcutCatalog.Get("app.help").Keys!.Value.Label);
         Assert.Equal("F11", ShortcutCatalog.Get("app.fullscreen").Keys!.Value.Label);
         Assert.Equal("Ctrl+\\", ShortcutCatalog.Get("app.mode").Keys!.Value.Label);
-        var navigation = ShortcutCatalog.All.Where(s => s.Id.StartsWith("nav.", StringComparison.Ordinal)).Select(s => s.Keys!.Value.Label);
-        Assert.Equal(["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4"], navigation);
+        // The Mac's Ver menu (NuunCore/Commands.swift): Inicio, Ingreso, Archivos, Actividad, Discos, Flujos.
+        var navigation = ShortcutCatalog.RouteIds.Select(id => ShortcutCatalog.Get(id).Keys!.Value.Label);
+        Assert.Equal(["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"], navigation);
     }
 
     [Fact]
