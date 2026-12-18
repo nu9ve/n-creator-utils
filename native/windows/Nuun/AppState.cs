@@ -146,7 +146,7 @@ public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChange
                     new FixtureEngine());
                 var live = new LiveEngineCalls(connection, rust, state);
                 // A write from a view (a profile, a disk) changes what the window shows: read again.
-                live.Wrote += _ => dispatcher.TryEnqueue(() => _ = RefreshAsync());
+                live.Wrote += method => dispatcher.TryEnqueue(() => _ = RefreshAsync());
                 Calls = live;
             }
             catch (Exception error) when (error is EngineFailure or System.ComponentModel.Win32Exception)

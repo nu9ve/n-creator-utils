@@ -620,6 +620,7 @@ mod tests {
         assert!(listed.contains(".venv") && !listed.contains("web/node_modules"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn only_findings_of_the_group_and_never_unsafe_paths() {
         let s = setup();

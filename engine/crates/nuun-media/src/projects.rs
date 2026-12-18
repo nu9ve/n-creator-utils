@@ -1863,6 +1863,7 @@ mod tests {
 
     /// A linked folder that no longer exists (Clipper 2026-12-06, `reason: "missing"`) still blocks, and names the
     /// folder and the command that unlinks it instead of «desconectados».
+    #[cfg(unix)]
     #[test]
     fn a_missing_clipper_folder_blocks_and_says_how_to_unlink_it() {
         let s = crate::volumes::test_backend::setup();

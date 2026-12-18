@@ -298,6 +298,7 @@ pub fn registered_default(home: &Path, isolated: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     fn catalog(home: &Path) {
@@ -354,6 +355,7 @@ mod tests {
             nu9ve_profiles::find(&doc, "canal-b").unwrap()["kind"],
             "team"
         );
+        #[cfg(unix)]
         assert_eq!(
             std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
@@ -409,6 +411,7 @@ mod tests {
         let (_dir, home, file) = setup();
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, b"{not json").unwrap();
+        #[cfg(unix)]
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
         let read = overview_at(&home, Some(&file)).unwrap();
         assert_eq!(read["file"]["state"], "invalid");

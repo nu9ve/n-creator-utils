@@ -1153,6 +1153,7 @@ pub(crate) fn verify_finals(
 /// `verify_finals` for a step after the release already hashed them: a backup that keeps the exact stamp its copy or
 /// review left (size, mtime, ctime, inode) with the same hash is not read again; anything else is hashed as before.
 /// Moving editorial folders to the Trash re-read every final and sat with no progress near 99 % (2026-12-07).
+#[cfg(target_os = "macos")]
 pub(crate) fn verify_finals_by_stamp(
     catalog: &Catalog,
     target: &Root,

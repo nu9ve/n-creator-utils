@@ -174,9 +174,13 @@ pub fn download(home: &Path, user_home: &Path, params: &Value) -> Result<Value> 
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use super::*;
+    #[cfg(unix)]
     use crate::catalog::Catalog;
+    #[cfg(unix)]
     use crate::download_batches::discover;
+    #[cfg(unix)]
     use crate::volumes::test_backend::setup;
 
     #[cfg(unix)]

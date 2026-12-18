@@ -2737,6 +2737,7 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
     /// R4: Finder opens the Stalker bundle after the plan was reviewed and leaves `.DS_Store` and an AppleDouble
     /// file. The transfer's membership check ignores them (the criterion of `scan`): the job completes and neither
     /// file is copied.
+    #[cfg(unix)]
     #[test]
     fn finder_files_in_a_stalker_bundle_are_not_a_membership_change() {
         let s = crate::volumes::test_backend::setup();

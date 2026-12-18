@@ -1477,7 +1477,7 @@ mod tests {
             );
         }
         assert!(
-            rules()
+            super::rules()
                 .iter()
                 .all(|r| r["os"].is_null() || r["os"] == std::env::consts::OS)
         );
