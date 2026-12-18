@@ -35,6 +35,8 @@ public sealed class LibraryPreferences
     public string ProjectLayout { get; set; } = "list";
     public string CodeFilter { get; set; } = "all";
     public string CodeOrder { get; set; } = "recent";
+    /// <summary>The editor a repo opens with (an .exe the person chose); empty until chosen.</summary>
+    public string CodeEditor { get; set; } = "";
 
     public static LibraryPreferences Parse(string? text)
     {
@@ -54,6 +56,7 @@ public sealed class LibraryPreferences
         preferences.ProjectLayout = Pick("project_layout", "list", "list", "grid");
         preferences.CodeFilter = Pick("code_filter", "all", CodeProjects.FilterKeys);
         preferences.CodeOrder = Pick("code_order", "recent", "recent", "pending", "name");
+        preferences.CodeEditor = J.S(node, "code_editor");
         return preferences;
     }
 
@@ -65,5 +68,6 @@ public sealed class LibraryPreferences
         ["project_layout"] = ProjectLayout,
         ["code_filter"] = CodeFilter,
         ["code_order"] = CodeOrder,
+        ["code_editor"] = CodeEditor,
     }.ToJsonString();
 }
