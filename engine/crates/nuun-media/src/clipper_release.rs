@@ -37,6 +37,18 @@ impl Guard {
     }
 
     fn acquire_inner(state: &Path, home: PathBuf, projects: Option<PathBuf>) -> Result<Self> {
+        // Windows: Clipper has no Windows build, and its side of this exclusion (the lock under ~/.cache/clipper and
+        // the token it reads) exists only on Unix. With no Clipper executable there is nothing to coordinate and the
+        // checks below go on as on a Mac without Clipper (`never_configured`, or `clipper_unavailable` when Clipper
+        // left projects but its executable is gone). With one, nothing is released until that exclusion exists.
+        #[cfg(windows)]
+        require(
+            Integrations::read(&Catalog::open(state)?)?
+                .clipper_executable()
+                .is_err(),
+            "platform_unavailable",
+            "Clipper está configurado en este PC y en Windows nüün todavía no puede coordinarse con él; no se libera nada",
+        )?;
         let directory = home.join(".cache/clipper");
         let mut guard = operation_lock(
             &directory,

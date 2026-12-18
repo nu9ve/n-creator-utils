@@ -457,16 +457,21 @@ fn writes_for(
                 "collection_release_apply",
             ]);
         }
-        if unix {
+        // Release and closeout take Clipper's exclusion (clipper_release.rs `Guard`). On Windows there is nothing to
+        // coordinate without a Clipper executable, and with one the guard answers `platform_unavailable`; moving
+        // editorial folders to the Trash at closeout stays macOS-only (closeout.rs `trash_editor`).
+        if unix || windows {
             writes.extend([
                 "apply_release",
                 "relink_release",
                 "closure_plan",
                 "closure_apply",
-                "retitle_capture",
-                "publish_revision",
-                "relayout",
             ]);
+        }
+        // Stalker's retitle protocol hands it the lock descriptors (`NUUN_RETITLE_LOCK_FDS`); revisions and relayout
+        // build on the same module.
+        if unix {
+            writes.extend(["retitle_capture", "publish_revision", "relayout"]);
         }
     }
     writes
