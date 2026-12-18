@@ -79,12 +79,6 @@ fn gunzip(header: [u8; 2], mut file: std::fs::File) -> Result<Vec<u8>> {
 #[cfg(windows)]
 fn gunzip(header: [u8; 2], file: std::fs::File) -> Result<Vec<u8>> {
     use std::io::Write;
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    const SCRIPT: &str = "$ErrorActionPreference='Stop';try{$i=[Console]::OpenStandardInput();\
-        $o=[Console]::OpenStandardOutput();\
-        $g=New-Object System.IO.Compression.GZipStream($i,[System.IO.Compression.CompressionMode]::Decompress);\
-        $g.CopyTo($o);$o.Flush();exit 0}catch{exit 1}";
     let mut compressed = header.to_vec();
     file.take(LIMIT + 1)
         .read_to_end(&mut compressed)
@@ -103,16 +97,10 @@ fn gunzip(header: [u8; 2], file: std::fs::File) -> Result<Vec<u8>> {
     let tail = &compressed[compressed.len() - 8..];
     let crc = u32::from_le_bytes([tail[0], tail[1], tail[2], tail[3]]);
     let size = u32::from_le_bytes([tail[4], tail[5], tail[6], tail[7]]);
-    let system = std::env::var_os("SystemRoot")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows"));
-    let mut child = Command::new(system.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
-        .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+    let mut child = powershell(GUNZIP)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map_err(io)?;
     let mut stdin = child.stdin.take().unwrap();
@@ -142,6 +130,38 @@ fn gunzip(header: [u8; 2], file: std::fs::File) -> Result<Vec<u8>> {
         fed.map_err(io)?;
         Ok(data)
     })
+}
+
+/// .NET's `GZipStream` from standard input to standard output, decompressing.
+#[cfg(windows)]
+pub(crate) const GUNZIP: &str = "$ErrorActionPreference='Stop';try{$i=[Console]::OpenStandardInput();\
+    $o=[Console]::OpenStandardOutput();\
+    $g=New-Object System.IO.Compression.GZipStream($i,[System.IO.Compression.CompressionMode]::Decompress);\
+    $g.CopyTo($o);$o.Flush();exit 0}catch{exit 1}";
+
+/// The same, compressing; closing the stream writes the gzip trailer (CRC-32 and length). Its header carries no
+/// name and a zero time, as `gzip -n` writes.
+#[cfg(windows)]
+pub(crate) const GZIP: &str = "$ErrorActionPreference='Stop';try{$i=[Console]::OpenStandardInput();\
+    $o=[Console]::OpenStandardOutput();\
+    $g=New-Object System.IO.Compression.GZipStream($o,[System.IO.Compression.CompressionMode]::Compress);\
+    $i.CopyTo($g);$g.Close();exit 0}catch{exit 1}";
+
+/// Windows PowerShell 5.1 from the system folder (never one found in the `PATH`), without a profile or a window,
+/// running `script`. The Ableton reader and the mission exports (mission_review.rs `gzip`) use it.
+#[cfg(windows)]
+pub(crate) fn powershell(script: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let system = std::env::var_os("SystemRoot")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows"));
+    let mut command = Command::new(system.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
+    command
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW);
+    command
 }
 
 /// CRC-32 of gzip (IEEE 802.3, reflected, RFC 1952 §8).

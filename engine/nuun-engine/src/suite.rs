@@ -22,7 +22,7 @@ pub const CAPABILITIES: &[&str] = &[
     "data_catalog_v1",
     "data_export_v1",
     "conversations_export_working_v1",
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     "missions_ingest_v1",
 ];
 /// `conversations_export_working` (U1 of nove): the working copy the person already decided, started in the
@@ -32,7 +32,7 @@ pub const METHODS: &[&str] = &[
     "data_export",
     "conversations_export_working",
     "conversations_export_status",
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     "missions_ingest",
 ];
 
@@ -123,7 +123,7 @@ fn export_status(params: &Value) -> nu9ve_json::Result<Value> {
         .unwrap_or_else(|| json!({"run_id": id, "status": "not_found"})))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn missions_ingest(home: &Path, isolated: bool, params: &Value) -> nu9ve_json::Result<Value> {
     let path = params["path"]
         .as_str()
@@ -172,7 +172,7 @@ pub fn dispatch(home: &Path, isolated: bool, request: Request<'_>) -> nu9ve_engi
         "data_export" => nuun_media::suite_volume::data_export(home, &params),
         "conversations_export_working" => start_export(home, isolated, &params),
         "conversations_export_status" => export_status(&params),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         "missions_ingest" => missions_ingest(home, isolated, &params),
         other => {
             return Err(RpcError::new(

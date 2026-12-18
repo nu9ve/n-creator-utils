@@ -657,7 +657,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod incorporate {
     use super::*;
     use crate::catalog::{WritableCatalog, writer_lock};
@@ -715,12 +715,33 @@ mod incorporate {
         json_line(&history)
     }
 
-    /// macOS supplies gzip. Limit both directions to the reviewed export size ceiling.
+    /// macOS supplies gzip (`-n`: no name or time in the header).
+    #[cfg(target_os = "macos")]
+    fn gzip_command(decompress: bool) -> Command {
+        let mut command = Command::new("/usr/bin/gzip");
+        command
+            .arg(if decompress { "-dc" } else { "-nc" })
+            .env_remove("GZIP");
+        command
+    }
+
+    /// Windows has no gzip of its own: Windows PowerShell 5.1 (in every Windows 10 and 11) runs .NET's
+    /// `GZipStream`, as the Ableton reader does, and nothing is installed. A stream it ends quietly (truncated)
+    /// cannot pass: a compressed copy counts only when what it decompresses to has the reviewed SHA-256
+    /// (`verify_raw`), and a copy the Mac wrote reads the same way.
+    #[cfg(windows)]
+    fn gzip_command(decompress: bool) -> Command {
+        crate::ableton::powershell(if decompress {
+            crate::ableton::GUNZIP
+        } else {
+            crate::ableton::GZIP
+        })
+    }
+
+    /// Limit both directions to the reviewed export size ceiling.
     fn gzip(input: &[u8], decompress: bool) -> Result<Vec<u8>> {
         let io = |e: std::io::Error| Error::new("internal_error", format!("gzip: {e}"));
-        let mut child = Command::new("/usr/bin/gzip")
-            .arg(if decompress { "-dc" } else { "-nc" })
-            .env_remove("GZIP")
+        let mut child = gzip_command(decompress)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -1148,7 +1169,7 @@ mod incorporate {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub use incorporate::{ingest_nove, run as incorporate};
 
 #[cfg(test)]

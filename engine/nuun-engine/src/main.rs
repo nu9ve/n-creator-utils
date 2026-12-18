@@ -441,10 +441,13 @@ fn writes_for(
                 "storage_compare",
             ]);
         }
+        // Mission exports keep their raw copy gzipped: the system's gzip on macOS, .NET's `GZipStream` through
+        // Windows PowerShell on Windows; either way it counts only once it decompresses to the reviewed SHA-256.
+        if macos || windows {
+            writes.extend(["missions_incorporate", "save_all_incorporate_missions"]);
+        }
         if macos {
             writes.extend([
-                "missions_incorporate",
-                "save_all_incorporate_missions",
                 "dng_plan",
                 "dng_apply",
                 "collection_release_plan",
@@ -767,7 +770,7 @@ impl Engine {
             "save_all_replan_dji" => {
                 nuun_media::save_all::replan_dji(&self.home(), write_backend(platform)?, params)
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "save_all_incorporate_missions" => nuun_media::mission_review::incorporate(
                 &self.home(),
                 write_backend(platform)?,
@@ -1086,7 +1089,7 @@ impl Engine {
             "dng_plan" => nuun_media::dng::plan(&self.home(), write_backend(platform)?, params),
             #[cfg(target_os = "macos")]
             "dng_apply" => nuun_media::dng::apply(&self.home(), write_backend(platform)?, params),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "missions_incorporate" => nuun_media::mission_review::incorporate(
                 &self.home(),
                 write_backend(platform)?,
