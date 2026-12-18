@@ -105,9 +105,7 @@ fn mounted(catalog: &Catalog) -> Result<BTreeSet<String>> {
 
 /// The person's home folder, where the agents keep their conversations (`HOME`, `USERPROFILE` on Windows).
 fn user_home() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    crate::catalog::user_home()
 }
 
 /// `agents`: the folder whose agents' conversations become datasets (F7b); `None` lists none (the tests).

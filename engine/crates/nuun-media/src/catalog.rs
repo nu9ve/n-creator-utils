@@ -8,6 +8,27 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+/// The person's home folder (`~`), the one rule for the whole engine.
+///
+/// On Unix it is `HOME`, as Python's `expanduser`. Windows never sets `HOME` itself: it counts only when someone
+/// set it on purpose (a test that points it at a temporary folder, the person, or a shell such as Git Bash, which
+/// sets it to the same profile folder), and only as an absolute Windows path (`C:\…`, `\\server\share\…`). An
+/// empty value or an MSYS path such as `/c/Users/x` falls back to `USERPROFILE`, the profile folder.
+pub fn user_home() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+    if cfg!(windows) {
+        let absolute = |path: &PathBuf| path.is_absolute();
+        return home.filter(absolute).or_else(|| {
+            std::env::var_os("USERPROFILE")
+                .map(PathBuf::from)
+                .filter(absolute)
+        });
+    }
+    home
+}
+
 /// Where the catalog lives without `--state-dir`: `NU9VE_MEDIA_HOME`, else the same folder as Python on macOS,
 /// else `%LOCALAPPDATA%\n-creator-utils\media` on Windows (new: Python has no Windows default) and the XDG folder
 /// elsewhere.
@@ -15,10 +36,7 @@ pub fn default_home() -> PathBuf {
     if let Some(home) = std::env::var_os("NU9VE_MEDIA_HOME") {
         return PathBuf::from(home);
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
+    let home = user_home().unwrap_or_default();
     if cfg!(target_os = "macos") {
         return home.join("Library/Application Support/n-creator-utils/media");
     }

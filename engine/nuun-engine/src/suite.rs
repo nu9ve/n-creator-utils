@@ -59,8 +59,7 @@ fn start_export(home: &Path, isolated: bool, params: &Value) -> nu9ve_json::Resu
         "An export is already running",
     )?;
     let home = home.to_path_buf();
-    let user_home = std::env::var_os("HOME")
-        .map(PathBuf::from)
+    let user_home = nuun_media::catalog::user_home()
         .filter(|p| p.is_absolute())
         .ok_or_else(|| nu9ve_json::Error::new("internal_error", "No home folder"))?;
     // Checked before starting, so a refusal is the answer and not a failed run.

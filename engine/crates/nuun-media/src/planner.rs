@@ -126,12 +126,10 @@ fn slug_value(value: &Value) -> Result<String> {
 pub(crate) fn absolute_source(source: &str) -> Result<PathBuf> {
     let expanded = match source.strip_prefix('~') {
         Some(rest) if rest.is_empty() || rest.starts_with('/') || rest.starts_with('\\') => {
-            let home = std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .ok_or_else(|| {
-                    Error::new("internal_error", "Could not determine home directory")
-                })?;
-            PathBuf::from(home).join(rest.trim_start_matches(['/', '\\']))
+            let home = crate::catalog::user_home().ok_or_else(|| {
+                Error::new("internal_error", "Could not determine home directory")
+            })?;
+            home.join(rest.trim_start_matches(['/', '\\']))
         }
         _ => PathBuf::from(source),
     };

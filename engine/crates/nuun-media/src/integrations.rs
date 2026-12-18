@@ -321,9 +321,7 @@ fn validate_dependencies(data: &Value) -> Result<()> {
 }
 
 fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    crate::catalog::user_home()
 }
 
 /// `shutil.which`: the first executable file named `name` on PATH.

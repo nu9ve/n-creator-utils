@@ -48,10 +48,7 @@ impl Places {
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_default()
+    crate::catalog::user_home().unwrap_or_default()
 }
 
 /// `Path(value).expanduser()`.
@@ -384,9 +381,7 @@ pub fn captures_method(catalog: &Catalog, params: &Value) -> Result<Value> {
 /// The `capture_discard_check` method (captures.py `discard_check`): what throwing away a never-backed-up session
 /// means. The app moves it to the Trash; nothing here deletes.
 pub fn discard_check(catalog: &Catalog, params: &Value) -> Result<Value> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
+    let home = crate::catalog::user_home().unwrap_or_default();
     let integrations = crate::integrations::Integrations::read(catalog)?;
     discard_check_with(catalog, params, &Places::under(&home), &integrations, &home)
 }

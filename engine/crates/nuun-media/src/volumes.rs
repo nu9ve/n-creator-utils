@@ -817,9 +817,9 @@ pub fn eject_card(home: &Path, backend: &dyn Backend, params: &Value) -> Result<
         .ok_or_else(|| Error::new("invalid_request", "Source and identity required"))?;
     let _lock = crate::catalog::writer_lock(home)?;
     let catalog = Catalog::open(home)?;
-    let root = match (source.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(path), Some(home)) => PathBuf::from(home).join(path),
-        (None, Some(home)) if source == "~" => PathBuf::from(home),
+    let root = match (source.strip_prefix("~/"), crate::catalog::user_home()) {
+        (Some(path), Some(home)) => home.join(path),
+        (None, Some(home)) if source == "~" => home,
         _ => python_absolute(source),
     };
     let info = backend.describe(&root, true)?;
@@ -964,10 +964,7 @@ pub fn source_cards(
 fn expand_user(root: &str) -> PathBuf {
     match root.strip_prefix('~') {
         Some(rest) if rest.is_empty() || rest.starts_with('/') || rest.starts_with('\\') => {
-            let home = std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(PathBuf::from)
-                .unwrap_or_default();
+            let home = crate::catalog::user_home().unwrap_or_default();
             home.join(rest.trim_start_matches(['/', '\\']))
         }
         _ => PathBuf::from(root),

@@ -180,8 +180,15 @@ fn only_with_role(volumes: &[Value], role: &str) -> Option<String> {
 
 fn absolute(source: &str) -> String {
     let expanded = match source.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => std::env::var("HOME")
-            .map_or_else(|_| PathBuf::from(source), |h| PathBuf::from(h + rest)),
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => nuun_media::catalog::user_home()
+            .map_or_else(
+                || PathBuf::from(source),
+                |home| {
+                    let mut path = home.into_os_string();
+                    path.push(rest);
+                    PathBuf::from(path)
+                },
+            ),
         _ => PathBuf::from(source),
     };
     std::path::absolute(&expanded)

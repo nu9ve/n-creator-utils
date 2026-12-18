@@ -20,15 +20,13 @@ pub(crate) struct Guard {
 
 impl Guard {
     pub(crate) fn acquire(state: &Path) -> Result<Self> {
-        let home = std::env::var_os("HOME")
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| {
-                Error::new(
-                    "clipper_unavailable",
-                    "No se pudo determinar HOME para bloquear Clipper",
-                )
-            })?;
-        Self::acquire_inner(state, PathBuf::from(home), None)
+        let home = crate::catalog::user_home().ok_or_else(|| {
+            Error::new(
+                "clipper_unavailable",
+                "No se pudo determinar HOME para bloquear Clipper",
+            )
+        })?;
+        Self::acquire_inner(state, home, None)
     }
 
     // Only Unix tests take the Clipper guard on a fixture home.

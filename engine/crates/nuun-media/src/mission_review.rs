@@ -440,9 +440,7 @@ pub(crate) fn fnmatch(name: &str, pattern: &str) -> bool {
 }
 
 fn expand(value: &str) -> PathBuf {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
+    let home = crate::catalog::user_home().unwrap_or_default();
     let path = if value == "~" {
         home
     } else if let Some(rest) = value.strip_prefix("~/") {

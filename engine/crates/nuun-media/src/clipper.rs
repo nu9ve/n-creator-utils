@@ -246,9 +246,7 @@ fn unreported_references(
 /// clipper.py `inspect(catalog, paths)`: blockers, relinks Clipper could make, and Clipper's report.
 /// `paths` maps a local asset or bundle root to its verified replacement, if any, in the caller's order.
 pub fn inspect(catalog: &Catalog, paths: &[(String, Option<String>)]) -> Result<Value> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
+    let home = crate::catalog::user_home().unwrap_or_default();
     inspect_with(&Integrations::read(catalog)?, paths, &home)
 }
 

@@ -474,10 +474,7 @@ pub fn call(params: &Value) -> Result<Value> {
         "invalid_params",
         "storage_collections accepts an empty params object.",
     )?;
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
+    let home = crate::catalog::user_home().unwrap_or_default();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64());

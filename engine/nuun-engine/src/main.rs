@@ -489,9 +489,7 @@ fn this_device(isolated: bool) -> Result<std::result::Result<String, Error>> {
 
 /// The person's home folder, where the agents keep their history (`HOME`, `USERPROFILE` on Windows).
 fn user_home() -> Result<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    nuun_media::catalog::user_home()
         .filter(|p| p.is_absolute())
         .ok_or_else(|| Error::new("internal_error", "No home folder"))
 }
