@@ -389,7 +389,10 @@ fn writes_for(
         "items_delete",
         "items_save",
     ]);
-    if macos && can_write {
+    // Downloads is `~/Downloads` (on Windows `%USERPROFILE%\Downloads`, catalog::user_home); the app hands the
+    // released tracks to its Trash or Recycle Bin, and the engine only checks they are gone. `bookmark_download`
+    // runs the executable the app chose (`yt-dlp.exe` on Windows, without a console window).
+    if (macos || windows) && can_write {
         writes.extend([
             "download_batch_plan",
             "download_batch_apply",

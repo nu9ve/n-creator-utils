@@ -7,6 +7,26 @@ use nu9ve_json::{Error, Result, require, uid};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+/// Where the downloader's own helpers (ffmpeg for `-x`) are usually installed, after the tool's own folder and
+/// before the `PATH` the engine inherited: Homebrew on macOS; WinGet's links and Scoop's shims on Windows, whose
+/// installers put `yt-dlp.exe` and `ffmpeg.exe` there without always reaching an already running app's `PATH`.
+fn tool_folders() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        let local = std::env::var_os("LOCALAPPDATA")
+            .map(|local| PathBuf::from(local).join(r"Microsoft\WinGet\Links"));
+        let scoop = crate::catalog::user_home().map(|home| home.join(r"scoop\shims"));
+        return local
+            .into_iter()
+            .chain(scoop)
+            .filter(|folder| folder.is_absolute())
+            .collect();
+    }
+    vec![
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+    ]
+}
+
 /// Download one reviewed URL in a private staging directory, then publish its outputs without replacing files.
 pub fn download(home: &Path, user_home: &Path, params: &Value) -> Result<Value> {
     let url = text(params, "url")?;
@@ -84,14 +104,19 @@ pub fn download(home: &Path, user_home: &Path, params: &Value) -> Result<Value> 
                 .parent()
                 .into_iter()
                 .map(Path::to_path_buf)
-                .chain([
-                    PathBuf::from("/opt/homebrew/bin"),
-                    PathBuf::from("/usr/local/bin"),
-                ])
+                .chain(tool_folders())
                 .chain(std::env::split_paths(&paths)),
         )
         .map_err(|err| Error::new("runtime_missing", err.to_string()))?;
-        let status = std::process::Command::new(executable)
+        let mut command = std::process::Command::new(executable);
+        // A console tool started by the windowless engine would open its own console window.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let status = command
             .env("PATH", path)
             .args(args)
             .current_dir(&staging)
