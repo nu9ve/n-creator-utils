@@ -34,6 +34,10 @@ public static class Notifier
     /// </summary>
     public static bool Install(Action<string> open)
     {
+        // The first call App makes after ThemeService.Install and before the window: the skinned controls go in here,
+        // so their dictionary is in place (and its handler first in line) before any window exists. It belongs in
+        // App.OnLaunched right after ThemeService.Install; until App calls it there, this is that point.
+        Nuun.Theming.SkinControls.Install();
         if (registered || Storage.IsQa) return registered;
         opened = open;
         try

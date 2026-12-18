@@ -7,6 +7,8 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Nu9ve.WinUI/Themes/Nu9ve.xaml" />
+                <!-- The skinned system controls (Theme\SkinControls.cs) are merged after these two, in code: their
+                     shapes depend on the skin chosen at run time and are swapped whole when it changes. -->
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
