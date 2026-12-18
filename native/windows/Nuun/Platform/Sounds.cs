@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
+using Nuun.Core.Localization;
 using Nuun.Settings;
 
 namespace Nuun.Platform;
@@ -77,7 +78,7 @@ public static class Sounds
     public static void Playback(bool playing) => playback = Math.Max(0, playback + (playing ? 1 : -1));
 
     /// <summary>The menu title that says the state (§7).</summary>
-    public static string MuteTitle => Muted ? "Activar sonidos" : "Silenciar sonidos";
+    public static string MuteTitle => Loc.T(Muted ? "Activar sonidos" : "Silenciar sonidos");
 
     /// <summary>A view's signal. Safe from any thread; it never throws.</summary>
     public static void Play(SoundCue cue)

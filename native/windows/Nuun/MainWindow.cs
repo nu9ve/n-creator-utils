@@ -11,6 +11,7 @@ using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
+using Nuun.Core.Localization;
 using Nuun.Core.Shell;
 using Nuun.Pages;
 using Nuun.Pages.FlowRun;
@@ -112,7 +113,7 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(wordmark, "nüün");
         AutomationProperties.SetHeadingLevel(wordmark, AutomationHeadingLevel.Level1);
         AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
-        AutomationProperties.SetName(navigation, "Secciones");
+        AutomationProperties.SetName(navigation, Loc.T("Secciones"));
         // One tab stop for the tabs, arrows between them (a segmented control); then the bar's actions, then the page.
         navigation.TabFocusNavigation = KeyboardNavigationMode.Once;
         navigation.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled;
@@ -276,15 +277,16 @@ public sealed partial class MainWindow : Window
         badge = attention;
         foreach (var tab in Tabs)
         {
-            var label = new TextBlock { Text = tab.Label, VerticalAlignment = VerticalAlignment.Center };
+            var tabLabel = Loc.T(tab.Label);
+            var label = new TextBlock { Text = tabLabel, VerticalAlignment = VerticalAlignment.Center };
             navLabels.Add(label);
             var content = UI.Row(5, UI.Icon(tab.Glyph, 14), label);
             if (content.Children[0] is FontIcon icon) icon.ClearValue(FontIcon.ForegroundProperty);
             if (tab.Id == "home" && attention > 0) content.Children.Add(AttentionBadge(attention));
             var toggle = new NuToggle { Content = content, IsChecked = page == tab.Id, Tag = tab.Id, AccessKey = tab.AccessKey, Padding = new Thickness(10, 4, 10, 4) };
-            var name = tab.Id == "home" && attention > 0 ? $"{tab.Label}, {attention} pendientes" : tab.Label;
+            var name = tab.Id == "home" && attention > 0 ? Loc.F("{0}, {1} pendientes", tabLabel, attention) : tabLabel;
             AutomationProperties.SetName(toggle, name);
-            UI.Describe(toggle, tab.Label, tab.Shortcut);
+            UI.Describe(toggle, tabLabel, tab.Shortcut);
             var id = tab.Id;
             toggle.Click += (_, _) =>
             {
@@ -301,7 +303,7 @@ public sealed partial class MainWindow : Window
         BuildDisks();
         if (State.Mode != WindowMode.Full && State.Mode != WindowMode.Processing)
         {
-            var catchUp = IconButton(Glyphs.CatchUp, "Poner al día…", null, CatchUp, AccessKeys.CatchUp);
+            var catchUp = IconButton(Glyphs.CatchUp, Loc.T("Poner al día…"), null, CatchUp, AccessKeys.CatchUp);
             catchUp.IsEnabled = !State.Busy;
             actions.Children.Add(catchUp);
         }
@@ -309,15 +311,15 @@ public sealed partial class MainWindow : Window
         UpdateIndicator();
         if (State.Engine.IsFixture)
         {
-            var badge = UI.Badge("Maqueta", SurfaceKind.Well);
-            ToolTipService.SetToolTip(badge, "Datos ficticios: no se lee ni se escribe ningún disco");
-            AutomationProperties.SetName(badge, "Maqueta: datos ficticios");
+            var badge = UI.Badge(Loc.T("Maqueta"), SurfaceKind.Well);
+            ToolTipService.SetToolTip(badge, Loc.T("Datos ficticios: no se lee ni se escribe ningún disco"));
+            AutomationProperties.SetName(badge, Loc.T("Maqueta: datos ficticios"));
             actions.Children.Add(badge);
         }
-        if (State.Mode == WindowMode.Full) actions.Children.Add(IconButton(Glyphs.Keyboard, "Atajos de teclado", "app.shortcuts", ShowShortcuts, AccessKeys.Shortcuts));
-        actions.Children.Add(IconButton(Glyphs.Settings, "Ajustes", "app.settings", () => OpenSettings(), AccessKeys.Settings));
+        if (State.Mode == WindowMode.Full) actions.Children.Add(IconButton(Glyphs.Keyboard, Loc.T("Atajos de teclado"), "app.shortcuts", ShowShortcuts, AccessKeys.Shortcuts));
+        actions.Children.Add(IconButton(Glyphs.Settings, Loc.T("Ajustes"), "app.settings", () => OpenSettings(), AccessKeys.Settings));
         var full = State.Mode == WindowMode.Full;
-        actions.Children.Add(IconButton(full ? Glyphs.ToCompact : Glyphs.ToFull, full ? "Vista compacta" : "Vista completa", "app.mode", ToggleMode, AccessKeys.Mode));
+        actions.Children.Add(IconButton(full ? Glyphs.ToCompact : Glyphs.ToFull, Loc.T(full ? "Vista compacta" : "Vista completa"), "app.mode", ToggleMode, AccessKeys.Mode));
         UpdateSubtitle();
         Fit(root.ActualWidth);
     }
@@ -364,11 +366,11 @@ public sealed partial class MainWindow : Window
             var row = UI.Row(4, UI.Icon(online ? Glyphs.Disk : Glyphs.DiskOff, 12, online ? "success" : "muted"),
                 new TextBlock { Text = volume.Name, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, free);
             var chip = new NuButton { Content = row, Padding = new Thickness(7, 2, 7, 2), MinHeight = 24 };
-            var role = volume.Role == VolumeRole.Archive ? "Respaldo" : "Edición";
-            var state = !online ? "desconectado" : volume.Free is null ? "conectado" : $"{Presentation.Bytes(volume.Free)} libres";
+            var role = Loc.T(volume.Role == VolumeRole.Archive ? "Respaldo" : "Edición");
+            var state = !online ? Loc.T("desconectado") : volume.Free is null ? Loc.T("conectado") : Loc.F("{0} libres", Presentation.Bytes(volume.Free));
             var detail = $"{volume.Name} · {role} · {state}";
             ToolTipService.SetToolTip(chip, detail);
-            AutomationProperties.SetName(chip, $"{detail}. Abre Discos");
+            AutomationProperties.SetName(chip, Loc.F("{0}. Abre Discos", detail));
             chip.Click += (_, _) => ShowLibrary("disks");
             disks.Children.Add(chip);
         }
@@ -397,19 +399,19 @@ public sealed partial class MainWindow : Window
         if (!busy && operation is null) { indicator.Visibility = Visibility.Collapsed; return; }
         indicator.Visibility = Visibility.Visible;
         var text = busy
-            ? State.Progress is { } p ? $"{p.Verb} · {p.Fraction:P0}" : "Copiando…"
+            ? State.Progress is { } p ? $"{p.Verb} · {p.Fraction:P0}" : Loc.T("Copiando…")
             : operation!;
         var ring = new ProgressRing { IsActive = true, Width = 16, Height = 16, IsIndeterminate = !busy || State.Progress is null };
         if (busy && State.Progress is { } progress) { ring.IsIndeterminate = false; ring.Maximum = 1; ring.Value = progress.Fraction; }
         var label = new TextBlock { Text = text, FontSize = 12, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         var open = new NuButton { Content = UI.Row(6, ring, label), Padding = new Thickness(8, 2, 8, 2), MinHeight = 26 };
         AutomationProperties.SetName(open, text);
-        ToolTipService.SetToolTip(open, busy ? "Ver el ingreso" : text);
+        ToolTipService.SetToolTip(open, busy ? Loc.T("Ver el ingreso") : text);
         open.Click += (_, _) => { if (busy) Navigate("ingest"); };
         indicator.Children.Add(open);
         if (busy && State.Mode != WindowMode.Processing)
         {
-            var cancel = UI.Button("Cancelar", State.Cancel, shortcut: "ingest.cancel");
+            var cancel = UI.Button(Loc.T("Cancelar"), State.Cancel, shortcut: "ingest.cancel");
             cancel.AccessKey = AccessKeys.Cancel;
             cancel.Padding = new Thickness(8, 2, 8, 2);
             cancel.MinHeight = 26;
@@ -420,12 +422,12 @@ public sealed partial class MainWindow : Window
     /// <summary>The subtitle says where the window is: the page in full, the ingest step in compact, the run in processing.</summary>
     void UpdateSubtitle()
     {
-        subtitle.Text = State.Mode switch
+        subtitle.Text = Loc.T(State.Mode switch
         {
             WindowMode.Compact => State.Step switch { IngestStep.Flow => "Flujo", IngestStep.Result => "Resultado", _ => "Entrada" },
             WindowMode.Processing => "Aplicando",
             _ => page switch { "ingest" => "Ingreso", "flows" => "Flujos", "library" => "Biblioteca", "about" => "Acerca de", _ => "Inicio" },
-        };
+        });
     }
 
     /// <summary>windows-app-v1 §1: the bar gives way step by step with a pure, tested rule (TitleBarFit).</summary>
@@ -620,12 +622,12 @@ public sealed partial class MainWindow : Window
     {
         if (CatchUpState.Run is not { Choosing: { } id } run) { choosingBar.Child = null; return; }
         var title = CatchUpState.StepItems().FirstOrDefault(i => i.Id == id)?.Title ?? run.Title;
-        var back = UI.Button("Volver al recorrido", () => CatchUpState.ReturnToRun(this), glyph: Glyphs.Up);
-        var add = UI.Button("Agregar al recorrido", () => _ = CatchUpState.AddChosenPlanAsync(State, this), prominent: true, glyph: Glyphs.Add);
+        var back = UI.Button(Loc.T("Volver al recorrido"), () => CatchUpState.ReturnToRun(this), glyph: Glyphs.Up);
+        var add = UI.Button(Loc.T("Agregar al recorrido"), () => _ = CatchUpState.AddChosenPlanAsync(State, this), prominent: true, glyph: Glyphs.Add);
         add.IsEnabled = State.Plan?.Document is { Length: > 0 } && !State.Busy && !CatchUpState.Updating;
         var line = UI.Text(add.IsEnabled
-            ? $"Elegir · {title}: el plan está revisado. «Agregar al recorrido» lo lleva a Revisar."
-            : $"Elegir · {title}: elige la fuente y revisa su plan; luego «Agregar al recorrido».", TextRole.Muted, 12);
+            ? Loc.F("Elegir · {0}: el plan está revisado. «Agregar al recorrido» lo lleva a Revisar.", title)
+            : Loc.F("Elegir · {0}: elige la fuente y revisa su plan; luego «Agregar al recorrido».", title), TextRole.Muted, 12);
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         line.VerticalAlignment = VerticalAlignment.Center;
         var row = UI.Columns((UI.Row(Space.S8, UI.Icon(Glyphs.CatchUp, 14, "accentText"), line), new GridLength(1, GridUnitType.Star)),
@@ -633,7 +635,7 @@ public sealed partial class MainWindow : Window
         var gutter = WindowLayout.Gutter(root.ActualWidth > 0 ? root.ActualWidth : 1180);
         choosingBar.Margin = new Thickness(gutter, Space.S8, gutter, 0);
         choosingBar.Child = UI.Surface(SurfaceKind.Well, row, Space.S8);
-        AutomationProperties.SetName(choosingBar, "Recorrido «Poner al día»: elegir");
+        AutomationProperties.SetName(choosingBar, Loc.T("Recorrido «Poner al día»: elegir"));
     }
 
     /// <summary>
@@ -856,7 +858,7 @@ public sealed partial class MainWindow : Window
             case "app.toggle_sounds":
                 // nu9ve-sound-v1 §7: the same toggle as the tray's «Silenciar sonidos».
                 Sounds.ToggleMuted();
-                State.Notify(Sounds.Muted ? "Sonidos silenciados (Ctrl+Alt+S para activarlos)" : "Sonidos activados");
+                State.Notify(Loc.T(Sounds.Muted ? "Sonidos silenciados (Ctrl+Alt+S para activarlos)" : "Sonidos activados"));
                 return true;
             case "app.fullscreen":
                 AppWindow.SetPresenter(AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen);
@@ -883,7 +885,7 @@ public sealed partial class MainWindow : Window
 
     bool Unavailable(string id)
     {
-        State.Report($"«{ShortcutCatalog.Get(id).Title}» no está disponible ahora");
+        State.Report(Loc.F("«{0}» no está disponible ahora", ShortcutCatalog.Localized(ShortcutCatalog.Get(id)).Title));
         return true;
     }
 
@@ -906,7 +908,7 @@ public sealed partial class MainWindow : Window
     public async void ShowShortcuts()
     {
         var list = UI.Column(4);
-        foreach (var group in ShortcutCatalog.All.GroupBy(s => s.Group))
+        foreach (var group in ShortcutCatalog.All.Select(ShortcutCatalog.Localized).GroupBy(s => s.Group))
         {
             list.Children.Add(SectionHeader.Build(group.Key));
             foreach (var shortcut in group)
@@ -919,7 +921,7 @@ public sealed partial class MainWindow : Window
         }
         var dialog = new SkinDialog(root.XamlRoot)
         {
-            Title = "Atajos de teclado", CloseButtonText = "Cerrar", DefaultButton = ContentDialogButton.Close,
+            Title = Loc.T("Atajos de teclado"), CloseButtonText = Loc.T("Cerrar"), DefaultButton = ContentDialogButton.Close,
             Content = new ScrollViewer { Content = list, MaxHeight = 460 },
         };
         await dialog.ShowSafelyAsync();
@@ -941,7 +943,7 @@ sealed class ProcessingView
     readonly Grid host = new();
     readonly TextBlock verb = UI.Text("", TextRole.Heading, 17);
     readonly TextBlock file = UI.Text("", TextRole.Muted, 12);
-    readonly ProgressBar bar = UI.Meter(0, "Progreso total", "info");
+    readonly ProgressBar bar = UI.Meter(0, Loc.T("Progreso total"), "info");
     readonly TextBlock numbers = UI.Text("", TextRole.Mono, 11);
     readonly TextBlock log = UI.Text("", TextRole.Mono, 11);
     readonly ScrollViewer logScroll;
@@ -963,15 +965,15 @@ sealed class ProcessingView
         numbers.HorizontalAlignment = HorizontalAlignment.Center;
         bar.Height = 8;
         logScroll = new ScrollViewer { Content = log, Visibility = showDetails ? Visibility.Visible : Visibility.Collapsed };
-        stop = UI.Button("Detener", state.Cancel, destructive: true, shortcut: "ingest.cancel");
-        details = UI.Toggle("Detalles", showDetails, () => { }, Glyphs.Details);
+        stop = UI.Button(Loc.T("Detener"), state.Cancel, destructive: true, shortcut: "ingest.cancel");
+        details = UI.Toggle(Loc.T("Detalles"), showDetails, () => { }, Glyphs.Details);
         details.Click += (_, _) =>
         {
             var on = details.IsChecked == true;
             logScroll.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             shell.SetProcessingDetails(on);
         };
-        var back = UI.Button("Volver", shell.LeaveProcessing);
+        var back = UI.Button(Loc.T("Volver"), shell.LeaveProcessing);
         var buttons = UI.Row(Space.S8, details, back, stop);
         buttons.HorizontalAlignment = HorizontalAlignment.Center;
 
@@ -989,12 +991,12 @@ sealed class ProcessingView
     public void Update()
     {
         var progress = state.Progress;
-        verb.Text = progress is null ? "Esperando el siguiente paso…" : progress.Verb.Length > 0 ? progress.Verb : "Preparando";
-        file.Text = progress?.CurrentFile ?? (progress is null ? "" : $"{progress.FilesDone} de {progress.FilesTotal} archivos");
+        verb.Text = progress is null ? Loc.T("Esperando el siguiente paso…") : progress.Verb.Length > 0 ? progress.Verb : Loc.T("Preparando");
+        file.Text = progress?.CurrentFile ?? (progress is null ? "" : Loc.F("{0} de {1} archivos", progress.FilesDone, progress.FilesTotal));
         bar.Value = progress?.Fraction ?? 0;
-        AutomationProperties.SetName(bar, $"Progreso total {(progress?.Fraction ?? 0):P0}");
-        numbers.Text = progress is null ? "" : $"{progress.Fraction:P0} · {Presentation.Bytes(progress.OverallDone)} de {Presentation.Bytes(progress.OverallTotal)}";
-        log.Text = progress is null || progress.Log.Count == 0 ? "Sin pasos todavía." : string.Join("\n", progress.Log);
+        AutomationProperties.SetName(bar, Loc.F("Progreso total {0:P0}", progress?.Fraction ?? 0));
+        numbers.Text = progress is null ? "" : Loc.F("{0:P0} · {1} de {2}", progress.Fraction, Presentation.Bytes(progress.OverallDone), Presentation.Bytes(progress.OverallTotal));
+        log.Text = progress is null || progress.Log.Count == 0 ? Loc.T("Sin pasos todavía.") : string.Join("\n", progress.Log);
         var running = state.Busy && progress is { Finished: false };
         animation.Running = running;
         stop.IsEnabled = running;

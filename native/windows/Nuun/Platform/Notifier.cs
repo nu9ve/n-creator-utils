@@ -1,6 +1,7 @@
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 using Nu9ve.WinUI;
+using Nuun.Core.Localization;
 
 namespace Nuun.Platform;
 
@@ -82,7 +83,7 @@ public static class Notifier
             }
             sent.Enqueue(now);
             var clean = Clean(body.Length == 0 ? title : body, BodyLimit);
-            line = held == 0 ? clean : $"{clean}\n{(held == 1 ? "1 aviso retenido" : $"{held} avisos retenidos")} en la última hora.";
+            line = held == 0 ? clean : clean + "\n" + Loc.Count(held, "{0} aviso retenido en la última hora.", "{0} avisos retenidos en la última hora.");
             held = 0;
         }
         try

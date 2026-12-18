@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Nu9ve.WinUI.Controls;
+using Nuun.Core.Localization;
 using Nuun.Core.Shell;
 using Nuun.Ui;
 using Windows.ApplicationModel.DataTransfer;
@@ -18,12 +19,12 @@ public static class AboutView
         var version = MainWindow.Version.Split('+')[0];
         var facts = Facts(state, version);
         var report = Presentation.AboutReport(version, BuildId()) + "\n" + string.Join("\n", facts.Select(f => $"{f.Label}: {f.Value}"));
-        var copy = UI.Button("Copiar versión", () =>
+        var copy = UI.Button(Loc.T("Copiar versión"), () =>
         {
             var package = new DataPackage();
             package.SetText(report);
             Clipboard.SetContent(package);
-            state.Notify("Versión copiada");
+            state.Notify(Loc.T("Versión copiada"));
         }, glyph: "\uE8C8");
         var table = UI.Column(Space.S4);
         foreach (var (label, value) in facts)
@@ -35,34 +36,34 @@ public static class AboutView
         }
         var column = UI.Column(Space.S12,
             UI.Text("nüün", TextRole.Display, 44),
-            UI.Text("Una multiherramienta para creadores: organiza archivos, almacenamiento y pequeños flujos.", TextRole.Body),
-            UI.Text($"Versión {version} ({BuildId()}) · Windows", TextRole.Muted),
+            UI.Text(Loc.T("Una multiherramienta para creadores: organiza archivos, almacenamiento y pequeños flujos."), TextRole.Body),
+            UI.Text(Loc.F("Versión {0} ({1}) · Windows", version, BuildId()), TextRole.Muted),
             table,
             copy,
             UI.Rule(),
-            UI.Text("Parte de la suite nu9ve: nüün (suizo alemán, «nueve»), curado, kyu, nove, neuf, Stalker, Clipper, SoundShop, Fractos.", TextRole.Muted, 12),
-            UI.Text("Código: github.com/nu9ve/n-creator-utils · © nu9ve", TextRole.Muted, 12),
-            UI.Text("Atribuciones: Windows App SDK y .NET (MIT, Microsoft). Iconos: Segoe Fluent Icons del sistema.", TextRole.Muted, 12));
+            UI.Text(Loc.T("Parte de la suite nu9ve: nüün (suizo alemán, «nueve»), curado, kyu, nove, neuf, Stalker, Clipper, SoundShop, Fractos."), TextRole.Muted, 12),
+            UI.Text(Loc.T("Código: github.com/nu9ve/n-creator-utils · © nu9ve"), TextRole.Muted, 12),
+            UI.Text(Loc.T("Atribuciones: Windows App SDK y .NET (MIT, Microsoft). Iconos: Segoe Fluent Icons del sistema."), TextRole.Muted, 12));
         return PageScaffold.Build(column, null, 640);
     }
 
     static IReadOnlyList<(string Label, string Value)> Facts(AppState state, string version) =>
     [
-        ("Versión", version),
+        (Loc.T("Versión"), version),
         ("Build", BuildId()),
-        ("Paquete", PackageIdentity()),
-        ("Sistema", $"{RuntimeInformation.OSDescription} · {RuntimeInformation.OSArchitecture}"),
+        (Loc.T("Paquete"), PackageIdentity()),
+        (Loc.T("Sistema"), $"{RuntimeInformation.OSDescription} · {RuntimeInformation.OSArchitecture}"),
         ("Runtime", $"{RuntimeInformation.FrameworkDescription} · Windows App SDK 1.8"),
-        ("Motor", state.Engine.IsFixture ? "maqueta (datos ficticios)" : state.RustBinary ?? "—"),
-        ("Estado", state.StateDirectory ?? "el del motor, por omisión"),
+        (Loc.T("Motor"), state.Engine.IsFixture ? Loc.T("maqueta (datos ficticios)") : state.RustBinary ?? "—"),
+        (Loc.T("Estado"), state.StateDirectory ?? Loc.T("el del motor, por omisión")),
     ];
 
     /// <summary>The MSIX identity when the app runs packaged; an unpackaged build has none and says so.</summary>
     static string PackageIdentity()
     {
         try { return Windows.ApplicationModel.Package.Current.Id.FullName; }
-        catch (InvalidOperationException) { return "sin empaquetar"; }
-        catch (COMException) { return "sin empaquetar"; }
+        catch (InvalidOperationException) { return Loc.T("sin empaquetar"); }
+        catch (COMException) { return Loc.T("sin empaquetar"); }
     }
 
     static string BuildId()

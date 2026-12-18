@@ -40,6 +40,8 @@ public partial class App : Application
     {
         // The words first: every page asks Loc while it builds (Ajustes → Idioma; a change applies on the next launch).
         Nuun.Core.Localization.Loc.Initialize(Nuun.Settings.AppPreferences.Language);
+        // Tooltips and the Ctrl+/ panel read the shortcuts in that language (Program set the Spanish catalog before Loc).
+        Nu9ve.WinUI.Controls.UI.Shortcuts = Nuun.Core.Shell.ShortcutCatalog.Find;
         // Theme brushes exist before the window resolves them. Application.Resources is not ready in the constructor.
         ThemeService.Current.Install(Resources, NuunTheme.Defaults);
         if (Storage.IsQa && ThemeSkinInfo.FromId(Program.RequestedSkin) is { } skin)
@@ -88,8 +90,8 @@ public partial class App : Application
         if (working && !toldStillWorking)
         {
             toldStillWorking = true;
-            Notifier.Show("nüün sigue trabajando",
-                "La ventana se cerró y la operación continúa. Ábrela o cancélala desde el ícono del área de notificación.", "open");
+            Notifier.Show(Nuun.Core.Localization.Loc.T("nüün sigue trabajando"),
+                Nuun.Core.Localization.Loc.T("La ventana se cerró y la operación continúa. Ábrela o cancélala desde el ícono del área de notificación."), "open");
         }
     }
 

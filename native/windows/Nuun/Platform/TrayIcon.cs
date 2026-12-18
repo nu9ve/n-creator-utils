@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Nu9ve.WinUI;
+using Nuun.Core.Localization;
 
 namespace Nuun.Platform;
 
@@ -103,11 +104,11 @@ public sealed unsafe class TrayIcon : IDisposable
         if (state.Busy)
             return state.Progress is { } progress && progress.Verb.Length > 0
                 ? $"nüün … {progress.Verb} · {progress.Fraction:P0}"
-                : "nüün … copiando";
+                : "nüün … " + Loc.T("copiando");
         if (state.Operation is { } doing) return $"nüün … {doing}";
         var attention = state.Attention;
-        if (attention > 0) return attention == 1 ? "nüün • 1 pendiente" : $"nüün • {attention} pendientes";
-        return Sounds.Muted ? "nüün · sonidos silenciados" : "nüün";
+        if (attention > 0) return "nüün • " + Loc.Count(attention, "{0} pendiente", "{0} pendientes");
+        return Sounds.Muted ? "nüün · " + Loc.T("sonidos silenciados") : "nüün";
     }
 
     Win32.NOTIFYICONDATAW Data(uint flags)
@@ -179,14 +180,14 @@ public sealed unsafe class TrayIcon : IDisposable
         try
         {
             var busy = shell.State.Busy;
-            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Open), "Abrir nüün…");
-            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Importer), "Importador rápido…");
+            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Open), Loc.T("Abrir nüün…"));
+            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Importer), Loc.T("Importador rápido…"));
             // The catalog's «Cancelar operación» (ingest.cancel): only while a copy runs; it pauses at a recoverable point.
-            Win32.AppendMenuW(menu, busy ? Win32.MF_STRING : Win32.MF_GRAYED, Id(Command.Cancel), "Cancelar operación");
+            Win32.AppendMenuW(menu, busy ? Win32.MF_STRING : Win32.MF_GRAYED, Id(Command.Cancel), Loc.T("Cancelar operación"));
             Win32.AppendMenuW(menu, Win32.MF_SEPARATOR, 0, null);
-            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Settings), "Ajustes…");
+            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Settings), Loc.T("Ajustes…"));
             Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Mute), Sounds.MuteTitle + "\tCtrl+Alt+S");
-            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Quit), busy ? "Salir (pausa la copia)" : "Salir");
+            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Quit), Loc.T(busy ? "Salir (pausa la copia)" : "Salir"));
             Win32.SetMenuDefaultItem(menu, (uint)Command.Open, 0);
             // KB135788: the menu closes when focus leaves only if its owner is in front, and WM_NULL after it.
             Win32.SetForegroundWindow(window);

@@ -1,5 +1,6 @@
 using Microsoft.Windows.AppLifecycle;
 using Microsoft.Windows.AppNotifications;
+using Nuun.Core.Localization;
 using Nuun.Core.Shell;
 using Nuun.Pages;
 using Windows.ApplicationModel.Activation;
@@ -172,7 +173,7 @@ public static class Activation
 
     static void Note(MainWindow shell, string? note)
     {
-        if (note?.Trim() is { Length: > 0 } text) shell.State.Notify("Nota del agente: " + text);
+        if (note?.Trim() is { Length: > 0 } text) shell.State.Notify(Loc.F("Nota del agente: {0}", text));
     }
 
     static (string Place, string? Part) Split(string target)

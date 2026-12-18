@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
+using Nuun.Core.Localization;
 
 namespace Nuun.Ui;
 
@@ -53,8 +54,8 @@ public static class Banner
                 Padding = new Thickness(6), MinWidth = 0, MinHeight = 0, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Top, Foreground = theme.Brush("ink"),
             };
-            AutomationProperties.SetName(close, "Descartar");
-            ToolTipService.SetToolTip(close, "Descartar");
+            AutomationProperties.SetName(close, Loc.T("Descartar"));
+            ToolTipService.SetToolTip(close, Loc.T("Descartar"));
             close.Click += (_, _) => onDismiss();
             Grid.SetColumn(close, 2);
             grid.Children.Add(close);
@@ -74,7 +75,7 @@ public static class Banner
         void OnTheme(bool _) { Paint(); border.CornerRadius = Space.Banner; }
         border.Loaded += (_, _) => ThemeService.Current.Changed += OnTheme;
         border.Unloaded += (_, _) => ThemeService.Current.Changed -= OnTheme;
-        AutomationProperties.SetName(border, $"{spoken}: {text}");
+        AutomationProperties.SetName(border, $"{Loc.T(spoken)}: {text}");
         AutomationProperties.SetLiveSetting(border, tone is BannerTone.Danger or BannerTone.Warning ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
         return border;
     }

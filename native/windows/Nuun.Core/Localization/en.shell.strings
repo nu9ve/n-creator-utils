@@ -1,0 +1,99 @@
+/* English for the Windows window itself: the bar, processing, Acerca de, banners and dialogs, the notification area,
+   notices, the shortcut catalog and the engine-code words of Nuun.Core/Shell/Presentation.cs. Keys are the Spanish
+   source strings exactly as written in the C# code, with .NET placeholders ({0}, {1}…). Only what the Mac's
+   Localizable.strings does not already say the same way. See Nuun.Core/Localization/Loc.cs. */
+
+/* ----- Barra de la ventana ----- */
+"Secciones" = "Sections";
+"{0}, {1} pendientes" = "{0}, {1} pending";
+"Maqueta" = "Mock-up";
+"Datos ficticios: no se lee ni se escribe ningún disco" = "Sample data: no disk is read or written";
+"Maqueta: datos ficticios" = "Mock-up: sample data";
+"Atajos de teclado" = "Keyboard shortcuts";
+"Vista compacta" = "Compact view";
+"Vista completa" = "Full view";
+"conectado" = "connected";
+"{0}. Abre Discos" = "{0}. Opens Disks";
+"Copiando…" = "Copying…";
+"Ver el ingreso" = "Show the ingest";
+"Aplicando" = "Applying";
+"Acerca de" = "About";
+"Elegir · {0}: el plan está revisado. «Agregar al recorrido» lo lleva a Revisar." = "Choose · {0}: the plan is reviewed. “Add to the run” takes it to Review.";
+"Elegir · {0}: elige la fuente y revisa su plan; luego «Agregar al recorrido»." = "Choose · {0}: choose the source and review its plan; then “Add to the run”.";
+"Recorrido «Poner al día»: elegir" = "“Catch up” run: choose";
+"Sonidos silenciados (Ctrl+Alt+S para activarlos)" = "Sounds muted (Ctrl+Alt+S to turn them on)";
+"Sonidos activados" = "Sounds on";
+"«{0}» no está disponible ahora" = "“{0}” is not available now";
+
+/* ----- Ventana processing ----- */
+"Progreso total" = "Overall progress";
+"Progreso total {0:P0}" = "Overall progress {0:P0}";
+"Esperando el siguiente paso…" = "Waiting for the next step…";
+"Preparando" = "Preparing";
+"{0} de {1} archivos" = "{0} of {1} files";
+"{0:P0} · {1} de {2}" = "{0:P0} · {1} of {2}";
+"Sin pasos todavía." = "No steps yet.";
+
+/* ----- Acerca de ----- */
+"Copiar versión" = "Copy version";
+"Versión copiada" = "Version copied";
+"Una multiherramienta para creadores: organiza archivos, almacenamiento y pequeños flujos." = "A multitool for creators: organizes files, storage and small flows.";
+"Versión {0} ({1}) · Windows" = "Version {0} ({1}) · Windows";
+"Parte de la suite nu9ve: nüün (suizo alemán, «nueve»), curado, kyu, nove, neuf, Stalker, Clipper, SoundShop, Fractos." = "Part of the nu9ve suite: nüün (Swiss German, “nine”), curado, kyu, nove, neuf, Stalker, Clipper, SoundShop, Fractos.";
+"Código: github.com/nu9ve/n-creator-utils · © nu9ve" = "Code: github.com/nu9ve/n-creator-utils · © nu9ve";
+"Atribuciones: Windows App SDK y .NET (MIT, Microsoft). Iconos: Segoe Fluent Icons del sistema." = "Attributions: Windows App SDK and .NET (MIT, Microsoft). Icons: the system's Segoe Fluent Icons.";
+"Versión" = "Version";
+"Paquete" = "Package";
+"Build" = "Build";
+"Runtime" = "Runtime";
+"maqueta (datos ficticios)" = "mock-up (sample data)";
+"el del motor, por omisión" = "the engine's, by default";
+"sin empaquetar" = "not packaged";
+
+/* ----- Área de notificación y avisos ----- */
+"copiando" = "copying";
+"{0} pendiente" = "{0} pending";
+"sonidos silenciados" = "sounds muted";
+"nüün sigue trabajando" = "nüün is still working";
+"La ventana se cerró y la operación continúa. Ábrela o cancélala desde el ícono del área de notificación." = "The window closed and the operation goes on. Open or cancel it from the icon in the notification area.";
+"{0} aviso retenido en la última hora." = "{0} notice held in the last hour.";
+"{0} avisos retenidos en la última hora." = "{0} notices held in the last hour.";
+
+/* ----- Atajos (grupos y ayuda; los títulos usan TitleEn del catálogo) ----- */
+"nüün" = "nüün";
+"Abre Ajustes en su ventana, en la última sección." = "Opens Settings in its window, on the last section.";
+"Todos los atajos, por tarea." = "Every shortcut, by task.";
+"Guía de uso y almacenamiento." = "Usage and storage guide.";
+"Silencia o activa los sonidos de la interfaz." = "Mutes or turns on the interface sounds.";
+"Empieza otra vez desde Entrada." = "Starts again from Input.";
+"Abre Ingreso y elige una carpeta de origen." = "Opens Ingest and chooses a source folder.";
+"Sólo la SD elegida y sin operaciones en curso." = "Only the chosen SD and with no operation running.";
+"Pendientes, Poner al día, Luces y Notas rápidas." = "Pending, Catch up, Lights and Quick notes.";
+"Entrada → Flujo → Resultado para una fuente." = "Input → Flow → Result for one source.";
+"Biblioteca → Archivos: los respaldos y sus copias." = "Library → Files: the backups and their copies.";
+"Biblioteca → Actividad: trabajos, reanudar y avisos." = "Library → Activity: jobs, resume and alerts.";
+"Biblioteca → Discos: qué ocupa cada disco." = "Library → Disks: what takes up each disk.";
+"Lo que la receta reconoce y qué hace cada flujo." = "What the recipe recognizes and what each flow does.";
+"Cambia el tamaño sin perder lo que estás editando." = "Changes the size without losing what you are editing.";
+"Entra o sale de pantalla completa." = "Enters or leaves full screen.";
+"Vuelve un paso sin perder la selección." = "Goes back a step without losing the selection.";
+"Avanza si el paso actual está completo." = "Moves on if the current step is complete.";
+"Pide al motor el plan; no copia nada." = "Asks the engine for the plan; copies nothing.";
+"Autoriza el plan mostrado y su limpieza verificada." = "Authorizes the plan shown and its verified cleanup.";
+"Pausa en el siguiente punto recuperable; lo verificado queda." = "Pauses at the next recoverable point; what is verified stays.";
+
+/* ----- Palabras del motor por su código (Presentation.cs) ----- */
+"Respaldar, retirar clips y formatear en la cámara" = "Back up, remove clips and format in the camera";
+"Preparar lote de sesiones Stalker" = "Prepare a batch of Stalker sessions";
+"Audio: respaldo y copia en el disco de trabajo" = "Audio: backup and copy on the work disk";
+"DJI: elegir dron, 360 o acción antes de planear" = "DJI: choose drone, 360 or action before planning";
+"Retira clips verificados, conserva índices; formato en cámara" = "Removes verified clips, keeps indexes; format in the camera";
+"Limpieza tras verificar los destinos requeridos" = "Cleanup after verifying the required destinations";
+"En pausa" = "Paused";
+"Borrador" = "Draft";
+"Formatear en la cámara y volver a conectar" = "Format in the camera and connect again";
+"Completado" = "Completed";
+"En pausa · se puede reanudar" = "Paused · can be resumed";
+"Se detuvo con error · revisar y reanudar" = "Stopped with an error · review and resume";
+"Interrumpido · se puede reanudar" = "Interrupted · can be resumed";
+"Planeado, sin empezar" = "Planned, not started";

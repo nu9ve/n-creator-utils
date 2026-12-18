@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
+using Nuun.Core.Localization;
 
 namespace Nuun.Ui;
 
@@ -27,7 +28,7 @@ public partial class SkinDialog : ContentDialog
         CornerRadius = new CornerRadius(SheetRadius(theme.Roles.Skin));
         FontFamily = theme.UiFont;
         DefaultButton = ContentDialogButton.Primary;
-        CloseButtonText = "Cancelar";
+        CloseButtonText = Loc.T("Cancelar");
     }
 
     /// <summary>Sheet radius by skin (Mac `ThemeSkin` «Hoja»).</summary>
@@ -61,7 +62,7 @@ public partial class SkinDialog : ContentDialog
     public static async Task InformAsync(XamlRoot root, string title, string message)
     {
         var text = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = ThemeService.Current.Brush("ink"), MaxWidth = 460, IsTextSelectionEnabled = true };
-        var dialog = new SkinDialog(root) { Title = title, Content = text, CloseButtonText = "Cerrar", DefaultButton = ContentDialogButton.Close };
+        var dialog = new SkinDialog(root) { Title = title, Content = text, CloseButtonText = Loc.T("Cerrar"), DefaultButton = ContentDialogButton.Close };
         await dialog.ShowSafelyAsync();
     }
 }

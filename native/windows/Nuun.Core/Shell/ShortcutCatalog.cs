@@ -1,4 +1,5 @@
 using Nu9ve.Shell;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Shell;
 
@@ -42,6 +43,17 @@ public static class ShortcutCatalog
     ];
 
     public static Shortcut Get(string id) => All.Single(s => s.Id == id);
+
+    /// <summary>
+    /// The shortcut in the window's language: its own English title (<see cref="Shortcut.TitleEn"/>), and its group and
+    /// help through <see cref="Loc"/>. The catalog keeps the Spanish; tooltips, the Ctrl+/ panel and «no disponible» read this.
+    /// </summary>
+    public static Shortcut Localized(Shortcut shortcut) => Loc.English
+        ? shortcut with { Title = shortcut.TitleEn, Group = Loc.T(shortcut.Group), Help = Loc.T(shortcut.Help) }
+        : shortcut;
+
+    /// <summary>The shortcut by id, localized, or null: what <c>UI.Shortcuts</c> reads for every tooltip.</summary>
+    public static Shortcut? Find(string id) => All.FirstOrDefault(s => s.Id == id) is { } found ? Localized(found) : null;
 
     public static IReadOnlyList<KeyChord> Reserved => ShortcutRules.Reserved;
 
