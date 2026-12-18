@@ -54,6 +54,12 @@ public static class AppPreferences
     /// </summary>
     public static bool KeepInTray { get => Flag("keepInTray", true); set => Set("keepInTray", value); }
 
+    // ----- Flujos → Finales: the Clipper retirement at closeout (Mac `retireClipperWithCloseout` and siblings). -----
+
+    public static bool RetireClipperWithCloseout { get => Flag("retireClipperWithCloseout", false); set => Set("retireClipperWithCloseout", value); }
+    public static bool RetireClipperAfterPublication { get => Flag("retireClipperAfterPublication", false); set => Set("retireClipperAfterPublication", value); }
+    public static bool TrashEditorWithCloseout { get => Flag("trashEditorWithCloseout", false); set => Set("trashEditorWithCloseout", value); }
+
     // ----- Sound (nu9ve-sound-v1 §7). On and off is `interfaceSounds` in the theme record; these are the levels. -----
 
     /// <summary>«Volumen general», 0…1; 60 % by default (§7).</summary>
