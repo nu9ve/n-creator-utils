@@ -591,6 +591,10 @@ public static class CatchUpState
             case StepAction.Job:
                 shell.ShowLibrary("activity");
                 break;
+            case StepAction.Suite when !item.IsConversations && item.Payload is { } suggestion:
+                // Mac openWorkCopy: «Copiar al otro disco» with its source, destination and paths already chosen.
+                Nuun.Pages.Disks.WorkCopyView.Open(state, shell, suggestion);
+                break;
             case StepAction.Suite:
                 shell.ShowLibrary("disks");
                 break;

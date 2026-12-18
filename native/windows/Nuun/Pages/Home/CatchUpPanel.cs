@@ -124,6 +124,10 @@ public static class CatchUpPanel
         items.Add(include);
         if (item.Blocked is { } reason) items.Add(LibraryKit.Unavailable("Bloqueado", Glyphs.Info, reason));
 
+        // Mac openCatchupItem: a copy between work disks opens «Copiar al otro disco» prefilled with the suggestion.
+        if (item.Action == StepAction.Suite && !item.IsConversations && item.Payload is { } suggestion)
+            items.Add(LibraryKit.Item("Copiar al otro disco…", () => Nuun.Pages.Disks.WorkCopyView.Open(state, shell, suggestion), "\uE8C8",
+                enabled: item.Blocked is null && !state.Busy));
         items.Add(Content(shell, item));
         if (item.Action == StepAction.Card)
         {

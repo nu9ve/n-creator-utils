@@ -145,7 +145,7 @@ public static class FlowRunView
         else if (item.Blocked is null && stepState != StepState.Outside)
             actions.Children.Add(UI.Button("Abrir", () => CatchUpState.OpenStep(item.Id), glyph: Glyphs.Details));
         else if (stepState == StepState.Outside)
-            actions.Children.Add(UI.Button(item.Label, () => CatchUpState.Prepare(state, shell, item)));
+            actions.Children.Add(UI.Button(item.Action == StepAction.Suite ? "Copiar al otro disco…" : item.Label, () => CatchUpState.Prepare(state, shell, item)));
         actions.Children.Add(LibraryKit.IconButton(Glyphs.Cancel, $"Quitar «{item.Title}» del recorrido",
             () => _ = CatchUpState.SetIncludedAsync(state, item, false)));
 
@@ -305,7 +305,7 @@ public static class FlowRunView
                     StepAction.Work => "Lee las copias pendientes y prepara su plan al disco de trabajo.",
                     _ => "Necesita un plan antes de aplicar.",
                 },
-                StepState.Outside => item.Action == StepAction.Job ? "Se atiende en Biblioteca → Actividad." : "Se revisa en Biblioteca → Discos.",
+                StepState.Outside => item.Action == StepAction.Job ? "Se atiende en Biblioteca → Actividad." : "Se copia en «Copiar al otro disco», en Biblioteca → Discos.",
                 StepState.Blocked => item.Blocked ?? "No se puede preparar desde aquí.",
                 _ => "Sin plan todavía.",
             }, "muted");
