@@ -37,7 +37,8 @@ regex.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
-# Cooperative cancellation of one-shot workers through a named event (interrupt.rs), as nove signals its host.
+# Cooperative cancellation of one-shot workers through a named event (interrupt.rs), as nove signals its host;
+# safe removal of a card (volumes/eject.rs) and the disk index walk (storage/write.rs).
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 

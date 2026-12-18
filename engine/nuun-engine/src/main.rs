@@ -425,10 +425,11 @@ fn writes_for(
         // Copies between suite work disks (docs/contracts/suite-work-copy-v1.md).
         writes.extend(["work_copy_plan", "work_copy_apply"]);
         writes.push("missions_archived_apply");
-        // Ported to the Windows backend too (docs/features/windows-parity.md §4): the folder backups (`living`)
-        // and the conversations that ride on them.
+        // Ported to the Windows backend too (docs/features/windows-parity.md §4): the safe eject of a card (Plug and
+        // Play removal), the folder backups (`living`) and the conversations that ride on them.
         if macos || windows {
             writes.extend([
+                "eject_card",
                 "living_plan",
                 "living_apply",
                 "conversations_backup_plan",
@@ -439,7 +440,6 @@ fn writes_for(
         }
         if macos {
             writes.extend([
-                "eject_card",
                 "storage_scan",
                 "storage_compare",
                 "missions_incorporate",

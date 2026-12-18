@@ -412,6 +412,10 @@ impl MacBackend {
     }
 }
 
+/// Safe removal of a card through the Plug and Play manager (`eject_card` on Windows).
+#[cfg(windows)]
+mod eject;
+
 /// The real backend on Windows. It compiles everywhere; only `platform_backend` decides where it is used.
 pub struct WindowsBackend {
     home: PathBuf,
@@ -460,6 +464,43 @@ impl Backend for WindowsBackend {
             "Volume disconnected or root changed",
         )?;
         Ok(token.clone())
+    }
+
+    /// The same checks as macOS right before ejecting (a removable card at its root, with the identity the person
+    /// chose), then the system's safe removal of its one physical disk. A program with a file open on the card
+    /// vetoes it and nothing is removed.
+    #[cfg(windows)]
+    fn eject(&self, root: &Path, expected: &Value) -> Result<()> {
+        let current = self.describe(root, true)?;
+        validate_card(root, &current)?;
+        require(
+            &card_identity(&current) == expected,
+            "volume_replaced",
+            "Card identity changed; select it again",
+        )?;
+        let disks: Vec<u32> = current["physical_disks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|disk| disk.as_str()?.strip_prefix("PhysicalDrive")?.parse().ok())
+            .collect();
+        let &[disk] = disks.as_slice() else {
+            return Err(Error::new(
+                "eject_failed",
+                "The card is not on exactly one physical disk; eject it from Windows",
+            ));
+        };
+        eject::disk(disk).map_err(|failure| match failure {
+            eject::Failure::Vetoed(by) if by.is_empty() => Error::new(
+                "eject_failed",
+                "Could not eject card; close files and retry",
+            ),
+            eject::Failure::Vetoed(by) => Error::new(
+                "eject_failed",
+                format!("Could not eject card; close files and retry ({by})"),
+            ),
+            eject::Failure::Other(message) => Error::new("internal_error", message),
+        })
     }
 }
 
