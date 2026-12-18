@@ -188,7 +188,7 @@ public static class HomeView
     }
 
     /// <summary>The divider: dragged, it moves the share (neither column under 300); a double tap puts back the preset.</summary>
-    static UIElement Divider(Grid body, Action save)
+    static FrameworkElement Divider(Grid body, Action save)
     {
         var line = new Rectangle { Width = 1, Fill = ThemeService.Current.Brush("line"), HorizontalAlignment = HorizontalAlignment.Center };
         var handle = new Border { Child = line, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };

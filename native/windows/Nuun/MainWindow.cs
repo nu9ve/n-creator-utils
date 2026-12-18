@@ -132,6 +132,8 @@ public sealed partial class MainWindow : Window
         Activated += (_, e) => ingest?.SetActive(e.WindowActivationState != WindowActivationState.Deactivated);
         // The last frame of the mode on screen, for the next time it opens (windows-app-v1 §2).
         AppWindow.Closing += (_, _) => { RememberFrame(State.Mode); settings?.Close(); };
+        // A card connected before Ingreso was ever visited can still open the quick importer.
+        Nuun.Pages.Ingest.CardWatcher.Attach(this);
         _ = State.StartAsync();
     }
 

@@ -8,6 +8,7 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.CatchUp;
 using Nuun.Core.Library;
 using Nuun.Core.Shell;
+using Nuun.Pages.Library;
 using Nuun.Ui;
 
 namespace Nuun.Pages.FlowRun;

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.CatchUp;

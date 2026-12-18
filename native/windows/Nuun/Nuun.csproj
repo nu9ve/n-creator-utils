@@ -35,7 +35,7 @@
   </ItemGroup>
   <!-- nu9ve-icon-v1 §6: the two icons (Bender and Original) the window, Ajustes and the notification area use, as
        Assets\icons\<variant>\app.ico (+ app.png for the preview in Apariencia). The core's generator makes them and
-       nothing generated lives in git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons`
+       nothing generated lives in git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun` with `out` set to build/icons`
        (on a Mac) leaves build\icons\nuun\<variant>\, and NuunIcons points elsewhere if they were copied. Without them
        the window keeps the executable's icon (MainWindow.IconPath). -->
   <PropertyGroup>

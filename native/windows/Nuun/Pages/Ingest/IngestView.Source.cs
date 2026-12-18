@@ -26,7 +26,7 @@ public sealed partial class IngestView
         {
             // Opens by itself while there is no source, and closes once one is chosen.
             if (sourceExpandedFor != Draft.Source) { sourceExpanded = Draft.Source.Length == 0; sourceExpandedFor = Draft.Source; }
-            var title = Draft.Source.Length == 0 ? UI.Text("Fuente y asignación", TextRole.Body)
+            var title = Draft.Source.Length == 0 ? (UIElement)UI.Text("Fuente y asignación", TextRole.Body)
                 : UI.Row(Space.S8, UI.Icon(Draft.SourceKind == "stalker" ? Glyphs.Capture : Glyphs.Ingest, 14),
                     Trim(UI.Text(Draft.SourceKind == "stalker" ? "Stalker" : state.Source?.Name ?? IngestUnit.FileName(Draft.Source), TextRole.Body)));
             var toggle = new Button
