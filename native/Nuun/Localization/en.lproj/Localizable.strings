@@ -1416,7 +1416,7 @@
 "Antes, sin plan de ingreso: %@" = "First, without an ingest plan: %@";
 "Aplicar (%lld)" = "Apply (%lld)";
 "Conecta %@ para revisarla" = "Connect %@ to review it";
-"Conecta una SD, termina una sesión de Stalker o deja una tanda en Descargas para verla aquí." = "Connect an SD, finish a Stalker session or leave a batch in Downloads to see it here.";
+"Conecta una SD, termina una sesión de Stalker o deja una tanda en Descargas." = "Connect an SD, finish a Stalker session or leave a batch in Downloads.";
 "Conversaciones por copiar" = "Conversations to copy";
 "Conversaciones sin respaldar" = "Conversations not backed up";
 "Poner al día las conversaciones" = "Catch up on conversations";
@@ -2223,3 +2223,11 @@
 "Sólo respaldo: nada se copia al SSD. Toca «+ Edición» en un archivo para copiarlo también." = "Backup only: nothing is copied to the SSD. Click “+ Editing” on a file to copy it too.";
 "Copiar también para editar" = "Also copy for editing";
 "Quitar de la copia para editar" = "Remove from the editing copy";
+
+/* Inicio and Código, 2026-12-18 */
+"%lld cambios" = "%lld changes";
+"Commit…" = "Commit…";
+"Orden" = "Order";
+"Ordenar los repos" = "Sort the repos";
+"Pendientes primero" = "Pending first";
+"Últimos cambios" = "Latest changes";

@@ -92,14 +92,17 @@ struct CodeProjectsList: View {
     @Bindable var model: Model
     let layout: String
     @AppStorage("codeProjectFilter") private var filterKey = CodeProjects.Filter.all.rawValue
+    @AppStorage("codeProjectOrder") private var orderKey = CodeProjects.Order.recent.rawValue
     @State private var renaming: JSONValue?
     @State private var newName = ""
     private var filter: CodeProjects.Filter { CodeProjects.Filter(rawValue: filterKey) ?? .all }
+    private var order: CodeProjects.Order { CodeProjects.Order(rawValue: orderKey) ?? .recent }
     private var rows: [JSONValue] {
-        CodeProjects.sorted(model.codeRepos.filter { repo in
+        let shown = model.codeRepos.filter { repo in
             CodeProjects.matches(repo, filter) && (model.projectsQuery.isEmpty
                 || [repo["name"].string, repo["key"].string, repo["branch"].string].contains { $0.localizedCaseInsensitiveContains(model.projectsQuery) })
-        })
+        }
+        return CodeProjects.sorted(shown, by: order)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -109,6 +112,11 @@ struct CodeProjectsList: View {
                         Text(Self.title(item)) + Text(" \(count)").foregroundStyle(.secondary)
                     }
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Picker("Orden", selection: $orderKey) {
+                    Text("Últimos cambios").tag(CodeProjects.Order.recent.rawValue)
+                    Text("Pendientes primero").tag(CodeProjects.Order.pending.rawValue)
+                    Text("Nombre").tag(CodeProjects.Order.name.rawValue)
+                }.labelsHidden().fixedSize().help("Ordenar los repos")
                 Spacer()
                 if let progress = model.codeFetchProgress {
                     ProgressView().controlSize(.small)
@@ -382,6 +390,11 @@ struct CodeRepoActions: View {
     var body: some View {
         HStack(spacing: 6) {
             if busy { ProgressView().controlSize(.small) }
+            // Commit first (18 dic): pushing would leave the changes out.
+            if CodeProjects.changes(repo) > 0 && state != "conflict" {
+                Button { model.codeCommit = CodeCommitTarget(repo: repo) } label: { Image(systemName: "checkmark.circle") }
+                    .disabled(busy).help("Hacer commit…").accessibilityLabel("Hacer commit…")
+            }
             if CodeProjects.toPull(repo) > 0 && CodeProjects.toPush(repo) == 0 && state != "conflict" {
                 action("arrow.down", "Bajar (sólo fast-forward)") { await model.runCodeAction("code_project_pull", repo) }
             }
@@ -390,10 +403,6 @@ struct CodeRepoActions: View {
             }
             if state == "no_upstream" && !repo["branch"].string.isEmpty {
                 action("arrow.up.to.line", "Publicar la rama en el remoto") { await model.runCodeAction("code_project_push", repo, publish: true) }
-            }
-            if CodeProjects.changes(repo) > 0 && state != "conflict" {
-                Button { model.codeCommit = CodeCommitTarget(repo: repo) } label: { Image(systemName: "checkmark.circle") }
-                    .disabled(busy).help("Hacer commit…").accessibilityLabel("Hacer commit…")
             }
             if repo["remote"] != .null {
                 action("arrow.triangle.2.circlepath", "Traer del remoto (fetch)") { await model.runCodeAction("code_project_fetch", repo) }
@@ -575,23 +584,30 @@ extension Model {
         open(.projects)
     }
 
-    /// Inicio's «Código» rows: repos with commits to pull or to push, or that diverged. Pull and push stay a click
-    /// of the person's (decided 17 dic): nothing runs by itself.
+    /// Inicio's «Código» rows: repos with changes to commit, commits to pull or to push, or that diverged; the most
+    /// pressing first. Each offers one step (`CodeProjects.step`): commit before push, since pushing would leave the
+    /// changes out (18 dic). Nothing runs by itself (decided 17 dic).
     var codeRows: [HomeFlowRow] {
-        CodeProjects.sorted(codeRepos.filter { CodeProjects.toPull($0) > 0 || CodeProjects.toPush($0) > 0 }).map { repo in
-            let pull = CodeProjects.toPull(repo), push = CodeProjects.toPush(repo)
-            let detail = [pull > 0 ? "↓\(pull)" : nil, push > 0 ? "↑\(push)" : nil, repo["branch"].string].compactMap { $0 }.joined(separator: " · ")
+        CodeProjects.sorted(codeRepos.filter { CodeProjects.toPull($0) > 0 || CodeProjects.toPush($0) > 0 || CodeProjects.changes($0) > 0 }).map { repo in
+            let pull = CodeProjects.toPull(repo), push = CodeProjects.toPush(repo), changes = CodeProjects.changes(repo)
+            let detail = [pull > 0 ? "↓\(pull)" : nil, push > 0 ? "↑\(push)" : nil,
+                          changes > 0 ? String(localized: "\(changes) cambios") : nil, repo["branch"].string].compactMap { $0 }.joined(separator: " · ")
             let busy = codeBusy.contains(repo["path"].string)
-            if pull > 0 && push == 0 {
-                return HomeFlowRow(id: "code:" + repo["path"].string, symbol: "arrow.down", title: repo["name"].string, detail: detail,
+            let id = "code:" + repo["path"].string
+            switch CodeProjects.step(repo) {
+            case .commit:
+                return HomeFlowRow(id: id, symbol: "checkmark.circle", title: repo["name"].string, detail: detail,
+                                   label: "Commit…", disabled: busy) { [self] in codeCommit = CodeCommitTarget(repo: repo) }
+            case .pull:
+                return HomeFlowRow(id: id, symbol: "arrow.down", title: repo["name"].string, detail: detail,
                                    label: "Bajar", disabled: busy) { [self] in Task { await runCodeAction("code_project_pull", repo) } }
-            }
-            if push > 0 && pull == 0 && repo["state"].string != "no_upstream" {
-                return HomeFlowRow(id: "code:" + repo["path"].string, symbol: "arrow.up", title: repo["name"].string, detail: detail,
+            case .push:
+                return HomeFlowRow(id: id, symbol: "arrow.up", title: repo["name"].string, detail: detail,
                                    label: "Subir", disabled: busy) { [self] in Task { await runCodeAction("code_project_push", repo) } }
+            case .look:
+                return HomeFlowRow(id: id, symbol: "arrow.triangle.branch", title: repo["name"].string, detail: detail,
+                                   warning: true, label: "Ver…") { [self] in openCode() }
             }
-            return HomeFlowRow(id: "code:" + repo["path"].string, symbol: "arrow.triangle.branch", title: repo["name"].string, detail: detail,
-                               warning: true, label: "Ver…") { [self] in openCode() }
         }
     }
 

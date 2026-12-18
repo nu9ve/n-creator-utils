@@ -22,6 +22,30 @@ import Testing
         #expect(CodeProjects.matches(repo("x", "diverged", ahead: 1, behind: 2), .pull))
     }
 
+    func committed(_ repo: JSONValue, _ time: Double) -> JSONValue {
+        guard case .object(var fields) = repo else { return repo }
+        fields["last_commit"] = .object(["time": .number(time), "subject": .string("x")])
+        return .object(fields)
+    }
+
+    @Test func theListOrdersByTheLastCommitByDefault() {
+        let repos = [committed(repo("old", "clean"), 100), committed(repo("new", "clean"), 300),
+                     repo("never", "clean"), committed(repo("mid", "ahead", ahead: 1), 200)]
+        #expect(CodeProjects.sorted(repos, by: .recent).map(\.["name"].string) == ["new", "mid", "old", "never"])
+        #expect(CodeProjects.sorted(repos, by: .name).map(\.["name"].string) == ["mid", "never", "new", "old"])
+        #expect(CodeProjects.sorted(repos, by: .pending).first?["name"].string == "mid")
+    }
+
+    @Test func changesAreCommittedBeforeAPush() {
+        #expect(CodeProjects.step(repo("a", "ahead", ahead: 2, untracked: 1)) == .commit)
+        #expect(CodeProjects.step(repo("b", "changes", untracked: 4)) == .commit)
+        #expect(CodeProjects.step(repo("c", "ahead", ahead: 2)) == .push)
+        #expect(CodeProjects.step(repo("d", "behind", behind: 1)) == .pull)
+        #expect(CodeProjects.step(repo("e", "diverged", ahead: 1, behind: 1)) == .look)
+        #expect(CodeProjects.step(repo("f", "conflict", untracked: 1)) == .look)
+        #expect(CodeProjects.step(repo("g", "no_upstream", ahead: 1)) == .look)
+    }
+
     func at(_ key: String, _ path: String, group: String? = nil) -> JSONValue {
         .object(["name": .string((path as NSString).lastPathComponent), "key": .string(key), "path": .string(path),
                  "state": .string("clean"), "group": group.map(JSONValue.string) ?? .null])

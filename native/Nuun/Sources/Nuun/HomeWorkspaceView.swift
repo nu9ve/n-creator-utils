@@ -83,11 +83,14 @@ struct HomeColumns: View {
         if Double(width) < HomeWorkspace.narrowWidth || columns.flows.isEmpty || columns.controls.isEmpty {
             // One column: the flows with something to do, the «Al día» line and the controls, scrolling as one.
             let demands = columns.flows.map(demand)
-            ScrollView {
-                VStack(alignment: .leading, spacing: gap) {
-                    ForEach(HomeWorkspace.active(demands), id: \.kind) { flowPanel($0.kind, limit: nil) }
-                    idleLine(HomeWorkspace.idle(demands))
-                    ForEach(columns.controls, id: \.self) { kind in controlPanel(kind, folded: false) }
+            VStack(alignment: .leading, spacing: gap) {
+                CatchupPanel(model: model)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: gap) {
+                        ForEach(HomeWorkspace.active(demands), id: \.kind) { flowPanel($0.kind, limit: nil) }
+                        idleLine(HomeWorkspace.idle(demands))
+                        ForEach(columns.controls, id: \.self) { kind in controlPanel(kind, folded: false) }
+                    }
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -134,14 +137,18 @@ struct HomeColumns: View {
         }
     }
 
-    /// The controls: folded by order when the window is short, scrolling as one.
+    /// The controls under «Poner al día», which heads the column and stays in view (2026-12-18): folded by order when
+    /// the window is short, scrolling as one.
     private func controlsColumn(_ kinds: [HomeWorkspace.Kind]) -> some View {
-        GeometryReader { geometry in
-            let collapsed = Set(kinds.filter { HomeWorkspace.isCollapsed(workspace.layout, $0.rawValue) })
-            let folded = HomeWorkspace.folded(kinds, collapsed: collapsed, height: Double(geometry.size.height))
-            ScrollView {
-                VStack(alignment: .leading, spacing: gap) {
-                    ForEach(kinds, id: \.self) { kind in controlPanel(kind, folded: folded.contains(kind)) }
+        VStack(alignment: .leading, spacing: gap) {
+            CatchupPanel(model: model)
+            GeometryReader { geometry in
+                let collapsed = Set(kinds.filter { HomeWorkspace.isCollapsed(workspace.layout, $0.rawValue) })
+                let folded = HomeWorkspace.folded(kinds, collapsed: collapsed, height: Double(geometry.size.height))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: gap) {
+                        ForEach(kinds, id: \.self) { kind in controlPanel(kind, folded: folded.contains(kind)) }
+                    }
                 }
             }
         }

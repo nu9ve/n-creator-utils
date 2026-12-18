@@ -15,9 +15,9 @@ struct JobStatusIcon: View {
     }
 }
 
-/// Inicio (2026-12-01, one row and two columns since 2026-12-08): no page scroll. «Poner al día» on top, always in
-/// view and one row high, with the batch button the controller's green presses; below, the flows and the controls in
-/// two columns (HomeColumns); the footer has the source picker, and the disks in the compact window (the full one has
+/// Inicio (2026-12-01; two columns since 2026-12-08): no page scroll. The flows and the controls in two columns
+/// (HomeColumns). «Poner al día», with the batch button the controller's green presses and «Elegir fuente…», heads
+/// the right column since 2026-12-18; there is no footer, save the disks in the compact window (the full one has
 /// them in its title bar).
 struct InboxView: View {
     @Environment(\.creatorPalette) private var palette
@@ -37,7 +37,6 @@ struct InboxView: View {
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     PageHeader(title: "Inicio") { HomePanelsMenu(workspace: model.homeWorkspace) }
-                    CatchupPanel(model: model)
                     HomeColumns(model: model, workspace: model.homeWorkspace, width: geometry.size.width)
                 }
             }
@@ -50,7 +49,7 @@ struct InboxView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.homeLightsExpanded { HomeLightPadStrip(model: model) }
-            else { HomeFooter(model: model) }
+            else if model.presentation == .compact { HomeFooter(model: model) }
         }
         // Names and sizes only, and at most every 15 minutes; never a timer of its own.
         .onAppear { model.checkFinals(); model.saveAllHomeTarget = nil }
@@ -68,14 +67,16 @@ struct InboxView: View {
             model.homeDiscardReview = nil
             Task { await model.homeWorkspace.flush() }
         }
+        // «Commit…» from the Código panel (18 dic) opens the same sheet as the view.
+        .sheet(item: $model.codeCommit) { target in CodeCommitSheet(model: model, repo: target.repo) }
         .skinSheet(item: $model.musicReview) {
             MusicBatchSheet(model: model, request: $0).windowNotices(model, visible: noticeSurface == .music)
         }
     }
 }
 
-/// The source picker and, in the compact window, the disks with their free space (the full window shows them in its
-/// title bar). The batch button is in «Poner al día»'s row.
+/// The compact window's disks with their free space (the full window shows them in its title bar). The source picker
+/// and the batch button are in «Poner al día», at the head of the right column (2026-12-18).
 struct HomeFooter: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
@@ -105,7 +106,6 @@ struct HomeFooter: View {
             }
             Spacer(minLength: 8)
             if model.busy { ProgressView().controlSize(.small); Text(model.message).font(.caption).lineLimit(1).frame(maxWidth: 200) }
-            Button("Elegir fuente…", systemImage: "folder") { model.chooseSource() }
         }
     }
 }

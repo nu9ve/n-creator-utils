@@ -662,7 +662,10 @@ struct AssignPanel: View {
     @Environment(\.creatorPalette) private var palette
     private let cameras = ["auto", "dji-drone", "dji-360", "dji-action", "sony", "canon", "nikon", "gopro", "h6", "insta360", "generic"]
     var body: some View {
-        let count = model.targetIDs.count
+        // Computed once per render: `targetIDs` builds a set from every visible unit, so calling it per unit
+        // made a large card quadratic and froze the window (2026-12-18).
+        let ids = model.targetIDs
+        let count = ids.count
         VStack(alignment: .leading, spacing: compact ? 8 : 10) {
             HStack {
                 Text(model.gridSelection.isEmpty ? "Aplicar a los \(count) visibles" : "Aplicar a \(count) seleccionados").font(.callout.weight(.semibold))
@@ -670,7 +673,7 @@ struct AssignPanel: View {
                 if !model.gridSelection.isEmpty { Button("Quitar selección") { model.gridSelection = [] }.buttonStyle(.link).font(.caption) }
                 else if !model.visibleUnits.isEmpty { Button("Seleccionar todo") { model.gridSelection = Set(model.visibleUnits.map(\.id)) }.buttonStyle(.link).font(.caption) }
             }
-            if !model.units.contains(where: { model.targetIDs.contains($0.id) && !$0.isSupport }) {
+            if !model.units.contains(where: { ids.contains($0.id) && !$0.isSupport }) {
                 Text("Los auxiliares se respaldan con el ingreso; no necesitan proyecto propio.").font(.caption).foregroundStyle(.secondary)
             } else if compact {
                 projectField
@@ -716,7 +719,8 @@ struct AssignPanel: View {
     }
     /// Left out of the backup and the editing copy; with cleanup, the reviewed plan deletes it from the card.
     @ViewBuilder private var discardControls: some View {
-        let targets = model.units.filter { model.targetIDs.contains($0.id) && !$0.isSupport && !$0.isOther && $0.category != "stalker" }
+        let ids = model.targetIDs
+        let targets = model.units.filter { ids.contains($0.id) && !$0.isSupport && !$0.isOther && $0.category != "stalker" }
         if !targets.isEmpty {
             HStack(spacing: 8) {
                 if targets.contains(where: { !$0.discard }) {
@@ -749,7 +753,8 @@ struct AssignPanel: View {
     }
     /// U1.6: a drone still is a JPG and a DNG; editing gets the JPG unless the person asks for the DNG too.
     @ViewBuilder private var rawControls: some View {
-        let pairs = model.units.filter { model.targetIDs.contains($0.id) && $0.hasRawPair && !$0.discard }
+        let ids = model.targetIDs
+        let pairs = model.units.filter { ids.contains($0.id) && $0.hasRawPair && !$0.discard }
         if !pairs.isEmpty && !model.noWork {
             let withRaw = pairs.filter(\.workRaw).count
             VStack(alignment: .leading, spacing: 4) {

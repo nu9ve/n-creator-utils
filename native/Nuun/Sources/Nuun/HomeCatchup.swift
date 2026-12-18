@@ -368,32 +368,47 @@ struct SquareIconButton: View {
     }
 }
 
-/// The first thing on Inicio and always in view: one row of fixed height (2026-12-08). Its state, how many rows
-/// prepare on their own, need a look or are blocked, one chip per kind of row, and the batch button.
+/// The head of Inicio's right column (2026-12-18, before: one row over the whole page): two rows of fixed height.
+/// The first, its state, the summary, «Elegir fuente…» as its secondary option and the batch button; the second, one
+/// chip per kind of row that would be caught up. Always in view; the column's panels scroll below it.
 struct CatchupPanel: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
-    static let height: CGFloat = 44
+    static let height: CGFloat = 76
     var body: some View {
         let items = model.saveAllItems
         let entries = model.catchupEntries(items)
         let chips = CatchupChips.chips(entries)
         let summary = CatchupChips.summary(entries)
         let checked = entries.filter(\.checked).count
-        HStack(spacing: 8) {
-            Image(systemName: stateSymbol(summary))
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(stateColor(summary))
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            if summary.isEmpty {
-                Text("Todo al día").fontWeight(.medium)
-                Text("Conecta una SD, termina una sesión de Stalker o deja una tanda en Descargas para verla aquí.")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 6)
-            } else {
-                Text(summaryText(summary)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: stateSymbol(summary))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(stateColor(summary))
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+                Text(summary.isEmpty ? String(localized: "Todo al día") : summaryText(summary))
+                    .font(.callout).fontWeight(summary.isEmpty ? .medium : .regular)
+                    .foregroundStyle(summary.isEmpty ? palette.ink : Color.secondary)
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if model.saveAllUpdating || model.finalsChecking { ProgressView().controlSize(.small) }
+                SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.refreshCatchup() }
+                    .disabled(model.busy)
+                SquareIconButton("Elegir fuente…", systemImage: "folder") { model.chooseSource() }
+                    .disabled(model.busy)
+                Button(model.saveAllPlans.isEmpty ? (checked > 0 ? "Poner al día · \(checked)" : "Poner al día…") : "Retomar lote…",
+                       systemImage: "tray.full") { model.openSaveAll() }
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
+                    .disabled(model.busy)
                     .fixedSize()
+            }
+            if summary.isEmpty {
+                Text("Conecta una SD, termina una sesión de Stalker o deja una tanda en Descargas.")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                    .frame(height: 26, alignment: .leading)
+            } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
                         ForEach(chips) { chip in CatchupChipView(model: model, chip: chip, items: items) }
@@ -403,16 +418,8 @@ struct CatchupPanel: View {
                 .scrollIndicators(.never)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if model.saveAllUpdating || model.finalsChecking { ProgressView().controlSize(.small) }
-            SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.refreshCatchup() }
-                .disabled(model.busy)
-            Button(model.saveAllPlans.isEmpty ? (checked > 0 ? "Poner al día · \(checked)" : "Poner al día…") : "Retomar lote…",
-                   systemImage: "tray.full") { model.openSaveAll() }
-                .buttonStyle(Nu9veButtonStyle(prominent: true))
-                .disabled(model.busy)
-                .fixedSize()
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 10).padding(.vertical, 6)
         .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(summary.isEmpty ? palette.raised.opacity(0.35) : palette.accentSoft.opacity(0.55), in: palette.panel)

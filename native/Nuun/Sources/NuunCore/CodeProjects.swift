@@ -40,6 +40,42 @@ public enum CodeProjects {
         }
     }
 
+    /// How the list orders the repos (18 dic): by the last commit by default, what needs something first, or by name.
+    public enum Order: String, CaseIterable, Sendable {
+        case recent, pending, name
+    }
+
+    /// Seconds since 1970 of the last commit; 0 without one.
+    public static func lastCommit(_ repo: JSONValue) -> Double { repo["last_commit"]["time"].double }
+
+    public static func sorted(_ repos: [JSONValue], by order: Order) -> [JSONValue] {
+        switch order {
+        case .pending: return sorted(repos)
+        case .name: return repos.sorted { byName($0, $1) }
+        case .recent:
+            return repos.sorted { a, b in
+                let (ta, tb) = (lastCommit(a), lastCommit(b))
+                return ta != tb ? ta > tb : byName(a, b)
+            }
+        }
+    }
+
+    static func byName(_ a: JSONValue, _ b: JSONValue) -> Bool {
+        a["name"].string.localizedStandardCompare(b["name"].string) == .orderedAscending
+    }
+
+    /// The one thing Inicio offers for a repo (18 dic): commit first when there are changes, since pushing would leave
+    /// them out; then pull when it is only behind, push when it is only ahead; anything else is looked at in the view.
+    public enum Step: Equatable, Sendable { case commit, pull, push, look }
+
+    public static func step(_ repo: JSONValue) -> Step {
+        let state = repo["state"].string
+        if changes(repo) > 0 && state != "conflict" { return .commit }
+        if toPull(repo) > 0 && toPush(repo) == 0 && state != "conflict" { return .pull }
+        if toPush(repo) > 0 && toPull(repo) == 0 && state != "no_upstream" { return .push }
+        return .look
+    }
+
     /// What needs something first (attention, then to pull, to push, changes), then by name.
     public static func sorted(_ repos: [JSONValue]) -> [JSONValue] {
         func rank(_ repo: JSONValue) -> Int {
@@ -51,7 +87,7 @@ public enum CodeProjects {
         }
         return repos.sorted { a, b in
             let (ra, rb) = (rank(a), rank(b))
-            return ra != rb ? ra < rb : a["name"].string.localizedStandardCompare(b["name"].string) == .orderedAscending
+            return ra != rb ? ra < rb : byName(a, b)
         }
     }
 
