@@ -131,6 +131,7 @@ public static class CatchUpState
             do
             {
                 refreshAgain = false;
+                Error = null;
                 await ReadOnceAsync(state);
             } while (refreshAgain);
         }
@@ -234,17 +235,19 @@ public static class CatchUpState
     /// </summary>
     static async Task ApplyDefaultSelectionAsync(AppState state)
     {
-        seen ??= J.Strings(CatchUpItems.ParseDocument(Storage.Read(SeenFile) ?? "{}"), "seen").ToHashSet();
-        var fresh = Items.Where(i => !seen.Contains(i.Id)).ToList();
+        var known = seen ??= J.Strings(CatchUpItems.ParseDocument(Storage.Read(SeenFile) ?? "{}"), "seen").ToHashSet();
+        var fresh = Items.Where(i => !known.Contains(i.Id)).ToList();
         if (fresh.Count == 0) return;
         var next = excluded.ToHashSet();
         foreach (var item in fresh)
         {
-            seen.Add(item.Id);
+            known.Add(item.Id);
             if (!Clear(item)) next.Add(item.Id);
         }
-        Storage.Write(SeenFile, new JsonObject { ["seen"] = J.Array(seen.Order(StringComparer.Ordinal).TakeLast(2000)) }.ToJsonString());
-        if (!next.SetEquals(excluded)) await SaveDraftAsync(state, new JsonObject { ["excluded"] = J.Array(next.Order(StringComparer.Ordinal)) });
+        Storage.Write(SeenFile, new JsonObject { ["seen"] = J.Array(known.Order(StringComparer.Ordinal).TakeLast(2000)) }.ToJsonString());
+        if (next.SetEquals(excluded)) return;
+        try { await SaveDraftAsync(state, new JsonObject { ["excluded"] = J.Array(next.Order(StringComparer.Ordinal)) }); }
+        catch (EngineFailure failure) { Error = EngineWrites.Explain(failure); }
     }
 
     static bool Clear(CatchUpItem item) => item.Action switch
