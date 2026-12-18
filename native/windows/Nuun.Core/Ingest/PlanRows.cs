@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Ingest;
 
@@ -53,23 +54,23 @@ public static class PlanRows
             var source = actions.Contains("camera_format") ? SourceMark.Format
                 : actions.Contains("release_verified") || actions.Contains("release_clipper") ? SourceMark.Release
                 : SourceMark.Keep;
-            rows.Add(new(J.S(unit, "id"), UnitName(unit, paths), support ? "Datos de cámara" : J.S(unit, "project"),
-                support ? "Datos de cámara" : Folder(J.S(first, "archive_path"), root, prefix),
-                previews.Any(p => J.B(p, "conversion")) ? "Convertir a MP4" : MissionLabel(mission),
+            rows.Add(new(J.S(unit, "id"), UnitName(unit, paths), support ? Loc.T("Datos de cámara") : J.S(unit, "project"),
+                support ? Loc.T("Datos de cámara") : Folder(J.S(first, "archive_path"), root, prefix),
+                previews.Any(p => J.B(p, "conversion")) ? Loc.T("Convertir a MP4") : MissionLabel(mission),
                 (long)previews.Sum(p => J.D(p, "bytes")), paths.Count, true, work, source));
         }
         foreach (var item in J.Arr(plan, "discarded"))
         {
             var paths = J.Strings(item, "paths");
             rows.Add(new("discard:" + paths.FirstOrDefault(), UnitName(null, paths), "—",
-                cleanup ? "Descartadas · se borran sin copia" : "Descartadas · se quedan en el origen", "",
+                cleanup ? Loc.T("Descartadas · se borran sin copia") : Loc.T("Descartadas · se quedan en el origen"), "",
                 (long)J.D(item, "bytes"), paths.Count, false, WorkMark.None, cleanup ? SourceMark.Discard : SourceMark.Keep));
         }
         foreach (var (path, bytes) in J.Obj(plan, "retained").OrderBy(p => p.Key, StringComparer.Ordinal))
-            rows.Add(new("retained:" + path, path, "—", "Se quedan en la SD", "", (long)J.D(bytes), 1, false, WorkMark.None, SourceMark.Keep));
+            rows.Add(new("retained:" + path, path, "—", Loc.T("Se quedan en la SD"), "", (long)J.D(bytes), 1, false, WorkMark.None, SourceMark.Keep));
         if (J.S(plan, "handycam") == "history")
             foreach (var path in J.Strings(plan, "already_archived"))
-                rows.Add(new("duplicate:" + path, path, "—", "Duplicados exactos", "", 0, 1, false, WorkMark.None, SourceMark.Keep));
+                rows.Add(new("duplicate:" + path, path, "—", Loc.T("Duplicados exactos"), "", 0, 1, false, WorkMark.None, SourceMark.Keep));
 
         var groups = rows.GroupBy(r => r.Group).Select(g => new PlanGroupRow(g.Key, g.Count(), g.Sum(r => r.Bytes),
             g.Count(r => r.Archived), g.Count(r => r.Work == WorkMark.Copy), g.Count(r => r.Work == WorkMark.Existing),
@@ -107,8 +108,8 @@ public static class PlanRows
     public static string MissionLabel(JsonNode? mission) => J.S(mission, "state") switch
     {
         "matched" => J.S(mission, "plan_name"),
-        "pending_export" => J.B(mission, "likely_mission") ? "Falta el export · parece de misión" : "Falta el export",
-        "none" => J.B(mission, "likely_mission") ? "Sin registro · parece de misión" : "Sin misión",
+        "pending_export" => J.B(mission, "likely_mission") ? Loc.T("Falta el export · parece de misión") : Loc.T("Falta el export"),
+        "none" => J.B(mission, "likely_mission") ? Loc.T("Sin registro · parece de misión") : Loc.T("Sin misión"),
         _ => "",
     };
 }

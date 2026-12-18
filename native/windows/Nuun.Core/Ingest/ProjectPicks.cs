@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Ingest;
 
@@ -18,9 +19,9 @@ public sealed record ProjectPick(string Key, string Project, bool Pinned, string
     /// <summary>Why it is there, after the name: «terminado», «en pausa», «sin respaldo aún».</summary>
     public string? Note => State switch
     {
-        "finished" => "terminado",
-        "paused" => "en pausa",
-        _ => Draft ? "sin respaldo aún" : null,
+        "finished" => Loc.T("terminado"),
+        "paused" => Loc.T("en pausa"),
+        _ => Draft ? Loc.T("sin respaldo aún") : null,
     };
 
     /// <summary>«antes «X»» when the typed text matched an old name.</summary>

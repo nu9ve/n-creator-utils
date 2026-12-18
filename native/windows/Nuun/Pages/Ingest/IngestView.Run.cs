@@ -9,6 +9,7 @@ using Nuun.Core.Ingest;
 using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages;
 
@@ -42,11 +43,11 @@ public sealed partial class IngestView
 
     UIElement Running()
     {
-        var title = UI.Text("Copiando y verificando", TextRole.Heading, 20);
+        var title = UI.Text(Loc.T("Copiando y verificando"), TextRole.Heading, 20);
         verb = UI.Text("", TextRole.Body, 15);
         file = Trim(UI.Text("", TextRole.Muted, 13));
         animation = new TransferAnimation { Width = 320, HorizontalAlignment = HorizontalAlignment.Center, Running = true };
-        bar = UI.Meter(0, "Progreso total", "info");
+        bar = UI.Meter(0, Loc.T("Progreso total"), "info");
         bar.Height = 8;
         numbers = UI.Text("", TextRole.Mono);
         destinations = UI.Column(Space.S8);
@@ -54,15 +55,15 @@ public sealed partial class IngestView
         log.IsTextSelectionEnabled = true;
         var detail = new Expander
         {
-            Header = UI.Text("Detalle"), IsExpanded = false, HorizontalAlignment = HorizontalAlignment.Stretch,
+            Header = UI.Text(Loc.T("Detalle")), IsExpanded = false, HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brush("surface"), Content = log,
         };
         var releases = state.Plan is { } plan && (plan.Raw is null ? plan.ReleasesSource : IngestText.Releases(plan.Raw));
         var note = Wrap(UI.Text(releases
-            ? "Cada archivo se copia y se verifica en cada destino; el origen se relee antes de retirarlo. Cancelar se detiene en un punto recuperable y lo verificado se conserva."
-            : "Cada archivo se copia y se verifica en cada destino; el origen se conserva. Cancelar se detiene en un punto recuperable y lo verificado se conserva.",
+            ? Loc.T("Cada archivo se copia y se verifica en cada destino; el origen se relee antes de retirarlo. Cancelar se detiene en un punto recuperable y lo verificado se conserva.")
+            : Loc.T("Cada archivo se copia y se verifica en cada destino; el origen se conserva. Cancelar se detiene en un punto recuperable y lo verificado se conserva."),
             TextRole.Muted, 12));
-        var navigate = Wrap(UI.Text("Puedes navegar mientras tanto; sólo esta ingesta queda bloqueada.", TextRole.Muted, 12));
+        var navigate = Wrap(UI.Text(Loc.T("Puedes navegar mientras tanto; sólo esta ingesta queda bloqueada."), TextRole.Muted, 12));
         var column = UI.Column(Space.S12, title, verb, file, animation, bar, numbers, destinations, note, navigate, detail);
         column.Margin = new Thickness(0, Space.S16, 0, 0);
         return column;
@@ -71,18 +72,19 @@ public sealed partial class IngestView
     public void UpdateProgress()
     {
         if (state.Progress is not { } progress || verb is null) return;
-        verb.Text = progress.Verb.Length > 0 ? progress.Verb : progress.Finished ? "Listo: respaldo verificado" : "Preparando";
+        verb.Text = progress.Verb.Length > 0 ? progress.Verb : progress.Finished ? Loc.T("Listo: respaldo verificado") : Loc.T("Preparando");
         if (file is not null)
-            file.Text = progress.CurrentFile is null || progress.Finished ? $"{progress.FilesDone} de {progress.FilesTotal} archivos"
+            file.Text = progress.CurrentFile is null || progress.Finished ? Loc.F("{0} de {1} archivos", progress.FilesDone, progress.FilesTotal)
                 : progress.From is null ? progress.CurrentFile : $"{progress.CurrentFile}  ·  {progress.From} → {progress.To}";
         if (bar is not null)
         {
             bar.Value = progress.Fraction;
-            AutomationProperties.SetName(bar, $"Progreso total {progress.Fraction:P0}");
+            AutomationProperties.SetName(bar, Loc.F("Progreso total {0:P0}", progress.Fraction));
         }
         if (numbers is not null)
-            numbers.Text = $"{progress.Fraction:P0} · {Presentation.Bytes(progress.OverallDone)} de {Presentation.Bytes(progress.OverallTotal)} copiados y verificados · {progress.FilesDone}/{progress.FilesTotal} archivos";
-        if (log is not null) log.Text = progress.Log.Count == 0 ? "Esperando el primer paso…" : string.Join("\n", progress.Log);
+            numbers.Text = Loc.F("{0:P0} · {1} de {2} copiados y verificados · {3}/{4} archivos", progress.Fraction,
+                Presentation.Bytes(progress.OverallDone), Presentation.Bytes(progress.OverallTotal), progress.FilesDone, progress.FilesTotal);
+        if (log is not null) log.Text = progress.Log.Count == 0 ? Loc.T("Esperando el primer paso…") : string.Join("\n", progress.Log);
         if (animation is not null)
         {
             animation.Running = !progress.Finished && state.Busy;
@@ -96,7 +98,7 @@ public sealed partial class IngestView
             {
                 var label = state.VolumeNamed(name)?.Name ?? name;
                 var fraction = total <= 0 ? 0 : (double)done / total;
-                var meter = UI.Meter(fraction, $"{label}: {done} de {total} archivos verificados", "accent");
+                var meter = UI.Meter(fraction, Loc.F("{0}: {1} de {2} archivos verificados", label, done, total), "accent");
                 destinations.Children.Add(UI.Columns(
                     (Trim(UI.Text(label, TextRole.Body, 13)), new GridLength(160)),
                     (meter, new GridLength(1, GridUnitType.Star)),
@@ -121,15 +123,15 @@ public sealed partial class IngestView
         var media = UI.Row(Space.S8);
         if (state.SelectedCard is { } card)
         {
-            var eject = UI.Button("Expulsar SD", () => _ = state.EjectAsync(card), glyph: "\uF847", shortcut: "file.eject_sd");
+            var eject = UI.Button(Loc.T("Expulsar SD"), () => _ = state.EjectAsync(card), glyph: "\uF847", shortcut: "file.eject_sd");
             eject.IsEnabled = state.Ejecting is null && !state.Busy;
             media.Children.Add(eject);
         }
-        media.Children.Add(UI.Button("Abrir biblioteca", () => OpenFull(() => shell.Navigate("library")), glyph: "\uE8F1"));
-        media.Children.Add(UI.Button("Abrir actividad", () => OpenFull(() => shell.ShowLibrary("activity")), glyph: "\uE81C"));
+        media.Children.Add(UI.Button(Loc.T("Abrir biblioteca"), () => OpenFull(() => shell.Navigate("library")), glyph: "\uE8F1"));
+        media.Children.Add(UI.Button(Loc.T("Abrir actividad"), () => OpenFull(() => shell.ShowLibrary("activity")), glyph: "\uE81C"));
         var navigation = UI.Row(Space.S8,
-            UI.Button("Ir a Inicio", Close, glyph: Glyphs.Home),
-            UI.Button("Nueva ingesta", state.NewIngest, glyph: Glyphs.Add, shortcut: "file.new_ingest"));
+            UI.Button(Loc.T("Ir a Inicio"), Close, glyph: Glyphs.Home),
+            UI.Button(Loc.T("Nueva ingesta"), state.NewIngest, glyph: Glyphs.Add, shortcut: "file.new_ingest"));
         column.Children.Add(Compact ? UI.Column(Space.S8, media, navigation) : UI.Row(Space.S16, media, navigation));
         column.Margin = new Thickness(0, Space.S16, 0, 0);
         column.IsHitTestVisible = !state.Busy;
@@ -143,17 +145,17 @@ public sealed partial class IngestView
     UIElement SonyFollowup(System.Text.Json.Nodes.JsonNode result)
     {
         var column = UI.Column(Space.S8,
-            Wrap(UI.Text("Formatea la tarjeta en la cámara. Nüün la comprobará cuando la vuelvas a conectar.", TextRole.Body, 13)));
+            Wrap(UI.Text(Loc.T("Formatea la tarjeta en la cámara. Nüün la comprobará cuando la vuelvas a conectar."), TextRole.Body, 13)));
         if (J.S(result, "sony_card_check") is { Length: > 0 } check && check != "ready")
             column.Children.Add(Wrap(UI.Text(check switch
             {
-                "not_formatted" => "La tarjeta todavía tiene los clips o sus índices: formatéala en la cámara y vuelve a conectarla.",
-                "different_card" => "La tarjeta conectada no es la de este ingreso.",
-                _ => $"Última comprobación: {check}",
+                "not_formatted" => Loc.T("La tarjeta todavía tiene los clips o sus índices: formatéala en la cámara y vuelve a conectarla."),
+                "different_card" => Loc.T("La tarjeta conectada no es la de este ingreso."),
+                _ => Loc.F("Última comprobación: {0}", check),
             }, TextRole.Muted, 12)));
-        var verify = UI.Button("Comprobar la SD ahora", () => _ = state.ReconcileSonyAsync(), glyph: Glyphs.Refresh);
+        var verify = UI.Button(Loc.T("Comprobar la SD ahora"), () => _ = state.ReconcileSonyAsync(), glyph: Glyphs.Refresh);
         verify.IsEnabled = !state.Busy && state.Cards.Count > 0;
-        ToolTipService.SetToolTip(verify, "Lee la SD conectada y cierra el ingreso si ya se formateó en la cámara.");
+        ToolTipService.SetToolTip(verify, Loc.T("Lee la SD conectada y cierra el ingreso si ya se formateó en la cámara."));
         column.Children.Add(verify);
         return UI.Surface(SurfaceKind.Panel, column, Space.S12);
     }
@@ -162,15 +164,15 @@ public sealed partial class IngestView
     UIElement Stopped()
     {
         var column = UI.Column(Space.S12,
-            Wrap(UI.Text(state.Progress?.Verb is { Length: > 0 } stopped ? stopped : "La operación se detuvo.", TextRole.Heading, 18)),
-            Wrap(UI.Text("La operación se detuvo. Revisa el mensaje y el estado en Actividad.", TextRole.Muted, 13)));
+            Wrap(UI.Text(state.Progress?.Verb is { Length: > 0 } stopped ? stopped : Loc.T("La operación se detuvo."), TextRole.Heading, 18)),
+            Wrap(UI.Text(Loc.T("La operación se detuvo. Revisa el mensaje y el estado en Actividad."), TextRole.Muted, 13)));
         var actions = UI.Row(Space.S8);
         var job = state.Progress?.Job;
         if (state.PausedJob is { } paused && (job is null || Jobs.Resumable(job)))
-            actions.Children.Add(UI.Button("Reanudar", () => _ = state.ResumeAsync(paused), prominent: true, glyph: "\uE768"));
+            actions.Children.Add(UI.Button(Loc.T("Reanudar"), () => _ = state.ResumeAsync(paused), prominent: true, glyph: "\uE768"));
         if (state.Plan is not null || state.Source is not null)
-            actions.Children.Add(UI.Button("Volver a revisar", () => state.GoTo(IngestStage.Review)));
-        actions.Children.Add(UI.Button("Abrir actividad", () => OpenFull(() => shell.ShowLibrary("activity")), glyph: "\uE81C"));
+            actions.Children.Add(UI.Button(Loc.T("Volver a revisar"), () => state.GoTo(IngestStage.Review)));
+        actions.Children.Add(UI.Button(Loc.T("Abrir actividad"), () => OpenFull(() => shell.ShowLibrary("activity")), glyph: "\uE81C"));
         column.Children.Add(actions);
         if (state.Progress is { Log.Count: > 0 } progress)
         {
@@ -178,7 +180,7 @@ public sealed partial class IngestView
             text.IsTextSelectionEnabled = true;
             column.Children.Add(new Expander
             {
-                Header = UI.Text("Detalle"), HorizontalAlignment = HorizontalAlignment.Stretch,
+                Header = UI.Text(Loc.T("Detalle")), HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brush("surface"), Content = text,
             });
         }

@@ -7,6 +7,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Ingest;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Ingest;
 
@@ -60,7 +61,7 @@ public sealed class ProjectPicker
         Field = new TextBox { Text = text, PlaceholderText = placeholder, HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 200 };
         if (large) Field.FontSize = 18;
         AutomationProperties.SetName(Field, placeholder);
-        AutomationProperties.SetHelpText(Field, "Escribe para buscar proyectos; flechas para elegir");
+        AutomationProperties.SetHelpText(Field, Loc.T("Escribe para buscar proyectos; flechas para elegir"));
         Field.TextChanged += (_, _) => { changed(Field.Text); Ask(); preview?.Update(Field.Text); };
         Field.PreviewKeyDown += OnKey;
         Field.GotFocus += (_, _) => { listOpen = true; ShowList(); };
@@ -77,8 +78,8 @@ public sealed class ProjectPicker
         if (chips == 0)
         {
             shelfMenu = new DropDownButton { Content = UI.Icon("\uE823", 14), VerticalAlignment = VerticalAlignment.Stretch };
-            AutomationProperties.SetName(shelfMenu, "Proyectos fijados y recientes");
-            ToolTipService.SetToolTip(shelfMenu, "Proyectos fijados y recientes");
+            AutomationProperties.SetName(shelfMenu, Loc.T("Proyectos fijados y recientes"));
+            ToolTipService.SetToolTip(shelfMenu, Loc.T("Proyectos fijados y recientes"));
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Grid.SetColumn(shelfMenu, 1);
             top.Children.Add(shelfMenu);
@@ -187,7 +188,7 @@ public sealed class ProjectPicker
             for (var i = 0; i < matches.Projects.Count; i++) matchList.Children.Add(Row(matches.Projects[i], i == highlighted));
             if (!matches.Exact)
             {
-                var note = UI.Text($"Nuevo proyecto: «{Typed}» · Enter para usarlo así", TextRole.Muted, 12);
+                var note = UI.Text(Loc.F("Nuevo proyecto: «{0}» · Enter para usarlo así", Typed), TextRole.Muted, 12);
                 note.Margin = Space.Pad(Space.S8, Space.S4);
                 matchList.Children.Add(note);
             }
@@ -202,7 +203,7 @@ public sealed class ProjectPicker
         var name = UI.Text(item.Project, item.Finished ? TextRole.Muted : TextRole.Body);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         var line = UI.Row(Space.S8, UI.Icon(item.Pinned ? "\uE718" : Glyphs.Folder, 12, item.Pinned ? "accentText" : "muted"), name,
-            item.Alias(Typed) is { } alias ? UI.Text($"antes «{alias}»", TextRole.Muted, 12) : null,
+            item.Alias(Typed) is { } alias ? UI.Text(Loc.F("antes «{0}»", alias), TextRole.Muted, 12) : null,
             item.Note is { } note ? UI.Text(note, TextRole.Muted, 12) : null);
         var take = new Button
         {
@@ -218,14 +219,14 @@ public sealed class ProjectPicker
         grid.Children.Add(take);
         if (!item.Finished)
         {
-            var label = item.Pinned ? "Quitar de fijados"
-                : item.SuggestPin ? "Lo usas desde hace semanas: fíjalo para tenerlo siempre arriba" : "Fijar arriba";
+            var label = item.Pinned ? Loc.T("Quitar de fijados")
+                : item.SuggestPin ? Loc.T("Lo usas desde hace semanas: fíjalo para tenerlo siempre arriba") : Loc.T("Fijar arriba");
             var pin = new Button
             {
                 Content = UI.Icon(item.Pinned ? "\uE77A" : "\uE718", 12, item.SuggestPin ? "accentText" : "muted"),
                 Background = null, BorderThickness = new Thickness(0), Padding = Space.All(Space.S4),
             };
-            AutomationProperties.SetName(pin, item.Pinned ? "Quitar de fijados" : "Fijar arriba");
+            AutomationProperties.SetName(pin, item.Pinned ? Loc.T("Quitar de fijados") : Loc.T("Fijar arriba"));
             ToolTipService.SetToolTip(pin, label);
             pin.Click += async (_, _) => { if (await state.PinProjectAsync(item.Key, !item.Pinned)) { Ask(); await ReadShelfAsync(); } };
             Grid.SetColumn(pin, 1);
@@ -254,7 +255,7 @@ public sealed class ProjectPicker
         }
         if (shelf.Projects.Count > chips)
         {
-            var more = new DropDownButton { Content = "Más", Flyout = Menu(shelf.Projects.Skip(chips).ToList()) };
+            var more = new DropDownButton { Content = Loc.T("Más"), Flyout = Menu(shelf.Projects.Skip(chips).ToList()) };
             chipRow.Children.Add(more);
         }
     }
@@ -265,11 +266,11 @@ public sealed class ProjectPicker
         var pinned = items.Where(p => p.Pinned).ToList();
         if (pinned.Count > 0)
         {
-            menu.Items.Add(new MenuFlyoutItem { Text = "Fijados", IsEnabled = false });
+            menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Fijados"), IsEnabled = false });
             foreach (var item in pinned) menu.Items.Add(MenuItem(item));
             menu.Items.Add(new MenuFlyoutSeparator());
         }
-        menu.Items.Add(new MenuFlyoutItem { Text = pinned.Count == 0 ? "Recientes" : "Recientes y de esta ventana", IsEnabled = false });
+        menu.Items.Add(new MenuFlyoutItem { Text = pinned.Count == 0 ? Loc.T("Recientes") : Loc.T("Recientes y de esta ventana"), IsEnabled = false });
         foreach (var item in items.Where(p => !p.Pinned)) menu.Items.Add(MenuItem(item));
         return menu;
     }
@@ -287,7 +288,7 @@ public sealed class ProjectPicker
         if (!item.Pinned && item.Finished) return null;
         var entry = new MenuFlyoutItem
         {
-            Text = item.Pinned ? "Quitar de fijados" : "Fijar arriba",
+            Text = item.Pinned ? Loc.T("Quitar de fijados") : Loc.T("Fijar arriba"),
             Icon = new FontIcon { Glyph = item.Pinned ? "\uE77A" : "\uE718" },
         };
         entry.Click += async (_, _) => { if (await state.PinProjectAsync(item.Key, !item.Pinned)) await ReadShelfAsync(); };
@@ -327,7 +328,7 @@ public sealed class ProjectNamePreview
             catch (OperationCanceledException) { return; }
             var saved = await state.ProjectPreviewAsync(name, cancellation.Token);
             if (cancellation.IsCancellationRequested || saved is null) return;
-            text.Text = $"Se guardará como: {saved}";
+            text.Text = Loc.F("Se guardará como: {0}", saved);
             text.Visibility = Visibility.Visible;
         }
     }

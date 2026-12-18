@@ -13,6 +13,7 @@ using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Pages.Ingest;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages;
 
@@ -102,7 +103,7 @@ public sealed partial class IngestView
             case "file.eject_sd":
                 if (state.Busy) return false;
                 if (state.SelectedCard is { } card) _ = state.EjectAsync(card);
-                else state.Report("Elige una SD conectada para expulsarla.");
+                else state.Report(Loc.T("Elige una SD conectada para expulsarla."));
                 return true;
             default: return false;
         }
@@ -193,7 +194,7 @@ public sealed partial class IngestView
     {
         var steps = new (IngestStep Step, string Title, string Glyph)[]
         {
-            (IngestStep.Entry, "Entrada", Glyphs.Ingest), (IngestStep.Flow, "Flujo", Glyphs.Disk), (IngestStep.Result, "Resultado", Glyphs.Play),
+            (IngestStep.Entry, Loc.T("Entrada"), Glyphs.Ingest), (IngestStep.Flow, Loc.T("Flujo"), Glyphs.Disk), (IngestStep.Result, Loc.T("Resultado"), Glyphs.Play),
         };
         var row = UI.Row(Space.S4);
         for (var i = 0; i < steps.Length; i++)
@@ -208,7 +209,7 @@ public sealed partial class IngestView
                 IngestStep.Result => state.LastResult is not null || state.Busy || state.Progress is not null,
                 _ => !state.Busy,
             };
-            AutomationProperties.SetName(toggle, $"Paso {i + 1} de 3: {title}{(done ? ", hecho" : "")}");
+            AutomationProperties.SetName(toggle, done ? Loc.F("Paso {0} de {1}: {2}, hecho", i + 1, steps.Length, title) : Loc.F("Paso {0} de {1}: {2}", i + 1, steps.Length, title));
             row.Children.Add(toggle);
             if (i < steps.Length - 1) row.Children.Add(UI.Icon("\uE76C", 10, "muted"));
         }
@@ -230,32 +231,32 @@ public sealed partial class IngestView
         switch (state.Stage)
         {
             case IngestStage.Source or IngestStage.Content:
-                buttons.Add(Enabled(UI.Button("Cerrar", Close), !state.Busy));
-                buttons.Add(Enabled(UI.Button("Continuar al flujo", state.Next, prominent: state.CanAdvance, glyph: "\uE72A", shortcut: "ingest.next_step"),
+                buttons.Add(Enabled(UI.Button(Loc.T("Cerrar"), Close), !state.Busy));
+                buttons.Add(Enabled(UI.Button(Loc.T("Continuar al flujo"), state.Next, prominent: state.CanAdvance, glyph: "\uE72A", shortcut: "ingest.next_step"),
                     !state.Busy && !state.DiscoveryLoading));
                 break;
             case IngestStage.Destinations or IngestStage.Review:
-                buttons.Add(Enabled(UI.Button("Atrás", state.Back, shortcut: "ingest.previous_step"), !state.Busy));
+                buttons.Add(Enabled(UI.Button(Loc.T("Atrás"), state.Back, shortcut: "ingest.previous_step"), !state.Busy));
                 if (state.Plan is { } plan)
                     buttons.Add(Enabled(UI.Button(PrimaryLabel(plan) + "…", () => _ = ConfirmApplyAsync(), prominent: state.CanAdvance, glyph: "\uE768",
                         shortcut: "ingest.apply_plan"), state.CanAdvance));
                 else
-                    buttons.Add(Enabled(UI.Button("Preparar plan", state.Next, prominent: state.CanAdvance, glyph: "\uE9D5", shortcut: "ingest.review_plan"),
+                    buttons.Add(Enabled(UI.Button(Loc.T("Preparar plan"), state.Next, prominent: state.CanAdvance, glyph: "\uE9D5", shortcut: "ingest.review_plan"),
                         !state.Busy && !state.DiscoveryLoading && !state.Planning));
                 break;
             default:
                 if (state.LastResult is not null)
                 {
-                    buttons.Add(UI.Button("Cerrar", Close));
+                    buttons.Add(UI.Button(Loc.T("Cerrar"), Close));
                     // The shell follows the step change to Entrada; leave after it, or it would bring the window back here.
-                    buttons.Add(UI.Button("Terminar", () =>
+                    buttons.Add(UI.Button(Loc.T("Terminar"), () =>
                     {
                         state.NewIngest();
                         host.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Close);
                     }, prominent: true, glyph: Glyphs.Check));
                 }
-                else if (state.Busy) buttons.Add(UI.Button("Cancelar", state.Cancel, shortcut: "ingest.cancel"));
-                else buttons.Add(UI.Button("Nueva ingesta", state.NewIngest, prominent: true, shortcut: "file.new_ingest"));
+                else if (state.Busy) buttons.Add(UI.Button(Loc.T("Cancelar"), state.Cancel, shortcut: "ingest.cancel"));
+                else buttons.Add(UI.Button(Loc.T("Nueva ingesta"), state.NewIngest, prominent: true, shortcut: "file.new_ingest"));
                 break;
         }
         var footer = PageScaffold.Footer(status, [.. buttons]);
@@ -277,7 +278,7 @@ public sealed partial class IngestView
     }
 
     static string PrimaryLabel(PlanPreview plan) => plan.Raw is null
-        ? plan.ReleasesSource ? "Respaldar y liberar origen" : "Respaldar y conservar origen"
+        ? plan.ReleasesSource ? Loc.T("Respaldar y liberar origen") : Loc.T("Respaldar y conservar origen")
         : IngestText.Primary(plan.Raw);
 
     /// <summary>«Cerrar»: the importer goes back to the full window; the full window goes to Inicio.</summary>
@@ -305,15 +306,16 @@ public sealed partial class IngestView
     {
         if (state.Plan is not { } plan || state.Busy || host.XamlRoot is null) return;
         var releases = plan.Raw is null ? plan.ReleasesSource : IngestText.Releases(plan.Raw);
-        var archive = state.VolumeNamed(state.Archive)?.Name ?? state.Archive ?? "el respaldo";
-        var work = plan.Raw is { } raw && J.S(raw, "work_id") is { Length: > 0 } workId
-            ? $" y {state.VolumeNamed(workId)?.Name ?? workId} para editar" : "";
+        var archive = state.VolumeNamed(state.Archive)?.Name ?? state.Archive ?? Loc.T("el respaldo");
+        var work = plan.Raw is { } raw && J.S(raw, "work_id") is { Length: > 0 } workId ? state.VolumeNamed(workId)?.Name ?? workId : null;
         var cleanup = plan.Raw is { } document ? IngestText.Cleanup(document)
-            : releases ? "La SD se limpia después de verificar." : "El origen se conserva.";
-        var message = $"{plan.Files} archivos · {Presentation.Bytes(plan.Bytes)} a {archive}{work}.\n\n" +
-            "Cada archivo se copia y se verifica en cada destino. " + cleanup +
-            "\n\nCancelar se detiene en un punto recuperable y lo verificado se conserva.";
-        if (!await SkinDialog.ConfirmAsync(host.XamlRoot, PrimaryLabel(plan), message, "Ejecutar", destructive: releases)) return;
+            : releases ? Loc.T("La SD se limpia después de verificar.") : Loc.T("El origen se conserva.");
+        var destinations = work is null
+            ? Loc.F("{0} archivos · {1} a {2}.", plan.Files, Presentation.Bytes(plan.Bytes), archive)
+            : Loc.F("{0} archivos · {1} a {2} y {3} para editar.", plan.Files, Presentation.Bytes(plan.Bytes), archive, work);
+        var message = destinations + "\n\n" + Loc.F("Cada archivo se copia y se verifica en cada destino. {0}", cleanup) +
+            "\n\n" + Loc.T("Cancelar se detiene en un punto recuperable y lo verificado se conserva.");
+        if (!await SkinDialog.ConfirmAsync(host.XamlRoot, PrimaryLabel(plan), message, Loc.T("Ejecutar"), destructive: releases)) return;
         await state.ApplyAsync();
     }
 

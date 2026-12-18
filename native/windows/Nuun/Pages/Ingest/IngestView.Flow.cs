@@ -11,6 +11,7 @@ using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Pages.Ingest;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages;
 
@@ -21,15 +22,15 @@ public sealed partial class IngestView
 
     UIElement DestinationsStep()
     {
-        var column = UI.Column(Space.S8, SectionHeader.Build("Ingreso individual"));
+        var column = UI.Column(Space.S8, SectionHeader.Build(Loc.T("Ingreso individual")));
         if (Draft.Source.Length > 0)
         {
             column.Children.Add(UI.Row(Space.S8, UI.Icon(Draft.HandycamArchiveOnly ? "\uE714" : Glyphs.Ingest, 16),
                 Trim(UI.Text(SourceTitle(), TextRole.Heading, 14))));
             if (Draft.HandycamHdd)
-                column.Children.Add(UI.Text("Convierte los MPG a MP4 y conserva los originales en la cámara.", TextRole.Muted, 12));
+                column.Children.Add(UI.Text(Loc.T("Convierte los MPG a MP4 y conserva los originales en la cámara."), TextRole.Muted, 12));
             var picker = new ProjectPicker(state, Draft.Project,
-                state.ProjectIsReady && Draft.Project.Length == 0 ? "Proyecto común (opcional)" : "Nombre del proyecto",
+                state.ProjectIsReady && Draft.Project.Length == 0 ? Loc.T("Proyecto común (opcional)") : Loc.T("Nombre del proyecto"),
                 state.ContextProjectNames, chips: 0,
                 onChange: value => { state.Project = value; RefreshFooter(); },
                 onSubmit: () => { if (state.Plan is null) state.Next(); });
@@ -37,7 +38,7 @@ public sealed partial class IngestView
             column.Children.Add(picker.Root);
         }
 
-        column.Children.Add(SectionHeader.Build("Respaldo"));
+        column.Children.Add(SectionHeader.Build(Loc.T("Respaldo")));
         column.Children.Add(VolumeChoices(VolumeRole.Archive, state.Archive, allowNone: false,
             name => state.ChangePlanOptions(() => state.Archive = name)));
         var work = state.SourceWorkVolume;
@@ -45,54 +46,54 @@ public sealed partial class IngestView
         {
             var marked = Draft.NoWork ? 0 : Draft.Units.Count(u => u.CopyForEditing);
             column.Children.Add(UI.Row(Space.S8, UI.Icon(Glyphs.Disk, 12, "muted"), Wrap(UI.Text(marked == 0
-                ? "Sólo respaldo · marca un clip con «+ Edición» para copiarlo también al SSD"
-                : $"Respaldo de todo · {marked} clips también al SSD para editar", TextRole.Muted, 12))));
+                ? Loc.T("Sólo respaldo · marca un clip con «+ Edición» para copiarlo también al SSD")
+                : Loc.F("Respaldo de todo · {0} clips también al SSD para editar", marked), TextRole.Muted, 12))));
         }
         else if (work is not null)
         {
-            column.Children.Add(SectionHeader.Build("Copia para editar"));
+            column.Children.Add(SectionHeader.Build(Loc.T("Copia para editar")));
             column.Children.Add(UI.Row(Space.S8, UI.Icon(Glyphs.Info, 12, "muted"),
-                Wrap(UI.Text($"Esta carpeta ya está en {work.Name}: es su propia copia para editar, así que sólo se respalda.", TextRole.Muted, 13))));
+                Wrap(UI.Text(Loc.F("Esta carpeta ya está en {0}: es su propia copia para editar, así que sólo se respalda.", work.Name), TextRole.Muted, 13))));
         }
         else
         {
-            column.Children.Add(SectionHeader.Build("Copia para editar"));
+            column.Children.Add(SectionHeader.Build(Loc.T("Copia para editar")));
             column.Children.Add(EditingChoice());
         }
         if (Draft.HandycamArchiveOnly ? !Draft.NoWork : Draft.CopyChoice != "none")
         {
             column.Children.Add(VolumeChoices(VolumeRole.Work, state.Work, allowNone: true,
                 name => state.ChangePlanOptions(() => state.Work = name)));
-            column.Children.Add(Check("Si el SSD no está conectado, dejar la copia para editar pendiente", Draft.DeferWork,
+            column.Children.Add(Check(Loc.T("Si el SSD no está conectado, dejar la copia para editar pendiente"), Draft.DeferWork,
                 value => state.ChangePlanOptions(() => Draft.DeferWork = value)));
         }
         if (!Draft.NoWork && !state.WorkOnline)
-            column.Children.Add(Check("Esta vez, continuar sin el SSD y respaldar primero", Draft.ArchiveExceptionConfirmed,
+            column.Children.Add(Check(Loc.T("Esta vez, continuar sin el SSD y respaldar primero"), Draft.ArchiveExceptionConfirmed,
                 value => state.ChangePlanOptions(() => state.ConfirmArchiveOnly = value)));
 
-        column.Children.Add(SectionHeader.Build("Después de verificar"));
+        column.Children.Add(SectionHeader.Build(Loc.T("Después de verificar")));
         if (state.WaitsForMissionExport && MissionViews.ContentBanner(state) is { } missions) column.Children.Add(missions);
         if (Draft.SourceKind == "stalker")
             column.Children.Add(Wrap(UI.Text(state.Snapshot.Integrations.RetainStalkerSource
-                ? "El original Stalker se conserva según Ajustes."
-                : "Después de verificar se revisa Clipper y se libera el original Stalker; si algo falla, se conserva.", TextRole.Muted, 12)));
+                ? Loc.T("El original Stalker se conserva según Ajustes.")
+                : Loc.T("Después de verificar se revisa Clipper y se libera el original Stalker; si algo falla, se conserva."), TextRole.Muted, 12)));
         else if (Draft.HandycamArchiveOnly)
-            column.Children.Add(UI.Text(Draft.HandycamHdd ? "Para borrar grabaciones, usa el menú de la Handycam." : "Los MP4 de la carpeta de origen se conservan.",
+            column.Children.Add(UI.Text(Draft.HandycamHdd ? Loc.T("Para borrar grabaciones, usa el menú de la Handycam.") : Loc.T("Los MP4 de la carpeta de origen se conservan."),
                 TextRole.Muted, 12));
         else
         {
-            var cleanup = Check("Limpiar la SD después de verificar todos los destinos", Draft.Cleanup && state.SelectedCard is not null,
+            var cleanup = Check(Loc.T("Limpiar la SD después de verificar todos los destinos"), Draft.Cleanup && state.SelectedCard is not null,
                 value => state.ChangePlanOptions(() => state.Cleanup = value));
             cleanup.IsEnabled = state.SelectedCard is not null && !state.Busy;
             column.Children.Add(cleanup);
             if (state.SelectedCard is null)
-                column.Children.Add(Wrap(UI.Text("Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada.", TextRole.Muted, 12)));
+                column.Children.Add(Wrap(UI.Text(Loc.T("Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada."), TextRole.Muted, 12)));
             if (J.S(state.SelectedCard?.Hint, "recommendation") == "sony_format_in_camera" || state.SelectedCard?.Recommendation == "sony_format_in_camera")
-                column.Children.Add(Wrap(UI.Text("Sony: se borran los clips verificados; los índices se conservan hasta formatear en la cámara.", TextRole.Muted, 12)));
+                column.Children.Add(Wrap(UI.Text(Loc.T("Sony: se borran los clips verificados; los índices se conservan hasta formatear en la cámara."), TextRole.Muted, 12)));
         }
         foreach (var warning in SpaceWarnings())
             column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE7BA", 12, "warning"), Wrap(UI.Colored(warning, "warning", 12))));
-        column.Children.Add(Link("Registrar otro disco…", () => shell.OpenSettings("disks")));
+        column.Children.Add(Link(Loc.T("Registrar otro disco…"), () => shell.OpenSettings("disks")));
         column.IsHitTestVisible = !state.Busy;
         return column;
     }
@@ -118,7 +119,7 @@ public sealed partial class IngestView
         {
             if (state.VolumeNamed(name) is not { Online: true, Free: { } free } target) continue;
             if (free < needed)
-                yield return $"{target.Name} tiene {Presentation.Bytes(free)} libres; el lote ocupa {Presentation.Bytes(needed)}";
+                yield return Loc.F("{0} tiene {1} libres; el lote ocupa {2}", target.Name, Presentation.Bytes(free), Presentation.Bytes(needed));
         }
     }
 
@@ -127,7 +128,7 @@ public sealed partial class IngestView
     {
         var choices = new (string Key, string Label, string Glyph)[]
         {
-            ("none", "Ninguno · sólo respaldo", Glyphs.Disk), ("all", "Todo el lote", "\uE8F1"), ("some", "Elegir archivos", "\uE73A"),
+            ("none", Loc.T("Ninguno · sólo respaldo"), Glyphs.Disk), ("all", Loc.T("Todo el lote"), "\uE8F1"), ("some", Loc.T("Elegir archivos"), "\uE73A"),
         };
         var row = Compact ? UI.Column(Space.S4) : UI.Row(Space.S4);
         foreach (var (key, label, glyph) in choices)
@@ -138,9 +139,9 @@ public sealed partial class IngestView
         }
         var note = Draft.CopyChoice switch
         {
-            "none" => "Todo se respalda. No se crean copias para editar ni pendientes.",
-            "all" => "Todo se respalda y los archivos editables se copian también al SSD.",
-            _ => "Todo se respalda. Sólo los marcados en Contenido se copian al SSD para editar.",
+            "none" => Loc.T("Todo se respalda. No se crean copias para editar ni pendientes."),
+            "all" => Loc.T("Todo se respalda y los archivos editables se copian también al SSD."),
+            _ => Loc.T("Todo se respalda. Sólo los marcados en Contenido se copian al SSD para editar."),
         };
         return UI.Column(Space.S4, row, Wrap(UI.Text(note, TextRole.Muted, 12)));
     }
@@ -150,13 +151,13 @@ public sealed partial class IngestView
     {
         var options = state.Volumes.Where(v => v.Role == role).ToList();
         var column = UI.Column(Space.S2);
-        if (allowNone) column.Children.Add(VolumeRow(null, "Sin SSD", "Sólo respaldo ahora", true, selection is null, choose));
+        if (allowNone) column.Children.Add(VolumeRow(null, Loc.T("Sin SSD"), Loc.T("Sólo respaldo ahora"), true, selection is null, choose));
         foreach (var volume in options)
         {
-            var detail = volume.Online ? volume.Free is { } free ? $"{Presentation.Bytes(free)} libres" : "Conectado" : "Desconectado";
+            var detail = volume.Online ? volume.Free is { } free ? Loc.F("{0} libres", Presentation.Bytes(free)) : Loc.T("Conectado") : Loc.T("Desconectado");
             column.Children.Add(VolumeRow(volume.Name, volume.Name, detail, volume.Online, selection == volume.Name, choose));
         }
-        if (options.Count == 0) column.Children.Add(UI.Text("No hay discos registrados para este rol.", TextRole.Muted, 12));
+        if (options.Count == 0) column.Children.Add(UI.Text(Loc.T("No hay discos registrados para este rol."), TextRole.Muted, 12));
         return column;
     }
 
@@ -193,18 +194,18 @@ public sealed partial class IngestView
             column.Children.Add(UI.Row(Space.S8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, UI.Text(state.Message, TextRole.Body)));
             return column;
         }
-        column.Children.Add(SectionHeader.Build("Antes de revisar"));
+        column.Children.Add(SectionHeader.Build(Loc.T("Antes de revisar")));
         if (state.PlanBlockers.Count == 0)
         {
-            column.Children.Add(UI.Text("«Preparar plan» calcula rutas y espacio para que los revises.", TextRole.Muted, 13));
+            column.Children.Add(UI.Text(Loc.T("«Preparar plan» calcula rutas y espacio para que los revises."), TextRole.Muted, 13));
             return column;
         }
         foreach (var blocker in state.PlanBlockers)
             column.Children.Add(UI.Row(Space.S8, UI.Icon("\uEA3A", 12, "muted"), Wrap(UI.Text(blocker, TextRole.Body, 13))));
         var actions = UI.Row(Space.S8);
-        if (Draft.Source.Length == 0) actions.Children.Add(UI.Button("Elegir fuente", () => state.GoTo(IngestStage.Source)));
+        if (Draft.Source.Length == 0) actions.Children.Add(UI.Button(Loc.T("Elegir fuente"), () => state.GoTo(IngestStage.Source)));
         if (Draft.Units.Any(u => u.NeedsCameraReview))
-            actions.Children.Add(UI.Button("Clasificar en Contenido", () => { Draft.TypeFilter = "dji"; state.GoTo(IngestStage.Content); }));
+            actions.Children.Add(UI.Button(Loc.T("Clasificar en Contenido"), () => { Draft.TypeFilter = "dji"; state.GoTo(IngestStage.Content); }));
         column.Children.Add(actions);
         return column;
     }
@@ -215,7 +216,7 @@ public sealed partial class IngestView
         if (plan.Raw is not { } raw)
         {
             // The maqueta's plan: what the demo engine says, labelled.
-            column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE9D5", 18), UI.Text($"Plan revisable · {plan.Files} archivos · {Presentation.Bytes(plan.Bytes)} (maqueta)", TextRole.Heading)));
+            column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE9D5", 18), UI.Text(Loc.F("Plan revisable · {0} archivos · {1} (maqueta)", plan.Files, Presentation.Bytes(plan.Bytes)), TextRole.Heading)));
             foreach (var step in plan.Steps) column.Children.Add(UI.Text(step, TextRole.Body, 13));
             if (plan.Warning is { } warning) column.Children.Add(Wrap(UI.Colored(warning, "warning", 13)));
             foreach (var item in plan.Items)
@@ -225,7 +226,7 @@ public sealed partial class IngestView
         }
         var files = J.Arr(raw, "files");
         var bytes = (long)files.Sum(f => J.D(f, "stamp", "size"));
-        column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE9D5", 18), UI.Text($"Plan revisable · {files.Count} archivos · {Presentation.Bytes(bytes)}", TextRole.Heading, 18)));
+        column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE9D5", 18), UI.Text(Loc.F("Plan revisable · {0} archivos · {1}", files.Count, Presentation.Bytes(bytes)), TextRole.Heading, 18)));
         var projects = J.Arr(raw, "units").Where(u => !J.B(u, "support")).GroupBy(u => J.S(u, "project")).OrderBy(g => g.Key, StringComparer.Ordinal);
         var chips = UI.Row(Space.S4);
         foreach (var group in projects) chips.Children.Add(UI.Badge(group.Count() > 1 ? $"{group.Key} ({group.Count()})" : group.Key));
@@ -238,10 +239,10 @@ public sealed partial class IngestView
         var archiveId = J.S(raw, "archive_id");
         var workId = J.S(raw, "work_id");
         var releases = IngestText.Releases(raw);
-        column.Children.Add(UI.Row(Space.S8, UI.Icon(Glyphs.Disk, 14), UI.Text($"Respaldo en {VolumeName(raw, archiveId)}", TextRole.Body, 13)));
+        column.Children.Add(UI.Row(Space.S8, UI.Icon(Glyphs.Disk, 14), UI.Text(Loc.F("Respaldo en {0}", VolumeName(raw, archiveId)), TextRole.Body, 13)));
         column.Children.Add(UI.Row(Space.S8, UI.Icon(Glyphs.Disk, 14, "muted"), Wrap(UI.Text(J.IsNull(raw, "work_id") || workId.Length == 0
             ? IngestText.Work(J.S(raw, "work_delivery_status"))
-            : $"Copias para editar en {VolumeName(raw, workId)} verificadas antes de limpiar", TextRole.Body, 13))));
+            : Loc.F("Copias para editar en {0} verificadas antes de limpiar", VolumeName(raw, workId)), TextRole.Body, 13))));
         column.Children.Add(UI.Row(Space.S8, UI.Icon(releases ? "\uE7BA" : "\uE72E", 14, releases ? "warning" : "ink"),
             Wrap(UI.Colored(IngestText.Cleanup(raw), releases ? "warning" : "ink", 13))));
         if (MissionViews.PlanSplit(state, raw) is { } missions) column.Children.Add(missions);
@@ -251,14 +252,14 @@ public sealed partial class IngestView
         {
             var size = Presentation.Bytes((long)discarded.Sum(d => J.D(d, "bytes")));
             column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE74D", 14, "warning"), Wrap(UI.Colored(J.B(raw, "cleanup")
-                ? $"{discarded.Count} descartadas ({size}): no se respaldan y se borran de la SD al limpiar, sin copia."
-                : $"{discarded.Count} descartadas ({size}): no se respaldan y se quedan en el origen.", "warning", 13))));
+                ? Loc.F("{0} descartadas ({1}): no se respaldan y se borran de la SD al limpiar, sin copia.", discarded.Count, size)
+                : Loc.F("{0} descartadas ({1}): no se respaldan y se quedan en el origen.", discarded.Count, size), "warning", 13))));
         }
         var already = J.Arr(raw, "already_archived");
         if (J.S(raw, "source_kind") != "delivery" && already.Count > 0)
             column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE8FB", 14, "muted"), Wrap(UI.Text(J.S(raw, "handycam") == "history"
-                ? $"{already.Count} duplicados exactos por SHA-256. Quedan en su carpeta de origen."
-                : $"{already.Count} archivos ya están en el respaldo por un ingreso anterior (mismo nombre y tamaño): no se copian otra vez y se quedan en el origen.",
+                ? Loc.F("{0} duplicados exactos por SHA-256. Quedan en su carpeta de origen.", already.Count)
+                : Loc.F("{0} archivos ya están en el respaldo por un ingreso anterior (mismo nombre y tamaño): no se copian otra vez y se quedan en el origen.", already.Count),
                 TextRole.Muted, 13))));
         if (plan.Warning is { } note) column.Children.Add(Wrap(UI.Colored(note, "warning", 13)));
         column.Children.Add(PlanTable(raw));
@@ -290,11 +291,11 @@ public sealed partial class IngestView
         var workName = workId.Length > 0 ? VolumeName(raw, workId) : "SSD";
 
         var legend = UI.Row(Space.S12,
-            Legend(Glyphs.Check, $"Respaldo en {archiveName}", "accentText"),
-            Legend("\uE710", $"Copia en {workName}", "ink"),
-            Legend("\uE8FB", $"Ya está en {workName}", "muted"),
-            Legend("\uE823", "Pendiente", "warning"),
-            Legend("\uE74D", "Se libera de la SD", "warning"));
+            Legend(Glyphs.Check, Loc.F("Respaldo en {0}", archiveName), "accentText"),
+            Legend("\uE710", Loc.F("Copia en {0}", workName), "ink"),
+            Legend("\uE8FB", Loc.F("Ya está en {0}", workName), "muted"),
+            Legend("\uE823", Loc.T("Pendiente"), "warning"),
+            Legend("\uE74D", Loc.T("Se libera de la SD"), "warning"));
         var legendScroll = new ScrollViewer
         {
             Content = legend, HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
@@ -302,8 +303,8 @@ public sealed partial class IngestView
         };
 
         var groupList = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 240, BorderThickness = new Thickness(1), BorderBrush = Brush("line"), CornerRadius = Space.Control };
-        AutomationProperties.SetName(groupList, "Destinos del plan");
-        groupList.Header = TableRow(true, ("Destino", 1, false), ("Unidades", 70, true), ("Tamaño", 80, true), (archiveName, 80, false), (workName, 150, false), ("Origen", 130, false));
+        AutomationProperties.SetName(groupList, Loc.T("Destinos del plan"));
+        groupList.Header = TableRow(true, (Loc.T("Destino"), 1, false), (Loc.T("Unidades"), 70, true), (Loc.T("Tamaño"), 80, true), (archiveName, 80, false), (workName, 150, false), (Loc.T("Origen"), 130, false));
         foreach (var group in groups)
         {
             var row = TableCells(
@@ -313,7 +314,7 @@ public sealed partial class IngestView
                 (Count(group.Archived, group.Units, Glyphs.Check, "accentText"), 80),
                 (WorkSummary(group), 150),
                 (SourceMarkView(group.Source), 130));
-            AutomationProperties.SetName(row, $"{group.Id}, {group.Units} unidades, {Presentation.Bytes(group.Bytes)}");
+            AutomationProperties.SetName(row, Loc.F("{0}, {1} unidades, {2}", group.Id, group.Units, Presentation.Bytes(group.Bytes)));
             row.Tag = group.Id;
             groupList.Items.Add(row);
             if (group.Id == planGroup) groupList.SelectedItem = row;
@@ -332,12 +333,12 @@ public sealed partial class IngestView
     {
         var shown = (planGroup is null ? units : units.Where(u => u.Group == planGroup))
             .OrderBy(u => u.Group, StringComparer.Ordinal).ThenBy(u => u.Name, StringComparer.Ordinal).ToList();
-        var caption = UI.Text(planGroup is null ? $"{units.Count} unidades" : $"{shown.Count} en {planGroup}", TextRole.Muted, 12);
+        var caption = UI.Text(planGroup is null ? Loc.Count(units.Count, "{0} unidad", "{0} unidades") : Loc.F("{0} en {1}", shown.Count, planGroup), TextRole.Muted, 12);
         UIElement header = planGroup is null ? caption
-            : UI.Columns((caption, new GridLength(1, GridUnitType.Star)), (Link("Ver todas", () => { planGroup = null; RefreshPlanTable(); }), GridLength.Auto));
+            : UI.Columns((caption, new GridLength(1, GridUnitType.Star)), (Link(Loc.T("Ver todas"), () => { planGroup = null; RefreshPlanTable(); }), GridLength.Auto));
         var list = new ListView { SelectionMode = ListViewSelectionMode.None, Height = 340, BorderThickness = new Thickness(1), BorderBrush = Brush("line"), CornerRadius = Space.Control };
-        AutomationProperties.SetName(list, "Unidades del plan");
-        list.Header = TableRow(true, ("Archivo", 1, false), ("Proyecto", 110, false), ("Destino", 1, false), (archiveName, 70, false), (workName, 100, false), ("Origen", 130, false), ("Tamaño", 80, true));
+        AutomationProperties.SetName(list, Loc.T("Unidades del plan"));
+        list.Header = TableRow(true, (Loc.T("Archivo"), 1, false), (Loc.T("Proyecto"), 110, false), (Loc.T("Destino"), 1, false), (archiveName, 70, false), (workName, 100, false), (Loc.T("Origen"), 130, false), (Loc.T("Tamaño"), 80, true));
         // A list (virtualized by the ListView) of up to thousands of rows; each row is a few text blocks.
         foreach (var unit in shown)
         {
@@ -426,27 +427,27 @@ public sealed partial class IngestView
 
     static FrameworkElement WorkMarkView(WorkMark mark) => mark switch
     {
-        WorkMark.Copy => UI.Row(Space.S4, UI.Icon("\uE710", 12), UI.Text("Copia", TextRole.Body, 12)),
-        WorkMark.Existing => UI.Row(Space.S4, UI.Icon("\uE8FB", 12, "muted"), UI.Text("Ya está", TextRole.Muted, 12)),
-        WorkMark.Pending => UI.Row(Space.S4, UI.Icon("\uE823", 12, "warning"), UI.Colored("Pendiente", "warning", 12)),
+        WorkMark.Copy => UI.Row(Space.S4, UI.Icon("\uE710", 12), UI.Text(Loc.T("Copia"), TextRole.Body, 12)),
+        WorkMark.Existing => UI.Row(Space.S4, UI.Icon("\uE8FB", 12, "muted"), UI.Text(Loc.T("Ya está"), TextRole.Muted, 12)),
+        WorkMark.Pending => UI.Row(Space.S4, UI.Icon("\uE823", 12, "warning"), UI.Colored(Loc.T("Pendiente"), "warning", 12)),
         _ => UI.Icon("\uE738", 12, "muted"),
     };
 
     static FrameworkElement SourceMarkView(SourceMark mark) => mark switch
     {
-        SourceMark.Release => UI.Row(Space.S4, UI.Icon("\uE74D", 12, "warning"), UI.Colored("Se libera", "warning", 12)),
-        SourceMark.Format => UI.Row(Space.S4, UI.Icon("\uE722", 12), UI.Text("Formato en cámara", TextRole.Body, 12)),
-        SourceMark.Discard => UI.Row(Space.S4, UI.Icon("\uE74D", 12, "warning"), UI.Colored("Se borra sin copia", "warning", 12)),
-        _ => UI.Row(Space.S4, UI.Icon("\uE72E", 12), UI.Text("Se conserva", TextRole.Body, 12)),
+        SourceMark.Release => UI.Row(Space.S4, UI.Icon("\uE74D", 12, "warning"), UI.Colored(Loc.T("Se libera"), "warning", 12)),
+        SourceMark.Format => UI.Row(Space.S4, UI.Icon("\uE722", 12), UI.Text(Loc.T("Formato en cámara"), TextRole.Body, 12)),
+        SourceMark.Discard => UI.Row(Space.S4, UI.Icon("\uE74D", 12, "warning"), UI.Colored(Loc.T("Se borra sin copia"), "warning", 12)),
+        _ => UI.Row(Space.S4, UI.Icon("\uE72E", 12), UI.Text(Loc.T("Se conserva"), TextRole.Body, 12)),
     };
 
     static string WorkWord(WorkMark mark) => mark switch
     {
-        WorkMark.Copy => "copia", WorkMark.Existing => "ya está", WorkMark.Pending => "pendiente", _ => "sin copia para editar",
+        WorkMark.Copy => Loc.T("copia"), WorkMark.Existing => Loc.T("ya está"), WorkMark.Pending => Loc.T("pendiente"), _ => Loc.T("sin copia para editar"),
     };
 
     static string SourceWord(SourceMark mark) => mark switch
     {
-        SourceMark.Release => "se libera", SourceMark.Format => "formato en cámara", SourceMark.Discard => "se borra sin copia", _ => "se conserva",
+        SourceMark.Release => Loc.T("se libera"), SourceMark.Format => Loc.T("formato en cámara"), SourceMark.Discard => Loc.T("se borra sin copia"), _ => Loc.T("se conserva"),
     };
 }

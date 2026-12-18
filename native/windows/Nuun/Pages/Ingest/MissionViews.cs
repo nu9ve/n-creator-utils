@@ -7,6 +7,7 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Ingest;
 
@@ -17,7 +18,7 @@ namespace Nuun.Pages.Ingest;
 /// </summary>
 public static class MissionViews
 {
-    const string NotOnWindows = "Incorporar exports de misiones todavía no existe en el motor de Windows: hazlo desde la Mac o con la CLI y vuelve a leer la tarjeta.";
+    static string NotOnWindows => Loc.T("Incorporar exports de misiones todavía no existe en el motor de Windows: hazlo desde la Mac o con la CLI y vuelve a leer la tarjeta.");
 
     /// <summary>A compact status of the photos that wait for a mission export; null when none wait.</summary>
     public static UIElement? ContentBanner(AppState state)
@@ -25,11 +26,11 @@ public static class MissionViews
         var waiting = state.Draft.Units.Count(u => !u.Discard && u.MissionState == "pending_export");
         if (waiting == 0) return null;
         var exports = state.PendingMissionExports.Count;
-        var detail = exports == 0 ? UI.Text("Envía el export desde la app de vuelo.", TextRole.Muted, 12)
-            : !state.MissionArchiveOnline ? UI.Colored("Conecta el disco de respaldo para incorporarlos al registro.", "warning", 12)
-            : UI.Text($"{exports} en Descargas", TextRole.Muted, 12);
+        var detail = exports == 0 ? UI.Text(Loc.T("Envía el export desde la app de vuelo."), TextRole.Muted, 12)
+            : !state.MissionArchiveOnline ? UI.Colored(Loc.T("Conecta el disco de respaldo para incorporarlos al registro."), "warning", 12)
+            : UI.Text(Loc.F("{0} en Descargas", exports), TextRole.Muted, 12);
         var column = UI.Column(Space.S4,
-            UI.Row(Space.S8, UI.Icon("\uE823", 14, "warning"), UI.Colored($"{waiting} fotos esperan el export de misión", "warning", 12, true)),
+            UI.Row(Space.S8, UI.Icon("\uE823", 14, "warning"), UI.Colored(Loc.F("{0} fotos esperan el export de misión", waiting), "warning", 12, true)),
             detail);
         if (exports > 0) column.Children.Add(Incorporate());
         return new Border
@@ -42,7 +43,7 @@ public static class MissionViews
     /// <summary>«Incorporar export y revisar de nuevo», disabled on Windows with its reason.</summary>
     static UIElement Incorporate()
     {
-        var button = UI.Button("Incorporar export y revisar de nuevo", glyph: "\uE896");
+        var button = UI.Button(Loc.T("Incorporar export y revisar de nuevo"), glyph: "\uE896");
         button.IsEnabled = false;
         ToolTipService.SetToolTip(button, NotOnWindows);
         return UI.Column(Space.S2, button, Wrapped(UI.Text(NotOnWindows, TextRole.Muted, 12)));
@@ -63,13 +64,13 @@ public static class MissionViews
             var existing = J.I(value, "work_existing");
             var block = UI.Column(Space.S4,
                 UI.Row(Space.S8, UI.Icon("\uE709", 14),
-                    Wrapped(UI.Text($"Fotos de dron · {matched} de misión ({J.S(value, "project").ToUpperInvariant()}) · {none} sin misión · {waiting} esperan export", TextRole.Body, 13))));
+                    Wrapped(UI.Text(Loc.F("Fotos de dron · {0} de misión ({1}) · {2} sin misión · {3} esperan export", matched, J.S(value, "project").ToUpperInvariant(), none, waiting), TextRole.Body, 13))));
             if (existing > 0)
-                block.Children.Add(Wrapped(UI.Text($"{existing} ya están en el SSD de trabajo: no se copian otra vez; el mapa apunta a esa copia.", TextRole.Muted, 12)));
+                block.Children.Add(Wrapped(UI.Text(Loc.F("{0} ya están en el SSD de trabajo: no se copian otra vez; el mapa apunta a esa copia.", existing), TextRole.Muted, 12)));
             if (waiting > 0)
             {
-                block.Children.Add(Wrapped(UI.Colored("Manda el JSON de la app de vuelo a Descargas antes de aplicar: nüün lo detecta y vuelve a revisar el plan. Si sigues sin él, se archivan en fotos/ y la copia para editar queda pendiente.", "warning", 12)));
-                if (likely > 0) block.Children.Add(UI.Text($"{likely} parecen de misión: nadir a altura de vuelo.", TextRole.Muted, 12));
+                block.Children.Add(Wrapped(UI.Colored(Loc.T("Manda el JSON de la app de vuelo a Descargas antes de aplicar: nüün lo detecta y vuelve a revisar el plan. Si sigues sin él, se archivan en fotos/ y la copia para editar queda pendiente."), "warning", 12)));
+                if (likely > 0) block.Children.Add(UI.Text(Loc.F("{0} parecen de misión: nadir a altura de vuelo.", likely), TextRole.Muted, 12));
                 if (state.PendingMissionExports.Count > 0) block.Children.Add(Incorporate());
             }
             column.Children.Add(block);
@@ -85,7 +86,7 @@ public static class MissionViews
     {
         var column = UI.Column(Space.S4);
         var results = UI.Column(Space.S4);
-        var review = UI.Button("Revisar fotos ya archivadas…");
+        var review = UI.Button(Loc.T("Revisar fotos ya archivadas…"));
         review.IsEnabled = state.MissionArchiveOnline && !state.Busy && state.Calls.IsLive;
         review.Click += async (_, _) =>
         {
@@ -112,17 +113,17 @@ public static class MissionViews
         {
             results.Children.Clear();
             var matched = J.I(found, "matched");
-            results.Children.Add(UI.Text($"{matched} por asociar · {J.I(found, "waiting")} siguen esperando · {J.I(found, "no_mission")} sin misión", TextRole.Body, 12));
-            if (J.I(found, "recorded") > 0) results.Children.Add(UI.Text($"{J.I(found, "recorded")} asociaciones guardadas", TextRole.Muted, 12));
-            if (J.I(found, "incomplete") > 0) results.Children.Add(UI.Text($"{J.I(found, "incomplete")} copias o datos por comprobar", TextRole.Muted, 12));
+            results.Children.Add(UI.Text(Loc.F("{0} por asociar · {1} siguen esperando · {2} sin misión", matched, J.I(found, "waiting"), J.I(found, "no_mission")), TextRole.Body, 12));
+            if (J.I(found, "recorded") > 0) results.Children.Add(UI.Text(Loc.F("{0} asociaciones guardadas", J.I(found, "recorded")), TextRole.Muted, 12));
+            if (J.I(found, "incomplete") > 0) results.Children.Add(UI.Text(Loc.F("{0} copias o datos por comprobar", J.I(found, "incomplete")), TextRole.Muted, 12));
             if (matched == 0) return;
-            results.Children.Add(Wrapped(UI.Text("Se verifica el respaldo y se guarda la misión en el catálogo. Las fotos conservan sus rutas.", TextRole.Muted, 12)));
-            var apply = UI.Button("Guardar asociaciones verificadas", prominent: true);
+            results.Children.Add(Wrapped(UI.Text(Loc.T("Se verifica el respaldo y se guarda la misión en el catálogo. Las fotos conservan sus rutas."), TextRole.Muted, 12)));
+            var apply = UI.Button(Loc.T("Guardar asociaciones verificadas"), prominent: true);
             apply.Click += async (_, _) =>
             {
                 apply.IsEnabled = false;
                 JsonNode? saved = null;
-                var error = await state.OperateAsync("Verificando fotos archivadas", async () =>
+                var error = await state.OperateAsync(Loc.T("Verificando fotos archivadas"), async () =>
                 {
                     saved = await state.Calls.WriteAsync("missions_archived_apply", new JsonObject
                     {
@@ -132,9 +133,9 @@ public static class MissionViews
                 });
                 results.Children.Clear();
                 if (error is not null) { results.Children.Add(Wrapped(UI.Colored(error, "warning", 12))); return; }
-                results.Children.Add(UI.Text($"{J.I(saved, "associated")} asociaciones guardadas", TextRole.Body, 12));
+                results.Children.Add(UI.Text(Loc.F("{0} asociaciones guardadas", J.I(saved, "associated")), TextRole.Body, 12));
                 if (J.S(saved, "metadata_backup_error").Length > 0)
-                    results.Children.Add(UI.Colored("Asociaciones guardadas. Falta respaldar el catálogo.", "warning", 12));
+                    results.Children.Add(UI.Colored(Loc.T("Asociaciones guardadas. Falta respaldar el catálogo."), "warning", 12));
             };
             results.Children.Add(apply);
         }

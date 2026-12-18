@@ -1,0 +1,65 @@
+/* English for Ingreso on Windows (Pages/IngestView.cs, Pages/Ingest/*, Nuun.Core/Ingest/*). Only what the Mac's
+   Localizable.strings does not already say the same way; same wording as the Mac where the screen is the same.
+   See Nuun.Core/Localization/Loc.cs and en.strings. */
+
+/* ----- Paso y pie ----- */
+"Paso {0} de {1}: {2}, hecho" = "Step {0} of {1}: {2}, done";
+"Elige una SD conectada para expulsarla." = "Choose a connected card to eject it.";
+"Ejecutar" = "Run";
+"{0} archivos · {1} a {2}." = "{0} files · {1} to {2}.";
+"{0} archivos · {1} a {2} y {3} para editar." = "{0} files · {1} to {2} and {3} for editing.";
+"Cada archivo se copia y se verifica en cada destino. {0}" = "Each file is copied and verified on every destination. {0}";
+"Cancelar se detiene en un punto recuperable y lo verificado se conserva." = "Cancel stops at a recoverable point and what is verified is kept.";
+
+/* ----- Fuente ----- */
+"Mostrar fuente y asignación" = "Show source and assignment";
+"Ocultar fuente y asignación" = "Hide source and assignment";
+"{0} sesión pendiente" = "{0} session pending";
+"Expulsando…" = "Ejecting…";
+"{0} (maqueta)" = "{0} (mockup)";
+"Fuente {0}, {1}" = "Source {0}, {1}";
+"Carpeta de origen" = "Source folder";
+"Usar carpeta" = "Use folder";
+"Todavía no en Windows: el motor de Windows aún no organiza el histórico Handycam." = "Not on Windows yet: the Windows engine does not organize the Handycam history yet.";
+"Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada." = "A folder is backed up and kept: only the root of a mounted card is released.";
+"Maqueta: elegir una carpeta necesita el motor de Rust junto a la app" = "Mockup: choosing a folder needs the Rust engine next to the app";
+"Perfil: {0}" = "Profile: {0}";
+
+/* ----- Contenido ----- */
+"Maqueta: el contenido lo lee el motor de Rust junto a la app; aquí no hay archivos que mostrar." = "Mockup: the Rust engine next to the app reads the content; there are no files to show here.";
+"Mostrar más ({0} restantes)" = "Show more ({0} left)";
+"{0} pista" = "{0} track";
+"{0} archivo" = "{0} file";
+"{0}, {1}, descartada" = "{0}, {1}, discarded";
+"Sesión Stalker" = "Stalker session";
+"Incluir en el respaldo ✓" = "Include in the backup ✓";
+"Clasificar cámara: {0}" = "Classify camera: {0}";
+"Clic selecciona · Ctrl o Mayús amplían · Espacio abre la vista previa" = "Click selects · Ctrl or Shift extend · Space opens the preview";
+"País de la selección" = "Country of the selection";
+"El sistema no tiene vista previa para este archivo." = "The system has no preview for this file.";
+"Mostrar en el Explorador" = "Show in File Explorer";
+"No se pudo abrir el archivo: {0}" = "Could not open the file: {0}";
+"Nuevo proyecto: «{0}» · Enter para usarlo así" = "New project: “{0}” · Enter to use it as is";
+
+/* ----- Flujo: destinos y plan ----- */
+"Plan revisable · {0} archivos · {1} (maqueta)" = "Reviewable plan · {0} files · {1} (mockup)";
+"Destinos del plan" = "Plan destinations";
+"{0}, {1} unidades, {2}" = "{0}, {1} units, {2}";
+"{0} unidad" = "{0} unit";
+"Unidades del plan" = "Plan units";
+"Incorporar exports de misiones todavía no existe en el motor de Windows: hazlo desde la Mac o con la CLI y vuelve a leer la tarjeta." = "Bringing in mission exports does not exist in the Windows engine yet: do it from the Mac or with the CLI and read the card again.";
+
+/* ----- Resultado ----- */
+"Progreso total" = "Overall progress";
+"Progreso total {0:P0}" = "Overall progress {0:P0}";
+"{0:P0} · {1} de {2} copiados y verificados · {3}/{4} archivos" = "{0:P0} · {1} of {2} copied and verified · {3}/{4} files";
+"Esperando el primer paso…" = "Waiting for the first step…";
+"Listo: respaldo verificado" = "Done: backup verified";
+"{0}: {1} de {2} archivos verificados" = "{0}: {1} of {2} files verified";
+"Puedes navegar mientras tanto; sólo esta ingesta queda bloqueada." = "You can move around meanwhile; only this ingest is locked.";
+"La tarjeta todavía tiene los clips o sus índices: formatéala en la cámara y vuelve a conectarla." = "The card still has the clips or their indexes: format it in the camera and connect it again.";
+"La tarjeta conectada no es la de este ingreso." = "The connected card is not the one from this ingest.";
+"Última comprobación: {0}" = "Last check: {0}";
+"Comprobar la SD ahora" = "Check the card now";
+"Lee la SD conectada y cierra el ingreso si ya se formateó en la cámara." = "Reads the connected card and closes the ingest if it was already formatted in the camera.";
+"La operación se detuvo." = "The operation stopped.";

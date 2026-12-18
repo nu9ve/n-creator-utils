@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Ingest;
 
@@ -104,13 +105,13 @@ public sealed class IngestDraft
     // ----- Contenido: filters, selection and bulk assignment -----
 
     /// <summary>The filter chips in the Mac's order: mission chips first, then types.</summary>
-    public static readonly IReadOnlyList<(string Key, string Label, string Glyph)> Filters =
+    public static IReadOnlyList<(string Key, string Label, string Glyph)> Filters =>
     [
-        ("", "Principal", "\uE80A"), ("mission", "De misión", "\uE707"), ("pending_export", "Esperan export", "\uE823"),
-        ("no_mission", "Sin misión", "\uE91B"), ("likely_unregistered", "Parecen de misión", "\uE1D3"), ("discarded", "Descartadas", "\uE74D"),
-        ("video", "Videos", "\uE714"), ("image", "Fotos", "\uE91B"), ("raw_image", "RAW", "\uE722"), ("audio", "Audio", "\uE8D6"),
-        ("drone", "Dron", "\uE709"), ("360", "360°", "\uE7B3"), ("stalker", "Stalker", "\uE7C8"), ("support", "Auxiliares", "\uE8A5"),
-        ("other", "Otros archivos", "\uE9CE"), ("dji", "DJI sin clasificar", "\uE897"),
+        ("", Loc.T("Principal"), "\uE80A"), ("mission", Loc.T("De misión"), "\uE707"), ("pending_export", Loc.T("Esperan export"), "\uE823"),
+        ("no_mission", Loc.T("Sin misión"), "\uE91B"), ("likely_unregistered", Loc.T("Parecen de misión"), "\uE1D3"), ("discarded", Loc.T("Descartadas"), "\uE74D"),
+        ("video", Loc.T("Videos"), "\uE714"), ("image", Loc.T("Fotos"), "\uE91B"), ("raw_image", "RAW", "\uE722"), ("audio", Loc.T("Audio"), "\uE8D6"),
+        ("drone", Loc.T("Dron"), "\uE709"), ("360", "360°", "\uE7B3"), ("stalker", "Stalker", "\uE7C8"), ("support", Loc.T("Auxiliares"), "\uE8A5"),
+        ("other", Loc.T("Otros archivos"), "\uE9CE"), ("dji", Loc.T("DJI sin clasificar"), "\uE897"),
     ];
 
     static readonly HashSet<string> MissionFilters = ["mission", "no_mission", "pending_export", "likely_unregistered", "discarded", "dji"];
@@ -209,14 +210,14 @@ public sealed class IngestDraft
     /// <summary>What still blocks «Preparar plan», in the Mac's words; empty when the planner may be asked.</summary>
     public IReadOnlyList<string> PlanBlockers(string? archive, bool waitsForMissionExport)
     {
-        if (Source.Length == 0) return ["Elige una fuente"];
-        if (!ContentLoaded(archive)) return ["Inspeccionar"];
+        if (Source.Length == 0) return [Loc.T("Elige una fuente")];
+        if (!ContentLoaded(archive)) return [Loc.T("Inspeccionar")];
         var reasons = new List<string>();
-        if (!ProjectIsReady) reasons.Add(SourceKind == "stalker" ? "Nombra el proyecto del lote o de cada sesión" : "Nombra el proyecto");
-        if (string.IsNullOrEmpty(archive)) reasons.Add("Elige un disco de respaldo");
-        if (CopyChoice == "some" && !Units.Any(u => u.CopyForEditing)) reasons.Add("Marca qué copiar al SSD o elige «Ninguno»");
-        if (Units.Any(u => u.NeedsCameraReview)) reasons.Add("Clasifica los archivos DJI");
-        if (waitsForMissionExport) reasons.Add("Hay fotos que esperan el export de misión");
+        if (!ProjectIsReady) reasons.Add(SourceKind == "stalker" ? Loc.T("Nombra el proyecto del lote o de cada sesión") : Loc.T("Nombra el proyecto"));
+        if (string.IsNullOrEmpty(archive)) reasons.Add(Loc.T("Elige un disco de respaldo"));
+        if (CopyChoice == "some" && !Units.Any(u => u.CopyForEditing)) reasons.Add(Loc.T("Marca qué copiar al SSD o elige «Ninguno»"));
+        if (Units.Any(u => u.NeedsCameraReview)) reasons.Add(Loc.T("Clasifica los archivos DJI"));
+        if (waitsForMissionExport) reasons.Add(Loc.T("Hay fotos que esperan el export de misión"));
         return reasons;
     }
 
@@ -278,6 +279,6 @@ public sealed class IngestDraft
         var ids = Units.Select(u => u.Id).ToHashSet();
         Selection.IntersectWith(ids);
         LoadedKey = SourceKey(archive);
-        return $"{Units.Count} unidades · {J.Arr(data, "skipped").Count} capturas activas omitidas";
+        return Loc.F("{0} unidades · {1} capturas activas omitidas", Units.Count, J.Arr(data, "skipped").Count);
     }
 }

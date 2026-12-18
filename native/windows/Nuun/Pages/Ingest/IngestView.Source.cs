@@ -10,6 +10,7 @@ using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Pages.Ingest;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages;
 
@@ -26,7 +27,7 @@ public sealed partial class IngestView
         {
             // Opens by itself while there is no source, and closes once one is chosen.
             if (sourceExpandedFor != Draft.Source) { sourceExpanded = Draft.Source.Length == 0; sourceExpandedFor = Draft.Source; }
-            var title = Draft.Source.Length == 0 ? (UIElement)UI.Text("Fuente y asignación", TextRole.Body)
+            var title = Draft.Source.Length == 0 ? (UIElement)UI.Text(Loc.T("Fuente y asignación"), TextRole.Body)
                 : UI.Row(Space.S8, UI.Icon(Draft.SourceKind == "stalker" ? Glyphs.Capture : Glyphs.Ingest, 14),
                     Trim(UI.Text(Draft.SourceKind == "stalker" ? "Stalker" : state.Source?.Name ?? IngestUnit.FileName(Draft.Source), TextRole.Body)));
             var toggle = new Button
@@ -35,7 +36,7 @@ public sealed partial class IngestView
                 Background = null, BorderThickness = new Thickness(0), Padding = Space.Pad(0, Space.S4),
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
             };
-            AutomationProperties.SetName(toggle, sourceExpanded ? "Ocultar fuente y asignación" : "Mostrar fuente y asignación");
+            AutomationProperties.SetName(toggle, sourceExpanded ? Loc.T("Ocultar fuente y asignación") : Loc.T("Mostrar fuente y asignación"));
             toggle.Click += (_, _) => { sourceExpanded = !sourceExpanded; Rebuild(); };
             yield return toggle;
         }
@@ -51,7 +52,7 @@ public sealed partial class IngestView
 
     UIElement SourceStep()
     {
-        var column = UI.Column(Space.S8, SectionHeader.Build("Fuente"));
+        var column = UI.Column(Space.S8, SectionHeader.Build(Loc.T("Fuente")));
         if (state.Parked.Count > 0)
         {
             var menu = new MenuFlyout();
@@ -61,14 +62,14 @@ public sealed partial class IngestView
                 item.Click += (_, _) => state.RestoreDraft(path);
                 menu.Items.Add(item);
             }
-            var resume = new DropDownButton { Content = "Retomar otro ingreso de esta sesión", Flyout = menu, IsEnabled = !state.Busy };
+            var resume = new DropDownButton { Content = Loc.T("Retomar otro ingreso de esta sesión"), Flyout = menu, IsEnabled = !state.Busy };
             column.Children.Add(resume);
         }
         column.Children.Add(SourceTiles());
         if (StalkerFolderChoice() is { } folders) column.Children.Add(folders);
         if (!Compact)
         {
-            column.Children.Add(SectionHeader.Build("Proyecto"));
+            column.Children.Add(SectionHeader.Build(Loc.T("Proyecto")));
             column.Children.Add(ProjectField(compact: false));
         }
         column.Children.Add(DetailsRow());
@@ -87,7 +88,7 @@ public sealed partial class IngestView
         if (state.ShowsStalkerSource)
         {
             var selected = Draft.SourceKind == "stalker" && state.CaptureRoots.Contains(Draft.Source);
-            row.Children.Add(Tile(selected, Glyphs.Capture, "Stalker", $"{state.PendingCaptures.Count} sesiones pendientes", null, width,
+            row.Children.Add(Tile(selected, Glyphs.Capture, "Stalker", Loc.Count(state.PendingCaptures.Count, "{0} sesión pendiente", "{0} sesiones pendientes"), null, width,
                 () => state.SelectStalker(), null));
         }
         var known = state.Cards.Any(c => c.Path == Draft.Source) || state.CaptureRoots.Contains(Draft.Source);
@@ -103,7 +104,7 @@ public sealed partial class IngestView
         };
         var column = UI.Column(Space.S4, scroll);
         if (state.Cards.Count == 0 && !state.AnyDestinationOnline && !state.Maqueta)
-            column.Children.Add(Wrap(UI.Text("Conecta tu disco de respaldo para que nüün sugiera las SD conectadas.", TextRole.Muted, 12)));
+            column.Children.Add(Wrap(UI.Text(Loc.T("Conecta tu disco de respaldo para que nüün sugiera las SD conectadas."), TextRole.Muted, 12)));
         return column;
     }
 
@@ -111,7 +112,7 @@ public sealed partial class IngestView
     {
         string subtitle;
         string? detail;
-        if (state.Ejecting == card.Path) { subtitle = "Expulsando…"; detail = null; }
+        if (state.Ejecting == card.Path) { subtitle = Loc.T("Expulsando…"); detail = null; }
         else if (card.Hint is { } hint)
         {
             var capacity = J.D(hint, "capacity_bytes");
@@ -122,9 +123,9 @@ public sealed partial class IngestView
         else if (state.Maqueta)
         {
             subtitle = $"{IngestText.Family(card.Family)} · {Presentation.Bytes(card.UsedBytes)}";
-            detail = IngestText.Recommendation(card.Recommendation) + " (maqueta)";
+            detail = Loc.F("{0} (maqueta)", IngestText.Recommendation(card.Recommendation));
         }
-        else { subtitle = "SD conectada"; detail = null; }
+        else { subtitle = Loc.T("SD conectada"); detail = null; }
         var selected = Draft.Source == card.Path && Draft.SourceKind == "card";
         return Tile(selected, Glyphs.Ingest, card.Name, subtitle, detail, width, () => state.ChooseSource(card),
             state.Ejecting is null && !state.Busy ? () => _ = state.EjectAsync(card) : null);
@@ -144,7 +145,7 @@ public sealed partial class IngestView
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top,
             Padding = Space.Pad(Space.S12, Space.S8),
         };
-        AutomationProperties.SetName(toggle, $"Fuente {title}, {subtitle}");
+        AutomationProperties.SetName(toggle, Loc.F("Fuente {0}, {1}", title, subtitle));
         // The toggle flips itself on click: the state decides what is selected.
         toggle.Click += (_, _) => { toggle.IsChecked = selected; choose(); };
         if (eject is null) return toggle;
@@ -153,8 +154,8 @@ public sealed partial class IngestView
             Content = UI.Icon("\uF847", 12), Background = null, BorderThickness = new Thickness(0), Padding = Space.All(Space.S4),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = Space.All(Space.S4),
         };
-        AutomationProperties.SetName(button, "Expulsar SD de forma segura");
-        ToolTipService.SetToolTip(button, "Expulsar SD de forma segura");
+        AutomationProperties.SetName(button, Loc.T("Expulsar SD de forma segura"));
+        ToolTipService.SetToolTip(button, Loc.T("Expulsar SD de forma segura"));
         button.Click += (_, _) => eject();
         var grid = new Grid { Width = width };
         grid.Children.Add(toggle);
@@ -166,21 +167,21 @@ public sealed partial class IngestView
     UIElement OtherSourceTile(double width)
     {
         var flyout = new Flyout();
-        var choose = UI.Button("Carpeta, tarjeta o disco…", () => { flyout.Hide(); _ = PickFolderAsync(); }, glyph: Glyphs.Folder);
+        var choose = UI.Button(Loc.T("Carpeta, tarjeta o disco…"), () => { flyout.Hide(); _ = PickFolderAsync(); }, glyph: Glyphs.Folder);
         var typed = new TextBox { PlaceholderText = "D:\\fotos\\viaje", Width = 280, Text = state.Source is { Folder: true } f ? f.Path : "" };
-        AutomationProperties.SetName(typed, "Carpeta de origen");
-        var use = UI.Button("Usar carpeta", () => { flyout.Hide(); state.UseFolder(typed.Text); });
-        var handycam = UI.Button("Histórico Handycam: organizar MP4 en el archivo…", glyph: "\uE8B2");
+        AutomationProperties.SetName(typed, Loc.T("Carpeta de origen"));
+        var use = UI.Button(Loc.T("Usar carpeta"), () => { flyout.Hide(); state.UseFolder(typed.Text); });
+        var handycam = UI.Button(Loc.T("Histórico Handycam: organizar MP4 en el archivo…"), glyph: "\uE8B2");
         handycam.IsEnabled = false;
-        ToolTipService.SetToolTip(handycam, "Todavía no en Windows: el motor de Windows aún no organiza el histórico Handycam.");
+        ToolTipService.SetToolTip(handycam, Loc.T("Todavía no en Windows: el motor de Windows aún no organiza el histórico Handycam."));
         flyout.Content = UI.Column(Space.S8, choose, UI.Row(Space.S8, typed, use), handycam,
-            Wrap(UI.Text("Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada.", TextRole.Muted, 12)));
-        var tile = Tile(false, "\uE8F4", "Otra fuente…", "Carpeta, disco o histórico", null, width, () => { }, null);
+            Wrap(UI.Text(Loc.T("Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada."), TextRole.Muted, 12)));
+        var tile = Tile(false, "\uE8F4", Loc.T("Otra fuente…"), Loc.T("Carpeta, disco o histórico"), null, width, () => { }, null);
         if (tile is NuToggle toggle)
         {
             toggle.Click += (_, _) =>
             {
-                if (state.Maqueta) { state.Report("Maqueta: elegir una carpeta necesita el motor de Rust junto a la app"); return; }
+                if (state.Maqueta) { state.Report(Loc.T("Maqueta: elegir una carpeta necesita el motor de Rust junto a la app")); return; }
                 flyout.ShowAt(toggle);
             };
         }
@@ -196,7 +197,7 @@ public sealed partial class IngestView
             row.Children.Add(UI.Toggle($"{IngestUnit.FileName(root.TrimEnd('\\', '/'))} · {state.PendingSessions(root)}", root == Draft.Source,
                 () => state.SelectStalker(root)));
         return UI.Column(Space.S4, row,
-            UI.Text("Hay sesiones en varias carpetas; cada una se respalda en su propio plan.", TextRole.Muted, 12));
+            UI.Text(Loc.T("Hay sesiones en varias carpetas; cada una se respalda en su propio plan."), TextRole.Muted, 12));
     }
 
     // ---------- Project, profile and place ----------
@@ -207,8 +208,8 @@ public sealed partial class IngestView
         var hint = state.SelectedCard?.Hint;
         var lastProject = J.S(hint, "last_project");
         var lastProfile = J.S(hint, "last_profile");
-        var placeholder = Draft.SourceKind == "stalker" ? "Proyecto para sesiones sin asignar (opcional)"
-            : state.ContentLoaded && Draft.Project.Length == 0 && state.ProjectIsReady ? "Proyecto común (opcional)" : "Nombre del proyecto";
+        var placeholder = Draft.SourceKind == "stalker" ? Loc.T("Proyecto para sesiones sin asignar (opcional)")
+            : state.ContentLoaded && Draft.Project.Length == 0 && state.ProjectIsReady ? Loc.T("Proyecto común (opcional)") : Loc.T("Nombre del proyecto");
         var prefer = new List<string>();
         if (lastProject.Length > 0) prefer.Add(lastProject);
         prefer.AddRange(state.ContextProjectNames.Where(n => n != lastProject));
@@ -223,28 +224,28 @@ public sealed partial class IngestView
         if (compact) return picker.Root;
         var column = UI.Column(Space.S8, picker.Root);
         if (Draft.Project.Length == 0 && lastProject.Length > 0)
-            column.Children.Add(Link($"Usado antes con esta tarjeta: {lastProject}", () =>
+            column.Children.Add(Link(Loc.F("Usado antes con esta tarjeta: {0}", lastProject), () =>
             {
                 picker.SetText(lastProject);
                 if (lastProfile.Length > 0) state.ChangePlanOptions(() => Draft.Profile = lastProfile);
             }));
         else if (Draft.Project.Length == 0 && state.LastProject.Length > 0 && Draft.SourceKind != "stalker")
-            column.Children.Add(Link($"Último proyecto: {state.LastProject}", () => picker.SetText(state.LastProject)));
+            column.Children.Add(Link(Loc.F("Último proyecto: {0}", state.LastProject), () => picker.SetText(state.LastProject)));
         if (Draft.SourceKind == "stalker")
-            column.Children.Add(Wrap(UI.Text("Cada sesión conserva su proyecto; éste sólo completa las que no tengan uno. Puedes asignarlas en Contenido.", TextRole.Muted, 12)));
+            column.Children.Add(Wrap(UI.Text(Loc.T("Cada sesión conserva su proyecto; éste sólo completa las que no tengan uno. Puedes asignarlas en Contenido."), TextRole.Muted, 12)));
         else if (state.ContentLoaded && Draft.Units.Any(u => u.Project.Length > 0))
-            column.Children.Add(UI.Text("Algunas unidades tienen su propio proyecto; éste completa las demás.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.T("Algunas unidades tienen su propio proyecto; éste completa las demás."), TextRole.Muted, 12));
         return column;
     }
 
     /// <summary>Profile, country and city of the batch (Mac `DetailsRow`).</summary>
     UIElement DetailsRow()
     {
-        var country = new TextBox { Text = Draft.Country, PlaceholderText = "País", Width = 64 };
-        AutomationProperties.SetName(country, "País");
+        var country = new TextBox { Text = Draft.Country, PlaceholderText = Loc.T("País"), Width = 64 };
+        AutomationProperties.SetName(country, Loc.T("País"));
         country.TextChanged += (_, _) => { if (country.Text.Trim() != Draft.Country) state.ChangeUnits(d => d.Country = country.Text.Trim()); };
-        var city = new TextBox { Text = Draft.City, PlaceholderText = "Ciudad", Width = Compact ? 120 : 180 };
-        AutomationProperties.SetName(city, "Ciudad");
+        var city = new TextBox { Text = Draft.City, PlaceholderText = Loc.T("Ciudad"), Width = Compact ? 120 : 180 };
+        AutomationProperties.SetName(city, Loc.T("Ciudad"));
         city.TextChanged += (_, _) => { if (city.Text.Trim() != Draft.City) state.ChangeUnits(d => d.City = city.Text.Trim()); };
         return UI.Row(Space.S8, ProfilePicker(), country, city);
     }
@@ -260,14 +261,14 @@ public sealed partial class IngestView
             item.Click += (_, _) => state.SelectProfile(id);
             menu.Items.Add(item);
         }
-        if (state.Snapshot.Profiles.Count == 0) menu.Items.Add(new MenuFlyoutItem { Text = "Sin perfiles guardados", IsEnabled = false });
+        if (state.Snapshot.Profiles.Count == 0) menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Sin perfiles guardados"), IsEnabled = false });
         menu.Items.Add(new MenuFlyoutSeparator());
-        var manage = new MenuFlyoutItem { Text = "Administrar perfiles…" };
+        var manage = new MenuFlyoutItem { Text = Loc.T("Administrar perfiles…") };
         manage.Click += (_, _) => shell.OpenSettings("profiles");
         menu.Items.Add(manage);
         var button = new DropDownButton { Content = UI.Row(Space.S8, UI.Icon(Glyphs.Profile, 14), UI.Text(state.ProfileName(Draft.Profile))), Flyout = menu };
-        AutomationProperties.SetName(button, $"Perfil: {state.ProfileName(Draft.Profile)}");
-        ToolTipService.SetToolTip(button, "Perfil creativo y espacio de trabajo");
+        AutomationProperties.SetName(button, Loc.F("Perfil: {0}", state.ProfileName(Draft.Profile)));
+        ToolTipService.SetToolTip(button, Loc.T("Perfil creativo y espacio de trabajo"));
         return button;
     }
 
