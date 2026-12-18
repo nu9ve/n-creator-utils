@@ -18,6 +18,8 @@ public static class ShortcutCatalog
         new("app.settings", "Ajustes…", "Settings…", "nüün", Ctrl("Comma"), ShortcutScope.Global, ",", "Abre Ajustes en su ventana, en la última sección."),
         new("app.shortcuts", "Atajos de teclado", "Keyboard shortcuts", "nüün", Ctrl("Slash"), ShortcutScope.Global, "/", "Todos los atajos, por tarea."),
         new("app.help", "Ayuda", "Help", "nüün", new KeyChord(Modifiers.None, "F1"), ShortcutScope.Global, "F1", "Guía de uso y almacenamiento."),
+        // nu9ve-sound-v1 §7: Silenciar a un paso. Mismo id que la Mac (`app.toggle_sounds`, ⌥⌘S); el mismo atajo lo revierte.
+        new("app.toggle_sounds", "Silenciar sonidos", "Mute sounds", "nüün", new KeyChord(Modifiers.Ctrl | Modifiers.Alt, "S"), ShortcutScope.Global, "S", "Silencia o activa los sonidos de la interfaz."),
 
         new("file.new_ingest", "Nueva ingesta", "New ingest", "Archivo", Ctrl("N"), ShortcutScope.Global, "N", "Empieza otra vez desde Entrada."),
         new("file.choose_source", "Elegir fuente…", "Choose source…", "Archivo", Ctrl("O"), ShortcutScope.Global, "O", "Abre Ingreso y elige una carpeta de origen."),

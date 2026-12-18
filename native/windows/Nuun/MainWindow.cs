@@ -885,6 +885,11 @@ public sealed partial class MainWindow : Window
             case "app.shortcuts": ShowShortcuts(); return true;
             case "app.help": _ = Launcher.LaunchUriAsync(new Uri("https://github.com/nu9ve/n-creator-utils/blob/master/docs/operations.md")); return true;
             case "app.mode": ToggleMode(); return true;
+            case "app.toggle_sounds":
+                // nu9ve-sound-v1 §7: the same toggle as the tray's «Silenciar sonidos».
+                Sounds.ToggleMuted();
+                State.Notify(Sounds.Muted ? "Sonidos silenciados (Ctrl+Alt+S para activarlos)" : "Sonidos activados");
+                return true;
             case "app.fullscreen":
                 AppWindow.SetPresenter(AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen);
                 return true;

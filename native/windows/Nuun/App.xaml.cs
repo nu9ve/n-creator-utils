@@ -1,14 +1,12 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.AppLifecycle;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nuun.Core.Theme;
 using Nuun.Platform;
 using Nuun.Settings;
-using Windows.System;
 
 namespace Nuun;
 
@@ -61,7 +59,6 @@ public partial class App : Application
         ThemeService.Current.Changed += _ => tray?.Update();
         shell.AppWindow.Closing += OnClosing;
         shell.Closed += (_, _) => Shutdown();
-        InstallMute(shell);
         Sounds.Attach();
         shell.Activate();
     }
@@ -132,22 +129,5 @@ public partial class App : Application
         tray?.Dispose();
         tray = null;
         Notifier.Uninstall();
-    }
-
-    /// <summary>
-    /// nu9ve-sound-v1 §7: Silenciar a step away, by Ctrl+Alt+S as well as from the tray. The shortcut belongs in the
-    /// catalog (`app.mute`); until the window routes it, the accelerator lives here.
-    /// </summary>
-    static void InstallMute(MainWindow shell)
-    {
-        if (shell.Content is not UIElement content) return;
-        var mute = new KeyboardAccelerator { Key = VirtualKey.S, Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu };
-        mute.Invoked += (_, e) =>
-        {
-            e.Handled = true;
-            Sounds.ToggleMuted();
-            shell.State.Notify(Sounds.Muted ? "Sonidos silenciados (Ctrl+Alt+S para activarlos)" : "Sonidos activados");
-        };
-        content.KeyboardAccelerators.Add(mute);
     }
 }
