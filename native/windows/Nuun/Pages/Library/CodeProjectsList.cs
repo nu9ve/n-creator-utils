@@ -7,8 +7,10 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Nu9ve.Theme;
 using Nu9ve.WinUI.Controls;
+using Nuun.Core.Disks;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Pages.Disks;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
@@ -89,9 +91,91 @@ public static class CodeProjectsList
         catch (EngineFailure failure) { loadError = LibraryKit.Explain(failure); }
         finally { loading = false; }
         Notify();
+        if (accumulations is null) await LoadAccumulationsAsync(state);
+    }
+
+    /// <summary>
+    /// What piles up per repo, from the last Acumulados scan (`code_projects_accumulations`, Mac 46ccdfa). Read-only;
+    /// without a scan, or with an engine that does not have it, the cards simply show no piles.
+    /// </summary>
+    static JsonNode? accumulations;
+
+    public static JsonNode? CodeAccumulations => accumulations;
+
+    /// <summary>Reads the piles again: on opening Código and after every Acumulados scan or release.</summary>
+    public static async Task LoadAccumulationsAsync(AppState state)
+    {
+        if (!state.Calls.IsLive) return;
+        try { accumulations = J.Copy(await state.Calls.ReadAsync("code_projects_accumulations")); }
+        catch (EngineFailure) { return; }
+        Notify();
     }
 
     static void Notify() => Changed?.Invoke();
+
+    /// <summary>The scan the piles come from, and the way to Acumulados to scan again.</summary>
+    static UIElement PilesCaption(View view)
+    {
+        var at = Timestamps.Parse(J.S(accumulations, "scanned_at"));
+        var text = at is { } scanned
+            ? $"Builds y acumulados del escaneo {Timestamps.Ago(scanned.ToUnixTimeSeconds())}"
+            : "Para ver builds viejas y acumulados por repo, escanea en Acumulados.";
+        var link = new HyperlinkButton { Content = "Acumulados…", Padding = new Thickness(0), FontSize = 12 };
+        link.Click += (_, _) => DisksPage.Show(view.Shell, DisksScreen.Accumulations);
+        var caption = UI.Text(text, TextRole.Muted, 12);
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        return UI.Row(Space.S8, UI.Icon("\uE7B8", 12, "muted"), caption, link);
+    }
+
+    /// <summary>
+    /// What piles up in a repo, apart from its git state (CodeRepoPilesView): the old builds with their one action
+    /// («Limpiar builds viejas…»: every build of a folder but the newest, reviewed in Acumulados before anything moves),
+    /// then the rest only named. Null when nothing piles up.
+    /// </summary>
+    static UIElement? Piles(View view, JsonNode? repo)
+    {
+        var piles = CodeRepoPiles.Of(repo, accumulations);
+        if (piles.IsEmpty) return null;
+        var row = UI.Row(Space.S12);
+        if (piles.OldBuildIds.Count > 0)
+        {
+            var ids = piles.OldBuildIds;
+            var clean = new HyperlinkButton
+            {
+                Content = UI.Row(Space.S4, UI.Icon("\uE7B8", 12, "warning"),
+                    UI.Colored($"{ids.Count} builds viejas · {DiskTargets.Bytes(piles.OldBuildBytes)}", "warning", 12)),
+                Padding = new Thickness(0),
+                IsEnabled = view.State.Operation is null,
+            };
+            clean.Click += (_, _) => DisksPage.ReviewOldBuilds(view.State, view.Shell, ids);
+            var help = "Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera de reciclaje";
+            AutomationProperties.SetName(clean, $"Limpiar {ids.Count} builds viejas");
+            ToolTipService.SetToolTip(clean, help);
+            row.Children.Add(clean);
+        }
+        if (piles.Others.Count > 0)
+        {
+            var other = UI.Row(Space.S4, UI.Icon("\uE7B8", 11, "muted"), UI.Text(DiskTargets.Bytes(piles.OtherBytes), TextRole.Muted, 12));
+            ToolTipService.SetToolTip(other, string.Join("\n", piles.Others.Select(o =>
+                $"{o.Label} · {DiskTargets.Bytes(o.Bytes)}{(o.InUse ? " · en uso" : "")}")));
+            row.Children.Add(other);
+        }
+        if (piles.LocalBranches.Count > 0)
+        {
+            var branches = UI.Row(Space.S4, UI.Icon("\uE8AD", 11, "muted"), UI.Text(piles.LocalBranches.Count.ToString(), TextRole.Muted, 12));
+            ToolTipService.SetToolTip(branches, $"Ramas sólo en este PC: {string.Join(", ", piles.LocalBranches)}");
+            row.Children.Add(branches);
+        }
+        if (piles.ExtraWorktrees > 0)
+        {
+            var worktrees = UI.Row(Space.S4, UI.Icon("\uF156", 11, "muted"), UI.Text(piles.ExtraWorktrees.ToString(), TextRole.Muted, 12));
+            ToolTipService.SetToolTip(worktrees, piles.PrunableWorktrees > 0
+                ? $"{piles.ExtraWorktrees} worktrees aparte; {piles.PrunableWorktrees} ya sin carpeta (git worktree prune)"
+                : $"{piles.ExtraWorktrees} worktrees aparte");
+            row.Children.Add(worktrees);
+        }
+        return row;
+    }
 
     static void Render()
     {
@@ -138,6 +222,7 @@ public static class CodeProjectsList
             (UI.Row(Space.S8, filters, order), new GridLength(1, GridUnitType.Star)),
             (UI.Row(Space.S8, status, newGroup, fetchAll, FoldersMenu(view)), GridLength.Auto)));
         column.Children.Add(UI.Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor.", TextRole.Muted, 12));
+        column.Children.Add(PilesCaption(view));
 
         if (loadError is { } error) column.Children.Add(Banner.Build(BannerTone.Danger, error, () => { loadError = null; Render(); }));
         if (inventory is null)
@@ -260,6 +345,7 @@ public static class CodeProjectsList
             if (note is FrameworkElement element) element.Margin = new Thickness(38, 0, 0, 0);
             column.Children.Add(note);
         }
+        if (Piles(view, repo) is FrameworkElement piles) { piles.Margin = new Thickness(38, 0, 0, 0); column.Children.Add(piles); }
         column.Padding = new Thickness(0, Space.S8, 0, Space.S8);
         return column;
     }
@@ -279,7 +365,7 @@ public static class CodeProjectsList
             meta, Badges(repo), subject,
             UI.Columns((UI.Text(Timestamps.Ago(CodeProjects.LastCommit(repo)), TextRole.Muted, 12), new GridLength(1, GridUnitType.Star)),
                 (UI.Text(CodeProjects.Fetched(repo), TextRole.Muted, 12), GridLength.Auto)),
-            Note(repo));
+            Piles(view, repo), Note(repo));
         var card = UI.Surface(SurfaceKind.Panel, content, Space.S12);
         card.Width = 248;
         card.Margin = new Thickness(0, 0, Space.S12, Space.S12);
