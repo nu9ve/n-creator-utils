@@ -183,7 +183,7 @@ fn track_count(tracks: &Value) -> Option<usize> {
 }
 
 /// `layout.stalker_facts`: the session start in the host zone, as `isoformat(timespec='minutes')`, and seconds.
-fn stalker_facts(manifest: &Value, fallback_ns: i64) -> (String, Value) {
+pub(crate) fn stalker_facts(manifest: &Value, fallback_ns: i64) -> (String, Value) {
     let (created, seconds) = crate::layout::stalker_facts(manifest, fallback_ns);
     let iso = created.isoformat();
     // `YYYY-MM-DDTHH:MM` then the offset, without seconds or microseconds.

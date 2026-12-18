@@ -11,7 +11,7 @@
 //! escapes, slightly longer); both stop far below the 12 MiB the apply side accepts.
 
 use crate::catalog::Catalog;
-use crate::layout::{MEDIA_KINDS, build_layout, sony_card_path, sony_index_member};
+use crate::layout::{MEDIA_KINDS, sony_card_path, sony_index_member};
 use crate::missions::{MissionIndex, index_for};
 use crate::rules::{relative, slug};
 use crate::scan::{grouped_files, scan};
@@ -369,6 +369,9 @@ pub fn validate_plan(plan: &Value) -> Result<()> {
             "invalid_plan",
             "Invalid Stalker release policy",
         )?;
+        if let Some(problem) = crate::remote_capture::origin_problem(plan) {
+            return Err(Error::new("invalid_plan", problem));
+        }
         relative(plan["media_date"].as_str().ok_or_else(malformed)?)?;
         let source_name = plan["source_name"].as_str().ok_or_else(malformed)?;
         relative(source_name)?;
@@ -638,7 +641,18 @@ pub fn preflight(
 
 /// Python `_build_plan` for card sources. `params` are the keyword arguments of the `plan` RPC.
 pub fn build(catalog: &Catalog, backend: &dyn Backend, params: &Value) -> Result<Value> {
-    build_with_stamps(catalog, backend, params, None)
+    build_with_stamps(catalog, backend, params, None, None)
+}
+
+/// `build` for a Stalker session another Mac offers (remote_capture.rs): the offer's files instead of a scan, its
+/// manifest instead of the disk's, and its `origin` frozen in the plan. Nothing local is the source.
+pub fn build_remote(
+    catalog: &Catalog,
+    backend: &dyn Backend,
+    params: &Value,
+    remote: &crate::remote_capture::RemoteSource,
+) -> Result<Value> {
+    build_with_stamps(catalog, backend, params, None, Some(remote))
 }
 
 /// `build`, with the file stamps replaced after the scan. Only the differential test against Python uses it: the
@@ -648,6 +662,7 @@ fn build_with_stamps(
     backend: &dyn Backend,
     params: &Value,
     stamps: Option<&Map<String, Value>>,
+    remote: Option<&crate::remote_capture::RemoteSource>,
 ) -> Result<Value> {
     let p = params.as_object().cloned().unwrap_or_default();
     if let Some(unexpected) = p.keys().find(|k| !PARAMS.contains(&k.as_str())) {
@@ -734,7 +749,13 @@ fn build_with_stamps(
         "Invalid Stalker source retention setting",
     )?;
     let stalker = source_kind == "stalker";
-    let release_stalker_source = stalker && retain == false;
+    require(
+        remote.is_none_or(|r| stalker && !cleanup && Some(r.source.as_str()) == Some(source)),
+        "invalid_policy",
+        "A capture from another Mac is a Stalker session, never cleaned here",
+    )?;
+    // Freeing the original on the other Mac is that Mac's decision, with this Mac's receipt (E3).
+    let release_stalker_source = stalker && retain == false && remote.is_none();
     let project = match p.get("project") {
         None => String::new(),
         Some(Value::String(s)) if s.trim().is_empty() => String::new(),
@@ -753,9 +774,17 @@ fn build_with_stamps(
         "invalid_camera",
         "Unknown camera category",
     )?;
-    let source = absolute_source(source)?;
+    let source = match remote {
+        Some(_) => PathBuf::from(source),
+        None => absolute_source(source)?,
+    };
     let card_cleanup = cleanup && source_kind == "card";
-    let source_info = backend.describe(&source, card_cleanup)?;
+    let source_info = match remote {
+        // The source's identity is the offer: the device, the offer and the manifest it was planned from.
+        Some(r) => json!({"mode": "remote", "volume_uuid": r.origin["device_id"],
+            "disk_uuid": r.origin["offer_id"], "root_inode": r.origin["manifest_sha256"]}),
+        None => backend.describe(&source, card_cleanup)?,
+    };
     require(
         !card_cleanup
             || truthy(&source_info["external"])
@@ -844,7 +873,10 @@ fn build_with_stamps(
             "Source and destination roots must not overlap",
         )?;
     }
-    let found = scan(&source, stalker, stalker, true)?;
+    let found = match remote {
+        Some(r) => crate::scan::Scan::offered(r.files.clone(), r.bundles.clone()),
+        None => scan(&source, stalker, stalker, true)?,
+    };
     let handycam = if history == true {
         Some("history")
     } else if source_kind == "card"
@@ -1272,10 +1304,13 @@ fn build_with_stamps(
         .max()
         .unwrap_or(0);
     let media_date = DateTime::fromtimestamp_utc(newest as f64 / 1e9).strftime("%Y/%m");
-    let source_name = source
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let source_name = match remote {
+        Some(r) => r.source_name.clone(),
+        None => source
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    };
     relative(&source_name)?;
     let mut plan = json!({"schema": "nu9ve-ingest-plan/2", "planner_revision": "ingest-flow/1",
         "source": source.display().to_string(), "source_identity": source_key, "source_kind": source_kind,
@@ -1286,6 +1321,9 @@ fn build_with_stamps(
         "files": [], "units": [], "bundles": bundles, "skipped": skipped});
     if let Some(handycam) = handycam {
         plan["handycam"] = json!(handycam);
+    }
+    if let Some(r) = remote {
+        plan["origin"] = r.origin.clone();
     }
     if !discarded.is_empty() {
         discarded.sort_by(|a, b| a["paths"][0].as_str().cmp(&b["paths"][0].as_str()));
@@ -1465,7 +1503,13 @@ fn build_with_stamps(
     plan["units"] = json!(units);
     let mut plan_units: Vec<Value> = units;
     if source_kind != "delivery" {
-        plan["layout"] = Value::Object(build_layout(&source, &plan, &mut plan_units, &files)?);
+        plan["layout"] = Value::Object(crate::layout::build_layout_with(
+            &source,
+            &plan,
+            &mut plan_units,
+            &files,
+            remote.map(|r| &r.manifests),
+        )?);
     } else if let Some((layout, archived)) = finals {
         plan["layout"] = Value::Object(layout);
         plan["already_archived"] = json!(archived);
@@ -1816,11 +1860,38 @@ pub fn build_plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<
         None => params,
     };
     let plan = build(&catalog, backend, params)?;
-    let sessions = check_retitle(&catalog, &plan)?;
+    remember_reviewed(&writable, &catalog, &plan, params, &recipe, flow)
+}
+
+/// `build_plan` for a session another Mac offers: the same lock, checks and reviewed record.
+pub fn build_remote_plan(
+    home: &Path,
+    backend: &dyn Backend,
+    params: &Value,
+    remote: &crate::remote_capture::RemoteSource,
+) -> Result<Value> {
+    let _lock = crate::catalog::writer_lock(home)?;
+    let writable = crate::catalog::WritableCatalog::open(home)?;
+    let catalog = Catalog::open(home)?;
+    let recipe = nuun_recipe::effective(catalog.get("recipe")?.as_ref());
+    let plan = build_remote(&catalog, backend, params, remote)?;
+    remember_reviewed(&writable, &catalog, &plan, params, &recipe, None)
+}
+
+fn remember_reviewed(
+    writable: &crate::catalog::WritableCatalog,
+    catalog: &Catalog,
+    plan: &Value,
+    params: &Value,
+    recipe: &Value,
+    flow: Option<Value>,
+) -> Result<Value> {
+    let plan = plan.clone();
+    let sessions = check_retitle(catalog, &plan)?;
     let mut reviewed = json!({"id": plan["id"], "digest": plan["digest"], "sessions": sessions, "cancelled": false});
     if let Some(id) = flow {
         // The flow and the recipe revision the plan came from, to explain it later; the plan itself is the manual one.
-        reviewed["flow"] = json!({"id": id, "recipe": nuun_recipe::recipe_ref(&recipe)});
+        reviewed["flow"] = json!({"id": id, "recipe": nuun_recipe::recipe_ref(recipe)});
     }
     if plan["source_kind"] == "card"
         && plan["missions"]
@@ -2951,7 +3022,13 @@ mod golden {
                 );
             }
             let catalog = Catalog::open(&s.home).unwrap();
-            let mine = build_with_stamps(&catalog, &s.backend, &params, case["stamps"].as_object());
+            let mine = build_with_stamps(
+                &catalog,
+                &s.backend,
+                &params,
+                case["stamps"].as_object(),
+                None,
+            );
             let name = text(case, "name");
             match (&case["plan"]["error"], mine) {
                 (Value::String(code), Err(e)) => assert_eq!(&e.code, code, "{name}"),
@@ -2987,7 +3064,8 @@ mod golden {
                     // the ids of the plan just compared with Python's.
                     let expected = &case["apply"];
                     let stamped = plan;
-                    let plan = build_with_stamps(&catalog, &s.backend, &params, None).unwrap();
+                    let plan =
+                        build_with_stamps(&catalog, &s.backend, &params, None, None).unwrap();
                     let unit_ids = |p: &Value| -> Vec<String> {
                         p["units"]
                             .as_array()

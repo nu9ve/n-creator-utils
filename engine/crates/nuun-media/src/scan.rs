@@ -430,6 +430,18 @@ impl Walker<'_> {
     }
 }
 
+impl Scan {
+    /// The files and bundle of a session another Mac offers (remote_capture.rs), in place of a walk.
+    pub(crate) fn offered(files: Vec<Value>, bundles: Map<String, Value>) -> Self {
+        Scan {
+            files,
+            bundles,
+            skipped: Vec::new(),
+            manifests: Map::new(),
+        }
+    }
+}
+
 /// `photos: false` skips the EXIF read (validation before copy and cleanup only needs membership and stamps).
 pub fn scan(root: &Path, skip_active: bool, stalker_only: bool, photos: bool) -> Result<Scan> {
     scan_source(root, skip_active, stalker_only, photos, false, None)

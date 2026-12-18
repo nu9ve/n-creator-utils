@@ -716,6 +716,17 @@ pub fn build_layout(
     units: &mut [Value],
     files: &[Value],
 ) -> Result<Map<String, Value>> {
+    build_layout_with(source, plan, units, files, None)
+}
+
+/// `build_layout` with the Stalker manifests already read (a session another Mac offers: remote_capture.rs).
+pub(crate) fn build_layout_with(
+    source: &Path,
+    plan: &Value,
+    units: &mut [Value],
+    files: &[Value],
+    manifests: Option<&Map<String, Value>>,
+) -> Result<Map<String, Value>> {
     let mut by_unit: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
     for file in files {
         by_unit
@@ -749,8 +760,15 @@ pub fn build_layout(
                 bundle => format!("{bundle}/"),
             };
             let manifest_path = format!("{prefix}manifest.json");
-            let manifest =
-                crate::scan::read_manifest(&crate::tree::Root::open(source)?, &manifest_path)?;
+            let manifest = match manifests {
+                Some(known) => known
+                    .get(text(&unit, "bundle"))
+                    .cloned()
+                    .ok_or_else(|| Error::new("invalid_bundle", "Missing Stalker manifest"))?,
+                None => {
+                    crate::scan::read_manifest(&crate::tree::Root::open(source)?, &manifest_path)?
+                }
+            };
             units[index]["capture_time"] = stalker_time(&manifest);
             let fallback = members
                 .iter()

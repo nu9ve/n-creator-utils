@@ -25,6 +25,9 @@ nu9ve-probe.workspace = true
 # Elementos de la suite (nu9ve-items-v1): los enlaces de nüün son `link`, sus anotaciones `annotation`, y la
 # Bandeja junta las carpetas de todas las apps (items.rs).
 nu9ve-items.workspace = true
+# Stalker de otra Mac (docs/features/stalker-other-mac.md): ofertas, `fetch` y el registro del agente (link.rs).
+nu9ve-link.workspace = true
+nu9ve-ipc.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
 # The catalog is SQLite (media/catalog.py). `bundled`: the same version on every OS, as nove does.

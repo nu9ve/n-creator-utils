@@ -40,6 +40,10 @@ nu9ve-probe = { path = "../vendor/nu9ve-core/rust/nu9ve-probe" }
 # Los elementos de la suite (nu9ve-items-v1, core af4d29f, 2026-12-13): los enlaces de nüün son elementos `link`
 # escritos con su `Writer`, y la Bandeja lee las carpetas de todas las apps con `read_root` y `resolve`.
 nu9ve-items = { path = "../vendor/nu9ve-core/rust/nu9ve-items" }
+# El canal entre agentes (nu9ve-link-v1, core 85f5d09, 2026-12-18): el motor pide por el agente los archivos de una
+# oferta de otra Mac (`nu9ve_link::fetch`) y comprueba las ofertas; el agente se encuentra por su registro (nu9ve-ipc).
+nu9ve-link = { path = "../vendor/nu9ve-core/rust/nu9ve-link" }
+nu9ve-ipc = { path = "../vendor/nu9ve-core/rust/nu9ve-ipc" }
 # Las mismas versiones que nove/core y curado (ya en la caché local; ninguna descarga nueva).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 70] = [
+const NATIVE: [&str; 74] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -227,6 +227,12 @@ const NATIVE: [&str; 70] = [
     "save_all_review",
     "save_all_save_draft",
     "save_all_work_plan",
+    // Stalker de otra Mac (E2, docs/features/stalker-other-mac.md): the offers of this Mac's finished sessions,
+    // what the other Macs offer, and a plan from one of their offers. The copy is `apply`.
+    "capture_offers_publish",
+    "remote_captures",
+    "remote_capture_plan",
+    "remote_capture_plan_document",
 ];
 const READ_WHEN_EMPTY: [&str; 2] = ["defaults", "integration_settings"];
 const MAX_ONCE_BYTES: usize = 16 * 1024 * 1024;
@@ -404,6 +410,10 @@ fn writes_for(
     }
     // «Trabajar aquí» through the suite agent; without it the answer says so and nothing changes.
     writes.push("suite_lease");
+    // The offers of this Mac's finished Stalker sessions, kept by the suite agent; nothing on disk changes.
+    if unix {
+        writes.push("capture_offers_publish");
+    }
     if has_backend {
         writes.extend([
             "suite_register_volume",
@@ -427,6 +437,10 @@ fn writes_for(
         writes.push("catalog_snapshot_restore");
         // Copies between suite work disks (docs/contracts/suite-work-copy-v1.md).
         writes.extend(["work_copy_plan", "work_copy_apply"]);
+        // A plan from another Mac's offer (reviewed, as `plan`); its copy is `apply`, through the link socket.
+        if unix {
+            writes.extend(["remote_capture_plan", "remote_capture_plan_document"]);
+        }
         writes.push("missions_archived_apply");
         // Ported to the Windows backend too (docs/features/windows-parity.md §4): the safe eject of a card (Plug and
         // Play removal), the folder backups (`living`) and the conversations that ride on them, and the disk index
@@ -529,7 +543,9 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 34] = [
+const ONCE_READS: [&str; 35] = [
+    // What the paired Macs offer, through the suite agent (nu9ve-link-v1); nothing here is written.
+    "remote_captures",
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
     "catalog_snapshots",
     "catalog_snapshot_verify",
@@ -635,7 +651,27 @@ impl Engine {
         let platform = platform_backend(&self.home());
         let platform = platform.as_deref();
         let isolated = self.isolated();
+        nuun_media::link::set_isolated(isolated);
         match method {
+            "capture_offers_publish" => {
+                nuun_media::remote_capture::publish(&self.catalog()?, params)
+            }
+            "remote_captures" => nuun_media::remote_capture::remote_captures(&self.catalog()?),
+            "remote_capture_plan" | "remote_capture_plan_document" => {
+                let plan = nuun_media::remote_capture::plan(
+                    &self.home(),
+                    write_backend(platform)?,
+                    params,
+                )?;
+                if method == "remote_capture_plan" {
+                    Ok(plan)
+                } else {
+                    // The reviewed document as the app keeps it to apply (as `plan_document`).
+                    Ok(json!(
+                        String::from_utf8(nu9ve_json::canonical(&plan)).unwrap_or_default()
+                    ))
+                }
+            }
             "download_batch_history" => nuun_media::download_batches::history(&self.home()),
             "download_batch_archive_plan" => nuun_media::download_batches::archive_plan(
                 &self.home(),

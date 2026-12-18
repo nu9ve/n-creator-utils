@@ -211,6 +211,51 @@ fn prepare_partial(root: &Root, rel: &str) -> Result<String> {
     }
 }
 
+/// The `.ncpartial` sibling of `rel`, as `prepare_partial` names it, without removing one already there: a copy
+/// from another Mac resumes from it.
+fn partial_name(root: &Root, rel: &str) -> Result<String> {
+    let (_, name) = root.parent(rel, true)?;
+    let prefix = rel
+        .strip_suffix(&name)
+        .expect("parent returns the last component");
+    let normal = format!(".{name}.ncpartial");
+    if normal.len() <= 240 {
+        Ok(format!("{prefix}{normal}"))
+    } else {
+        let short = nu9ve_json::sha256_hex(name.as_bytes());
+        Ok(format!("{prefix}.ncpartial-{short}.ncpartial"))
+    }
+}
+
+/// Where the bytes of a `fetch` go: every pending partial and the hash, with progress (and a pause) per block.
+struct RemoteSink<'s> {
+    outputs: &'s mut Vec<std::fs::File>,
+    hasher: &'s mut Sha256,
+    progress: &'s mut dyn FnMut(u64, u64) -> Result<()>,
+    done: u64,
+    stopped: &'s mut Option<Error>,
+}
+
+impl Write for RemoteSink<'_> {
+    fn write(&mut self, block: &[u8]) -> std::io::Result<usize> {
+        for output in self.outputs.iter_mut() {
+            output.write_all(block)?;
+        }
+        self.hasher.update(block);
+        self.done += block.len() as u64;
+        if let Err(error) = (self.progress)(block.len() as u64, self.done) {
+            let message = error.message.clone();
+            *self.stopped = Some(error);
+            return Err(std::io::Error::other(message));
+        }
+        Ok(block.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 /// One destination of a copy: its open root, the relative destination and its registered volume.
 pub struct Target<'a> {
     pub root: &'a Root,
@@ -342,6 +387,10 @@ impl<'a> Transfer<'a> {
     /// Python `validate_source` for cards: the same members with the same stamps; discarded and already archived
     /// files may stay; only files this job removed may be missing.
     fn validate_source(&mut self, plan: &Value) -> Result<BTreeMap<String, Value>> {
+        if plan.get("origin").is_some() {
+            self.validate_remote(plan)?;
+            return Ok(BTreeMap::new());
+        }
         self.source_check(plan, true)?;
         let stalker = plan["source_kind"] == "stalker";
         let delivery = plan["source_kind"] == "delivery" && plan.get("layout").is_some();
@@ -750,6 +799,305 @@ impl<'a> Transfer<'a> {
         Ok(results.into_iter().map(Option::unwrap).collect())
     }
 
+    /// Before copying a session another Mac offers: the offer is still there with the planned files (same bytes
+    /// and dates), and its manifest is still the one planned. Otherwise the plan is reviewed again.
+    fn validate_remote(&mut self, plan: &Value) -> Result<()> {
+        let origin = &plan["origin"];
+        let (device, offer_id) = (text(origin, "device_id"), text(origin, "offer_id"));
+        let changed = |what: &str| {
+            Error::new(
+                "source_changed",
+                format!("La sesión cambió en la otra Mac ({what}): vuelve a revisarla"),
+            )
+        };
+        crate::link::agent(|agent| {
+            let (_, offers) = crate::link::remote_offers(agent, device)?;
+            let offer = offers
+                .iter()
+                .find(|o| text(o, "offer_id") == offer_id)
+                .ok_or_else(|| changed("ya no la ofrece"))?;
+            let offered: BTreeMap<&str, &Value> = offer["files"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|f| (text(f, "path"), f))
+                .collect();
+            for file in plan["files"].as_array().into_iter().flatten() {
+                let now = offered.get(text(file, "path"));
+                require(
+                    now.is_some_and(|f| {
+                        f["bytes"] == file["stamp"]["size"]
+                            && f["modified"] == file["stamp"]["modified"]
+                    }),
+                    "source_changed",
+                    format!("Source changed: {}", text(file, "path")),
+                )?;
+            }
+            let manifest = format!("{}/manifest.json", text(origin, "bundle"));
+            let (_, sha) =
+                crate::link::fetch_small(agent, device, offer_id, &manifest, 1024 * 1024)?;
+            require(
+                sha == text(origin, "manifest_sha256"),
+                "source_changed",
+                "Stalker manifest changed since planning",
+            )
+        })
+        .map_err(|e| match e.code.as_str() {
+            "not_paired" | "unreachable" | "refused" => Error::new(
+                "peer_unreachable",
+                format!("La otra Mac no responde por la red local ({})", e.message),
+            ),
+            _ => e,
+        })
+    }
+
+    /// The sender's SHA-256 of a whole offered file without its bytes: an empty range at its end (link §5).
+    fn sender_sha(&self, device: &str, offer: &str, path: &str, size: u64) -> Result<String> {
+        let mut none = std::io::sink();
+        let fetched = crate::link::agent(|a| Ok(a.fetch(device, offer, path, size, &mut none)))?
+            .map_err(crate::link::fetch_error)?;
+        fetched
+            .sha256
+            .ok_or_else(|| Error::new("source_changed", "The other Mac did not close the file"))
+    }
+
+    /// One file of a session another Mac offers, through the local agent: written straight into a `.ncpartial`
+    /// on every pending destination, resumed by range from what the partials already hold, compared with the
+    /// sender's SHA-256 of the whole file, flushed, read back from each disk and only then renamed, never over a
+    /// file. A cut keeps the partials for the next try; a changed file or a wrong hash removes them.
+    fn copy_remote(
+        &mut self,
+        plan: &Value,
+        file: &Value,
+        targets: &[Target<'_>],
+        expected: Option<&str>,
+    ) -> Result<Vec<(String, Value)>> {
+        let origin = &plan["origin"];
+        let (device, offer) = (text(origin, "device_id"), text(origin, "offer_id"));
+        let path = text(file, "path");
+        let size = file["stamp"]["size"].as_u64().unwrap_or(0);
+        for t in targets {
+            self.check_volume(t.record, false)?;
+            t.root.check()?;
+        }
+        let mut results: Vec<Option<(String, Value)>> = vec![None; targets.len()];
+        let mut sender = expected.map(str::to_owned);
+        for (i, t) in targets.iter().enumerate() {
+            let Some(existing) = t.root.open_read(&t.rel)? else {
+                continue;
+            };
+            // Identical bytes (an earlier run or ingest) are adopted; anything else is never touched.
+            if sender.is_none() {
+                sender = Some(self.sender_sha(device, offer, path, size)?);
+            }
+            let mut verified = 0;
+            let mut existing = fs::verify_read(existing);
+            let found = hash_file(&mut existing, |n| verified += n)?;
+            self.verify_cache = self.verify_cache.max(existing.cache());
+            self.add_progress("verified_bytes", verified);
+            require(
+                Some(&found) == sender.as_ref(),
+                "destination_conflict",
+                format!("A different file already exists at {}", t.rel),
+            )?;
+            let stamp = t
+                .root
+                .stat(&t.rel)?
+                .map(|s| stamp_json(&s))
+                .unwrap_or(Value::Null);
+            results[i] = Some((found, stamp));
+        }
+        let pending: Vec<usize> = (0..targets.len())
+            .filter(|i| results[*i].is_none())
+            .collect();
+        if pending.is_empty() {
+            return Ok(results.into_iter().map(Option::unwrap).collect());
+        }
+        let mut partials: Vec<(usize, String)> = Vec::new();
+        let mut outputs: Vec<std::fs::File> = Vec::new();
+        let mut held = u64::MAX;
+        for &i in &pending {
+            let partial = partial_name(targets[i].root, &targets[i].rel)?;
+            let output = match targets[i].root.open_resume(&partial)? {
+                Some(f) => {
+                    let len = f
+                        .metadata()
+                        .map_err(|e| fs::io_error(e, &targets[i].root.path))?
+                        .len();
+                    held = held.min(len);
+                    f
+                }
+                None => {
+                    held = 0;
+                    targets[i].root.create_new(&partial)?
+                }
+            };
+            partials.push((i, partial));
+            outputs.push(output);
+        }
+        let discard = |partials: &[(usize, String)]| {
+            for (i, partial) in partials {
+                let _ = targets[*i].root.unlink(partial, None);
+            }
+        };
+        if held == u64::MAX || held > size {
+            held = 0;
+        }
+        let mut hasher = Sha256::new();
+        for (k, output) in outputs.iter_mut().enumerate() {
+            output
+                .set_len(held)
+                .and_then(|()| output.seek(SeekFrom::Start(0)).map(|_| ()))
+                .map_err(|e| fs::io_error(e, &targets[partials[k].0].root.path))?;
+        }
+        if held > 0 {
+            // The bytes already there count for the hash; the rest comes from where they end.
+            let mut first = (&outputs[0]).take(held);
+            let mut buffer = vec![0u8; CHUNK_SIZE];
+            loop {
+                let n = first
+                    .read(&mut buffer)
+                    .map_err(|e| fs::io_error(e, &targets[partials[0].0].root.path))?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update(&buffer[..n]);
+            }
+        }
+        for (k, output) in outputs.iter_mut().enumerate() {
+            output
+                .seek(SeekFrom::Start(held))
+                .map_err(|e| fs::io_error(e, &targets[partials[k].0].root.path))?;
+        }
+        self.add_progress("copied_bytes", held);
+        let mut offset = held;
+        let mut cuts = 0;
+        let mut stopped: Option<Error> = None;
+        let sha = loop {
+            let mut sink = RemoteSink {
+                outputs: &mut outputs,
+                hasher: &mut hasher,
+                progress: &mut |n: u64, done: u64| -> Result<()> {
+                    self.checkpoint("copy_block", &json!({"path": path}))?;
+                    self.add_progress("copied_bytes", n);
+                    self.report(false, json!({"file_done": done, "file_total": size}))
+                },
+                done: offset,
+                stopped: &mut stopped,
+            };
+            let outcome =
+                crate::link::agent(|a| Ok(a.fetch(device, offer, path, offset, &mut sink)))?;
+            for output in &outputs {
+                let _ = fs::full_sync(output);
+            }
+            if let Some(error) = stopped.take() {
+                return Err(error);
+            }
+            match outcome {
+                Ok(fetched) => {
+                    offset += fetched.length;
+                    match fetched.sha256 {
+                        Some(sha) if offset == size => break sha,
+                        _ => {
+                            discard(&partials);
+                            return Err(Error::new(
+                                "source_changed",
+                                format!("The other Mac's file is not the planned size: {path}"),
+                            ));
+                        }
+                    }
+                }
+                Err(error) if error.code == "interrupted" && cuts < 3 => {
+                    // A cut: what reached every partial stays, and the next pedido starts where it ends.
+                    offset += error.written;
+                    cuts += 1;
+                }
+                Err(error) => {
+                    if matches!(
+                        error.code.as_str(),
+                        "changed" | "not_offered" | "outside_root" | "range"
+                    ) {
+                        discard(&partials);
+                    }
+                    return Err(crate::link::fetch_error(error));
+                }
+            }
+        };
+        let local = nu9ve_json::hex(&hasher.finalize());
+        if local != sha || expected.is_some_and(|e| e != sha) {
+            discard(&partials);
+            return Err(Error::new(
+                "checksum_mismatch",
+                format!("The copy of {path} is not the other Mac's SHA-256"),
+            ));
+        }
+        // The copy keeps the original's date, as from a card.
+        let modified = file["stamp"]["mtime_ns"].as_i64().unwrap_or(0);
+        let when = std::time::UNIX_EPOCH
+            + std::time::Duration::from_nanos(u64::try_from(modified).unwrap_or(0));
+        for (k, output) in outputs.iter().enumerate() {
+            let at = &targets[partials[k].0].root.path;
+            output
+                .set_times(std::fs::FileTimes::new().set_modified(when))
+                .map_err(|e| fs::io_error(e, at))?;
+            fs::full_sync(output)?;
+        }
+        drop(outputs);
+        for (i, partial) in &partials {
+            targets[*i].root.sync_parent(partial)?;
+            let payload =
+                json!({"path": partial, "root": targets[*i].root.path.display().to_string()});
+            self.checkpoint("before_verify", &payload)?;
+        }
+        if self.progress.is_some() {
+            self.meter.current.insert("action".into(), json!("verify"));
+            self.report(false, json!({"phase": "verifying"}))?;
+        }
+        for (i, partial) in &partials {
+            let root = targets[*i].root;
+            let mut back = fs::verify_read(root.open_read(partial)?.ok_or_else(|| {
+                Error::new("checksum_mismatch", format!("Partial vanished: {partial}"))
+            })?);
+            let length = back
+                .metadata()
+                .map_err(|e| fs::io_error(e, &root.path))?
+                .len();
+            let hash = hash_file(&mut back, |_| {})?;
+            self.verify_cache = self.verify_cache.max(back.cache());
+            self.add_progress("verified_bytes", length);
+            if hash != sha || length != size {
+                discard(&partials);
+                return Err(Error::new(
+                    "checksum_mismatch",
+                    format!("Destination verification failed: {}", targets[*i].rel),
+                ));
+            }
+        }
+        for (i, partial) in &partials {
+            let t = &targets[*i];
+            self.check_volume(t.record, false)?;
+            t.root.check()?;
+            t.root.rename_new(partial, &t.rel)?;
+            let stamp = t.root.stat(&t.rel)?.ok_or_else(|| {
+                Error::new(
+                    "checksum_mismatch",
+                    format!("Destination vanished: {}", t.rel),
+                )
+            })?;
+            require(
+                stamp.size == size,
+                "checksum_mismatch",
+                format!("Destination size changed: {}", t.rel),
+            )?;
+            results[*i] = Some((sha.clone(), stamp_json(&stamp)));
+        }
+        if self.progress.is_some() {
+            self.meter.current.insert("action".into(), json!("copy"));
+            self.report(false, json!({"phase": "copying"}))?;
+        }
+        Ok(results.into_iter().map(Option::unwrap).collect())
+    }
+
     fn job(&self, id: &str) -> Result<Value> {
         crate::reads::job(&Catalog::open(&self.home)?, &json!({"job_id": id}))
     }
@@ -1000,7 +1348,18 @@ impl<'a> Transfer<'a> {
             )?);
         }
         self.report(true, json!({}))?;
-        let source = Root::open(Path::new(text(plan, "source")))?;
+        // A session another Mac offers has no local source: its bytes come through the agent (copy_remote).
+        let remote = plan.get("origin").is_some();
+        let source = if remote {
+            None
+        } else {
+            Some(Root::open(Path::new(text(plan, "source")))?)
+        };
+        let local = || {
+            source
+                .as_ref()
+                .ok_or_else(|| Error::new("invalid_plan", "No local source"))
+        };
         for record in &records {
             self.check_volume(record, true)?;
         }
@@ -1119,7 +1478,7 @@ impl<'a> Transfer<'a> {
                             .ok_or_else(|| {
                                 Error::new("invalid_plan", "Falta el archivo de la Handycam")
                             })?;
-                        let staged = crate::handycam::stage(&source, archive.root, file)?;
+                        let staged = crate::handycam::stage(local()?, archive.root, file)?;
                         self.report(true, json!({"phase":"copying","file":path}))?;
                         self.copy_many(
                             archive.root,
@@ -1129,8 +1488,11 @@ impl<'a> Transfer<'a> {
                             None,
                         )?
                     }
+                    None if remote => {
+                        self.copy_remote(plan, file, &targets, expected.as_deref())?
+                    }
                     None => self.copy_many(
-                        &source,
+                        local()?,
                         &path,
                         &targets,
                         expected.as_deref(),
@@ -1240,10 +1602,17 @@ impl<'a> Transfer<'a> {
             if let Some(cache) = self.weak_verification() {
                 receipt["verify_cache"] = json!(cache);
             }
+            if let Some(origin) = plan.get("origin") {
+                // Where these bytes were recorded: the other Mac, its offer and session (stalker-other-mac §4.4).
+                receipt["origin"] = origin.clone();
+            }
             roots[r].write_json(&format!(".ncreator/receipts/{id}.json"), &receipt)?;
         }
         self.checkpoint("after_receipts", plan)?;
-        self.validate_source(plan)?;
+        if !remote {
+            // Each remote file was already compared with the sender's SHA-256 of what it read.
+            self.validate_source(plan)?;
+        }
         self.catalog.state(&id, "backup_verified", None)?;
         self.index(plan)?;
         let final_state = if !cleanup {
@@ -1253,7 +1622,7 @@ impl<'a> Transfer<'a> {
         } else {
             self.clean(
                 plan,
-                &source,
+                local()?,
                 &records,
                 &roots,
                 &files,
@@ -1737,6 +2106,10 @@ pub fn apply(
         if truthy(&result["stalker_release"]["released"]) {
             return Ok(result);
         }
+    }
+    if plan.get("origin").is_some() && matches!(state.as_str(), "source_retained" | "completed") {
+        // The receipt for the other Mac, signed by this Mac's agent; a failure stays to publish later.
+        result["exchange_receipt"] = crate::remote_capture::publish_receipt(home, &plan);
     }
     // A metadata-backup failure must not hide a successfully completed ingest.
     match crate::units_map::backup_metadata(home, backend, text(&plan, "archive_id")) {

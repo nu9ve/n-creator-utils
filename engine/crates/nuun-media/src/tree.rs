@@ -188,6 +188,37 @@ impl Root {
         }
     }
 
+    /// An existing regular file at `rel`, open to read and write without following a link (a partial copy that
+    /// resumes); `None` when it is absent.
+    pub fn open_resume(&self, rel: &str) -> Result<Option<std::fs::File>> {
+        let (dir, name) = match self.parent(rel, false) {
+            Ok(found) => found,
+            Err(e) if absent(&e) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let path = dir.join(name);
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW);
+        }
+        match options.open(&path) {
+            Ok(file) => {
+                let meta = file.metadata().map_err(|e| fs::io_error(e, &path))?;
+                require(
+                    meta.is_file(),
+                    "unsafe_file",
+                    format!("Not a regular file: {}", path.display()),
+                )?;
+                Ok(Some(file))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(fs::io_error(e, &path)),
+        }
+    }
+
     /// A new file at `rel` (`O_EXCL`), creating its folders.
     pub fn create_new(&self, rel: &str) -> Result<std::fs::File> {
         let (dir, name) = self.parent(rel, true)?;

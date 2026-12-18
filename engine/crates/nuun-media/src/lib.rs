@@ -32,6 +32,7 @@ pub mod integrations;
 mod interrupt;
 pub mod items;
 pub mod layout;
+pub mod link;
 pub mod links;
 pub mod living;
 pub mod mission_review;
@@ -51,6 +52,7 @@ mod recycle;
 // executable, like release and closeout).
 pub mod relayout;
 pub mod release;
+pub mod remote_capture;
 pub mod restore;
 // Both ask Stalker's producer (stalker-retitle-v1), which inherits the lock descriptors; Stalker has no Windows build.
 #[cfg(unix)]

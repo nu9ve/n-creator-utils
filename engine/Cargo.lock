@@ -659,8 +659,10 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nu9ve-fs",
+ "nu9ve-ipc",
  "nu9ve-items",
  "nu9ve-json",
+ "nu9ve-link",
  "nu9ve-mcp",
  "nu9ve-probe",
  "nu9ve-profiles",
