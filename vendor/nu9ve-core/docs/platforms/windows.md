@@ -31,16 +31,21 @@ Un paquete nuevo se decide y se anota aquí antes de usarlo. Ni nüün ni nove d
 ```mermaid
 flowchart TB
   subgraph Suite["Base de la suite (windows/ de nu9ve/core)"]
-    C["Nu9ve.Core<br/>tema puro, superficies por skin,<br/>reglas de atajos, ventana, instalador"]
-    W["Nu9ve.WinUI<br/>ThemeService, NuSurface/NuButton/NuToggle,<br/>SkinCaption, WindowChrome, Storage"]
+    P["Nu9ve.Core.Portable (net10.0)<br/>tema puro, superficies por skin, atajos, ventana,<br/>formato, sobre y marco del motor, registro, comandos"]
+    C["Nu9ve.Core (Windows)<br/>named pipe, Job Object;<br/>re-exporta la parte portable"]
+    W["Nu9ve.WinUI<br/>ThemeService, NuSurface/NuButton/NuToggle,<br/>NuBanner, NuSectionHeader, NuEmptyState,<br/>NuNavigationTabs, PeriodWindowBar, WindowChrome, Storage"]
   end
   subgraph App["Cada app"]
+    AL["App.Client (net10.0)<br/>DTOs, modelos de vista,<br/>transporte por stdio"]
     AC["App.Core<br/>cliente del motor, DTOs, catálogo de atajos,<br/>textos de códigos"]
     A["App WinUI<br/>páginas, AppState"]
     S["Setup con identidad"]
   end
+  P --> C
+  P --> AL
   C --> W
   C --> AC
+  AL --> AC
   W --> A
   AC --> A
   W --> S
@@ -48,17 +53,18 @@ flowchart TB
 
 | Capa | Qué tiene | Qué **no** tiene |
 | --- | --- | --- |
-| `Nu9ve.Core` | `ThemeColor`, `ThemeRoles` (port literal de Swift), `ThemeSkin` con medidas, `ThemePreferences` (formato común, validación por campo), `SurfaceChrome` (cómo dibuja cada skin un panel, botón, píldora, tarjeta), `ShortcutRules`, `Layout` (canaleta, encaje en monitor), `Treemap`, `InstallerArguments`, `WindowShapes`; del motor, el sobre v1, el trabajador de una vez y el cliente de su named pipe (`EnginePipeClient`) | Nada de WinUI ni los métodos del motor de ninguna app |
-| `Nu9ve.WinUI` | `ThemeService` (roles → pinceles compartidos, alto contraste del sistema, Mica), controles con skin, franja de título de época, `WindowChrome` (esquinas DWM, botones del sistema teñidos), `Storage` configurable por app, constructores `UI.*`, animación de transferencia | Catálogos o rutas de una app |
+| `Nu9ve.Core.Portable` (`net10.0`) | `ThemeColor`, `ThemeRoles` (port literal de Swift), `ThemeSkin` con medidas, `ThemePreferences` (formato común, validación por campo), `SurfaceChrome` (cómo dibuja cada skin un panel, botón, píldora, tarjeta, la cápsula de la navegación y un aviso), `ShortcutRules`, `Layout` (canaleta, encaje en monitor), `Treemap`, `InstallerArguments`, `WindowShapes`, `Format`; del motor, el sobre v1, los errores, el marco de 4 bytes sobre un `Stream` (`EngineFrame`) y el registro; las reglas del catálogo de comandos (`CommandCatalogRules`) | APIs de Windows, WinUI, los métodos del motor de ninguna app |
+| `Nu9ve.Core` (Windows) | Lo que sólo existe en Windows: el cliente del named pipe (`EnginePipeClient`, `EnginePipeEndpoint`) y el trabajador de una vez con Job Object (`OneShotWorker`). Referencia la parte portable, así que quien lo referencia ve todo como antes de partirlo | WinUI |
+| `Nu9ve.WinUI` | `ThemeService` (roles → pinceles compartidos, alto contraste del sistema, Mica), controles con skin, avisos (`NuBanner`), secciones (`NuSectionHeader`, `NuEmptyState`), navegación en cápsula (`NuNavigationTabs`), barra de ventana con la época (`PeriodWindowBar`), franja de título de época, `WindowChrome` (esquinas DWM, botones del sistema teñidos), `Storage` configurable por app, constructores `UI.*`, animación de transferencia | Catálogos o rutas de una app |
 | `App.Core` | Lo propio: los métodos de su motor, DTOs tolerantes, maqueta, catálogo de atajos, textos de los códigos | UI |
 
 - Las vistas **eligen un rol** (`SurfaceKind.Panel`, `TextRole.Heading`); el skin decide cómo se ve. Ningún `switch` de skin vive en una página ([tema §1](../../contracts/nu9ve-theme-v1.md#1-tres-capas)).
-- `Nu9ve.Core` y `Nu9ve.WinUI` viven en [`windows/`](../../windows/README.md) de `nu9ve/core`, y cada app los toma de su copia fijada. No traen colores ni textos de ninguna app: cada una pasa su identidad a `ThemeService.Install`.
+- `Nu9ve.Core.Portable`, `Nu9ve.Core` y `Nu9ve.WinUI` viven en [`windows/`](../../windows/README.md) de `nu9ve/core`, y cada app los toma de su copia fijada. No traen colores ni textos de ninguna app: cada una pasa su identidad a `ThemeService.Install`.
 
 ## 4. Ventana y barra
 
 - **`TitleBar` de Windows App SDK** con `ExtendsContentIntoTitleBar`. Los botones del sistema quedan a la derecha (minimizar, maximizar con Snap Layouts, cerrar); la app nunca los dibuja.
-- La barra de nüün (marca, navegación, discos, acciones) va en `LeftHeader`, `Content` y `RightHeader`. Con un skin de época que lleva franja de título (Macintosh, Windows 9x), la barra baja a una segunda fila, igual que `SkinWindowBar` en Mac: la navegación no se lee sobre rayas ni sobre un degradado.
+- `PeriodWindowBar` (de `Nu9ve.WinUI`) arma la barra: la franja de época detrás de la `TitleBar`, la marca y el nombre en `LeftHeader`, la navegación (`NuNavigationTabs`) en `Content` y las acciones en `RightHeader`. Con un skin de época que lleva franja de título (Macintosh, Windows 9x), la navegación y las acciones bajan a una segunda fila, igual que `SkinWindowBar` en Mac: la navegación no se lee sobre rayas ni sobre un degradado. `SingleRow` deja todo en la franja, como la barra de una fila del tema §8.
 - **Franja de época** (`SkinCaption`) detrás de la `TitleBar`: degradado con el color del usuario (Windows 9x), rayas con caja blanca en el título (Macintosh), dintel (Gótico), regla de fósforo (Terminal). Los botones del sistema se tiñen para leerse encima (`WindowChrome.TintCaptionButtons`); en alto contraste se liberan.
 - **Esquinas:** Cristal conserva las redondeadas de Windows 11; los skins de época piden `DWMWCP_DONOTROUND`. **Fondo:** Mica sólo en Cristal y con «Efectos de transparencia» activo; si no, canvas sólido.
 - **Modos:** mismos tamaños que Mac en DIPs (440×700, 780×820, 1180×900), escalados por `RasterizationScale` y encajados en el área de trabajo del monitor. Compacto queda siempre encima, como en Mac.
@@ -144,7 +150,7 @@ flowchart TB
 ## 11. Lista para una app nueva en Windows
 
 1. Motor común y protocolo único; la UI presenta y pide ([contrato §0](../../contracts/windows-app-v1.md#0-principio-dos-apps-nativas-un-producto)).
-2. Fijar `windows/Directory.Build.props`, `windows/Nu9ve.Core` y `windows/Nu9ve.WinUI` con `sync-core.sh` y referenciarlos desde `vendor/nu9ve-core/windows/` ([cómo](../../windows/README.md#en-una-app)).
+2. Fijar `windows/Directory.Build.props`, `windows/Nu9ve.Core.Portable`, `windows/Nu9ve.Core` y `windows/Nu9ve.WinUI` con `sync-core.sh` y referenciarlos desde `vendor/nu9ve-core/windows/` ([cómo](../../windows/README.md#en-una-app)).
 3. `Storage.Configure` con su carpeta y su `<APP>_QA_ROOT`; `UI.Shortcuts = Catalog.Get`.
 4. Implementar el skin original, luego los tres comunes y luego el de contraste ([tema §5](../../contracts/nu9ve-theme-v1.md#juego-de-skins-por-app)).
 5. Catálogo de atajos con sus pruebas; `AccessKey` en la navegación.

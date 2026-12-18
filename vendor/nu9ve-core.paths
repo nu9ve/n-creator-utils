@@ -44,6 +44,8 @@ swift
 # La base de Windows (Nu9ve.Core y Nu9ve.WinUI) y sus opciones de compilación. Compila en
 # vendor/.nu9ve-core-build/, fuera de la copia (windows/Directory.Build.props).
 windows/Directory.Build.props
+# Desde core 9c3b0fe (2026-12-18): Nu9ve.Core se partió y referencia Nu9ve.Core.Portable (net10.0).
+windows/Nu9ve.Core.Portable
 windows/Nu9ve.Core
 windows/Nu9ve.WinUI
 
@@ -85,3 +87,7 @@ rust/nu9ve-surface
 # Elementos de la suite (nu9ve-items-v1, core af4d29f, 2026-12-13): los enlaces de nüün pasan a elementos `link`, sus
 # anotaciones van como `annotation` y la Bandeja junta las carpetas de todas las apps.
 rust/nu9ve-items
+
+# El canal entre agentes (nu9ve-link-v1, core 85f5d09, 2026-12-18): el agente 0.13.0 lo usa, y el motor pide por él
+# los archivos de una oferta de otra Mac (`nu9ve_link::fetch`) y comprueba las rutas de sus ofertas.
+rust/nu9ve-link

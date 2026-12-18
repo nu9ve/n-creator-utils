@@ -1,7 +1,7 @@
 # Copia fijada de nu9ve/core. No se edita: el cambio va a nu9ve/core y se vuelve a sincronizar.
 repo=nu9ve/core
-commit=91547512835175c2d2de31e806c0cc687e16d2a6
-date=2026-12-17
+commit=477964a2ec227abc226a527925dd3059545a9108
+date=2026-12-18
 path=brand/fonts.json
 path=brand/scripts
 path=brand/sources
@@ -19,6 +19,7 @@ path=rust/nu9ve-items
 path=rust/nu9ve-json
 path=rust/nu9ve-kasa
 path=rust/nu9ve-lights
+path=rust/nu9ve-link
 path=rust/nu9ve-mcp
 path=rust/nu9ve-mcp-server
 path=rust/nu9ve-midi
@@ -42,4 +43,5 @@ path=scripts/test-nu9ve-sign.py
 path=swift
 path=windows/Directory.Build.props
 path=windows/Nu9ve.Core
+path=windows/Nu9ve.Core.Portable
 path=windows/Nu9ve.WinUI

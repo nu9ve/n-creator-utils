@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- La parte portable de la base de Windows, net10.0 sin APIs de Windows: tema (nu9ve-theme-v1) y superficies por
+       skin, formato de controles (nu9ve-controls-v1), reglas de atajos (nu9ve-interaction-v1), de ventana y de
+       instalador (windows-app-v1), el sobre v1, los ids y los errores del motor (nu9ve-engine-v1 §2, §3, §7), el marco de
+       4 bytes sobre cualquier Stream (§1), el registro de motores leído (nu9ve-registry-v1) y las reglas del catálogo
+       de comandos (nu9ve-commands-v1 §2 y §4). Un proyecto net10.0 la referencia directamente y se prueba en cualquier
+       sistema sin EnableWindowsTargeting. Nu9ve.Core la re-exporta con lo que sólo existe en Windows.
+       Sin dependencias. Sin el nombre ni los colores de ninguna app: cada una pasa su identidad. -->
+  <PropertyGroup>
+    <!-- Directory.Build.props pone el TFM de Windows a todo windows/: éste no lo lleva. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetPlatformMinVersion></TargetPlatformMinVersion>
+    <RootNamespace>Nu9ve</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- EnginePipeEndpoint lee su archivo con el mismo tope y sin seguir enlaces que el registro. -->
+    <InternalsVisibleTo Include="Nu9ve.Core" />
+    <InternalsVisibleTo Include="Nu9ve.Core.Portable.Tests" />
+  </ItemGroup>
+</Project>

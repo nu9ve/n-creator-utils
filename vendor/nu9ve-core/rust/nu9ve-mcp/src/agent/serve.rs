@@ -609,6 +609,8 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     // §5.3: the passes over the sources of other devices, at start, on wake, when the network comes back, every
     // 15 minutes of use and when an app asks. Stops when dropped, on every way out.
     let _sync = cloud.as_ref().map(super::cloud::Service::start_sync);
+    // nu9ve-link-v1: the channel to the paired machines. Stops accepting when dropped.
+    let link = super::link::start(&agent);
     let agent = Arc::new(Mutex::new(agent));
     let _engine = super::suite::start(
         agent.clone(),
@@ -617,8 +619,17 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
         lights,
         models,
         cloud,
+        link.as_ref()
+            .map(|l| (l.link.clone(), l.socket.clone(), l.port)),
     )?;
     let every = every();
+    // The exchange records of the reachable peers come by the link before each reading.
+    let pull = || {
+        if let Some(l) = &link {
+            l.link.pull_all();
+        }
+    };
+    pull();
     cycle(&agent, true);
     let mut next_read = Instant::now() + every;
     loop {
@@ -644,6 +655,7 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
             }
             Wake::Timeout => {
                 if Instant::now() >= next_read {
+                    pull();
                     cycle(&agent, true);
                     next_read = Instant::now() + every;
                 }

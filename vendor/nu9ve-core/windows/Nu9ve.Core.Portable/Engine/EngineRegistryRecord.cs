@@ -33,6 +33,8 @@ public sealed record EngineRegistryRecord(
 
     public const string PipeKind = "pipe";
     public const string UnixKind = "unix";
+    /// <summary>What every Windows pipe name starts with (portable, so the record checks it off Windows too).</summary>
+    public const string PipePrefix = @"\\.\pipe\";
     const ulong MaxSafe = (1UL << 53) - 1;
 
     /// <summary>
@@ -139,8 +141,8 @@ public sealed record EngineRegistryRecord(
                     break;
                 case PipeKind:
                     if (!transport.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String
-                        || !name.GetString()!.StartsWith(EnginePipeEndpoint.PipePrefix, StringComparison.Ordinal)
-                        || name.GetString()!.Length <= EnginePipeEndpoint.PipePrefix.Length)
+                        || !name.GetString()!.StartsWith(PipePrefix, StringComparison.Ordinal)
+                        || name.GetString()!.Length <= PipePrefix.Length)
                         return "bad_transport";
                     target = name.GetString()!;
                     break;

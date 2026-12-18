@@ -17,9 +17,24 @@ namespace Nu9ve.WinUI.Controls;
 [ContentProperty(Name = nameof(Child))]
 public sealed partial class NuSurface : Panel
 {
+    readonly Border shadow = Decor();
     readonly Border fill = Decor();
     readonly List<Border> rings = [];
     UIElement? child;
+    SurfaceSpec? customSpec;
+
+    /// <summary>
+    /// Drawn instead of <see cref="Kind"/> when set: a spec SurfaceChrome gives outside the kinds, such as
+    /// <see cref="SurfaceChrome.Banner"/>. Set it again after a change of theme (the owner listens to it).
+    /// </summary>
+    public SurfaceSpec? CustomSpec
+    {
+        get => customSpec;
+        set { customSpec = value; Refresh(); }
+    }
+
+    /// <summary>Macintosh's hard shadow, in DIPs: the surface leaves that much room down and to the right.</summary>
+    double HardShadowSize => ThemeService.Current.HighContrast ? 0 : spec.HardShadow;
     SurfaceSpec spec = SurfaceChrome.For(ThemeService.Current.Roles, SurfaceKind.Panel);
 
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(SurfaceKind),
@@ -50,6 +65,7 @@ public sealed partial class NuSurface : Panel
 
     public NuSurface()
     {
+        Children.Add(shadow);
         Children.Add(fill);
         Refresh();
         Loaded += (_, _) => { ThemeService.Current.Changed += OnTheme; Refresh(); };
@@ -72,7 +88,9 @@ public sealed partial class NuSurface : Panel
     void Refresh()
     {
         var theme = ThemeService.Current;
-        spec = SurfaceChrome.For(theme.Roles, Kind);
+        spec = customSpec ?? SurfaceChrome.For(theme.Roles, Kind);
+        shadow.Background = spec.HardShadow > 0 && !theme.HighContrast ? ThemeService.NewBrush(spec.ShadowColor) : null;
+        shadow.CornerRadius = new CornerRadius(Math.Min(spec.Radius, 999));
         var fillColor = spec.Fill;
         var opacity = spec.FillOpacity;
         if (Hovered)
@@ -97,7 +115,7 @@ public sealed partial class NuSurface : Panel
                 rings.Add(br);
             }
         }
-        var index = 1;
+        var index = 2;
         foreach (var ring in rings) Children.Insert(index++, ring);
         InvalidateMeasure();
         InvalidateArrange();
@@ -107,7 +125,8 @@ public sealed partial class NuSurface : Panel
     {
         var inset = Inset;
         var pad = Padding;
-        double horizontal = inset * 2 + pad.Left + pad.Right, vertical = inset * 2 + pad.Top + pad.Bottom;
+        double horizontal = inset * 2 + pad.Left + pad.Right + HardShadowSize, vertical = inset * 2 + pad.Top + pad.Bottom + HardShadowSize;
+        shadow.Measure(available);
         foreach (var ring in rings) ring.Measure(available);
         fill.Measure(available);
         if (child is null) return new Size(horizontal, vertical);
@@ -115,8 +134,11 @@ public sealed partial class NuSurface : Panel
         return new Size(child.DesiredSize.Width + horizontal, child.DesiredSize.Height + vertical);
     }
 
-    protected override Size ArrangeOverride(Size final)
+    protected override Size ArrangeOverride(Size outer)
     {
+        var s = HardShadowSize;
+        shadow.Arrange(s > 0 ? new Rect(s, s, Math.Max(0, outer.Width - s), Math.Max(0, outer.Height - s)) : new Rect(0, 0, 0, 0));
+        var final = new Size(Math.Max(0, outer.Width - s), Math.Max(0, outer.Height - s));
         fill.Arrange(new Rect(0, 0, final.Width, final.Height));
         double offset = 0;
         var ringIndex = 0;
@@ -150,6 +172,6 @@ public sealed partial class NuSurface : Panel
                 Math.Max(0, final.Width - offset * 2 - pad.Left - pad.Right),
                 Math.Max(0, final.Height - offset * 2 - pad.Top - pad.Bottom)));
         }
-        return final;
+        return outer;
     }
 }

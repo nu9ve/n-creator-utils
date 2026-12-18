@@ -446,6 +446,15 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
                 "This agent has no cloud module.",
             )),
         }
+    } else if super::link::owns(method) {
+        let out = super::link::method(&super::link::Link::of(a), method, args);
+        if method == "link_sync"
+            && out.is_ok()
+            && let Err(e) = read(a)
+        {
+            return Err(e.to_string());
+        }
+        out
     } else if READ_TOOLS.contains(&method) || EDIT_TOOLS.contains(&method) {
         call(a, method, args, None)
     } else {
@@ -459,9 +468,27 @@ fn dispatch(
     lights: Option<&super::lights::Service>,
     models: Option<&super::models::Service>,
     cloud: Option<&super::cloud::Service>,
+    link: Option<&super::link::Link>,
     stopper: Stopper,
     request: Request<'_>,
 ) -> nu9ve_engine::Result {
+    // The link waits on the other machine: never under the agent's lock. `link_sync` reads what it pulled.
+    if super::link::owns(request.method) {
+        let Some(link) = link else {
+            return Err(RpcError::new(
+                "unknown_method",
+                "This agent serves no link.",
+            ));
+        };
+        let out = super::link::method(link, request.method, request.params)?;
+        if request.method == "link_sync" {
+            let a = agent
+                .lock()
+                .map_err(|_| RpcError::new("internal_error", "agent lock"))?;
+            read(&a).map_err(failed)?;
+        }
+        return Ok(Reply::Data(out));
+    }
     // The account waits on the network and on the person in the browser: never under the agent's lock.
     if super::cloud::owns(request.method) {
         return match cloud {
@@ -555,11 +582,14 @@ impl Drop for Engine {
     }
 }
 
-fn native(lights: bool, cloud: bool) -> Vec<&'static str> {
+fn native(lights: bool, cloud: bool, link: bool) -> Vec<&'static str> {
     let mut all = vec!["engine_shutdown", "mcp_tools", "mcp_call"];
     all.extend(super::models::METHODS);
     if cloud {
         all.extend(super::cloud::METHODS);
+    }
+    if link {
+        all.extend(super::link::METHODS);
     }
     all.extend(READ_TOOLS);
     all.extend(EDIT_TOOLS);
@@ -577,8 +607,14 @@ const MAX_CONNECTIONS: usize = 32;
 /// otherwise one in a private folder of the user's temporary directory, named after the agent folder.
 #[cfg(unix)]
 fn socket_path(dir: &Path) -> io::Result<PathBuf> {
+    socket_named(dir, "suite.sock")
+}
+
+/// A socket of the agent named `name`, as [`socket_path`] places it.
+#[cfg(unix)]
+pub(super) fn socket_named(dir: &Path, name: &str) -> io::Result<PathBuf> {
     use std::os::unix::ffi::OsStrExt;
-    let own = dir.join("suite.sock");
+    let own = dir.join(name);
     if own.as_os_str().as_bytes().len() < 100 {
         return Ok(own);
     }
@@ -599,7 +635,7 @@ fn socket_path(dir: &Path) -> io::Result<PathBuf> {
             format!("{} is not a private folder of this user", short.display()),
         ));
     }
-    Ok(short.join("suite.sock"))
+    Ok(short.join(name))
 }
 
 /// §5: serves the socket and registers as `suite`. Without a registry folder it serves nothing.
@@ -611,6 +647,7 @@ pub(super) fn start(
     lights: Option<Arc<super::lights::Service>>,
     models: Option<Arc<super::models::Service>>,
     cloud: Option<Arc<super::cloud::Service>>,
+    link: Option<(Arc<super::link::Link>, Option<PathBuf>, u16)>,
 ) -> io::Result<Option<Engine>> {
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
@@ -656,6 +693,15 @@ pub(super) fn start(
     if cloud.is_some() {
         capabilities.push(super::cloud::CAPABILITY);
     }
+    // nu9ve-link-v1 §6: the local link socket and the port, for the apps.
+    if let Some((_, socket, port)) = &link {
+        capabilities.push(super::link::CAPABILITY);
+        extra.insert(
+            "link".into(),
+            serde_json::json!({"socket": socket.as_ref().map(|s| s.to_string_lossy()), "port": port}),
+        );
+    }
+    let link = link.map(|(l, _, _)| l);
     let record = nu9ve_ipc::Record::for_current_process(
         APP,
         install::VERSION,
@@ -673,7 +719,8 @@ pub(super) fn start(
     let shared = agent.clone();
     let capabilities: Arc<Vec<&'static str>> = Arc::new(capabilities);
     std::thread::spawn(move || {
-        let methods: Arc<Vec<&'static str>> = Arc::new(native(lights.is_some(), cloud.is_some()));
+        let methods: Arc<Vec<&'static str>> =
+            Arc::new(native(lights.is_some(), cloud.is_some(), link.is_some()));
         let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         for stream in listener.incoming() {
             let Ok(stream) = stream else { continue };
@@ -681,11 +728,12 @@ pub(super) fn start(
             let Ok(reader) = stream.try_clone() else {
                 continue;
             };
-            let (agent, lights, models, cloud, methods, capabilities, extra, active) = (
+            let (agent, lights, models, cloud, link, methods, capabilities, extra, active) = (
                 shared.clone(),
                 lights.clone(),
                 models.clone(),
                 cloud.clone(),
+                link.clone(),
                 methods.clone(),
                 capabilities.clone(),
                 extra.clone(),
@@ -707,6 +755,7 @@ pub(super) fn start(
                             lights.as_deref(),
                             models.as_deref(),
                             cloud.as_deref(),
+                            link.as_deref(),
                             stopper,
                             r,
                         )
@@ -747,6 +796,7 @@ pub(super) fn start(
     _: Option<Arc<super::lights::Service>>,
     _: Option<Arc<super::models::Service>>,
     _: Option<Arc<super::cloud::Service>>,
+    _: Option<(Arc<super::link::Link>, Option<PathBuf>, u16)>,
 ) -> io::Result<Option<Engine>> {
     log("the suite engine has no named pipe on this system yet");
     Ok(None)

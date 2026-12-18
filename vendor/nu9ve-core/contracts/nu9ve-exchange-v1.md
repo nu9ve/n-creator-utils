@@ -143,7 +143,7 @@ Lo que hace una máquina con su lease después de leer el mismo de otra:
 ## 10. Decisiones abiertas
 
 1. **Cifrado** (versión menor, con F2): la llave del espacio cifra `body`, y la firma cubre el texto cifrado.
-2. **Canal propio entre agentes:** el mismo formato, por TLS con las claves de dispositivo, en lugar de una carpeta. Decidido como meta (pregunta 2); su contrato llega con el código.
+2. **Canal propio entre agentes:** el mismo formato, por TLS con las claves de dispositivo, en lugar de una carpeta. Es el pedido `exchange` del [canal entre agentes](nu9ve-link-v1.md#3-pedidos-lista-cerrada), en borrador desde el 2026-12-18; los registros que trae se leen con las reglas de §5.
 3. **Palabras para la huella:** hoy se muestra en hexadecimal. Seis palabras serían más fáciles de comparar, pero hace falta elegir una lista de palabras en español.
 
 ## 11. Versiones menores

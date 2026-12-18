@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.12.1"
+version = "0.13.0"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -44,6 +44,11 @@ nu9ve-kasa = { path = "../nu9ve-kasa", version = "=0.1.0" }
 if-addrs = "=0.15.0"
 # The device key in the keystore, as base64. MIT or Apache-2.0.
 base64 = "=0.22.1"
+# nu9ve-link-v1: frames, offers and fetch, shared with the apps' side of the local link socket.
+nu9ve-link = { path = "../nu9ve-link", version = "=0.1.0" }
+# nu9ve-link-v1 §2: TLS 1.3 with raw public keys between agents, with ring as the only crypto provider, the
+# same build the Hue and models crates use. Apache-2.0, ISC or MIT.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 
 [target.'cfg(unix)'.dependencies]
 # The service waits on kqueue (macOS) or polls, and stops on SIGTERM and SIGINT. MIT or Apache-2.0.

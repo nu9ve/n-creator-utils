@@ -1,9 +1,6 @@
-using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Security.Principal;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
@@ -18,7 +15,7 @@ namespace Nu9ve.Engine;
 /// </summary>
 public sealed record EnginePipeEndpoint(string Pipe, uint Pid, ulong? ProcessStartUs = null)
 {
-    public const string PipePrefix = @"\\.\pipe\";
+    public const string PipePrefix = EngineRegistryRecord.PipePrefix;
 
     /// <summary>A pipe name has at most 256 characters after <see cref="PipePrefix"/>.</summary>
     public const int MaxNameLength = 256;
@@ -78,26 +75,25 @@ public sealed record EnginePipeEndpoint(string Pipe, uint Pid, ulong? ProcessSta
 }
 
 /// <summary>
-/// The client of an engine's named pipe (nu9ve-engine-v1 §1, §6.5, §7 and §9): one frame per connection, a 4-byte
-/// big-endian length and the UTF-8 JSON, 1 MiB at most in both directions. Before sending anything it checks that
-/// the record is live (registry §4, when the endpoint has a start time) and that the pipe is served by the published
-/// pid running as this user; the request goes with identification-level impersonation only. Errors are
-/// <see cref="EngineException"/> with the client codes of §7; <c>engine_busy</c>, <c>response_timeout</c> and
-/// <c>timeout</c> are not disconnections (§6.5).
+/// The client of an engine's named pipe (nu9ve-engine-v1 §1, §6.5, §7 and §9): one frame per connection, exchanged
+/// by <see cref="EngineFrame"/> (portable). Before sending anything it checks that the record is live (registry §4,
+/// when the endpoint has a start time) and that the pipe is served by the published pid running as this user; the
+/// request goes with identification-level impersonation only. Errors are <see cref="EngineException"/> with the
+/// client codes of §7; <c>engine_busy</c>, <c>response_timeout</c> and <c>timeout</c> are not disconnections (§6.5).
+/// The static members repeat <see cref="EngineFrame"/>'s so existing callers keep compiling.
 /// </summary>
 public sealed class EnginePipeClient(EnginePipeEndpoint endpoint)
 {
-    public const int MaxFrameBytes = 1024 * 1024;
+    public const int MaxFrameBytes = EngineFrame.MaxFrameBytes;
 
     /// <summary>§2: <c>idempotency_key</c> is 1 to 128 bytes.</summary>
-    public const int MaxIdempotencyKeyBytes = 128;
+    public const int MaxIdempotencyKeyBytes = EngineFrame.MaxIdempotencyKeyBytes;
 
     public static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(5);
-    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan DefaultTimeout = EngineFrame.DefaultTimeout;
 
     /// <summary>The waits before sending again after <c>engine_busy</c> (§6.5): 0.5 s, 1 s and 2 s.</summary>
-    public static IReadOnlyList<TimeSpan> BusyRetryDelays { get; } =
-        [TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
+    public static IReadOnlyList<TimeSpan> BusyRetryDelays => EngineFrame.BusyRetryDelays;
 
     public EnginePipeEndpoint Endpoint { get; } = endpoint;
 
@@ -115,8 +111,8 @@ public sealed class EnginePipeClient(EnginePipeEndpoint endpoint)
     public async Task<JsonNode?> CallAsync(string method, JsonObject? parameters = null, string? idempotencyKey = null,
         CancellationToken cancel = default)
     {
-        var id = NewId();
-        var reply = await SendAsync(BuildRequest(id, method, parameters, idempotencyKey), cancel).ConfigureAwait(false);
+        var id = EngineFrame.NewId();
+        var reply = await SendAsync(EngineFrame.BuildRequest(id, method, parameters, idempotencyKey), cancel).ConfigureAwait(false);
         return EngineEnvelope.Unwrap(reply, id);
     }
 
@@ -127,31 +123,14 @@ public sealed class EnginePipeClient(EnginePipeEndpoint endpoint)
     /// </summary>
     public Task<JsonNode?> CallRetryingBusyAsync(string method, JsonObject? parameters = null, string? idempotencyKey = null,
         IReadOnlyList<TimeSpan>? delays = null, CancellationToken cancel = default) =>
-        RetryingBusyAsync(token => CallAsync(method, parameters, idempotencyKey, token), delays ?? BusyRetryDelays, cancel);
-
-    /// <summary>Runs <paramref name="call"/> again after each <c>engine_busy</c> the engine wrote, waiting each of <paramref name="delays"/>.</summary>
-    public static async Task<T> RetryingBusyAsync<T>(Func<CancellationToken, Task<T>> call, IReadOnlyList<TimeSpan> delays,
-        CancellationToken cancel = default)
-    {
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                return await call(cancel).ConfigureAwait(false);
-            }
-            catch (EngineException e) when (e.FromEngine && e.Code == EngineErrorCodes.EngineBusy && attempt < delays.Count)
-            {
-                await Task.Delay(delays[attempt], cancel).ConfigureAwait(false);
-            }
-        }
-    }
+        EngineFrame.RetryingBusyAsync(token => CallAsync(method, parameters, idempotencyKey, token), delays ?? BusyRetryDelays, cancel);
 
     /// <summary>
     /// Connects, checks the server and exchanges one frame: the reply frame's bytes, not yet checked as an envelope.
     /// </summary>
     public async Task<byte[]> SendAsync(ReadOnlyMemory<byte> request, CancellationToken cancel = default)
     {
-        CheckRequest(request);
+        EngineFrame.CheckRequest(request);
         if (!OperatingSystem.IsWindows())
             throw EngineException.FromClient(EngineErrorCodes.EngineUnavailable, "Engine named pipes are only served on Windows.");
         if (!EnginePipeEndpoint.IsPipeName(Endpoint.Pipe))
@@ -181,97 +160,28 @@ public sealed class EnginePipeClient(EnginePipeEndpoint endpoint)
         // A squatted name: the server must be the published pid, running as this user.
         if (!PipePeer.ServerIs(pipe.SafePipeHandle, Endpoint.Pid))
             throw EngineException.FromClient(EngineErrorCodes.PeerUser, "The pipe is not served by the registered engine of this user.");
-        return await ExchangeAsync(pipe, request, Timeout, cancel).ConfigureAwait(false);
+        return await EngineFrame.ExchangeAsync(pipe, request, Timeout, cancel).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// <see cref="CallAsync"/> over a stream that is already connected (and checked) to an engine that speaks frames:
-    /// a test double, or a transport the app opens itself.
-    /// </summary>
-    public static async Task<JsonNode?> CallOverAsync(Stream connected, string method, JsonObject? parameters = null,
-        string? idempotencyKey = null, TimeSpan? timeout = null, CancellationToken cancel = default)
-    {
-        var id = NewId();
-        var reply = await ExchangeAsync(connected, BuildRequest(id, method, parameters, idempotencyKey), timeout ?? DefaultTimeout, cancel)
-            .ConfigureAwait(false);
-        return EngineEnvelope.Unwrap(reply, id);
-    }
+    /// <inheritdoc cref="EngineFrame.RetryingBusyAsync"/>
+    public static Task<T> RetryingBusyAsync<T>(Func<CancellationToken, Task<T>> call, IReadOnlyList<TimeSpan> delays,
+        CancellationToken cancel = default) => EngineFrame.RetryingBusyAsync(call, delays, cancel);
 
-    /// <summary>
-    /// Writes one frame and reads one back within <paramref name="timeout"/>. A reply frame of 0 bytes is
-    /// <c>invalid_response</c> and one over 1 MiB is <c>response_too_large</c>, both without reading its body.
-    /// </summary>
-    public static async Task<byte[]> ExchangeAsync(Stream stream, ReadOnlyMemory<byte> request, TimeSpan timeout,
-        CancellationToken cancel = default)
-    {
-        CheckRequest(request);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        deadline.CancelAfter(timeout);
-        var dispatched = false;
-        try
-        {
-            var header = new byte[4];
-            BinaryPrimitives.WriteUInt32BigEndian(header, (uint)request.Length);
-            await stream.WriteAsync(header, deadline.Token).ConfigureAwait(false);
-            await stream.WriteAsync(request, deadline.Token).ConfigureAwait(false);
-            await stream.FlushAsync(deadline.Token).ConfigureAwait(false);
-            dispatched = true;
-            await stream.ReadExactlyAsync(header, deadline.Token).ConfigureAwait(false);
-            var size = BinaryPrimitives.ReadUInt32BigEndian(header);
-            if (size == 0)
-                throw EngineException.FromClient(EngineErrorCodes.InvalidResponse, "The engine sent an empty frame.", dispatched: true);
-            if (size > MaxFrameBytes)
-                throw EngineException.FromClient(EngineErrorCodes.ResponseTooLarge, "The engine's reply does not fit in one frame.", dispatched: true);
-            var body = new byte[size];
-            await stream.ReadExactlyAsync(body, deadline.Token).ConfigureAwait(false);
-            return body;
-        }
-        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
-        {
-            throw EngineException.FromClient(EngineErrorCodes.Timeout, "The engine did not answer in time.", dispatched);
-        }
-        catch (Exception e) when (e is IOException or ObjectDisposedException)
-        {
-            throw EngineException.FromClient(EngineErrorCodes.ConnectionLost, "The connection to the engine closed.", dispatched);
-        }
-    }
+    /// <inheritdoc cref="EngineFrame.CallOverAsync"/>
+    public static Task<JsonNode?> CallOverAsync(Stream connected, string method, JsonObject? parameters = null,
+        string? idempotencyKey = null, TimeSpan? timeout = null, CancellationToken cancel = default) =>
+        EngineFrame.CallOverAsync(connected, method, parameters, idempotencyKey, timeout, cancel);
 
-    /// <summary>
-    /// The compact request of §2: <c>id</c>, <c>method</c>, <c>params</c> when given (copied, so the same object can be
-    /// sent again) and <c>idempotency_key</c> when given.
-    /// </summary>
-    public static byte[] BuildRequest(EngineId id, string method, JsonObject? parameters = null, string? idempotencyKey = null)
-    {
-        ArgumentNullException.ThrowIfNull(method);
-        var request = new JsonObject
-        {
-            ["id"] = id.Kind switch
-            {
-                EngineId.IdKind.Null => null,
-                EngineId.IdKind.Integer => JsonNode.Parse(id.Text),
-                _ => JsonValue.Create(id.Text),
-            },
-            ["method"] = method,
-        };
-        if (parameters is not null) request["params"] = parameters.DeepClone();
-        if (idempotencyKey is not null)
-        {
-            var bytes = Encoding.UTF8.GetByteCount(idempotencyKey);
-            if (bytes is 0 or > MaxIdempotencyKeyBytes)
-                throw new ArgumentException("idempotency_key must be 1 to 128 bytes.", nameof(idempotencyKey));
-            request["idempotency_key"] = idempotencyKey;
-        }
-        return Encoding.UTF8.GetBytes(request.ToJsonString());
-    }
+    /// <inheritdoc cref="EngineFrame.ExchangeAsync"/>
+    public static Task<byte[]> ExchangeAsync(Stream stream, ReadOnlyMemory<byte> request, TimeSpan timeout,
+        CancellationToken cancel = default) => EngineFrame.ExchangeAsync(stream, request, timeout, cancel);
 
-    /// <summary>A fresh string id, <c>nu9ve-</c> and 16 hex digits: short enough for every reader (§2.1).</summary>
-    public static EngineId NewId() => EngineId.Of("nu9ve-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)));
+    /// <inheritdoc cref="EngineFrame.BuildRequest"/>
+    public static byte[] BuildRequest(EngineId id, string method, JsonObject? parameters = null, string? idempotencyKey = null) =>
+        EngineFrame.BuildRequest(id, method, parameters, idempotencyKey);
 
-    static void CheckRequest(ReadOnlyMemory<byte> request)
-    {
-        if (request.Length is 0 or > MaxFrameBytes)
-            throw EngineException.FromClient(EngineErrorCodes.RequestTooLarge, "The request does not fit in one frame.");
-    }
+    /// <inheritdoc cref="EngineFrame.NewId"/>
+    public static EngineId NewId() => EngineFrame.NewId();
 }
 
 /// <summary>Who serves a pipe and whether a process is the one a record names (engine §9, registry §4). Windows only.</summary>

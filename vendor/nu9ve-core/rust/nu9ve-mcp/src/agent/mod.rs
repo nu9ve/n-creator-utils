@@ -6,6 +6,9 @@ pub mod install;
 // nu9ve-agent-v1 §5.2: the suite account, through the separate module `nu9ve-cloud` when it is installed.
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod cloud;
+// nu9ve-link-v1: the channel between the agents of paired machines.
+#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
+mod link;
 // nu9ve-lights-v1: the suite's lights, served by the suite engine.
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod lights;

@@ -159,7 +159,7 @@ El instalador nativo de MSIX (App Installer) no se puede personalizar. Para que 
 
 ## 11. Base compartida
 
-`Nu9ve.Core` (tema puro, superficies por skin, reglas de atajos, ventana e instalador) y `Nu9ve.WinUI` (servicio de tema, controles con skin, cromo de ventana, `Storage` por app) viven hoy en `n-creator-utils/native/windows` como primera copia. Una app nueva los referencia o los copia con comentario de origen. Se extraen a un paquete cuando haya tres consumidores y se decida repo y versión. Detalle y aprendizajes: [Windows en la suite](../docs/platforms/windows.md).
+La base vive en [`windows/`](../windows/README.md) de `nu9ve/core` y cada app la toma de su copia fijada (`vendor/nu9ve-core/windows/`), sin editarla: `Nu9ve.Core.Portable` (`net10.0`: tema puro, superficies por skin, reglas de atajos, ventana e instalador, formato, el sobre, los errores y el marco del motor, el registro y las reglas del catálogo de comandos), `Nu9ve.Core` (lo que sólo existe en Windows: el cliente del named pipe y el trabajador con Job Object; re-exporta la parte portable) y `Nu9ve.WinUI` (servicio de tema, controles con skin, avisos y secciones, navegación en cápsula, barra de época, cromo de ventana, `Storage` por app). Lo que no es UI de una app de Windows referencia `Nu9ve.Core.Portable` y se prueba en cualquier sistema. Detalle y aprendizajes: [Windows en la suite](../docs/platforms/windows.md).
 
 ## Cambios
 

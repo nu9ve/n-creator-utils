@@ -33,13 +33,13 @@ Primer corte (2026-11-22). Cada orden imprime su resultado en JSON.
 
 ### Llevar el agente en una app
 
-Una app que trae `nu9ve` en su bundle (para instalarlo y ponerlo al día, §3.1) compila este crate desde su copia del core. En `vendor/nu9ve-core.paths` fija `rust/nu9ve-mcp` y los crates del core de los que depende: `nu9ve-device`, `nu9ve-engine`, `nu9ve-exchange`, `nu9ve-fs`, `nu9ve-hue`, `nu9ve-ipc`, `nu9ve-json`, `nu9ve-kasa`, `nu9ve-lights`, `nu9ve-mcp-server`, `nu9ve-midi`, `nu9ve-models`, `nu9ve-recording` y `nu9ve-volumes` (`cargo tree -p nu9ve-mcp -e normal` da la lista al día); los perfiles de `data/midi/` que `nu9ve-midi` lee **al compilar** ([su README](../nu9ve-midi/README.md#fijar-y-verificar)); `rust/Cargo.lock` y `rust/rust-toolchain.toml`, para compilar con `--offline --locked` lo mismo que el core. Firma el binario con el mismo Team ID que la app (§3.1, condición 7).
+Una app que trae `nu9ve` en su bundle (para instalarlo y ponerlo al día, §3.1) compila este crate desde su copia del core. En `vendor/nu9ve-core.paths` fija `rust/nu9ve-mcp` y los crates del core de los que depende: `nu9ve-device`, `nu9ve-engine`, `nu9ve-exchange`, `nu9ve-fs`, `nu9ve-hue`, `nu9ve-ipc`, `nu9ve-json`, `nu9ve-kasa`, `nu9ve-lights`, `nu9ve-link` (desde 0.13.0), `nu9ve-mcp-server`, `nu9ve-midi`, `nu9ve-models`, `nu9ve-recording` y `nu9ve-volumes` (`cargo tree -p nu9ve-mcp -e normal` da la lista al día); los perfiles de `data/midi/` que `nu9ve-midi` lee **al compilar** ([su README](../nu9ve-midi/README.md#fijar-y-verificar)); `rust/Cargo.lock` y `rust/rust-toolchain.toml`, para compilar con `--offline --locked` lo mismo que el core. Firma el binario con el mismo Team ID que la app (§3.1, condición 7).
 
 Los archivos del agente (`config.json`, `state.json` con el último `seq` y lo aceptado de cada archivo, `seen/` con la última copia aceptada de cada máquina, `paired.json` y `shared.json`) están en su carpeta, `~/Library/Application Support/nu9ve/agent/`.
 
 ### El motor `suite`
 
-`serve` sirve `suite.sock` en la carpeta del agente y se registra como el motor `suite` (protocolo `nu9ve-suite/1`, capacidades `devices_v1`, `exchange_v1`, `mcp_tools_v1` y, desde 0.6.0, `models_v1`). En `nu9ve mcp` aparecen:
+`serve` sirve `suite.sock` en la carpeta del agente y se registra como el motor `suite` (protocolo `nu9ve-suite/1`, capacidades `devices_v1`, `exchange_v1`, `mcp_tools_v1`, desde 0.6.0 `models_v1` y desde 0.13.0 `link_v1`). En `nu9ve mcp` aparecen:
 
 | Herramienta | Nivel | Qué da |
 | --- | --- | --- |
@@ -58,6 +58,10 @@ Una app llama los mismos métodos por su nombre (`devices`, `where`…), sin `gr
 ### Modelos (`models_v1`)
 
 Desde 0.6.0 ([agente §5.1](../../contracts/nu9ve-agent-v1.md#51-modelos-models_v1)): `model_call`, `model_call_status`, `model_usage`, `model_catalog`, `model_key_set` y `model_key_state`, sólo para apps (sin herramientas MCP), con [`nu9ve-models`](../nu9ve-models/). La clave de OpenRouter va al llavero (`xyz.nu9ve.models.openrouter`, cuenta `api_key`); en QA, a `models-secrets.json` (`0600`) de la carpeta del agente. Cada llamada que sale deja su asiento en `usage/<device_id>/<AAAA-MM>.jsonl`, junto a la carpeta del agente (`NU9VE_USAGE_DIR` la cambia; en QA, sin ella, `<agente>/usage`). Las llamadas se atienden sin el candado del agente. En QA, `NU9VE_MODELS_OPENROUTER_URL` manda las llamadas a un proveedor falso; fuera de QA se ignora. `tests/models.rs` llama por el motor con un OpenRouter falso en 127.0.0.1: la clave, lo que se niega antes de llamar, la llamada con su costo, `call_id_used`, un 402, `model_call_status`, `model_usage` y el archivo `0600` sin contenido.
+
+### El canal entre agentes (`link_v1`)
+
+Desde 0.13.0 ([canal entre agentes](../../contracts/nu9ve-link-v1.md)), en `src/agent/link/`. Mientras sirve, el agente escucha en el puerto 47100 (otro libre si está ocupado), anuncia `_nu9ve-link._tcp` por Bonjour en macOS y busca a sus pares emparejados, y sirve el socket local `link.sock` junto a `suite.sock`; `engine_info.link` da los dos. TLS 1.3 con la clave del dispositivo como clave cruda (`tls.rs`, rustls con ring), aceptando sólo pares de `paired.json`. Métodos sólo para apps, sin herramientas MCP y sin el candado del agente: `link_offer`, `link_withdraw`, `link_offers`, `link_peers`, `link_address`, `link_remote` y `link_sync`. Antes de cada lectura del intercambio trae por el canal los registros de los pares alcanzables. Sus archivos van en `<agente>/link/` (`offers.json`, `addresses.json`, `seen.json`, `since.json`, `listen.json`). En QA escucha sólo en `127.0.0.1` en un puerto libre y sin Bonjour; `NU9VE_LINK_BIND` y `NU9VE_LINK_BONJOUR` lo cambian. `tests/link.rs` lo prueba con tres agentes en carpetas temporales: emparejados y no, una dirección que responde con otra clave, rutas fuera de la oferta y de la raíz, archivos cambiados, corte y reanudación por rango, el SHA-256 del cierre, el intercambio por el canal y quitar el emparejado. Bonjour no tiene prueba automática.
 
 ### La cuenta (`cloud_v1`)
 

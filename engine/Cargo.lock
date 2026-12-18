@@ -526,8 +526,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nu9ve-link"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "nu9ve-mcp"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "base64",
  "if-addrs",
@@ -541,11 +549,13 @@ dependencies = [
  "nu9ve-json",
  "nu9ve-kasa",
  "nu9ve-lights",
+ "nu9ve-link",
  "nu9ve-mcp-server",
  "nu9ve-midi",
  "nu9ve-models",
  "nu9ve-recording",
  "nu9ve-volumes",
+ "rustls",
  "security-framework",
  "serde_json",
 ]

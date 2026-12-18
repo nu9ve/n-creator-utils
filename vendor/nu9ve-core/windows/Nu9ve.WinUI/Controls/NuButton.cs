@@ -90,10 +90,15 @@ public sealed partial class NuToggle : ToggleButton
     /// <summary>A whole card that can be chosen (a source, a skin) instead of a pill.</summary>
     public bool Card { get; set; }
 
+    /// <summary>An item of the title bar's navigation (<see cref="NuNavigationTabs"/>): semibold on accentSoft when checked, no fill otherwise.</summary>
+    public bool Navigation { get; set; }
+
     public NuToggle()
     {
         DefaultStyleKey = typeof(NuToggle);
-        chrome = new SkinButtonChrome(this, () => Card
+        chrome = new SkinButtonChrome(this, () => Navigation
+            ? (IsChecked == true ? SurfaceKind.NavigationItemSelected : SurfaceKind.NavigationItem)
+            : Card
             ? (IsChecked == true ? SurfaceKind.CardSelected : SurfaceKind.Card)
             : IsChecked == true ? SurfaceKind.PillSelected : SurfaceKind.Pill);
     }
