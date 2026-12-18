@@ -144,7 +144,7 @@ struct StalkerSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HomeSectionHeader(symbol: "record.circle", title: "Stalker", detail: summary, collapsed: collapsed,
                               count: model.pendingCaptures.isEmpty ? nil : model.pendingCaptures.count,
-                              empty: model.pendingCaptures.isEmpty && model.captureError.isEmpty ? "Sin sesiones pendientes" : nil) {
+                              empty: model.pendingCaptures.isEmpty && model.captureError.isEmpty && model.shownRemoteCaptures.isEmpty ? "Sin sesiones pendientes" : nil) {
                 ForEach(roots, id: \.self) { root in
                     Button(roots.count > 1 ? "Preparar lote · \(URL(fileURLWithPath: root).lastPathComponent) · \(model.pendingSessions(in: root))" : "Preparar lote · \(model.pendingSessions(in: root))") { model.prepareCaptureBatch(root) }
                         .controlSize(.small)
@@ -160,6 +160,7 @@ struct StalkerSection: View {
                     }.buttonStyle(.link).font(.callout)
                 }
                 if !model.pendingCaptures.isEmpty { list }
+                if !model.shownRemoteCaptures.isEmpty || !model.remoteCaptureError.isEmpty { RemoteCaptureSection(model: model) }
             }
         }
         .modifier(Panel())

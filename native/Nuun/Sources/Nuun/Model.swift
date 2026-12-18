@@ -316,6 +316,13 @@ enum OperationScope { case ingest, library, space, settings, source }
     var source = "" { didSet { if source != oldValue { sourceReadTask?.cancel(); pendingReadID = nil; discoveryLoading = false; archiveExceptionConfirmed = false; units = []; plan = nil; loadedSourceKey = ""; gridSelection = []; dayFilter = ""; sessionFilter = "" } } }
     var captureRoot = ""
     var pendingCaptures: [JSONValue] = []
+    /// «Capturas en la M4» (E2 of stalker-other-mac): what the paired Macs offer through the suite agent.
+    var remoteCaptureDevices: [RemoteCaptureDevice] = []
+    var remoteCaptureError = ""
+    @ObservationIgnored var remoteCaptureTask: Task<Void, Never>?
+    /// Macs that offered something once: Inicio keeps saying when they are away instead of forgetting them.
+    @ObservationIgnored var remoteCaptureSeen = Set(UserDefaults.standard.stringArray(forKey: "remoteCaptureDevices") ?? [])
+    var shownRemoteCaptures: [RemoteCaptureDevice] { RemoteCaptures.shown(remoteCaptureDevices, seenBefore: remoteCaptureSeen) }
     @ObservationIgnored var captureWatchers: [CaptureWatcher] = []
     /// Flight-app exports waiting in the inbox, compared with the archive's mission registry (read only).
     var missionInbox: JSONValue?
@@ -633,7 +640,75 @@ enum OperationScope { case ingest, library, space, settings, source }
                     } }
                 }
                 statusChanged?()
+                refreshRemoteCaptures()
             } catch { if !Task.isCancelled { captureError = error.localizedDescription } }
+        }
+    }
+
+    // MARK: Captures on another Mac (docs/features/stalker-other-mac.md, E2)
+
+    /// Offers this Mac's finished Stalker sessions to the paired Macs (the M4 side), then reads what the others
+    /// offer (the M1 side). Without the suite agent there is nothing to show and nothing is said.
+    func refreshRemoteCaptures() {
+        #if DEBUG
+        if capturesFrozenForQA { return }
+        #endif
+        remoteCaptureTask?.cancel()
+        remoteCaptureTask = Task {
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled, !busy, let client, client.configuration.usable, let reader else { return }
+            do {
+                _ = try await client.call("capture_offers_publish", ["override": .string(captureRoot)])
+                guard !Task.isCancelled else { return }
+                let devices = RemoteCaptures.devices(try await reader.call("remote_captures"))
+                guard !Task.isCancelled else { return }
+                remoteCaptureDevices = devices
+                remoteCaptureError = ""
+                let offering = Set(devices.filter { !$0.sessions.isEmpty }.map(\.deviceID))
+                if !offering.isSubset(of: remoteCaptureSeen) {
+                    remoteCaptureSeen.formUnion(offering)
+                    UserDefaults.standard.set(remoteCaptureSeen.sorted(), forKey: "remoteCaptureDevices")
+                }
+                statusChanged?()
+            } catch {
+                guard !Task.isCancelled else { return }
+                let code = (error as? BackendFailure)?.code ?? ""
+                if code == "no_agent" && remoteCaptureSeen.isEmpty { remoteCaptureDevices = []; remoteCaptureError = ""; return }
+                remoteCaptureError = RemoteCaptures.problem(code) ?? error.localizedDescription
+            }
+        }
+    }
+
+    /// A reviewed plan that brings one offered session from another Mac to this Mac's archive (and work disk by
+    /// profile). Mover is the default; the original is only freed on that Mac later (E3), never here.
+    func planRemoteCapture(_ device: RemoteCaptureDevice, _ session: RemoteCaptureSession, move: Bool, project: String) {
+        guard !busy else { return }
+        guard !archive.isEmpty else { error = String(localized: "Elige el disco de archivo antes de traer sesiones de otra Mac"); return }
+        if source != "nu9ve-link://\(device.deviceID)/\(session.offerID)" || sourceKind != "stalker" { parkIngestDraft(); ingestFromSaveAll = false }
+        sourceReadTask?.cancel(); pendingReadID = nil; discoveryLoading = false
+        sourceKind = "stalker"; source = "nu9ve-link://\(device.deviceID)/\(session.offerID)"; units = []; plan = nil
+        self.project = project
+        resetIngestOutcome()
+        cleanup = false
+        loadedSourceKey = sourceKey
+        route = .ingest
+        let onlineWork = volumes.contains { $0["id"].string == work && $0["online"].bool }
+        let archiveOnly = noWork || !onlineWork
+        operation(String(localized: "Preparando plan desde \(device.name.isEmpty ? String(localized: "otra Mac") : device.name)")) {
+            let params = RemoteCaptures.planParameters(device: device.deviceID, session: session, move: move, project: project,
+                profile: self.profile, country: self.country, city: self.city, archive: self.archive,
+                policy: IngestPolicy.parameters(archiveOnly: archiveOnly, skipWork: self.noWork, deferWork: self.deferWork, work: self.work))
+            do {
+                let document = try await self.client!.call("remote_capture_plan_document", params).string
+                let reviewed = try ReviewedPlan(document: document)
+                self.plan = reviewed.display
+                self.reviewedPlan = reviewed
+                self.ingestStep = .review
+                self.message = String(localized: "Plan listo para revisar; no se ha copiado nada de la otra Mac")
+            } catch let failure as BackendFailure {
+                if let said = RemoteCaptures.problem(failure.code) { throw BackendFailure(code: failure.code, message: said) }
+                throw failure
+            }
         }
     }
 
@@ -1528,6 +1603,7 @@ enum OperationScope { case ingest, library, space, settings, source }
             let result = try await self.client!.call("apply", reviewed.applyParameters.merging(["progress_id": .string(progressID)]) { $1 })
             self.saveAllPlans = self.saveAllPlans.filter { $0.value.display["id"].string != jobID }
             self.lastResult = result
+            if reviewed.display["origin"]["kind"].string == "remote_capture" { self.refreshRemoteCaptures() }
             self.message = self.jobLabel(result)
             let release = result["stalker_release"]
             if release["status"].string == "retained" || release["status"].string == "partial" {

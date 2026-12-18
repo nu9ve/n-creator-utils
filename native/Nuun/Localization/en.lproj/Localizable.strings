@@ -2267,3 +2267,24 @@
 "ahora" = "now";
 "esta Mac" = "this Mac";
 "sin datos" = "no data";
+
+/* Captures on another Mac (stalker-other-mac, E2) */
+" · desde el %@" = " · since %@";
+"%lld sesiones · %@" = "%lld sessions · %@";
+"1 sesión · %@" = "1 session · %@";
+"Actualiza el agente de la suite (0.13.0 o más nuevo) para ver lo de otra Mac" = "Update the suite agent (0.13.0 or newer) to see what another Mac offers";
+"Capturas en %@" = "Captures on %@";
+"Copia y verifica en tus discos; la otra Mac libera su original cuando lee el recibo" = "Copies and verifies on your disks; the other Mac frees its original when it reads the receipt";
+"Copiar y dejar el original en %@" = "Copy and keep the original on %@";
+"El agente de la suite no corre en esta Mac: hace falta para ver lo de otra Mac" = "The suite agent is not running on this Mac: it is needed to see what another Mac offers";
+"Elige el disco de archivo antes de traer sesiones de otra Mac" = "Choose the archive disk before bringing sessions from another Mac";
+"Esa Mac no está emparejada con esta" = "That Mac is not paired with this one";
+"La otra Mac no responde por la red local" = "The other Mac does not answer on the local network";
+"Mover" = "Move";
+"Plan listo para revisar; no se ha copiado nada de la otra Mac" = "Plan ready to review; nothing has been copied from the other Mac";
+"Preparando plan desde %@" = "Preparing a plan from %@";
+"la otra Mac" = "the other Mac";
+"nada pendiente" = "nothing pending";
+"no está en línea" = "not online";
+"otra Mac" = "another Mac";
+"sin dirección en la red local" = "no address on the local network";

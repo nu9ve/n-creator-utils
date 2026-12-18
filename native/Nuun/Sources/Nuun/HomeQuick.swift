@@ -236,9 +236,14 @@ extension Model {
         switch kind {
         case .stalker:
             let unassigned = pendingCaptures.contains { $0["tag"]["name"].string.isEmpty }
-            let status: CatchupChips.Status? = !captureError.isEmpty ? .blocked : pendingCaptures.isEmpty ? nil : unassigned ? .review : .auto
+            // «Capturas en la M4»: a line per Mac and a row per offered session (they always need a project and a choice).
+            let remote = shownRemoteCaptures
+            let remoteRows = remote.reduce(0) { $0 + ($1.online ? $1.pending.count : 0) }
+            let status: CatchupChips.Status? = !captureError.isEmpty ? .blocked
+                : pendingCaptures.isEmpty ? (remoteRows > 0 ? .review : nil) : unassigned ? .review : .auto
             let extra = (captureError.isEmpty ? 0 : 52) + (!lastTagged.isEmpty && unassigned ? 26 : 0)
-            return demand(status, rows: pendingCaptures.count, extra: Double(extra), rowHeight: 76, spacing: 8)
+                + remote.count * 28 + (remoteCaptureError.isEmpty ? 0 : 52)
+            return demand(status, rows: pendingCaptures.count + remoteRows, extra: Double(extra), rowHeight: 76, spacing: 8)
         case .finals:
             let items = homeFinalsItems
             let status: CatchupChips.Status? = items.isEmpty ? nil : items.contains { $0.blocked != nil } ? .blocked : .auto
