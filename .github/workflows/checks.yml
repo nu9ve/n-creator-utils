@@ -85,6 +85,39 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
+  windows-client:
+    # The WinUI client (native/windows) against the engine it ships with: the contract tests skip without the binary,
+    # so the engine is built first and they run against it. Manual like the rest (workflow_dispatch).
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: engine-windows-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: Engine (debug, as the client and the contract tests expect it)
+        working-directory: engine
+        shell: bash
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build -p nuun-engine
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: native/windows/global.json
+      # vendor/nu9ve-core is never edited here; it builds into vendor/.nu9ve-core-build/ like on the PC.
+      - name: Core pin matches its manifest
+        shell: bash
+        run: vendor/nu9ve-core/scripts/sync-core.sh --check
+      - name: Tests (pure and contract with engine\target\debug\nuun-engine.exe)
+        run: dotnet test native\windows\Nuun.Core.Tests -c Debug
+      - name: Window and Setup build
+        run: |
+          dotnet build native\windows\Nuun -c Debug
+          dotnet build native\windows\Nuun.Setup -c Debug
+
   swift:
     # The shared Swift package requires Swift 6.2 (Xcode 26).
     runs-on: macos-26
