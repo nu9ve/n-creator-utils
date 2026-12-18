@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MSIX de nüün para Windows (maqueta). origen: nove apps/windows/Package/AppxManifest.template.xml.
+<!-- MSIX de nüün para Windows. origen: nove apps/windows/Package/AppxManifest.template.xml.
      Marcadores: {{VERSION}}, {{PUBLISHER}}; los llena scripts/windows/package-msix.ps1.
-     Sin StartupTask, avisos ni alias todavía: nüün para Windows no tiene segundo plano (windows-app-v1 §8). -->
+     Declara lo de sistema (windows-app-v1 §8): el protocolo nuun:// (lo usa el MCP, como ShowInApp.swift) y el
+     activador COM de los avisos (AppNotificationManager), para que un clic abra nüün en el lugar exacto aunque esté
+     cerrada. Sin StartupTask ni alias todavía: el host por usuario en segundo plano es el paso siguiente. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
-  IgnorableNamespaces="uap rescap desktop6">
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap rescap desktop desktop6 com">
 
   <Identity Name="app.nu9ve.media" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
@@ -39,6 +43,27 @@
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- nuun://show?view=…: the MCP's show_in_app and any link (nu9ve-mcp-v1 §2, docs/mcp.md). The app reads it
+             as a Protocol activation; a running nüün gets it through its single-instance redirect. -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="nuun">
+            <uap:DisplayName>nüün</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+        <!-- Notices (nu9ve-notifications-v1): the click starts nüün through this COM class when it is closed. The CLSID is
+             nüün's own and stays the same across versions. -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="645AB296-3CFF-4A3F-BBCF-D5943622BA0D" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Nuun.exe" DisplayName="nüün" Arguments="----AppNotificationActivated:">
+              <com:Class Id="645AB296-3CFF-4A3F-BBCF-D5943622BA0D" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
     </Application>
   </Applications>
 

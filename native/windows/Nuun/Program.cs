@@ -5,13 +5,16 @@ using Microsoft.Windows.AppLifecycle;
 namespace Nuun;
 
 // origen: nove apps/windows/Nove/Program.cs (Main propio, redirección de instancia antes de XAML).
-// Un ejecutable, varios roles (windows-app-v1 §8): hoy sólo la ventana; `--qa-page` abre una vista
-// concreta para capturas de QA con NUUN_QA_ROOT.
+// Un ejecutable, varios roles (windows-app-v1 §8): hoy la ventana con su ícono en el área de notificación;
+// `--page` abre una vista concreta (capturas de QA con NUUN_QA_ROOT) y `nuun://show?…` abre donde apunta.
 public static class Program
 {
     const string InstanceKey = "nuun-main-window";
 
-    /// <summary>`--page ingest|flows|library|about`, or `settings` for the Ajustes window (QA and shortcuts from outside).|flows|library|settings|about` (QA and shortcuts from outside).</summary>
+    /// <summary>
+    /// `--page ingest|flows|library|about`, or `settings` for the Ajustes window (QA and shortcuts from outside); also
+    /// the page a `nuun://show` link or a notice opens on a cold start.
+    /// </summary>
     public static string? RequestedPage { get; private set; }
     /// <summary>`--skin win9x` etc., only with NUUN_QA_ROOT: QA captures of every skin without touching preferences.</summary>
     public static string? RequestedSkin { get; private set; }
@@ -43,6 +46,10 @@ public static class Program
         RequestedMaqueta = args.Contains("--maqueta");
         // QA runs are separate instances so a capture never steals the user's window.
         if (!Nu9ve.WinUI.Storage.IsQa && RedirectToExisting(InstanceKey)) return 0;
+        // A cold start by a `nuun://show` link or a notice opens where it points (the running instance gets the
+        // same through AppInstance.Activated, in App).
+        if (Nuun.Platform.Activation.Prepare(Nuun.Platform.Activation.Read(AppInstance.GetCurrent().GetActivatedEventArgs(), args)) is { } page)
+            RequestedPage = page;
         Application.Start(init =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));

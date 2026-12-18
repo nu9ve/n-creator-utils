@@ -9,6 +9,9 @@ namespace Nuun.Pages;
 /// <summary>Flujos → «Lo que reconoce»: the effective recipe as the engine reports it (`recipe`), read only.</summary>
 public static class FlowsView
 {
+    /// <summary>The flow on screen (Mac `flowSelection`): a flow id, `disks` or `development`.</summary>
+    public static string Selection { get; set; } = "camera";
+
     public static UIElement Build(AppState state)
     {
         var column = UI.Column(12,
