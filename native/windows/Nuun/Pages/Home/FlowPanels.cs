@@ -234,9 +234,13 @@ public static class FlowPanels
         var collections = J.Arr(status, "collections").Where(c => J.B(c, "present")).ToList();
         var item = CatchUpState.Items.FirstOrDefault(i => i.IsConversations);
         var actions = new List<UIElement>();
-        var backup = UI.Button("Respaldar ahora", () => _ = BackupAsync(state), glyph: Glyphs.Conversations);
-        backup.IsEnabled = state.Calls.IsLive && status is not null;
+        // Mac fase 4b: both open the run as one step in the main window, with its progress and the processing window.
+        var backup = UI.Button("Respaldar ahora", () => ConversationsRun.BackUp(state, shell), glyph: Glyphs.Conversations);
+        backup.IsEnabled = status is not null && ConversationsRun.CanBackUp(state) && !state.Busy;
         actions.Add(backup);
+        var export = LibraryKit.IconButton("\uEDE1", "Exportar historial a un SSD de trabajo…", () => _ = ConversationsRun.ExportAsync(state, shell));
+        export.IsEnabled = status is not null && state.Calls.IsLive && !state.Busy && CatchUpState.Run is not { Stage: RunStage.Applying };
+        actions.Add(export);
         if (item is not null) actions.Add(UI.Button("Poner al día", () => Open(state, shell, [item], "Conversaciones"), prominent: true));
         var rows = new List<Func<UIElement>>();
         if (item is not null) rows.Add(() => Row(Glyphs.Conversations, "warning", item.Title, item.Detail));
@@ -244,16 +248,6 @@ public static class FlowPanels
         UIElement? note = status is null ? null
             : Line($"{collections.Count} colecciones{(archive.Length > 0 ? $" · respaldo en {archive}" : "")}");
         return new PanelBody("Conversaciones", rows.Count, actions, rows, "Conversaciones al día.", note);
-    }
-
-    /// <summary>«Respaldar ahora» (`conversations_run`, when now), with its own progress record.</summary>
-    static async Task BackupAsync(AppState state)
-    {
-        var parameters = new JsonObject { ["when"] = "now", ["progress_id"] = ActionRun.NewProgressId("conversations") };
-        var problem = await state.OperateAsync("Respaldando conversaciones…", () => state.Calls.WriteAsync("conversations_run", parameters),
-            "Conversaciones respaldadas");
-        if (problem is not null) state.Report(problem);
-        else await CatchUpState.RefreshAsync(state);
     }
 
     // ----- Tandas -----

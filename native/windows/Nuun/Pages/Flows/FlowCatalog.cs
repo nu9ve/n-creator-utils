@@ -253,7 +253,7 @@ public static class FlowCatalog
             {
                 Disks = [new FlowDisk(conversationArchive, "Respaldo de conversaciones"), new FlowDisk(conversationWorking, "Copia de conversaciones")],
                 Gaps = ["Aceptar la tarjeta de conversaciones en ventana en la M4",
-                        "En Windows: respaldar y correr conversaciones (conversations_backup_*, conversations_run)"],
+                        "En Windows: «Respaldar ahora» y la exportación corren como recorrido de un paso; falta verlos en ventana"],
             },
             new("workcopy", FlowWords.Glyph("arrow.triangle.2.circlepath"), "Copias entre discos",
                 "Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado.",
