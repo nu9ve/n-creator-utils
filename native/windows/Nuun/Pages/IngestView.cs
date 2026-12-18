@@ -1,39 +1,74 @@
-using Nu9ve.WinUI;
+using System.ComponentModel;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Nu9ve.Shell;
-using Nuun.Core.Shell;
+using Microsoft.UI.Xaml.Input;
 using Nu9ve.Theme;
+using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
+using Nuun.Core.Ingest;
+using Nuun.Core.Library;
+using Nuun.Core.Shell;
+using Nuun.Pages.Ingest;
+using Nuun.Ui;
 
 namespace Nuun.Pages;
 
 /// <summary>
-/// Ingreso (ingest-flow-v1): Entrada → Flujo → Resultado. Source and content together; destinations and the
-/// plan together; one primary button authorizes the plan shown and its verified cleanup. The view only shows
-/// what the engine planned: the client never recalculates plans or cleanup.
+/// Ingreso (ingest-flow-v1, the Mac's `IngestFlow`): Fuente y proyecto → Contenido → Destinos → Revisar → Copiar,
+/// grouped on the step bar as Entrada → Flujo → Resultado. Source and content together; destinations and the plan
+/// together; one primary button authorizes the plan shown and its verified cleanup. The view only shows what the
+/// engine read and planned: the client never recalculates plans or cleanup. Compact (the importer) shows the same
+/// steps with less around them, like the Mac's compact density.
 /// </summary>
-public sealed class IngestView
+public sealed partial class IngestView
 {
     readonly AppState state;
     readonly MainWindow shell;
     readonly Grid host = new();
-    // Result view parts updated in place while the engine reports progress.
-    TextBlock? verb, file, numbers;
-    ProgressBar? bar;
-    TextBlock? log;
-    TransferAnimation? animation;
-    StackPanel? doneActions;
+    bool queued;
+    bool subscribed;
+    ScrollViewer? scroller;
+    Border footerHost = new();
+    IngestStage? builtStage;
+    /// <summary>Which project field had the cursor before a rebuild («batch», «flow», «assign»), to give it back.</summary>
+    string? focusedField;
 
     public UIElement Root => host;
+
+    /// <summary>The importer: the window is not in its full mode (Mac `presentation != .full`).</summary>
+    bool Compact => state.Mode != WindowMode.Full;
 
     public IngestView(AppState state, MainWindow shell)
     {
         this.state = state;
         this.shell = shell;
-        Rebuild();
+        // The card watcher opens the importer in this window.
+        CardWatcher.Attach(shell);
+        host.Loaded += (_, _) => Subscribe(true);
+        host.Unloaded += (_, _) => Subscribe(false);
+        // Space opens the preview and Esc clears the selection, unless a field has the keyboard.
+        host.PreviewKeyDown += OnKey;
+        Build();
+    }
+
+    void Subscribe(bool on)
+    {
+        if (on == subscribed) return;
+        subscribed = on;
+        if (on) state.PropertyChanged += OnState;
+        else state.PropertyChanged -= OnState;
+    }
+
+    void OnState(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case AppState.IngestChanged: Rebuild(); break;
+            case AppState.IngestInputRequested: FocusInput(); break;
+        }
     }
 
     public void SetActive(bool active)
@@ -46,324 +81,286 @@ public sealed class IngestView
     {
         switch (id)
         {
-            case "ingest.previous_step": state.Go(state.Step == IngestStep.Result ? IngestStep.Flow : IngestStep.Entry); return true;
-            case "ingest.next_step": state.Go(state.Step == IngestStep.Entry ? IngestStep.Flow : IngestStep.Result); return true;
-            case "ingest.review_plan": _ = state.ReviewAsync(); return true;
-            case "ingest.apply_plan": if (state.Step == IngestStep.Flow) _ = state.ApplyAsync(); return true;
+            case "ingest.previous_step":
+                if (state.Busy || state.Step == IngestStep.Entry) return false;
+                state.Back();
+                return true;
+            case "ingest.next_step": _ = PrimaryAsync(); return true;
+            case "ingest.review_plan":
+                if (state.Busy || state.Step == IngestStep.Result) return false;
+                _ = state.ReviewAsync();
+                return true;
+            case "ingest.apply_plan":
+                if (state.Plan is null || state.Busy || state.Step != IngestStep.Flow) return false;
+                _ = ConfirmApplyAsync();
+                return true;
             case "file.choose_source":
                 if (state.Busy) return false;
-                if (state.Step != IngestStep.Entry) state.Go(IngestStep.Entry);
-                _ = PickFolderAsync(null);
+                if (state.Step != IngestStep.Entry) state.GoTo(IngestStage.Source);
+                _ = PickFolderAsync();
                 return true;
-            case "file.eject_sd": state.Report("Expulsar la tarjeta desde nüün en Windows todavía no se hace; usa «Quitar hardware de forma segura» cuando termine la copia."); return true;
+            case "file.eject_sd":
+                if (state.Busy) return false;
+                if (state.SelectedCard is { } card) _ = state.EjectAsync(card);
+                else state.Report("Elige una SD conectada para expulsarla.");
+                return true;
             default: return false;
         }
     }
 
+    /// <summary>The shell and the state ask for a rebuild several times per change: one build per turn.</summary>
     public void Rebuild()
     {
-        verb = file = numbers = log = null; bar = null; animation = null; doneActions = null;
-        var column = UI.Column(12, Steps());
-        var (content, footer) = state.Step switch
+        if (queued) return;
+        queued = true;
+        host.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            IngestStep.Flow => Flow(),
-            IngestStep.Result => Result(),
-            _ => Entry(),
-        };
-        column.Children.Add(content);
+            queued = false;
+            Build();
+        });
+    }
+
+    void Build()
+    {
+        // What survives a rebuild: the page's scroll on the same step and the cursor in a project field.
+        var offset = builtStage == state.Stage ? scroller?.VerticalOffset : null;
+        focusedField = FocusedField();
+        ResetRunParts();
+        projectFields.Clear();
+        builtStage = state.Stage;
+
+        var column = UI.Column(Compact ? Space.S8 : Space.S12, StepBar());
+        switch (state.Step)
+        {
+            case IngestStep.Flow:
+                if (Draft.SourceKind != "delivery") column.Children.Add(DestinationsStep());
+                column.Children.Add(ReviewStep());
+                break;
+            case IngestStep.Result:
+                column.Children.Add(RunStep());
+                break;
+            default:
+                foreach (var part in EntryParts()) column.Children.Add(part);
+                break;
+        }
+        footerHost = new Border { Child = Footer() };
+        var page = PageScaffold.Build(column, footerHost, Compact ? 900 : 1240);
         host.Children.Clear();
-        host.Children.Add(PageScaffold.Build(column, footer, 860));
+        host.Children.Add(page);
+        scroller = page.Children.OfType<ScrollViewer>().FirstOrDefault();
+        if (offset is { } y && scroller is { } scroll)
+            host.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => scroll.ChangeView(null, y, null, true));
+        if (focusedField is { } key && projectFields.TryGetValue(key, out var field))
+            host.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                field.Focus(FocusState.Programmatic);
+                field.SelectionStart = field.Text.Length;
+            });
         UpdateProgress();
     }
 
-    UIElement Steps()
+    IngestDraft Draft => state.Draft;
+
+    /// <summary>Project fields on screen, by role, so a rebuild can give the cursor back.</summary>
+    readonly Dictionary<string, TextBox> projectFields = [];
+
+    string? FocusedField()
     {
-        var steps = new (IngestStep Step, string Label, string Glyph)[]
+        if (host.XamlRoot is null) return null;
+        var focused = FocusManager.GetFocusedElement(host.XamlRoot);
+        return projectFields.FirstOrDefault(f => ReferenceEquals(f.Value, focused)).Key;
+    }
+
+    /// <summary>The cursor goes where the next step needs it: the source, then the project (Mac `ingestInputRequest`).</summary>
+    void FocusInput()
+    {
+        if (state.Source is null) { sourceExpanded = true; Rebuild(); return; }
+        if (state.ProjectIsReady && !Draft.Units.Any(u => u.NeedsCameraReview)) return;
+        if (Draft.Units.Any(u => u.NeedsCameraReview))
         {
-            (IngestStep.Entry, "Entrada", ""), (IngestStep.Flow, "Flujo", ""), (IngestStep.Result, "Resultado", ""),
+            Draft.TypeFilter = "dji";
+            Rebuild();
+            return;
+        }
+        var key = projectFields.ContainsKey("batch") ? "batch" : projectFields.ContainsKey("flow") ? "flow" : null;
+        if (key is null) { sourceExpanded = true; focusedField = "batch"; Rebuild(); return; }
+        projectFields[key].Focus(FocusState.Programmatic);
+    }
+
+    // ---------- Step bar (Mac `StepBar`) ----------
+
+    UIElement StepBar()
+    {
+        var steps = new (IngestStep Step, string Title, string Glyph)[]
+        {
+            (IngestStep.Entry, "Entrada", Glyphs.Ingest), (IngestStep.Flow, "Flujo", Glyphs.Disk), (IngestStep.Result, "Resultado", Glyphs.Play),
         };
-        var row = UI.Row(2);
+        var row = UI.Row(Space.S4);
         for (var i = 0; i < steps.Length; i++)
         {
-            var step = steps[i];
-            var toggle = UI.Toggle(step.Label, state.Step == step.Step, () => state.Go(step.Step), step.Glyph);
-            toggle.IsEnabled = step.Step switch { IngestStep.Flow => state.Source is not null && !state.Busy, IngestStep.Result => state.Progress is not null, _ => !state.Busy };
-            AutomationProperties.SetName(toggle, $"Paso {i + 1} de 3: {step.Label}");
+            var (step, title, glyph) = steps[i];
+            var current = state.Step == step;
+            var done = state.StepDone(step) && !current;
+            var toggle = UI.Toggle(title, current, () => state.Go(step), done ? Glyphs.Check : glyph);
+            toggle.IsEnabled = step switch
+            {
+                IngestStep.Flow => !state.Busy && state.CanEnterFlow,
+                IngestStep.Result => state.LastResult is not null || state.Busy || state.Progress is not null,
+                _ => !state.Busy,
+            };
+            AutomationProperties.SetName(toggle, $"Paso {i + 1} de 3: {title}{(done ? ", hecho" : "")}");
             row.Children.Add(toggle);
-            if (i < steps.Length - 1) row.Children.Add(UI.Icon("", 10, "muted"));
+            if (i < steps.Length - 1) row.Children.Add(UI.Icon("\uE76C", 10, "muted"));
         }
-        var bar = UI.Surface(SurfaceKind.Group, row, 4);
+        var bar = UI.Surface(SurfaceKind.Group, row, Space.S4);
         bar.HorizontalAlignment = HorizontalAlignment.Center;
-        bar.Margin = new Thickness(0, 4, 0, 4);
+        bar.Margin = new Thickness(0, Space.S4, 0, Space.S4);
         return bar;
     }
 
-    // ---------- Entrada ----------
+    // ---------- Footer (Mac `IngestFooter`) ----------
 
-    (UIElement, UIElement) Entry()
+    UIElement Footer()
     {
-        var column = UI.Column(10);
-        var sources = PageScaffold.Cards(260);
-        foreach (var card in state.Snapshot.Cards)
+        var status = state.Message;
+        if (!state.Busy && state.Stage is IngestStage.Source or IngestStage.Content or IngestStage.Destinations
+            && state.PlanBlockers.FirstOrDefault() is { } blocker)
+            status += "\n" + blocker;
+        var buttons = new List<UIElement>();
+        switch (state.Stage)
         {
-            var selected = state.Source?.Path == card.Path;
-            var content = UI.Column(6,
-                UI.Row(8, UI.Icon("", 18, selected ? "accentText" : "muted"), UI.Text(card.Name, TextRole.Body)),
-                UI.Text($"{HomeView.FamilyLabel(card.Family)} · {Presentation.Bytes(card.UsedBytes)}", TextRole.Muted, 12),
-                UI.Colored(Presentation.Recommendation(card.Recommendation), selected ? "accentText" : "muted", 12));
-            var toggle = new NuToggle { Card = true, Content = content, IsChecked = selected, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 8, 8) };
-            AutomationProperties.SetName(toggle, $"Fuente {card.Name}, {HomeView.FamilyLabel(card.Family)}");
-            toggle.Click += (_, _) => state.ChooseSource(card);
-            sources.Children.Add(toggle);
+            case IngestStage.Source or IngestStage.Content:
+                buttons.Add(Enabled(UI.Button("Cerrar", Close), !state.Busy));
+                buttons.Add(Enabled(UI.Button("Continuar al flujo", state.Next, prominent: state.CanAdvance, glyph: "\uE72A", shortcut: "ingest.next_step"),
+                    !state.Busy && !state.DiscoveryLoading));
+                break;
+            case IngestStage.Destinations or IngestStage.Review:
+                buttons.Add(Enabled(UI.Button("Atrás", state.Back, shortcut: "ingest.previous_step"), !state.Busy));
+                if (state.Plan is { } plan)
+                    buttons.Add(Enabled(UI.Button(PrimaryLabel(plan) + "…", () => _ = ConfirmApplyAsync(), prominent: state.CanAdvance, glyph: "\uE768",
+                        shortcut: "ingest.apply_plan"), state.CanAdvance));
+                else
+                    buttons.Add(Enabled(UI.Button("Preparar plan", state.Next, prominent: state.CanAdvance, glyph: "\uE9D5", shortcut: "ingest.review_plan"),
+                        !state.Busy && !state.DiscoveryLoading && !state.Planning));
+                break;
+            default:
+                if (state.LastResult is not null)
+                {
+                    buttons.Add(UI.Button("Cerrar", Close));
+                    // The shell follows the step change to Entrada; leave after it, or it would bring the window back here.
+                    buttons.Add(UI.Button("Terminar", () =>
+                    {
+                        state.NewIngest();
+                        host.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Close);
+                    }, prominent: true, glyph: Glyphs.Check));
+                }
+                else if (state.Busy) buttons.Add(UI.Button("Cancelar", state.Cancel, shortcut: "ingest.cancel"));
+                else buttons.Add(UI.Button("Nueva ingesta", state.NewIngest, prominent: true, shortcut: "file.new_ingest"));
+                break;
         }
-        if (state.Source is { Folder: true } folder)
+        var footer = PageScaffold.Footer(status, [.. buttons]);
+        if (state.Busy || state.Planning)
         {
-            var chosen = new NuToggle { Card = true, IsChecked = true, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 8, 8),
-                Content = UI.Column(6, UI.Row(8, UI.Icon("\uE8B7", 18, "accentText"), UI.Text(folder.Name, TextRole.Body)),
-                    UI.Text(folder.Path, TextRole.Muted, 12), UI.Colored("Carpeta: se respalda y se conserva", "accentText", 12)) };
-            AutomationProperties.SetName(chosen, $"Fuente carpeta {folder.Name}");
-            sources.Children.Add(chosen);
+            var ring = new ProgressRing { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+            return UI.Columns((ring, GridLength.Auto), (footer, new GridLength(1, GridUnitType.Star)));
         }
-        column.Children.Add(UI.Section("Fuente", sources, OtherFolder()));
+        return footer;
+    }
 
-        var project = new TextBox { Text = state.Project, PlaceholderText = "Proyecto del lote", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(project, "Proyecto del lote");
-        project.TextChanged += (_, _) => state.Project = project.Text;
-        var recent = UI.Row(6);
-        foreach (var p in state.Snapshot.Projects.Where(p => p.Stage != "finished").Take(3))
-            recent.Children.Add(UI.Toggle(p.Name, p.Name == state.Project, () => { state.Project = p.Name; project.Text = p.Name; }));
-        column.Children.Add(UI.Section("Proyecto", project, recent,
-            UI.Text("El proyecto del lote rellena sólo las unidades sin proyecto propio.", TextRole.Muted, 12)));
-        if (!state.Engine.IsFixture) column.Children.Add(Destinations());
+    /// <summary>Typing changes what the footer allows; only the footer is drawn again, the field keeps the keyboard.</summary>
+    void RefreshFooter() => footerHost.Child = Footer();
 
-        if (state.Source is { } source)
-        {
-            UIElement content;
-            if (state.Engine.IsFixture)
-            {
-                content = UI.Column(6,
-                    UI.Text(source.Family == "sony" ? "1 clip · datos de cámara (índices, miniaturas)" : "2 fotos · registro de vuelo", TextRole.Body),
-                    UI.Text("Elegir una fuente no recorre los archivos; el plan lo hace al revisar.", TextRole.Muted, 12));
-            }
-            else if (state.Discovery is { } found)
-            {
-                // What the Rust engine read on this card (discover), not a maqueta.
-                var kinds = string.Join(" · ", found.Categories.Select(c => $"{c.Value} {CategoryName(c.Key)}"));
-                content = UI.Column(6,
-                    UI.Text($"{found.Units} unidades · {Presentation.Bytes(found.Bytes)}", TextRole.Body),
-                    UI.Text(kinds + (found.Camera.Length > 0 ? $" · cámara {found.Camera}" : ""), TextRole.Muted, 12),
-                    found.Devices.Count > 0
-                        ? UI.Text("Dispositivo (EXIF): " + string.Join(" · ", found.Devices), TextRole.Muted, 12)
-                        : null,
-                    found.ToConfirm > 0
-                        ? UI.Colored($"{found.ToConfirm} unidades piden confirmar su dispositivo antes de clasificarlas.", "warning", 12)
-                        : null,
-                    found.NotPorted.Contains("mission")
-                        ? UI.Text("Todavía sin cruzar las fotos con el registro de misiones del archivo.", TextRole.Muted, 12)
-                        : null,
-                    found.Skipped.Count > 0 ? UI.Colored($"{found.Skipped.Count} capturas activas se omiten.", "warning", 12) : null);
-            }
-            else
-            {
-                content = UI.Column(6,
-                    UI.Text("Elegir una fuente no recorre los archivos.", TextRole.Muted, 12),
-                    UI.Button("Leer contenido", () => _ = state.DiscoverAsync(), glyph: char.ConvertFromUtf32(0xE721)));
-            }
-            column.Children.Add(UI.Surface(SurfaceKind.Panel, UI.Column(6, UI.Text("Contenido", TextRole.Heading, 15), content)));
-        }
-        var footer = PageScaffold.Footer(
-            state.Source is null ? "Elige una fuente para continuar." : $"{state.Source.Name} → {(state.Project.Trim().Length > 0 ? state.Project.Trim() : "proyecto general")}. Revisar no copia nada.",
-            UI.Button("Revisar plan", () => _ = state.ReviewAsync(), prominent: true, glyph: "", shortcut: "ingest.review_plan"));
-        return (column, footer);
+    static NuButton Enabled(NuButton button, bool enabled)
+    {
+        button.IsEnabled = enabled;
+        return button;
+    }
+
+    static string PrimaryLabel(PlanPreview plan) => plan.Raw is null
+        ? plan.ReleasesSource ? "Respaldar y liberar origen" : "Respaldar y conservar origen"
+        : IngestText.Primary(plan.Raw);
+
+    /// <summary>«Cerrar»: the importer goes back to the full window; the full window goes to Inicio.</summary>
+    void Close()
+    {
+        if (state.Busy) return;
+        if (state.Mode != WindowMode.Full) shell.SetMode(WindowMode.Full);
+        shell.Navigate("home");
+    }
+
+    /// <summary>The footer's primary action and its shortcut (Mac `nextStep`).</summary>
+    async Task PrimaryAsync()
+    {
+        if (state.Busy) return;
+        if (state.Stage is IngestStage.Destinations or IngestStage.Review && state.Plan is not null) await ConfirmApplyAsync();
+        else if (state.Stage == IngestStage.Run) state.NewIngest();
+        else state.Next();
     }
 
     /// <summary>
-    /// «Otra carpeta…»: the system picker, or a typed path (Narrator and UI Automation reach both). A folder is
-    /// backed up and kept; only the root of a mounted card is ever released.
+    /// «Ejecutar…»: what the plan copies, where, and what happens to the source, confirmed in a sheet. The engine
+    /// copies, verifies every destination and only then cleans; the dialog states the same.
     /// </summary>
-    UIElement OtherFolder()
+    async Task ConfirmApplyAsync()
     {
-        if (state.Engine.IsFixture)
-            return UI.Button("Otra carpeta…", () => state.Report("Maqueta: elegir una carpeta necesita el motor de Rust junto a la app"), glyph: "\uE8B7");
-        var path = new TextBox { PlaceholderText = "D:\\fotos\\viaje", Width = 320, Text = state.Source is { Folder: true } f ? f.Path : "" };
-        AutomationProperties.SetName(path, "Carpeta de origen");
-        return UI.Row(8, path,
-            UI.Button("Elegir…", () => _ = PickFolderAsync(path), glyph: "\uE8B7"),
-            UI.Button("Usar carpeta", () => state.UseFolder(path.Text)));
+        if (state.Plan is not { } plan || state.Busy || host.XamlRoot is null) return;
+        var releases = plan.Raw is null ? plan.ReleasesSource : IngestText.Releases(plan.Raw);
+        var archive = state.VolumeNamed(state.Archive)?.Name ?? state.Archive ?? "el respaldo";
+        var work = plan.Raw is { } raw && J.S(raw, "work_id") is { Length: > 0 } workId
+            ? $" y {state.VolumeNamed(workId)?.Name ?? workId} para editar" : "";
+        var cleanup = plan.Raw is { } document ? IngestText.Cleanup(document)
+            : releases ? "La SD se limpia después de verificar." : "El origen se conserva.";
+        var message = $"{plan.Files} archivos · {Presentation.Bytes(plan.Bytes)} a {archive}{work}.\n\n" +
+            "Cada archivo se copia y se verifica en cada destino. " + cleanup +
+            "\n\nCancelar se detiene en un punto recuperable y lo verificado se conserva.";
+        if (!await SkinDialog.ConfirmAsync(host.XamlRoot, PrimaryLabel(plan), message, "Ejecutar", destructive: releases)) return;
+        await state.ApplyAsync();
     }
 
-    async Task PickFolderAsync(TextBox? target)
+    void OnKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (state.Step != IngestStep.Entry || host.XamlRoot is null) return;
+        var focused = FocusManager.GetFocusedElement(host.XamlRoot);
+        if (focused is TextBox or ComboBox or AutoSuggestBox or PasswordBox) return;
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Space:
+                if ((Draft.Anchor ?? Draft.Selection.FirstOrDefault()) is { } id && Draft.Units.FirstOrDefault(u => u.Id == id) is { } unit)
+                {
+                    e.Handled = true;
+                    _ = PreviewAsync(unit);
+                }
+                break;
+            case Windows.System.VirtualKey.Escape when Draft.Selection.Count > 0:
+                e.Handled = true;
+                Draft.Selection.Clear();
+                Draft.Anchor = null;
+                RefreshSelection();
+                break;
+        }
+    }
+
+    async Task PickFolderAsync()
     {
         var picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder };
         picker.FileTypeFilter.Add("*");
         // Unpackaged WinUI: the picker needs its owner window.
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(shell));
-        if (await picker.PickSingleFolderAsync() is { } folder) { if (target is not null) target.Text = folder.Path; state.UseFolder(folder.Path); }
+        if (await picker.PickSingleFolderAsync() is { } folder) state.UseFolder(folder.Path);
     }
 
-    /// <summary>
-    /// Registered destinations online now, as the engine read them. Without a work disk the plan is archive-only, which
-    /// the person confirms for this operation; it never becomes the default (ingest-flow-v1).
-    /// </summary>
-    UIElement Destinations()
+    static TextBlock Wrap(TextBlock text)
     {
-        var archives = state.OnlineDestinations(VolumeRole.Archive);
-        var works = state.OnlineDestinations(VolumeRole.Work);
-        if (archives.Count == 0)
-            return UI.Section("Destinos", UI.Colored("No hay un destino de archivo en línea. Regístralo o conéctalo en Biblioteca → Discos.", "warning", 13),
-                UI.Button("Ir a Discos", () => shell.Navigate("library"), glyph: "\uEDA2"));
-
-        var archive = new ComboBox { MinWidth = 240 };
-        foreach (var v in archives) archive.Items.Add(v.Name);
-        archive.SelectedItem = state.Archive;
-        AutomationProperties.SetName(archive, "Destino de archivo");
-        archive.SelectionChanged += (_, _) => state.ChangePlanOptions(() => state.Archive = archive.SelectedItem as string);
-
-        const string none = "Sin copia para editar";
-        var work = new ComboBox { MinWidth = 240 };
-        foreach (var v in works) work.Items.Add(v.Name);
-        work.Items.Add(none);
-        work.SelectedItem = state.Work ?? none;
-        AutomationProperties.SetName(work, "Destino de trabajo");
-        work.SelectionChanged += (_, _) => state.ChangePlanOptions(() => state.Work = work.SelectedItem is string w && w != none ? w : null);
-
-        var column = UI.Column(8,
-            UI.Row(10, UI.Text("Respaldo", TextRole.Body), archive),
-            UI.Row(10, UI.Text("Para editar", TextRole.Body), work));
-        if (state.Work is null)
-        {
-            var confirm = new CheckBox { Content = "Sólo respaldo en esta operación", IsChecked = state.ConfirmArchiveOnly };
-            AutomationProperties.SetName(confirm, "Confirmar sólo respaldo en esta operación");
-            // Checked/Unchecked: also raised by the keyboard, Narrator and UI Automation (Click is not).
-            confirm.Checked += (_, _) => state.ChangePlanOptions(() => state.ConfirmArchiveOnly = true);
-            confirm.Unchecked += (_, _) => state.ChangePlanOptions(() => state.ConfirmArchiveOnly = false);
-            column.Children.Add(confirm);
-            column.Children.Add(UI.Text(works.Count == 0 && state.LiveVolumes?.Any(v => v.Role == VolumeRole.Work) == true
-                ? "La copia para editar queda pendiente: se entrega después desde el archivo."
-                : "Sin disco de trabajo registrado: esta operación no hace copia para editar.", TextRole.Muted, 12));
-        }
-        var folder = state.Source?.Folder == true;
-        var cleanup = new CheckBox { Content = "Liberar la tarjeta tras verificar todos los destinos", IsChecked = state.Cleanup && !folder, IsEnabled = !folder };
-        AutomationProperties.SetName(cleanup, "Liberar la tarjeta tras verificar");
-        cleanup.Checked += (_, _) => state.ChangePlanOptions(() => state.Cleanup = true);
-        cleanup.Unchecked += (_, _) => state.ChangePlanOptions(() => state.Cleanup = false);
-        column.Children.Add(cleanup);
-        if (folder) column.Children.Add(UI.Text("Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada.", TextRole.Muted, 12));
-        return UI.Section("Destinos", column);
+        text.TextWrapping = TextWrapping.Wrap;
+        return text;
     }
 
-    // ---------- Flujo ----------
-
-    (UIElement, UIElement) Flow()
+    static TextBlock Trim(TextBlock text)
     {
-        var plan = state.Plan!;
-        var column = UI.Column(10);
-        var destinations = new Expander
-        {
-            Header = UI.Text("Destinos y opciones"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = ThemeServiceBrush("surface"),
-            Content = state.Engine.IsFixture
-                ? UI.Column(8,
-                    Destination("MEDIA-DEMO", "Respaldo (archivo) · obligatorio", true),
-                    Destination("EDICION-DEMO", "Copia para editar · verificada antes de limpiar", true),
-                    UI.Text("Limpieza: después de verificar todos los destinos requeridos, según la política del plan.", TextRole.Muted, 12))
-                : UI.Column(8,
-                    Destination(state.Archive ?? "—", "Respaldo (archivo) · obligatorio", true),
-                    state.Work is { } w
-                        ? Destination(w, "Copia para editar · verificada antes de limpiar", true)
-                        : UI.Text(plan.Steps.Count > 1 ? plan.Steps[1] : "Sin copia para editar", TextRole.Muted, 12),
-                    UI.Text(plan.ReleasesSource
-                        ? "Limpieza: después de verificar todos los destinos requeridos, según la política del plan."
-                        : "El origen se conserva: este plan no limpia nada.", TextRole.Muted, 12),
-                    UI.Text("Cambiar destinos u opciones invalida este plan: vuelve a Entrada.", TextRole.Muted, 12)),
-        };
-        column.Children.Add(destinations);
-
-        var items = UI.Column(6);
-        items.Children.Add(UI.Row(8, UI.Icon("", 18), UI.Text($"Plan revisable · {plan.Files} archivos · {Presentation.Bytes(plan.Bytes)}", TextRole.Heading)));
-        items.Children.Add(UI.Badge(plan.Project));
-        foreach (var step in plan.Steps) items.Children.Add(UI.Row(8, UI.Icon("", 14, "muted"), UI.Text(step, TextRole.Body, 13)));
-        if (plan.Warning is { } warning)
-            items.Children.Add(UI.Row(8, UI.Icon("", 14, "warning"), UI.Colored(warning, "warning", 13)));
-        items.Children.Add(UI.Rule());
-        foreach (var item in plan.Items)
-        {
-            var targets = string.Join("  ", item.Destinations.Select(d => d == PlanDestination.Archive ? "MEDIA" : "SSD"));
-            items.Children.Add(UI.Columns(
-                (UI.Column(2,
-                    UI.Row(8, UI.Icon(item.Support ? "" : "", 15), UI.Text(item.Name, TextRole.Body)),
-                    UI.Text($"{item.Project} · {targets} · {item.Files} archivo{(item.Files == 1 ? "" : "s")}", TextRole.Muted, 12),
-                    UI.Text(item.Note, TextRole.Muted, 12)), new GridLength(1, GridUnitType.Star)),
-                (UI.Text(Presentation.Bytes(item.Bytes), TextRole.Mono), GridLength.Auto)));
-            items.Children.Add(UI.Rule());
-        }
-        column.Children.Add(UI.Surface(SurfaceKind.Panel, items));
-
-        // One button: it names what it authorizes (backup and, if the plan says so, verified release).
-        var primary = plan.ReleasesSource ? "Respaldar y liberar origen" : "Respaldar";
-        var footer = PageScaffold.Footer("Plan listo para revisar; no se ha copiado nada.",
-            UI.Button("Atrás", () => state.Go(IngestStep.Entry), shortcut: "ingest.previous_step"),
-            UI.Button(primary, () => _ = state.ApplyAsync(), prominent: true, glyph: "", shortcut: "ingest.apply_plan"));
-        return (column, footer);
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.MaxLines = 1;
+        return text;
     }
 
-    static string CategoryName(string code) => code switch
-    {
-        "video" => "video", "image" => "foto", "raw_image" => "RAW", "audio" => "audio",
-        "stalker" => "sesión Stalker", "support" => "soporte de cámara", _ => code,
-    };
-
-    static UIElement Destination(string name, string role, bool online) =>
-        UI.Row(10, UI.Icon(online ? "" : "", 14, online ? "success" : "danger"), UI.Column(0, UI.Text(name), UI.Text(role, TextRole.Muted, 12)));
-
-    static Microsoft.UI.Xaml.Media.Brush ThemeServiceBrush(string role) => ThemeService.Current.Brush(role);
-
-    // ---------- Resultado (nu9ve-interaction-v1 §7 «Acciones largas») ----------
-
-    (UIElement, UIElement?) Result()
-    {
-        verb = UI.Text("", TextRole.Heading, 20);
-        verb.HorizontalAlignment = HorizontalAlignment.Center;
-        file = UI.Text("", TextRole.Muted, 13);
-        file.HorizontalAlignment = HorizontalAlignment.Center;
-        animation = new TransferAnimation { Width = 320, HorizontalAlignment = HorizontalAlignment.Center };
-        bar = UI.Meter(0, "Progreso total", "info");
-        bar.Height = 8;
-        numbers = UI.Text("", TextRole.Mono);
-        numbers.HorizontalAlignment = HorizontalAlignment.Center;
-        log = UI.Text("", TextRole.Mono);
-        var detail = new Expander
-        {
-            Header = UI.Text("Detalle"), IsExpanded = false, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = ThemeServiceBrush("surface"), Content = log,
-        };
-        var pause = UI.Text("Pausar conserva lo ya copiado y verificado; nada se limpia sin verificar.", TextRole.Muted, 12);
-        pause.HorizontalAlignment = HorizontalAlignment.Center;
-        doneActions = UI.Row(8);
-        if (state.PausedJob is { } paused)
-            doneActions.Children.Add(UI.Button("Reanudar", () => _ = state.ResumeAsync(paused), prominent: true, glyph: "\uE768"));
-        doneActions.Children.Add(UI.Button("Nueva ingesta", () => state.NewIngest(), prominent: state.PausedJob is null, shortcut: "file.new_ingest"));
-        doneActions.Children.Add(UI.Button("Ver biblioteca", () => shell.Navigate("library")));
-        doneActions.HorizontalAlignment = HorizontalAlignment.Center;
-        var column = UI.Column(14, verb, file, animation, bar, numbers, pause, doneActions, detail);
-        column.Margin = new Thickness(0, 24, 0, 0);
-        var footer = state.Busy ? PageScaffold.Footer("Puedes navegar mientras tanto; sólo esta ingesta queda bloqueada.",
-            UI.Button(state.Engine.IsFixture ? "Cancelar" : "Pausar", state.Cancel, destructive: true)) : null;
-        return (column, footer);
-    }
-
-    public void UpdateProgress()
-    {
-        if (state.Progress is not { } progress || verb is null) return;
-        verb.Text = progress.Verb.Length > 0 ? progress.Verb : progress.Finished ? "Listo: respaldo verificado" : "Preparando";
-        file!.Text = progress.CurrentFile is null || progress.Finished ? $"{progress.FilesDone} de {progress.FilesTotal} archivos"
-            : progress.From is null ? progress.CurrentFile : $"{progress.CurrentFile}  ·  {progress.From} → {progress.To}";
-        bar!.Value = progress.Fraction;
-        AutomationProperties.SetName(bar, $"Progreso total {progress.Fraction:P0}");
-        numbers!.Text = $"{progress.Fraction:P0} · {Presentation.Bytes(progress.OverallDone)} de {Presentation.Bytes(progress.OverallTotal)} copiados y verificados · {progress.FilesDone}/{progress.FilesTotal} archivos";
-        log!.Text = progress.Log.Count == 0 ? "Esperando el primer paso…" : string.Join("\n", progress.Log);
-        animation!.Running = !progress.Finished && state.Busy;
-        animation.Visibility = progress.Finished ? Visibility.Collapsed : Visibility.Visible;
-        doneActions!.Visibility = progress.Finished ? Visibility.Visible : Visibility.Collapsed;
-    }
+    static Microsoft.UI.Xaml.Media.Brush Brush(string role) => ThemeService.Current.Brush(role);
 }

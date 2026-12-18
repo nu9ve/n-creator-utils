@@ -143,6 +143,8 @@ public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChange
             if (Draft.Project == value) return;
             Draft.Project = value;
             InvalidatePlan();
+            // In Flujo the plan follows the field a moment after the last key (Mac `flowReviewKey`).
+            if (Stage is IngestStage.Destinations or IngestStage.Review) ScheduleReview();
         }
     }
 
