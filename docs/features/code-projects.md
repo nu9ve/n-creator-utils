@@ -137,8 +137,12 @@ El usuario pidió el 17 dic ver desde el celular los proyectos de cada máquina 
   - Lleva lo que muestra la tarjeta, por repo: clave, nombre, grupo, servicio, rama, estado, ahead/behind, número de cambios y de conflictos, último commit y último fetch.
   - **No** lleva rutas locales, nombres de archivo ni diffs.
   - En Ajustes › Cuenta, el interruptor «Publicar mis proyectos» de esta Mac, apagado por omisión. Quien publica es el agente, no nüün.
-- **P2 · los pedidos:** nüün atiende los pedidos que llegan de Navi como réplicas: `code.refresh`, `code.pull` y `code.push`.
+- **P2 · los pedidos:** nüün atiende los pedidos que llegan de Navi como réplicas (`x-navi.request`): `code.refresh`, `code.pull` y `code.push`.
   - Usa los mismos métodos de C2, sólo si la acción está en la lista de permitidos de esta Mac, y deja un registro de cada pedido.
-  - `code.commit` nunca se ejecuta solo: el pedido abre la hoja de commit de C4 para que la persona elija las rutas.
+  - `pull` y `push` se confirman en la Mac con un aviso de nüün (repo, acción y dispositivo de origen); `refresh` puede ir sin confirmar. Cada pedido caduca a los 10 minutos.
+  - Responde con un elemento `x-nuun.request_result` en `items/nuun/`, ligado al pedido.
+  - `code.commit` nunca se ejecuta solo: el pedido abre la hoja de commit de C4 para que la persona elija las rutas. Es también lo que hace, por ahora, «Abrir sesión» de la maqueta de Navi.
 
-Antes de empezar hace falta K5a (publicar desde la Mac) y la prueba de K4 entre la M1 y la M4. También hay que revisar lo que decida la sesión de Navi sobre su enlace local con nüün.
+Antes de empezar hace falta K5a (publicar desde la Mac) y la prueba de K4 entre la M1 y la M4. P2 espera además la pregunta 141 de inner-core.
+
+**Lo que decidió la sesión de Navi (17 dic)** ([§9 del diseño](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md#9-lo-abierto)): no hay enlace local entre Navi y nüün para esto. La foto va sólo por la nube y Navi la muestra en su pantalla Equipos, que ya tiene una maqueta DEMO. Las luces del iPhone tampoco pasan por la Mac: Navi busca los Kasa solo en su subred, y el directorio del hogar que nüün podría pasarle queda como complemento ([luces](home-lights.md#equipos-del-hogar-para-navi-propuesta-2026-12-17)). Lo único que toca a nüün de la pregunta 139 es que, si se retira Navi Notas en la Mac, Ajustes › Cuenta queda como el lugar para crear la llave y aprobar el teléfono.
