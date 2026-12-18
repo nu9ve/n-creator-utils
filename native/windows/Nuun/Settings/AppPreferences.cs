@@ -33,6 +33,9 @@ public static class AppPreferences
     /// <summary>Ajustes opens where it was left (windows-app-v1 §7). Profiles the first time, as on Mac.</summary>
     public static string SettingsSection { get => Text("settingsSection", "profiles"); set => Set("settingsSection", value); }
 
+    /// <summary>Ajustes → Idioma: "es", "en", or empty for the system's language (Mac `AppleLanguages`). Read at launch.</summary>
+    public static string Language { get => Text("language", ""); set => Set("language", value); }
+
     /// <summary>Biblioteca's last subtab.</summary>
     public static string LibrarySection { get => Text("librarySection", "projects"); set => Set("librarySection", value); }
 

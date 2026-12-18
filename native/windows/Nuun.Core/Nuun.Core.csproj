@@ -12,5 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fixtures\*.json" />
+    <!-- English: Windows' own table and the Mac's, read by Localization/Loc.cs. -->
+    <EmbeddedResource Include="Localization\en.strings" LogicalName="Nuun.Core.Localization.en.strings" />
+    <EmbeddedResource Include="..\..\Nuun\Localization\en.lproj\Localizable.strings" LogicalName="Nuun.Core.Localization.mac.en.strings" Link="Localization\mac.en.strings" />
   </ItemGroup>
 </Project>

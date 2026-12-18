@@ -38,6 +38,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // The words first: every page asks Loc while it builds (Ajustes → Idioma; a change applies on the next launch).
+        Nuun.Core.Localization.Loc.Initialize(Nuun.Settings.AppPreferences.Language);
         // Theme brushes exist before the window resolves them. Application.Resources is not ready in the constructor.
         ThemeService.Current.Install(Resources, NuunTheme.Defaults);
         if (Storage.IsQa && ThemeSkinInfo.FromId(Program.RequestedSkin) is { } skin)
