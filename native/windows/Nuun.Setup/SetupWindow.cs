@@ -218,9 +218,17 @@ public sealed partial class SetupWindow : Window
         body.Child = Page(content, actions);
     }
 
-    static void OpenApp()
+    /// <summary>
+    /// Opens the nüün just installed through the protocol its package declares (`nuun://show?view=home`, Inicio);
+    /// if Windows does not hand the link over, the Start menu's app list.
+    /// </summary>
+    static async void OpenApp()
     {
-        // The packaged app is found by its Start menu entry; the family name comes with the signed package.
+        try
+        {
+            if (await Windows.System.Launcher.LaunchUriAsync(new Uri("nuun://show?view=home"))) return;
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
         _ = Windows.System.Launcher.LaunchUriAsync(new Uri("shell:AppsFolder"));
     }
 }

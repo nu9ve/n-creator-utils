@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- MSIX de nüün para Windows. origen: nove apps/windows/Package/AppxManifest.template.xml.
-     Marcadores: {{VERSION}}, {{PUBLISHER}}; los llena scripts/windows/package-msix.ps1.
+     Marcadores: {{VERSION}} (Version de Directory.Build.props + una revisión que sólo sube) y {{PUBLISHER}} (el
+     sujeto del certificado de desarrollo); los llena scripts/windows/package-msix.ps1, que se niega a empaquetar con
+     un marcador sin llenar.
      Declara lo de sistema (windows-app-v1 §8): el protocolo nuun:// (lo usa el MCP, como ShowInApp.swift) y el
      activador COM de los avisos (AppNotificationManager), para que un clic abra nüün en el lugar exacto aunque esté
-     cerrada. Sin StartupTask ni alias todavía: el host por usuario en segundo plano es el paso siguiente. -->
+     cerrada. Sin paquete, la app registra nuun:// por usuario al abrir (Platform\ProtocolRegistration.cs) y con
+     paquete no lo toca. Los íconos por variante (Bender, Original) van dentro como Assets\icons\<variante>\app.ico;
+     los mosaicos de Inicio son los PNG de Assets. Sin StartupTask ni alias todavía: el host por usuario en segundo
+     plano es el paso siguiente. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"

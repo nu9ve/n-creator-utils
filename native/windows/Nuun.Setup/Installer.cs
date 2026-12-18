@@ -33,8 +33,11 @@ public static class Installer
     /// <summary>The common failures of a development MSIX, in words (windows-app-v1 §9).</summary>
     public static string Explain(int hresult, string? detail) => unchecked((uint)hresult) switch
     {
-        0x800B0109 or 0x800B010A => "Windows no confía en el certificado del paquete. Como administrador, una sola vez: scripts\\windows\\trust-dev-cert.ps1.",
-        0x80073CFB => "Ya hay instalada una versión igual o más nueva de nüün.",
+        0x800B0109 or 0x800B010A => "Windows no confía en el certificado del paquete. Una sola vez, en PowerShell como administrador y desde el repo: "
+            + "powershell -File scripts\\windows\\trust-dev-cert.ps1. Después vuelve a instalar.",
+        0x800B0100 => "El paquete no está firmado. Empaquétalo con scripts\\windows\\package-msix.ps1 -Sign.",
+        0x80073CF0 => "Windows no pudo abrir el paquete: el archivo no es un MSIX completo o está dañado.",
+        0x80073CFB => "Ya hay instalada una versión igual o más nueva de nüün. Empaqueta otra vez: la revisión sube sola.",
         0x80073D02 => "nüün está abierto. Ciérralo y vuelve a intentar; el instalador no lo cierra por ti.",
         0x80073CF3 => "Falta una dependencia del paquete (Windows App Runtime).",
         _ => $"No se pudo instalar: {detail ?? "error desconocido"} (0x{hresult:X8}).",
