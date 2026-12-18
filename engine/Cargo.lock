@@ -608,6 +608,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nu9ve-projects"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "nu9ve-recording"
 version = "0.1.0"
 dependencies = [
@@ -667,6 +674,7 @@ dependencies = [
  "nu9ve-probe",
  "nu9ve-profiles",
  "nu9ve-progress",
+ "nu9ve-projects",
  "nu9ve-time",
  "nu9ve-volumes",
  "nuun-recipe",

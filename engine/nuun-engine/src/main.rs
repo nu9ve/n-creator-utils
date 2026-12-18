@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 74] = [
+const NATIVE: [&str; 75] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -193,6 +193,9 @@ const NATIVE: [&str; 74] = [
     // C4: the uncommitted paths of a repo, and a commit of the picked ones.
     "code_project_changes",
     "code_project_commit",
+    // P1b: this machine's repos as nu9ve-projects-snapshot/1 for the agent; read only over the repos, and only the
+    // catalog is written (each repo's opaque id).
+    "code_projects_snapshot",
     "storage_accumulations_release_plan",
     "storage_accumulations_release_check",
     "storage_accumulations_released",
@@ -381,6 +384,8 @@ fn writes_for(
         "code_project_push",
         "code_project_groups",
         "code_project_commit",
+        // P1b: only the catalog, to keep each repo's opaque snapshot id.
+        "code_projects_snapshot",
     ]);
     // Only the catalog: which conversations may leave, to which disk, and when (the person's decision).
     writes.push("conversations_settings");
@@ -738,6 +743,14 @@ impl Engine {
             "code_project_groups" => nuun_media::code_projects::groups(&self.home(), params),
             "code_project_changes" => nuun_media::code_projects::changes(params),
             "code_project_commit" => nuun_media::code_projects::commit(params),
+            "code_projects_snapshot" => nuun_media::code_projects::snapshot(
+                &self.home(),
+                &user_home()?,
+                &nuun_media::conversations::device_of(isolated),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs()),
+            ),
             "storage_accumulations_scan" => {
                 nuun_media::accumulations::scan(&self.home(), &user_home()?, isolated, params)
             }

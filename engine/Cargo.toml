@@ -44,6 +44,9 @@ nu9ve-items = { path = "../vendor/nu9ve-core/rust/nu9ve-items" }
 # oferta de otra Mac (`nu9ve_link::fetch`) y comprueba las ofertas; el agente se encuentra por su registro (nu9ve-ipc).
 nu9ve-link = { path = "../vendor/nu9ve-core/rust/nu9ve-link" }
 nu9ve-ipc = { path = "../vendor/nu9ve-core/rust/nu9ve-ipc" }
+# La foto de los proyectos de una máquina (nu9ve-projects-v1, core 258458e, 2026-12-18): `code_projects_snapshot`
+# toma su `remote_key` y valida la foto con su validador antes de entregarla.
+nu9ve-projects = { path = "../vendor/nu9ve-core/rust/nu9ve-projects" }
 # Las mismas versiones que nove/core y curado (ya en la caché local; ninguna descarga nueva).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

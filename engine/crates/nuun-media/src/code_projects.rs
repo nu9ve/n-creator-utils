@@ -924,6 +924,202 @@ pub fn commit(params: &Value) -> Result<Value> {
     Ok(outcome(&path, done))
 }
 
+// ------------------------------------------------------------------ P1b: the snapshot for other devices
+
+/// Where each repo's opaque snapshot id is kept, by its folder on this machine (nu9ve-projects-v1 §2: random and
+/// kept, never derived from the path alone). Never leaves the machine; only the ids do.
+pub const SNAPSHOT_IDS: &str = "code-projects-snapshot-ids";
+/// More remembered ids than this and those of repos no longer found are forgotten.
+const MAX_IDS: usize = 4000;
+
+/// `text` as a snapshot field: control characters out, at most `max` characters.
+fn snapshot_text(text: &str, max: usize) -> String {
+    text.chars()
+        .filter(|c| !c.is_control())
+        .take(max)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+fn utc(secs: u64) -> String {
+    nu9ve_time::DateTime::fromtimestamp_utc(secs as f64)
+        .isoformat()
+        .replace("+00:00", "Z")
+}
+
+/// One repo of the inventory as nu9ve-projects-v1 §4.2 carries it: only what the card shows. No path, remote URL,
+/// file name or diff, and the key and service from the core's `remote_key`, not the inventory's own.
+fn snapshot_repo(repo: &Value, id: &str, group: Option<&str>) -> Value {
+    let remote = repo["remote"].as_str();
+    let found = remote.and_then(nu9ve_projects::remote_key);
+    let service = match (remote, &found) {
+        (None, _) => "none",
+        (Some(_), None) => "local",
+        (_, Some(k)) => k.service,
+    };
+    // The name is the remote's own when there is a key, so a folder renamed on this machine stays here; without
+    // one, the folder's name, which is how nüün shows it.
+    let name = found
+        .as_ref()
+        .and_then(|k| k.key.rsplit('/').next())
+        .map(str::to_owned)
+        .unwrap_or_else(|| repo["name"].as_str().unwrap_or_default().to_owned());
+    let name = snapshot_text(&name.replace(['/', '\\'], "-"), 128);
+    let count = |k: &str| repo[k].as_u64().unwrap_or(0);
+    let error = repo["state"] == "error";
+    let (ahead, behind, conflicts) = if error {
+        (0, 0, 0)
+    } else {
+        (count("ahead"), count("behind"), count("conflicts"))
+    };
+    let changes = if error {
+        0
+    } else {
+        count("staged") + count("unstaged") + count("untracked")
+    };
+    let state = if error {
+        "error"
+    } else if service != "none" && conflicts == 0 && repo["upstream"].is_null() {
+        // §4.3: no upstream says nothing of ahead and behind, which git leaves out.
+        "no_upstream"
+    } else {
+        nu9ve_projects::derived_state(service, ahead, behind, changes, conflicts)
+    };
+    let (ahead, behind) = if state == "no_upstream" {
+        (0, 0)
+    } else {
+        (ahead, behind)
+    };
+    let branch = repo["branch"]
+        .as_str()
+        .filter(|b| repo["detached"] != true && !b.is_empty())
+        .map(|b| snapshot_text(b, 255))
+        .filter(|b| !b.is_empty());
+    let mut entry = json!({
+        "id": id,
+        "name": if name.is_empty() { "repo".to_owned() } else { name },
+        "service": service,
+        "state": state,
+        "ahead": ahead, "behind": behind, "changes": changes, "conflicts": conflicts,
+    });
+    if let Some(k) = found {
+        entry["key"] = json!(k.key);
+    }
+    if let Some(group) = group
+        .map(|g| snapshot_text(g, 64))
+        .filter(|g| !g.is_empty())
+    {
+        entry["group"] = json!(group);
+    }
+    if let Some(branch) = branch {
+        entry["branch"] = json!(branch);
+    }
+    if let Some(at) = repo["last_commit"]["time"].as_u64() {
+        let subject = snapshot_text(
+            repo["last_commit"]["subject"].as_str().unwrap_or_default(),
+            200,
+        );
+        entry["last_commit"] = json!({"at": utc(at), "subject": subject});
+    }
+    if let Some(at) = repo["last_fetch"].as_u64() {
+        entry["last_fetch"] = json!(utc(at));
+    }
+    entry
+}
+
+/// Each repo's kept id, making one for a repo seen for the first time (saved in the catalog under its lock).
+fn snapshot_ids(home: &Path, paths: &[String]) -> Result<Value> {
+    let saved = Catalog::open(home)?.get(SNAPSHOT_IDS)?.unwrap_or(json!({}));
+    if paths.iter().all(|p| saved[p.as_str()].is_string()) {
+        return Ok(saved);
+    }
+    let _lock = writer_lock(home)?;
+    let mut ids = Catalog::open(home)?
+        .get(SNAPSHOT_IDS)?
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    for path in paths {
+        if !ids.get(path).is_some_and(Value::is_string) {
+            ids.insert(path.clone(), json!(nu9ve_json::uid()?.replace('-', "")));
+        }
+    }
+    if ids.len() > MAX_IDS {
+        ids.retain(|p, _| paths.contains(p));
+    }
+    let ids = Value::Object(ids);
+    WritableCatalog::open(home)?.set(SNAPSHOT_IDS, &ids)?;
+    Ok(ids)
+}
+
+/// `code_projects_snapshot` (P1b, nu9ve-projects-v1): this machine's repos as `nu9ve-projects-snapshot/1`, for the
+/// agent to publish when the person turned it on. Read only over the repos and without network: the counts are
+/// those of the last fetch. Only the catalog is written, to keep each repo's opaque id. `device` is
+/// `{device_id, name}` of device.json; `now` the Unix time it is taken at. The repos go in the order nüün shows
+/// them: by group, in the order they were made, then «Sin grupo», each by name. No `media` yet. The snapshot
+/// passes the core's validator before it is returned; one that does not is an error, never a half snapshot.
+pub fn snapshot(home: &Path, user_home: &Path, device: &Value, now: u64) -> Result<Value> {
+    let device_id = device["device_id"].as_str().unwrap_or_default();
+    require(
+        !device_id.is_empty(),
+        "device_unavailable",
+        "This machine has no device.json yet",
+    )?;
+    let found = inventory(home, user_home)?;
+    let groups = found["groups"].as_array().cloned().unwrap_or_default();
+    let rank = |repo: &Value| {
+        groups
+            .iter()
+            .position(|g| g["id"] == repo["group"])
+            .unwrap_or(groups.len())
+    };
+    let mut repos = found["repos"].as_array().cloned().unwrap_or_default();
+    repos.sort_by_cached_key(|r| {
+        (
+            rank(r),
+            r["name"].as_str().unwrap_or_default().to_lowercase(),
+            r["path"].as_str().unwrap_or_default().to_owned(),
+        )
+    });
+    repos.truncate(nu9ve_projects::MAX_ENTRIES);
+    let paths: Vec<String> = repos
+        .iter()
+        .map(|r| r["path"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    let ids = snapshot_ids(home, &paths)?;
+    let code: Vec<Value> = repos
+        .iter()
+        .zip(&paths)
+        .map(|(repo, path)| {
+            let group = groups
+                .iter()
+                .find(|g| g["id"] == repo["group"])
+                .and_then(|g| g["name"].as_str());
+            snapshot_repo(repo, ids[path.as_str()].as_str().unwrap_or_default(), group)
+        })
+        .collect();
+    let document = json!({
+        "contract": nu9ve_projects::CONTRACT,
+        "device_id": device_id,
+        "device_name": snapshot_text(device["name"].as_str().unwrap_or_default(), 64),
+        "taken_at": utc(now),
+        "code": code,
+    });
+    let bytes =
+        serde_json::to_vec(&document).map_err(|e| Error::new("invalid_snapshot", e.to_string()))?;
+    nu9ve_projects::validate(&bytes).map_err(|p| {
+        Error::new(
+            "invalid_snapshot",
+            format!(
+                "{} at {}",
+                p.code,
+                p.at.as_deref().unwrap_or("the document")
+            ),
+        )
+    })?;
+    Ok(document)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1347,5 +1543,126 @@ mod tests {
         for name in [".env.example", "env.md", "keys.rs", "README.md"] {
             assert!(!secret_like(name), "{name}");
         }
+    }
+
+    const DEVICE: &str = "5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d";
+
+    #[test]
+    fn the_snapshot_carries_the_card_and_nothing_of_the_disk() {
+        let (dir, home, user) = fixture();
+        // A remote the core keys and nüün's own `remote_key` did not join with github.com; never fetched.
+        let solo = user.join("code/solo");
+        run(
+            &solo,
+            &[
+                "remote",
+                "add",
+                "origin",
+                "git@ssh.github.com:Ana/Notas.git",
+            ],
+        );
+        fs::write(solo.join("secreto-local.txt"), "x").unwrap();
+        let web_key = inventory(&home, &user).unwrap()["repos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["name"] == "web")
+            .unwrap()["key"]
+            .clone();
+        groups(
+            &home,
+            &json!({"action": "create", "name": "Escritura", "repos": [web_key]}),
+        )
+        .unwrap();
+        let device = json!({"device_id": DEVICE, "name": "M1"});
+        let taken = snapshot(&home, &user, &device, 1_766_001_600).unwrap();
+        let bytes = serde_json::to_vec(&taken).unwrap();
+        assert_eq!(nu9ve_projects::snapshot_problem(&bytes), None);
+        assert_eq!(taken["contract"], "nu9ve-projects-snapshot/1");
+        assert_eq!(taken["device_name"], "M1");
+        assert_eq!(taken["taken_at"], "2025-12-17T20:00:00Z");
+        assert!(taken.get("media").is_none());
+        let code = taken["code"].as_array().unwrap();
+        assert_eq!(code.len(), 3);
+        // The group first, in the order nüün shows them.
+        assert_eq!(code[0]["name"], "web");
+        assert_eq!(code[0]["group"], "Escritura");
+        assert_eq!(code[0]["service"], "local");
+        assert_eq!(code[0]["state"], "ahead");
+        assert_eq!(code[0]["changes"], 2);
+        assert!(code[0].get("key").is_none());
+        assert_eq!(code[0]["last_commit"]["subject"], "three");
+        let notas = code.iter().find(|r| r["service"] == "github").unwrap();
+        assert_eq!(notas["key"], "github.com/ana/notas");
+        assert_eq!(notas["name"], "notas");
+        assert_eq!(notas["state"], "no_upstream");
+        assert_eq!(notas["changes"], 1);
+        let copy = code.iter().find(|r| r["name"] == "web-copy").unwrap();
+        assert_eq!(copy["state"], "behind");
+        assert!(copy["last_fetch"].as_str().unwrap().ends_with('Z'));
+        // Nothing of the disk: no folder, path, remote URL or file name anywhere in the text.
+        let text = String::from_utf8(bytes).unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        for leak in [
+            base.to_str().unwrap(),
+            "remote.git",
+            "/code/",
+            "ssh.github.com",
+            "Ana/Notas",
+            "secreto-local",
+            "loose.txt",
+            "node_modules",
+        ] {
+            assert!(!text.contains(leak), "{leak} in {text}");
+        }
+        for repo in code {
+            for field in nu9ve_projects::FORBIDDEN {
+                assert!(repo.get(field).is_none());
+            }
+        }
+        // The ids are kept: the same on the next snapshot, one per repo, and none is the path's.
+        let again = snapshot(&home, &user, &device, 1_766_001_660).unwrap();
+        let ids = |s: &Value| {
+            s["code"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["id"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&taken), ids(&again));
+        assert_eq!(ids(&taken).iter().collect::<BTreeSet<_>>().len(), 3);
+        // Without device.json there is no snapshot.
+        let none = snapshot(&home, &user, &Value::Null, 0).unwrap_err();
+        assert_eq!(none.code, "device_unavailable");
+    }
+
+    #[test]
+    fn a_repo_that_cannot_be_read_or_is_detached_still_passes() {
+        let error = snapshot_repo(
+            &json!({"name": "x", "remote": "https://gitlab.com/a/b.git", "state": "error", "ahead": 3}),
+            "i1",
+            None,
+        );
+        assert_eq!(error["state"], "error");
+        assert_eq!(error["ahead"], 0);
+        assert_eq!(error["service"], "gitlab");
+        let detached = snapshot_repo(
+            &json!({"name": "C:/code/y", "remote": "C:/code/y.git", "state": "clean", "branch": "",
+                    "detached": true, "upstream": null}),
+            "i2",
+            Some("g\u{7}rupo"),
+        );
+        assert_eq!(detached["service"], "local");
+        assert_eq!(detached["state"], "no_upstream");
+        assert_eq!(detached["name"], "C:-code-y");
+        assert_eq!(detached["group"], "grupo");
+        assert!(detached.get("branch").is_none());
+        let document = json!({"contract": nu9ve_projects::CONTRACT, "device_id": DEVICE, "device_name": "M4",
+                              "taken_at": "2026-12-18T10:00:00Z", "code": [error, detached]});
+        assert_eq!(
+            nu9ve_projects::snapshot_problem(&serde_json::to_vec(&document).unwrap()),
+            None
+        );
     }
 }

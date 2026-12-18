@@ -28,6 +28,8 @@ nu9ve-items.workspace = true
 # Stalker de otra Mac (docs/features/stalker-other-mac.md): ofertas, `fetch` y el registro del agente (link.rs).
 nu9ve-link.workspace = true
 nu9ve-ipc.workspace = true
+# La foto de los proyectos (nu9ve-projects-v1): la clave de un remoto y el validador (code_projects.rs).
+nu9ve-projects.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
 # The catalog is SQLite (media/catalog.py). `bundled`: the same version on every OS, as nove does.
