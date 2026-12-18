@@ -66,6 +66,15 @@ public sealed record SourceCard(string Path, string Name, string Family, string 
         new(path, System.IO.Path.GetFileName(path.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : path,
             "generic", "archive_only", 0, 0, null, HasHint: false, Folder: true);
 
+    /// <summary>The card's identity as the engine read it: `eject_card` and `reconcile_sony_cleanup` send it back unchanged.</summary>
+    public JsonNode? Identity { get; init; }
+
+    /// <summary>The engine's `hint` as it came (device, family, last project and profile); null without one.</summary>
+    public JsonNode? Hint { get; init; }
+
+    /// <summary>The profile used last time with this card (`hint.last_profile`); empty when there is none.</summary>
+    public string LastProfile => Hint.Str("last_profile");
+
     public static SourceCard Parse(JsonNode node)
     {
         var hint = node["hint"];
@@ -73,7 +82,11 @@ public sealed record SourceCard(string Path, string Name, string Family, string 
         return new(node.Str("path"), node.Str("name"), hint.Str("family", "generic"), hint.Str("recommendation", "archive_and_work"),
             hint.Long("used_bytes"), hint.Long("capacity_bytes"), device is null ? null : device.Str("label", device.Str("model")),
             hint is not null, node["identity"].Str("mode", "") is { Length: > 0 } mode ? mode : null,
-            hint?["last_project"] is null ? null : hint.Str("last_project"));
+            hint?["last_project"] is null ? null : hint.Str("last_project"))
+        {
+            Identity = node["identity"]?.DeepClone(),
+            Hint = hint?.DeepClone(),
+        };
     }
 }
 
@@ -189,13 +202,26 @@ public sealed record PlanItem(string Name, string Project, long Bytes, IReadOnly
 public sealed record PlanRequest(SourceCard Source, string Project, string? Archive, string? Work, bool ConfirmArchiveOnly,
     string? PendingWork, bool Cleanup)
 {
+    /// <summary>card | stalker: a Stalker library plans its sessions (each keeps its own project).</summary>
+    public string SourceKind { get; init; } = "card";
+    /// <summary>The batch's creative profile, country and city; empty sends nothing and the engine keeps its default.</summary>
+    public string Profile { get; init; } = "";
+    public string Country { get; init; } = "";
+    public string City { get; init; } = "";
+    /// <summary>Per-path choices from Contenido (planner.rs `assignments`): project, profile, camera, discard, work…</summary>
+    public JsonObject? Assignments { get; init; }
+
     public JsonObject Parameters()
     {
         var parameters = new JsonObject
         {
             ["source"] = Source.Path, ["archive"] = Archive, ["project"] = Project.Trim(),
-            ["source_kind"] = "card", ["cleanup"] = Cleanup && !Source.Folder,
+            ["source_kind"] = SourceKind, ["cleanup"] = Cleanup && !Source.Folder && SourceKind == "card",
         };
+        if (Profile.Length > 0) parameters["profile"] = Profile;
+        if (Country.Length > 0) parameters["country"] = Country;
+        if (City.Length > 0) parameters["city"] = City;
+        if (Assignments is { Count: > 0 }) parameters["assignments"] = Assignments.DeepClone();
         if (Work is { Length: > 0 }) parameters["work"] = Work;
         else
         {
@@ -217,6 +243,9 @@ public sealed record PlanPreview(string Id, string Project, int Files, long Byte
 {
     /// <summary>The single primary action names what it authorizes (ingest-flow-v1: one button for plan + verified cleanup).</summary>
     public bool ReleasesSource => Warning is not null;
+
+    /// <summary>The engine's document, read once, for the plan table and its marks; null for the maqueta.</summary>
+    public JsonNode? Raw { get; init; }
 
     /// <summary>
     /// Reads `plan_document` (schema nu9ve-ingest-plan/2): one item per unit with its files, bytes and destinations
@@ -254,11 +283,14 @@ public sealed record PlanPreview(string Id, string Project, int Files, long Byte
         });
         var cleanup = plan.Bool("cleanup");
         string? warning = !cleanup ? null
-            : plan.Str("cleanup_profile") == "camera_action_required"
+            : plan.Str("cleanup_profile") is "camera_action_required" or "sony_clips_then_format"
                 ? "Después de verificar se retiran los clips; termina con formato en la cámara."
                 : "Después de verificar todos los destinos se vacía la tarjeta.";
         var project = items.Select(i => i.Project).FirstOrDefault(p => p.Length > 0) ?? "";
-        return new(plan.Str("id"), project, items.Sum(i => i.Files), items.Sum(i => i.Bytes), steps, warning, items, document, digest);
+        return new(plan.Str("id"), project, items.Sum(i => i.Files), items.Sum(i => i.Bytes), steps, warning, items, document, digest)
+        {
+            Raw = plan,
+        };
     }
 }
 
@@ -270,6 +302,12 @@ public sealed record ActionProgress(string Verb, long OverallDone, long OverallT
     string? CurrentFile, string? From, string? To, IReadOnlyList<string> Log, bool Finished)
 {
     public double Fraction => OverallTotal <= 0 ? 0 : Math.Clamp((double)OverallDone / OverallTotal, 0, 1);
+
+    /// <summary>
+    /// The `job` row (or the final `apply`/`resume` answer) this progress was read from: Resultado reads its state,
+    /// phase and per-destination counts from it. Null for the maqueta.
+    /// </summary>
+    public JsonNode? Job { get; init; }
 
     /// <summary>
     /// A `job` row as the Result view shows it. The measure is the engine's own `overall_done`/`overall_total`
@@ -300,7 +338,10 @@ public sealed record ActionProgress(string Verb, long OverallDone, long OverallT
         return new(verb, done, total, (int)p.Long("files_done"), (int)p.Long("files_total"),
             current.Str("name") is { Length: > 0 } name ? name : null,
             current.Str("from") is { Length: > 0 } from ? from : null,
-            current.Str("to") is { Length: > 0 } to ? to : null, log, finished);
+            current.Str("to") is { Length: > 0 } to ? to : null, log, finished)
+        {
+            Job = job?.DeepClone(),
+        };
     }
 
     static string Final(string state) => state switch
