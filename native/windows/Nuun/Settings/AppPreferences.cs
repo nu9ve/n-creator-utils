@@ -48,6 +48,36 @@ public static class AppPreferences
     /// <summary>Ingreso → offer the compact importer when a card is connected (Mac `showQuickImporter`).</summary>
     public static bool ShowQuickImporter { get => Flag("showQuickImporter", true); set => Set("showQuickImporter", value); }
 
+    /// <summary>
+    /// windows-app-v1 §8: closing the window with nothing running keeps nüün in the notification area instead of
+    /// quitting. With a copy or an action running the window always hides, so the X never stops a job in silence.
+    /// </summary>
+    public static bool KeepInTray { get => Flag("keepInTray", true); set => Set("keepInTray", value); }
+
+    // ----- Sound (nu9ve-sound-v1 §7). On and off is `interfaceSounds` in the theme record; these are the levels. -----
+
+    /// <summary>«Volumen general», 0…1; 60 % by default (§7).</summary>
+    public static double SoundVolume { get => Number("sound.volume", 0.6); set => Set("sound.volume", Math.Clamp(value, 0, 1)); }
+
+    /// <summary>The mix (§7): `interface`, `alerts` (Resultados) and `notifications` (Avisos), 0…1, 100 % by default.</summary>
+    public static double SoundLevel(string channel) => Number("sound.mix." + channel, 1);
+
+    public static void SetSoundLevel(string channel, double value) => Set("sound.mix." + channel, Math.Clamp(value, 0, 1));
+
+    /// <summary>«Mientras se graba»: `keep_playing` (default), `quiet_interface` or `quiet_all` (§6).</summary>
+    public static string SoundWhileRecording
+    {
+        get
+        {
+            var value = Text("sound.whileRecording", "keep_playing");
+            return value is "quiet_interface" or "quiet_all" ? value : "keep_playing";
+        }
+        set => Set("sound.whileRecording", value);
+    }
+
+    static double Number(string key, double fallback) =>
+        Data[key] is JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? Math.Clamp(d, 0, 1) : fallback;
+
     /// <summary>The last frame of a mode, in physical pixels; null when there is none yet.</summary>
     public static (int X, int Y, int Width, int Height)? Frame(WindowMode mode)
     {
