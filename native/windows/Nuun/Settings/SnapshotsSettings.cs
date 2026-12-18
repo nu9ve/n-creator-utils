@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Shell;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 using static Nuun.Settings.SettingsKit;
 
@@ -28,12 +29,12 @@ static class SnapshotsSettings
 
         var policy = Caption(Policy(10, 30, 52));
         var list = UI.Column(Space.S8);
-        var picker = new ComboBox { Header = "Disco de respaldo", MinWidth = 220 };
+        var picker = new ComboBox { Header = Loc.T("Disco de respaldo"), MinWidth = 220 };
         foreach (var volume in archives)
-            picker.Items.Add(new ComboBoxItem { Content = volume.Name + (volume.Online ? "" : " (ausente)"), Tag = volume.Name });
+            picker.Items.Add(new ComboBoxItem { Content = volume.Online ? volume.Name : Loc.F("{0} (ausente)", volume.Name), Tag = volume.Name });
         picker.SelectedItem = picker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == archive);
-        AutomationProperties.SetName(picker, "Disco de respaldo");
-        var refresh = UI.Button("Actualizar", () => _ = LoadAsync(context, list, policy), glyph: Glyphs.Refresh);
+        AutomationProperties.SetName(picker, Loc.T("Disco de respaldo"));
+        var refresh = UI.Button(Loc.T("Actualizar"), () => _ = LoadAsync(context, list, policy), glyph: Glyphs.Refresh);
         refresh.VerticalAlignment = VerticalAlignment.Bottom;
         refresh.IsEnabled = state.Calls.IsLive && archive is not null;
         picker.SelectionChanged += (_, _) =>
@@ -43,7 +44,7 @@ static class SnapshotsSettings
         };
 
         var column = UI.Column(Space.S12,
-            Heading(Glyphs.Snapshots, "Respaldos del catálogo"),
+            Heading(Glyphs.Snapshots, Loc.T("Respaldos del catálogo")),
             policy,
             NoEngine(state),
             UI.Row(Space.S8, picker, refresh),
@@ -53,7 +54,7 @@ static class SnapshotsSettings
     }
 
     static string Policy(int keepLast, int dailyDays, int weeklyWeeks) =>
-        $"Copias completas del catálogo (proyectos, etiquetas, decisiones y journals) en el disco de respaldo. Se guardan las últimas {keepLast}, una por día durante {dailyDays} días y una por semana durante {weeklyWeeks} semanas.";
+        Loc.F("Copias completas del catálogo (proyectos, etiquetas, decisiones y journals) en el disco de respaldo. Se guardan las últimas {0}, una por día durante {1} días y una por semana durante {2} semanas.", keepLast, dailyDays, weeklyWeeks);
 
     static async Task LoadAsync(SettingsContext context, StackPanel list, TextBlock policy)
     {
@@ -61,7 +62,7 @@ static class SnapshotsSettings
         list.Children.Clear();
         if (archive is null)
         {
-            list.Children.Add(Caption("Registra un disco de respaldo para ver sus copias del catálogo."));
+            list.Children.Add(Caption(Loc.T("Registra un disco de respaldo para ver sus copias del catálogo.")));
             return;
         }
         if (!state.Calls.IsLive) return;
@@ -80,7 +81,7 @@ static class SnapshotsSettings
         policy.Text = Policy(listing.KeepLast, listing.DailyDays, listing.WeeklyWeeks);
         if (listing.Snapshots.Count == 0)
         {
-            list.Children.Add(Caption("Este disco aún no tiene copias del catálogo."));
+            list.Children.Add(Caption(Loc.T("Este disco aún no tiene copias del catálogo.")));
             return;
         }
         foreach (var snapshot in listing.Snapshots)
@@ -88,16 +89,16 @@ static class SnapshotsSettings
             var when = UI.Text(snapshot.CreatedAt, snapshot.Last ? TextRole.Heading : TextRole.Body, 14);
             var file = UI.Text(Path.GetFileName(snapshot.Path) + (snapshot.Size > 0 ? " · " + Presentation.Bytes(snapshot.Size) : ""), TextRole.Muted, 12);
             file.IsTextSelectionEnabled = true;
-            var verify = UI.Button("Verificar", () => _ = context.RunAsync("Verificando la copia del catálogo",
+            var verify = UI.Button(Loc.T("Verificar"), () => _ = context.RunAsync(Loc.T("Verificando la copia del catálogo"),
                 () => state.Calls.WriteAsync("catalog_snapshot_verify", new JsonObject { ["archive"] = chosen, ["path"] = snapshot.Path }),
-                "Copia verificada: SHA-256 e integridad de SQLite correctos"));
-            var restore = UI.Button("Restaurar…", () => _ = RestoreAsync(context, chosen, snapshot, list, policy), destructive: true);
-            AutomationProperties.SetName(verify, $"Verificar la copia del {snapshot.CreatedAt}");
-            AutomationProperties.SetName(restore, $"Restaurar el catálogo del {snapshot.CreatedAt}");
+                Loc.T("Copia verificada: SHA-256 e integridad de SQLite correctos")));
+            var restore = UI.Button(Loc.T("Restaurar…"), () => _ = RestoreAsync(context, chosen, snapshot, list, policy), destructive: true);
+            AutomationProperties.SetName(verify, Loc.F("Verificar la copia del {0}", snapshot.CreatedAt));
+            AutomationProperties.SetName(restore, Loc.F("Restaurar el catálogo del {0}", snapshot.CreatedAt));
             var row = UI.Columns(
                 (UI.Icon("\uE7B8", 16), new GridLength(24)),
                 (UI.Column(0, when, file), new GridLength(1, GridUnitType.Star)),
-                (snapshot.Last ? UI.Text("Más reciente", TextRole.Muted, 12) : new Border(), GridLength.Auto),
+                (snapshot.Last ? UI.Text(Loc.T("Más reciente"), TextRole.Muted, 12) : new Border(), GridLength.Auto),
                 (verify, GridLength.Auto),
                 (restore, GridLength.Auto));
             row.ColumnSpacing = Space.S8;
@@ -109,15 +110,15 @@ static class SnapshotsSettings
     /// <summary>The Mac's alert, word for word: a destructive action whose default button is Cancelar.</summary>
     static async Task RestoreAsync(SettingsContext context, string chosen, CatalogSnapshot snapshot, StackPanel list, TextBlock policy)
     {
-        if (!await SkinDialog.ConfirmAsync(context.XamlRoot, $"¿Restaurar el catálogo de {snapshot.CreatedAt}?",
-                "Todo el catálogo vuelve a ese momento: proyectos, etiquetas, jobs y ajustes posteriores dejan de verse. El catálogo actual no se borra: se aparta en la carpeta de estado antes de restaurar.",
-                "Restaurar", destructive: true))
+        if (!await SkinDialog.ConfirmAsync(context.XamlRoot, Loc.F("¿Restaurar el catálogo de {0}?", snapshot.CreatedAt),
+                Loc.T("Todo el catálogo vuelve a ese momento: proyectos, etiquetas, jobs y ajustes posteriores dejan de verse. El catálogo actual no se borra: se aparta en la carpeta de estado antes de restaurar."),
+                Loc.T("Restaurar"), destructive: true))
             return;
         JsonNode? answer = null;
-        if (await context.RunAsync("Restaurando el catálogo", async () => answer = await context.State.Calls.WriteAsync("catalog_snapshot_restore",
+        if (await context.RunAsync(Loc.T("Restaurando el catálogo"), async () => answer = await context.State.Calls.WriteAsync("catalog_snapshot_restore",
                 new JsonObject { ["archive"] = chosen, ["path"] = snapshot.Path, ["confirm"] = true })))
         {
-            context.State.Notify("Catálogo restaurado; el anterior quedó en " + EngineValues.Text(answer, "set_aside"));
+            context.State.Notify(Loc.F("Catálogo restaurado; el anterior quedó en {0}", EngineValues.Text(answer, "set_aside")));
             await context.State.RefreshAsync();
             await LoadAsync(context, list, policy);
         }

@@ -117,6 +117,50 @@ public partial class App : Application
         timer.Start();
     }
 
+    /// <summary>
+    /// Something runs that a restart would cut: a copy, an engine action, or a «Poner al día» run applying. Ajustes →
+    /// Idioma keeps «Reiniciar nüün» off while it is true.
+    /// </summary>
+    public static bool Working =>
+        Current is App { window: { } shell }
+        && (shell.State.Busy || shell.State.Operation is not null
+            || Nuun.Pages.FlowRun.CatchUpState.Run is { Stage: Nuun.Pages.FlowRun.RunStage.Applying });
+
+    /// <summary>
+    /// Ajustes → Idioma «Reiniciar nüün ahora» (Mac `LanguageSettings`): starts this same executable again and quits this
+    /// one, only with nothing running. The instance key is released first, so the new process becomes the main window
+    /// instead of redirecting back here. False when it could not start (nothing changes then).
+    /// </summary>
+    public static bool Restart()
+    {
+        if (Current is not App { window: not null } app || Working || app.quitting) return false;
+        if (Environment.ProcessPath is not { Length: > 0 } executable) return false;
+        try { AppInstance.GetCurrent().UnregisterKey(); }
+        catch (System.Runtime.InteropServices.COMException) { /* Not registered (QA): nothing to release. */ }
+        try
+        {
+            using var started = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable)
+            {
+                UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory,
+            });
+            if (started is null) return StayMain();
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            Storage.Write("last-restart-error.txt", $"{DateTimeOffset.UtcNow:O}\n{error}\n");
+            return StayMain();
+        }
+        app.Leave();
+        return true;
+    }
+
+    /// <summary>The restart did not start: this process takes the instance key back (Program.InstanceKey), so a second launch still comes here.</summary>
+    static bool StayMain()
+    {
+        if (!Storage.IsQa) _ = AppInstance.FindOrRegisterForKey("nuun-main-window");
+        return false;
+    }
+
     void Leave()
     {
         leaving = true;

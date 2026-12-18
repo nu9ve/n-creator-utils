@@ -1,0 +1,103 @@
+/* English for the Windows Ajustes window (Nuun/Settings). Keys are the Spanish source strings exactly as written in
+   the C# code, with .NET placeholders ({0}, {1}…). Only what the Mac's Localizable.strings does not already say the
+   same way. Grouped by section, in the window's order. See Nuun.Core/Localization/Loc.cs. */
+
+/* ----- Ventana ----- */
+"Secciones de Ajustes" = "Settings sections";
+"Sin el motor de nüün junto a la app (maqueta): estos ajustes se ven, pero no se guardan." = "No nüün engine next to the app (mock-up): these settings show, but are not saved.";
+
+"Sí" = "Yes";
+"No" = "No";
+
+/* ----- Perfiles ----- */
+"ID del perfil" = "Profile ID";
+"Nombre del perfil" = "Profile name";
+"Carpeta de raws" = "Raw folder";
+"Perfil en Clipper" = "Profile in Clipper";
+"SSD sugerido" = "Suggested SSD";
+"Respaldo sugerido" = "Suggested backup";
+"Editar {0}" = "Edit {0}";
+"Usar {0}" = "Use {0}";
+"Perfil {0} en uso" = "Profile {0} in use";
+
+/* ----- Discos ----- */
+"La suite no aceptó el nombre." = "The suite did not accept the name.";
+"Catálogo completo verificado en {0}" = "Full catalog verified at {0}";
+"Disco {0}" = "Disk {0}";
+"Estado: {0}. Lo que el índice trae ya está en el catálogo de este equipo." = "Status: {0}. What the index brings is now in this computer's catalog.";
+"leído" = "read";
+"Revisando la identidad del disco" = "Reviewing the disk's identity";
+"sin serial" = "no serial";
+"Serial actual · {0}" = "Current serial · {0}";
+"{0} tiene la identidad de un disco registrado, pero su serial no coincide. Si es el mismo disco (por ejemplo, se formateó o cambió de lector), confírmalo; si es otro disco con una copia de su identidad, regístralo como copia." = "{0} has the identity of a registered disk, but its serial does not match. If it is the same disk (for example, it was formatted or changed readers), confirm it; if it is another disk with a copy of its identity, register it as a copy.";
+"{0} y otro disco registrado tienen la misma identidad. Registrar éste como copia le da una identidad propia y conserva la del original." = "{0} and another registered disk have the same identity. Registering this one as a copy gives it an identity of its own and keeps the original's.";
+
+/* ----- Suite y Cuenta ----- */
+"El agente de la suite todavía no corre en Windows" = "The suite agent does not run on Windows yet";
+"Mientras tanto, nüün registra discos y nombra este dispositivo por su cuenta (Ajustes → Discos); cuando el agente llegue, toma esa identidad tal como está." = "Meanwhile, nüün registers disks and names this device on its own (Settings → Disks); when the agent arrives, it takes that identity as it is.";
+"Instalar sólo ocurrirá cuando lo pidas aquí. nüün nunca arranca su propia copia del agente." = "Installing will only happen when you ask here. nüün never starts its own copy of the agent.";
+"La cuenta de la suite (espacio en la nube y dispositivos vinculados) la maneja el agente de la suite." = "The suite account (cloud space and linked devices) is handled by the suite agent.";
+"El agente de la suite todavía no corre en Windows, así que aquí no hay cuenta que mostrar. nüün funciona completa sin ella." = "The suite agent does not run on Windows yet, so there is no account to show here. nüün works fully without it.";
+
+/* ----- Conversaciones ----- */
+"Respalda el historial de tus agentes (Claude Code, Codex, Claude) en un disco de respaldo, en una carpeta por dispositivo. Nunca credenciales, ajustes ni cachés. Nada sale de este equipo sin que lo decidas aquí." = "Backs up your agents' history (Claude Code, Codex, Claude) to a backup disk, in one folder per device. Never credentials, settings or caches. Nothing leaves this computer unless you decide it here.";
+"Leyendo el historial…" = "Reading the history…";
+"El respaldo corre en la ventana principal, en Ingreso: plan, revisión, aplicar y recibo." = "The backup runs in the main window, in Ingest: plan, review, apply and receipt.";
+"Tus conversaciones son personales. Su historial saldrá de este equipo hacia ese disco, en la carpeta de este dispositivo, cada vez que respaldes. Puedes quitarlo cuando quieras; lo ya copiado se queda en el disco." = "Your conversations are personal. Their history will leave this computer for that disk, in this device's folder, every time you back up. You can remove it whenever you want; what is already copied stays on the disk.";
+"No está en este equipo" = "Not on this computer";
+"Cuándo respaldar" = "When to back up";
+"Cada cuántos días" = "Every how many days";
+"Guardando la decisión de conversaciones" = "Saving the conversations decision";
+"Elegir SSD para la copia de trabajo" = "Choose SSD for the working copy";
+"Aquí se creará la copia de este equipo." = "This computer's copy will be created here.";
+"Se conservan los historiales de otros equipos. Los archivos en conflicto se conservan para revisión." = "Other computers' histories stay in place. Conflicting files are kept for review.";
+"Crea una copia verificable para consultar en otro equipo. Vuelve a exportar cuando quieras actualizarla." = "Create a verifiable copy to read on another computer. Export again whenever you want to update it.";
+
+/* ----- Ingreso ----- */
+"Al cerrar la ventana, seguir en el área de notificación" = "When closing the window, stay in the notification area";
+"Con una copia u otra acción en curso, cerrar la ventana siempre la oculta: la operación sigue y su fin llega como aviso. Para salir, usa «Salir» en el menú del ícono; una copia se pausa en un punto recuperable antes de cerrar." = "With a copy or another action running, closing the window always hides it: the operation goes on and its end arrives as a notice. To quit, use “Quit” in the icon's menu; a copy pauses at a recoverable point before closing.";
+"En desarrollo: el cliente de Windows guarda estas dos preferencias, pero todavía no inspecciona solo ni abre el importador rápido al conectar una tarjeta." = "In development: the Windows client saves these two preferences, but does not inspect on its own or open the quick importer when a card is connected yet.";
+
+/* ----- Capturas ----- */
+"Ejecutable de Clipper" = "Clipper executable";
+"Bibliotecas de Stalker actualizadas" = "Stalker libraries updated";
+
+/* ----- Respaldos del catálogo ----- */
+"{0} (ausente)" = "{0} (missing)";
+"Verificar la copia del {0}" = "Verify the copy from {0}";
+"Restaurar el catálogo del {0}" = "Restore the catalog from {0}";
+"Catálogo restaurado; el anterior quedó en {0}" = "Catalog restored; the previous one was kept in {0}";
+
+/* ----- Apariencia ----- */
+"Se ve en la barra de tareas, en el área de notificación y al cambiar de app mientras nüün está abierta; el ejecutable muestra siempre MediaBender." = "It shows in the taskbar, in the notification area and when switching apps while nüün is open; the executable always shows MediaBender.";
+"«Sistema» sigue el modo de Windows sin cambiar el color de nüün." = "“System” follows Windows' mode without changing nüün's color.";
+"Alto contraste de Windows activo: mandan los colores del sistema." = "Windows high contrast is on: the system's colors rule.";
+"Restaurar claro · {0}" = "Restore light · {0}";
+"Cristal es el de todos los días. Los demás cambian la ventana completa: barra, controles, botones y letra de títulos. En Windows la ventana y sus botones siguen siendo del sistema." = "Glass is the everyday look. The others change the whole window: bar, controls, buttons and heading type. On Windows the window and its buttons stay the system's.";
+"Silenciar está a un paso: Ctrl+Alt+S o el menú del ícono en el área de notificación." = "Muting is one step away: Ctrl+Alt+S or the icon's menu in the notification area.";
+"Windows tiene el esquema de sonido «Sin sonidos» (Configuración › Sistema › Sonido › Más opciones), así que nüün calla aunque estén encendidos aquí." = "Windows has the “No Sounds” sound scheme (Settings › System › Sound › More options), so nüün stays quiet even if they are on here.";
+"En desarrollo: Windows todavía no tiene la señal de grabación ni el paquete de sonidos de la suite. Hasta que lleguen, la interfaz calla y el fin de un trabajo largo usa el sonido del sistema para ese evento." = "In development: Windows does not have the recording signal or the suite's sound pack yet. Until they arrive, the interface is quiet and the end of a long job uses the system's sound for that event.";
+"Al iniciar sesión" = "At sign-in";
+"Abrir nüün al iniciar sesión" = "Open nüün at sign-in";
+"Abrir Inicio en Configuración" = "Open Startup in Settings";
+"Lo apagaste en Windows (Configuración › Aplicaciones › Inicio o el Administrador de tareas). Sólo ahí vuelve a encenderse." = "You turned it off in Windows (Settings › Apps › Startup or Task Manager). It can only be turned on again there.";
+"Lo decide una directiva de tu organización." = "A policy of your organization decides it.";
+"En QA nüün no toca el inicio de sesión." = "In QA nüün does not touch sign-in.";
+"Windows no dejó leer este ajuste; el detalle queda en last-startup-error.txt (Diagnóstico)." = "Windows did not let this setting be read; the detail is in last-startup-error.txt (Diagnostics).";
+"nüün arranca oculta, con su ícono en el área de notificación; la ventana se abre desde ahí. Windows lo quita al desinstalar." = "nüün starts hidden, with its icon in the notification area; the window opens from there. Windows removes it on uninstall.";
+"nüün arranca oculta, con su ícono en el área de notificación. Sin paquete se guarda para este usuario (HKCU › Run) y abre esta copia de Nuun.exe." = "nüün starts hidden, with its icon in the notification area. Without a package it is saved for this user (HKCU › Run) and opens this copy of Nuun.exe.";
+
+/* ----- Idioma ----- */
+"Hay un trabajo en curso: reiniciar lo cortaría. Cuando termine, podrás reiniciar desde aquí." = "A job is running: restarting would cut it. When it finishes, you can restart from here.";
+"No se pudo reiniciar nüün. Ciérralo y vuelve a abrirlo para ver el cambio." = "nüün could not restart. Close it and open it again to see the change.";
+
+/* ----- Diagnóstico ----- */
+"desde código" = "from source";
+"Motor en Rust: {0}" = "Rust engine: {0}";
+"Sin el motor de nüün en esta instalación: nada puede responder (maqueta)." = "No nüün engine in this installation: nothing can answer (mock-up).";
+"Build: {0}" = "Build: {0}";
+"Estado del motor: {0}" = "Engine state: {0}";
+"el suyo por omisión" = "its own by default";
+"Preferencias de la ventana: {0}" = "Window preferences: {0}";
+"Una ventana · cuatro modos · lecturas por un solo proceso del motor y cada escritura en su propio proceso, cancelable." = "One window · four modes · reads through a single engine process and each write in its own process, cancelable.";
+"Instalación local de desarrollo; la firma de distribución sigue siendo un gate de release." = "Local development install; distribution signing is still a release gate.";

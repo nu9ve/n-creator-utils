@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Settings;
@@ -35,7 +36,7 @@ public sealed partial class SettingsWindow : Window
     readonly AppState state;
     readonly MainWindow shell;
     readonly Grid root = new();
-    readonly TitleBar titleBar = new() { Title = "Ajustes", IsBackButtonVisible = false, IsPaneToggleButtonVisible = false };
+    readonly TitleBar titleBar = new() { Title = Loc.T("Ajustes"), IsBackButtonVisible = false, IsPaneToggleButtonVisible = false };
     readonly StackPanel sidebar = new() { Spacing = 2, Width = 170, Padding = new Thickness(10) };
     readonly Border sidebarHost = new() { BorderThickness = new Thickness(0, 0, 1, 0) };
     readonly StackPanel banners = new() { Spacing = 6 };
@@ -47,7 +48,7 @@ public sealed partial class SettingsWindow : Window
         this.state = state;
         this.shell = shell;
         section = Sections.Any(s => s.Id == AppPreferences.SettingsSection) ? AppPreferences.SettingsSection : "profiles";
-        Title = "Ajustes · nüün";
+        Title = Loc.T("Ajustes") + " · nüün";
         AppWindow.SetIcon(MainWindow.IconPath());
         ExtendsContentIntoTitleBar = true;
 
@@ -69,7 +70,7 @@ public sealed partial class SettingsWindow : Window
         body.Children.Add(right);
         Grid.SetRow(body, 1);
         root.Children.Add(body);
-        AutomationProperties.SetName(sidebar, "Secciones de Ajustes");
+        AutomationProperties.SetName(sidebar, Loc.T("Secciones de Ajustes"));
 
         Content = root;
         SetTitleBar(titleBar);
@@ -182,14 +183,14 @@ public sealed partial class SettingsWindow : Window
         sidebar.Children.Clear();
         foreach (var (id, title, glyph) in Sections)
         {
-            var row = UI.Row(Space.S8, UI.Icon(glyph, 14), new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var row = UI.Row(Space.S8, UI.Icon(glyph, 14), new TextBlock { Text = Loc.T(title), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             if (row.Children[0] is FontIcon icon) icon.ClearValue(FontIcon.ForegroundProperty);
             var item = new NuToggle
             {
                 Content = row, IsChecked = id == section, HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6),
             };
-            AutomationProperties.SetName(item, title);
+            AutomationProperties.SetName(item, Loc.T(title));
             var target = id;
             item.Click += (_, _) => Show(target);
             sidebar.Children.Add(item);
@@ -263,14 +264,14 @@ static class SettingsKit
 
     public static ToggleSwitch Switch(string header, bool on, Action<bool> changed)
     {
-        var toggle = new ToggleSwitch { Header = header, IsOn = on, OnContent = "Sí", OffContent = "No" };
+        var toggle = new ToggleSwitch { Header = header, IsOn = on, OnContent = Loc.T("Sí"), OffContent = Loc.T("No") };
         toggle.Toggled += (_, _) => changed(toggle.IsOn);
         return toggle;
     }
 
     /// <summary>The engine is not there (maqueta): the section says it and its actions stay off.</summary>
     public static UIElement? NoEngine(AppState state) => state.Calls.IsLive ? null
-        : Banner.Build(BannerTone.Info, "Sin el motor de nüün junto a la app (maqueta): estos ajustes se ven, pero no se guardan.");
+        : Banner.Build(BannerTone.Info, Loc.T("Sin el motor de nüün junto a la app (maqueta): estos ajustes se ven, pero no se guardan."));
 
     public static async Task<string?> PickFolderAsync(Window owner)
     {
