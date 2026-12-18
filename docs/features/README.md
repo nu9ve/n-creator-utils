@@ -55,13 +55,14 @@ Una fila por feature: qué hace, en qué estado está, dónde vive su código y 
 | --- | --- | --- | --- | --- |
 | App de macOS | Ventana compacta, selección y completa, temas del core, avisos y sonidos | En uso | `native/Nuun` | [ventana](nuun-window.md), [macOS app (core)](../../vendor/nu9ve-core/contracts/macos-app-v1.md) |
 | Motor en Rust | El único motor: CLI, RPC y MCP | En uso | `engine/` | [README del motor](../../engine/README.md) |
-| Cliente de Windows | WinUI 3 con el mismo motor; planea, respalda, pausa y reanuda | En código; falta SD y USB reales | `native/windows` | [README](../../native/windows/README.md), [Windows (core)](../../vendor/nu9ve-core/docs/platforms/windows.md) |
+| Cliente de Windows | WinUI 3 con el mismo motor; planea, respalda, pausa y reanuda. Va muy atrás de la Mac (6 páginas contra 48 vistas), y el 18 dic el motor no compilaba en Windows | En código; falta SD y USB reales. Plan de paridad propuesto | `native/windows` | [plan de paridad](windows-parity.md), [README](../../native/windows/README.md), [Windows (core)](../../vendor/nu9ve-core/docs/platforms/windows.md) |
 
 ## Propuestas y revisiones
 
 - [Flujos de producto](product-flows.md): navegación, ciclo de vida del proyecto y recetas (propuesta del 30 oct; lo hecho está marcado).
 - [Dashboard y launcher](dashboard-launcher.md): backlog de ideas. Conviene reconciliarlo con el PLAN antes de tomar una fila.
 - [Revisión de UX del 17 dic](ux-review-2026-12-17.md): lo que el usuario pidió en su recorrido y lo que decidió.
+- [Windows a la par de la Mac](windows-parity.md): cómo es la app de Mac, qué tiene Windows y las fases W0 a W7 para cerrar la diferencia (18 dic).
 - Las revisiones y auditorías ya cerradas están en la [historia de la bitácora](https://github.com/nu9ve/bitacora/tree/main/apps/nuun/history).
 
 ## Agregar o actualizar una feature
