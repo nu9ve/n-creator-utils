@@ -1,6 +1,6 @@
 # Stalker de otra Mac
 
-Estado: **propuesta, con el rumbo decidido por el usuario** (18 dic 2026), sin código. Lo que toca a la suite (el canal entre agentes y la regla de mover) está en [Mover entre máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md). Aquí va lo de nüün. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#siguiente-en-orden-2026-12-17).
+Estado: **E2 hecho en código, sin prueba física** (18 dic 2026): la M4 ofrece, la M1 ve «Capturas en la M4», planea, trae por el canal con relectura y SHA-256, y deja el recibo con el origen. Liberar el original en la M4 (E3) falta. Lo que toca a la suite (el canal entre agentes y la regla de mover) está en [Mover entre máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md). Aquí va lo de nüün. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#siguiente-en-orden-2026-12-17). Lo que quedó en el código está en [§8](#8-lo-que-quedó-en-e2-18-dic).
 
 ## 1. Lo que pidió y decidió el usuario
 
@@ -99,8 +99,8 @@ Mover no pide otra confirmación en la M4: la confirmación fue «Mover» en la 
 | Fase | Queda | Depende de |
 | --- | --- | --- |
 | **E0 · Las dos Macs al día** (usuario) | nüün y el agente actuales en la M4, la cuenta en las dos, la M4 aprobada con seis palabras, los agentes emparejados y F0 en la M4 ([pasos](../STATUS.md#pendientes-físicos-de-f0)) | Nada |
-| **E2a · Ofrecer y ver** | La M4 ofrece, la M1 muestra «Capturas en la M4». Con un canal falso en `tempdir` mientras llega E1 | El texto de E1 |
-| **E2b · Traer** | `remote_capture`: plan, copia, reanudación y recibo con origen. Copiar ya funciona de punta a punta | E1 en el agente |
+| **E2a · Ofrecer y ver** | **Hecho (18 dic)**, con un canal falso y con dos agentes en `127.0.0.1` ([§8](#8-lo-que-quedó-en-e2-18-dic)) | E1 (core `85f5d09`) |
+| **E2b · Traer** | **Hecho (18 dic)**: plan, copia, reanudación y recibo con origen. Copiar funciona de punta a punta; Mover copia igual y deja el original | E1 en el agente |
 | **E3 · Mover** | Liberar en la M4 con el recibo de la M1, y Mover como acción por omisión | E2b |
 | **E4 · Aceptación física** (usuario) | Una sesión real de la M4 a la M1 por Wi-Fi y otra por cable Thunderbolt, con tiempos en STATUS | E0 a E3 |
 
@@ -113,3 +113,23 @@ Fuera de la red local (Tailscale o el relé de la nube) se suma después, sin ca
 - **Sesión que cambia:** sólo se ofrecen `completed`. Si cambian el manifiesto o un archivo, la oferta se rechaza y se replanifica.
 - **Borrar de más:** la M4 sólo libera lo que el recibo cubre en todos los destinos requeridos, con el SHA-256 de lo que sirvió y tras volver a hashear. Un recibo parcial no libera nada.
 - **Pruebas automáticas:** dos `--state-dir` temporales con dos `device.json`, un canal falso que sirve un bundle de fixture, un corte a media copia, un recibo parcial que no libera y un original cambiado que no se libera. Nunca con las Macs, los discos ni las sesiones reales. La aceptación física es una corrida que pide el usuario.
+
+## 8. Lo que quedó en E2 (18 dic)
+
+Core fijado en `477964a` (`nu9ve-link` y el agente 0.13.0 con `link_v1`).
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Agente | [`link.rs`](../../engine/crates/nuun-media/src/link.rs) | Habla con el agente `suite` por `nu9ve-ipc` y trae archivos con `nu9ve_link::fetch`. Sin agente responde `no_agent`; sin `link_v1`, `agent_outdated`. En QA (`--state-dir`) sólo busca el agente en `NU9VE_ENGINES_DIR` |
+| Ofrecer (M4) | [`remote_capture.rs`](../../engine/crates/nuun-media/src/remote_capture.rs), `capture_offers_publish` | Una oferta por sesión terminada sin archivar: raíz en la biblioteca y rutas `<bundle>/<archivo>`. Dura **3 días** y se renueva al pasar la mitad. Se retira la de una sesión que ya no está pendiente. La app la llama al leer la bandeja de Stalker |
+| Ver (M1) | `remote_captures` | Por Mac emparejada: si está en línea, y por oferta de nüün el manifiesto traído por el canal (≤ 1 MiB, con su SHA-256), título y proyecto sugeridos (`_untrusted`), bytes, fecha y si ya está en el catálogo |
+| Planear (M1) | `remote_capture_plan(_document)` → [`planner.rs`](../../engine/crates/nuun-media/src/planner.rs) | El mismo planificador y el mismo `layout` que una sesión local, con la fuente `nu9ve-link://<device>/<offer>`. El plan lleva `origin` (`kind: remote_capture`, dispositivo, oferta, sesión, bundle, `manifest_sha256`, `mode`) dentro de su digest. Sin limpieza ni liberación de la fuente |
+| Traer (M1) | [`transfer.rs`](../../engine/crates/nuun-media/src/transfer.rs) | Antes de copiar relee la oferta y el manifiesto. Escribe `.ncpartial` en todos los destinos a la vez, compara con el SHA-256 que sirvió la M4, relee del disco y renombra sin reemplazar. Un corte reintenta tres veces y deja el parcial; `resume` sigue desde el byte donde quedó. Un archivo cambiado en la M4 no llega |
+| Recibo | `.ncreator/receipts/<job>.json` en cada destino, catálogo e intercambio | El recibo de siempre lleva `origin`. Además, `nuun-link-receipt/1` (origen, job, digest, volúmenes requeridos y por archivo el SHA-256 verificado en cada uno) va **firmado** a `apps/nuun/link-receipt-<job>.json` del intercambio y al catálogo (`link-receipt:<job>`) |
+| Inicio (M1) | [`RemoteCaptureSection.swift`](../../native/Nuun/Sources/Nuun/RemoteCaptureSection.swift), [`RemoteCaptures.swift`](../../native/Nuun/Sources/NuunCore/RemoteCaptures.swift) | Dentro del panel Stalker: «Capturas en <Mac>» con sesiones, peso y desde cuándo, o «no está en línea». Cada sesión con su proyecto (sugerido del manifiesto) y **Mover**, con «Copiar y dejar el original» en el menú. Abre el plan para revisar, como cualquier ingreso |
+
+**Distinto de §4.4:** el recibo en disco sigue en `.ncreator/receipts/` (con `origin`), no en `.nu9ve/apps/nuun/`. Moverlo es una decisión aparte.
+
+**Pruebas:** `cargo test -p nuun-media remote_capture` (canal falso: ofertas, ver, planear, copiar con el mismo árbol que una sesión local, corte reanudado en la corrida y después con la M4 fuera, original cambiado, origen inválido) y `python3 -m unittest tests.test_stalker_other_mac` (dos agentes reales en `127.0.0.1`, emparejados, raíces en `tempdir`: de la oferta al recibo firmado que la M4 lee; la M4 fuera no planea). Nada con las Macs, los discos ni las sesiones reales.
+
+**Falta para E3:** que la M4 lea `link-receipt-<job>.json` (`link_sync` + `app_read`), compruebe todos los volúmenes requeridos y los SHA-256 que sirvió, vuelva a hashear el original, revise Clipper de la M4, libere con el diario y la marque archivada; con `mode: copy`, sólo marcarla respaldada. También: quién publica las ofertas con la app cerrada (el agente lanzando `serve`) y Windows (el `fetch` por tubería con nombre no está portado: responde `not_ported`).
