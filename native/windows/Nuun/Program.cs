@@ -6,7 +6,8 @@ namespace Nuun;
 
 // origen: nove apps/windows/Nove/Program.cs (Main propio, redirección de instancia antes de XAML).
 // Un ejecutable, varios roles (windows-app-v1 §8): hoy la ventana con su ícono en el área de notificación;
-// `--page` abre una vista concreta (capturas de QA con NUUN_QA_ROOT) y `nuun://show?…` abre donde apunta.
+// `--page` abre una vista concreta (capturas de QA con NUUN_QA_ROOT) y `nuun://show?…` abre donde apunta (con
+// paquete lo declara el MSIX; sin paquete se registra por usuario al abrir, ProtocolRegistration).
 public static class Program
 {
     const string InstanceKey = "nuun-main-window";
@@ -46,6 +47,8 @@ public static class Program
         RequestedMaqueta = args.Contains("--maqueta");
         // QA runs are separate instances so a capture never steals the user's window.
         if (!Nu9ve.WinUI.Storage.IsQa && RedirectToExisting(InstanceKey)) return 0;
+        // Without a package nobody declares `nuun://`: register it for this user (the MSIX declares its own).
+        Nuun.Platform.ProtocolRegistration.EnsureForThisUser();
         // A cold start by a `nuun://show` link or a notice opens where it points (the running instance gets the
         // same through AppInstance.Activated, in App).
         if (Nuun.Platform.Activation.Prepare(Nuun.Platform.Activation.Read(AppInstance.GetCurrent().GetActivatedEventArgs(), args)) is { } page)
