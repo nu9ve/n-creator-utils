@@ -102,6 +102,14 @@ public static class TrayPage
 {
     static readonly TrayStore store = new();
 
+    /// <summary>Opens Biblioteca → Bandeja with one element selected (Inicio's Notas rápidas), all filters cleared.</summary>
+    public static void ShowItem(MainWindow shell, string id)
+    {
+        store.Filter = new TrayFilter();
+        store.SelectedId = id;
+        shell.ShowLibrary("tray");
+    }
+
     public static UIElement Build(AppState state, MainWindow shell)
     {
         var host = new Border();
