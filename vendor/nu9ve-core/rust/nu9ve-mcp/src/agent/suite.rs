@@ -439,7 +439,7 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
             None => Err(RpcError::new("internal_error", "no usage folder")),
         }
     } else if super::cloud::owns(method) {
-        match super::cloud::Service::find(&a.dir) {
+        match super::cloud::Service::find(&a.dir, a.device_id()) {
             Some(cloud) => cloud.method(method, args),
             None => Err(RpcError::new(
                 "unknown_method",

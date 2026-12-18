@@ -15,6 +15,8 @@ mod lights;
 // nu9ve-usage-v1: calls to language models with the person's own key, and their usage entries.
 #[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod models;
+// cloud_v1 0.13 (nu9ve-agent-v1 §5.4): the turn of each document this machine publishes.
+mod publish;
 // nu9ve-surface-v1 §12: the suite page opens apps and sends their shortcuts.
 #[cfg(target_os = "macos")]
 mod launch;

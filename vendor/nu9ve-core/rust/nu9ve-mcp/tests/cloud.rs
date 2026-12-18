@@ -46,7 +46,24 @@ case "$1" in
   space-recover) printf '%s\n' "$*" > "$s/recover-args"; cat > "$s/recover-input"; printf '{"ok":true,"data":{"epoch":2}}\n' ;;
   sync-state) printf '{"ok":true,"data":{"enabled":true,"feeds":[]}}\n' ;;
   sync-set) printf '{"ok":true,"data":{"enabled":%s}}\n' "$([ "$2" = on ] && echo true || echo false)" ;;
-  sync-now) printf '%s\n' "$*" >> "$s/sync-calls"; printf '{"ok":true,"data":{"changed":0,"feeds":[]}}\n' ;;
+  sync-now) printf '%s\n' "$*" >> "$s/sync-calls"
+    printf '{"ok":true,"data":{"changed":0,"feeds":[],"published":[{"app":"example-app","published":true,"seq":3,"compacted":false}]}}\n' ;;
+  publish-state) docs=""
+    for f in "$s"/doc-on-*; do [ -f "$f" ] || continue; d=$(cat "$f")
+      v=$(wc -l < "$s/doc-published" 2>/dev/null || echo 0); v=$((v + 0))
+      docs="${docs:+$docs,}{\"doc\":\"$d\",\"version\":$v,\"published_at\":null}"; done
+    printf '{"ok":true,"data":{"apps":[],"docs":[%s]}}\n' "$docs" ;;
+  publish-set) printf '%s\n' "$*" > "$s/publish-set-args"
+    printf '{"ok":true,"data":{"app":"%s","enabled":%s}}\n' "$2" "$([ "$3" = on ] && echo true || echo false)" ;;
+  doc-set) n=$(printf '%s' "$2" | tr / _)
+    if [ "$3" = on ]; then printf '%s' "$2" > "$s/doc-on-$n"; else rm -f "$s/doc-on-$n"; fi
+    printf '{"ok":true,"data":{"doc":"%s","enabled":%s}}\n' "$2" "$([ "$3" = on ] && echo true || echo false)" ;;
+  doc-publish) n=$(printf '%s' "$2" | tr / _)
+    if [ ! -f "$s/doc-on-$n" ]; then
+      printf '{"ok":false,"error":{"code":"not_enabled","message":"this machine does not publish that document"}}\n'; exit 1; fi
+    cat >> "$s/doc-published"; printf '\n' >> "$s/doc-published"; v=$(wc -l < "$s/doc-published")
+    printf '{"ok":true,"data":{"doc":"%s","published":true,"version":%d}}\n' "$2" "$v" ;;
+  doc-read) printf '{"ok":true,"data":{"doc":"%s","docs":[],"refused":0}}\n' "$2" ;;
   sync-forget) printf '%s\n' "$*" > "$s/forget-args"; printf '{"ok":true,"data":{"removed":true}}\n' ;;
   *) exit 2 ;;
 esac
@@ -99,6 +116,7 @@ fn command(s: &Setup, args: &[&str]) -> Command {
         .env("NU9VE_VOLUMES_DIR", s.root.join("volumes"))
         .env("NU9VE_CLOUD_BIN", &s.module)
         .env("FAKE_CLOUD", &s.state)
+        .env("NU9VE_CLOUD_DOC_EVERY_MS", "1500")
         .env_remove("NU9VE_CLOUD_DIR");
     c
 }
@@ -300,10 +318,10 @@ fn the_agent_asks_for_passes_and_serves_the_space_and_the_sources() {
     let (mut agent, record) = serve(&s);
     // A pass when the agent starts (it starts at login).
     assert!(eventually(10, || read(&s, "sync-calls").contains("--reason start")));
-    assert_eq!(
-        ask(&record, "cloud_sync_now", json!({})).unwrap(),
-        json!({"started": true})
-    );
+    // The module wrote its call before it answered: until the start pass ends, a new one does not start.
+    assert!(eventually(10, || {
+        ask(&record, "cloud_sync_now", json!({})).unwrap() == json!({"started": true})
+    }));
     assert!(eventually(10, || read(&s, "sync-calls").contains("--reason asked")));
     let state = ask(&record, "cloud_sync_state", json!({})).unwrap();
     assert_eq!(state["enabled"], true);
@@ -398,6 +416,186 @@ fn the_agent_asks_for_passes_and_serves_the_space_and_the_sources() {
             json!({"device_id": "M1", "app": "example-app"})
         )
         .unwrap_err(),
+        "invalid_params"
+    );
+
+    agent.kill().unwrap();
+    let _ = agent.wait();
+}
+
+fn snapshot(device_id: &str, taken_at: &str) -> Value {
+    json!({"contract": "nu9ve-projects-snapshot/1", "device_id": device_id, "device_name": "Mac de prueba",
+        "taken_at": taken_at, "code": []})
+}
+
+fn lines(s: &Setup, name: &str) -> Vec<String> {
+    read(s, name).lines().map(str::to_owned).collect()
+}
+
+#[test]
+fn the_agent_publishes_what_the_person_turned_on() {
+    let s = setup(0o755);
+    let (mut agent, record) = serve(&s);
+    std::fs::write(s.state.join("in"), "").unwrap();
+    let device: Value =
+        serde_json::from_str(&std::fs::read_to_string(s.root.join("device.json")).unwrap())
+            .unwrap();
+    let me = device["device_id"].as_str().unwrap();
+    let doc = "nu9ve-projects-snapshot/1";
+
+    // An app's folder, with what it already had.
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_publish_set",
+            json!({"app": "example-app", "enabled": true, "history": true})
+        )
+        .unwrap(),
+        json!({"app": "example-app", "enabled": true})
+    );
+    assert_eq!(
+        read(&s, "publish-set-args").trim(),
+        "publish-set example-app on --with-history"
+    );
+    ask(
+        &record,
+        "cloud_publish_set",
+        json!({"app": "example-app", "enabled": false}),
+    )
+    .unwrap();
+    assert_eq!(
+        read(&s, "publish-set-args").trim(),
+        "publish-set example-app off"
+    );
+    for bad in [
+        json!({"app": "Example", "enabled": true}),
+        json!({"app": "example-app"}),
+        json!({"app": "example-app", "enabled": false, "history": true}),
+    ] {
+        assert_eq!(
+            ask(&record, "cloud_publish_set", bad.clone()).unwrap_err(),
+            "invalid_params",
+            "{bad}"
+        );
+    }
+    // What the last pass published shows in the sync state.
+    assert!(eventually(10, || {
+        ask(&record, "cloud_sync_state", json!({})).is_ok_and(|v| {
+            v["published"][0]["app"] == "example-app" && v["publish_error"].is_null()
+        })
+    }));
+
+    // A document the person did not turn on does not go out.
+    let first = snapshot(me, "2026-12-18T10:00:00Z");
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_doc_publish",
+            json!({"doc": doc, "document": first})
+        )
+        .unwrap_err(),
+        "not_enabled"
+    );
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_doc_set",
+            json!({"doc": doc, "enabled": true})
+        )
+        .unwrap(),
+        json!({"doc": doc, "enabled": true})
+    );
+    // The agent checks a snapshot before the module sees it: valid, and of this machine.
+    let bad_time = snapshot(me, "ayer");
+    let other = snapshot(
+        "8a1f2b3c-4d5e-4f60-8a71-b2c3d4e5f607",
+        "2026-12-18T10:00:00Z",
+    );
+    for (name, params) in [
+        ("not a time", json!({"doc": doc, "document": bad_time})),
+        ("another machine", json!({"doc": doc, "document": other})),
+        ("no document", json!({"doc": doc})),
+        ("a bad name", json!({"doc": "Projects", "document": {}})),
+    ] {
+        assert_eq!(
+            ask(&record, "cloud_doc_publish", params).unwrap_err(),
+            "invalid_params",
+            "{name}"
+        );
+    }
+    assert!(read(&s, "doc-published").is_empty());
+
+    // The first goes out at once; the next ones in the same minute wait, and the newest goes out when it ends.
+    let sent = ask(
+        &record,
+        "cloud_doc_publish",
+        json!({"doc": doc, "document": first}),
+    )
+    .unwrap();
+    assert_eq!(
+        (&sent["published"], &sent["version"], &sent["waiting"]),
+        (&json!(true), &json!(1), &json!(false))
+    );
+    let second = snapshot(me, "2026-12-18T10:00:01Z");
+    let third = snapshot(me, "2026-12-18T10:00:02Z");
+    let waiting = ask(
+        &record,
+        "cloud_doc_publish",
+        json!({"doc": doc, "document": second}),
+    )
+    .unwrap();
+    assert_eq!(
+        (&waiting["published"], &waiting["waiting"]),
+        (&json!(false), &json!(true))
+    );
+    assert!(waiting["due_at"].is_string(), "{waiting}");
+    ask(
+        &record,
+        "cloud_doc_publish",
+        json!({"doc": doc, "document": third}),
+    )
+    .unwrap();
+    let state = ask(&record, "cloud_publish_state", json!({})).unwrap();
+    assert_eq!(state["docs"][0]["doc"], doc);
+    assert_eq!(state["docs"][0]["waiting"], true, "{state}");
+    assert_eq!(lines(&s, "doc-published").len(), 1);
+    assert!(eventually(10, || lines(&s, "doc-published").len() == 2));
+    let published: Vec<Value> = lines(&s, "doc-published")
+        .iter()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(published, [first, third]);
+    assert_eq!(
+        ask(&record, "cloud_publish_state", json!({})).unwrap()["docs"][0]["waiting"],
+        false
+    );
+
+    // Turned off, nothing of it waits.
+    let fourth = snapshot(me, "2026-12-18T10:00:03Z");
+    assert_eq!(
+        ask(
+            &record,
+            "cloud_doc_publish",
+            json!({"doc": doc, "document": fourth})
+        )
+        .unwrap()["waiting"],
+        true
+    );
+    ask(
+        &record,
+        "cloud_doc_set",
+        json!({"doc": doc, "enabled": false}),
+    )
+    .unwrap();
+    std::thread::sleep(Duration::from_millis(2500));
+    assert_eq!(lines(&s, "doc-published").len(), 2);
+
+    assert_eq!(
+        ask(&record, "cloud_doc_read", json!({"doc": doc})).unwrap(),
+        json!({"doc": doc, "docs": [], "refused": 0})
+    );
+    assert_eq!(
+        ask(&record, "cloud_doc_read", json!({"doc": "x"})).unwrap_err(),
         "invalid_params"
     );
 

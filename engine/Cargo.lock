@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "nu9ve-mcp"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "base64",
  "if-addrs",
@@ -553,6 +553,7 @@ dependencies = [
  "nu9ve-mcp-server",
  "nu9ve-midi",
  "nu9ve-models",
+ "nu9ve-projects",
  "nu9ve-recording",
  "nu9ve-volumes",
  "rustls",

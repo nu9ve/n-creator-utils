@@ -8,6 +8,10 @@ import Nu9veAgentLinkTesting
 /// Since 0.12 (§5.3) it also keeps a space (its key ready on this Mac, with a waiting iPhone when logged in) and
 /// the sources of other devices: `addPending`, `addFeed` and `setSpace` shape them; `syncNowCalls` counts passes.
 ///
+/// Since 0.13 (§5.4) it keeps what this Mac publishes: the apps turned on (`publishing`), the documents turned on
+/// and the ones that went out (`publishedDocs(_:)`), a document of another device to read (`addForeignDoc`), and
+/// `holdDocTurns(_:)` to make the next documents wait for their turn.
+///
 /// `cloud_login` answers a waiting login at once; the test then calls `finishLogin()` (the person came back) or
 /// `failLogin(code:message:)`. `fail(_:code:message:)` makes the next calls of one method fail, to show errors.
 ///
@@ -37,6 +41,11 @@ public final class FakeAccount: @unchecked Sendable {
     private var syncEnabled = true
     private var syncCalls = 0
     private var creating: [String]?
+    private var apps: [String: String] = [:]
+    private var docsOn: [String: [Data]] = [:]
+    private var waitTurns = false
+    private var foreignDocs: [String: [[String: Any]]] = [:]
+    private var lastPublished: [[String: Any]] = []
     let principal = "00000000-0000-4000-8000-000000000001"
 
     public static let space = "k7q2m9x4b8c1d5f6g0h3j7n2p4"
@@ -127,6 +136,24 @@ public final class FakeAccount: @unchecked Sendable {
                 "last_change_at": "2026-12-16T18:02:12Z", "conflicts": 0]
             if let message { feed["message"] = message }
             feeds.append(feed)
+        }
+    }
+
+    /// The apps whose folder this Mac publishes, with their history (`none` or `all`).
+    public var publishing: [String: String] { lock.withLock { apps } }
+
+    /// The documents of `doc` that went out, oldest first (JSON with sorted keys); nil if it is not turned on.
+    public func publishedDocs(_ doc: String) -> [Data]? { lock.withLock { docsOn[doc] } }
+
+    /// While on, a document given to `cloud_doc_publish` waits for its turn instead of going out.
+    public func holdDocTurns(_ on: Bool) { lock.withLock { waitTurns = on } }
+
+    /// Another device published `document` as its `doc`: `cloud_doc_read` gives it.
+    public func addForeignDoc(_ doc: String, deviceID: String = FakeAccount.phoneDevice, document: [String: Any]) {
+        lock.withLock {
+            foreignDocs[doc, default: []].append(["device_id": deviceID, "writer": Self.phone,
+                                                  "version": (foreignDocs[doc]?.count ?? 0) + 1,
+                                                  "written_at": "2026-12-18T10:00:00Z", "document_untrusted": document])
         }
     }
 
@@ -234,7 +261,8 @@ public final class FakeAccount: @unchecked Sendable {
                 holders.append(["key_thumbprint": target!, "name": device["name"]!, "platform": device["platform"]!])
                 return ["data": ["epoch": epoch]]
             case "cloud_sync_state":
-                return ["data": ["enabled": syncEnabled, "feeds": feeds,
+                return ["data": ["enabled": syncEnabled, "feeds": feeds, "published": lastPublished,
+                                 "publish_error": NSNull(),
                                  "last_poll_at": syncCalls > 0 ? "2026-12-16T18:03:00Z" : NSNull(),
                                  "next_poll_at": syncCalls > 0 ? "2026-12-16T18:18:00Z" : NSNull()]]
             case "cloud_sync_set":
@@ -242,12 +270,59 @@ public final class FakeAccount: @unchecked Sendable {
                 return ["data": ["enabled": syncEnabled]]
             case "cloud_sync_now":
                 syncCalls += 1
+                lastPublished = apps.keys.sorted().map { ["app": $0, "published": true, "seq": 1, "compacted": false] }
                 return ["data": ["started": true]]
             case "cloud_sync_forget":
                 let before = feeds.count
                 feeds.removeAll { ($0["device"] as? [String: Any])?["device_id"] as? String == params["device_id"] as? String
                     && $0["app"] as? String == params["app"] as? String }
                 return ["data": ["removed": feeds.count < before]]
+            case "cloud_publish_state":
+                let appList = apps.keys.sorted().map { app -> [String: Any] in
+                    ["app": app, "history": apps[app]!, "seq": 0, "state": "waiting", "published_at": NSNull()]
+                }
+                let docList = docsOn.keys.sorted().map { doc -> [String: Any] in
+                    ["doc": doc, "version": docsOn[doc]!.count,
+                     "published_at": docsOn[doc]!.isEmpty ? NSNull() : "2026-12-18T10:00:00Z" as Any,
+                     "waiting": false, "due_at": NSNull()]
+                }
+                return ["data": ["apps": appList, "docs": docList]]
+            case "cloud_publish_set":
+                guard loggedIn else { return needLogin }
+                guard let app = params["app"] as? String, let on = params["enabled"] as? Bool else {
+                    return error("invalid_params", "app y enabled.")
+                }
+                if on { apps[app] = params["history"] as? Bool == true ? "all" : "none" } else { apps[app] = nil }
+                return ["data": ["app": app, "enabled": on]]
+            case "cloud_doc_set":
+                guard loggedIn else { return needLogin }
+                guard let doc = params["doc"] as? String, let on = params["enabled"] as? Bool else {
+                    return error("invalid_params", "doc y enabled.")
+                }
+                if on { docsOn[doc] = docsOn[doc] ?? [] } else { docsOn[doc] = nil }
+                return ["data": ["doc": doc, "enabled": on]]
+            case "cloud_doc_publish":
+                guard loggedIn else { return needLogin }
+                guard let doc = params["doc"] as? String, let document = params["document"] as? [String: Any],
+                      let json = try? JSONSerialization.data(withJSONObject: document, options: [.sortedKeys]) else {
+                    return error("invalid_params", "doc y document.")
+                }
+                guard let sent = docsOn[doc] else {
+                    return error("not_enabled", "Esta máquina no publica ese documento.")
+                }
+                if waitTurns {
+                    return ["data": ["doc": doc, "published": false, "version": sent.count, "waiting": true,
+                                     "due_at": "2026-12-18T10:01:00Z"]]
+                }
+                if sent.last == json {
+                    return ["data": ["doc": doc, "published": false, "version": sent.count, "waiting": false]]
+                }
+                docsOn[doc]!.append(json)
+                return ["data": ["doc": doc, "published": true, "version": sent.count + 1, "waiting": false]]
+            case "cloud_doc_read":
+                guard loggedIn else { return needLogin }
+                let doc = params["doc"] as? String ?? ""
+                return ["data": ["doc": doc, "docs": foreignDocs[doc] ?? [], "refused": 0]]
             default:
                 return error("unknown_method", method)
             }

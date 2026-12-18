@@ -9,6 +9,9 @@
 //! - 0.12 (§5.3): the space's key (`cloud_space_*`), approving and rejecting a device with its six words, and the
 //!   sources of other devices (`cloud_sync_*`). The module does the work; the agent asks it for a pass at the moments
 //!   of [`super::sync`] and posts `app.nu9ve.items.changed` after a pass that wrote a replica.
+//! - 0.13 (§5.4): what this machine publishes (`cloud_publish_*`, `cloud_doc_*`). The apps' folders go out in the
+//!   same pass that brings the others'; a document goes out when an app gives it, at most once a minute
+//!   ([`super::publish`]). One write to the cloud at a time: the pass, a document, turning one on or off.
 
 use nu9ve_engine::RpcError;
 use serde_json::{Map, Value, json};
@@ -19,7 +22,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 pub const CAPABILITY: &str = "cloud_v1";
-pub const METHODS: [&str; 17] = [
+pub const METHODS: [&str; 22] = [
     "cloud_state",
     "cloud_login",
     "cloud_login_cancel",
@@ -37,6 +40,11 @@ pub const METHODS: [&str; 17] = [
     "cloud_sync_set",
     "cloud_sync_now",
     "cloud_sync_forget",
+    "cloud_publish_state",
+    "cloud_publish_set",
+    "cloud_doc_set",
+    "cloud_doc_publish",
+    "cloud_doc_read",
 ];
 /// In QA only: the module to run instead of the one beside the binary.
 const MODULE_OVERRIDE: &str = "NU9VE_CLOUD_BIN";
@@ -148,6 +156,14 @@ pub struct Service {
     login: Arc<Mutex<LoginState>>,
     /// The loop that asks for passes, when this agent serves (not for a one-off `nu9ve agent call`).
     sync: Mutex<Option<Arc<super::sync::Shared>>>,
+    /// This machine, as `device.json` names it: a snapshot of its projects must name it.
+    device_id: String,
+    /// Held while the module writes to the cloud: a pass, a document, turning a source on or off.
+    writing: Mutex<()>,
+    /// The documents waiting for their turn (§5.4).
+    docs: Mutex<super::publish::Docs>,
+    /// What the last pass published, for `cloud_sync_state`.
+    last_publish: Mutex<Value>,
 }
 
 /// The module's error codes, as the agent gives them (§5.2).
@@ -163,6 +179,10 @@ fn mapped(code: &str, message: &str) -> RpcError {
         "not_pending" => "not_pending",
         "no_space" => "no_space",
         "space_locked" => "space_locked",
+        "not_enabled" => "not_enabled",
+        "no_device" => "no_device",
+        "folder_behind" => "folder_behind",
+        "too_large" => "invalid_params",
         _ => "cloud_module_error",
     };
     RpcError::new(code, message)
@@ -228,6 +248,33 @@ fn is_app(value: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
+/// The least time between two publications of one document: a minute, or in QA `NU9VE_CLOUD_DOC_EVERY_MS`.
+fn doc_every(qa: bool) -> Duration {
+    std::env::var("NU9VE_CLOUD_DOC_EVERY_MS")
+        .ok()
+        .filter(|_| qa)
+        .and_then(|ms| ms.parse().ok())
+        .map_or(super::publish::DOC_EVERY, Duration::from_millis)
+}
+
+fn doc_arg(args: &Map<String, Value>) -> Result<&str, RpcError> {
+    text(args, "doc")?
+        .filter(|d| super::publish::is_doc(d))
+        .ok_or_else(|| invalid("doc es <nombre>/<versión>, como nu9ve-projects-snapshot/1."))
+}
+
+fn flag(args: &Map<String, Value>, key: &str) -> Result<Option<bool>, RpcError> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(invalid(format!("{key} es true o false."))),
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn thumbprint(args: &Map<String, Value>) -> Result<Option<&str>, RpcError> {
     let t = text(args, "key_thumbprint")?;
     if let Some(t) = t
@@ -242,7 +289,7 @@ fn thumbprint(args: &Map<String, Value>) -> Result<Option<&str>, RpcError> {
 
 impl Service {
     /// The module beside this binary (or `NU9VE_CLOUD_BIN` in QA), if it is there and trusted.
-    pub fn find(agent_dir: &Path) -> Option<Self> {
+    pub fn find(agent_dir: &Path, device_id: &str) -> Option<Self> {
         let qa = super::qa();
         let module = match std::env::var_os(MODULE_OVERRIDE).filter(|_| qa) {
             Some(p) => PathBuf::from(p),
@@ -267,12 +314,17 @@ impl Service {
             qa_dir: qa.then(|| agent_dir.join("cloud")),
             login: Arc::new(Mutex::new(LoginState::default())),
             sync: Mutex::new(None),
+            device_id: device_id.to_owned(),
+            writing: Mutex::new(()),
+            docs: Mutex::new(super::publish::Docs::new(doc_every(qa))),
+            last_publish: Mutex::new(json!({"published": [], "publish_error": null})),
         })
     }
 
     /// Starts the loop that asks the module for a pass (§5.3), for the agent that serves. Dropping it stops it.
     pub fn start_sync(self: &Arc<Self>) -> super::sync::Loop {
         let me = Arc::downgrade(self);
+        let flusher = Arc::downgrade(self);
         let looped = super::sync::start(
             move |why| me.upgrade().and_then(|s| s.pass(why)),
             || {
@@ -281,6 +333,7 @@ impl Service {
                     super::sync::notify();
                 }
             },
+            move || flusher.upgrade().and_then(|s| s.flush()),
         );
         if let Ok(mut slot) = self.sync.lock() {
             *slot = Some(looped.shared());
@@ -291,8 +344,15 @@ impl Service {
     /// One pass: `sync-now`. How many replicas changed, or `None` when it did not run (no session, no key, no
     /// network); the reason goes to the log.
     fn pass(&self, why: super::sync::Reason) -> Option<u64> {
+        let _writing = lock(&self.writing);
         match self.run_for(&["sync-now", "--reason", why.as_str()], None, SYNC_TIMEOUT) {
-            Ok(data) => data["changed"].as_u64(),
+            Ok(data) => {
+                *lock(&self.last_publish) = json!({
+                    "published": data.get("published").cloned().unwrap_or_else(|| json!([])),
+                    "publish_error": data.get("publish_error").cloned().unwrap_or(Value::Null),
+                });
+                data["changed"].as_u64()
+            }
             Err(e) => {
                 let code = e.error().code.to_string();
                 if !matches!(code.as_str(), "not_logged_in" | "no_space" | "space_locked") {
@@ -301,6 +361,108 @@ impl Service {
                 None
             }
         }
+    }
+
+    /// The documents whose turn came go out, one at a time; says when the next one does. One the cloud did not
+    /// take for lack of network waits another minute; one the module refused (turned off meanwhile) is dropped.
+    fn flush(&self) -> Option<Instant> {
+        let now = Instant::now();
+        let due = lock(&self.docs).due(now);
+        for (doc, bytes) in due {
+            let result = {
+                let _writing = lock(&self.writing);
+                self.run_for(&["doc-publish", &doc], Some(&bytes), REQUEST_TIMEOUT)
+            };
+            let mut docs = lock(&self.docs);
+            match result {
+                Ok(_) => docs.sent(&doc, Instant::now()),
+                Err(e) if e.error().code == "cloud_unreachable" => {
+                    let at = Instant::now() + docs.every();
+                    docs.keep(&doc, &bytes, at)
+                }
+                Err(e) => super::serve::log(&format!("cloud doc {doc}: {}", e.error().code)),
+            }
+        }
+        lock(&self.docs).next()
+    }
+
+    /// `cloud_doc_publish`: checks the document, and publishes it now or when its minute ends.
+    fn publish_doc(&self, args: &Map<String, Value>) -> Result<Value, RpcError> {
+        let doc = doc_arg(args)?;
+        let document = args
+            .get("document")
+            .filter(|d| !d.is_null())
+            .ok_or_else(|| invalid("Falta document."))?;
+        let bytes = serde_json::to_vec(document)
+            .map_err(|e| RpcError::new("internal_error", e.to_string()))?;
+        if let Some(problem) = super::publish::doc_problem(doc, &bytes, &self.device_id) {
+            return Err(invalid(problem));
+        }
+        let shared = lock(&self.sync).clone();
+        let now = Instant::now();
+        // A one-off call, without the serving agent's loop: it goes out now.
+        let Some(shared) = shared else {
+            return self
+                .run_for(&["doc-publish", doc], Some(&bytes), REQUEST_TIMEOUT)
+                .map(|mut v| {
+                    v["waiting"] = json!(false);
+                    v
+                });
+        };
+        let decision = lock(&self.docs).offer(doc, &bytes, now);
+        let wait_until = match decision {
+            super::publish::Decision::Now => match self.writing.try_lock() {
+                Ok(writing) => {
+                    let result = self.run_for(&["doc-publish", doc], Some(&bytes), REQUEST_TIMEOUT);
+                    drop(writing);
+                    return match result {
+                        Ok(mut v) => {
+                            if v["published"] == true {
+                                lock(&self.docs).sent(doc, Instant::now());
+                            }
+                            v["waiting"] = json!(false);
+                            Ok(v)
+                        }
+                        Err(e) => {
+                            // No network: it goes out again in a minute (or with the next pass).
+                            if e.error().code == "cloud_unreachable" {
+                                let mut docs = lock(&self.docs);
+                                let at = Instant::now() + docs.every();
+                                docs.keep(doc, &bytes, at);
+                                drop(docs);
+                                shared.due(at);
+                            }
+                            Err(e)
+                        }
+                    };
+                }
+                // A pass or another document is writing: this one goes out right after.
+                Err(_) => {
+                    lock(&self.docs).keep(doc, &bytes, now);
+                    now
+                }
+            },
+            super::publish::Decision::Wait(at) => at,
+        };
+        // It waits: only if the person turned it on (the module's list, without network).
+        let state = self.run(&["publish-state"])?;
+        let entry = state["docs"]
+            .as_array()
+            .and_then(|docs| docs.iter().find(|d| d["doc"] == doc))
+            .cloned();
+        let Some(entry) = entry else {
+            lock(&self.docs).drop_pending(doc);
+            return Err(RpcError::new(
+                "not_enabled",
+                "Esta máquina no publica ese documento.",
+            ));
+        };
+        shared.due(wait_until);
+        let due_at = lock(&self.docs).due_at(doc, Instant::now());
+        Ok(
+            json!({"doc": doc, "published": false, "version": entry["version"],
+            "waiting": true, "due_at": due_at}),
+        )
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -321,13 +483,15 @@ impl Service {
 
     /// One request with `input` on its standard input: what must not go in its arguments (words), as JSON.
     fn run_with(&self, args: &[&str], input: &Value) -> Result<Value, RpcError> {
-        self.run_for(args, Some(input), REQUEST_TIMEOUT)
+        let mut bytes = serde_json::to_vec(input).unwrap_or_default();
+        bytes.push(b'\n');
+        self.run_for(args, Some(&bytes), REQUEST_TIMEOUT)
     }
 
     fn run_for(
         &self,
         args: &[&str],
-        input: Option<&Value>,
+        input: Option<&[u8]>,
         timeout: Duration,
     ) -> Result<Value, RpcError> {
         let unavailable = |e: std::io::Error| {
@@ -347,10 +511,8 @@ impl Service {
             .map_err(unavailable)?;
         if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
             use std::io::Write;
-            let mut bytes = serde_json::to_vec(input).unwrap_or_default();
-            bytes.push(b'\n');
             // A module that does not read it fails on its own; the pipe closes when dropped.
-            let _ = stdin.write_all(&bytes);
+            let _ = stdin.write_all(input);
         }
         let mut stdout = child.stdout.take().ok_or_else(|| {
             RpcError::new(
@@ -437,10 +599,12 @@ impl Service {
                     Some(shared) => shared.view(),
                     None => json!({"last_poll_at": null, "next_poll_at": null}),
                 };
-                if let (Some(state), Some(schedule)) = (state.as_object_mut(), schedule.as_object())
-                {
-                    for (key, value) in schedule {
-                        state.insert(key.clone(), value.clone());
+                let published = lock(&self.last_publish).clone();
+                if let Some(state) = state.as_object_mut() {
+                    for extra in [&schedule, &published] {
+                        for (key, value) in extra.as_object().into_iter().flatten() {
+                            state.insert(key.clone(), value.clone());
+                        }
                     }
                 }
                 Ok(state)
@@ -475,6 +639,55 @@ impl Service {
                     .filter(|a| is_app(a))
                     .ok_or_else(|| invalid("app es el nombre de una app."))?;
                 self.run(&["sync-forget", device, app])
+            }
+            "cloud_publish_state" => {
+                let mut state = self.run(&["publish-state"])?;
+                lock(&self.docs).annotate(&mut state, Instant::now());
+                Ok(state)
+            }
+            "cloud_publish_set" => {
+                let app = text(args, "app")?
+                    .filter(|a| is_app(a))
+                    .ok_or_else(|| invalid("app es el nombre de una app."))?;
+                let on =
+                    flag(args, "enabled")?.ok_or_else(|| invalid("enabled es true o false."))?;
+                let history = flag(args, "history")?;
+                if !on && history.is_some() {
+                    return Err(invalid("history va sólo al activar."));
+                }
+                let answer = {
+                    let _writing = lock(&self.writing);
+                    match (on, history) {
+                        (true, Some(true)) => {
+                            self.run(&["publish-set", app, "on", "--with-history"])
+                        }
+                        (true, _) => self.run(&["publish-set", app, "on"]),
+                        (false, _) => self.run(&["publish-set", app, "off"]),
+                    }?
+                };
+                // The first head goes out with the next pass: ask for it now.
+                if on && let Some(shared) = lock(&self.sync).clone() {
+                    shared.ask();
+                }
+                Ok(answer)
+            }
+            "cloud_doc_set" => {
+                let doc = doc_arg(args)?;
+                let on =
+                    flag(args, "enabled")?.ok_or_else(|| invalid("enabled es true o false."))?;
+                let answer = {
+                    let _writing = lock(&self.writing);
+                    self.run(&["doc-set", doc, if on { "on" } else { "off" }])?
+                };
+                if !on {
+                    lock(&self.docs).drop_pending(doc);
+                }
+                Ok(answer)
+            }
+            "cloud_doc_publish" => self.publish_doc(args),
+            "cloud_doc_read" => {
+                let doc = doc_arg(args)?;
+                self.run(&["doc-read", doc])
             }
             _ => Err(RpcError::new("unknown_method", "No hay ese método.")),
         }

@@ -3,7 +3,7 @@
        skin, formato de controles (nu9ve-controls-v1), reglas de atajos (nu9ve-interaction-v1), de ventana y de
        instalador (windows-app-v1), el sobre v1, los ids y los errores del motor (nu9ve-engine-v1 §2, §3, §7), el marco de
        4 bytes sobre cualquier Stream (§1), el registro de motores leído (nu9ve-registry-v1) y las reglas del catálogo
-       de comandos (nu9ve-commands-v1 §2 y §4). Un proyecto net10.0 la referencia directamente y se prueba en cualquier
+       de comandos (nu9ve-commands-v1 §2 y §4), el mosaico de paneles (nu9ve-workspace-v1) y el JSON canónico (nu9ve-json-v1). Un proyecto net10.0 la referencia directamente y se prueba en cualquier
        sistema sin EnableWindowsTargeting. Nu9ve.Core la re-exporta con lo que sólo existe en Windows.
        Sin dependencias. Sin el nombre ni los colores de ninguna app: cada una pasa su identidad. -->
   <PropertyGroup>

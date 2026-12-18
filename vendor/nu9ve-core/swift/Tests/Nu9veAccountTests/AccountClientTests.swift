@@ -221,3 +221,76 @@ import Nu9veAgentLinkTesting
     #expect(try await client.setSync(enabled: false) == false)
     #expect(AccountClient.itemsChanged.rawValue == "app.nu9ve.items.changed")
 }
+
+@Test func documentNamesOfTheAgentExamples() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../data/agent-examples-v1.json")
+    let examples = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    let docs = (examples["cloud_publish"] as! [String: Any])["docs"] as! [[String: Any]]
+    #expect(!docs.isEmpty)
+    for d in docs {
+        #expect(AccountClient.isDoc(d["doc"] as! String) == d["valid"] as! Bool, "\(d["doc"]!)")
+    }
+}
+
+@Test func thisMacPublishesWhatThePersonTurnedOn() async throws {
+    let account = try FakeAccount(loggedIn: true)
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+    let doc = AccountClient.projectsSnapshot
+
+    #expect(try await client.publishState() == PublishState.empty)
+    #expect(try await client.setPublishing(app: "example-app", enabled: true, withHistory: true))
+    #expect(account.agent.params(of: "cloud_publish_set").last?["history"] as? Bool == true)
+    #expect(account.publishing == ["example-app": "all"])
+    let apps = try await client.publishState().apps
+    #expect(apps.map(\.app) == ["example-app"] && apps[0].history == .all && apps[0].state == .waiting)
+    #expect(try await client.syncNow())
+    let sync = try await client.syncState()
+    #expect(sync.published.map(\.app) == ["example-app"] && sync.published[0].published && sync.publishError == nil)
+    #expect(try await client.setPublishing(app: "example-app", enabled: false) == false)
+    // `history` goes only when turning on.
+    #expect(account.agent.params(of: "cloud_publish_set").last?["history"] == nil)
+
+    let snapshot = Data(#"{"contract":"nu9ve-projects-snapshot/1","code":[]}"#.utf8)
+    await #expect(throws: AccountError(code: "not_enabled", message: "Esta máquina no publica ese documento.")) {
+        try await client.publishDoc(doc, json: snapshot)
+    }
+    await #expect(throws: AccountError.self) { try await client.publishDoc("Proyectos", json: snapshot) }
+    await #expect(throws: AccountError.self) { try await client.publishDoc(doc, json: Data("[1]".utf8)) }
+    #expect(try await client.setDocPublishing(doc, enabled: true))
+    let first = try await client.publishDoc(doc, json: snapshot)
+    #expect(first.published && first.version == 1 && !first.waiting)
+    let same = try await client.publishDoc(doc, json: snapshot)
+    #expect(!same.published && !same.waiting)
+    account.holdDocTurns(true)
+    let waiting = try await client.publishDoc(doc, json: Data(#"{"contract":"nu9ve-projects-snapshot/1","code":[1]}"#.utf8))
+    #expect(!waiting.published && waiting.waiting && waiting.dueAt != nil)
+    #expect(account.publishedDocs(doc)?.count == 1)
+    #expect(try await client.publishState().docs.map(\.doc) == [doc])
+
+    account.addForeignDoc(doc, document: ["contract": "nu9ve-projects-snapshot/1", "device_name": "iPhone"])
+    let read = try await client.readDocs(doc)
+    #expect(read.docs.count == 1 && read.refused == 0 && read.docs[0].deviceId == FakeAccount.phoneDevice)
+    let other = try JSONSerialization.jsonObject(with: read.docs[0].documentUntrusted) as? [String: Any]
+    #expect(other?["device_name"] as? String == "iPhone")
+    #expect(try await client.setDocPublishing(doc, enabled: false) == false)
+    #expect(account.publishedDocs(doc) == nil)
+}
+
+@Test func decodesWhatTheAgentAnswersAboutPublishing() throws {
+    let state = try AccountState.decoder.decode(PublishState.self, from: Data("""
+        {"apps":[{"app":"example-app","history":"none","seq":12,"state":"error","published_at":"2026-12-18T10:00:00Z",
+        "message":"folder_behind"}],"docs":[{"doc":"nu9ve-projects-snapshot/1","version":3,"published_at":null,
+        "waiting":true,"due_at":"2026-12-18T10:01:00Z"}]}
+        """.utf8))
+    #expect(state.apps[0].state == .error && state.apps[0].seq == 12 && state.apps[0].message == "folder_behind")
+    #expect(state.docs[0].waiting && state.docs[0].dueAt == "2026-12-18T10:01:00Z" && state.docs[0].publishedAt == nil)
+    // From the module alone (without the agent's fields).
+    let bare = try AccountState.decoder.decode(PublishState.self, from: Data(#"{"docs":[{"doc":"a/1","version":0}]}"#.utf8))
+    #expect(bare.apps.isEmpty && !bare.docs[0].waiting)
+    let sync = try AccountState.decoder.decode(SyncState.self, from: Data("""
+        {"enabled":true,"feeds":[],"published":[{"app":"example-app","published":false,"error":"no_device"}],
+        "publish_error":{"code":"no_device","message":"no device.json"}}
+        """.utf8))
+    #expect(sync.published[0].error == "no_device" && sync.publishError?.code == "no_device")
+}

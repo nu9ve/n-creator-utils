@@ -159,8 +159,13 @@ public struct SyncState: Decodable, Sendable, Equatable {
     public let lastPollAt: String?
     public let nextPollAt: String?
     public let feeds: [SyncFeed]
+    /// What the last pass published (agent 0.14.0, §5.4): one line per app turned on.
+    public let published: [SyncPublished]
+    /// The publishing of the last pass failed whole (its code and message), or nil.
+    public let publishError: AccountError?
 
-    enum CodingKeys: String, CodingKey { case enabled, lastPollAt, nextPollAt, feeds }
+    enum CodingKeys: String, CodingKey { case enabled, lastPollAt, nextPollAt, feeds, published, publishError }
+    struct Failure: Decodable { let code: String; let message: String? }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -168,6 +173,9 @@ public struct SyncState: Decodable, Sendable, Equatable {
         lastPollAt = try c.decodeIfPresent(String.self, forKey: .lastPollAt)
         nextPollAt = try c.decodeIfPresent(String.self, forKey: .nextPollAt)
         feeds = try c.decodeIfPresent([SyncFeed].self, forKey: .feeds) ?? []
+        published = try c.decodeIfPresent([SyncPublished].self, forKey: .published) ?? []
+        publishError = try c.decodeIfPresent(Failure.self, forKey: .publishError)
+            .map { AccountError(code: $0.code, message: $0.message ?? "") }
     }
 }
 

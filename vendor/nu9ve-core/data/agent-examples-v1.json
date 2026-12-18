@@ -1,7 +1,7 @@
 {
   "contract": "contracts/nu9ve-agent-v1.md",
   "regenerate": "python3 -I scripts/agent-examples.py",
-  "note": "folders: §1; files: agent.json, problem null means valid (§2); version_order: oldest first (§3); actions: what an installer carrying bundled does over installed (§3); auto: what install --auto does (§3.1), with suite_teams; states: what an app sees (§5).",
+  "note": "folders: §1; files: agent.json, problem null means valid (§2); version_order: oldest first (§3); actions: what an installer carrying bundled does over installed (§3); auto: what install --auto does (§3.1), with suite_teams; states: what an app sees (§5); cloud_publish: document names and when a document goes out (§5.4), in seconds.",
   "folders": [
     {
       "platform": "macos",
@@ -499,5 +499,106 @@
       "bundled": null,
       "state": "running"
     }
-  ]
+  ],
+  "cloud_publish": {
+    "every_seconds": 60,
+    "docs": [
+      {
+        "doc": "nu9ve-projects-snapshot/1",
+        "valid": true
+      },
+      {
+        "doc": "example-doc/12",
+        "valid": true
+      },
+      {
+        "doc": "a.b-c/123456",
+        "valid": true
+      },
+      {
+        "doc": "x/0",
+        "valid": true
+      },
+      {
+        "doc": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1",
+        "valid": true
+      },
+      {
+        "doc": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1",
+        "valid": false
+      },
+      {
+        "doc": "Example/1",
+        "valid": false
+      },
+      {
+        "doc": "9doc/1",
+        "valid": false
+      },
+      {
+        "doc": "doc",
+        "valid": false
+      },
+      {
+        "doc": "doc/",
+        "valid": false
+      },
+      {
+        "doc": "doc/1234567",
+        "valid": false
+      },
+      {
+        "doc": "doc/1/2",
+        "valid": false
+      },
+      {
+        "doc": "doc/v1",
+        "valid": false
+      },
+      {
+        "doc": "../doc/1",
+        "valid": false
+      },
+      {
+        "doc": "doc_x/1",
+        "valid": false
+      },
+      {
+        "doc": "",
+        "valid": false
+      }
+    ],
+    "turns": [
+      {
+        "name": "never published: now",
+        "last_sent": null,
+        "now": 0,
+        "wait_until": null
+      },
+      {
+        "name": "published 10 s ago: waits until its minute ends",
+        "last_sent": 0,
+        "now": 10,
+        "wait_until": 60
+      },
+      {
+        "name": "published 59 s ago: waits one second",
+        "last_sent": 0,
+        "now": 59,
+        "wait_until": 60
+      },
+      {
+        "name": "published a minute ago: now",
+        "last_sent": 0,
+        "now": 60,
+        "wait_until": null
+      },
+      {
+        "name": "published long ago: now",
+        "last_sent": 0,
+        "now": 86400,
+        "wait_until": null
+      }
+    ]
+  }
 }

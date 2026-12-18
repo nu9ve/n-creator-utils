@@ -6,6 +6,9 @@
 //! and when an app asks (`cloud_sync_now`). Wake is seen without the system's notification: the monotonic clock
 //! stops during sleep and the wall clock does not, so a gap between them is a sleep. The network is the set of this
 //! machine's non-loopback addresses.
+//!
+//! Since 0.13 (§5.4) the same loop publishes the documents that waited for their turn ([`super::publish`]): one
+//! thing at a time, the pass or a document, never both.
 
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -149,6 +152,9 @@ struct State {
     last_poll_at: Option<String>,
     last_reason: Option<Reason>,
     next_poll: Option<SystemTime>,
+    /// When the next waiting document goes out, and whether the loop must look at it again.
+    doc_due: Option<Instant>,
+    nudged: bool,
 }
 
 /// The loop's shared state, between the loop, `cloud_sync_now` and `cloud_sync_state`.
@@ -169,6 +175,16 @@ impl Shared {
         s.asked = true;
         self.wake.notify_all();
         true
+    }
+
+    /// A document waits until `at`: the loop publishes it then (or sooner if another was due sooner).
+    pub fn due(&self, at: Instant) {
+        let Ok(mut s) = self.state.lock() else {
+            return;
+        };
+        s.doc_due = Some(s.doc_due.map_or(at, |d| d.min(at)));
+        s.nudged = true;
+        self.wake.notify_all();
     }
 
     /// What `cloud_sync_state` adds to the module's answer.
@@ -233,10 +249,12 @@ impl Drop for Loop {
     }
 }
 
-/// Starts the loop. `pass` runs one pass and says how many replicas it changed; `post` is the notice.
+/// Starts the loop. `pass` runs one pass and says how many replicas it changed; `post` is the notice; `flush`
+/// publishes the documents whose turn came and says when the next one goes out.
 pub fn start(
     pass: impl Fn(Reason) -> Option<u64> + Send + 'static,
     post: impl Fn() + Send + 'static,
+    flush: impl Fn() -> Option<Instant> + Send + 'static,
 ) -> Loop {
     let shared = Arc::new(Shared {
         state: Mutex::new(State::default()),
@@ -245,12 +263,17 @@ pub fn start(
     let inner = shared.clone();
     let thread = std::thread::Builder::new()
         .name("cloud-sync".into())
-        .spawn(move || run(&inner, pass, post))
+        .spawn(move || run(&inner, pass, post, flush))
         .ok();
     Loop { shared, thread }
 }
 
-fn run(shared: &Shared, pass: impl Fn(Reason) -> Option<u64>, post: impl Fn()) {
+fn run(
+    shared: &Shared,
+    pass: impl Fn(Reason) -> Option<u64>,
+    post: impl Fn(),
+    flush: impl Fn() -> Option<Instant>,
+) {
     let mut reason = Some(Reason::Start);
     let mut wall = SystemTime::now();
     let mut mono = Instant::now();
@@ -266,6 +289,13 @@ fn run(shared: &Shared, pass: impl Fn(Reason) -> Option<u64>, post: impl Fn()) {
             if changed.is_some_and(|n| n > 0) {
                 post();
             }
+            // A document whose turn came during the pass goes out after it.
+            let next = flush();
+            if let Ok(mut s) = shared.state.lock()
+                && let Some(next) = next
+            {
+                s.doc_due = Some(s.doc_due.map_or(next, |d| d.min(next)));
+            }
             due = Instant::now() + EVERY;
             if let Ok(mut s) = shared.state.lock() {
                 s.running = false;
@@ -274,12 +304,16 @@ fn run(shared: &Shared, pass: impl Fn(Reason) -> Option<u64>, post: impl Fn()) {
                 s.next_poll = Some(SystemTime::now() + EVERY);
             }
         }
-        let Ok(guard) = shared.state.lock() else {
+        let Ok(mut guard) = shared.state.lock() else {
             return;
         };
-        let Ok((guard, _)) = shared
+        guard.nudged = false;
+        let wait = guard.doc_due.map_or(TICK, |at| {
+            at.saturating_duration_since(Instant::now()).min(TICK)
+        });
+        let Ok((mut guard, _)) = shared
             .wake
-            .wait_timeout_while(guard, TICK, |s| !s.stop && !s.asked)
+            .wait_timeout_while(guard, wait, |s| !s.stop && !s.asked && !s.nudged)
         else {
             return;
         };
@@ -287,7 +321,19 @@ fn run(shared: &Shared, pass: impl Fn(Reason) -> Option<u64>, post: impl Fn()) {
             return;
         }
         let asked = guard.asked;
+        let doc_due = guard.doc_due.is_some_and(|at| at <= Instant::now());
+        if doc_due {
+            guard.doc_due = None;
+        }
         drop(guard);
+        if doc_due {
+            let next = flush();
+            if let Ok(mut s) = shared.state.lock()
+                && let Some(next) = next
+            {
+                s.doc_due = Some(s.doc_due.map_or(next, |d| d.min(next)));
+            }
+        }
         let (now_wall, now_mono) = (SystemTime::now(), Instant::now());
         let gap_wall = now_wall.duration_since(wall).unwrap_or_default();
         let gap_mono = now_mono.duration_since(mono);
@@ -351,6 +397,35 @@ mod tests {
     }
 
     #[test]
+    fn a_waiting_document_goes_out_at_its_time_without_a_pass() {
+        let flushed = Arc::new(Mutex::new(Vec::new()));
+        let f = flushed.clone();
+        let lp = start(
+            |_| Some(0),
+            || {},
+            move || {
+                f.lock().unwrap().push(Instant::now());
+                None
+            },
+        );
+        let shared = lp.shared();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        // The flush after the first pass.
+        while flushed.lock().unwrap().is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let at = Instant::now() + Duration::from_millis(300);
+        shared.due(at);
+        while flushed.lock().unwrap().len() < 2 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        drop(lp);
+        let flushed = flushed.lock().unwrap();
+        assert_eq!(flushed.len(), 2);
+        assert!(flushed[1] >= at);
+    }
+
+    #[test]
     fn a_pass_runs_at_start_and_when_asked_and_posts_when_something_changed() {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let posts = Arc::new(Mutex::new(0));
@@ -361,6 +436,7 @@ mod tests {
                 Some(if why == Reason::Asked { 1 } else { 0 })
             },
             move || *p.lock().unwrap() += 1,
+            || None,
         );
         let shared = lp.shared();
         let deadline = Instant::now() + Duration::from_secs(5);
