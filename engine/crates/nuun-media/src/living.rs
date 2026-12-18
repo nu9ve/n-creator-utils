@@ -430,6 +430,7 @@ pub fn apply(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value
     apply_with(home, backend, params, &|_, _| Ok(()))
 }
 
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn apply_cancellable(
     home: &Path,
     backend: &dyn Backend,
@@ -1065,13 +1066,9 @@ mod tests {
             ),
         )
         .unwrap();
-        let gz = std::process::Command::new("/usr/bin/gzip")
-            .arg("-nc")
-            .arg(&xml)
-            .output()
-            .unwrap();
-        assert!(gz.status.success());
-        std::fs::write(project.join("song.als"), gz.stdout).unwrap();
+        // A stored-block gzip: the same file on every platform, read by `gzip -dc` or by `GZipStream`.
+        let gz = crate::ableton::gzip_stored(&std::fs::read(&xml).unwrap());
+        std::fs::write(project.join("song.als"), gz).unwrap();
         let report = &review_of(&s, "projects").unwrap()["ableton"];
         assert_eq!(report["sets"], 1);
         assert_eq!(report["missing"], 1);

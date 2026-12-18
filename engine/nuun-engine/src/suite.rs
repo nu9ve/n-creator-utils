@@ -238,6 +238,8 @@ fn peer_uid(stream: &std::os::unix::net::UnixStream) -> Option<u32> {
 }
 
 /// The served socket and its record. Dropping it (or `stop`) removes the record if it is still this engine's.
+/// Windows builds it never: its named pipe is not written yet (`start` answers `None` there).
+#[cfg_attr(not(unix), allow(dead_code))]
 pub struct Served {
     registration: nu9ve_ipc::Registration,
     socket: PathBuf,

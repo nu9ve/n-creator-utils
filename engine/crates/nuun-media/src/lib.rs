@@ -1,7 +1,8 @@
 //! nüün's media domain in Rust, ported method by method from `media/` (Rust analysis §7, bitácora history).
 //! Read and write operations share the catalog and on-disk protocol with Python.
 
-#[cfg(target_os = "macos")]
+// Ableton sets: gzip through `/usr/bin/gzip` on Unix and through .NET's GZipStream (checked against the gzip
+// trailer) on Windows. Living collections report their external samples with it on both.
 mod ableton;
 pub mod accumulations;
 pub mod action;
@@ -32,7 +33,6 @@ mod interrupt;
 pub mod items;
 pub mod layout;
 pub mod links;
-#[cfg(target_os = "macos")]
 pub mod living;
 pub mod mission_review;
 pub mod missions;

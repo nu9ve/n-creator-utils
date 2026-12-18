@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn living_record(catalog: &Catalog, reference: &Value) -> Result<Value> {
     let id = text(reference, "id");
     require(
@@ -31,13 +31,13 @@ fn started(catalog: &Catalog, plan: &Value) -> Result<bool> {
         return Ok(false);
     }
     if plan["schema"] == "nuun-save-all-living/1" {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         return match living_record(catalog, plan) {
             Ok(record) => Ok(record["state"] == "completed"),
             Err(error) if error.code == "plan_changed" => Ok(false),
             Err(error) => Err(error),
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", windows)))]
         return Err(Error::new("not_ported", "Folder backups require macOS"));
     }
     Ok(!catalog
@@ -221,7 +221,7 @@ pub fn save_draft(home: &Path, params: &Value) -> Result<Value> {
         } else {
             let plan = document(&params["document"])?;
             if plan["schema"] == "nuun-save-all-living/1" {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 living_record(&catalog, &plan)?;
                 require(
                     !started(&catalog, &plan)?,
@@ -331,7 +331,7 @@ pub fn review(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Valu
             ids.push(json!({"id": checked["id"], "digest": checked["digest"], "source": record["name"], "kind": "work"}));
             continue;
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if plan["schema"] == "nuun-save-all-living/1" {
             let stored = living_record(&catalog, &plan)?;
             require(
@@ -565,7 +565,7 @@ pub fn apply(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value
 }
 
 fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     let _cancel = crate::interrupt::Cancel::install()?;
     let _batch = draft_lock(home)?;
     let reviewed = review(home, backend, params)?;
@@ -597,7 +597,7 @@ fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
         .flatten()
         .zip(reviewed["plans"].as_array().into_iter().flatten())
     {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if crate::interrupt::cancelled() {
             break;
         }
@@ -613,7 +613,7 @@ fn apply_batch(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Val
                 crate::delivery::deliver_reviewed(home, backend, &plan)?;
                 Ok(json!({"state":"completed"}))
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             Some("living") => crate::living::apply_cancellable(
                 home,
                 backend,
@@ -819,7 +819,7 @@ mod tests {
         assert!(std::fs::metadata(s.home.join(DRAFT)).unwrap().len() < 4096);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn folder_backup_uses_saved_owner_plan_and_keeps_source() {
         let s = setup();

@@ -4,7 +4,6 @@ use crate::suite_device::{self, OS, name};
 use crate::tree::Root;
 use crate::volumes::{Backend, normalize};
 use nu9ve_json::{Error, Result, require};
-use nu9ve_volumes::fs;
 use nu9ve_volumes::marker::{self as rules, Observation};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -291,7 +290,7 @@ pub fn register(
         // The directory itself is the advisory lock for cooperating publishers on macOS exFAT.
         #[cfg(target_os = "macos")]
         let _publication = {
-            let fd = std::fs::File::open(&dir).map_err(|e| fs::io_error(e, &dir))?;
+            let fd = std::fs::File::open(&dir).map_err(|e| nu9ve_volumes::fs::io_error(e, &dir))?;
             fd.try_lock()
                 .map_err(|e| Error::new("volume_busy", e.to_string()))?;
             fd

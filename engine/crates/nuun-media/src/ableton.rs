@@ -2,7 +2,9 @@ use crate::tree::Root;
 use nu9ve_json::{Error, Result, require};
 use regex::bytes::Regex;
 use serde_json::{Value, json};
-use std::io::{Read, Write};
+use std::io::Read;
+#[cfg(not(windows))]
+use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -25,6 +27,12 @@ fn decode(root: &Root, path: &str) -> Result<Vec<u8>> {
             String::from_utf8_lossy(&header[..n])
         ),
     )?;
+    gunzip(header, file)
+}
+
+/// The system's gzip, fed from a thread while the output is read up to `LIMIT`.
+#[cfg(not(windows))]
+fn gunzip(header: [u8; 2], mut file: std::fs::File) -> Result<Vec<u8>> {
     let mut child = Command::new("/usr/bin/gzip")
         .arg("-dc")
         .env_remove("GZIP")
@@ -64,6 +72,120 @@ fn decode(root: &Root, path: &str) -> Result<Vec<u8>> {
     })
 }
 
+/// Windows has no gzip of its own: Windows PowerShell 5.1 (in every Windows 10 and 11) decompresses with .NET's
+/// `GZipStream`, and nothing else is installed. That reader can end quietly on a truncated stream, so the result
+/// counts only when it matches the gzip trailer (CRC-32 and length of the data, RFC 1952 §2.3.1): a truncated,
+/// damaged or multi-member set is reported unreadable, as `gzip -dc` fails on it.
+#[cfg(windows)]
+fn gunzip(header: [u8; 2], file: std::fs::File) -> Result<Vec<u8>> {
+    use std::io::Write;
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const SCRIPT: &str = "$ErrorActionPreference='Stop';try{$i=[Console]::OpenStandardInput();\
+        $o=[Console]::OpenStandardOutput();\
+        $g=New-Object System.IO.Compression.GZipStream($i,[System.IO.Compression.CompressionMode]::Decompress);\
+        $g.CopyTo($o);$o.Flush();exit 0}catch{exit 1}";
+    let mut compressed = header.to_vec();
+    file.take(LIMIT + 1)
+        .read_to_end(&mut compressed)
+        .map_err(io)?;
+    require(
+        compressed.len() as u64 <= LIMIT,
+        "invalid_request",
+        "Set too large",
+    )?;
+    // 10 bytes of header, at least an empty deflate block, and the 8-byte trailer.
+    require(
+        compressed.len() >= 20,
+        "internal_error",
+        "Invalid or truncated Ableton gzip",
+    )?;
+    let tail = &compressed[compressed.len() - 8..];
+    let crc = u32::from_le_bytes([tail[0], tail[1], tail[2], tail[3]]);
+    let size = u32::from_le_bytes([tail[4], tail[5], tail[6], tail[7]]);
+    let system = std::env::var_os("SystemRoot")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows"));
+    let mut child = Command::new(system.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
+        .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(io)?;
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = child.stdout.take().unwrap().take(LIMIT + 1);
+    std::thread::scope(|scope| {
+        let input = &compressed;
+        let feed = scope.spawn(move || stdin.write_all(input));
+        let mut data = Vec::new();
+        let read = stdout.read_to_end(&mut data);
+        if read.is_err() || data.len() as u64 > LIMIT {
+            let _ = child.kill();
+        }
+        drop(stdout);
+        let status = child.wait().map_err(io)?;
+        let fed = feed.join().expect("gzip input thread");
+        read.map_err(io)?;
+        require(
+            data.len() as u64 <= LIMIT,
+            "invalid_request",
+            "Set too large",
+        )?;
+        require(
+            status.success() && data.len() as u32 == size && crc32(&data) == crc,
+            "internal_error",
+            "Invalid or truncated Ableton gzip",
+        )?;
+        fed.map_err(io)?;
+        Ok(data)
+    })
+}
+
+/// CRC-32 of gzip (IEEE 802.3, reflected, RFC 1952 §8).
+#[cfg(any(windows, test))]
+fn crc32(data: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for (n, entry) in table.iter_mut().enumerate() {
+        let mut c = n as u32;
+        for _ in 0..8 {
+            c = if c & 1 == 1 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
+        }
+        *entry = c;
+    }
+    !data.iter().fold(!0u32, |c, &byte| {
+        table[((c ^ u32::from(byte)) & 0xff) as usize] ^ (c >> 8)
+    })
+}
+
+/// A valid gzip of `data` with stored (uncompressed) deflate blocks, for tests on every platform.
+#[cfg(test)]
+pub(crate) fn gzip_stored(data: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
+    let chunks: Vec<&[u8]> = if data.is_empty() {
+        vec![data]
+    } else {
+        data.chunks(65_535).collect()
+    };
+    for (i, chunk) in chunks.iter().enumerate() {
+        // BFINAL on the last block, BTYPE 00 (stored); the rest of that byte is padding.
+        out.push(u8::from(i + 1 == chunks.len()));
+        let len = chunk.len() as u16;
+        out.extend(len.to_le_bytes());
+        out.extend((!len).to_le_bytes());
+        out.extend_from_slice(chunk);
+    }
+    out.extend(crc32(data).to_le_bytes());
+    out.extend((data.len() as u32).to_le_bytes());
+    out
+}
+
 fn io(error: std::io::Error) -> Error {
     Error::new("internal_error", error.to_string())
 }
@@ -79,7 +201,10 @@ pub(crate) fn references(
         format!("Ableton folder not found: {}", root.display()),
     )?;
     let tree = Root::open(root)?;
-    let pattern = if absolute_only {
+    // An absolute path is `/…` on a Mac and `C:/…` or `C:\…` in a set saved on Windows.
+    let pattern = if absolute_only && cfg!(windows) {
+        r#"(?i-u)Value="((?:/|[a-z]:[\\/])[^"]*\.(?:wav|aif|aiff|mp3|flac|m4a|ogg|alac|mid|midi))""#
+    } else if absolute_only {
         r#"(?i-u)Value="(/[^"]*\.(?:wav|aif|aiff|mp3|flac|m4a|ogg|alac|mid|midi))""#
     } else {
         r#"(?i-u)Value="([^"]*\.(?:wav|aif|aiff|mp3|flac|m4a|ogg|alac))""#
