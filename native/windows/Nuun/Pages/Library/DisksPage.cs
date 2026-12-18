@@ -25,6 +25,8 @@ public static class DisksPage
 
     public static UIElement Build(AppState state, MainWindow shell)
     {
+        // A `nuun://show?view=disks&target=…` opens on the disk and folder it asked for, once.
+        if (shell.TakeDiskRequest() is { } asked) DisksModel.Open(asked.Target, asked.Path, state);
         var content = new Border();
         var footer = new Border();
         var view = new View(state, shell, content, footer);

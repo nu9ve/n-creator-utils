@@ -258,14 +258,26 @@ public static class FlowPanels
 
     // ----- Tandas -----
 
-    /// <summary>Tandas, read only: the engine applies them on macOS for now; here they are seen and planned there.</summary>
+    /// <summary>
+    /// Tandas: <see cref="MusicPanel"/> reviews, copies and backs up (with «Destinos de música»), drawn again when it
+    /// says it changed. While it reads, or where the engine does not apply them, the batches are listed read only.
+    /// </summary>
     static PanelBody Music(MainWindow shell)
     {
         var batches = CatchUpState.Batches ?? Array.Empty<JsonNode?>();
-        var rows = batches.Select(batch => (Func<UIElement>)(() => Row("\uE8D6", "muted",
+        UIElement Full()
+        {
+            var host = new Border();
+            void Draw() => host.Child = MusicPanel.Build(shell.State, shell) ?? Summary();
+            void OnChanged() => host.DispatcherQueue.TryEnqueue(Draw);
+            host.Loaded += (_, _) => { MusicPanel.Changed += OnChanged; Draw(); };
+            host.Unloaded += (_, _) => MusicPanel.Changed -= OnChanged;
+            Draw();
+            return host;
+        }
+        UIElement Summary() => UI.Column(Space.S4, batches.Select(batch => (UIElement)Row("\uE8D6", "muted",
             J.S(batch, "name") is { Length: > 0 } name ? name : CatchUpItems.LastName(J.S(batch, "folder")),
-            $"{J.Arr(batch, "files").Count} archivos · {J.S(batch, "state")}"))).ToList();
-        var note = Line("Las tandas se aplican desde macOS por ahora; aquí sólo se ven.");
-        return new PanelBody("Tandas", batches.Count, [UI.Button("Ver en Flujos", () => shell.Navigate("flows"))], rows, "Sin tandas por revisar.", note);
+            $"{J.Arr(batch, "files").Count} archivos · {J.S(batch, "state")}")).ToArray());
+        return new PanelBody("Tandas", batches.Count, [UI.Button("Ver en Flujos", () => shell.Navigate("flows"))], [Full], "Sin tandas por revisar.");
     }
 }

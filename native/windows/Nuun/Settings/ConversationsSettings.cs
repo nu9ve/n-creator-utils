@@ -181,7 +181,7 @@ static class ConversationsSettings
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, IsEnabled = mode is "suggest" or "auto", MinWidth = 140,
         };
         AutomationProperties.SetName(every, "Cada cuántos días");
-        every.ValueChanged += (_, args) =>
+        every.ValueChanged += (box, args) =>
         {
             if (double.IsNaN(args.NewValue)) return;
             var chosen = (int)Math.Clamp(Math.Round(args.NewValue), 1, 365);

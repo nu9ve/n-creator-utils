@@ -125,6 +125,18 @@ public static class DisksModel
         Notify();
     }
 
+    /// <summary>
+    /// The disk and folder a `nuun://show` asked for (<see cref="MainWindow.TakeDiskRequest"/>). An unknown disk falls
+    /// back to the preferred one when the overview is read, and a folder no longer indexed to the disk's root.
+    /// </summary>
+    public static void Open(string target, string path, AppState state)
+    {
+        Select(target, reload: false);
+        FolderPath = path;
+        if (Loaded) _ = LoadTreeAsync(state);
+        Notify();
+    }
+
     public static void Select(string? id, bool reload, AppState? state = null)
     {
         TargetId = id;
