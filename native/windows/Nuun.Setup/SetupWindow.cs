@@ -10,6 +10,7 @@ using Nu9ve.Shell;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
+using Nuun.Core.Localization;
 using Polygon = Microsoft.UI.Xaml.Shapes.Polygon;
 using Rectangle = Microsoft.UI.Xaml.Shapes.Rectangle;
 
@@ -37,7 +38,7 @@ public sealed partial class SetupWindow : Window
     public SetupWindow(InstallerArguments arguments)
     {
         this.arguments = arguments;
-        Title = "Instalar nüün";
+        Title = Loc.T("Instalar nüün");
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "nuun.ico"));
         if (ThemeSkinInfo.FromId(arguments.Skin) is { } skin)
             ThemeService.Current.Update(ThemeService.Current.Preferences with { Skin = skin });
@@ -110,12 +111,12 @@ public sealed partial class SetupWindow : Window
         contacts.HorizontalAlignment = HorizontalAlignment.Left;
         AutomationProperties.SetAccessibilityView(contacts, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         header.Children.Add(contacts);
-        var brand = UI.Column(0, UI.Text("nüün", TextRole.Display, 34), UI.Text($"Instalador · {Version}", TextRole.Muted, 12));
+        var brand = UI.Column(0, UI.Text("nüün", TextRole.Display, 34), UI.Text(Loc.F("Instalador · {0}", Version), TextRole.Muted, 12));
         brand.Margin = new Thickness(76, 22, 0, 0);
         header.Children.Add(brand);
         // Windows order and place: minimize, then close, at the top right.
-        var buttons = UI.Row(4, WindowButton("", "Minimizar", () => (AppWindow.Presenter as OverlappedPresenter)?.Minimize()),
-            WindowButton("", "Cerrar instalador", () => { installing?.Cancel(); Close(); }));
+        var buttons = UI.Row(4, WindowButton("", Loc.T("Minimizar"), () => (AppWindow.Presenter as OverlappedPresenter)?.Minimize()),
+            WindowButton("", Loc.T("Cerrar instalador"), () => { installing?.Cancel(); Close(); }));
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         buttons.VerticalAlignment = VerticalAlignment.Top;
         buttons.Margin = new Thickness(0, 12, 14, 0);
@@ -153,18 +154,18 @@ public sealed partial class SetupWindow : Window
         if (installing is not null) return;
         var theme = ThemeService.Current;
         var facts = UI.Column(6,
-            Fact("", "Qué", arguments.Demo ? $"nüün {Version} · demostración: sin paquete, no se instala nada" : $"nüün · {Path.GetFileName(arguments.Package)}"),
-            Fact("", "Dónde", "Paquete MSIX para tu usuario. Se desinstala desde Configuración → Aplicaciones."),
-            Fact("", "Tus datos", "%LOCALAPPDATA%\\nuun. Desinstalar no borra el catálogo ni tus preferencias."),
-            Fact("", "Permisos", "No pide administrador. Confiar un certificado de desarrollo es un paso aparte."),
-            Fact("", "Atribuciones", "Windows App SDK y .NET (MIT, Microsoft)."));
+            Fact("", Loc.T("Qué"), arguments.Demo ? Loc.F("nüün {0} · demostración: sin paquete, no se instala nada", Version) : $"nüün · {Path.GetFileName(arguments.Package)}"),
+            Fact("", Loc.T("Dónde"), Loc.T("Paquete MSIX para tu usuario. Se desinstala desde Configuración → Aplicaciones.")),
+            Fact("", Loc.T("Tus datos"), Loc.T("%LOCALAPPDATA%\\nuun. Desinstalar no borra el catálogo ni tus preferencias.")),
+            Fact("", Loc.T("Permisos"), Loc.T("No pide administrador. Confiar un certificado de desarrollo es un paso aparte.")),
+            Fact("", Loc.T("Atribuciones"), Loc.T("Windows App SDK y .NET (MIT, Microsoft).")));
         var skins = UI.Row(4);
         foreach (var skin in ThemeSkinInfo.All)
             skins.Children.Add(UI.Toggle(skin.Name(), theme.Preferences.Skin == skin, () => theme.Update(theme.Preferences with { Skin = skin })));
-        var content = UI.Column(14, facts, UI.Column(6, UI.Text("El instalador se viste como la app", TextRole.Label), skins));
-        var install = UI.Button(arguments.Demo ? "Ver demostración" : "Instalar", () => _ = InstallAsync(), prominent: true, glyph: "");
+        var content = UI.Column(14, facts, UI.Column(6, UI.Text(Loc.T("El instalador se viste como la app"), TextRole.Label), skins));
+        var install = UI.Button(arguments.Demo ? Loc.T("Ver demostración") : Loc.T("Instalar"), () => _ = InstallAsync(), prominent: true, glyph: "");
         install.AccessKey = "I";
-        var cancel = UI.Button("Cancelar", Close);
+        var cancel = UI.Button(Loc.T("Cancelar"), Close);
         cancel.AccessKey = "C";
         var actions = UI.Row(8, cancel, install);
         body.Child = Page(content, actions);
@@ -179,17 +180,17 @@ public sealed partial class SetupWindow : Window
     {
         if (arguments.Problem(File.Exists) is { } problem) { Finish(new(InstallerExit.InvalidArguments, problem)); return; }
         installing = new CancellationTokenSource();
-        var verb = UI.Text(arguments.Demo ? "Demostración: así se ve instalar" : "Instalando nüün", TextRole.Heading, 18);
-        var bar = UI.Meter(0, "Progreso de la instalación", "accent");
+        var verb = UI.Text(arguments.Demo ? Loc.T("Demostración: así se ve instalar") : Loc.T("Instalando nüün"), TextRole.Heading, 18);
+        var bar = UI.Meter(0, Loc.T("Progreso de la instalación"), "accent");
         bar.Height = 8;
         var percent = UI.Text("0 %", TextRole.Mono);
-        var note = UI.Text(arguments.Demo ? "Nada se escribe en tu equipo: no hay paquete." : "Windows instala el paquete; cancelar lo revierte.", TextRole.Muted, 12);
-        body.Child = Page(UI.Column(12, verb, bar, percent, note), UI.Row(8, UI.Button("Cancelar", () => installing?.Cancel(), destructive: true)));
+        var note = UI.Text(arguments.Demo ? Loc.T("Nada se escribe en tu equipo: no hay paquete.") : Loc.T("Windows instala el paquete; cancelar lo revierte."), TextRole.Muted, 12);
+        body.Child = Page(UI.Column(12, verb, bar, percent, note), UI.Row(8, UI.Button(Loc.T("Cancelar"), () => installing?.Cancel(), destructive: true)));
         var progress = new Progress<double>(value =>
         {
             bar.Value = value;
             percent.Text = $"{value:P0}";
-            AutomationProperties.SetName(bar, $"Progreso de la instalación {value:P0}");
+            AutomationProperties.SetName(bar, Loc.F("Progreso de la instalación {0:P0}", value));
         });
         InstallResult result;
         if (arguments.Demo)
@@ -197,9 +198,9 @@ public sealed partial class SetupWindow : Window
             try
             {
                 for (var i = 1; i <= 40; i++) { await Task.Delay(60, installing.Token); ((IProgress<double>)progress).Report(i / 40.0); }
-                result = new(InstallerExit.Installed, "Demostración terminada. Con --package <nuun.msix> este botón instala de verdad.");
+                result = new(InstallerExit.Installed, Loc.T("Demostración terminada. Con --package <nuun.msix> este botón instala de verdad."));
             }
-            catch (OperationCanceledException) { result = new(InstallerExit.Cancelled, "Demostración cancelada."); }
+            catch (OperationCanceledException) { result = new(InstallerExit.Cancelled, Loc.T("Demostración cancelada.")); }
         }
         else result = await Installer.InstallAsync(arguments.Package!, progress, installing.Token);
         installing = null;
@@ -209,12 +210,12 @@ public sealed partial class SetupWindow : Window
     void Finish(InstallResult result)
     {
         var ok = result.Code == InstallerExit.Installed;
-        var title = result.Code switch { InstallerExit.Installed => "Listo", InstallerExit.Cancelled => "Cancelado", _ => "No se pudo instalar" };
+        var title = result.Code switch { InstallerExit.Installed => Loc.T("Listo"), InstallerExit.Cancelled => Loc.T("Cancelado"), _ => Loc.T("No se pudo instalar") };
         var icon = UI.Icon(ok ? "" : result.Code == InstallerExit.Cancelled ? "" : "", 28, ok ? "success" : result.Code == InstallerExit.Cancelled ? "muted" : "danger");
         var content = UI.Column(10, UI.Row(12, icon, UI.Text(title, TextRole.Heading, 20)), UI.Text(result.Message, TextRole.Body));
         var actions = ok && !arguments.Demo
-            ? UI.Row(8, UI.Button("Cerrar", Close), UI.Button("Abrir nüün", OpenApp, prominent: true))
-            : UI.Row(8, UI.Button("Volver", Welcome), UI.Button("Cerrar", Close, prominent: true));
+            ? UI.Row(8, UI.Button(Loc.T("Cerrar"), Close), UI.Button(Loc.T("Abrir nüün"), OpenApp, prominent: true))
+            : UI.Row(8, UI.Button(Loc.T("Volver"), Welcome), UI.Button(Loc.T("Cerrar"), Close, prominent: true));
         body.Child = Page(content, actions);
     }
 

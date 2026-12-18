@@ -46,6 +46,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // The installer has no Ajustes of its own: it speaks the system's language (English on an English Windows).
+        Nuun.Core.Localization.Loc.Initialize(null);
         Nu9ve.WinUI.ThemeService.Current.Install(Resources, Nuun.Core.Theme.NuunTheme.Defaults);
         window = new SetupWindow(Program.Arguments);
         window.Activate();
