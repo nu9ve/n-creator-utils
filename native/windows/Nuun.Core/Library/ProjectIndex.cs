@@ -218,10 +218,12 @@ public static class ProjectIndex
     public static string Explain(string code, string message) => code switch
     {
         "unknown_project" => "Ese proyecto ya no está en el catálogo: se volvió a leer la lista.",
-        "project_exists" or "title_exists" => "Ya hay un proyecto con ese nombre.",
-        "key_taken" or "key_used" => "Esa clave ya la usa otro proyecto: una clave usada no vuelve a servir.",
-        "invalid_key" => "La clave lleva minúsculas, números y guiones, hasta 64.",
-        "platform_unavailable" => "Esto todavía no existe en Windows.",
+        "project_conflict" => "Ya hay un proyecto con ese nombre.",
+        "invalid_tag" => "El nombre necesita al menos una letra o un número, hasta 160.",
+        "project_key_taken" => "Esa clave ya la usa otro proyecto: una clave usada no vuelve a servir.",
+        "invalid_project_key" => "La clave lleva minúsculas, números y guiones, hasta 64.",
+        "invalid_project" => "«finales» reúne entregas: no se vincula con otro proyecto.",
+        "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
         "not_ported" => "Esta versión del motor todavía no hace esto en este sistema.",
         _ => message,
     };

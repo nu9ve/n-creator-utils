@@ -277,8 +277,9 @@ public static class Tray
     /// <summary>The engine's words for an annotation or deletion it refuses.</summary>
     public static string Explain(string code, string message) => code switch
     {
-        "not_own" or "forbidden" => "Es de otra app: nüün sólo le agrega anotaciones.",
+        "not_owner" => "Es de otra app: nüün sólo le agrega anotaciones.",
         "not_found" => "Ese elemento ya no está: se volvió a leer la Bandeja.",
+        "items_unavailable" => "No se encontró la carpeta de elementos de la suite en este equipo.",
         _ => message,
     };
 }

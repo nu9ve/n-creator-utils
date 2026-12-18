@@ -167,13 +167,14 @@ public static class Jobs
             .Select(d => (J.S(d, "name"), J.I(d, "files_done"), J.I(d, "files_total"))).ToList();
 
     /// <summary>Whether a job is still running (Actividad reads it again while it does).</summary>
-    public static bool Running(JsonNode? job) => State(job) is "copying" or "cleaning_source";
+    public static bool Running(JsonNode? job) => State(job) is "planned" or "copying" or "verifying" or "cleaning" or "cleaning_source";
 
     /// <summary>The engine's words for the failures Actividad can meet.</summary>
     public static string Explain(string code, string message) => code switch
     {
         "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
-        "unknown_job" or "not_found" => "Ese job ya no está en el catálogo.",
+        "unknown_job" => "Ese job ya no está en el catálogo.",
+        "source_not_resumable" => "Ese job se recuperó de otro modo: no se reanuda.",
         "not_ported" => "Esta versión del motor todavía no hace esto en este sistema.",
         "cancelled" => "En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió.",
         _ => message,
