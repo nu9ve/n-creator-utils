@@ -3,8 +3,8 @@
 use crate::catalog::{Catalog, WritableCatalog, sql, writer_lock};
 use crate::clipper_release::Guard;
 use crate::release::checked_hash;
-use crate::retitle::{manifest_at, text, uuid};
 use crate::rules::relative;
+use crate::stalker_manifest::{manifest_at, text, uuid};
 use crate::tree::Root;
 use crate::volumes::{self, Backend};
 use nu9ve_json::{Error, Result, canonical, require};
@@ -357,7 +357,8 @@ fn apply_with(
     Ok(json!({"job_id":id,"renamed":renamed}))
 }
 
-#[cfg(test)]
+// The fixtures run Stalker's producer and Unix permissions (retitle.rs tests).
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

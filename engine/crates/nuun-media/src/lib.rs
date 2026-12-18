@@ -47,10 +47,12 @@ pub mod recovery;
 // permanent delete.
 #[cfg(windows)]
 mod recycle;
-#[cfg(unix)]
+// Renames verified bundles in place under Clipper's exclusion; on every platform (Windows: only without a Clipper
+// executable, like release and closeout).
 pub mod relayout;
 pub mod release;
 pub mod restore;
+// Both ask Stalker's producer (stalker-retitle-v1), which inherits the lock descriptors; Stalker has no Windows build.
 #[cfg(unix)]
 pub mod retitle;
 #[cfg(unix)]
@@ -62,6 +64,7 @@ pub mod settings;
 pub mod snapshot;
 pub mod sony;
 pub mod sources;
+mod stalker_manifest;
 pub mod storage;
 pub mod suggestions;
 pub mod transcripts;

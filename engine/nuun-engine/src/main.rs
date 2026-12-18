@@ -462,19 +462,21 @@ fn writes_for(
         }
         // Release and closeout take Clipper's exclusion (clipper_release.rs `Guard`). On Windows there is nothing to
         // coordinate without a Clipper executable, and with one the guard answers `platform_unavailable`; moving
-        // editorial folders to the Trash at closeout stays macOS-only (closeout.rs `trash_editor`).
+        // editorial folders to the Trash at closeout stays macOS-only (closeout.rs `trash_editor`). Relayout renames
+        // verified bundle folders in place under the same exclusion (an exclusive rename, never over a folder).
         if unix || windows {
             writes.extend([
                 "apply_release",
                 "relink_release",
                 "closure_plan",
                 "closure_apply",
+                "relayout",
             ]);
         }
-        // Stalker's retitle protocol hands it the lock descriptors (`NUUN_RETITLE_LOCK_FDS`); revisions and relayout
-        // build on the same module.
+        // Stalker's retitle protocol hands it the lock descriptors (`NUUN_RETITLE_LOCK_FDS`) and Stalker writes the
+        // manifest; revisions publish through the same producer. Stalker has no Windows build.
         if unix {
-            writes.extend(["retitle_capture", "publish_revision", "relayout"]);
+            writes.extend(["retitle_capture", "publish_revision"]);
         }
     }
     writes
@@ -901,7 +903,6 @@ impl Engine {
             "publish_revision" => {
                 nuun_media::revisions::publish(&self.home(), write_backend(platform)?, params)
             }
-            #[cfg(unix)]
             "relayout" => {
                 nuun_media::relayout::apply(&self.home(), write_backend(platform)?, params)
             }

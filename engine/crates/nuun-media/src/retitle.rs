@@ -4,23 +4,14 @@ use crate::catalog::{Catalog, OperationLock, WritableCatalog, sql, writer_lock};
 use crate::clipper_release::Guard;
 use crate::integrations::{Integrations, STALKER_CAPABILITY};
 use crate::volumes::{Backend, truthy};
-use nu9ve_json::{Error, Result, digest, hex, require};
+use nu9ve_json::{Error, Result, digest, require};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::os::fd::AsRawFd;
 use std::path::{Component, Path};
 use std::time::Duration;
 
-pub(crate) fn text<'a>(value: &'a Value, key: &str) -> &'a str {
-    value[key].as_str().unwrap_or_default()
-}
-
-pub(crate) fn uuid(value: &Value) -> Result<String> {
-    value
-        .as_str()
-        .and_then(crate::captures::python_uuid)
-        .ok_or_else(|| Error::new("internal_error", "badly formed hexadecimal UUID string"))
-}
+// On every platform for relayout; revisions keeps importing them from here.
+pub(crate) use crate::stalker_manifest::{manifest_at, text, uuid};
 
 pub(crate) fn is_sha(value: &Value) -> bool {
     value.as_str().is_some_and(|sha| {
@@ -41,25 +32,6 @@ pub(crate) fn validate_project(project: &Value) -> Result<()> {
         "invalid_request",
         "project must be {version:1,name,country}",
     )
-}
-
-pub(crate) fn manifest_at(path: &Path) -> Result<(Value, String)> {
-    let raw = crate::tree::read_bytes(path, "manifest.json", 1024 * 1024)?.ok_or_else(|| {
-        Error::new(
-            "invalid_bundle",
-            "Requires a completed supported Stalker session",
-        )
-    })?;
-    let value: Value = serde_json::from_slice(&raw)
-        .map_err(|error| Error::new("internal_error", error.to_string()))?;
-    require(
-        value["producer"] == "stalker"
-            && matches!(value["schemaVersion"].as_u64(), Some(1..=3))
-            && value["status"] == "completed",
-        "invalid_bundle",
-        "Requires a completed supported Stalker session",
-    )?;
-    Ok((value, hex(&Sha256::digest(&raw))))
 }
 
 pub(crate) fn unchanged_except_project(before: &Value, after: &Value) -> bool {
@@ -375,6 +347,8 @@ fn retitle_with(
 pub(crate) mod tests {
     use super::*;
     use crate::volumes::test_backend::{Setup, setup};
+    use nu9ve_json::hex;
+    use sha2::{Digest, Sha256};
     use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
