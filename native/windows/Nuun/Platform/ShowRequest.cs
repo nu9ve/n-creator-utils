@@ -8,7 +8,7 @@ namespace Nuun.Platform;
 public sealed record ShowRequest(string View, string? Query = null, string? Target = null, string? Path = null, string? Note = null)
 {
     public const string Scheme = "nuun";
-    public static readonly IReadOnlyList<string> Views = ["home", "ingest", "flows", "projects", "files", "disks", "controllers", "activity", "settings"];
+    public static readonly IReadOnlyList<string> Views = (string[])["home", "ingest", "flows", "projects", "files", "disks", "controllers", "activity", "settings"];
     const int MaxQuery = 300, MaxTarget = 200, MaxPath = 1024, MaxNote = 300;
     static readonly string[] Names = ["view", "query", "target", "path", "note"];
 

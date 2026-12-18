@@ -218,22 +218,22 @@ public static class FlowCatalog
                 FlowMaturity.ToValidate, Stages("camera"))
             {
                 Disks = mediaDisks,
-                Gaps = [Loc.T("Guardar con una SD real en el día a día (puerta física de release)"), Loc.T("Cobertura del EDICION contra el respaldo"), Physical],
+                Gaps = (string[])[Loc.T("Guardar con una SD real en el día a día (puerta física de release)"), Loc.T("Cobertura del EDICION contra el respaldo"), Physical],
             },
             new("stalker", FlowWords.Glyph("record.circle"), Loc.T("Capturas Stalker"),
                 Loc.T("Sesiones terminadas, siempre como bundle completo. El original local se libera sólo si Clipper confirma que puede seguir sin él."),
                 FlowMaturity.InUse, Stages("stalker"))
             {
                 Disks = mediaDisks,
-                Gaps = [Loc.T("Silenciar los sonidos mientras Stalker graba (decisión pendiente)"),
+                Gaps = (string[])[Loc.T("Silenciar los sonidos mientras Stalker graba (decisión pendiente)"),
                         Loc.T("En Windows: Stalker no graba aquí todavía; sin biblioteca de capturas no hay sesiones que guardar")],
             },
             new("finals", FlowWords.Glyph("checkmark.seal"), Loc.T("Finales"),
                 Loc.T("Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar."),
                 FlowMaturity.ToValidate, Stages("finals"))
             {
-                Disks = [new FlowDisk(workId, Loc.T("Finales")), new FlowDisk(archiveId, Loc.T("Respaldo"))],
-                Gaps = [Loc.T("Aceptación física del respaldo y la liberación de publicados"),
+                Disks = (FlowDisk[])[new FlowDisk(workId, Loc.T("Finales")), new FlowDisk(archiveId, Loc.T("Respaldo"))],
+                Gaps = (string[])[Loc.T("Aceptación física del respaldo y la liberación de publicados"),
                         Loc.T("En Windows: «Mover al respaldo…» se revisa y aplica como recorrido de un paso; falta recorrerlo en ventana"),
                         Loc.T("En Windows: el cierre sólo sin Clipper configurado; el retiro de Clipper y la hoja para elegir entregas siguen en la Mac")],
             },
@@ -241,8 +241,8 @@ public static class FlowCatalog
                 Loc.T("Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo."),
                 FlowMaturity.ToValidate, Stages("music"))
             {
-                Disks = [new FlowDisk("", Loc.T("Trabajo de música")), new FlowDisk("", Loc.T("Respaldo de música"))],
-                Gaps = [Loc.T("Aplicar una tanda real con el SSD de música y comprobar la Papelera"),
+                Disks = (FlowDisk[])[new FlowDisk("", Loc.T("Trabajo de música")), new FlowDisk("", Loc.T("Respaldo de música"))],
+                Gaps = (string[])[Loc.T("Aplicar una tanda real con el SSD de música y comprobar la Papelera"),
                         Loc.T("Primer respaldo real de la carpeta de trabajo y una segunda pasada sin cambios"),
                         Loc.T("Respaldo automático al conectar: hoy se revisa y se aplica desde «Poner al día»"),
                         Loc.T("Probar una URL por descargador y abrir enlaces con dos perfiles de Brave"),
@@ -252,15 +252,15 @@ public static class FlowCatalog
                 Loc.T("Las conversaciones de agentes se respaldan en el disco activo, sólo lo nuevo, y opcionalmente se mantiene una copia de trabajo en un SSD portable."),
                 FlowMaturity.ToValidate, Stages("conversations"))
             {
-                Disks = [new FlowDisk(conversationArchive, Loc.T("Respaldo de conversaciones")), new FlowDisk(conversationWorking, Loc.T("Copia de conversaciones"))],
-                Gaps = [Loc.T("Aceptar la tarjeta de conversaciones en ventana en la M4"),
+                Disks = (FlowDisk[])[new FlowDisk(conversationArchive, Loc.T("Respaldo de conversaciones")), new FlowDisk(conversationWorking, Loc.T("Copia de conversaciones"))],
+                Gaps = (string[])[Loc.T("Aceptar la tarjeta de conversaciones en ventana en la M4"),
                         Loc.T("En Windows: «Respaldar ahora» y la exportación corren como recorrido de un paso; falta verlos en ventana")],
             },
             new("workcopy", FlowWords.Glyph("arrow.triangle.2.circlepath"), Loc.T("Copias entre discos"),
                 Loc.T("Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado."),
                 FlowMaturity.ToValidate, Stages("workcopy"))
             {
-                Gaps = [Loc.T("Medir un plan incremental con miles de archivos y pocos nuevos"),
+                Gaps = (string[])[Loc.T("Medir un plan incremental con miles de archivos y pocos nuevos"),
                         Loc.T("En Windows: las sugerencias de la suite que eligen los discos (agente en named pipe, W6)")],
             },
             new("photos", FlowWords.Glyph("photo"), Loc.T("Fotos"),
@@ -268,28 +268,28 @@ public static class FlowCatalog
                 FlowMaturity.ToValidate, Stages("photos"))
             {
                 Disks = mediaDisks,
-                Gaps = [Loc.T("Sólo vista previa: falta una tarjeta de fotos real")],
+                Gaps = (string[])[Loc.T("Sólo vista previa: falta una tarjeta de fotos real")],
             },
             new("audio", FlowWords.Glyph("waveform"), Loc.T("Audio grabado"),
                 Loc.T("Una grabadora como la H6 pide su disco de audio; sin él hay que confirmar la excepción para esa operación."),
                 FlowMaturity.ToValidate, Stages("audio"))
             {
-                Disks = [new FlowDisk(archiveId, Loc.T("Respaldo"))],
-                Gaps = [Loc.T("Sólo fixtures: falta una tarjeta H6 real y SONIDO")],
+                Disks = (FlowDisk[])[new FlowDisk(archiveId, Loc.T("Respaldo"))],
+                Gaps = (string[])[Loc.T("Sólo fixtures: falta una tarjeta H6 real y SONIDO")],
             },
             new("drone", FlowWords.Glyph("airplane"), Loc.T("Dron y misiones"),
                 Loc.T("El dispositivo se reconoce por su EXIF, nunca por la marca o la carpeta. Las fotos de una misión van a su sesión y su JPG a Atlas; la tarjeta se libera sólo si el registro de misiones cubre todas sus fotos."),
                 FlowMaturity.ToValidate, Stages("drone"))
             {
                 Disks = mediaDisks,
-                Gaps = [Loc.T("Atlas aún no lee el handoff"), Loc.T("En Windows: incorporar los exports de misiones (missions_incorporate)"), Physical],
+                Gaps = (string[])[Loc.T("Atlas aún no lee el handoff"), Loc.T("En Windows: incorporar los exports de misiones (missions_incorporate)"), Physical],
             },
             new("living", FlowWords.Glyph("folder.badge.gearshape"), Loc.T("Carpetas vivas"),
                 Loc.T("Producción y samples que cambian: copiar sólo lo nuevo, sin renombrar, sin limpiar el origen y sin propagar borrados. El motor ya lo hace; mix y conversaciones lo usan."),
                 FlowMaturity.ToValidate, Stages("living"))
             {
-                Disks = [new FlowDisk(archiveId, Loc.T("Respaldo de carpetas vivas"))],
-                Gaps = [Loc.T("Elegir y registrar una carpeta desde la app (hoy sólo por CLI)"),
+                Disks = (FlowDisk[])[new FlowDisk(archiveId, Loc.T("Respaldo de carpetas vivas"))],
+                Gaps = (string[])[Loc.T("Elegir y registrar una carpeta desde la app (hoy sólo por CLI)"),
                         Loc.T("Ver el informe de referencias de Ableton antes de copiar"),
                         Loc.T("Abrir en Ableton el set respaldado del piloto")],
             },

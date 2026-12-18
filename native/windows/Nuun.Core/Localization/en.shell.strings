@@ -161,7 +161,10 @@
 "Tus datos" = "Your data";
 "%LOCALAPPDATA%\\nuun. Desinstalar no borra el catálogo ni tus preferencias." = "%LOCALAPPDATA%\\nuun. Uninstalling does not delete the catalog or your preferences.";
 "Permisos" = "Permissions";
-"No pide administrador. Confiar un certificado de desarrollo es un paso aparte." = "It does not ask for administrator. Trusting a development certificate is a separate step.";
+"No pide administrador. Sólo si Windows aún no conoce el certificado de nu9ve, te pedirá permiso una vez para confiar en él." = "No administrator needed. Only if Windows does not know nu9ve's certificate yet will it ask you once for permission to trust it.";
+"Este paquete lo firma nu9ve con su propio certificado, que Windows todavía no conoce. Puedo agregarlo a las personas de confianza de este equipo: Windows te pedirá permiso de administrador una sola vez." = "nu9ve signs this package with its own certificate, which Windows does not know yet. I can add it to this computer's trusted people: Windows will ask you for administrator permission once.";
+"Confiar en nu9ve e instalar" = "Trust nu9ve and install";
+"No se agregó el certificado: Windows no dio el permiso. No cambió nada; puedes volver a intentarlo." = "The certificate was not added: Windows did not get permission. Nothing changed; you can try again.";
 "Atribuciones" = "Attributions";
 "Windows App SDK y .NET (MIT, Microsoft)." = "Windows App SDK and .NET (MIT, Microsoft).";
 "El instalador se viste como la app" = "The installer dresses like the app";

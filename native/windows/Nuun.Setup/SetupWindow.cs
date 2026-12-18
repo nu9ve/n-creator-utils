@@ -157,7 +157,7 @@ public sealed partial class SetupWindow : Window
             Fact("", Loc.T("Qué"), arguments.Demo ? Loc.F("nüün {0} · demostración: sin paquete, no se instala nada", Version) : $"nüün · {Path.GetFileName(arguments.Package)}"),
             Fact("", Loc.T("Dónde"), Loc.T("Paquete MSIX para tu usuario. Se desinstala desde Configuración → Aplicaciones.")),
             Fact("", Loc.T("Tus datos"), Loc.T("%LOCALAPPDATA%\\nuun. Desinstalar no borra el catálogo ni tus preferencias.")),
-            Fact("", Loc.T("Permisos"), Loc.T("No pide administrador. Confiar un certificado de desarrollo es un paso aparte.")),
+            Fact("", Loc.T("Permisos"), Loc.T("No pide administrador. Sólo si Windows aún no conoce el certificado de nu9ve, te pedirá permiso una vez para confiar en él.")),
             Fact("", Loc.T("Atribuciones"), Loc.T("Windows App SDK y .NET (MIT, Microsoft).")));
         var skins = UI.Row(4);
         foreach (var skin in ThemeSkinInfo.All)
@@ -213,10 +213,24 @@ public sealed partial class SetupWindow : Window
         var title = result.Code switch { InstallerExit.Installed => Loc.T("Listo"), InstallerExit.Cancelled => Loc.T("Cancelado"), _ => Loc.T("No se pudo instalar") };
         var icon = UI.Icon(ok ? "" : result.Code == InstallerExit.Cancelled ? "" : "", 28, ok ? "success" : result.Code == InstallerExit.Cancelled ? "muted" : "danger");
         var content = UI.Column(10, UI.Row(12, icon, UI.Text(title, TextRole.Heading, 20)), UI.Text(result.Message, TextRole.Body));
+        // A release carries nu9ve's certificate beside the package: trusting it is one permission prompt, then install again.
+        if (!ok && !arguments.Demo && Installer.Untrusted(result.HResult) && Installer.CertificateBeside(arguments.Package!) is { } certificate)
+        {
+            content.Children.Add(UI.Text(Loc.T("Este paquete lo firma nu9ve con su propio certificado, que Windows todavía no conoce. Puedo agregarlo a las personas de confianza de este equipo: Windows te pedirá permiso de administrador una sola vez."), TextRole.Muted, 12));
+            var trust = UI.Button(Loc.T("Confiar en nu9ve e instalar"), () => _ = TrustAndInstallAsync(certificate), prominent: true);
+            body.Child = Page(content, UI.Row(8, UI.Button(Loc.T("Cerrar"), Close), trust));
+            return;
+        }
         var actions = ok && !arguments.Demo
             ? UI.Row(8, UI.Button(Loc.T("Cerrar"), Close), UI.Button(Loc.T("Abrir nüün"), OpenApp, prominent: true))
             : UI.Row(8, UI.Button(Loc.T("Volver"), Welcome), UI.Button(Loc.T("Cerrar"), Close, prominent: true));
         body.Child = Page(content, actions);
+    }
+
+    async Task TrustAndInstallAsync(string certificate)
+    {
+        if (await Installer.TrustAsync(certificate)) await InstallAsync();
+        else Finish(new(InstallerExit.Failed, Loc.T("No se agregó el certificado: Windows no dio el permiso. No cambió nada; puedes volver a intentarlo.")));
     }
 
     /// <summary>

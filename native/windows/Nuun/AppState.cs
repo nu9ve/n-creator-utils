@@ -606,7 +606,7 @@ public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChange
     public bool WaitsForMissionExport => Draft.WaitsForMissionExport(Archive);
 
     public IReadOnlyList<string> PlanBlockers => Maqueta
-        ? (Source is null ? ["Elige una fuente"] : [])
+        ? (Source is null ? (string[])["Elige una fuente"] : [])
         : Draft.PlanBlockers(Archive, WaitsForMissionExport);
 
     public bool CanEnterFlow => Maqueta ? Source is not null : Draft.CanEnterFlow(Archive);

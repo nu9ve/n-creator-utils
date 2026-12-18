@@ -443,7 +443,7 @@ public static class CodeProjectsList
                 move.Items.Add(LibraryKit.Item(J.S(group, "name"), () => _ = GroupsAsync(view.State, "assign", new JsonObject { ["key"] = key, ["group"] = id })));
             }
             if (others.Count > 0) move.Items.Add(new MenuFlyoutSeparator());
-            move.Items.Add(LibraryKit.Item(Loc.T("Nuevo grupo…"), () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, [key])));
+            move.Items.Add(LibraryKit.Item(Loc.T("Nuevo grupo…"), () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, (string[])[key])));
             flyout.Items.Add(move);
             if (!J.IsNull(repo, "group"))
                 flyout.Items.Add(LibraryKit.Item(Loc.T("Quitar del grupo"), () => _ = GroupsAsync(view.State, "assign", new JsonObject { ["key"] = key, ["group"] = null })));

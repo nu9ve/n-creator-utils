@@ -121,7 +121,7 @@ public static class FlowPanels
         if (J.D(capture, "duration_seconds") > 0) parts.Add(Timestamps.Duration(J.D(capture, "duration_seconds")));
         parts.Add(Loc.Count(J.I(capture, "track_count"), "{0} pista", "{0} pistas"));
         parts.Add(tag.Length > 0 ? $"→ {tag}" : hint.Length > 0 ? Loc.F("¿{0}?", hint) : Loc.T("sin proyecto"));
-        var assign = UI.Button(tag.Length > 0 ? Loc.T("Cambiar…") : Loc.T("Asignar…"), () => _ = TagAsync(state, shell, [capture]));
+        var assign = UI.Button(tag.Length > 0 ? Loc.T("Cambiar…") : Loc.T("Asignar…"), () => _ = TagAsync(state, shell, (JsonNode?[])[capture]));
         AutomationProperties.SetName(assign, Loc.F("Asignar proyecto a {0}", CatchUpItems.LastName(path)));
         var discard = LibraryKit.IconButton("\uE74D", Loc.F("Descartar {0}…", CatchUpItems.LastName(path)), () => _ = DiscardAsync(state, shell, capture));
         return Row(Glyphs.Capture, tag.Length > 0 ? "success" : "warning", CatchUpItems.LastName(path), string.Join(" · ", parts), assign, discard);
@@ -214,7 +214,7 @@ public static class FlowPanels
             var detail = Loc.F("{0} finales · {1} · {2}", J.I(group, "pending"), Presentation.Bytes((long)J.D(group, "pending_bytes")), J.S(group, "work"));
             UIElement action = item?.Blocked is { } blocked
                 ? Tip(UI.Button(Loc.T("Elegir en Flujos"), () => shell.Navigate("flows")), blocked)
-                : UI.Button(Loc.T("Preparar"), () => { if (item is not null) Open(state, shell, [item], item.Title); });
+                : UI.Button(Loc.T("Preparar"), () => { if (item is not null) Open(state, shell, (CatchUpItem[])[item], item.Title); });
             return Row(Glyphs.Folder, item?.Blocked is null ? "accentText" : "warning", item?.Title ?? J.S(group, "profile"),
                 item?.Blocked ?? detail, action);
         })).ToList();
@@ -242,7 +242,7 @@ public static class FlowPanels
         var export = LibraryKit.IconButton("\uEDE1", Loc.T("Exportar historial a un SSD de trabajo…"), () => _ = ConversationsRun.ExportAsync(state, shell));
         export.IsEnabled = status is not null && state.Calls.IsLive && !state.Busy && CatchUpState.Run is not { Stage: RunStage.Applying };
         actions.Add(export);
-        if (item is not null) actions.Add(UI.Button(Loc.T("Poner al día"), () => Open(state, shell, [item], Loc.T("Conversaciones")), prominent: true));
+        if (item is not null) actions.Add(UI.Button(Loc.T("Poner al día"), () => Open(state, shell, (CatchUpItem[])[item], Loc.T("Conversaciones")), prominent: true));
         var rows = new List<Func<UIElement>>();
         if (item is not null) rows.Add(() => Row(Glyphs.Conversations, "warning", item.Title, item.Detail));
         var archive = J.S(status, "settings", "archive");
@@ -273,6 +273,6 @@ public static class FlowPanels
         UIElement Summary() => UI.Column(Space.S4, batches.Select(batch => (UIElement)Row("\uE8D6", "muted",
             J.S(batch, "name") is { Length: > 0 } name ? name : CatchUpItems.LastName(J.S(batch, "folder")),
             Loc.F("{0} archivos · {1}", J.Arr(batch, "files").Count, J.S(batch, "state")))).ToArray());
-        return new PanelBody(Loc.T("Tandas"), batches.Count, [UI.Button(Loc.T("Ver en Flujos"), () => shell.Navigate("flows"))], [Full], Loc.T("Sin tandas por revisar."));
+        return new PanelBody(Loc.T("Tandas"), batches.Count, (UIElement[])[UI.Button(Loc.T("Ver en Flujos"), () => shell.Navigate("flows"))], (Func<UIElement>[])[Full], Loc.T("Sin tandas por revisar."));
     }
 }

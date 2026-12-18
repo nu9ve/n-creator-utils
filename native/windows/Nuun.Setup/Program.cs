@@ -17,6 +17,11 @@ public static class Program
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Nu9ve.WinUI.Storage.Configure("nuun-setup", "NUUN_QA_ROOT", developmentBuild: true);
+        // A release folder (NuunSetup.exe beside nuun-<version>-x64.msix): a double click installs that package.
+        // The release keeps the Setup in its own Setup\ folder, so the package may also sit one folder up.
+        if (!args.Contains("--package")
+            && (Installer.PackageBeside(AppContext.BaseDirectory) ?? Installer.PackageBeside(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")))) is { } beside)
+            args = [.. args, "--package", beside];
         Arguments = InstallerArguments.Parse(args);
         if (Arguments.Quiet)
         {

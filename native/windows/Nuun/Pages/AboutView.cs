@@ -48,7 +48,7 @@ public static class AboutView
     }
 
     static IReadOnlyList<(string Label, string Value)> Facts(AppState state, string version) =>
-    [
+    ((string Label, string Value)[])[
         (Loc.T("Versión"), version),
         ("Build", BuildId()),
         (Loc.T("Paquete"), PackageIdentity()),

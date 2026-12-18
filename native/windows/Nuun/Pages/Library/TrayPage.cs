@@ -345,7 +345,7 @@ public static class TrayViews
             {
                 var remove = new Button { Content = UI.Icon("\uE711", 8), Padding = new Thickness(2), Background = null, BorderThickness = new Thickness(0) };
                 AutomationProperties.SetName(remove, Loc.F("Quitar {0}", tag));
-                remove.Click += (_, _) => _ = store.AnnotateAsync(state, item, new JsonObject { ["tags_remove"] = J.Array([tag]) });
+                remove.Click += (_, _) => _ = store.AnnotateAsync(state, item, new JsonObject { ["tags_remove"] = J.Array((string[])[tag]) });
                 var chip = UI.Surface(SurfaceKind.Well, UI.Row(Space.S4, UI.Text(tag, TextRole.Body, 12), remove), Space.S4);
                 chip.Margin = new Thickness(0, 0, Space.S4, Space.S4);
                 if (line is null || line.Children.Count == 3) { line = UI.Row(0); chips.Children.Add(line); }

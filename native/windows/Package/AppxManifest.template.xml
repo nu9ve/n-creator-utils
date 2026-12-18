@@ -71,7 +71,7 @@
         </com:Extension>
         <!-- Al iniciar sesión (windows-app-v1 §8): declarada apagada; sólo Ajustes › Apariencia la enciende
              (Platform\LoginStartup.cs) y Windows la quita al desinstalar. nüün arranca oculta en el área de
-             notificación, como la Mac con `--background`. -->
+             notificación, como la Mac con su opción background. -->
         <uap5:Extension Category="windows.startupTask" Executable="Nuun.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:StartupTask TaskId="NuunStartup" Enabled="false" DisplayName="nüün" />
         </uap5:Extension>

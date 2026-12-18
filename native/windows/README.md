@@ -118,6 +118,22 @@ CI: el job manual `windows-client` de [checks](../../.github/workflows/checks.ym
 
 ## Paquete y Setup
 
+**Release para probar como quien lo baja:**
+
+```powershell
+powershell -File scripts\windows\release.ps1
+```
+
+Corre `package-msix.ps1 -Sign -Setup` y arma `dist\windows\release\nuun-<versión>-windows-x64\` (y su `.zip` con `.sha256`), como el `windows-release` de curado:
+- `Setup\NuunSetup.exe`: con doble clic instala el `.msix` de la carpeta de arriba, sin `--package`;
+- `nuun-<versión>-x64.msix`, firmado con el certificado de desarrollo;
+- `nu9ve-dev.cer`: si Windows no confía en él, el Setup ofrece «Confiar en nu9ve e instalar», con un solo permiso de administrador (UAC). Nunca corre como administrador por su cuenta;
+- `LEEME.txt` y `SHA256SUMS.txt`.
+
+No publica nada: subirlo a GitHub Releases es otro paso, a mano. Con `-SkipPackage` sólo vuelve a armar la carpeta.
+
+Por partes:
+
 ```powershell
 powershell -File scripts\windows\package-msix.ps1 -NoSign
 powershell -File scripts\windows\package-msix.ps1 -Sign -Setup
@@ -160,11 +176,10 @@ Después, `build/icons/nuun` se copia al PC en `build\icons\nuun`, o la carpeta 
 
 ## Límites
 
-- **Nada de los lotes 1 a 3 se abrió en ventana ni se probó**, ni con pruebas ni con equipo real. Compilar no es aceptar.
+- **Nada de los lotes 1 a 5 se abrió en ventana ni se probó**, ni con pruebas ni con equipo real. Compilar no es aceptar.
 - El ingreso sólo se probó, el 16 nov, con carpetas locales en NTFS. Faltan la SD y el disco USB reales, y nunca se liberó una tarjeta desde Windows.
 - No hay firma ni instalación probadas en una máquina limpia.
 - Faltan el paquete de sonidos y los íconos por variante.
 - El agente de la suite no corre en Windows, así que no hay Suite, Cuenta, Luces, Controladores ni Launchpad.
-- `TextBox` y `ComboBox` conservan el estilo del sistema dentro de los skins de época, y faltan las fuentes OFL de los skins.
-- No hay inglés.
+- Faltan las fuentes OFL de los skins (decisión abierta del plan de paridad §8.5).
 - Lo que el motor no porta a Windows está en el [plan de paridad](../../docs/features/windows-parity.md#0-estado-por-fase-lotes-1-a-3).
