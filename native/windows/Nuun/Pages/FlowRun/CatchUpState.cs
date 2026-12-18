@@ -106,6 +106,8 @@ public static class CatchUpState
 
     /// <summary>Suggestions hidden with «Ahora no», until the next disk arrives.</summary>
     static readonly HashSet<string> hiddenSuggestions = [];
+    /// <summary>Other rows hidden with «Ahora no» (a card), until the next disk arrives.</summary>
+    static readonly HashSet<string> hiddenRows = [];
     /// <summary>Rows seen before: a new one that is not clear starts unchecked, once (Mac `applyDefaultSelection`).</summary>
     static HashSet<string>? seen;
     const string SeenFile = "catchup.json";
@@ -196,7 +198,7 @@ public static class CatchUpState
             OnlineVolumes = online,
             Profiles = state.Snapshot.Profiles.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name),
         };
-        Items = CatchUpItems.Build(sources);
+        Items = CatchUpItems.Build(sources).Where(i => !hiddenRows.Contains(i.Id)).ToList();
         await ApplyDefaultSelectionAsync(state);
     }
 
@@ -320,15 +322,16 @@ public static class CatchUpState
     }
 
     /// <summary>«Ahora no»: the suggestion leaves until the next refresh after a disk arrives.</summary>
-    public static void HideSuggestion(CatchUpItem item)
+    public static void Hide(CatchUpItem item)
     {
-        foreach (var key in CatchUpItems.SuggestionKeys(item.Payload)) hiddenSuggestions.Add(key);
+        if (item.Action == StepAction.Suite) foreach (var key in CatchUpItems.SuggestionKeys(item.Payload)) hiddenSuggestions.Add(key);
+        else hiddenRows.Add(item.Id);
         Items = Items.Where(i => i.Id != item.Id).ToList();
         Notify();
     }
 
     /// <summary>A disk arrived: what «Ahora no» hid comes back.</summary>
-    public static void ForgetHidden() => hiddenSuggestions.Clear();
+    public static void ForgetHidden() { hiddenSuggestions.Clear(); hiddenRows.Clear(); }
 
     /// <summary>«No volver a preguntar» for this disk and flow; it stays in the catalog until brought back.</summary>
     public static async Task SilenceSuggestionAsync(AppState state, CatchUpItem item)
