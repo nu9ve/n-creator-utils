@@ -281,12 +281,12 @@ public static class ProjectsPage
         var summary = UI.Text(ProjectIndex.Summary(item, ProfileName), TextRole.Muted, 12);
         summary.TextWrapping = TextWrapping.NoWrap;
         summary.TextTrimming = TextTrimming.CharacterEllipsis;
-        var when = UI.Text(Timestamps.Label(J.S(item, "updated_at")), TextRole.Muted, 12);
-        when.VerticalAlignment = VerticalAlignment.Center;
+        var updated = UI.Text(Timestamps.Label(J.S(item, "updated_at")), TextRole.Muted, 12);
+        updated.VerticalAlignment = VerticalAlignment.Center;
         var head = UI.Columns(
             (UI.Icon(ProjectIndex.Glyph(item), 20, "accentText"), new GridLength(28)),
             (UI.Column(Space.S2, title, summary), new GridLength(1, GridUnitType.Star)),
-            (when, GridLength.Auto));
+            (updated, GridLength.Auto));
         var toggle = new Button
         {
             Content = head, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,

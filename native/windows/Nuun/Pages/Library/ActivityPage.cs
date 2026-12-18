@@ -146,7 +146,7 @@ public static class ActivityPage
         {
             column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text(label, TextRole.Muted, 12)));
         }
-        if (Jobs.GlobalLine(job) is { } global) column.Children.Add(UI.Text(global, TextRole.Muted, 12));
+        if (Jobs.GlobalLine(job) is { } overall) column.Children.Add(UI.Text(overall, TextRole.Muted, 12));
         var destinations = Jobs.Destinations(job);
         if (destinations.Count > 0)
         {

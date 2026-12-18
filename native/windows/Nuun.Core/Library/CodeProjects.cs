@@ -77,7 +77,7 @@ public static class CodeProjects
         Comparison<JsonNode?> compare = order switch
         {
             "pending" => (a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : ByName(a, b),
-            "name" => ByName,
+            "name" => (a, b) => ByName(a, b),
             _ => (a, b) => LastCommit(a) != LastCommit(b) ? LastCommit(b).CompareTo(LastCommit(a)) : ByName(a, b),
         };
         // List.Sort is not stable: the name breaks every tie, so equal entries never trade places visibly.
