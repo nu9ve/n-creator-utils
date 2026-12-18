@@ -11,6 +11,7 @@ using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Settings;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Flows;
 
@@ -53,7 +54,7 @@ sealed class FlowsPage
         left.Children.Add(new ScrollViewer { Content = sidebar, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         Grid.SetRow(development, 1);
         left.Children.Add(development);
-        AutomationProperties.SetName(sidebar, "Flujos");
+        AutomationProperties.SetName(sidebar, Loc.T("Flujos"));
         root.Children.Add(left);
 
         var divider = new Border { Width = 1, Background = theme.Brush("line") };
@@ -101,7 +102,7 @@ sealed class FlowsPage
         var current = selection is "disks" or "development" ? selection : selected.Id;
 
         sidebar.Children.Clear();
-        sidebar.Children.Add(Entry("disks", FlowWords.Glyph("externaldrive.connected.to.line.below"), "Discos y flujos", null, current));
+        sidebar.Children.Add(Entry("disks", FlowWords.Glyph("externaldrive.connected.to.line.below"), Loc.T("Discos y flujos"), null, current));
         sidebar.Children.Add(UI.Rule());
         foreach (var flow in user)
         {
@@ -114,22 +115,22 @@ sealed class FlowsPage
         if (showDevelopment)
         {
             development.Children.Add(UI.Rule());
-            var label = UI.Text("En desarrollo", TextRole.Label, 11);
+            var label = UI.Text(Loc.T("En desarrollo"), TextRole.Label, 11);
             label.Margin = new Thickness(10, 0, 10, 0);
             development.Children.Add(label);
-            development.Children.Add(Entry("development", FlowWords.Glyph("hammer"), "Lo que falta", flows.Sum(f => f.Gaps.Count), current, muted: true));
+            development.Children.Add(Entry("development", FlowWords.Glyph("hammer"), Loc.T("Lo que falta"), flows.Sum(f => f.Gaps.Count), current, muted: true));
         }
 
         detail.Children.Clear();
         FinalsSection = null;
         if (current == "development")
         {
-            detail.Children.Add(PageHeader.Build("Lo que falta", "Lo que falta construir o probar con equipo real, por flujo. Se apaga en Ajustes → Diagnóstico."));
+            detail.Children.Add(PageHeader.Build(Loc.T("Lo que falta"), Loc.T("Lo que falta construir o probar con equipo real, por flujo. Se apaga en Ajustes → Diagnóstico.")));
             detail.Children.Add(FlowParts.DevelopmentGaps(this, flows));
         }
         else if (current == "disks")
         {
-            detail.Children.Add(PageHeader.Build("Discos y flujos", "Qué flujo usa cada disco y para qué. Se elige en Ajustes, en Discos y en Conversaciones."));
+            detail.Children.Add(PageHeader.Build(Loc.T("Discos y flujos"), Loc.T("Qué flujo usa cada disco y para qué. Se elige en Ajustes, en Discos y en Conversaciones.")));
             detail.Children.Add(FlowParts.DiskFlowMap(this, flows));
         }
         else
@@ -137,7 +138,7 @@ sealed class FlowsPage
             detail.Children.Add(PageHeader.Build(selected.Title, selected.Summary));
             detail.Children.Add(FlowParts.Now(this, items.Where(i => i.Flow == selected.Id).ToList()));
             if (!state.Calls.IsLive)
-                detail.Children.Add(Banner.Build(BannerTone.Info, "Maqueta: sin el motor de nüün no hay receta que dibujar ni discos que comparar."));
+                detail.Children.Add(Banner.Build(BannerTone.Info, Loc.T("Maqueta: sin el motor de nüün no hay receta que dibujar ni discos que comparar.")));
             if (selected.Id == "finals")
             {
                 var pipeline = FlowPipeline.Build(selected);
@@ -146,7 +147,7 @@ sealed class FlowsPage
             }
             else detail.Children.Add(FlowPipeline.Build(selected));
             if (FlowData.RecipeError is { Length: > 0 } reason)
-                detail.Children.Add(UI.Row(Space.S8, UI.Icon("\uE7BA", 12, "warning"), UI.Colored($"La receta guardada no se puede dibujar: {reason}", "warning", 12)));
+                detail.Children.Add(UI.Row(Space.S8, UI.Icon("\uE7BA", 12, "warning"), UI.Colored(Loc.F("La receta guardada no se puede dibujar: {0}", reason), "warning", 12)));
             detail.Children.Add(FlowPipeline.Legend());
             detail.Children.Add(FlowParts.DisksAndNext(this, selected));
             if (selected.Id == "finals")
@@ -157,7 +158,7 @@ sealed class FlowsPage
             }
             if (selected.Id is "camera" or "drone" or "photos") detail.Children.Add(FlowParts.Recognition(state));
         }
-        detail.Children.Add(UI.Text("Muestra lo que hace nüün hoy, con tus discos. Todavía no se edita aquí; nada se mueve sin un plan revisado.", TextRole.Muted, 12));
+        detail.Children.Add(UI.Text(Loc.T("Muestra lo que hace nüün hoy, con tus discos. Todavía no se edita aquí; nada se mueve sin un plan revisado."), TextRole.Muted, 12));
     }
 
     /// <summary>Two panels next to each other when they fit (Mac `ViewThatFits`), one under the other when not.</summary>
@@ -214,7 +215,7 @@ sealed class FlowsPage
             Content = row, IsChecked = selected, HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 6, 10, 6),
         };
-        AutomationProperties.SetName(toggle, count is { } spoken ? $"{title}, {spoken} pendientes" : title);
+        AutomationProperties.SetName(toggle, count is { } spoken ? Loc.F("{0}, {1} pendientes", title, spoken) : title);
         toggle.Click += (_, _) => Select(id);
         return toggle;
     }
@@ -300,7 +301,7 @@ sealed class FlowsPage
     public async Task SetFinalsFolderAsync(string profile, string? folder)
     {
         var parameters = new JsonObject { ["profile"] = profile, ["folder"] = folder is null ? null : JsonValue.Create(folder) };
-        var failure = await state.OperateAsync("Guardando la carpeta de publicados", () => state.Calls.WriteAsync("set_finals_folder", parameters));
+        var failure = await state.OperateAsync(Loc.T("Guardando la carpeta de publicados"), () => state.Calls.WriteAsync("set_finals_folder", parameters));
         if (failure is not null) { state.Report(failure); return; }
         CheckFinals(force: true);
     }

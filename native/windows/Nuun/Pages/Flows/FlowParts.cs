@@ -11,6 +11,7 @@ using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Settings;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Flows;
 
@@ -38,8 +39,8 @@ static class FlowParts
     /// <summary>What this flow has pending right now, with the same action as «Poner al día» (`FlowNow`).</summary>
     public static UIElement Now(FlowsPage page, IReadOnlyList<FlowItem> items)
     {
-        var column = UI.Column(6, SectionHeader.Build("Ahora", items.Count > 0 ? items.Count : null));
-        if (items.Count == 0) column.Children.Add(UI.Text("Nada pendiente en este flujo.", TextRole.Muted, 13));
+        var column = UI.Column(6, SectionHeader.Build(Loc.T("Ahora"), items.Count > 0 ? items.Count : null));
+        if (items.Count == 0) column.Children.Add(UI.Text(Loc.T("Nada pendiente en este flujo."), TextRole.Muted, 13));
         foreach (var item in items)
         {
             var title = UI.Text(item.Title, TextRole.Body, 13);
@@ -52,7 +53,7 @@ static class FlowParts
             if (item.Blocked is not null)
             {
                 // A blocked row opens where it is fixed: for finals, the folders below.
-                button = UI.Button("Resolver", () => page.FinalsSection?.StartBringIntoView());
+                button = UI.Button(Loc.T("Resolver"), () => page.FinalsSection?.StartBringIntoView());
             }
             else
             {
@@ -60,7 +61,7 @@ static class FlowParts
                 if (item.Run is null)
                 {
                     button.IsEnabled = false;
-                    ToolTipService.SetToolTip(button, "Esto todavía no se hace desde aquí en Windows.");
+                    ToolTipService.SetToolTip(button, Loc.T("Esto todavía no se hace desde aquí en Windows."));
                 }
             }
             button.IsEnabled = button.IsEnabled && !page.State.Busy;
@@ -71,7 +72,7 @@ static class FlowParts
                 (button, GridLength.Auto)));
         }
         if (AppPreferences.ShowDevelopment)
-            column.Children.Add(Caption("En desarrollo: en Windows «Ahora» lista tarjetas, finales y trabajos; lo demás de «Poner al día» llega con su recorrido (W3)."));
+            column.Children.Add(Caption(Loc.T("En desarrollo: en Windows «Ahora» lista tarjetas, finales y trabajos; lo demás de «Poner al día» llega con su recorrido (W3).")));
         return Framed(column);
     }
 
@@ -81,13 +82,13 @@ static class FlowParts
     public static UIElement DisksAndNext(FlowsPage page, ProductFlow flow)
     {
         var state = page.State;
-        var disks = UI.Column(6, SectionHeader.Build("Discos"));
-        if (flow.Disks.Count == 0) disks.Children.Add(Caption("Ningún disco por ahora."));
+        var disks = UI.Column(6, SectionHeader.Build(Loc.T("Discos")));
+        if (flow.Disks.Count == 0) disks.Children.Add(Caption(Loc.T("Ningún disco por ahora.")));
         foreach (var disk in flow.Disks)
             disks.Children.Add(DiskLine(state.Snapshot.Volumes.FirstOrDefault(v => v.Id == disk.Id && disk.Id.Length > 0), disk.Use));
-        var next = UI.Column(6, SectionHeader.Build("Qué sigue"));
+        var next = UI.Column(6, SectionHeader.Build(Loc.T("Qué sigue")));
         var steps = FlowCatalog.NextSteps(state, page.Shell, flow);
-        if (steps.Count == 0) next.Children.Add(Caption("Listo: tiene todo lo que necesita."));
+        if (steps.Count == 0) next.Children.Add(Caption(Loc.T("Listo: tiene todo lo que necesita.")));
         foreach (var step in steps)
         {
             var text = UI.Text(step.Text, TextRole.Body, 13);
@@ -110,14 +111,14 @@ static class FlowParts
 
     static UIElement DiskLine(Volume? disk, string use)
     {
-        var name = UI.Text(disk?.Name ?? "Sin elegir", TextRole.Body, 13);
+        var name = UI.Text(disk?.Name ?? Loc.T("Sin elegir"), TextRole.Body, 13);
         name.FontWeight = Microsoft.UI.Text.FontWeights.Medium;
         name.MaxLines = 1;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         if (disk is null) name.Foreground = ThemeService.Current.Brush("warning");
         var useText = UI.Text(use, TextRole.Muted, 12);
         useText.MaxLines = 1;
-        var state = disk is null ? null : UI.Text(disk.Online ? "Conectado" : "Desconectado", TextRole.Muted, 12);
+        var state = disk is null ? null : UI.Text(disk.Online ? Loc.T("Conectado") : Loc.T("Desconectado"), TextRole.Muted, 12);
         var cells = new List<(UIElement, GridLength)>
         {
             (Dot(disk?.Online == true ? "success" : "muted", 7), new GridLength(12)),
@@ -125,7 +126,8 @@ static class FlowParts
         };
         if (state is not null) cells.Add((state, GridLength.Auto));
         var row = UI.Columns([.. cells]);
-        AutomationProperties.SetName(row, $"{disk?.Name ?? "Sin elegir"}, {use}{(disk is null ? "" : disk.Online ? ", conectado" : ", desconectado")}");
+        AutomationProperties.SetName(row, disk is null ? Loc.F("{0}, {1}", Loc.T("Sin elegir"), use)
+            : disk.Online ? Loc.F("{0}, {1}, conectado", disk.Name, use) : Loc.F("{0}, {1}, desconectado", disk.Name, use));
         return row;
     }
 
@@ -148,7 +150,7 @@ static class FlowParts
             var id = flow.Id;
             open.Click += (_, _) => page.Select(id);
             var body = UI.Column(6, open);
-            if (flow.Gaps.Count == 0) body.Children.Add(Caption("Nada pendiente de construir o probar."));
+            if (flow.Gaps.Count == 0) body.Children.Add(Caption(Loc.T("Nada pendiente de construir o probar.")));
             foreach (var gap in flow.Gaps)
             {
                 var text = UI.Text(gap, TextRole.Body, 13);
@@ -166,22 +168,22 @@ static class FlowParts
     {
         var column = UI.Column(10);
         var uses = FlowCatalog.DiskUses(page.State, flows);
-        if (uses.Count == 0) column.Children.Add(EmptyState.Build(Glyphs.Disk, "No hay discos registrados. Regístralos en Ajustes → Discos."));
+        if (uses.Count == 0) column.Children.Add(EmptyState.Build(Glyphs.Disk, Loc.T("No hay discos registrados. Regístralos en Ajustes → Discos.")));
         foreach (var (disk, flowUses) in uses)
         {
-            var name = UI.Text(disk?.Name ?? "Sin elegir", TextRole.Heading, 15);
+            var name = UI.Text(disk?.Name ?? Loc.T("Sin elegir"), TextRole.Heading, 15);
             if (disk is null) name.Foreground = ThemeService.Current.Brush("warning");
             UIElement role = disk is null
-                ? UI.Text("Un flujo lo necesita y no hay disco registrado elegido", TextRole.Muted, 12)
-                : UI.Text(disk.Role switch { VolumeRole.Archive => "Respaldo", VolumeRole.Work => "Trabajo", _ => "Otro" }, TextRole.Muted, 12);
+                ? UI.Text(Loc.T("Un flujo lo necesita y no hay disco registrado elegido"), TextRole.Muted, 12)
+                : UI.Text(disk.Role switch { VolumeRole.Archive => Loc.T("Respaldo"), VolumeRole.Work => Loc.T("Trabajo"), _ => Loc.T("Otro") }, TextRole.Muted, 12);
             var head = new List<(UIElement, GridLength)>
             {
                 (Dot(disk?.Online == true ? "success" : "muted"), new GridLength(14)),
                 (UI.Row(8, name, role), new GridLength(1, GridUnitType.Star)),
             };
-            if (disk is not null) head.Add((UI.Text(disk.Online ? "Conectado" : "Desconectado", TextRole.Muted, 12), GridLength.Auto));
+            if (disk is not null) head.Add((UI.Text(disk.Online ? Loc.T("Conectado") : Loc.T("Desconectado"), TextRole.Muted, 12), GridLength.Auto));
             var body = UI.Column(6, UI.Columns([.. head]));
-            if (flowUses.Count == 0) body.Children.Add(Caption("Ningún flujo lo usa."));
+            if (flowUses.Count == 0) body.Children.Add(Caption(Loc.T("Ningún flujo lo usa.")));
             foreach (var (flow, use) in flowUses)
             {
                 var row = UI.Row(8, UI.Icon(flow.Glyph, 13, "muted"), UI.Text(flow.Title, TextRole.Body, 13), UI.Text(use, TextRole.Muted, 12));
@@ -204,19 +206,19 @@ static class FlowParts
         var recipe = FlowData.Recipe;
         var name = recipe is null ? "nu9ve-default" : J.S(recipe, "name");
         var column = UI.Column(10, UI.Columns(
-            (UI.Text("Lo que reconoce", TextRole.Heading, 15), new GridLength(1, GridUnitType.Star)),
+            (UI.Text(Loc.T("Lo que reconoce"), TextRole.Heading, 15), new GridLength(1, GridUnitType.Star)),
             (UI.Text(name, TextRole.Muted, 12), GridLength.Auto)));
         // Without the engine's recipe, the cards the window already knows (the maqueta's fixture or `recipe` summary).
         var cards = recipe is null ? state.Recipe.Select(c => c.Label).ToList() : Labels(recipe, "cards");
-        column.Children.Add(Row("Tarjetas", "\uE7F1", cards));
+        column.Children.Add(Row(Loc.T("Tarjetas"), "\uE7F1", cards));
         if (recipe is not null)
         {
-            column.Children.Add(Row("Dispositivos", "\uE950", Labels(recipe, "devices")));
-            column.Children.Add(Row("Misiones", "\uE707", Labels(recipe, "missions")));
+            column.Children.Add(Row(Loc.T("Dispositivos"), "\uE950", Labels(recipe, "devices")));
+            column.Children.Add(Row(Loc.T("Misiones"), "\uE707", Labels(recipe, "missions")));
             if (J.I(recipe, "confirmed_devices") is var confirmed and > 0)
-                column.Children.Add(Caption($"Dispositivos confirmados: {confirmed}"));
+                column.Children.Add(Caption(Loc.F("Dispositivos confirmados: {0}", confirmed)));
         }
-        column.Children.Add(Caption("Reglas de la receta; agregar una cámara es agregar datos, no código. Las garantías de copia y verificación no se editan."));
+        column.Children.Add(Caption(Loc.T("Reglas de la receta; agregar una cámara es agregar datos, no código. Las garantías de copia y verificación no se editan.")));
         var surface = UI.Surface(SurfaceKind.Well, column, Space.S12);
         return surface;
     }
@@ -238,11 +240,11 @@ static class FlowParts
     {
         var clipper = page.State.Snapshot.Integrations.ClipperExecutable;
         var available = clipper.Length > 0 && File.Exists(clipper);
-        var column = UI.Column(7, SectionHeader.Build("Retiro editorial de Clipper"),
-            UI.Row(6, UI.Icon(available ? "\uE73E" : "\uE9CE", 12, "muted"), UI.Text(available ? "Clipper disponible" : "Clipper no detectado", TextRole.Muted, 12)));
-        var after = Check("Esperar a que se publiquen todas las entregas", AppPreferences.RetireClipperAfterPublication, on => AppPreferences.RetireClipperAfterPublication = on);
-        var trash = Check("Enviar la carpeta editorial a la Papelera de reciclaje", AppPreferences.TrashEditorWithCloseout, on => AppPreferences.TrashEditorWithCloseout = on);
-        var retire = Check("Retirar edición de Clipper al completar", AppPreferences.RetireClipperWithCloseout, on =>
+        var column = UI.Column(7, SectionHeader.Build(Loc.T("Retiro editorial de Clipper")),
+            UI.Row(6, UI.Icon(available ? "\uE73E" : "\uE9CE", 12, "muted"), UI.Text(available ? Loc.T("Clipper disponible") : Loc.T("Clipper no detectado"), TextRole.Muted, 12)));
+        var after = Check(Loc.T("Esperar a que se publiquen todas las entregas"), AppPreferences.RetireClipperAfterPublication, on => AppPreferences.RetireClipperAfterPublication = on);
+        var trash = Check(Loc.T("Enviar la carpeta editorial a la Papelera de reciclaje"), AppPreferences.TrashEditorWithCloseout, on => AppPreferences.TrashEditorWithCloseout = on);
+        var retire = Check(Loc.T("Retirar edición de Clipper al completar"), AppPreferences.RetireClipperWithCloseout, on =>
         {
             AppPreferences.RetireClipperWithCloseout = on;
             after.Visibility = trash.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
@@ -252,7 +254,7 @@ static class FlowParts
         column.Children.Add(after);
         column.Children.Add(trash);
         if (AppPreferences.ShowDevelopment)
-            column.Children.Add(Caption("En desarrollo: el cierre que aplica el retiro es sólo de Unix por ahora; en Windows se guarda la elección."));
+            column.Children.Add(Caption(Loc.T("En desarrollo: el cierre que aplica el retiro es sólo de Unix por ahora; en Windows se guarda la elección.")));
         return Framed(column);
     }
 
@@ -274,18 +276,18 @@ static class FlowParts
         var groups = J.Arr(finals, "groups");
         var against = J.S(finals, "archive");
         var refresh = new NuButton { Content = UI.Icon(Glyphs.Refresh, 13), Padding = new Thickness(6, 2, 6, 2), IsEnabled = !FlowData.FinalsChecking && !state.Busy && state.Calls.IsLive };
-        AutomationProperties.SetName(refresh, "Comprobar de nuevo");
-        ToolTipService.SetToolTip(refresh, "Comprobar de nuevo");
+        AutomationProperties.SetName(refresh, Loc.T("Comprobar de nuevo"));
+        ToolTipService.SetToolTip(refresh, Loc.T("Comprobar de nuevo"));
         refresh.Click += (_, _) => page.CheckFinals(force: true);
-        var head = UI.Row(Space.S8, SectionHeader.Build("Carpetas de finales"));
-        if (against.Length > 0) head.Children.Add(UI.Text($"contra {against}", TextRole.Muted, 12));
+        var head = UI.Row(Space.S8, SectionHeader.Build(Loc.T("Carpetas de finales")));
+        if (against.Length > 0) head.Children.Add(UI.Text(Loc.F("contra {0}", against), TextRole.Muted, 12));
         if (FlowData.FinalsChecking) head.Children.Add(new ProgressRing { IsActive = true, Width = 14, Height = 14 });
         var column = UI.Column(8, UI.Columns((head, new GridLength(1, GridUnitType.Star)), (refresh, GridLength.Auto)));
         if (groups.Count == 0)
         {
-            column.Children.Add(Caption(!state.Calls.IsLive ? "Sin el motor de nüün no hay finales que comparar."
-                : FlowData.FinalsChecking ? "Comparando nombres y tamaños…"
-                : "Conecta el disco de edición y el respaldo para compararlos."));
+            column.Children.Add(Caption(!state.Calls.IsLive ? Loc.T("Sin el motor de nüün no hay finales que comparar.")
+                : FlowData.FinalsChecking ? Loc.T("Comparando nombres y tamaños…")
+                : Loc.T("Conecta el disco de edición y el respaldo para compararlos.")));
             return column;
         }
         var grid = new Grid { ColumnSpacing = 14, RowSpacing = 8 };
@@ -300,7 +302,7 @@ static class FlowParts
             grid.Children.Add(framed);
         }
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var headers = new[] { "Perfil", "Carpeta de publicados", "Por respaldar", "Esperan publicarse", "Ya en respaldo" };
+        var headers = new[] { Loc.T("Perfil"), Loc.T("Carpeta de publicados"), Loc.T("Por respaldar"), Loc.T("Esperan publicarse"), Loc.T("Ya en respaldo") };
         for (var i = 0; i < headers.Length; i++) Cell(UI.Text(headers[i], TextRole.Muted, 12), 0, i);
         var row = 1;
         foreach (var group in groups)
@@ -309,7 +311,7 @@ static class FlowParts
             var profile = J.S(group, "profile");
             var folder = J.S(group, "folder");
             var profileLink = new HyperlinkButton { Content = FlowCatalog.ProfileName(state, profile), Padding = new Thickness(0) };
-            ToolTipService.SetToolTip(profileLink, "Mostrar en el Explorador");
+            ToolTipService.SetToolTip(profileLink, Loc.T("Mostrar en el Explorador"));
             profileLink.Click += (_, _) => ShowInExplorer(folder);
             Cell(profileLink, row, 0);
             Cell(PublishedChooser(page, group, profile), row, 1);
@@ -319,11 +321,11 @@ static class FlowParts
             if (J.S(group, "published_folder").Length > 0 && J.D(group, "pending") > 0)
             {
                 // Mac planFinals: the profile's plan, reviewed in the main window as a one-step run, then applied.
-                var move = UI.Button("Mover al respaldo…", () => _ = Nuun.Pages.FlowRun.CatchUpState.StartFinalsAsync(state, page.Shell, folder));
+                var move = UI.Button(Loc.T("Mover al respaldo…"), () => _ = Nuun.Pages.FlowRun.CatchUpState.StartFinalsAsync(state, page.Shell, folder));
                 move.IsEnabled = state.Calls.IsLive && !state.Busy && Nuun.Pages.FlowRun.CatchUpState.Run is not { Stage: Nuun.Pages.FlowRun.RunStage.Applying };
                 move.Padding = new Thickness(8, 2, 8, 2);
                 move.HorizontalAlignment = HorizontalAlignment.Left;
-                ToolTipService.SetToolTip(move, "Prepara el plan, lo revisas en la ventana principal y se aplica con su progreso. Nada se mueve sin un plan revisado.");
+                ToolTipService.SetToolTip(move, Loc.T("Prepara el plan, lo revisas en la ventana principal y se aplica con su progreso. Nada se mueve sin un plan revisado."));
                 Cell(move, row, 5);
             }
             row++;
@@ -333,7 +335,7 @@ static class FlowParts
             Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Auto, VerticalScrollMode = ScrollMode.Disabled,
         });
-        column.Children.Add(Caption("Se detecta una carpeta llamada subidos, con o sin número (03_subidos). Sin carpeta elegida, todo lo que no esté en el respaldo cuenta como por respaldar. Los masters sueltos van a la carpeta de su año, según el nombre o, si no lo trae, la fecha de creación; las subcarpetas se conservan. Ya en respaldo compara nombre y tamaño, sin leer contenido, y no libera nada."));
+        column.Children.Add(Caption(Loc.T("Se detecta una carpeta llamada subidos, con o sin número (03_subidos). Sin carpeta elegida, todo lo que no esté en el respaldo cuenta como por respaldar. Los masters sueltos van a la carpeta de su año, según el nombre o, si no lo trae, la fecha de creación; las subcarpetas se conservan. Ya en respaldo compara nombre y tamaño, sin leer contenido, y no libera nada.")));
         return column;
     }
 
@@ -348,18 +350,18 @@ static class FlowParts
             item.Click += async (_, _) => await page.SetFinalsFolderAsync(profile, folder);
             menu.Items.Add(item);
         }
-        Add("Detectar automáticamente", null);
-        Add("Ninguna", "");
+        Add(Loc.T("Detectar automáticamente"), null);
+        Add(Loc.T("Ninguna"), "");
         var subfolders = J.Strings(group, "subfolders");
         if (subfolders.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
         foreach (var name in subfolders) Add(name, name);
         var button = new DropDownButton
         {
-            Content = UI.Row(6, UI.Icon(Glyphs.Folder, 12), new TextBlock { Text = current.Length == 0 ? "Ninguna" : current }),
+            Content = UI.Row(6, UI.Icon(Glyphs.Folder, 12), new TextBlock { Text = current.Length == 0 ? Loc.T("Ninguna") : current }),
             Flyout = menu, Padding = new Thickness(6, 2, 6, 2), IsEnabled = page.State.Calls.IsLive && !page.State.Busy,
         };
-        AutomationProperties.SetName(button, $"Carpeta de publicados: {(current.Length == 0 ? "ninguna" : current)}");
-        ToolTipService.SetToolTip(button, "Carpeta de publicados");
+        AutomationProperties.SetName(button, Loc.F("Carpeta de publicados: {0}", current.Length == 0 ? Loc.T("ninguna") : current));
+        ToolTipService.SetToolTip(button, Loc.T("Carpeta de publicados"));
         return button;
     }
 

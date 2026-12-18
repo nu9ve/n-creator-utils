@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
 using Nuun.Core.Shell;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Flows;
 
@@ -14,10 +15,10 @@ public static class FlowWords
 {
     public static string Title(this FlowStep step) => step switch
     {
-        FlowStep.Automatic => "Automático",
-        FlowStep.Confirmed => "Lo confirmas en el plan",
-        FlowStep.Manual => "Lo haces tú",
-        _ => "Aún no disponible",
+        FlowStep.Automatic => Loc.T("Automático"),
+        FlowStep.Confirmed => Loc.T("Lo confirmas en el plan"),
+        FlowStep.Manual => Loc.T("Lo haces tú"),
+        _ => Loc.T("Aún no disponible"),
     };
 
     public static string Glyph(this FlowStep step) => step switch
@@ -39,10 +40,10 @@ public static class FlowWords
 
     public static string Title(this FlowMaturity maturity) => maturity switch
     {
-        FlowMaturity.InUse => "En uso",
-        FlowMaturity.ToValidate => "Falta probar con equipo real",
-        FlowMaturity.DetectsOnly => "Sólo detecta",
-        _ => "Por construir",
+        FlowMaturity.InUse => Loc.T("En uso"),
+        FlowMaturity.ToValidate => Loc.T("Falta probar con equipo real"),
+        FlowMaturity.DetectsOnly => Loc.T("Sólo detecta"),
+        _ => Loc.T("Por construir"),
     };
 
     /// <summary>The role brush that colors the maturity's dot.</summary>
@@ -161,33 +162,33 @@ public static class FlowCatalog
         var work = Work(state);
         var archiveId = archive?.Id ?? "";
         var workId = work?.Id ?? "";
-        var backup = archive?.Name ?? "Respaldo";
-        var editing = work?.Name ?? "Disco de edición";
+        var backup = archive?.Name ?? Loc.T("Respaldo");
+        var editing = work?.Name ?? Loc.T("Disco de edición");
         var cards = (state.Engine.IsFixture ? state.Snapshot.Cards : state.LiveCards ?? []).Count;
         var groups = J.Arr(FlowData.Finals, "groups");
         var due = groups.Sum(g => J.I(g, "pending"));
         var waiting = groups.Sum(g => J.I(g, "waiting"));
-        var mediaDisks = new[] { new FlowDisk(archiveId, "Respaldo"), new FlowDisk(workId, "Edición") };
+        var mediaDisks = new[] { new FlowDisk(archiveId, Loc.T("Respaldo")), new FlowDisk(workId, Loc.T("Edición")) };
         var conversationArchive = J.S(FlowData.Conversations, "archive", "id");
         var conversationWorking = J.S(FlowData.Conversations, "working", "volume_id");
         var diskNames = new Dictionary<string, string>
         {
             ["archive"] = backup,
             ["work"] = editing,
-            ["conversations_archive"] = Name(state, conversationArchive, "Respaldo"),
-            ["conversations_working"] = Name(state, conversationWorking, "Copia de trabajo"),
+            ["conversations_archive"] = Name(state, conversationArchive, Loc.T("Respaldo")),
+            ["conversations_working"] = Name(state, conversationWorking, Loc.T("Copia de trabajo")),
         };
-        var connected = cards > 0 ? $"Conectadas: {cards}" : "Ninguna conectada";
+        var connected = cards > 0 ? Loc.F("Conectadas: {0}", cards) : Loc.T("Ninguna conectada");
         var live = new Dictionary<string, FlowBlockLive>
         {
             ["camera.card"] = new(Detail: connected),
             ["photos.card"] = new(Detail: connected),
             ["drone.card"] = new(Detail: connected),
             ["stalker.release_source"] = state.Snapshot.Integrations.RetainStalkerSource
-                ? new(Detail: "Desactivado en Ajustes → Capturas", Step: FlowStep.Manual) : new(),
-            ["finals.finals"] = new(Title: $"Finales en {editing}", Detail: $"Esperan publicarse: {waiting}"),
-            ["finals.publish"] = new(Detail: $"Por respaldar: {due}"),
-            ["finals.release_work"] = new(Title: $"Liberar de {editing}"),
+                ? new(Detail: Loc.T("Desactivado en Ajustes → Capturas"), Step: FlowStep.Manual) : new(),
+            ["finals.finals"] = new(Title: Loc.F("Finales en {0}", editing), Detail: Loc.F("Esperan publicarse: {0}", waiting)),
+            ["finals.publish"] = new(Detail: Loc.F("Por respaldar: {0}", due)),
+            ["finals.release_work"] = new(Title: Loc.F("Liberar de {0}", editing)),
         };
         var recipeFlows = J.Arr(FlowData.Recipe, "flows");
 
@@ -209,88 +210,88 @@ public static class FlowCatalog
         }
 
         // Windows: what this client still lacks for each flow, apart from the Mac's own gaps (windows-parity §4, §6 W2–W7).
-        const string Physical = "En Windows: la corrida física con una SD y un disco reales (W2, release gates)";
+        var Physical = Loc.T("En Windows: la corrida física con una SD y un disco reales (W2, release gates)");
         var known = new List<ProductFlow>
         {
-            new("camera", FlowWords.Glyph("video"), "Video de cámara",
-                "Del SD al respaldo y al disco de edición. La tarjeta queda libre sólo cuando las copias requeridas están verificadas.",
+            new("camera", FlowWords.Glyph("video"), Loc.T("Video de cámara"),
+                Loc.T("Del SD al respaldo y al disco de edición. La tarjeta queda libre sólo cuando las copias requeridas están verificadas."),
                 FlowMaturity.ToValidate, Stages("camera"))
             {
                 Disks = mediaDisks,
-                Gaps = ["Guardar con una SD real en el día a día (puerta física de release)", "Cobertura del EDICION contra el respaldo", Physical],
+                Gaps = [Loc.T("Guardar con una SD real en el día a día (puerta física de release)"), Loc.T("Cobertura del EDICION contra el respaldo"), Physical],
             },
-            new("stalker", FlowWords.Glyph("record.circle"), "Capturas Stalker",
-                "Sesiones terminadas, siempre como bundle completo. El original local se libera sólo si Clipper confirma que puede seguir sin él.",
+            new("stalker", FlowWords.Glyph("record.circle"), Loc.T("Capturas Stalker"),
+                Loc.T("Sesiones terminadas, siempre como bundle completo. El original local se libera sólo si Clipper confirma que puede seguir sin él."),
                 FlowMaturity.InUse, Stages("stalker"))
             {
                 Disks = mediaDisks,
-                Gaps = ["Silenciar los sonidos mientras Stalker graba (decisión pendiente)",
-                        "En Windows: Stalker no graba aquí todavía; sin biblioteca de capturas no hay sesiones que guardar"],
+                Gaps = [Loc.T("Silenciar los sonidos mientras Stalker graba (decisión pendiente)"),
+                        Loc.T("En Windows: Stalker no graba aquí todavía; sin biblioteca de capturas no hay sesiones que guardar")],
             },
-            new("finals", FlowWords.Glyph("checkmark.seal"), "Finales",
-                "Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar.",
+            new("finals", FlowWords.Glyph("checkmark.seal"), Loc.T("Finales"),
+                Loc.T("Respalda las entregas del proyecto y conserva en edición las que todavía vas a publicar."),
                 FlowMaturity.ToValidate, Stages("finals"))
             {
-                Disks = [new FlowDisk(workId, "Finales"), new FlowDisk(archiveId, "Respaldo")],
-                Gaps = ["Aceptación física del respaldo y la liberación de publicados",
-                        "En Windows: «Mover al respaldo…» se revisa y aplica como recorrido de un paso; falta recorrerlo en ventana",
-                        "En Windows: el cierre sólo sin Clipper configurado; el retiro de Clipper y la hoja para elegir entregas siguen en la Mac"],
+                Disks = [new FlowDisk(workId, Loc.T("Finales")), new FlowDisk(archiveId, Loc.T("Respaldo"))],
+                Gaps = [Loc.T("Aceptación física del respaldo y la liberación de publicados"),
+                        Loc.T("En Windows: «Mover al respaldo…» se revisa y aplica como recorrido de un paso; falta recorrerlo en ventana"),
+                        Loc.T("En Windows: el cierre sólo sin Clipper configurado; el retiro de Clipper y la hoja para elegir entregas siguen en la Mac")],
             },
-            new("music", FlowWords.Glyph("music.note.list"), "Música",
-                "Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo.",
+            new("music", FlowWords.Glyph("music.note.list"), Loc.T("Música"),
+                Loc.T("Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo."),
                 FlowMaturity.ToValidate, Stages("music"))
             {
-                Disks = [new FlowDisk("", "Trabajo de música"), new FlowDisk("", "Respaldo de música")],
-                Gaps = ["Aplicar una tanda real con el SSD de música y comprobar la Papelera",
-                        "Primer respaldo real de la carpeta de trabajo y una segunda pasada sin cambios",
-                        "Respaldo automático al conectar: hoy se revisa y se aplica desde «Poner al día»",
-                        "Probar una URL por descargador y abrir enlaces con dos perfiles de Brave",
-                        "En Windows: los destinos de música, las tandas (download_batch_*) y el respaldo vivo (living_*)"],
+                Disks = [new FlowDisk("", Loc.T("Trabajo de música")), new FlowDisk("", Loc.T("Respaldo de música"))],
+                Gaps = [Loc.T("Aplicar una tanda real con el SSD de música y comprobar la Papelera"),
+                        Loc.T("Primer respaldo real de la carpeta de trabajo y una segunda pasada sin cambios"),
+                        Loc.T("Respaldo automático al conectar: hoy se revisa y se aplica desde «Poner al día»"),
+                        Loc.T("Probar una URL por descargador y abrir enlaces con dos perfiles de Brave"),
+                        Loc.T("En Windows: los destinos de música, las tandas (download_batch_*) y el respaldo vivo (living_*)")],
             },
-            new("conversations", FlowWords.Glyph("bubble.left.and.text.bubble.right"), "Conversaciones",
-                "Las conversaciones de agentes se respaldan en el disco activo, sólo lo nuevo, y opcionalmente se mantiene una copia de trabajo en un SSD portable.",
+            new("conversations", FlowWords.Glyph("bubble.left.and.text.bubble.right"), Loc.T("Conversaciones"),
+                Loc.T("Las conversaciones de agentes se respaldan en el disco activo, sólo lo nuevo, y opcionalmente se mantiene una copia de trabajo en un SSD portable."),
                 FlowMaturity.ToValidate, Stages("conversations"))
             {
-                Disks = [new FlowDisk(conversationArchive, "Respaldo de conversaciones"), new FlowDisk(conversationWorking, "Copia de conversaciones")],
-                Gaps = ["Aceptar la tarjeta de conversaciones en ventana en la M4",
-                        "En Windows: «Respaldar ahora» y la exportación corren como recorrido de un paso; falta verlos en ventana"],
+                Disks = [new FlowDisk(conversationArchive, Loc.T("Respaldo de conversaciones")), new FlowDisk(conversationWorking, Loc.T("Copia de conversaciones"))],
+                Gaps = [Loc.T("Aceptar la tarjeta de conversaciones en ventana en la M4"),
+                        Loc.T("En Windows: «Respaldar ahora» y la exportación corren como recorrido de un paso; falta verlos en ventana")],
             },
-            new("workcopy", FlowWords.Glyph("arrow.triangle.2.circlepath"), "Copias entre discos",
-                "Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado.",
+            new("workcopy", FlowWords.Glyph("arrow.triangle.2.circlepath"), Loc.T("Copias entre discos"),
+                Loc.T("Trabajo de un disco de edición a otro: el plan compara con los recibos y copia sólo lo nuevo o cambiado."),
                 FlowMaturity.ToValidate, Stages("workcopy"))
             {
-                Gaps = ["Medir un plan incremental con miles de archivos y pocos nuevos",
-                        "En Windows: las sugerencias de la suite que eligen los discos (agente en named pipe, W6)"],
+                Gaps = [Loc.T("Medir un plan incremental con miles de archivos y pocos nuevos"),
+                        Loc.T("En Windows: las sugerencias de la suite que eligen los discos (agente en named pipe, W6)")],
             },
-            new("photos", FlowWords.Glyph("photo"), "Fotos",
-                "RAW y JPG viajan juntos al respaldo general por tipo y fecha. Primero se respalda y después se criba en Kyū.",
+            new("photos", FlowWords.Glyph("photo"), Loc.T("Fotos"),
+                Loc.T("RAW y JPG viajan juntos al respaldo general por tipo y fecha. Primero se respalda y después se criba en Kyū."),
                 FlowMaturity.ToValidate, Stages("photos"))
             {
                 Disks = mediaDisks,
-                Gaps = ["Sólo vista previa: falta una tarjeta de fotos real"],
+                Gaps = [Loc.T("Sólo vista previa: falta una tarjeta de fotos real")],
             },
-            new("audio", FlowWords.Glyph("waveform"), "Audio grabado",
-                "Una grabadora como la H6 pide su disco de audio; sin él hay que confirmar la excepción para esa operación.",
+            new("audio", FlowWords.Glyph("waveform"), Loc.T("Audio grabado"),
+                Loc.T("Una grabadora como la H6 pide su disco de audio; sin él hay que confirmar la excepción para esa operación."),
                 FlowMaturity.ToValidate, Stages("audio"))
             {
-                Disks = [new FlowDisk(archiveId, "Respaldo")],
-                Gaps = ["Sólo fixtures: falta una tarjeta H6 real y SONIDO"],
+                Disks = [new FlowDisk(archiveId, Loc.T("Respaldo"))],
+                Gaps = [Loc.T("Sólo fixtures: falta una tarjeta H6 real y SONIDO")],
             },
-            new("drone", FlowWords.Glyph("airplane"), "Dron y misiones",
-                "El dispositivo se reconoce por su EXIF, nunca por la marca o la carpeta. Las fotos de una misión van a su sesión y su JPG a Atlas; la tarjeta se libera sólo si el registro de misiones cubre todas sus fotos.",
+            new("drone", FlowWords.Glyph("airplane"), Loc.T("Dron y misiones"),
+                Loc.T("El dispositivo se reconoce por su EXIF, nunca por la marca o la carpeta. Las fotos de una misión van a su sesión y su JPG a Atlas; la tarjeta se libera sólo si el registro de misiones cubre todas sus fotos."),
                 FlowMaturity.ToValidate, Stages("drone"))
             {
                 Disks = mediaDisks,
-                Gaps = ["Atlas aún no lee el handoff", "En Windows: incorporar los exports de misiones (missions_incorporate)", Physical],
+                Gaps = [Loc.T("Atlas aún no lee el handoff"), Loc.T("En Windows: incorporar los exports de misiones (missions_incorporate)"), Physical],
             },
-            new("living", FlowWords.Glyph("folder.badge.gearshape"), "Carpetas vivas",
-                "Producción y samples que cambian: copiar sólo lo nuevo, sin renombrar, sin limpiar el origen y sin propagar borrados. El motor ya lo hace; mix y conversaciones lo usan.",
+            new("living", FlowWords.Glyph("folder.badge.gearshape"), Loc.T("Carpetas vivas"),
+                Loc.T("Producción y samples que cambian: copiar sólo lo nuevo, sin renombrar, sin limpiar el origen y sin propagar borrados. El motor ya lo hace; mix y conversaciones lo usan."),
                 FlowMaturity.ToValidate, Stages("living"))
             {
-                Disks = [new FlowDisk(archiveId, "Respaldo de carpetas vivas")],
-                Gaps = ["Elegir y registrar una carpeta desde la app (hoy sólo por CLI)",
-                        "Ver el informe de referencias de Ableton antes de copiar",
-                        "Abrir en Ableton el set respaldado del piloto"],
+                Disks = [new FlowDisk(archiveId, Loc.T("Respaldo de carpetas vivas"))],
+                Gaps = [Loc.T("Elegir y registrar una carpeta desde la app (hoy sólo por CLI)"),
+                        Loc.T("Ver el informe de referencias de Ableton antes de copiar"),
+                        Loc.T("Abrir en Ableton el set respaldado del piloto")],
             },
         };
         // A flow the recipe adds is data too: it shows with its blocks, as not built yet here.
@@ -337,11 +338,11 @@ public static class FlowCatalog
             if (volume is null)
             {
                 var section = flow.Id == "conversations" ? "conversations" : "disks";
-                steps.Add(new FlowNextStep($"choose:{index}", $"Elige el disco de {disk.Use}", "Elegir…",
+                steps.Add(new FlowNextStep($"choose:{index}", Loc.F("Elige el disco de {0}", disk.Use), Loc.T("Elegir…"),
                     () => shell.OpenSettings(section)));
                 continue;
             }
-            if (!volume.Online) steps.Add(new FlowNextStep($"connect:{index}", $"Conecta {volume.Name} ({disk.Use})", "", null));
+            if (!volume.Online) steps.Add(new FlowNextStep($"connect:{index}", Loc.F("Conecta {0} ({1})", volume.Name, disk.Use), "", null));
         }
         return steps;
     }
@@ -361,7 +362,7 @@ public static class FlowCatalog
                 if (!card.HasHint) continue;
                 var chosen = card;
                 items.Add(new FlowItem("card:" + card.Path, "camera", "\uE7F1", card.Name,
-                    Presentation.Recommendation(card.Recommendation), "Asignar y planear", () =>
+                    Presentation.Recommendation(card.Recommendation), Loc.T("Asignar y planear"), () =>
                     {
                         state.ChooseSource(chosen);
                         shell.Navigate("ingest");
@@ -376,14 +377,14 @@ public static class FlowCatalog
             // Without a published folder the engine refuses the plan (`no_published_folder`): the row says what to do.
             var blocked = folder.Length > 0 ? null
                 : J.Arr(group, "subfolders").Count == 0
-                    ? "Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Carpetas de finales"
-                    : "Sin carpeta de publicados: elígela en Carpetas de finales";
+                    ? Loc.T("Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Carpetas de finales")
+                    : Loc.T("Sin carpeta de publicados: elígela en Carpetas de finales");
             items.Add(new FlowItem("finals:" + J.S(group, "folder"), "finals", "\uE714",
-                $"Finales publicados · {ProfileName(state, J.S(group, "profile"))}",
-                Presentation.Bytes((long)J.D(group, "pending_bytes")), "Preparar plan", () => _ = Nuun.Pages.FlowRun.CatchUpState.StartFinalsAsync(state, shell, folderKey), blocked));
+                Loc.F("Finales publicados · {0}", ProfileName(state, J.S(group, "profile"))),
+                Presentation.Bytes((long)J.D(group, "pending_bytes")), Loc.T("Preparar plan"), () => _ = Nuun.Pages.FlowRun.CatchUpState.StartFinalsAsync(state, shell, folderKey), blocked));
         }
         foreach (var job in state.Snapshot.Jobs.Where(j => j.NeedsAttention || j.Resumable))
-            items.Add(new FlowItem("job:" + job.Id, "camera", "\uE81C", job.Title, Presentation.JobState(job.State), "Ver actividad",
+            items.Add(new FlowItem("job:" + job.Id, "camera", "\uE81C", job.Title, Presentation.JobState(job.State), Loc.T("Ver actividad"),
                 () => shell.ShowLibrary("activity")));
         return items;
     }

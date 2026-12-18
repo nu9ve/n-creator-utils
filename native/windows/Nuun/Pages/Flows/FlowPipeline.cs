@@ -7,6 +7,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Ui;
 using Shapes = Microsoft.UI.Xaml.Shapes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Flows;
 
@@ -24,8 +25,8 @@ static class FlowPipeline
         if (flow.Stages.Count == 0)
         {
             var empty = UI.Text(FlowData.Recipe is null
-                ? "Sin la receta del motor no hay bloques que dibujar."
-                : "La receta no declara bloques para este flujo.", TextRole.Muted, 12);
+                ? Loc.T("Sin la receta del motor no hay bloques que dibujar.")
+                : Loc.T("La receta no declara bloques para este flujo."), TextRole.Muted, 12);
             return empty;
         }
         var most = flow.Stages.Max(s => s.Count);
@@ -50,7 +51,7 @@ static class FlowPipeline
             Content = row, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Auto, VerticalScrollMode = ScrollMode.Disabled, Height = height + 14,
         };
-        AutomationProperties.SetName(scroll, $"Tubería de {flow.Title}");
+        AutomationProperties.SetName(scroll, Loc.F("Tubería de {0}", flow.Title));
         var stages = flow.Stages.Count;
         void Fit(double available)
         {
@@ -146,7 +147,7 @@ static class FlowPipeline
         host.Children.Add(content);
         var spoken = $"{block.Title}. {block.Detail}. {block.Step.Title()}";
         AutomationProperties.SetName(host, spoken);
-        if (block.Recognizes.Count > 0) ToolTipService.SetToolTip(host, "Reconoce: " + string.Join(" · ", block.Recognizes));
+        if (block.Recognizes.Count > 0) ToolTipService.SetToolTip(host, Loc.F("Reconoce: {0}", string.Join(" · ", block.Recognizes)));
         return host;
     }
 

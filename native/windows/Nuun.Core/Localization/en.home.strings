@@ -218,3 +218,33 @@
 "lo indicado ({0})" = "what it names ({0})";
 "esos archivos" = "those files";
 "La unidad no tiene Papelera de reciclaje, así que no se borró nada. Revisa {0} y, si ya no lo necesitas, bórralo a mano desde el Explorador." = "The drive has no Recycle Bin, so nothing was deleted. Check {0} and, if you no longer need it, delete it by hand from File Explorer.";
+
+/* Flujos */
+"Carpeta de publicados: {0}" = "Published folder: {0}";
+"En Windows: Stalker no graba aquí todavía; sin biblioteca de capturas no hay sesiones que guardar" = "On Windows: Stalker doesn't record here yet; without a capture library there are no sessions to save";
+"En Windows: el cierre sólo sin Clipper configurado; el retiro de Clipper y la hoja para elegir entregas siguen en la Mac" = "On Windows: closing only without Clipper configured; the Clipper retirement and the sheet for choosing deliveries are still on the Mac";
+"En Windows: incorporar los exports de misiones (missions_incorporate)" = "On Windows: incorporate mission exports (missions_incorporate)";
+"En Windows: la corrida física con una SD y un disco reales (W2, release gates)" = "On Windows: the physical run with a real SD and disk (W2, release gates)";
+"En Windows: las sugerencias de la suite que eligen los discos (agente en named pipe, W6)" = "On Windows: the suite's suggestions that choose disks (named-pipe agent, W6)";
+"En Windows: los destinos de música, las tandas (download_batch_*) y el respaldo vivo (living_*)" = "On Windows: music destinations, batches (download_batch_*) and living backup (living_*)";
+"En Windows: «Mover al respaldo…» se revisa y aplica como recorrido de un paso; falta recorrerlo en ventana" = "On Windows: “Move to backup…” is reviewed and applied as a one-step run; it still needs a pass in the window";
+"En Windows: «Respaldar ahora» y la exportación corren como recorrido de un paso; falta verlos en ventana" = "On Windows: “Back up now” and the export run as a one-step run; they still need to be seen in the window";
+"En desarrollo: el cierre que aplica el retiro es sólo de Unix por ahora; en Windows se guarda la elección." = "In development: the closing that applies the retirement is Unix-only for now; on Windows the choice is saved.";
+"En desarrollo: en Windows «Ahora» lista tarjetas, finales y trabajos; lo demás de «Poner al día» llega con su recorrido (W3)." = "In development: on Windows “Now” lists cards, finals and jobs; the rest of “Catch up” arrives with its run (W3).";
+"Enviar la carpeta editorial a la Papelera de reciclaje" = "Send the editorial folder to the Recycle Bin";
+"Esto todavía no se hace desde aquí en Windows." = "This can't be done from here on Windows yet.";
+"Guardando la carpeta de publicados" = "Saving the published folder";
+"La receta no declara bloques para este flujo." = "The recipe declares no blocks for this flow.";
+"Maqueta: sin el motor de nüün no hay receta que dibujar ni discos que comparar." = "Mockup: without the nüün engine there's no recipe to draw and no disks to compare.";
+"No hay discos registrados. Regístralos en Ajustes → Discos." = "No disks registered. Register them in Settings → Disks.";
+"Prepara el plan, lo revisas en la ventana principal y se aplica con su progreso. Nada se mueve sin un plan revisado." = "Prepares the plan; you review it in the main window and it's applied with its progress. Nothing moves without a reviewed plan.";
+"Qué flujo usa cada disco y para qué. Se elige en Ajustes, en Discos y en Conversaciones." = "Which flow uses each disk and what for. Chosen in Settings, Disks and Conversations.";
+"Silenciar los sonidos mientras Stalker graba (decisión pendiente)" = "Mute sounds while Stalker records (decision pending)";
+"Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Carpetas de finales" = "No published folder: create one (e.g. 03_subidos) and choose it in Finals folders";
+"Sin carpeta de publicados: elígela en Carpetas de finales" = "No published folder: choose it in Finals folders";
+"Sin el motor de nüün no hay finales que comparar." = "Without the nüün engine there are no finals to compare.";
+"Sin la receta del motor no hay bloques que dibujar." = "Without the engine's recipe there are no blocks to draw.";
+"Tubería de {0}" = "{0} pipeline";
+"{0}, {1} pendientes" = "{0}, {1} pending";
+"{0}, {1}, conectado" = "{0}, {1}, connected";
+"{0}, {1}, desconectado" = "{0}, {1}, disconnected";
