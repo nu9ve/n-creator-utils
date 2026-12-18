@@ -147,3 +147,4 @@
 "Respaldo verificado: falta formatear en la cámara" = "Backup verified: format in the camera is left";
 "En pausa: lo copiado queda verificado, nada se limpió" = "Paused: what was copied stays verified, nothing was cleaned";
 "Terminó en «{0}»" = "Ended in “{0}”";
+"El motor terminó sin responder (código {0})." = "The engine ended without answering (code {0}).";

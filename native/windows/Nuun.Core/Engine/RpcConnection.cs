@@ -228,7 +228,7 @@ public static class EngineWrites
         if (result.End == OneShotEnd.Terminated)
             throw new EngineFailure("worker_terminated", "El motor no se detuvo a tiempo y se cortó; lo ya verificado queda y se puede reanudar.");
         if (string.IsNullOrWhiteSpace(result.Output))
-            throw new EngineFailure(EngineErrorCodes.ConnectionLost, $"El motor terminó sin responder (código {result.ExitCode?.ToString() ?? "—"}).");
+            throw new EngineFailure(EngineErrorCodes.ConnectionLost, Loc.F("El motor terminó sin responder (código {0}).", result.ExitCode?.ToString() ?? "—"));
         try
         {
             return EngineEnvelope.Unwrap(Encoding.UTF8.GetBytes(result.Output.Trim()), EngineId.Of(1));
