@@ -2288,3 +2288,9 @@
 "no está en línea" = "not online";
 "otra Mac" = "another Mac";
 "sin dirección en la red local" = "no address on the local network";
+"Proyectos en tus otros dispositivos" = "Projects on your other devices";
+"Publicar mis proyectos" = "Publish my projects";
+"Sólo en esta Mac. Tus repos de código con su rama y su estado (por subir, por bajar, cambios) viajan cifrados para verlos en Navi; nunca sus carpetas, la URL del remoto, los nombres de archivo ni los cambios." = "This Mac only. Your code repos, with their branch and state (to push, to pull, changes), travel encrypted so you can see them in Navi; never their folders, the remote URL, file names or the changes.";
+"El agente de esta Mac todavía no publica proyectos (hace falta la versión 0.14)." = "This Mac's agent does not publish projects yet (version 0.14 is needed).";
+"Hace falta que esta Mac tenga la llave de tus archivos." = "This Mac needs the key to your files.";
+"Publicados %@." = "Published %@.";

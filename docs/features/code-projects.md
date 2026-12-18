@@ -141,16 +141,21 @@ El 17 dic, sobre las preguntas de la [revisión §6](ux-review-2026-12-17.md#6-l
 
 El usuario pidió el 17 dic ver desde el celular los proyectos de cada máquina y actuar sobre ellos. El diseño de la suite está en [Proyectos en Navi](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md) (propuesta, sin código). Lo que le toca a nüün:
 
-- **P1b · la foto:** un método de sólo lectura, `code_projects_snapshot`, que arma `nu9ve-projects-snapshot/1` desde el inventario y los grupos.
-  - Lleva lo que muestra la tarjeta, por repo: clave, nombre, grupo, servicio, rama, estado, ahead/behind, número de cambios y de conflictos, último commit y último fetch.
-  - **No** lleva rutas locales, nombres de archivo ni diffs.
-  - En Ajustes › Cuenta, el interruptor «Publicar mis proyectos» de esta Mac, apagado por omisión. Quien publica es el agente, no nüün.
+- **P1b · la foto, en código (18 dic, core `258458e`).** El contrato es [`nu9ve-projects-v1`](../../vendor/nu9ve-core/contracts/nu9ve-projects-v1.md).
+  - **Motor, `code_projects_snapshot`:** arma `nu9ve-projects-snapshot/1` desde el inventario, sin red y sin tocar los repos. Por repo lleva `id`, `name`, `service`, `key`, `group` (su nombre), `branch`, `state`, `ahead`, `behind`, `changes`, `conflicts`, `last_commit {at, subject}` y `last_fetch`. Sin `media` por ahora.
+  - **La clave y el servicio salen del `remote_key` del crate `nu9ve-projects`,** no del de nüün: el inventario y los grupos siguen con el suyo. Así `ssh.github.com` se junta con `github.com`, y un host sin punto, una unidad de Windows o un tramo vacío no tienen clave (`service: local`).
+  - **El `id` es aleatorio y se guarda** en el catálogo por carpeta (`code-projects-snapshot-ids`), así que no se deriva de la ruta y se mantiene entre fotos. Es lo único que el método escribe.
+  - **El nombre** es el último tramo de la clave cuando la hay; sin clave, el de la carpeta, que es como nüün lo muestra.
+  - **No lleva** rutas, la URL del remoto, nombres de archivo ni diffs. Antes de responder, la foto pasa el validador del crate; si no pasa, es un error (`invalid_snapshot`), nunca una foto a medias. Sin `device.json` responde `device_unavailable`.
+  - **Orden:** por grupo, en el orden en que se crearon, y al final «Sin grupo»; dentro, por nombre.
+  - **Ajustes › Cuenta › «Publicar mis proyectos»:** sólo esta Mac, apagado por omisión, y sólo con la llave de los archivos en esta Mac. Encendido, nüün entrega la foto al agente cuando cambia el inventario (como mucho una vez por minuto; una foto igual salvo `taken_at` no se repite) y en la pasada diaria de C3, aunque no cambie. Apagado, no se arma ni se entrega nada. Quien publica es el agente, no nüün.
+  - **Lo que falta conectar:** la entrega va por `ProjectsDelivery` (NuunCore). Hoy llama por el enlace del agente a `cloud_doc_set {doc, enabled}` y `cloud_doc_publish {doc, document}` con `doc = nu9ve-projects-snapshot/1`, como los propuso la sesión del core para `cloud_v1` 0.13 (agente 0.14). Cuando estén en `Nu9veAccount`, se vuelve a fijar el core y se usan esos métodos. Mientras, un agente que no los tiene responde `unknown_method` y Ajustes dice que el agente todavía no publica proyectos.
 - **P2 · los pedidos:** nüün atiende los pedidos que llegan de Navi como réplicas (`x-navi.request`): `code.refresh`, `code.pull` y `code.push`.
   - Usa los mismos métodos de C2, sólo si la acción está en la lista de permitidos de esta Mac, y deja un registro de cada pedido.
   - `pull` y `push` se confirman en la Mac con un aviso de nüün (repo, acción y dispositivo de origen); `refresh` puede ir sin confirmar. Cada pedido caduca a los 10 minutos.
   - Responde con un elemento `x-nuun.request_result` en `items/nuun/`, ligado al pedido.
   - `code.commit` nunca se ejecuta solo: el pedido abre la hoja de commit de C4 para que la persona elija las rutas. Es también lo que hace, por ahora, «Abrir sesión» de la maqueta de Navi.
 
-Antes de empezar hace falta K5a (publicar desde la Mac) y la prueba de K4 entre la M1 y la M4. P2 espera además la pregunta 141 de inner-core.
+Para verla en Navi hace falta el agente 0.14 con `cloud_doc_*` (P1c), la prueba de K4 entre la M1 y la M4 y la vista de Navi (P1d). P2 ya tiene la pregunta 141 decidida y espera a P1.
 
 **Lo que decidió la sesión de Navi (17 dic)** ([§9 del diseño](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md#9-lo-abierto)): no hay enlace local entre Navi y nüün para esto. La foto va sólo por la nube y Navi la muestra en su pantalla Equipos, que ya tiene una maqueta DEMO. Las luces del iPhone tampoco pasan por la Mac: Navi busca los Kasa solo en su subred, y el directorio del hogar que nüün podría pasarle queda como complemento ([luces](home-lights.md#equipos-del-hogar-para-navi-propuesta-2026-12-17)). Lo único que toca a nüün de la pregunta 139 es que, si se retira Navi Notas en la Mac, Ajustes › Cuenta queda como el lugar para crear la llave y aprobar el teléfono.

@@ -43,7 +43,7 @@ struct SettingsView: View {
                     case "profiles": profiles
                     case "disks": disks
                     case "suite": suite
-                    case "account" where account.isAvailable: AccountSettings(store: account)
+                    case "account" where account.isAvailable: AccountSettings(store: account, model: model)
                     case "conversations": ConversationsSettings(model: model)
                     case "ingest": IngestSettings(model: model)
                     case "appearance": AppearanceSettings()

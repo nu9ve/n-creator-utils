@@ -648,6 +648,12 @@ struct NewCodeGroupSheet: View {
 // MARK: Inicio and the daily pass (C3)
 
 extension Model {
+    /// The repos changed: the publisher decides whether the agent gets a new snapshot (off: never).
+    func offerProjects() {
+        guard projectsPublisher.enabled else { return }
+        Task { await projectsPublisher.offer { [self] in try await oneShot("code_projects_snapshot", [:]) } }
+    }
+
     static let codeDailyKey = "nuun.code.lastDailyPass"
 
     /// Opens Biblioteca → Proyectos → Código.
@@ -691,6 +697,8 @@ extension Model {
         guard !codeRepos.isEmpty, now - UserDefaults.standard.double(forKey: Self.codeDailyKey) > 24 * 60 * 60 else { return }
         UserDefaults.standard.set(now, forKey: Self.codeDailyKey)
         await fetchCode(staleOnly: false)
+        // P1b: the daily pass publishes even if nothing changed, so the snapshot's age says something.
+        await projectsPublisher.offer(daily: true) { [self] in try await oneShot("code_projects_snapshot", [:]) }
         let push = codeRepos.filter { CodeProjects.toPush($0) > 0 }.count
         let pull = codeRepos.filter { CodeProjects.toPull($0) > 0 }.count
         guard push + pull > 0 else { return }

@@ -222,7 +222,11 @@ enum OperationScope { case ingest, library, space, settings, source }
         didSet { if projectIndex != oldValue { projectPicksRevision &+= 1 } }
     }
     /// C1: `code_projects`, the person's git repos read without network; `.null` until the first read.
-    var codeInventory: JSONValue = .null
+    var codeInventory: JSONValue = .null {
+        // P1b: with «Publicar mis proyectos» on, the agent gets the snapshot when the repos change (at most once a
+        // minute); with it off, nothing, not even the snapshot.
+        didSet { if codeInventory != oldValue && codeInventory != .null { offerProjects() } }
+    }
     var codeLoading = false
     /// C2: repos with a fetch, pull or push running, and what git said the last time one did not go through.
     var codeBusy: Set<String> = []
@@ -396,6 +400,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var suiteAgent = SuiteAgentStatus.unavailable
     /// Inicio › Equipos reads the account through the agent (18 dic); Ajustes keeps its own store.
     let suiteAccount = SuiteAccountStore()
+    /// «Publicar mis proyectos» (P1b): off until the person turns it on in Ajustes › Cuenta, on this Mac.
+    let projectsPublisher = ProjectsPublisher(delivery: SuiteAccountStore.defaultClient().map(AgentProjectsDelivery.init))
     /// The version §3.1 updated the agent to at launch; Settings says it once, then clears it.
     var agentUpdatedTo: String?
     /// The nüün projects some machine works on, by project key (exchange §7.1), as the agent last said.

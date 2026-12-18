@@ -9,6 +9,7 @@ import NuunCore
 struct AccountSettings: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var store: SuiteAccountStore
+    let model: Model
     @State private var renaming: String?
     @State private var newName = ""
     @State private var revoking: AccountDevice?
@@ -110,6 +111,9 @@ struct AccountSettings: View {
                 Divider()
             }
             AccountSpaceSettings(store: store)
+            AccountProjectsSettings(publisher: model.projectsPublisher, keyReady: store.space?.here == .ready) {
+                try await model.oneShot("code_projects_snapshot", [:])
+            }
             HStack {
                 Spacer()
                 Button("Salir") { Task { await store.logout() } }
@@ -159,4 +163,37 @@ struct AccountSettings: View {
     }
 
     private static func date(_ iso: String) -> Date? { try? Date(iso, strategy: .iso8601) }
+}
+
+/// Ajustes › Cuenta › «Publicar mis proyectos» (Proyectos en Navi P1b): off by default, for this Mac only. On, the
+/// agent publishes this Mac's repos, sealed with the key of the person's files, when they change and on the daily
+/// pass; Navi shows them. Only what the card shows travels: no folders, remote URLs, file names or diffs.
+struct AccountProjectsSettings: View {
+    @Environment(\.creatorPalette) private var palette
+    @Bindable var publisher: ProjectsPublisher
+    let keyReady: Bool
+    let snapshot: @MainActor () async throws -> JSONValue
+
+    var body: some View {
+        if publisher.isAvailable {
+            VStack(alignment: .leading, spacing: 8) {
+                Nu9veSectionHeader("Proyectos en tus otros dispositivos")
+                Toggle("Publicar mis proyectos", isOn: Binding(get: { publisher.enabled },
+                                                               set: { on in Task { await publisher.setEnabled(on, snapshot: snapshot) } }))
+                    .disabled(publisher.busy || publisher.unsupported || (!keyReady && !publisher.enabled))
+                Text("Sólo en esta Mac. Tus repos de código con su rama y su estado (por subir, por bajar, cambios) viajan cifrados para verlos en Navi; nunca sus carpetas, la URL del remoto, los nombres de archivo ni los cambios.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if publisher.unsupported {
+                    Nu9veBanner(.info, message: String(localized: "El agente de esta Mac todavía no publica proyectos (hace falta la versión 0.14)."))
+                } else if !keyReady && !publisher.enabled {
+                    Text("Hace falta que esta Mac tenga la llave de tus archivos.").font(.caption).foregroundStyle(.secondary)
+                }
+                if let problem = publisher.problem {
+                    Nu9veBanner(.warning, message: problem)
+                } else if publisher.enabled, let at = publisher.lastPublished {
+                    Text("Publicados \(at.formatted(.relative(presentation: .named))).").font(.caption).foregroundStyle(palette.muted)
+                }
+            }
+        }
+    }
 }
