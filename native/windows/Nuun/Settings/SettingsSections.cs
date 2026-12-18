@@ -284,7 +284,10 @@ static class SettingsSections
             Caption("Desactivado: elegir una fuente no recorre sus archivos hasta que abres Contenido o revisas el plan."),
             UI.Rule(),
             Switch("Mostrar el importador rápido al conectar una tarjeta", AppPreferences.ShowQuickImporter, on => AppPreferences.ShowQuickImporter = on),
-            Caption("Sólo con un disco de respaldo o de trabajo conectado. No inicia copias ni limpia automáticamente."));
+            Caption("Sólo con un disco de respaldo o de trabajo conectado. No inicia copias ni limpia automáticamente."),
+            UI.Rule(),
+            Switch("Al cerrar la ventana, seguir en el área de notificación", AppPreferences.KeepInTray, on => AppPreferences.KeepInTray = on),
+            Caption("Con una copia u otra acción en curso, cerrar la ventana siempre la oculta: la operación sigue y su fin llega como aviso. Para salir, usa «Salir» en el menú del ícono; una copia se pausa en un punto recuperable antes de cerrar."));
         if (AppPreferences.ShowDevelopment)
             column.Children.Add(Banner.Build(BannerTone.Warning, "En desarrollo: el cliente de Windows guarda estas dos preferencias, pero todavía no inspecciona solo ni abre el importador rápido al conectar una tarjeta."));
         return column;

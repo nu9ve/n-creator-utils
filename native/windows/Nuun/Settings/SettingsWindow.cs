@@ -76,6 +76,14 @@ public sealed partial class SettingsWindow : Window
         var close = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
         close.Invoked += (_, e) => { e.Handled = true; Close(); };
         root.KeyboardAccelerators.Add(close);
+        // nu9ve-sound-v1 §7: Silenciar a step away, here as in the main window.
+        var mute = new Microsoft.UI.Xaml.Input.KeyboardAccelerator
+        {
+            Key = Windows.System.VirtualKey.S,
+            Modifiers = Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Menu,
+        };
+        mute.Invoked += (_, e) => { e.Handled = true; Nuun.Platform.Sounds.ToggleMuted(); };
+        root.KeyboardAccelerators.Add(mute);
         root.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
 
         ThemeService.Current.Changed += OnTheme;
@@ -91,6 +99,8 @@ public sealed partial class SettingsWindow : Window
             ApplyTheme();
             Show(section);
         };
+        // One of nüün's own windows opens at the person's gesture (sound §2, `windowOpen`).
+        Nuun.Platform.Sounds.Play(Nuun.Platform.SoundCue.WindowOpen);
     }
 
     /// <summary>760×600 (Mac `Settings` frame), centered over the main window and inside its monitor.</summary>

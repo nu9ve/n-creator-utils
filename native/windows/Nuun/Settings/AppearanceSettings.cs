@@ -7,6 +7,7 @@ using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Theme;
+using Nuun.Platform;
 using Nuun.Ui;
 using static Nuun.Settings.SettingsKit;
 
@@ -42,7 +43,7 @@ static class AppearanceSettings
         }
         column.Children.Add(Subheading("Ícono"));
         column.Children.Add(icons);
-        column.Children.Add(Caption("Se ve en la barra de tareas y al cambiar de app mientras nüün está abierta; el ejecutable muestra siempre MediaBender."));
+        column.Children.Add(Caption("Se ve en la barra de tareas, en el área de notificación y al cambiar de app mientras nüün está abierta; el ejecutable muestra siempre MediaBender."));
         column.Children.Add(UI.Rule());
 
         // Tema: off while the skin decides light or dark for its period (forcedDark with the era).
@@ -136,13 +137,58 @@ static class AppearanceSettings
         }
         column.Children.Add(UI.Rule());
 
-        // Sonidos.
+        // Sonidos (nu9ve-sound-v1 §7): on or muted, the master volume, the mix per channel and what happens while
+        // this machine records. On and off travels with the appearance record; the levels are this window's.
         column.Children.Add(Subheading("Sonidos"));
-        column.Children.Add(Switch("Sonidos de la interfaz", prefs.InterfaceSounds, on => theme.Update(theme.Preferences with { InterfaceSounds = on })));
-        column.Children.Add(Caption(AppPreferences.ShowDevelopment
-            ? "En desarrollo: la preferencia se guarda con tu apariencia y viaja con ella, pero el cliente de Windows todavía no reproduce sonidos."
-            : "Sonidos cortos al terminar una copia o cuando algo necesita tu atención."));
+        column.Children.Add(Switch("Sonidos de interfaz", prefs.InterfaceSounds, on =>
+        {
+            if (on != !Sounds.Muted) Sounds.ToggleMuted();
+        }));
+        column.Children.Add(Caption("Silenciar está a un paso: Ctrl+Alt+S o el menú del ícono en el área de notificación."));
+        if (Sounds.SystemSchemeSilent)
+            column.Children.Add(Caption("Windows tiene el esquema de sonido «Sin sonidos» (Configuración › Sistema › Sonido › Más opciones), así que nüün calla aunque estén encendidos aquí."));
+        var soundsOn = prefs.InterfaceSounds;
+        column.Children.Add(UI.Column(Space.S8,
+            Level("Volumen general", AppPreferences.SoundVolume, soundsOn, value => AppPreferences.SoundVolume = value),
+            Level("Interfaz", AppPreferences.SoundLevel("interface"), soundsOn, value => AppPreferences.SetSoundLevel("interface", value)),
+            Level("Resultados", AppPreferences.SoundLevel("alerts"), soundsOn, value => AppPreferences.SetSoundLevel("alerts", value)),
+            Level("Avisos", AppPreferences.SoundLevel("notifications"), soundsOn, value => AppPreferences.SetSoundLevel("notifications", value))));
+        var recording = new ComboBox { Width = 220, IsEnabled = prefs.InterfaceSounds };
+        AutomationProperties.SetName(recording, "Mientras se graba");
+        foreach (var (id, label) in new[] { ("quiet_all", "Callar todo"), ("quiet_interface", "Callar la interfaz"), ("keep_playing", "Seguir sonando") })
+        {
+            var item = new ComboBoxItem { Content = label, Tag = id };
+            recording.Items.Add(item);
+            if (id == AppPreferences.SoundWhileRecording) recording.SelectedItem = item;
+        }
+        recording.SelectionChanged += (_, _) =>
+        {
+            if ((recording.SelectedItem as ComboBoxItem)?.Tag is string id) AppPreferences.SoundWhileRecording = id;
+        };
+        column.Children.Add(Labeled("Mientras se graba", recording));
+        column.Children.Add(Caption("Cuando Stalker u otra app de la suite graba. Callar la interfaz deja sonar el fin de un trabajo largo y los avisos."));
+        if (AppPreferences.ShowDevelopment)
+            column.Children.Add(Caption("En desarrollo: Windows todavía no tiene la señal de grabación ni el paquete de sonidos de la suite. Hasta que lleguen, la interfaz calla y el fin de un trabajo largo usa el sonido del sistema para ese evento."));
         return column;
+    }
+
+    /// <summary>A 0…100 % level that saves when the person lets go (not on every step of the drag).</summary>
+    static UIElement Level(string name, double value, bool enabled, Action<double> save)
+    {
+        var slider = new Slider
+        {
+            Minimum = 0, Maximum = 1, Value = value, StepFrequency = 0.01, Width = 220, HorizontalAlignment = HorizontalAlignment.Left,
+            IsEnabled = enabled,
+        };
+        AutomationProperties.SetName(slider, name);
+        var percent = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeService.Current.Brush("muted") };
+        void Show() => percent.Text = $"{Math.Round(slider.Value * 100)} %";
+        Show();
+        slider.ValueChanged += (_, _) => Show();
+        slider.PointerCaptureLost += (_, _) => save(slider.Value);
+        slider.KeyUp += (_, _) => save(slider.Value);
+        var row = UI.Row(Space.S8, slider, percent);
+        return Labeled(name, row);
     }
 
     /// <summary>A 0…1 slider (the Mac's ranges; Brillo starts at 0.15 so the color never becomes black).</summary>
