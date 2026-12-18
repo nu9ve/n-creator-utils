@@ -88,6 +88,9 @@ public static class Activation
     public static void Attach(MainWindow shell)
     {
         Shell = shell;
+        // Started at login (Mac `--background`): the window stays in the notification area until someone opens it. An
+        // arrival that brought a place to show (a link, a notice) opens the window as usual.
+        if (pending is null) LoginStartup.StartHidden(shell);
         if (pending is null) return;
         void First(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
         {

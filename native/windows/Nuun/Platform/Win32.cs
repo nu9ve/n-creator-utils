@@ -207,4 +207,12 @@ static unsafe partial class Win32
     [LibraryImport("winmm.dll", EntryPoint = "PlaySoundW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool PlaySoundMemory(nint sound, nint module, uint flags);
+
+    // ---------- DWM ----------
+
+    /// <summary>DWMWA_CLOAK: the window exists and lays out but is not composed (an arrival at login, LoginStartup).</summary>
+    public const int DWMWA_CLOAK = 13;
+
+    [LibraryImport("dwmapi.dll")]
+    public static partial int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
 }

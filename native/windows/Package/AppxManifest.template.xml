@@ -7,8 +7,8 @@
      activador COM de los avisos (AppNotificationManager), para que un clic abra nüün en el lugar exacto aunque esté
      cerrada. Sin paquete, la app registra nuun:// por usuario al abrir (Platform\ProtocolRegistration.cs) y con
      paquete no lo toca. Los íconos por variante (Bender, Original) van dentro como Assets\icons\<variante>\app.ico;
-     los mosaicos de Inicio son los PNG de Assets. Sin StartupTask ni alias todavía: el host por usuario en segundo
-     plano es el paso siguiente. -->
+     los mosaicos de Inicio son los PNG de Assets. La StartupTask «NuunStartup» abre nüün al iniciar sesión, oculta,
+     sólo si la persona la enciende. Sin alias todavía; el host por usuario en segundo plano es el paso siguiente. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
@@ -16,7 +16,8 @@
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
-  IgnorableNamespaces="uap rescap desktop desktop6 com">
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  IgnorableNamespaces="uap uap5 rescap desktop desktop6 com">
 
   <Identity Name="app.nu9ve.media" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
@@ -68,6 +69,12 @@
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
+        <!-- Al iniciar sesión (windows-app-v1 §8): declarada apagada; sólo Ajustes › Apariencia la enciende
+             (Platform\LoginStartup.cs) y Windows la quita al desinstalar. nüün arranca oculta en el área de
+             notificación, como la Mac con `--background`. -->
+        <uap5:Extension Category="windows.startupTask" Executable="Nuun.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="NuunStartup" Enabled="false" DisplayName="nüün" />
+        </uap5:Extension>
       </Extensions>
     </Application>
   </Applications>
