@@ -530,23 +530,13 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Proyectos (Medios) searching <paramref name="query"/>, with every state shown so a finished or paused project is
-    /// still found (Mac `projectsQuery` + `projectFilter = all`). The text goes into the page's own search field, which
-    /// keeps it the way it keeps what the person types.
+    /// still found (Mac `projectsQuery` + `projectFilter = all`): the page's own entry, <see cref="Nuun.Pages.Library.ProjectsPage.Search"/>.
     /// </summary>
     public void ShowProjects(string? query)
     {
-        if (query is not null)
-        {
-            var preferences = Nuun.Pages.Library.LibraryKit.Preferences;
-            preferences.ProjectsKind = "media";
-            preferences.ProjectFilter = "all";
-            preferences.ProjectFacet = "";
-            Nuun.Pages.Library.LibraryKit.SavePreferences();
-        }
         EnsureFull("library");
-        ShowLibrary("projects");
-        if (query is not null && Find<TextBox>(body.Child, box => AutomationProperties.GetName(box) == "Buscar proyecto") is { } search)
-            search.Text = query;
+        if (query is not null) Nuun.Pages.Library.ProjectsPage.Search(this, query);
+        else ShowLibrary("projects");
     }
 
     /// <summary>Archivos searching <paramref name="query"/> (Mac `libraryQuery`).</summary>
@@ -583,28 +573,6 @@ public sealed partial class MainWindow : Window
         if (State.Mode == WindowMode.Full) return;
         page = target;
         SetMode(WindowMode.Full);
-    }
-
-    /// <summary>The first <typeparamref name="T"/> under <paramref name="node"/> that matches, through panels, borders and content.</summary>
-    static T? Find<T>(object? node, Func<T, bool> match) where T : class
-    {
-        switch (node)
-        {
-            case T found when match(found):
-                return found;
-            case Panel panel:
-                foreach (var child in panel.Children)
-                    if (Find(child, match) is { } inPanel) return inPanel;
-                return null;
-            case Border border:
-                return Find(border.Child, match);
-            case ContentControl content:
-                return Find(content.Content, match);
-            case UserControl user:
-                return Find(user.Content, match);
-            default:
-                return null;
-        }
     }
 
     /// <summary>Builds what the mode shows again: the processing view, or the page on screen.</summary>

@@ -83,6 +83,28 @@ public static class ProjectsPage
         shell.ShowLibrary("projects");
     }
 
+    /// <summary>
+    /// Opens «Medios» searching <paramref name="text"/> with every state shown, so a finished or paused project is still
+    /// found (Mac `projectsQuery` + `projectFilter = all`; `nuun://show?view=projects&amp;q=`). The text stays in the
+    /// page's own search field, the way it keeps what the person types.
+    /// </summary>
+    public static void Search(MainWindow shell, string text)
+    {
+        Prefs.ProjectsKind = "media";
+        Prefs.ProjectFilter = "all";
+        Prefs.ProjectFacet = "";
+        LibraryKit.SavePreferences();
+        query = text;
+        expanded = null;
+        shell.ShowLibrary("projects");
+        // The page may already be on screen (built before this call): its field and lists follow the new text.
+        if (current is { } view)
+        {
+            if (view.Search.Text != text) view.Search.Text = text;
+            Render();
+        }
+    }
+
     static void Render()
     {
         if (current is null) return;
