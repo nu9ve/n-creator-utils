@@ -56,7 +56,7 @@ Una fila por feature: qué hace, en qué estado está, dónde vive su código y 
 | --- | --- | --- | --- | --- |
 | App de macOS | Ventana compacta, selección y completa, temas del core, avisos y sonidos | En uso | `native/Nuun` | [ventana](nuun-window.md), [macOS app (core)](../../vendor/nu9ve-core/contracts/macos-app-v1.md) |
 | Motor en Rust | El único motor: CLI, RPC y MCP | En uso | `engine/` | [README del motor](../../engine/README.md) |
-| Cliente de Windows | WinUI 3 con el mismo motor; planea, respalda, pausa y reanuda. Va muy atrás de la Mac (6 páginas contra 48 vistas), y el 18 dic el motor no compilaba en Windows | En código; falta SD y USB reales. Plan de paridad propuesto | `native/windows` | [plan de paridad](windows-parity.md), [README](../../native/windows/README.md), [Windows (core)](../../vendor/nu9ve-core/docs/platforms/windows.md) |
+| Cliente de Windows | WinUI 3 con el mismo motor. Desde los lotes 1 y 2 del 18 dic tiene el shell, Inicio con «Poner al día», Ingreso de cinco pasos, Flujos, Biblioteca de seis subpestañas, Ajustes en ventana y el área de notificación con avisos y `nuun://` | En código y **compilado** (motor y cliente, 0 avisos); **nada se abrió en ventana ni se probó con equipo real**. Faltan pruebas, SD y USB reales, el agente en el core y la firma ([estado por fase](windows-parity.md#0-estado-por-fase-lotes-1-a-3)) | `native/windows` | [plan de paridad](windows-parity.md), [README](../../native/windows/README.md), [Windows (core)](../../vendor/nu9ve-core/docs/platforms/windows.md) |
 
 ## Propuestas y revisiones
 

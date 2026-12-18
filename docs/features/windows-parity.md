@@ -1,10 +1,37 @@
 # Windows a la par de la Mac
 
-Estado: **propuesta de plan** (2026-12-18). Nada de esto está hecho. Dice cómo es hoy la app de Mac, qué tiene el cliente de Windows y en qué orden cerrar la diferencia, una pieza a la vez. Las reglas de plataforma están en [apps de Windows v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) y la guía en [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md). El estado con evidencia, en [STATUS](../STATUS.md#por-área), y la prioridad entre áreas, en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
+Estado: **en código, sin probar** (18 dic, lotes 1 y 2 en `master` y el lote 3 en curso). Las fases W0 a W5 y la mitad de W7 están escritas; el motor y el cliente **compilan** en el PC (lote 1 en `f49295b`, lote 2 en `772989d`), pero **nada se abrió en ventana ni se probó con equipo real**, y no se corrieron pruebas (decisión del usuario para estos lotes). El estado por fase está en el [§0](#0-estado-por-fase-lotes-1-a-3). Los §1 a §3 son la línea base de antes del lote 1. El documento dice cómo es hoy la app de Mac, qué tiene el cliente de Windows y en qué orden cerrar la diferencia, una pieza a la vez. Las reglas de plataforma están en [apps de Windows v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) y la guía en [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md). El estado con evidencia, en [STATUS](../STATUS.md#por-área), y la prioridad entre áreas, en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
 
 **Principio.** El objetivo es la paridad en **capacidades, flujos y calidad de interacción**: cada pantalla de Mac tiene su par en Windows, con los mismos nombres, el mismo orden y las mismas acciones. El chrome sigue al sistema (`TitleBar`, botones de ventana a la derecha, Explorador, Papelera de reciclaje). La lógica no se reescribe en C#: si Windows necesita algo, va al motor y la Mac lo hereda (`windows-app-v1` §0).
 
-## 1. Línea base medida (18 dic, en el PC)
+## 0. Estado por fase (lotes 1 a 3)
+
+Tres lotes el 18 dic, cada uno con sesiones en paralelo y una integración que compila. «Compila» quiere decir lo que dicen las integraciones: `cargo build`, `clippy -D warnings --all-targets` y `fmt` del motor; `dotnet build` de `Nuun`, `Nuun.Core.Tests` y `Nuun.Setup` con 0 errores y 0 avisos (`TreatWarningsAsErrors`). **Ninguna pantalla se abrió, no corrió ninguna prueba (ni Rust ni C#) y nada tocó una SD, un disco USB, la bandeja real ni un aviso real.** La última evidencia ejecutada en Windows sigue siendo la del 16 nov (ingreso de carpetas locales en una raíz de QA, 38 de 38 pruebas C#).
+
+| Lote | Integración | Qué trajo |
+| --- | --- | --- |
+| 1 | `f49295b` | Motor que compila en Windows (`living`, conversaciones, `eject_card`, `storage_scan` y `storage_compare`, raíces de Acumulados y Código). Shell: transporte con `OneShotWorker`, atajos y modos de la Mac, barra, `Nuun/Ui`, Biblioteca de seis subpestañas, Ajustes como ventana. Biblioteca: Proyectos (Medios y Código), Archivos, Bandeja y Actividad. |
+| 2 | `772989d` | Ingreso de cinco pasos con miniaturas, asignación por unidad, `ProjectPicker`, tabla del plan, expulsar y vigilante de tarjetas. Inicio por pendientes con «Poner al día», su recorrido y la ventana `processing`. Sistema: área de notificación, avisos, progreso en la barra de tareas, sonidos, `nuun://show`. Flujos con sus diez flujos. |
+| 3 | en curso | Motor (lo que falta portar), Discos y Ajustes, y pulido: ganchos de la ventana, `nuun://` sin paquete, accesibilidad, paquete y estos documentos. |
+
+| Fase | Estado | Hecho | Falta |
+| --- | --- | --- | --- |
+| **W0** Base | Compila | Motor en Windows (lote 1). Sin Python en `AppState`, `RpcConnection` ni Ajustes. `OneShotWorker` y `EngineEnvelope` del core. Textos de «maqueta» sólo donde de verdad lo es. Job manual `windows-client` en `checks.yml`. | Correr las pruebas: las de Rust en el PC y las 38 de C# contra el binario. No consta ninguna corrida del job manual. |
+| **W1** Shell | Compila | Ctrl+1 a Ctrl+6 desde `ShortcutCatalog`. Seis subpestañas. Badge de atención con la cuenta de la Mac. Marco por modo y `processing`. Barra con chips de disco, acción larga con Cancelar y «Poner al día…». Piezas en `Nuun/Ui` (`PageHeader`, `SectionHeader`, `EmptyState`, `Banner`, `ActionFooter`, `SkinDialog`, `Space`). Ajustes en ventana con las once secciones. Acerca de con los datos reales. | Ver cada pantalla en los cinco skins junto a las de Mac (`qa-skins.ps1`). Llevar las piezas de `Nuun/Ui` a `Nu9ve.WinUI` del core. `TextBox` y `ComboBox` con skin. Las fuentes OFL. |
+| **W2** Ingreso | Compila | Cinco pasos de la Mac con barra de pasos. Miniaturas, selección múltiple, asignación por unidad y «+ Edición». `ProjectPicker` con fijados. Tabla del plan con los nombres reales. Expulsar en el motor (`CM_Request_Device_EjectW`) y en la ventana. El vigilante de tarjetas abre el importador rápido. Actividad y Archivos completos. | **La corrida física** (una SD y un disco USB reales, con un plan revisado que pide el usuario). F0 en Windows. Histórico Handycam. `missions_incorporate`. |
+| **W3** Inicio | Compila | Mosaico de dos columnas con divisor recordado. Paneles de Código, Notas rápidas, Stalker, Finales, Conversaciones y Tandas (sólo lectura). El recorrido Elegir · Revisar · Aplicar · Resultado, con su página por paso y la ventana `processing`. | Abrirlo y recorrerlo. Lo que el motor no porta (misiones, cierre y liberación) queda bloqueado con su motivo. |
+| **W4** Biblioteca | Compila, Discos en curso | Proyectos (lista y cuadrícula, filtros, menú y fila expandida), Bandeja (filtros, detalle con audio, etiquetas y borrado), Código, Archivos, Actividad y el mapa de Discos con `storage_overview` y `storage_tree`. Respaldos del catálogo en Ajustes. | Discos con escanear, comparar y Acumulados (lote 3). Controladores espera a W6. La señal de cambios de la Bandeja (§8.4); por ahora relee al activar la ventana. |
+| **W5** Flujos | Compila | Barra de 210 con los diez flujos, tubería de la receta, Ahora, discos y qué sigue, Finales y «Lo que falta» detrás del interruptor. Desde el lote 3 recibe la ventana en vez de `Activation`. | Verlo en ventana. «Mover al respaldo…» y «Preparar plan» de Finales siguen deshabilitados con su motivo. |
+| **W6** Suite | No empezó | — | Todo depende del **core**: el agente en named pipe, su instalación por usuario, MIDI en Windows y el registro de instalación. Sin eso no hay Suite, Cuenta, Luces, Controladores ni Launchpad. |
+| **W7** Sistema | Compila | Área de notificación con el menú de la Mac y «Salir», que pausa la copia y guarda el marco. Cerrar no detiene un trabajo, y Ajustes se cierra al ocultar la ventana. Avisos con activación COM. Progreso en la barra de tareas. Sonidos por skin, sin paquete de sonidos. `nuun://show` con proyecto, archivo, disco y ruta; sin paquete, se registra por usuario en `HKCU\Software\Classes\nuun`. Accesibilidad: nombres en los botones de sólo ícono, letras Alt (barra fija, pies de página automáticos), pestañas como un tab stop con flechas, colores del sistema en alto contraste, y «Efectos de animación» respetado en la animación de copia. Paquete con versión que sólo sube, íconos por variante, Setup con `--package` y `trust-dev-cert.ps1`. | **El paquete de sonidos** (`Assets\sounds`). Los íconos por variante, que se generan en una Mac. Firmar, instalar en una máquina limpia y abrir desde el Setup. Alto contraste, escalas de 125/150/200 % y Narrador **revisados a mano**. Host en segundo plano y `StartupTask`. Inglés. |
+
+**Lo que queda, por dueño:**
+- **Core (W6):** el agente de la suite en Windows (named pipe, instalación por usuario, MIDI, registro de instalación).
+- **Usuario y PC:** la corrida física de una SD y un disco USB reales (W2.7), con un plan revisado que el usuario pide; F0 en Windows; la primera vez de la ventana en los cinco skins; firmar e instalar el MSIX.
+- **Recursos:** el paquete de sonidos de la suite y los dos `.ico` por variante, generados en una Mac (los pasos están en el [README](../../native/windows/README.md#paquete-y-setup)).
+- **Motor, sin portar a Windows:** `missions_incorporate` y `save_all_incorporate_missions`, `dng_*` y `collection_release_*` (Papelera por volumen), `download_batch_*` y `bookmark_download` (compilan, no se declaran), y lo de Unix (`closure_*`, `apply_release`, `relink_release`, `retitle_capture`, `publish_revision`, `relayout`), que espera la decisión del §8.2.
+
+## 1. Línea base medida (18 dic, en el PC, antes del lote 1)
 
 | Qué | Resultado |
 | --- | --- |
@@ -165,9 +192,11 @@ Los nombres son los de la app. El detalle por vista, con sus métodos RPC, está
 - **Stalker:** FSEvents vigila su biblioteca.
 - **Enlaces `nuun://show`:** los usa el MCP para llevar la app a un lugar.
 
-## 3. Qué tiene Windows hoy, frente a la Mac
+## 3. Qué tenía Windows antes del lote 1, frente a la Mac
 
-| Área | Mac | Windows hoy |
+Línea base del 18 dic por la mañana. Lo que cambió desde entonces está en el [§0](#0-estado-por-fase-lotes-1-a-3).
+
+| Área | Mac | Windows antes del lote 1 |
 | --- | --- | --- |
 | Modos de ventana | compacto, selección, completo y procesando, con marco por modo | Compacto (siempre encima) y completo. Sin selección ni procesando, y sin recordar el marco. |
 | Barra | Marca, pestañas centradas, chips de disco, indicador de acción, Ajustes y modo | `TitleBar` con marca, pestañas, chips (sólo desde 1260 px), atajos, Ajustes y modo. Sin indicador de acción ni «Poner al día…». Macintosh y Windows 9x van en dos filas, como pide el contrato. |
@@ -218,7 +247,7 @@ La interfaz no puede llegar a la par si el motor no ofrece el método en Windows
 | Papelera (`trashItem`) | Papelera de reciclaje (`IFileOperation` con `FOFX_RECYCLEONDELETE`). |
 | `NSOpenPanel` / `NSSavePanel` | `FolderPicker` / `FileSavePicker`. |
 | Llavero | Credential Manager, aunque nüün no guarda secretos: los guarda el agente. |
-| `nuun://` | Protocolo registrado en el MSIX. |
+| `nuun://` | Protocolo registrado en el MSIX; sin paquete, la app lo registra por usuario en `HKCU\Software\Classes\nuun` al abrir (lote 3). |
 | ⌘ | Ctrl. ⌘Q pasa al menú de la bandeja, y ⌃⌘F es F11. |
 | Ajustes en ventana aparte | Ventana secundaria con el mismo tema (contrato §3), Ctrl+, y la sección recordada. |
 | Terminal de macOS | Windows Terminal (`wt -d`) y el editor de preferencia. |
@@ -358,18 +387,21 @@ Los bloques salen de `flows` de la receta, así que no se escribe nada a mano po
 
 Para repartir: W0.1 (Rust) y W0.3–4 (C#) no tocan los mismos archivos. Después de W0, las piezas visuales (W1.4) y las subpestañas portables (prioridad 3) se pueden trabajar por separado si cada una vive en su propio archivo de página.
 
-## 8. Decisiones abiertas para el usuario
+## 8. Decisiones para el usuario
 
-1. **Ajustes:** ¿ventana aparte como en Mac (lo que pide el contrato §7) o página dentro de la ventana, como hoy en Windows?
-2. **Cierre de proyecto, liberación y Clipper en Windows.** `closure_*`, `apply_release` y `relink_release` dependen de la exclusión de Clipper en Unix. ¿Clipper existe o va a existir en Windows? Si no, esas acciones se muestran explicadas y deshabilitadas en Windows, sin portarlas.
-3. **Tandas de descargas (yt-dlp) y enlaces en un perfil de Brave:** ¿se usan en el PC?
-4. **Señal de cambios de la Bandeja en Windows.** No hay `DistributedNotificationCenter`. Las opciones son el agente (W6) o vigilar la carpeta `items/` con `FileSystemWatcher`.
-5. **Hasta qué punto igualar las fuentes de display:** Silom y Luminari no existen en Windows. ¿Se buscan OFL parecidas (como ya anota el core) o se acepta el par actual?
-6. **Orden entre W2 y W3:** ¿primero la corrida física del ingreso o el Inicio con «Poner al día»? La recomendación es W2, por riesgo.
+Una está tomada, otra quedó atrás por los hechos y cuatro siguen abiertas. Las abiertas tienen un provisional en código que no la decide: sólo evita que la ventana prometa lo que no hace.
+
+1. **Ajustes · tomada:** ventana aparte, como en Mac y como pide el contrato §7. Está en el lote 1 (`a4d3b0f`): Ctrl+, abre la ventana, que recuerda la sección y se cierra cuando la principal se oculta en el área de notificación.
+2. **Cierre de proyecto, liberación y Clipper en Windows · abierta.** `closure_*`, `apply_release` y `relink_release` dependen de la exclusión de Clipper en Unix. ¿Clipper existe o va a existir en Windows? Provisional: las acciones se muestran deshabilitadas y explicadas en Biblioteca e Inicio, y el motor no las porta.
+3. **Tandas de descargas (yt-dlp) y enlaces en un perfil de Brave · abierta:** ¿se usan en el PC? Provisional: el panel de Tandas de Inicio sólo lee, y `download_batch_*` compila pero no se declara en Windows.
+4. **Señal de cambios de la Bandeja en Windows · abierta.** No hay `DistributedNotificationCenter`. Las opciones son el agente (W6) o vigilar la carpeta `items/` con `FileSystemWatcher`. Provisional: la Bandeja vuelve a leer cuando la ventana se activa.
+5. **Hasta qué punto igualar las fuentes de display · abierta:** Silom y Luminari no existen en Windows. ¿Se buscan OFL parecidas (como ya anota el core) o se acepta el par actual? Mientras tanto, se usa el par actual.
+6. **Orden entre W2 y W3 · superada:** las dos se escribieron en el lote 2, en paralelo. Lo que sigue en pie es el riesgo: la corrida física del ingreso va antes que usar «Poner al día» con datos reales.
 
 ## 9. Para la sesión del core
 
 - `windows-app-v1` §0 y la guía §1 todavía describen nüün en Windows como maqueta con Python.
-- `Installer.cs` cita `scripts\windows\trust-dev-cert.ps1`, que no existe en ningún repo.
+- `trust-dev-cert.ps1` ya existe aquí (`scripts/windows`, lote 2) y `Installer.cs` lo cita con su comando. Si el core quiere uno común para la suite, éste sirve de punto de partida.
+- Las piezas de `Nuun/Ui` y la regla de letras Alt (`Nuun/Ui/AccessKeys.cs`) convienen en `Nu9ve.WinUI`, para que las demás apps de Windows no las copien.
 - El agente necesita un servidor en named pipe, su instalación en Windows y MIDI en Windows (§4) para que W6 sea posible.
 - Las piezas visuales de W1.4 que la Mac ya tiene en el core (`Nu9veSection`, `Nu9veBanner`, `SkinCard`) convienen como par en `Nu9ve.WinUI`, no como copia en nüün.
