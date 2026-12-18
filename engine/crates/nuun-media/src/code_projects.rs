@@ -570,7 +570,62 @@ fn repo(path: &Path) -> Value {
     ] {
         value[k] = v;
     }
+    // Fase 2 de la revisión del 18 dic: what piles up in git itself, only named (nothing here deletes it).
+    value["local_branches"] = json!(local_branches(path, &status.head));
+    value["worktrees"] = worktrees(path);
     value
+}
+
+/// Branches other than the current one that live only here: no upstream, or an upstream the remote deleted.
+fn local_branches(path: &Path, current: &str) -> Vec<Value> {
+    let Ok(text) = git(
+        path,
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)%1f%(upstream)%1f%(upstream:track)%1f%(committerdate:unix)",
+            "refs/heads",
+        ],
+    ) else {
+        return Vec::new();
+    };
+    parse_local_branches(&text, current)
+}
+
+fn parse_local_branches(text: &str, current: &str) -> Vec<Value> {
+    text.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\u{1f}');
+            let (name, upstream, track, time) = (
+                parts.next()?,
+                parts.next()?,
+                parts.next()?,
+                parts.next().unwrap_or(""),
+            );
+            let why = if upstream.is_empty() {
+                "no_upstream"
+            } else if track.contains("gone") {
+                "upstream_gone"
+            } else {
+                return None;
+            };
+            (name != current)
+                .then(|| json!({"name": name, "why": why, "time": time.trim().parse::<u64>().ok()}))
+        })
+        .collect()
+}
+
+/// Worktrees besides the main one, and how many git already marks as prunable (their folder is gone).
+fn worktrees(path: &Path) -> Value {
+    let Ok(text) = git(path, &["worktree", "list", "--porcelain"]) else {
+        return json!({"extra": 0, "prunable": 0});
+    };
+    parse_worktrees(&text)
+}
+
+fn parse_worktrees(text: &str) -> Value {
+    let all = text.lines().filter(|l| l.starts_with("worktree ")).count();
+    let prunable = text.lines().filter(|l| l.starts_with("prunable")).count();
+    json!({"extra": all.saturating_sub(1), "prunable": prunable})
 }
 
 // ------------------------------------------------------------------ C2: fetch, pull, push
@@ -856,6 +911,31 @@ pub fn commit(params: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn branches_only_here_are_named_but_not_the_current_one() {
+        let text = "main\u{1f}refs/remotes/origin/main\u{1f}\u{1f}100\n\
+                    old\u{1f}refs/remotes/origin/old\u{1f}[gone]\u{1f}50\n\
+                    spike\u{1f}\u{1f}\u{1f}70\n\
+                    wip\u{1f}\u{1f}\u{1f}90\n";
+        let found = parse_local_branches(text, "wip");
+        let names: Vec<&str> = found.iter().map(|b| b["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["old", "spike"]);
+        assert_eq!(found[0]["why"], "upstream_gone");
+        assert_eq!(found[1]["why"], "no_upstream");
+        assert_eq!(found[1]["time"], 70);
+    }
+
+    #[test]
+    fn worktrees_count_the_extra_ones_and_the_prunable() {
+        let text = "worktree /r\nHEAD a\nbranch refs/heads/main\n\nworktree /r/.claude/worktrees/x\nHEAD b\n\n\
+                    worktree /gone\nHEAD c\nprunable gitdir file points to non-existent location\n";
+        assert_eq!(parse_worktrees(text), json!({"extra": 2, "prunable": 1}));
+        assert_eq!(
+            parse_worktrees("worktree /r\nHEAD a\n"),
+            json!({"extra": 0, "prunable": 0})
+        );
+    }
 
     /// Git for the fixtures only: no global or system config, so a signing or hook setting never gets in.
     fn run(dir: &Path, args: &[&str]) {

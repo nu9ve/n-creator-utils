@@ -2231,3 +2231,13 @@
 "Ordenar los repos" = "Sort the repos";
 "Pendientes primero" = "Pending first";
 "Últimos cambios" = "Latest changes";
+
+/* Código, piles per repo, 2026-12-18 */
+"%lld builds viejas · %@" = "%lld old builds · %@";
+"%lld worktrees aparte" = "%lld extra worktrees";
+"%lld worktrees aparte; %lld ya sin carpeta (git worktree prune)" = "%lld extra worktrees; %lld with no folder anymore (git worktree prune)";
+"Builds y acumulados del escaneo %@" = "Builds and accumulations from the scan %@";
+"Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera" = "Clean old builds…: review this repo's builds except the newest of each folder and move them to the Trash";
+"Para ver builds viejas y acumulados por repo, escanea en Acumulados." = "To see old builds and accumulations per repo, scan in Accumulations.";
+"Ramas sólo en esta Mac: %@" = "Branches only on this Mac: %@";
+"en uso" = "in use";

@@ -121,6 +121,7 @@ extension Model {
         accumulationTrashProgress = nil
         message = String(localized: "\(bytesLabel(done["receipt"]["moved_bytes"].double)) en la Papelera; se liberan al vaciarla")
         await loadAccumulations()
+        await loadCodeAccumulations()
     }
 
     func loadSuiteProfiles() async {

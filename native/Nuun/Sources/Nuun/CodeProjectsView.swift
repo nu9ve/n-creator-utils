@@ -16,6 +16,20 @@ extension Model {
         defer { codeLoading = false }
         do { codeInventory = try await oneShot("code_projects", [:]) }
         catch { self.error = error.localizedDescription }
+        await loadCodeAccumulations()
+    }
+
+    /// Read-only; without a scan the cards simply show no piles.
+    func loadCodeAccumulations() async {
+        if let read = try? await oneShot("code_projects_accumulations", [:]) { codeAccumulations = read }
+    }
+
+    /// «Limpiar builds viejas…» of a card: the same reviewed plan as Acumulados, with only this repo's old builds
+    /// (every build of a folder but the newest). The Acumulados sheet shows the review; nothing moves before it.
+    func reviewOldBuilds(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        planAccumulationRelease("previous_builds", ids: ids)
+        showAccumulations = true
     }
 
     func replaceCodeRepo(_ repo: JSONValue) {
@@ -131,6 +145,17 @@ struct CodeProjectsList: View {
             }
             Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor.")
                 .font(.caption).foregroundStyle(.secondary)
+            // 18 dic: the piles come from the last Acumulados scan; say how old it is, and where to scan again.
+            HStack(spacing: 6) {
+                Image(systemName: "shippingbox").foregroundStyle(.secondary)
+                if let at = Self.scanDate(model.codeAccumulations["scanned_at"].string) {
+                    Text("Builds y acumulados del escaneo \(at.formatted(.relative(presentation: .named)))")
+                } else {
+                    Text("Para ver builds viejas y acumulados por repo, escanea en Acumulados.")
+                }
+                Button("Acumulados…") { model.showAccumulations = true }.buttonStyle(.link)
+            }
+            .font(.caption).foregroundStyle(.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     // C3: the person's groups in their order, then what is in none. An empty group shows only with
@@ -212,6 +237,11 @@ struct CodeProjectsList: View {
         return parts.joined(separator: " · ")
     }
 
+    /// The scan's `scanned_at` (UTC, `…Z`).
+    static func scanDate(_ text: String) -> Date? {
+        text.isEmpty ? nil : ISO8601DateFormatter().date(from: text)
+    }
+
     static func title(_ filter: CodeProjects.Filter) -> LocalizedStringKey {
         switch filter {
         case .all: "Todos"
@@ -260,6 +290,46 @@ struct CodeFoldersMenu: View {
         panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true
         panel.message = String(localized: "Elige las carpetas donde tienes repos de git; se buscan todos los que haya debajo")
         if panel.runModal() == .OK { model.setCodeFolders(roots: .some(panel.urls.map(\.path))) }
+    }
+}
+
+/// What piles up in a repo (18 dic), apart from its git state: the old builds with their one action, then the rest,
+/// only named (other accumulations, branches only here, worktrees). Nothing when nothing piles up.
+struct CodeRepoPilesView: View {
+    @Bindable var model: Model
+    let repo: JSONValue
+    @Environment(\.creatorPalette) private var palette
+    var body: some View {
+        let piles = CodeRepoPiles(repo: repo, accumulations: model.codeAccumulations)
+        if !piles.isEmpty {
+            HStack(spacing: 8) {
+                if !piles.oldBuildIDs.isEmpty {
+                    Button { model.reviewOldBuilds(piles.oldBuildIDs) } label: {
+                        Label("\(piles.oldBuildIDs.count) builds viejas · \(bytesLabel(piles.oldBuildBytes))", systemImage: "shippingbox")
+                    }
+                    .buttonStyle(.borderless).foregroundStyle(palette.warning)
+                    .disabled(model.busy)
+                    .help("Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera")
+                }
+                if !piles.other.isEmpty {
+                    Label(bytesLabel(piles.otherBytes), systemImage: "archivebox").foregroundStyle(.secondary)
+                        .help(Text(verbatim: piles.other.map { item in
+                            "\(item.label) · \(bytesLabel(item.bytes))" + (item.inUse ? " · " + String(localized: "en uso") : "")
+                        }.joined(separator: "\n")))
+                }
+                if !piles.localBranches.isEmpty {
+                    Label("\(piles.localBranches.count)", systemImage: "arrow.triangle.branch").foregroundStyle(.secondary)
+                        .help(Text(String(localized: "Ramas sólo en esta Mac: \(piles.localBranches.joined(separator: ", "))")))
+                }
+                if piles.extraWorktrees > 0 {
+                    Label("\(piles.extraWorktrees)", systemImage: "square.stack.3d.up").foregroundStyle(.secondary)
+                        .help(piles.prunableWorktrees > 0
+                              ? Text("\(piles.extraWorktrees) worktrees aparte; \(piles.prunableWorktrees) ya sin carpeta (git worktree prune)")
+                              : Text("\(piles.extraWorktrees) worktrees aparte"))
+                }
+            }
+            .font(.caption).lineLimit(1)
+        }
     }
 }
 
@@ -332,6 +402,7 @@ struct CodeRepoRow: View {
                     Text(repo["name"].string).fontWeight(.medium).lineLimit(1)
                     if !repo["branch"].string.isEmpty { Text(verbatim: repo["branch"].string).font(.caption.monospaced()).foregroundStyle(.secondary) }
                     CodeRepoBadges(repo: repo)
+                    CodeRepoPilesView(model: model, repo: repo)
                 }
                 Text(verbatim: [CodeRepoText.service(repo), repo["last_commit"]["subject"].string].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -365,6 +436,7 @@ struct CodeRepoCard: View {
             }
             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             CodeRepoBadges(repo: repo)
+            CodeRepoPilesView(model: model, repo: repo)
             Text(verbatim: repo["last_commit"]["subject"].string).font(.caption).lineLimit(2)
             HStack {
                 Text(verbatim: CodeRepoText.ago(repo["last_commit"]["time"].double))

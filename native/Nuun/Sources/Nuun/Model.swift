@@ -233,6 +233,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var codeNewGroup: NewCodeGroup?
     /// C4: the repo whose commit sheet is open.
     var codeCommit: CodeCommitTarget?
+    /// The last Acumulados scan by repo (`code_projects_accumulations`, 18 dic); `.null` until read.
+    var codeAccumulations: JSONValue = .null
     /// Project fields ask `project_picks` again when it changes: a pin, a rename, a new tag or overview.
     var projectPicksRevision = 0
     var projectClosures: [JSONValue] = []

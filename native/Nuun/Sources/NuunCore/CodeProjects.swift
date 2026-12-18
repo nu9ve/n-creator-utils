@@ -133,3 +133,40 @@ public enum CodeProjects {
         }.map(\.["key"].string)
     }
 }
+
+/// Código, fase 2 de la revisión del 18 dic: what piles up in a repo, from the last Acumulados scan
+/// (`code_projects_accumulations`) and from git (`local_branches`, `worktrees` in `code_projects`). Old builds are
+/// the one thing with an action; the rest is only named.
+public struct CodeRepoPiles: Equatable, Sendable {
+    /// Finding ids of every build but the newest of each folder, for `storage_accumulations_release_plan`.
+    public var oldBuildIDs: [String] = []
+    public var oldBuildBytes: Double = 0
+    /// Builds kept: the newest of each folder.
+    public var keptBuilds = 0
+    /// Everything else by kind (node_modules, target/, .git…), biggest first: label, bytes, in use in the last days.
+    public var other: [Other] = []
+    public var localBranches: [String] = []
+    public var extraWorktrees = 0
+    public var prunableWorktrees = 0
+
+    public struct Other: Equatable, Sendable {
+        public var kind: String, label: String, bytes: Double, inUse: Bool
+    }
+
+    public var otherBytes: Double { other.reduce(0) { $0 + $1.bytes } }
+    public var isEmpty: Bool { oldBuildIDs.isEmpty && other.isEmpty && localBranches.isEmpty && extraWorktrees == 0 }
+
+    public init(repo: JSONValue, accumulations: JSONValue) {
+        let mine = accumulations["repos"][repo["path"].string]
+        oldBuildIDs = mine["old_builds"]["ids"].array.map(\.string)
+        oldBuildBytes = mine["old_builds"]["bytes"].double
+        keptBuilds = Int(mine["old_builds"]["kept"].double)
+        if case .object(let kinds) = mine["other"] {
+            other = kinds.values.map { Other(kind: $0["kind"].string, label: $0["label"].string, bytes: $0["bytes"].double, inUse: $0["in_use"].bool) }
+                .sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.kind < $1.kind }
+        }
+        localBranches = repo["local_branches"].array.map(\.["name"].string)
+        extraWorktrees = Int(repo["worktrees"]["extra"].double)
+        prunableWorktrees = Int(repo["worktrees"]["prunable"].double)
+    }
+}

@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 69] = [
+const NATIVE: [&str; 70] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -182,6 +182,8 @@ const NATIVE: [&str; 69] = [
     // C1: the person's git repos, read only and without network; the roots and loose repos in the catalog.
     "code_projects",
     "code_projects_settings",
+    // Fase 2 de la revisión del 18 dic: the last Acumulados scan by repo, read only.
+    "code_projects_accumulations",
     // C2: fetch, pull fast-forward only and push without force, one repo at a time, from a click.
     "code_project_fetch",
     "code_project_pull",
@@ -499,7 +501,7 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 33] = [
+const ONCE_READS: [&str; 34] = [
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
     "catalog_snapshots",
     "catalog_snapshot_verify",
@@ -512,6 +514,7 @@ const ONCE_READS: [&str; 33] = [
     "suite_profiles",
     "storage_accumulations",
     "code_projects",
+    "code_projects_accumulations",
     "code_project_changes",
     "suite_adopt_volume",
     "suite_suggestions",
@@ -663,6 +666,7 @@ impl Engine {
             }
             "storage_accumulations" => nuun_media::accumulations::read(&self.home()),
             "code_projects" => nuun_media::code_projects::inventory(&self.home(), &user_home()?),
+            "code_projects_accumulations" => nuun_media::accumulations::by_repo(&self.home()),
             "code_projects_settings" => nuun_media::code_projects::settings(&self.home(), params),
             "code_project_fetch" => nuun_media::code_projects::fetch(params),
             "code_project_pull" => nuun_media::code_projects::pull(params),

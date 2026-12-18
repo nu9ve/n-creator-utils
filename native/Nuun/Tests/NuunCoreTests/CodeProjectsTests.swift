@@ -63,4 +63,23 @@ import Testing
         let s = CodeProjects.summary([repo("a", "ahead", ahead: 1), repo("b", "diverged", ahead: 1, behind: 2), repo("c", "clean")])
         #expect(s == CodeProjects.Summary(pull: 1, push: 2, changes: 0, attention: 0))
     }
+
+    @Test func pilesKeepOldBuildsApartFromTheRest() {
+        let repo: JSONValue = .object(["path": .string("/c/app"),
+                                       "local_branches": .array([.object(["name": .string("spike")])]),
+                                       "worktrees": .object(["extra": .number(2), "prunable": .number(1)])])
+        let acc: JSONValue = .object(["repos": .object(["/c/app": .object([
+            "old_builds": .object(["ids": .array([.string("a"), .string("b")]), "bytes": .number(300), "kept": .number(1)]),
+            "other": .object([
+                "node-modules": .object(["kind": .string("node-modules"), "label": .string("node_modules/"), "bytes": .number(50), "in_use": .bool(true)]),
+                "rust": .object(["kind": .string("rust"), "label": .string("Rust target/"), "bytes": .number(900), "in_use": .bool(false)]),
+            ]),
+        ])])])
+        let piles = CodeRepoPiles(repo: repo, accumulations: acc)
+        #expect(piles.oldBuildIDs == ["a", "b"] && piles.oldBuildBytes == 300 && piles.keptBuilds == 1)
+        #expect(piles.other.map(\.kind) == ["rust", "node-modules"] && piles.otherBytes == 950)
+        #expect(piles.localBranches == ["spike"] && piles.extraWorktrees == 2 && piles.prunableWorktrees == 1)
+        #expect(CodeRepoPiles(repo: .object(["path": .string("/c/other")]), accumulations: acc).isEmpty)
+        #expect(CodeRepoPiles(repo: repo, accumulations: .null).oldBuildIDs.isEmpty)
+    }
 }

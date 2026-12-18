@@ -181,6 +181,37 @@ fn contains_ext(dir: &Path, exts: &[&str]) -> bool {
     false
 }
 
+/// The builds in a packaging folder (18 dic): its direct entries that are a build (`.dmg`, `.app`, `.zip`…) or a
+/// folder holding one directly, such as `dist/1.2.0/`. With two or more, each is its own finding, so «every build but
+/// the newest» can keep the last one of the folder.
+fn artifacts(dir: &Path, exts: &[&str]) -> Vec<PathBuf> {
+    let matches = |name: &str| {
+        let lower = name.to_ascii_lowercase();
+        exts.iter().any(|e| lower.ends_with(e))
+    };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries
+        .flatten()
+        .take(2000)
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            matches(&name)
+                || (entry.file_type().is_ok_and(|t| t.is_dir())
+                    && fs::read_dir(entry.path()).is_ok_and(|inner| {
+                        inner
+                            .flatten()
+                            .take(2000)
+                            .any(|e| matches(&e.file_name().to_string_lossy()))
+                    }))
+        })
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    found
+}
+
 /// The first rule whose `names` and conditions this folder meets.
 fn match_rule<'a>(rules: &'a [Value], dir: &Path, name: &str) -> Option<&'a Value> {
     let parent = dir.parent()?;
@@ -654,6 +685,37 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
                     if !chosen(settings, rule) {
                         continue;
                     }
+                    if rule["kind"] == "packaging" {
+                        let builds = artifacts(&path, &strs(&rule["contains_ext_any"]));
+                        if builds.len() >= 2 {
+                            for build in builds {
+                                let Ok(bm) = fs::symlink_metadata(&build) else {
+                                    continue;
+                                };
+                                if bm.file_type().is_symlink() {
+                                    continue;
+                                }
+                                let size = if bm.is_dir() {
+                                    measure(&build, dev, &mut seen, &mut budget)
+                                } else {
+                                    Size {
+                                        on_disk: on_disk(&bm),
+                                        logical: bm.len(),
+                                        files: 1,
+                                        newest: mtime(&bm),
+                                    }
+                                };
+                                found.push(Found {
+                                    rule,
+                                    path: build,
+                                    size,
+                                    dev,
+                                    detail: None,
+                                });
+                            }
+                            continue;
+                        }
+                    }
                     let size = measure(&path, dev, &mut seen, &mut budget);
                     let detail = (rule["git"] == true).then(|| git_detail(&path));
                     found.push(Found {
@@ -770,11 +832,20 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
         }
         volumes.entry(f.dev).or_insert_with(|| f.path.clone());
         let aggregated = f.rule["aggregate"] == "project";
-        let project = if aggregated {
+        let mut project = if aggregated {
             f.path.clone()
         } else {
             f.path.parent().map(Path::to_path_buf).unwrap_or_default()
         };
+        // A build split out of its `dist/` (18 dic) belongs to the folder that holds the `dist/`.
+        if f.rule["kind"] == "packaging"
+            && project
+                .file_name()
+                .is_some_and(|n| strs(&f.rule["names"]).contains(&n.to_string_lossy().as_ref()))
+            && let Some(up) = project.parent()
+        {
+            project = up.to_path_buf();
+        }
         let stop = ctx
             .roots
             .iter()
@@ -1009,6 +1080,88 @@ fn scans(home: &Path) -> Vec<(String, PathBuf)> {
 
 fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+/// Código, fase 2 de la revisión del 18 dic: the newest scan's findings by repo, for the cards. Per repo, the old
+/// builds (the `previous_builds` selection inside it: every build of a folder but the newest, which the person can
+/// send to the Trash with the reviewed plan of `storage_accumulations_release_plan`) apart from everything else,
+/// which is only named by kind. Read-only; what was already released since the scan is left out.
+pub fn by_repo(home: &Path) -> Result<Value> {
+    let Some((_, path)) = scans(home).pop() else {
+        return Ok(json!({"scanned_at": null, "repos": {}}));
+    };
+    let scan = read_json(&path)
+        .ok_or_else(|| Error::new("no_scan", "El último escaneo no se puede leer"))?;
+    let gone = release::released_since(
+        &release::releases(&Catalog::open(home)?)?,
+        scan["scanned_at"].as_str().unwrap_or_default(),
+    );
+    let rows: Vec<Value> = scan["findings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| r["repo"].is_string() && !gone.contains(r["path"].as_str().unwrap_or_default()))
+        .cloned()
+        .collect();
+    Ok(json!({"scanned_at": scan["scanned_at"], "repos": by_repo_of(&rows, now_secs())}))
+}
+
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+pub fn by_repo_of(rows: &[Value], now: i64) -> Value {
+    let plan = plan_at(rows, now);
+    let previous: HashSet<&str> = plan["selections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| s["id"] == "previous_builds")
+        .and_then(|s| s["ids"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let cutoff = nu9ve_profiles::utc_at(now - IN_USE_DAYS * 86_400);
+    let bytes = |r: &Value| r["bytes_on_disk"].as_u64().unwrap_or(0);
+    let mut repos = serde_json::Map::new();
+    for row in rows {
+        let repo = row["repo"].as_str().unwrap_or_default();
+        let entry = repos.entry(repo.to_owned()).or_insert_with(|| {
+            json!({"old_builds": {"ids": [], "bytes": 0, "kept": 0, "confirmations": 1}, "other": {}, "bytes": 0})
+        });
+        entry["bytes"] = json!(entry["bytes"].as_u64().unwrap_or(0) + bytes(row));
+        let id = row["id"].as_str().unwrap_or_default();
+        if previous.contains(id) {
+            let old = &mut entry["old_builds"];
+            old["ids"].as_array_mut().unwrap().push(json!(id));
+            old["bytes"] = json!(old["bytes"].as_u64().unwrap_or(0) + bytes(row));
+            let conf = row["confirmations"]
+                .as_u64()
+                .unwrap_or(1)
+                .max(old["confirmations"].as_u64().unwrap_or(1));
+            old["confirmations"] = json!(conf);
+            continue;
+        }
+        if row["kind"] == "packaging" || row["kind"] == "app-backups" {
+            let old = &mut entry["old_builds"];
+            old["kept"] = json!(old["kept"].as_u64().unwrap_or(0) + 1);
+        }
+        let kind = row["kind"].as_str().unwrap_or("other").to_owned();
+        let other = entry["other"].as_object_mut().unwrap();
+        let k = other.entry(kind.clone()).or_insert_with(|| {
+            json!({"kind": kind, "label": row["label"], "bytes": 0, "findings": 0, "in_use": false,
+                   "action": row["action"], "regenerates": row["regenerates"]})
+        });
+        k["bytes"] = json!(k["bytes"].as_u64().unwrap_or(0) + bytes(row));
+        k["findings"] = json!(k["findings"].as_u64().unwrap_or(0) + 1);
+        if in_use(row, &cutoff) {
+            k["in_use"] = json!(true);
+        }
+    }
+    Value::Object(repos)
 }
 
 /// The newest scan, with the space of its volumes now and the plan; plus the totals of every kept scan.
@@ -1254,6 +1407,86 @@ mod tests {
                 assert_eq!(r["confirmations"], 2, "{r}");
             }
         }
+    }
+
+    /// 18 dic: a `dist/` with several builds is one finding per build, and by repo the old ones are apart from the
+    /// newest and from the rest; the newest is never offered.
+    #[test]
+    fn several_builds_split_and_the_repo_keeps_the_newest() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap().join("user");
+        let app = home.join("code/app");
+        let mb = 1024 * 1024;
+        fs::create_dir_all(app.join(".git")).unwrap();
+        touch(&app.join("package.json"), 10);
+        touch(&app.join("node_modules/a/index.js"), mb);
+        touch(&app.join("dist/app-1.0.dmg"), 2 * mb);
+        touch(&app.join("dist/1.1/app.zip"), 2 * mb);
+        touch(&app.join("dist/app-1.2.dmg"), 2 * mb);
+        touch(&app.join("dist/latest.yml"), 10);
+        let set = |p: &Path, secs: i64| {
+            let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs as u64);
+            fs::File::options()
+                .write(true)
+                .open(p)
+                .unwrap()
+                .set_modified(t)
+                .unwrap();
+        };
+        set(&app.join("dist/app-1.0.dmg"), 1_700_000_000);
+        set(&app.join("dist/app-1.2.dmg"), 1_720_000_000);
+        // `dist/1.1/` was made now: a folder counts by its own date too, so it is the newest.
+        // One build alone stays the folder, as before.
+        let solo = home.join("code/solo");
+        fs::create_dir_all(solo.join(".git")).unwrap();
+        touch(&solo.join("dist/solo.dmg"), mb);
+        let ctx = Context::new(home.clone(), &json!({}), None);
+        let inv = inventory(&ctx, &json!({}), "2026-12-18T00:00:00Z", "t");
+        let rows = inv["findings"].as_array().unwrap();
+        let builds: Vec<&str> = rows
+            .iter()
+            .filter(|r| r["kind"] == "packaging")
+            .map(|r| r["path"].as_str().unwrap())
+            .collect();
+        assert_eq!(builds.len(), 4, "{builds:?}");
+        assert!(builds.iter().any(|p| p.ends_with("solo/dist")));
+        assert!(!builds.iter().any(|p| p.ends_with("latest.yml")));
+        let of_app = rows
+            .iter()
+            .find(|r| r["path"].as_str().unwrap().ends_with("app-1.0.dmg"))
+            .unwrap();
+        assert_eq!(of_app["repo"].as_str().unwrap(), app.to_str().unwrap());
+
+        let repos = by_repo_of(rows, 1_766_016_000);
+        let mine = &repos[app.to_str().unwrap()];
+        let old: Vec<&str> = mine["old_builds"]["ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        let path_of = |id: &str| {
+            rows.iter().find(|r| r["id"] == id).unwrap()["path"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let mut old_paths: Vec<String> = old.iter().map(|id| path_of(id)).collect();
+        old_paths.sort();
+        assert!(
+            old_paths[0].ends_with("app-1.0.dmg") && old_paths[1].ends_with("app-1.2.dmg"),
+            "{old_paths:?}"
+        );
+        assert_eq!(mine["old_builds"]["kept"], 1);
+        assert_eq!(mine["other"]["node-modules"]["findings"], 1);
+        assert!(
+            mine["other"].get("packaging").is_some(),
+            "the newest build is named with the rest"
+        );
+        assert_eq!(
+            repos[solo.to_str().unwrap()]["old_builds"]["ids"],
+            json!([])
+        );
     }
 
     #[test]

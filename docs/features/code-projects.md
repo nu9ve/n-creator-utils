@@ -118,6 +118,14 @@ En la app, Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene
 
 **Pruebas:** con repos de prueba creados en carpetas temporales (un remoto `--bare` local, ramas adelante, atrás y divergidas, cambios sin commit) y nunca con los repos reales del usuario. Fixtures con `git init` en `tempdir`.
 
+**Revisión del 18 dic** ([UX §7](ux-review-2026-12-17.md#7-revisión-de-la-build-bf7342de35c7-18-dic)).
+
+- **Fase 1:** la lista se ordena por el último commit por omisión, con «Pendientes primero» y «Nombre». Con cambios sin commit, la acción es «Commit…» antes que subir (`CodeProjects.step`), también en el panel de Inicio.
+- **Fase 2, lo que se acumula en cada repo,** aparte de su estado de git:
+  - **Builds viejas,** con su única acción. `code_projects_accumulations` (sólo lectura) agrupa por repo el último escaneo de Acumulados; las builds viejas son la selección `previous_builds` dentro del repo: todas las de cada `dist/` o `build/` menos la más reciente ([Acumulados](storage-map.md#acumulados)). «N builds viejas» en la tarjeta abre la revisión de Acumulados sólo con esas (`storage_accumulations_release_plan` con sus `ids`): se miden otra vez, se confirman y van a la Papelera con recibo. La última build se queda, para seguir desarrollando.
+  - **Lo demás, sólo nombrado:** el resto del escaneo por tipo (`node_modules`, `target/`, `.git`…, con «en uso» si se movió en los últimos 14 días), las ramas que sólo están en esta Mac (sin upstream o con el upstream borrado, sin contar la actual: `local_branches` en `code_projects`) y los worktrees aparte (`worktrees.extra`, y `prunable` los que ya no tienen carpeta). Nada de esto se borra desde aquí.
+  - La lista dice de cuándo es el escaneo y lleva a Acumulados para repetirlo. Sin escaneo, las tarjetas no muestran acumulados.
+
 ## 7. Lo que decidió el usuario
 
 El 17 dic, sobre las preguntas de la [revisión §6](ux-review-2026-12-17.md#6-lo-que-decidió-el-usuario):
