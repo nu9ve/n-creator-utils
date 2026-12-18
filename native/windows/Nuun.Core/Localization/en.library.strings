@@ -1,0 +1,192 @@
+/* English for Biblioteca (Proyectos, Código, Archivos, Bandeja, Discos, Controladores, Actividad) on Windows: Nuun/Pages/Library,
+   Nuun/Pages/Disks, Nuun/Pages/LibraryView.cs, Nuun.Core/Library and Nuun.Core/Disks. Keys are the Spanish source strings exactly
+   as written in the C# code, with .NET placeholders ({0}, {1}…). Only what the Mac's Localizable.strings does not already say
+   the same way: where the Mac says «Esta Mac», «Finder» or «Papelera», Windows says «Este PC», «Explorador» and «Papelera de
+   reciclaje», and the English follows (this PC, File Explorer, Recycle Bin). See Nuun.Core/Localization/Loc.cs. */
+
+/* ----- Biblioteca: secciones y piezas comunes ----- */
+"Secciones de Biblioteca" = "Library sections";
+"Sin el motor de nüün no hay nada que mostrar aquí: Biblioteca lee el catálogo de este equipo, nunca datos de ejemplo." = "Without the nüün engine there is nothing to show here: Library reads this computer's catalog, never sample data.";
+"Mostrar en el Explorador" = "Show in File Explorer";
+"Preparando…" = "Preparing…";
+"Estado: {0}" = "State: {0}";
+"Estado: {0} (registrado: {1})" = "State: {0} (recorded: {1})";
+"ID: {0}" = "ID: {0}";
+"Copiado: {0}" = "Copied: {0}";
+"Ordenar por {0}" = "Sort by {0}";
+"Este equipo" = "This computer";
+"Este PC" = "This PC";
+"hace un momento" = "just now";
+"hace {0} min" = "{0} min ago";
+"hace {0} h" = "{0} h ago";
+"hace {0} d" = "{0} d ago";
+"hace {0} mes." = "{0} mo ago";
+"hace {0} a" = "{0} y ago";
+"Otra operación de media está en curso. Intenta de nuevo al terminar." = "Another media operation is in progress. Try again when it finishes.";
+"Esta versión del motor todavía no hace esto en este sistema." = "This engine version does not do this on this system yet.";
+
+/* ----- Proyectos ----- */
+"Leyendo proyectos…" = "Reading projects…";
+"Filtrar por tipo" = "Filter by kind";
+"Mostrar detalle" = "Show details";
+"Ocultar detalle" = "Hide details";
+"Necesita el agente de la suite" = "Needs the suite agent";
+"No en este PC: el motor no declara el cierre (con Clipper configurado, sólo en macOS)" = "Not on this PC: the engine does not declare the closeout (with Clipper set up, macOS only)";
+"Completar y liberar no está disponible en este PC: el motor de Windows sólo cierra proyectos sin Clipper configurado, porque la exclusión de Clipper existe sólo en macOS (windows-parity §8)." = "Complete and release is not available on this PC: the Windows engine only closes projects without Clipper set up, because Clipper's exclusion exists only on macOS (windows-parity §8).";
+"Clave del proyecto" = "Project key";
+"Se consulta al abrir." = "Checked when opened.";
+"Restaurar para Clipper todavía no existe en Windows" = "Restore for Clipper does not exist on Windows yet";
+"Restaurar desde el respaldo para Clipper todavía no existe en Windows: hazlo desde la Mac o restaura el archivo en Archivos." = "Restoring from the archive for Clipper does not exist on Windows yet: do it from the Mac or restore the file in Files.";
+"Ese proyecto ya no está en el catálogo: se volvió a leer la lista." = "That project is no longer in the catalog: the list was read again.";
+"Ya hay un proyecto con ese nombre." = "There is already a project with that name.";
+"El nombre necesita al menos una letra o un número, hasta 160." = "The name needs at least one letter or number, up to 160.";
+"Esa clave ya la usa otro proyecto: una clave usada no vuelve a servir." = "Another project already uses that key: a used key can't be used again.";
+"La clave lleva minúsculas, números y guiones, hasta 64." = "The key takes lowercase letters, numbers and hyphens, up to 64.";
+"«finales» reúne entregas: no se vincula con otro proyecto." = "“finales” gathers deliveries: it is not linked with another project.";
+
+/* ----- Código ----- */
+"Leyendo repos…" = "Reading repos…";
+"Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor." = "While this view is open, the remotes are asked every 15 minutes. Pull is fast-forward only and push never forces; what can't be settled here opens in Windows Terminal or the editor.";
+"Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera de reciclaje" = "Clean old builds…: review this repo's builds except the newest of each folder and move them to the Recycle Bin";
+"Limpiar {0} builds viejas" = "Clean {0} old builds";
+"{0} · {1} · en uso" = "{0} · {1} · in use";
+"Ramas sólo en este PC: {0}" = "Branches only on this PC: {0}";
+"Abrir en Windows Terminal" = "Open in Windows Terminal";
+"Agregar otra carpeta…" = "Add another folder…";
+"Terminal: Windows Terminal" = "Terminal: Windows Terminal";
+"No se pudo abrir el editor: {0}" = "Could not open the editor: {0}";
+"{0} cambio" = "{0} change";
+"{0} repo" = "{0} repo";
+"Mensaje del commit" = "Commit message";
+"Sin cambios por commit." = "No changes to commit.";
+"Lo elegido parece un secreto: confirma «Sí, incluir» o quítalo de la lista." = "What you picked looks like a secret: confirm “Yes, include” or take it off the list.";
+
+/* ----- Archivos ----- */
+"Leyendo la biblioteca…" = "Reading the library…";
+"Respaldos" = "Backups";
+"En pausa: lo verificado se conserva y se adopta al reintentar." = "Paused: what was verified is kept and adopted on retry.";
+"Ese disco no está conectado." = "That disk is not connected.";
+"No hay espacio suficiente en el disco de edición." = "There is not enough space on the editing disk.";
+"En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza." = "The destination has a different file with the same name; nothing is replaced.";
+
+/* ----- Bandeja ----- */
+"Llegó a este equipo" = "Reached this computer";
+"{0} · provisional" = "{0} · provisional";
+"No se pudo abrir ese enlace." = "Could not open that link.";
+"Escuchar la nota de voz" = "Listen to the voice note";
+"El audio no está en este equipo." = "The audio is not on this computer.";
+"Es de otra app: nüün sólo le agrega anotaciones." = "It belongs to another app: nüün only adds annotations to it.";
+"Ese elemento ya no está: se volvió a leer la Bandeja." = "That item is gone: the inbox was read again.";
+"No se encontró la carpeta de elementos de la suite en este equipo." = "The suite's items folder was not found on this computer.";
+
+/* ----- Discos ----- */
+"Una carpeta o un disco para ver qué ocupa. Nunca se usa como destino." = "A folder or a disk to see what fills it. It is never used as a destination.";
+"La maqueta no analiza discos: el mapa de lo que ocupa cada carpeta sale del motor." = "The mockup does not analyze disks: the map of what fills each folder comes from the engine.";
+"Sin discos registrados." = "No registered drives.";
+"Leyendo los discos…" = "Reading the disks…";
+"Leyendo las carpetas…" = "Reading the folders…";
+"Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo. Puede tardar varios minutos." = "Only names, sizes and dates are read. No file is opened. It can take several minutes.";
+"Abre Ingreso con esta carpeta como fuente: se respalda y se conserva." = "Opens Ingest with this folder as the source: it is backed up and kept.";
+"Olvidar" = "Forget";
+"{0} deja de aparecer en Discos y su análisis se descarta. No se borra nada de la carpeta." = "{0} stops appearing in Disks and its analysis is discarded. Nothing in the folder is deleted.";
+"Mapa de lo que ocupa" = "Map of what takes up space";
+"Otros · {0}" = "Other · {0}";
+"Otros: {0}" = "Other: {0}";
+"Contenido de la carpeta" = "Folder contents";
+"datos de la última conexión" = "data from the last connection";
+"Copia en {0} › {1}, según su recibo" = "Copy on {0} › {1}, according to its receipt";
+"Copia idéntica en {0} › {1}" = "Identical copy on {0} › {1}";
+"Análisis detenido." = "Analysis stopped.";
+"Comparación detenida; lo ya comparado se conserva." = "Comparison stopped; what was already compared is kept.";
+"El disco" = "The disk";
+"Comparación terminada" = "Comparison finished";
+"Análisis terminado" = "Analysis finished";
+"{0}: comparado con el respaldo." = "{0}: compared with the backup.";
+"{0}: mapa actualizado." = "{0}: map updated.";
+
+/* ----- Discos → Acumulados ----- */
+"Volver al mapa de Discos" = "Back to the Disks map";
+"Builds, dependencias, cachés y respaldos que crecen solos. Escanear sólo lee; un grupo va a la Papelera de reciclaje sólo después de revisarlo." = "Builds, dependencies, caches and backups that grow on their own. Scanning only reads; a group goes to the Recycle Bin only after you review it.";
+"Las carpetas ya están en la Papelera de reciclaje, pero el motor no guardó el recibo. Reintenta: no se mueve nada más." = "The folders are already in the Recycle Bin, but the engine did not save the receipt. Retry: nothing else moves.";
+"Abrir la Papelera de reciclaje" = "Open the Recycle Bin";
+"Leyendo el último escaneo…" = "Reading the last scan…";
+"Avisar en este PC con menos de" = "Warn on this PC with less than";
+"quedan fuera {0} en uso ({1})" = "{0} in use left out ({1})";
+"Nada se borra en definitiva desde aquí. Un grupo revisado va a la Papelera de reciclaje; lo que no se regenera pide dos confirmaciones." = "Nothing is permanently deleted from here. A reviewed group goes to the Recycle Bin; what does not regenerate asks for two confirmations.";
+"Hallazgos" = "Findings";
+"Marcar {0} para revisar" = "Mark {0} for review";
+"{0}: se libera desde su herramienta" = "{0}: freed from its own tool";
+"Nada en este grupo." = "Nothing in this group.";
+"Volver a las de siempre (%USERPROFILE%\\code…)" = "Back to the usual ones (%USERPROFILE%\\code…)";
+"Qué tipos busca el próximo escaneo" = "Which kinds the next scan looks for";
+"A la Papelera de reciclaje: {0}" = "To the Recycle Bin: {0}";
+"Carpetas que irán a la Papelera de reciclaje" = "Folders that will go to the Recycle Bin";
+"cambió desde el escaneo" = "changed since the scan";
+"La Papelera de reciclaje no libera espacio hasta vaciarla. Desde ahí puedes restaurar cualquier carpeta." = "The Recycle Bin frees no space until you empty it. From there you can restore any folder.";
+"Hay respaldos o builds que ninguna herramienta vuelve a crear. Quedan en la Papelera de reciclaje hasta que la vacíes." = "There are backups or builds that no tool creates again. They stay in the Recycle Bin until you empty it.";
+"Mandando a la Papelera de reciclaje" = "Sending to the Recycle Bin";
+"Acumulados en la Papelera" = "Accumulations in the Recycle Bin";
+"{0} en la Papelera de reciclaje; se liberan al vaciarla." = "{0} in the Recycle Bin; freed when you empty it.";
+"Avance del envío a la Papelera de reciclaje" = "Recycle Bin progress";
+"{0} carpetas en la Papelera de reciclaje · {1}" = "{0} folders in the Recycle Bin · {1}";
+"El espacio se libera al vaciar la Papelera de reciclaje. Hasta entonces puedes restaurar cualquiera desde ahí." = "The space is freed when you empty the Recycle Bin. Until then you can restore any of them from there.";
+"Turbo, .next, node_modules, entornos, cachés de compilación… Deja fuera lo que se usó en los últimos {0} días." = "Turbo, .next, node_modules, environments, build caches… Leaves out what was used in the last {0} days.";
+"Todo lo que puede ir a la Papelera de reciclaje, también lo que usa el próximo build." = "Everything that can go to the Recycle Bin, including what the next build uses.";
+
+/* ----- Discos → Perfiles en este PC ----- */
+"Perfiles en este PC" = "Profiles on this PC";
+"Leyendo perfiles…" = "Reading profiles…";
+"Aún no hay archivo de perfiles en este PC." = "There is no profiles file on this PC yet.";
+"Sin perfiles de la suite en este PC." = "No suite profiles on this PC.";
+"Registrar en este PC…" = "Register on this PC…";
+"Sin registrar: {0}" = "Not registered: {0}";
+"¿Agregar los perfiles de nüün al archivo de perfiles de este PC?" = "Add nüün's profiles to this PC's profiles file?";
+"Perfiles de nüün registrados en este PC; las entradas de otras apps no cambiaron" = "nüün profiles registered on this PC; other apps' entries did not change";
+
+/* ----- Discos → Copiar al otro disco ----- */
+"Elegir el disco desde" = "Choose the source disk";
+"Elegir el disco hacia" = "Choose the destination disk";
+"{0} → {1} · {2} archivos · {3}" = "{0} → {1} · {2} files · {3}";
+"Avance de la copia" = "Copy progress";
+"Avance de la revisión" = "Review progress";
+"Copiando y verificando entre discos" = "Copying and verifying between disks";
+"Revisando la copia entre discos" = "Reviewing the copy between disks";
+"{0} archivos copiados a {1}, con recibo en los dos discos." = "{0} files copied to {1}, with a receipt on both disks.";
+
+/* ----- Discos → Revisar liberación ----- */
+"Revisar liberación · {0}" = "Review release · {0}";
+"Liberación completada" = "Release completed";
+"El destino se vuelve a leer y verificar antes de retirar cada archivo. Se conservan carpetas de Clipper, renders y archivos auxiliares ajenos. Retirar estas copias puede dejar el respaldo como única réplica." = "The destination is read and verified again before each file is removed. Clipper folders, renders and other apps' auxiliary files are kept. Removing these copies can leave the backup as the only replica.";
+"Catálogo respaldado después de liberar: {0}.json" = "Catalog backed up after release: {0}.json";
+"Todavía no en Windows: retirar los originales y reenlazar Clipper dependen de su bloqueo compartido, que sólo existe en macOS y Linux (windows-parity §8). La revisión sí funciona: dice qué ya tiene copia verificada." = "Not on Windows yet: removing the originals and relinking Clipper depend on its shared lock, which only exists on macOS and Linux (windows-parity §8). The review does work: it says what already has a verified copy.";
+"Clipper cambia sus referencias al respaldo antes de liberar." = "Clipper switches its references to the backup before releasing.";
+"Reanudar la liberación" = "Resume the release";
+"Retira los originales cuyo respaldo se vuelve a verificar ahora." = "Removes the originals whose backup is verified again now.";
+"Espacio liberado; respaldo y catálogo conservados" = "Space released; backup and catalog kept";
+"Falta respaldar el estado final del catálogo: {0}" = "The final catalog state still needs a backup: {0}";
+"{0}: originales retirados tras verificar el respaldo." = "{0}: originals removed after verifying the backup.";
+"Avance de la liberación" = "Release progress";
+
+/* ----- Controladores ----- */
+"Ver Suite en Ajustes" = "View Suite in Settings";
+"Mandos y superficies de la suite nu9ve, con sus perfiles" = "Controllers and surfaces of the nu9ve suite, with their profiles";
+"Los controladores llegan con el agente de la suite nu9ve, que todavía no corre en Windows. Cuando corra, aquí aparecen los mandos conectados y el perfil de cada uno." = "Controllers come with the nu9ve suite agent, which does not run on Windows yet. When it does, the connected controllers and each one's profile appear here.";
+
+/* ----- Actividad ----- */
+"Operaciones" = "Operations";
+"{0} operación requiere atención." = "{0} operation needs attention.";
+"{0} operaciones requieren atención." = "{0} operations need attention.";
+"Aviso descartado: Inicio ya no lo recuerda; se puede reanudar igual." = "Reminder dismissed: Home no longer brings it up; it can still be resumed.";
+"Reanudar fallaría igual: el origen o el plan cambió desde que se planeó. Vuelve a ingresar desde el origen." = "Resuming would fail the same way: the source or the plan changed since it was planned. Ingest again from the source.";
+"Otra operación se está reanudando." = "Another operation is resuming.";
+"Reanudado: {0}." = "Resumed: {0}.";
+"Operación reanudada." = "Operation resumed.";
+"Ese job ya no está en el catálogo." = "That job is no longer in the catalog.";
+"Ese job se recuperó de otro modo: no se reanuda." = "That job was recovered another way: it is not resumed.";
+"En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió." = "Paused at a recoverable point: what was copied stays verified and nothing was cleaned.";
+
+/* ----- Same Spanish as the Mac, but on Windows «Papelera» is the Recycle Bin ----- */
+"Mandar a la Papelera" = "Send to the Recycle Bin";
+"Mandar {0} a la Papelera" = "Send {0} to the Recycle Bin";
+"Revisar para la Papelera…" = "Review for the Recycle Bin…";
+"Se libera desde su herramienta, no a la Papelera" = "Freed from its own tool, not to the Recycle Bin";
