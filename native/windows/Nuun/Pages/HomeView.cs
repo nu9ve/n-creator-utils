@@ -6,25 +6,21 @@ using Nuun.Core.Shell;
 using Nu9ve.Theme;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
+using Nuun.Ui;
+using System.Text.Json.Nodes;
 
 namespace Nuun.Pages;
 
-/// <summary>Inicio: what needs attention, connected cards, recent projects and disks. Read only.</summary>
+/// <summary>Inicio: what needs attention, connected cards, recent projects and disks.</summary>
 public static class HomeView
 {
     public static UIElement Build(AppState state, MainWindow shell)
     {
         var snapshot = state.Snapshot;
         var column = UI.Column(12);
-        column.Children.Add(UI.Text("Inicio", TextRole.Display));
-        column.Children.Add(UI.Text("Una multiherramienta para creadores: ingresa, respalda y prepara media para trabajar.", TextRole.Muted));
-        if (!state.Engine.IsFixture)
-        {
-            // Real data from this PC: say plainly what Windows can and cannot do yet.
-            var real = new NuSurface { Kind = SurfaceKind.Well, Padding = new Thickness(14, 10, 14, 10) };
-            real.Child = UI.Row(10, UI.Icon(Glyph.Info, 16, "info"), UI.Colored("Datos reales de este equipo, leídos por el motor de Rust. Respaldar y liberar desde Windows todavía no está disponible.", "ink", 13));
-            column.Children.Add(real);
-        }
+        column.Children.Add(PageHeader.Build("Inicio", "Una multiherramienta para creadores: ingresa, respalda y prepara media para trabajar."));
+        if (state.Engine.IsFixture)
+            column.Children.Add(Banner.Build(BannerTone.Info, "Maqueta: datos ficticios. No se lee ni se escribe ningún disco."));
 
         var attention = snapshot.Jobs.Where(j => j.NeedsAttention).ToList();
         if (attention.Count > 0)
@@ -35,10 +31,11 @@ public static class HomeView
                 var banner = new NuSurface { Kind = SurfaceKind.Well, Padding = new Thickness(14, 10, 14, 10) };
                 banner.Child = UI.Columns(
                     (UI.Row(10, UI.Icon("", 18, "warning"), UI.Column(2, UI.Colored(job.Title, "ink", 14, strong: true), UI.Colored(Presentation.JobState(job.State), "warning"))), new GridLength(1, GridUnitType.Star)),
-                    (UI.Button("Descartar aviso", () => state.Report("Maqueta: el aviso se apaga, el trabajo conserva su estado")), GridLength.Auto));
+                    (Dismiss(state, job), GridLength.Auto));
                 list.Children.Add(banner);
             }
-            column.Children.Add(UI.Section("Requiere atención", list));
+            column.Children.Add(SectionHeader.Build("Requiere atención", attention.Count));
+            column.Children.Add(list);
         }
 
         var cards = PageScaffold.Cards(320);
@@ -63,9 +60,32 @@ public static class HomeView
         foreach (var volume in snapshot.Volumes) disks.Children.Add(Disk(volume));
         column.Children.Add(UI.Section("Discos", disks.Children.Count == 0
             ? UI.Column(8, UI.Text("Ningún destino registrado en este equipo.", TextRole.Muted),
-                UI.Button("Registrar destino en Biblioteca → Discos", () => shell.Navigate("library"), glyph: Glyph.Add))
+                UI.Button("Registrar destino en Biblioteca → Discos", () => shell.ShowLibrary("disks"), glyph: Glyph.Add))
             : disks));
         return PageScaffold.Build(column);
+    }
+
+    /// <summary>
+    /// «Descartar aviso» (`dismiss_job` with `dismissed: true`): the warning leaves Inicio; the job keeps its state and its
+    /// journal, and Actividad still lists it. The maqueta has no journal, so there it only says so.
+    /// </summary>
+    static UIElement Dismiss(AppState state, JobSummary job)
+    {
+        var button = UI.Button("Descartar aviso", null);
+        AutomationProperties.SetName(button, $"Descartar el aviso de {job.Title}");
+        button.Click += async (_, _) =>
+        {
+            if (!state.Calls.IsLive)
+            {
+                state.Report("La maqueta no guarda avisos: con el motor, el aviso se apaga y el trabajo conserva su estado.");
+                return;
+            }
+            button.IsEnabled = false;
+            var problem = await state.OperateAsync("Descartando el aviso…",
+                () => state.Calls.WriteAsync("dismiss_job", new JsonObject { ["job_id"] = job.Id, ["dismissed"] = true }), "Aviso descartado");
+            if (problem is not null) { state.Report(problem); button.IsEnabled = true; }
+        };
+        return button;
     }
 
     static UIElement Card(SourceCard card, AppState state, MainWindow shell)

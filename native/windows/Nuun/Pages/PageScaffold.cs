@@ -4,6 +4,7 @@ using Nu9ve.Shell;
 using Nuun.Core.Shell;
 using Nu9ve.Theme;
 using Nu9ve.WinUI.Controls;
+using Nuun.Ui;
 
 namespace Nuun.Pages;
 
@@ -25,14 +26,14 @@ public static class PageScaffold
         Border? foot = null;
         if (footer is not null)
         {
-            foot = new Border { Child = UI.Surface(SurfaceKind.Panel, footer, 12) };
+            foot = new Border { Child = UI.Surface(SurfaceKind.Panel, footer, Space.S12) };
             Grid.SetRow(foot, 1);
             grid.Children.Add(foot);
         }
         grid.SizeChanged += (_, e) =>
         {
             var gutter = WindowLayout.Gutter(e.NewSize.Width);
-            column.Padding = new Thickness(gutter, 8, gutter, 24);
+            column.Padding = new Thickness(gutter, Space.S8, gutter, Space.S24);
             column.Width = Math.Min(maxWidth, Math.Max(0, e.NewSize.Width));
             if (foot is not null) foot.Padding = new Thickness(gutter * 0.5, 0, gutter * 0.5, gutter * 0.5);
         };
@@ -46,7 +47,7 @@ public static class PageScaffold
         line.VerticalAlignment = VerticalAlignment.Center;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         line.MaxLines = 2;
-        return UI.Columns((line, new GridLength(1, GridUnitType.Star)), (UI.Row(8, buttons), GridLength.Auto));
+        return UI.Columns((line, new GridLength(1, GridUnitType.Star)), (UI.Row(Space.S8, buttons), GridLength.Auto));
     }
 
     /// <summary>A grid of cards that reflows by width (one column in compact).</summary>

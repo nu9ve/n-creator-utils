@@ -11,11 +11,12 @@ public static class Program
 {
     const string InstanceKey = "nuun-main-window";
 
-    /// <summary>`--page ingest|flows|library|settings|about` (QA and shortcuts from outside).</summary>
+    /// <summary>`--page ingest|flows|library|about`, or `settings` for the Ajustes window (QA and shortcuts from outside).|flows|library|settings|about` (QA and shortcuts from outside).</summary>
     public static string? RequestedPage { get; private set; }
     /// <summary>`--skin win9x` etc., only with NUUN_QA_ROOT: QA captures of every skin without touching preferences.</summary>
     public static string? RequestedSkin { get; private set; }
-    public static bool RequestedCompact { get; private set; }
+    /// <summary>`--mode compact|full|processing` (`--compact` still means compact): the window opens in that mode.</summary>
+    public static Nuun.Core.Shell.WindowMode RequestedMode { get; private set; } = Nuun.Core.Shell.WindowMode.Full;
     /// <summary>`--maqueta`: fixture data even with an engine next to the app (demos, QA captures of every skin).</summary>
     public static bool RequestedMaqueta { get; private set; }
 
@@ -31,7 +32,14 @@ public static class Program
         Nu9ve.WinUI.Controls.UI.Shortcuts = id => Nuun.Core.Shell.ShortcutCatalog.All.FirstOrDefault(s => s.Id == id);
         RequestedPage = Value(args, "--page");
         RequestedSkin = Value(args, "--skin");
-        RequestedCompact = args.Contains("--compact");
+        RequestedMode = Value(args, "--mode") switch
+        {
+            "compact" => Nuun.Core.Shell.WindowMode.Compact,
+            "processing" => Nuun.Core.Shell.WindowMode.Processing,
+            "selection" => Nuun.Core.Shell.WindowMode.Selection,
+            _ when args.Contains("--compact") => Nuun.Core.Shell.WindowMode.Compact,
+            _ => Nuun.Core.Shell.WindowMode.Full,
+        };
         RequestedMaqueta = args.Contains("--maqueta");
         // QA runs are separate instances so a capture never steals the user's window.
         if (!Nu9ve.WinUI.Storage.IsQa && RedirectToExisting(InstanceKey)) return 0;

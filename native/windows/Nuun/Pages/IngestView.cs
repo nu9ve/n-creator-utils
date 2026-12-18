@@ -46,11 +46,16 @@ public sealed class IngestView
     {
         switch (id)
         {
-            case "ingest.back": state.Go(state.Step == IngestStep.Result ? IngestStep.Flow : IngestStep.Entry); return true;
-            case "ingest.next": state.Go(state.Step == IngestStep.Entry ? IngestStep.Flow : IngestStep.Result); return true;
-            case "ingest.review": _ = state.ReviewAsync(); return true;
-            case "ingest.apply": if (state.Step == IngestStep.Flow) _ = state.ApplyAsync(); return true;
-            case "ingest.eject": state.Report("Expulsar desde nüün en Windows llega en el paso 5 de la fase A; usa «Quitar hardware de forma segura»."); return true;
+            case "ingest.previous_step": state.Go(state.Step == IngestStep.Result ? IngestStep.Flow : IngestStep.Entry); return true;
+            case "ingest.next_step": state.Go(state.Step == IngestStep.Entry ? IngestStep.Flow : IngestStep.Result); return true;
+            case "ingest.review_plan": _ = state.ReviewAsync(); return true;
+            case "ingest.apply_plan": if (state.Step == IngestStep.Flow) _ = state.ApplyAsync(); return true;
+            case "file.choose_source":
+                if (state.Busy) return false;
+                if (state.Step != IngestStep.Entry) state.Go(IngestStep.Entry);
+                _ = PickFolderAsync(null);
+                return true;
+            case "file.eject_sd": state.Report("Expulsar la tarjeta desde nüün en Windows todavía no se hace; usa «Quitar hardware de forma segura» cuando termine la copia."); return true;
             default: return false;
         }
     }
@@ -168,7 +173,7 @@ public sealed class IngestView
         }
         var footer = PageScaffold.Footer(
             state.Source is null ? "Elige una fuente para continuar." : $"{state.Source.Name} → {(state.Project.Trim().Length > 0 ? state.Project.Trim() : "proyecto general")}. Revisar no copia nada.",
-            UI.Button("Revisar plan", () => _ = state.ReviewAsync(), prominent: true, glyph: "", shortcut: "ingest.review"));
+            UI.Button("Revisar plan", () => _ = state.ReviewAsync(), prominent: true, glyph: "", shortcut: "ingest.review_plan"));
         return (column, footer);
     }
 
@@ -187,13 +192,13 @@ public sealed class IngestView
             UI.Button("Usar carpeta", () => state.UseFolder(path.Text)));
     }
 
-    async Task PickFolderAsync(TextBox target)
+    async Task PickFolderAsync(TextBox? target)
     {
         var picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder };
         picker.FileTypeFilter.Add("*");
         // Unpackaged WinUI: the picker needs its owner window.
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(shell));
-        if (await picker.PickSingleFolderAsync() is { } folder) { target.Text = folder.Path; state.UseFolder(folder.Path); }
+        if (await picker.PickSingleFolderAsync() is { } folder) { if (target is not null) target.Text = folder.Path; state.UseFolder(folder.Path); }
     }
 
     /// <summary>
@@ -297,8 +302,8 @@ public sealed class IngestView
         // One button: it names what it authorizes (backup and, if the plan says so, verified release).
         var primary = plan.ReleasesSource ? "Respaldar y liberar origen" : "Respaldar";
         var footer = PageScaffold.Footer("Plan listo para revisar; no se ha copiado nada.",
-            UI.Button("Atrás", () => state.Go(IngestStep.Entry), shortcut: "ingest.back"),
-            UI.Button(primary, () => _ = state.ApplyAsync(), prominent: true, glyph: "", shortcut: "ingest.apply"));
+            UI.Button("Atrás", () => state.Go(IngestStep.Entry), shortcut: "ingest.previous_step"),
+            UI.Button(primary, () => _ = state.ApplyAsync(), prominent: true, glyph: "", shortcut: "ingest.apply_plan"));
         return (column, footer);
     }
 
@@ -337,7 +342,7 @@ public sealed class IngestView
         doneActions = UI.Row(8);
         if (state.PausedJob is { } paused)
             doneActions.Children.Add(UI.Button("Reanudar", () => _ = state.ResumeAsync(paused), prominent: true, glyph: "\uE768"));
-        doneActions.Children.Add(UI.Button("Nueva ingesta", () => state.NewIngest(), prominent: state.PausedJob is null, shortcut: "ingest.new"));
+        doneActions.Children.Add(UI.Button("Nueva ingesta", () => state.NewIngest(), prominent: state.PausedJob is null, shortcut: "file.new_ingest"));
         doneActions.Children.Add(UI.Button("Ver biblioteca", () => shell.Navigate("library")));
         doneActions.HorizontalAlignment = HorizontalAlignment.Center;
         var column = UI.Column(14, verb, file, animation, bar, numbers, pause, doneActions, detail);
