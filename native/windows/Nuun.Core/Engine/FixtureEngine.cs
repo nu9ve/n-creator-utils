@@ -5,7 +5,7 @@ namespace Nuun.Core.Engine;
 
 /// <summary>
 /// Maqueta: datos ficticios con la forma del motor real, para ver temas y pantallas en Windows sin
-/// Python ni discos. No lee ni escribe ningún volumen; «aplicar» sólo emite progreso simulado,
+/// el motor de Rust ni discos. No lee ni escribe ningún volumen; «aplicar» sólo emite progreso simulado,
 /// y la UI lo rotula como maqueta. Nunca usa SDs ni discos reales (AGENTS.md).
 /// </summary>
 public sealed class FixtureEngine(TimeSpan? step = null) : IMediaEngine
@@ -93,7 +93,7 @@ public sealed record EngineWorker(string Binary, string? StateDirectory);
 /// <summary>
 /// The real engine. Reads go through the persistent `rpc-serve` connection; `plan_document`, `apply` and `resume`
 /// each run in their own `rpc` worker (as the Mac app does), so a write never shares a process with the reader.
-/// Without a <paramref name="worker"/> (the Python reader on Windows) planning answers `not_ported`.
+/// Without a <paramref name="worker"/> (a reader alone, as in the contract tests) planning answers `not_ported`.
 /// </summary>
 public sealed class RpcEngine(RpcConnection connection, IAsyncDisposable? owner = null, EngineWorker? worker = null) : IMediaEngine
 {
@@ -178,9 +178,8 @@ public sealed class RpcEngine(RpcConnection connection, IAsyncDisposable? owner 
 
 /// <summary>
 /// Method by method (Rust analysis §7, bitácora history): ask <paramref name="primary"/> and, when it answers `not_ported`, ask
-/// <paramref name="fallback"/>. This is how the Windows window uses the Rust engine while it grows, and how the
-/// Mac app will switch from Python one method at a time. The window still says «Maqueta» while any read falls
-/// back to fixture data.
+/// <paramref name="fallback"/>. This is how the Windows window uses the Rust engine while it grows. The window still
+/// says «Maqueta» while any read falls back to fixture data.
 /// </summary>
 public sealed class MethodByMethodEngine(IMediaEngine primary, IMediaEngine fallback) : IMediaEngine
 {
@@ -233,4 +232,19 @@ public sealed class MethodByMethodEngine(IMediaEngine primary, IMediaEngine fall
         await primary.DisposeAsync().ConfigureAwait(false);
         await fallback.DisposeAsync().ConfigureAwait(false);
     }
+}
+
+/// <summary>
+/// The views' engine with the maqueta (<see cref="IEngineCalls"/>): nothing is live, so every call answers
+/// `not_ported` and each view says why instead of showing fixture data that would look real.
+/// </summary>
+public sealed class MaquetaCalls : IEngineCalls
+{
+    public bool IsLive => false;
+
+    public Task<JsonNode?> ReadAsync(string method, JsonObject? parameters = null, CancellationToken cancellation = default) =>
+        Task.FromException<JsonNode?>(new EngineFailure("not_ported", $"La maqueta no tiene «{method}»: hace falta el motor de Rust junto a la app.", "maqueta"));
+
+    public Task<JsonNode?> WriteAsync(string method, JsonObject parameters, CancellationToken cancellation = default) =>
+        Task.FromException<JsonNode?>(new EngineFailure("not_ported", $"La maqueta no escribe «{method}»: hace falta el motor de Rust junto a la app.", "maqueta"));
 }

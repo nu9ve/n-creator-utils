@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Lo propio de nüün, sin UI: protocolo JSON con media/service.py, maqueta de datos, catálogo de
-       atajos, modos de ventana y textos de los códigos del motor. Lo compartible de la suite vive en
+  <!-- Lo propio de nüün, sin UI: transporte con el motor de Rust (rpc-serve, trabajadores rpc con el
+       OneShotWorker del core), maqueta de datos, catálogo de atajos, modos de ventana y textos de los
+       códigos del motor. Lo compartible de la suite vive en
        Nu9ve.Core (puro) y Nu9ve.WinUI (controles), en la copia fijada de nu9ve/core. Lo prueban
        Nuun.Core.Tests sin WinUI. -->
   <PropertyGroup>

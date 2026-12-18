@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- nüün para Windows (maqueta). Cliente WinUI 3: presenta estado y pide acciones al motor
-       (media/service.py); nunca recalcula planes, copias ni limpieza. Mismo stack que nove:
-       sin empaquetar + autocontenido; el MSIX y el Setup con identidad se arman aparte
-       (docs/platforms/windows.md). -->
+  <!-- nüün para Windows. Cliente WinUI 3: presenta estado y pide acciones al motor de Rust
+       (engine\nuun-engine.exe, rpc-serve para leer y rpc por escritura); nunca recalcula planes, copias
+       ni limpieza. Mismo stack que nove: sin empaquetar + autocontenido; el MSIX y el Setup con identidad
+       se arman aparte (docs/platforms/windows.md). Sin el motor junto a la app, la ventana es la maqueta. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Nuun</RootNamespace>

@@ -9,8 +9,8 @@ namespace Nuun;
 public enum IngestStep { Entry, Flow, Result }
 
 /// <summary>
-/// The window's state, shared by every mode and page (docs/features/nuun-window.md: one model, three
-/// presentations). It holds what the engine said; it does not compute plans or cleanup.
+/// The window's state, shared by every mode, page and the Ajustes window (docs/features/nuun-window.md: one model,
+/// several presentations). It holds what the engine said; it does not compute plans or cleanup.
 /// </summary>
 public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChanged
 {
@@ -18,6 +18,53 @@ public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChange
     void Changed(string name) => dispatcher.TryEnqueue(() => PropertyChanged?.Invoke(this, new(name)));
 
     public IMediaEngine Engine { get; private set; } = new FixtureEngine();
+
+    /// <summary>
+    /// What the views ask the engine (`IEngineCalls`): reads through the persistent `rpc-serve` (or one `rpc` for the
+    /// reads the engine answers only once), writes in their own `rpc` worker. With the maqueta it is not live and every
+    /// call answers `not_ported`.
+    /// </summary>
+    public IEngineCalls Calls { get; private set; } = new MaquetaCalls();
+
+    // ----- Long actions outside the ingest (Ajustes, Discos): the bar shows them (nu9ve-interaction-v1 §7) -----
+
+    /// <summary>What is running now, in words («Guardando perfil»); null at rest. The copy of an ingest is <see cref="Busy"/>.</summary>
+    public string? Operation { get; private set; }
+
+    /// <summary>The last thing that finished well, for a success banner; null when there is nothing to say.</summary>
+    public string? Notice { get; private set; }
+
+    public void Notify(string message) { Notice = message; Changed(nameof(Notice)); }
+    public void ClearNotice() { Notice = null; Changed(nameof(Notice)); }
+
+    /// <summary>
+    /// Runs one engine action with its name on the bar. Returns null when it went well, or the engine's reason in words
+    /// (never thrown at the view). <paramref name="done"/> is the success line; null keeps the bar quiet.
+    /// </summary>
+    public async Task<string?> OperateAsync(string doing, Func<Task> work, string? done = null)
+    {
+        if (Operation is not null) return "Otra acción está en curso; espera a que termine.";
+        Operation = doing;
+        Changed(nameof(Operation));
+        try
+        {
+            await work();
+            if (done is not null) Notify(done);
+            return null;
+        }
+        catch (EngineFailure failure) { return EngineWrites.Explain(failure); }
+        finally
+        {
+            Operation = null;
+            Changed(nameof(Operation));
+        }
+    }
+
+    /// <summary>
+    /// The badge on Inicio, as on Mac (`AppNavigation.attention`): jobs waiting on the person and cards the engine read and
+    /// has something to suggest for.
+    /// </summary>
+    public int Attention => Snapshot.Jobs.Count(j => j.NeedsAttention) + (Engine.IsFixture ? 0 : (LiveCards ?? []).Count(c => c.HasHint));
     public Snapshot Snapshot { get; private set; } = new([], [], [], []);
     public IReadOnlyList<RecipeCard> Recipe { get; private set; } = [];
     /// <summary>What the Rust engine itself read from this PC (never fixture data); null when not ported here.</summary>
@@ -83,31 +130,24 @@ public sealed class AppState(DispatcherQueue dispatcher) : INotifyPropertyChange
 
     public async Task StartAsync()
     {
-        // The real engine only when configured; otherwise the maqueta, which the window labels as such.
-        if (EngineConfiguration.FromEnvironment() is { } configuration)
+        // The Rust engine next to the app (or NUUN_ENGINE_BIN); without it, or with --maqueta, the maqueta, which the
+        // window labels as such. The engine answers what it has ported; the maqueta answers the rest.
+        if (!Program.RequestedMaqueta && EngineProcess.FindRustEngine() is { } rust)
         {
             try
             {
-                var (process, connection) = EngineProcess.Start(configuration);
-                Engine = new RpcEngine(connection, new ProcessOwner(process));
-            }
-            catch (Exception error) when (error is EngineFailure or System.ComponentModel.Win32Exception)
-            {
-                Report($"Motor no disponible, se usa la maqueta: {error.Message}");
-            }
-        }
-        // The Rust engine answers what it has ported; the maqueta answers the rest (Rust analysis §7, bitácora history).
-        else if (!Program.RequestedMaqueta && EngineProcess.FindRustEngine() is { } rust)
-        {
-            try
-            {
-                RustBinary = rust;
                 // QA keeps the catalog under its own root; otherwise the engine's default (%LOCALAPPDATA%/n-creator-utils/media).
-                StateDirectory = Environment.GetEnvironmentVariable("NUUN_QA_ROOT") is { Length: > 0 } qa ? Path.Combine(qa, "state") : null;
-                var (process, connection) = EngineProcess.StartRust(rust, StateDirectory);
+                var state = Environment.GetEnvironmentVariable("NUUN_QA_ROOT") is { Length: > 0 } qa ? Path.Combine(qa, "state") : null;
+                var (process, connection) = EngineProcess.StartRust(rust, state);
+                RustBinary = rust;
+                StateDirectory = state;
                 // Writes (plan_document, apply, resume) each run in their own `rpc` worker of the same binary and catalog.
-                Engine = new MethodByMethodEngine(new RpcEngine(connection, new ProcessOwner(process), new EngineWorker(rust, StateDirectory)),
+                Engine = new MethodByMethodEngine(new RpcEngine(connection, new ProcessOwner(process), new EngineWorker(rust, state)),
                     new FixtureEngine());
+                var live = new LiveEngineCalls(connection, rust, state);
+                // A write from a view (a profile, a disk) changes what the window shows: read again.
+                live.Wrote += _ => dispatcher.TryEnqueue(() => _ = RefreshAsync());
+                Calls = live;
             }
             catch (Exception error) when (error is EngineFailure or System.ComponentModel.Win32Exception)
             {
