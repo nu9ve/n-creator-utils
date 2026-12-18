@@ -35,14 +35,40 @@ const GIB: u64 = 1024 * 1024 * 1024;
 /// Umbral por omisión del disco interno: decisión abierta (PLAN), configurable en Ajustes.
 const INTERNAL_MIN_FREE: u64 = 20 * GIB;
 const EXTERNAL_MIN_FREE_PERCENT: u64 = 5;
-/// Carpetas de código que se recorren si la persona no eligió otras.
-const DEFAULT_ROOTS: [&str; 5] = ["code", "Developer", "Projects", "src", "dev"];
+/// Carpetas de código que se recorren si la persona no eligió otras, relativas a su carpeta (`code_projects` usa
+/// las mismas).
+#[cfg(not(windows))]
+pub(crate) const DEFAULT_ROOTS: &[&str] = &["code", "Developer", "Projects", "src", "dev"];
+/// En Windows, además de `%USERPROFILE%\code`, las de Visual Studio (`source\repos`) y GitHub Desktop.
+#[cfg(windows)]
+pub(crate) const DEFAULT_ROOTS: &[&str] = &[
+    "code",
+    "source\\repos",
+    "Documents\\GitHub",
+    "Projects",
+    "src",
+    "dev",
+];
 
-/// Las reglas declaradas (rules.json), validadas al cargar.
-pub fn rules() -> Vec<Value> {
+/// Every rule in rules.json, of every system.
+fn declared_rules() -> Vec<Value> {
     let doc: Value =
         serde_json::from_str(include_str!("accumulations/rules.json")).unwrap_or_default();
     doc["rules"].as_array().cloned().unwrap_or_default()
+}
+
+/// Las reglas declaradas (rules.json) de este sistema: las que no dicen `os` y las de `os` igual a éste.
+pub fn rules() -> Vec<Value> {
+    declared_rules()
+        .into_iter()
+        .filter(|r| r["os"].as_str().is_none_or(|os| os == std::env::consts::OS))
+        .collect()
+}
+
+/// A place a rule names relative to the person's folder, `/` between components on every system.
+fn under(user_home: &Path, rel: &str) -> PathBuf {
+    rel.split('/')
+        .fold(user_home.to_path_buf(), |at, part| at.join(part))
 }
 
 fn strs(v: &Value) -> Vec<&str> {
@@ -417,7 +443,23 @@ fn space(path: &Path) -> Option<(u64, u64)> {
     let block = s.f_frsize as u64;
     Some((s.f_blocks as u64 * block, s.f_bavail as u64 * block))
 }
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn wide(path: &Path) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    path.as_os_str().encode_wide().chain([0]).collect()
+}
+/// `(total, free for this user)` of the volume that holds `path`.
+#[cfg(windows)]
+fn space(path: &Path) -> Option<(u64, u64)> {
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let name = wide(path);
+    let (mut available, mut total, mut total_free) = (0u64, 0u64, 0u64);
+    // SAFETY: a NUL-terminated wide path and three owned counters.
+    let ok =
+        unsafe { GetDiskFreeSpaceExW(name.as_ptr(), &mut available, &mut total, &mut total_free) };
+    (ok != 0).then_some((total, available))
+}
+#[cfg(not(any(unix, windows)))]
 fn space(_: &Path) -> Option<(u64, u64)> {
     None
 }
@@ -435,14 +477,37 @@ fn mount_point(path: &Path) -> Option<String> {
     let name = unsafe { std::ffi::CStr::from_ptr(s.f_mntonname.as_ptr()) };
     Some(name.to_string_lossy().into_owned())
 }
-#[cfg(not(target_os = "macos"))]
+/// The root of the volume that holds `path`: `C:\`, `E:\` or a folder where a volume is mounted.
+#[cfg(windows)]
+fn mount_point(path: &Path) -> Option<String> {
+    use windows_sys::Win32::Storage::FileSystem::GetVolumePathNameW;
+    let name = wide(path);
+    let mut volume = [0u16; 1024];
+    // SAFETY: a NUL-terminated wide path and a buffer of the length passed.
+    if unsafe { GetVolumePathNameW(name.as_ptr(), volume.as_mut_ptr(), volume.len() as u32) } == 0 {
+        return None;
+    }
+    let end = volume.iter().position(|&c| c == 0).unwrap_or(volume.len());
+    Some(String::from_utf16_lossy(&volume[..end]))
+}
+#[cfg(not(any(target_os = "macos", windows)))]
 fn mount_point(_: &Path) -> Option<String> {
     None
 }
 
+#[cfg(not(windows))]
 fn internal(mount: &str) -> bool {
     mount == "/" || mount == "/System/Volumes/Data"
 }
+/// The volume Windows runs from (`%SystemDrive%`); `/` is what `volume_now` assumes when it cannot tell.
+#[cfg(windows)]
+fn internal(mount: &str) -> bool {
+    let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+    mount == "/" || mount.trim_end_matches('\\').eq_ignore_ascii_case(&system)
+}
+
+/// What the internal disk is called on this system.
+const INTERNAL_LABEL: &str = if cfg!(windows) { "Este PC" } else { "Esta Mac" };
 
 /// A volume now: its space and whether it is almost full by the configured thresholds.
 fn volume_now(path: &Path, settings: &Value) -> Value {
@@ -460,7 +525,7 @@ fn volume_now(path: &Path, settings: &Value) -> Value {
                 .unwrap_or(EXTERNAL_MIN_FREE_PERCENT)
     };
     let label = if is_internal {
-        "Esta Mac".to_owned()
+        INTERNAL_LABEL.to_owned()
     } else {
         Path::new(&mount)
             .file_name()
@@ -735,7 +800,7 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
     for rule in rules.iter().filter(|r| chosen(settings, r)) {
         let mut places: Vec<PathBuf> = Vec::new();
         for p in strs(&rule["paths"]) {
-            let at = ctx.user_home.join(p);
+            let at = under(&ctx.user_home, p);
             if rule["children"] == true {
                 let mut kids: Vec<PathBuf> = fs::read_dir(&at)
                     .into_iter()
@@ -750,7 +815,7 @@ pub fn inventory(ctx: &Context, settings: &Value, scanned_at: &str, scan_id: &st
             }
         }
         for p in strs(&rule["children_of"]) {
-            let mut kids: Vec<PathBuf> = fs::read_dir(ctx.user_home.join(p))
+            let mut kids: Vec<PathBuf> = fs::read_dir(under(&ctx.user_home, p))
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -1387,7 +1452,7 @@ mod tests {
 
     #[test]
     fn rules_are_valid_data() {
-        let rules = rules();
+        let rules = declared_rules();
         assert!(rules.len() >= 14);
         for r in &rules {
             assert!(
@@ -1406,7 +1471,16 @@ mod tests {
             if r["regenerates"] == "no" {
                 assert_eq!(r["confirmations"], 2, "{r}");
             }
+            assert!(
+                r["os"].is_null() || r["os"] == "macos" || r["os"] == "windows",
+                "{r}"
+            );
         }
+        assert!(
+            rules()
+                .iter()
+                .all(|r| r["os"].is_null() || r["os"] == std::env::consts::OS)
+        );
     }
 
     /// 18 dic: a `dist/` with several builds is one finding per build, and by repo the old ones are apart from the

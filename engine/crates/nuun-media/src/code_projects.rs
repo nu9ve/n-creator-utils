@@ -15,6 +15,8 @@
 //! fast-forward, nunca mezcla ni rebasa) y `push` (nunca con force; una rama nueva se publica sólo si se pide). Usan
 //! las credenciales de git y del agente SSH de la persona; si algo pide contraseña, la respuesta dice
 //! `needs_terminal` en vez de quedarse esperando. Nada hace stash, checkout ni cambia de rama. No agrupa (C3).
+// Las carpetas de código que se recorren si la persona no eligió otras son las de los acumulados.
+use crate::accumulations::DEFAULT_ROOTS;
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
 use nu9ve_json::{Error, Result, require};
 use serde_json::{Value, json};
@@ -26,14 +28,13 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 pub const SETTINGS: &str = "code-projects-settings";
-/// Carpetas de código que se recorren si la persona no eligió otras (las mismas que los acumulados).
-const DEFAULT_ROOTS: [&str; 5] = ["code", "Developer", "Projects", "src", "dev"];
 const MAX_DEPTH: usize = 6;
 const MAX_DIRS: usize = 200_000;
 const MAX_LIST: usize = 64;
 const GIT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Carpetas que nunca guardan un repo propio de la persona y que pueden ser enormes.
-const SKIP: [&str; 9] = [
+#[cfg(not(windows))]
+const SKIP: &[&str] = &[
     "node_modules",
     "target",
     "build",
@@ -43,6 +44,21 @@ const SKIP: [&str; 9] = [
     "venv",
     "__pycache__",
     "Library",
+];
+/// En Windows también `AppData` (lo que en la Mac es `Library`) y `obj` (lo que compila .NET).
+#[cfg(windows)]
+const SKIP: &[&str] = &[
+    "node_modules",
+    "target",
+    "build",
+    "dist",
+    "Pods",
+    "DerivedData",
+    "venv",
+    "__pycache__",
+    "Library",
+    "AppData",
+    "obj",
 ];
 
 // ------------------------------------------------------------------ settings
