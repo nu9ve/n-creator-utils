@@ -190,10 +190,15 @@ struct AccountProjectsSettings: View {
                 }
                 if let problem = publisher.problem {
                     Nu9veBanner(.warning, message: problem)
-                } else if publisher.enabled, let at = publisher.lastPublished {
+                } else if publisher.enabled, let due = publisher.dueAt.flatMap(Self.date) {
+                    Text("Se publican \(due.formatted(.relative(presentation: .named))).").font(.caption).foregroundStyle(palette.muted)
+                } else if publisher.enabled, let at = publisher.publishedAt.flatMap(Self.date) {
                     Text("Publicados \(at.formatted(.relative(presentation: .named))).").font(.caption).foregroundStyle(palette.muted)
                 }
             }
+            .task { await publisher.refresh() }
         }
     }
+
+    private static func date(_ iso: String) -> Date? { try? Date(iso, strategy: .iso8601) }
 }

@@ -2294,3 +2294,4 @@
 "El agente de esta Mac todavía no publica proyectos (hace falta la versión 0.14)." = "This Mac's agent does not publish projects yet (version 0.14 is needed).";
 "Hace falta que esta Mac tenga la llave de tus archivos." = "This Mac needs the key to your files.";
 "Publicados %@." = "Published %@.";
+"Se publican %@." = "Publishing %@.";
