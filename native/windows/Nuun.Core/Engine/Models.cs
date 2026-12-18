@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Engine;
 
@@ -266,26 +267,26 @@ public sealed record PlanPreview(string Id, string Project, int Files, long Byte
             var destinations = new List<PlanDestination> { PlanDestination.Archive };
             if (unitRows.Any(r => r["work_path"] is JsonValue)) destinations.Add(PlanDestination.Work);
             var first = paths[0][(paths[0].LastIndexOf('/') + 1)..];
-            var name = paths.Count == 1 ? first : $"{first} y {paths.Count - 1} más";
+            var name = paths.Count == 1 ? first : Loc.F("{0} y {1} más", first, paths.Count - 1);
             var support = unit.Bool("support");
             var actions = unitRows.Select(r => r.Str("source_action")).ToHashSet();
-            var note = actions.Contains("release_verified") || actions.Contains("release_clipper") ? "Liberar tras verificar"
-                : actions.Contains("camera_format") ? "Conservar índices · formato en cámara"
-                : "Se conserva en el origen";
+            var note = actions.Contains("release_verified") || actions.Contains("release_clipper") ? Loc.T("Liberar tras verificar")
+                : actions.Contains("camera_format") ? Loc.T("Conservar índices · formato en cámara")
+                : Loc.T("Se conserva en el origen");
             items.Add(new(name, unit.Str("project", plan.Str("project")), unitRows.Sum(r => r.Long("bytes")), destinations, unitRows.Count, note, support));
         }
-        var steps = new List<string> { $"Respaldo verificado en {archiveName ?? "el archivo"}" };
+        var steps = new List<string> { Loc.F("Respaldo verificado en {0}", archiveName ?? Loc.T("el archivo")) };
         steps.Add(plan.Str("work_delivery_status") switch
         {
-            "ready" => $"Copia para editar en {workName ?? "el disco de trabajo"}, verificada antes de limpiar",
-            "pending" => "Copia para editar pendiente: se entrega después desde el archivo",
-            _ => "Sin copia para editar en esta operación",
+            "ready" => Loc.F("Copia para editar en {0}, verificada antes de limpiar", workName ?? Loc.T("el disco de trabajo")),
+            "pending" => Loc.T("Copia para editar pendiente: se entrega después desde el archivo"),
+            _ => Loc.T("Sin copia para editar en esta operación"),
         });
         var cleanup = plan.Bool("cleanup");
         string? warning = !cleanup ? null
             : plan.Str("cleanup_profile") is "camera_action_required" or "sony_clips_then_format"
-                ? "Después de verificar se retiran los clips; termina con formato en la cámara."
-                : "Después de verificar todos los destinos se vacía la tarjeta.";
+                ? Loc.T("Después de verificar se retiran los clips; termina con formato en la cámara.")
+                : Loc.T("Después de verificar todos los destinos se vacía la tarjeta.");
         var project = items.Select(i => i.Project).FirstOrDefault(p => p.Length > 0) ?? "";
         return new(plan.Str("id"), project, items.Sum(i => i.Files), items.Sum(i => i.Bytes), steps, warning, items, document, digest)
         {
@@ -319,18 +320,18 @@ public sealed record ActionProgress(string Verb, long OverallDone, long OverallT
         var state = job.Str("state");
         var verb = finished ? Final(state) : p.Str("phase") switch
         {
-            "copying" => "Copiando y verificando",
-            "verifying" => "Verificando destinos",
-            "cleaning" => "Liberando el origen tras verificar",
-            "checking_card" => "Comprobando la tarjeta",
-            "converting" => "Convirtiendo a MP4",
-            _ => "Preparando",
+            "copying" => Loc.T("Copiando y verificando"),
+            "verifying" => Loc.T("Verificando destinos"),
+            "cleaning" => Loc.T("Liberando el origen tras verificar"),
+            "checking_card" => Loc.T("Comprobando la tarjeta"),
+            "converting" => Loc.T("Convirtiendo a MP4"),
+            _ => Loc.T("Preparando"),
         };
         var current = p?["current"];
         var log = p.Items("log").Select(entry => entry.Str("kind") switch
         {
-            "copied" => $"✓ copiado y verificado {entry.Str("name")} → {entry.Str("target")}",
-            "cleaned" => $"− liberado {entry.Str("name")} tras verificar",
+            "copied" => Loc.F("✓ copiado y verificado {0} → {1}", entry.Str("name"), entry.Str("target")),
+            "cleaned" => Loc.F("− liberado {0} tras verificar", entry.Str("name")),
             var kind => $"{kind} {entry.Str("name")} {entry.Str("target")}".Trim(),
         }).ToList();
         var total = p.Long("overall_total") is > 0 and var t ? t : p.Long("global_total");
@@ -346,11 +347,11 @@ public sealed record ActionProgress(string Verb, long OverallDone, long OverallT
 
     static string Final(string state) => state switch
     {
-        "completed" => "Listo: respaldo verificado y origen liberado",
-        "source_retained" => "Listo: respaldo verificado; el origen se conserva",
-        "camera_action_required" => "Respaldo verificado: falta formatear en la cámara",
-        "paused" => "En pausa: lo copiado queda verificado, nada se limpió",
-        var other => $"Terminó en «{other}»",
+        "completed" => Loc.T("Listo: respaldo verificado y origen liberado"),
+        "source_retained" => Loc.T("Listo: respaldo verificado; el origen se conserva"),
+        "camera_action_required" => Loc.T("Respaldo verificado: falta formatear en la cámara"),
+        "paused" => Loc.T("En pausa: lo copiado queda verificado, nada se limpió"),
+        var other => Loc.F("Terminó en «{0}»", other),
     };
 }
 

@@ -97,3 +97,53 @@
 "Se detuvo con error · revisar y reanudar" = "Stopped with an error · review and resume";
 "Interrumpido · se puede reanudar" = "Interrupted · can be resumed";
 "Planeado, sin empezar" = "Planned, not started";
+
+/* ----- Códigos del motor en palabras (Engine/RpcConnection.cs Explain) ----- */
+"Ese disco no es externo. Si de verdad quieres usar una carpeta interna como destino, marca «Es una carpeta interna»." = "That disk is not external. If you really want an internal folder as a destination, check “It's an internal folder”.";
+"Ya hay un destino con ese nombre o en esa carpeta." = "There is already a destination with that name or in that folder.";
+"El papel debe ser Archivo o Trabajo." = "The role must be Archive or Work.";
+"El nombre necesita al menos una letra o un número." = "The name needs at least one letter or number.";
+"La carpeta dentro del disco debe ser relativa, con «/» y sin «..»." = "The folder inside the disk must be relative, with “/” and without “..”.";
+"Otra operación de media está en curso. Intenta de nuevo al terminar." = "Another media operation is running. Try again when it finishes.";
+"La unidad no tiene Papelera de reciclaje (extraíble o de red), así que no se borró nada. Revísalo y, si ya no lo necesitas, bórralo a mano desde el Explorador." = "The drive has no Recycle Bin (removable or network), so nothing was deleted. Check it and, if you no longer need it, delete it by hand from File Explorer.";
+"Esa carpeta no está disponible. ¿El disco está conectado?" = "That folder is not available. Is the disk connected?";
+"Windows no dijo en qué disco físico está ese volumen; nüün no registra un destino sin saberlo." = "Windows did not say which physical disk that volume is on; nüün does not register a destination without knowing it.";
+"Sin copia para editar, confirma «sólo respaldo» para esta operación." = "With no editing copy, confirm “backup only” for this operation.";
+"Elige un disco de trabajo o confirma «sólo respaldo»." = "Choose a work disk or confirm “backup only”.";
+"Archivo y trabajo están en el mismo disco físico: no serían dos copias independientes." = "Archive and work are on the same physical disk: they would not be two independent copies.";
+"La fuente y un destino se solapan: elige otra carpeta." = "The source and a destination overlap: choose another folder.";
+"Esa carpeta ya está en el disco de trabajo: elige sólo respaldo." = "That folder is already on the work disk: choose backup only.";
+"Sólo se libera la raíz de una tarjeta montada; una carpeta se respalda sin limpiar." = "Only the root of a mounted card is freed; a folder is backed up without cleaning.";
+"En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza." = "The destination has a different file with the same name; nothing is replaced.";
+"La fuente cambió desde la revisión: vuelve a revisar el plan." = "The source changed since the review: review the plan again.";
+"En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió." = "Paused at a recoverable point: what was copied stays verified and nothing was cleaned.";
+"El motor no se detuvo a tiempo y se cortó; lo ya verificado queda y se puede reanudar." = "The engine did not stop in time and was cut off; what is already verified stays and can be resumed.";
+"No se pudo leer ni crear la identidad de este dispositivo." = "This device's identity could not be read or created.";
+"Esto todavía no existe en Windows: el motor sólo lo hace en macOS por ahora." = "This does not exist on Windows yet: the engine only does it on macOS for now.";
+"Esta versión del motor todavía no hace esto en este sistema." = "This engine version does not do this on this system yet.";
+"No se encontró el motor de nüün junto a la app." = "nüün's engine was not found next to the app.";
+
+/* ----- El plan y el progreso del motor (Engine/Models.cs) ----- */
+"{0} y {1} más" = "{0} and {1} more";
+"Liberar tras verificar" = "Free after verifying";
+"Conservar índices · formato en cámara" = "Keep indexes · format in camera";
+"Se conserva en el origen" = "Kept at the source";
+"Respaldo verificado en {0}" = "Verified backup on {0}";
+"el archivo" = "the archive";
+"Copia para editar en {0}, verificada antes de limpiar" = "Editing copy on {0}, verified before cleaning";
+"el disco de trabajo" = "the work disk";
+"Copia para editar pendiente: se entrega después desde el archivo" = "Editing copy pending: delivered later from the archive";
+"Sin copia para editar en esta operación" = "No editing copy in this operation";
+"Después de verificar se retiran los clips; termina con formato en la cámara." = "After verifying, the clips are removed; it ends with a format in the camera.";
+"Después de verificar todos los destinos se vacía la tarjeta." = "After every destination is verified, the card is emptied.";
+"Verificando destinos" = "Verifying destinations";
+"Liberando el origen tras verificar" = "Freeing the source after verifying";
+"Comprobando la tarjeta" = "Checking the card";
+"Convirtiendo a MP4" = "Converting to MP4";
+"✓ copiado y verificado {0} → {1}" = "✓ copied and verified {0} → {1}";
+"− liberado {0} tras verificar" = "− freed {0} after verifying";
+"Listo: respaldo verificado y origen liberado" = "Done: backup verified and source freed";
+"Listo: respaldo verificado; el origen se conserva" = "Done: backup verified; the source is kept";
+"Respaldo verificado: falta formatear en la cámara" = "Backup verified: format in the camera is left";
+"En pausa: lo copiado queda verificado, nada se limpió" = "Paused: what was copied stays verified, nothing was cleaned";
+"Terminó en «{0}»" = "Ended in “{0}”";

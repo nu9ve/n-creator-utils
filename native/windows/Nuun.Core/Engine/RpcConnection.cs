@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nu9ve.Engine;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.Engine;
 
@@ -251,30 +252,30 @@ public static class EngineWrites
     /// <summary>The engine's codes in words, for the views.</summary>
     public static string Explain(EngineFailure failure) => failure.Code switch
     {
-        "external_required" => "Ese disco no es externo. Si de verdad quieres usar una carpeta interna como destino, marca «Es una carpeta interna».",
-        "volume_exists" => "Ya hay un destino con ese nombre o en esa carpeta.",
-        "invalid_role" => "El papel debe ser Archivo o Trabajo.",
-        "invalid_tag" => "El nombre necesita al menos una letra o un número.",
-        "unsafe_path" => "La carpeta dentro del disco debe ser relativa, con «/» y sin «..».",
-        "job_busy" => "Otra operación de media está en curso. Intenta de nuevo al terminar.",
-        "recycle_bin_unavailable" => "La unidad no tiene Papelera de reciclaje (extraíble o de red), así que no se borró nada. Revísalo y, si ya no lo necesitas, bórralo a mano desde el Explorador.",
-        "volume_offline" => "Esa carpeta no está disponible. ¿El disco está conectado?",
-        "volume_identity_unavailable" => "Windows no dijo en qué disco físico está ese volumen; nüün no registra un destino sin saberlo.",
-        "confirmation_required" => "Sin copia para editar, confirma «sólo respaldo» para esta operación.",
-        "work_required" => "Elige un disco de trabajo o confirma «sólo respaldo».",
-        "same_physical_disk" => "Archivo y trabajo están en el mismo disco físico: no serían dos copias independientes.",
-        "overlapping_roots" => "La fuente y un destino se solapan: elige otra carpeta.",
-        "source_on_work_disk" => "Esa carpeta ya está en el disco de trabajo: elige sólo respaldo.",
-        "card_root_required" => "Sólo se libera la raíz de una tarjeta montada; una carpeta se respalda sin limpiar.",
-        "insufficient_space" => failure.Message.Replace("Insufficient free space on", "No hay espacio suficiente en"),
-        "destination_conflict" => "En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza.",
-        "plan_changed" or "source_changed" => "La fuente cambió desde la revisión: vuelve a revisar el plan.",
-        "cancelled" => "En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió.",
-        "worker_terminated" => failure.Message,
-        "device_unavailable" => "No se pudo leer ni crear la identidad de este dispositivo.",
-        "not_ported" when failure.Reason == "platform_unavailable" => "Esto todavía no existe en Windows: el motor sólo lo hace en macOS por ahora.",
-        "not_ported" => "Esta versión del motor todavía no hace esto en este sistema.",
-        "engine_missing" or "startup_failed" => "No se encontró el motor de nüün junto a la app.",
+        "external_required" => Loc.T("Ese disco no es externo. Si de verdad quieres usar una carpeta interna como destino, marca «Es una carpeta interna»."),
+        "volume_exists" => Loc.T("Ya hay un destino con ese nombre o en esa carpeta."),
+        "invalid_role" => Loc.T("El papel debe ser Archivo o Trabajo."),
+        "invalid_tag" => Loc.T("El nombre necesita al menos una letra o un número."),
+        "unsafe_path" => Loc.T("La carpeta dentro del disco debe ser relativa, con «/» y sin «..»."),
+        "job_busy" => Loc.T("Otra operación de media está en curso. Intenta de nuevo al terminar."),
+        "recycle_bin_unavailable" => Loc.T("La unidad no tiene Papelera de reciclaje (extraíble o de red), así que no se borró nada. Revísalo y, si ya no lo necesitas, bórralo a mano desde el Explorador."),
+        "volume_offline" => Loc.T("Esa carpeta no está disponible. ¿El disco está conectado?"),
+        "volume_identity_unavailable" => Loc.T("Windows no dijo en qué disco físico está ese volumen; nüün no registra un destino sin saberlo."),
+        "confirmation_required" => Loc.T("Sin copia para editar, confirma «sólo respaldo» para esta operación."),
+        "work_required" => Loc.T("Elige un disco de trabajo o confirma «sólo respaldo»."),
+        "same_physical_disk" => Loc.T("Archivo y trabajo están en el mismo disco físico: no serían dos copias independientes."),
+        "overlapping_roots" => Loc.T("La fuente y un destino se solapan: elige otra carpeta."),
+        "source_on_work_disk" => Loc.T("Esa carpeta ya está en el disco de trabajo: elige sólo respaldo."),
+        "card_root_required" => Loc.T("Sólo se libera la raíz de una tarjeta montada; una carpeta se respalda sin limpiar."),
+        "insufficient_space" => Loc.English ? failure.Message : failure.Message.Replace("Insufficient free space on", "No hay espacio suficiente en"),
+        "destination_conflict" => Loc.T("En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza."),
+        "plan_changed" or "source_changed" => Loc.T("La fuente cambió desde la revisión: vuelve a revisar el plan."),
+        "cancelled" => Loc.T("En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió."),
+        "worker_terminated" => Loc.T(failure.Message),
+        "device_unavailable" => Loc.T("No se pudo leer ni crear la identidad de este dispositivo."),
+        "not_ported" when failure.Reason == "platform_unavailable" => Loc.T("Esto todavía no existe en Windows: el motor sólo lo hace en macOS por ahora."),
+        "not_ported" => Loc.T("Esta versión del motor todavía no hace esto en este sistema."),
+        "engine_missing" or "startup_failed" => Loc.T("No se encontró el motor de nüün junto a la app."),
         _ => failure.Message,
     };
 }
