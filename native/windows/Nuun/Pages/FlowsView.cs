@@ -8,5 +8,5 @@ public static class FlowsView
     /// <summary>The flow on screen (Mac `flowSelection`): a flow id, `disks` or `development`.</summary>
     public static string Selection { get; set; } = "camera";
 
-    public static UIElement Build(AppState state) => Flows.FlowsPage.Build(state);
+    public static UIElement Build(AppState state, MainWindow shell) => Flows.FlowsPage.Build(state, shell);
 }

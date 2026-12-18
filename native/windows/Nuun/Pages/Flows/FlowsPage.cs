@@ -24,6 +24,7 @@ namespace Nuun.Pages.Flows;
 sealed class FlowsPage
 {
     readonly AppState state;
+    readonly MainWindow shell;
     readonly Grid root = new();
     readonly StackPanel sidebar = new() { Spacing = Space.S2, Padding = new Thickness(10) };
     readonly StackPanel development = new() { Spacing = Space.S2, Padding = new Thickness(10) };
@@ -34,10 +35,13 @@ sealed class FlowsPage
     internal FrameworkElement? FinalsSection { get; set; }
 
     public AppState State => state;
+    /// <summary>The window the page lives in: «Elegir…», «Asignar y planear» and «Ver actividad» go through it.</summary>
+    public MainWindow Shell => shell;
 
-    FlowsPage(AppState state)
+    FlowsPage(AppState state, MainWindow shell)
     {
         this.state = state;
+        this.shell = shell;
         var theme = ThemeService.Current;
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(210) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -68,9 +72,9 @@ sealed class FlowsPage
         detailHost.Padding = new Thickness(20, 14, 20, 14);
     }
 
-    public static UIElement Build(AppState state)
+    public static UIElement Build(AppState state, MainWindow shell)
     {
-        var page = new FlowsPage(state);
+        var page = new FlowsPage(state, shell);
         page.Render();
         page.Load();
         return page.root;
@@ -89,7 +93,7 @@ sealed class FlowsPage
     {
         var flows = FlowCatalog.All(state);
         var user = FlowCatalog.UserFlows(state, flows);
-        var items = FlowCatalog.Pending(state);
+        var items = FlowCatalog.Pending(state, shell);
         var showDevelopment = AppPreferences.ShowDevelopment;
         var selection = FlowsView.Selection;
         if (selection == "development" && !showDevelopment) selection = "";

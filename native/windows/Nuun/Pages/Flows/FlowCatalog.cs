@@ -327,7 +327,7 @@ public static class FlowCatalog
     /// One step per disk nobody chose (with where it is chosen) and per chosen disk that is not connected
     /// (FlowsView.swift `flowNextSteps`).
     /// </summary>
-    public static IReadOnlyList<FlowNextStep> NextSteps(AppState state, ProductFlow flow)
+    public static IReadOnlyList<FlowNextStep> NextSteps(AppState state, MainWindow shell, ProductFlow flow)
     {
         var steps = new List<FlowNextStep>();
         for (var index = 0; index < flow.Disks.Count; index++)
@@ -338,7 +338,7 @@ public static class FlowCatalog
             {
                 var section = flow.Id == "conversations" ? "conversations" : "disks";
                 steps.Add(new FlowNextStep($"choose:{index}", $"Elige el disco de {disk.Use}", "Elegir…",
-                    () => Nuun.Platform.Activation.Go("settings:" + section)));
+                    () => shell.OpenSettings(section)));
                 continue;
             }
             if (!volume.Online) steps.Add(new FlowNextStep($"connect:{index}", $"Conecta {volume.Name} ({disk.Use})", "", null));
@@ -351,7 +351,7 @@ public static class FlowCatalog
     /// is not here yet (W3), so these are the rows this client can read: connected cards nüün knows, finals to back up
     /// and jobs that wait on the person.
     /// </summary>
-    public static IReadOnlyList<FlowItem> Pending(AppState state)
+    public static IReadOnlyList<FlowItem> Pending(AppState state, MainWindow shell)
     {
         var items = new List<FlowItem>();
         if (!state.Engine.IsFixture)
@@ -364,7 +364,7 @@ public static class FlowCatalog
                     Presentation.Recommendation(card.Recommendation), "Asignar y planear", () =>
                     {
                         state.ChooseSource(chosen);
-                        Nuun.Platform.Activation.Go("ingest");
+                        shell.Navigate("ingest");
                     }));
             }
         }
@@ -383,7 +383,7 @@ public static class FlowCatalog
         }
         foreach (var job in state.Snapshot.Jobs.Where(j => j.NeedsAttention || j.Resumable))
             items.Add(new FlowItem("job:" + job.Id, "camera", "\uE81C", job.Title, Presentation.JobState(job.State), "Ver actividad",
-                () => Nuun.Platform.Activation.Go("library:activity")));
+                () => shell.ShowLibrary("activity")));
         return items;
     }
 

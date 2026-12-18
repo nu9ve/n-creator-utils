@@ -86,7 +86,7 @@ static class FlowParts
         foreach (var disk in flow.Disks)
             disks.Children.Add(DiskLine(state.Snapshot.Volumes.FirstOrDefault(v => v.Id == disk.Id && disk.Id.Length > 0), disk.Use));
         var next = UI.Column(6, SectionHeader.Build("Qué sigue"));
-        var steps = FlowCatalog.NextSteps(state, flow);
+        var steps = FlowCatalog.NextSteps(state, page.Shell, flow);
         if (steps.Count == 0) next.Children.Add(Caption("Listo: tiene todo lo que necesita."));
         foreach (var step in steps)
         {

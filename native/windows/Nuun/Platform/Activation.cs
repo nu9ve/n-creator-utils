@@ -10,9 +10,10 @@ namespace Nuun.Platform;
 /// Where an arrival takes the window: a `nuun://show` link (the MCP's `show_in_app`), a click on a notice, the tray's
 /// menu or a second launch. <see cref="Target"/> uses the words of <see cref="Activation.Go"/>; <see cref="Note"/> is the
 /// agent's sentence, shown verbatim and never acted on; <see cref="KeepProcessing"/> leaves a run's progress on
-/// screen, as ShowInApp.swift does.
+/// screen, as ShowInApp.swift does. <see cref="Request"/> is the whole `nuun://show` request when the arrival is one,
+/// so its search text, disk and folder reach the page (<see cref="MainWindow.Open"/>).
 /// </summary>
-public sealed record Arrival(string Target, string? Note = null, bool KeepProcessing = false);
+public sealed record Arrival(string Target, string? Note = null, bool KeepProcessing = false, ShowRequest? Request = null);
 
 /// <summary>
 /// Takes the window to a place, from inside the app or from outside it (ShowInApp.swift, NuunNotices on Mac). It only
@@ -51,18 +52,21 @@ public static class Activation
     static bool IsLink(string text) => text.Trim('"').StartsWith(ShowRequest.Scheme + ":", StringComparison.OrdinalIgnoreCase);
 
     static Arrival? FromLink(string? link) =>
-        ShowRequest.Parse(link?.Trim('"')) is { } request ? new Arrival(request.Destination, request.Note, KeepProcessing: true) : null;
+        ShowRequest.Parse(link?.Trim('"')) is { } request ? new Arrival(request.Destination, request.Note, KeepProcessing: true, Request: request) : null;
 
     /// <summary>
     /// The page a cold start opens for <paramref name="arrival"/> (Program.RequestedPage). What needs the window first
-    /// (Ajustes, the agent's note) waits for <see cref="Attach"/>.
+    /// (Ajustes, the agent's note, a search text, a disk or a folder) waits for <see cref="Attach"/>.
     /// </summary>
     public static string? Prepare(Arrival? arrival)
     {
         if (arrival is null) return null;
         var (place, part) = Split(arrival.Target);
         var settings = place == "settings";
-        pending = settings || arrival.Note is { Length: > 0 } ? new Arrival(settings ? arrival.Target : "", arrival.Note) : null;
+        var detail = arrival.Request is { } asked && (asked.Query is not null || asked.Target is not null) ? asked : null;
+        pending = settings || detail is not null || arrival.Note is { Length: > 0 }
+            ? new Arrival(settings ? arrival.Target : "", arrival.Note, Request: detail)
+            : null;
         switch (place)
         {
             case "library":
@@ -94,7 +98,8 @@ public static class Activation
             shell.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
                 Note(shell, left.Note);
-                if (left.Target.Length > 0) Go(left.Target);
+                if (left.Request is { } request) shell.Open(request);
+                else if (left.Target.Length > 0) Go(left.Target);
             });
         }
         shell.Activated += First;
@@ -121,7 +126,12 @@ public static class Activation
         // While a run applies, its progress stays on screen: the window only comes forward (ShowInApp.swift).
         if (arrival.KeepProcessing && shell.State.Mode == WindowMode.Processing) { Show(); return; }
         Note(shell, arrival.Note);
-        Go(arrival.Target);
+        if (arrival.Request is { } request)
+        {
+            Show();
+            shell.Open(request);
+        }
+        else Go(arrival.Target);
     }
 
     /// <summary>Takes the window to <paramref name="target"/>. UI thread.</summary>

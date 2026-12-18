@@ -84,7 +84,7 @@ public partial class App : Application
         var working = state.Busy || state.Operation is not null || quitting;
         if (!working && !AppPreferences.KeepInTray) return;
         e.Cancel = true;
-        sender.Hide();
+        shell.HideToTray();
         tray.Update();
         if (working && !toldStillWorking)
         {
@@ -119,6 +119,8 @@ public partial class App : Application
     void Leave()
     {
         leaving = true;
+        // Window.Close does not raise AppWindow.Closing: the frame of the mode on screen is kept here.
+        window?.RememberFrame();
         Shutdown();
         window?.Close();
         Exit();

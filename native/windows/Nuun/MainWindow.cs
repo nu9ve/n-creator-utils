@@ -130,8 +130,9 @@ public sealed partial class MainWindow : Window
         State.PropertyChanged += (_, e) => OnState(e.PropertyName);
         CatchUpState.Changed += () => DispatcherQueue.TryEnqueue(OnCatchUp);
         Activated += (_, e) => ingest?.SetActive(e.WindowActivationState != WindowActivationState.Deactivated);
-        // The last frame of the mode on screen, for the next time it opens (windows-app-v1 §2).
-        AppWindow.Closing += (_, _) => { RememberFrame(State.Mode); settings?.Close(); };
+        // The last frame of the mode on screen, for the next time it opens (windows-app-v1 §2). Ajustes closes with it,
+        // also when App cancels the close to keep nüün in the notification area (HideToTray does the same).
+        AppWindow.Closing += (_, _) => { RememberFrame(); settings?.Close(); };
         // A card connected before Ingreso was ever visited can still open the quick importer.
         Nuun.Pages.Ingest.CardWatcher.Attach(this);
         _ = State.StartAsync();
@@ -142,6 +143,31 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         Activate();
     }
+
+    /// <summary>
+    /// The window leaves the screen and nüün stays in the notification area (App, the X with work running or with
+    /// «Seguir en el área de notificación»): the frame is kept and Ajustes closes, so nothing is left without its window.
+    /// </summary>
+    public void HideToTray()
+    {
+        RememberFrame();
+        settings?.Close();
+        AppWindow.Hide();
+    }
+
+    /// <summary>
+    /// What the window shows: `processing` while a run applies, `ingest` in compact (the quick importer), else the page
+    /// (`home`, `ingest`, `flows`, `library`, `about`). <see cref="OnScreen"/> says whether anyone can see it.
+    /// </summary>
+    public string CurrentPage => State.Mode switch
+    {
+        WindowMode.Processing => "processing",
+        WindowMode.Compact => "ingest",
+        _ => page,
+    };
+
+    /// <summary>The window is visible and not minimized (hidden in the notification area is not on screen).</summary>
+    public bool OnScreen => AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
     /// <summary>
     /// nu9ve-icon-v1 §6: the `.ico` of the chosen icon (Bender or Original) under Assets\icons\&lt;variant&gt;\app.ico, or the
@@ -435,7 +461,7 @@ public sealed partial class MainWindow : Window
             "ingest" when State.Mode == WindowMode.Full && CatchUpState.Run is { Choosing: null } => FlowRunView.Build(State, this),
             "ingest" when State.Mode == WindowMode.Full && CatchUpState.Run is { Choosing: not null } => Choosing(),
             "ingest" => (ingest = new IngestView(State, this)).Root,
-            "flows" => FlowsView.Build(State),
+            "flows" => FlowsView.Build(State, this),
             "library" => LibraryView.Build(State, this),
             "about" => AboutView.Build(State),
             _ => HomeView.Build(State, this),
@@ -449,6 +475,122 @@ public sealed partial class MainWindow : Window
     {
         LibraryView.Section = section;
         Navigate("library");
+    }
+
+    // ---------- nuun://show (nu9ve-mcp-v1 §2, ShowInApp.swift) ----------
+
+    (string Target, string Path)? diskRequest;
+
+    /// <summary>
+    /// Where a `nuun://show` request takes the window: tab, subtab, search text, disk and folder. It only changes what
+    /// is on screen. While a run applies its progress stays (the caller only brings the window forward); everything
+    /// else ends in the full window, as on Mac. The agent's note is shown by <see cref="Activation"/>, never here.
+    /// </summary>
+    public void Open(ShowRequest request)
+    {
+        if (State.Mode == WindowMode.Processing) return;
+        switch (request.View)
+        {
+            case "settings":
+                OpenSettings();
+                return;
+            case "projects":
+                ShowProjects(request.Query);
+                break;
+            case "files":
+                ShowFiles(request.Query);
+                break;
+            case "disks":
+                ShowDisk(request.Target, request.Path);
+                break;
+            case "controllers" or "activity":
+                ShowLibrary(request.View);
+                break;
+            default:
+                Navigate(request.View);
+                break;
+        }
+        // Mac: `changeMode(.full)` after every request, Ingreso included.
+        if (State.Mode != WindowMode.Full) SetMode(WindowMode.Full);
+    }
+
+    /// <summary>
+    /// Proyectos (Medios) searching <paramref name="query"/>, with every state shown so a finished or paused project is
+    /// still found (Mac `projectsQuery` + `projectFilter = all`). The text goes into the page's own search field, which
+    /// keeps it the way it keeps what the person types.
+    /// </summary>
+    public void ShowProjects(string? query)
+    {
+        if (query is not null)
+        {
+            var preferences = Nuun.Pages.Library.LibraryKit.Preferences;
+            preferences.ProjectsKind = "media";
+            preferences.ProjectFilter = "all";
+            preferences.ProjectFacet = "";
+            Nuun.Pages.Library.LibraryKit.SavePreferences();
+        }
+        EnsureFull("library");
+        ShowLibrary("projects");
+        if (query is not null && Find<TextBox>(body.Child, box => AutomationProperties.GetName(box) == "Buscar proyecto") is { } search)
+            search.Text = query;
+    }
+
+    /// <summary>Archivos searching <paramref name="query"/> (Mac `libraryQuery`).</summary>
+    public void ShowFiles(string? query)
+    {
+        EnsureFull("library");
+        if (query is not null) Nuun.Pages.Library.FilesPage.ShowProject(this, query);
+        else ShowLibrary("files");
+    }
+
+    /// <summary>
+    /// Discos on <paramref name="target"/> (a volume or folder id of `storage_overview`) and <paramref name="path"/> inside
+    /// its index (empty is its root). Discos reads it once with <see cref="TakeDiskRequest"/>; an unknown disk falls back
+    /// to the preferred one there, and a folder no longer in the index to the disk's root (Mac `storageTargetID`).
+    /// </summary>
+    public void ShowDisk(string? target, string? path)
+    {
+        if (target is { Length: > 0 }) diskRequest = (target, path ?? "");
+        EnsureFull("library");
+        ShowLibrary("disks");
+    }
+
+    /// <summary>The disk and folder a `nuun://show` asked for, once: Discos calls it when it builds.</summary>
+    public (string Target, string Path)? TakeDiskRequest()
+    {
+        var request = diskRequest;
+        diskRequest = null;
+        return request;
+    }
+
+    /// <summary>The full window on <paramref name="target"/>, before a page reads what was asked of it.</summary>
+    void EnsureFull(string target)
+    {
+        if (State.Mode == WindowMode.Full) return;
+        page = target;
+        SetMode(WindowMode.Full);
+    }
+
+    /// <summary>The first <typeparamref name="T"/> under <paramref name="node"/> that matches, through panels, borders and content.</summary>
+    static T? Find<T>(object? node, Func<T, bool> match) where T : class
+    {
+        switch (node)
+        {
+            case T found when match(found):
+                return found;
+            case Panel panel:
+                foreach (var child in panel.Children)
+                    if (Find(child, match) is { } inPanel) return inPanel;
+                return null;
+            case Border border:
+                return Find(border.Child, match);
+            case ContentControl content:
+                return Find(content.Content, match);
+            case UserControl user:
+                return Find(user.Content, match);
+            default:
+                return null;
+        }
     }
 
     /// <summary>Builds what the mode shows again: the processing view, or the page on screen.</summary>
@@ -646,6 +788,12 @@ public sealed partial class MainWindow : Window
             return WindowLayout.ProcessingFrame((AppWindow.Position.X, AppWindow.Position.Y, w, h), processingDetails, scale, work);
         return WindowLayout.Place(mode, w, h, work);
     }
+
+    /// <summary>
+    /// Keeps the frame of the mode on screen. Closing by the X does it on its own; whoever quits otherwise («Salir» in
+    /// the notification area) calls it first, because Window.Close does not raise AppWindow.Closing.
+    /// </summary>
+    public void RememberFrame() => RememberFrame(State.Mode);
 
     /// <summary>Keeps the frame of a mode the person left as a window (not maximized, minimized or full screen).</summary>
     void RememberFrame(WindowMode mode)
