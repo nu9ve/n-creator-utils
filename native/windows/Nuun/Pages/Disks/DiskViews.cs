@@ -9,6 +9,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Disks;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Disks;
@@ -29,7 +30,7 @@ public static class DiskViews
     public static UIElement TargetStrip(IReadOnlyList<JsonNode?> targets, string? selected, Action<string> select)
     {
         var row = UI.Row(Space.S8);
-        AutomationProperties.SetName(row, "Discos");
+        AutomationProperties.SetName(row, Loc.T("Discos"));
         foreach (var target in targets)
         {
             var id = DiskTargets.Id(target);
@@ -52,7 +53,7 @@ public static class DiskViews
 
     public static string Role(string role) => role switch
     {
-        "archive" => "Respaldo", "work" => "Edición", "sound" => "Sonido", "builtin" or "system" => "Este equipo", "other" => "Carpeta", _ => role,
+        "archive" => Loc.T("Respaldo"), "work" => Loc.T("Edición"), "sound" => Loc.T("Sonido"), "builtin" or "system" => Loc.T("Este equipo"), "other" => Loc.T("Carpeta"), _ => role,
     };
 
     /// <summary>
@@ -86,19 +87,19 @@ public static class DiskViews
         foreach (var part in parts)
             legend.Children.Add(UI.Row(Space.S4, ColoredIcon(part.Key, 12), UI.Text($"{DiskClasses.Title(part.Key)} {DiskTargets.Bytes(part.Bytes)}", TextRole.Body, 12)));
         if (uncounted > 0) legend.Children.Add(UI.Text($"{uncountedTitle} {DiskTargets.Bytes(uncounted)}", TextRole.Muted, 12));
-        legend.Children.Add(UI.Text($"{DiskTargets.Bytes(J.D(target, "fs_free"))} libres", TextRole.Muted, 12));
+        legend.Children.Add(UI.Text(Loc.F("{0} libres", DiskTargets.Bytes(J.D(target, "fs_free"))), TextRole.Muted, 12));
         var legendScroll = new ScrollViewer
         {
             Content = legend, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled,
         };
 
-        var facts = new List<string> { $"Analizado {DiskTargets.Ago(J.S(target, "indexed_at"))} · {J.I(target, "files")} archivos" };
-        if (!DiskTargets.Online(target)) facts.Add("datos de la última conexión");
+        var facts = new List<string> { Loc.F("Analizado {0} · {1} archivos", DiskTargets.Ago(J.S(target, "indexed_at")), J.I(target, "files")) };
+        if (!DiskTargets.Online(target)) facts.Add(Loc.T("datos de la última conexión"));
         var line = UI.Row(Space.S4, UI.Text(string.Join(" · ", facts), TextRole.Muted, 12));
         if (J.I(target, "unreadable") is > 0 and var unreadable)
         {
-            var warning = UI.Colored($"· {unreadable} carpetas sin acceso", "warning", 12);
+            var warning = UI.Colored(Loc.F("· {0} carpetas sin acceso", unreadable), "warning", 12);
             ToolTipService.SetToolTip(warning, string.Join("\n", J.Strings(target, "samples").Take(10)));
             line.Children.Add(warning);
         }
@@ -148,10 +149,10 @@ public static class DiskViews
             Child = canvas, Background = ThemeService.Current.Brush("surface"), CornerRadius = Space.Panel,
             BorderBrush = ThemeService.Current.Brush("line"), BorderThickness = new Thickness(ThemeService.Current.Roles.Skin.LineWidth()),
         };
-        AutomationProperties.SetName(surface, "Mapa de lo que ocupa");
+        AutomationProperties.SetName(surface, Loc.T("Mapa de lo que ocupa"));
         if (shown.Count == 0 && others <= 0)
         {
-            surface.Child = EmptyState.Build(Glyphs.Folder, "Esta carpeta está vacía");
+            surface.Child = EmptyState.Build(Glyphs.Folder, Loc.T("Esta carpeta está vacía"));
             return surface;
         }
         void Draw(double width)
@@ -175,9 +176,9 @@ public static class DiskViews
                     Background = ThemeService.Current.Brush("raised"), Padding = new Thickness(5),
                 };
                 if (last.Width > 56 && last.Height > 32)
-                    tile.Child = UI.Column(1, UI.Text("Otros", TextRole.Body, 11), UI.Text(DiskTargets.Bytes(others), TextRole.Muted, 11));
-                ToolTipService.SetToolTip(tile, $"Otros · {DiskTargets.Bytes(others)}");
-                AutomationProperties.SetName(tile, $"Otros: {DiskTargets.Bytes(others)}");
+                    tile.Child = UI.Column(1, UI.Text(Loc.T("Otros"), TextRole.Body, 11), UI.Text(DiskTargets.Bytes(others), TextRole.Muted, 11));
+                ToolTipService.SetToolTip(tile, Loc.F("Otros · {0}", DiskTargets.Bytes(others)));
+                AutomationProperties.SetName(tile, Loc.F("Otros: {0}", DiskTargets.Bytes(others)));
                 Canvas.SetLeft(tile, last.X + 1);
                 Canvas.SetTop(tile, last.Y + 1);
                 canvas.Children.Add(tile);
@@ -213,7 +214,7 @@ public static class DiskViews
             column.Children.Add(strip);
         }
         tile.Child = column;
-        var tip = $"{row.Name} · {DiskTargets.Bytes(row.Allocated)} · {DiskClasses.Title(key)}" + (piled > 0 ? $" · {DiskTargets.Bytes(piled)} acumulados" : "");
+        var tip = $"{row.Name} · {DiskTargets.Bytes(row.Allocated)} · {DiskClasses.Title(key)}" + (piled > 0 ? " · " + Loc.F("{0} acumulados", DiskTargets.Bytes(piled)) : "");
         ToolTipService.SetToolTip(tile, tip);
         AutomationProperties.SetName(tile, $"{row.Name}, {DiskTargets.Bytes(row.Allocated)}, {DiskClasses.Title(key)}");
         tile.Tapped += (_, _) => act(row);
@@ -246,15 +247,15 @@ public static class DiskViews
         UIElement Header(string title, string key, GridLength width)
         {
             var button = new HyperlinkButton { Content = title + (Sort == key ? " ▾" : ""), Padding = new Thickness(0), FontSize = 12 };
-            AutomationProperties.SetName(button, $"Ordenar por {title.ToLowerInvariant()}");
+            AutomationProperties.SetName(button, Loc.F("Ordenar por {0}", title.ToLowerInvariant()));
             button.Click += (_, _) => { Sort = key; resort(); };
             return button;
         }
-        var header = Columns(Header("Nombre", "name", Star), Header("Tamaño", "size", Size), Header("Archivos", "files", Count), Header("Estado", "state", State));
+        var header = Columns(Header(Loc.T("Nombre"), "name", Star), Header(Loc.T("Tamaño"), "size", Size), Header(Loc.T("Archivos"), "files", Count), Header(Loc.T("Estado"), "state", State));
         header.Padding = new Thickness(Space.S12, 0, Space.S12, 0);
 
         var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
-        AutomationProperties.SetName(list, "Contenido de la carpeta");
+        AutomationProperties.SetName(list, Loc.T("Contenido de la carpeta"));
         ListViewItem? chosen = null;
         foreach (var row in Sorted(rows))
         {
@@ -319,10 +320,10 @@ public static class DiskViews
         var here = row is { IsFolder: false } ? (0.0, 0) : DiskTargets.Accumulated(target, accumulations, row?.Id ?? folderPath);
         if (here.Item2 > 0)
         {
-            var link = new HyperlinkButton { Content = "Ver acumulados…", Padding = new Thickness(0), FontSize = 12 };
+            var link = new HyperlinkButton { Content = Loc.T("Ver acumulados…"), Padding = new Thickness(0), FontSize = 12 };
             link.Click += (_, _) => openAccumulations();
             column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE7B8", 12, "warning"),
-                UI.Colored($"{DiskTargets.Bytes(here.Item1)} acumulados en {here.Item2} lugares", "warning", 12), link));
+                UI.Colored(Loc.F("{0} acumulados en {1} lugares", DiskTargets.Bytes(here.Item1), here.Item2), "warning", 12), link));
         }
         if (row is { IsFolder: false } file)
         {

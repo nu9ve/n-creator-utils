@@ -3,6 +3,7 @@ using Nu9ve.WinUI;
 using Nuun.Core.Disks;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Disks;
 
@@ -193,18 +194,18 @@ public static class DisksModel
         {
             var result = await state.Calls.WriteAsync(method, parameters, cancel.Token);
             if (kind == "compare" && J.D(result, "skipped") > 0)
-                Error = $"{J.I(result, "skipped")} archivos cambiaron desde el último análisis y no se compararon. Analiza y vuelve a comprobar.";
+                Error = Loc.F("{0} archivos cambiaron desde el último análisis y no se compararon. Analiza y vuelve a comprobar.", J.I(result, "skipped"));
         }
         catch (EngineFailure failure)
         {
             succeeded = false;
-            Error = failure.Code == "cancelled" ? (kind == "compare" ? "Comparación detenida; lo ya comparado se conserva." : "Análisis detenido.")
+            Error = failure.Code == "cancelled" ? (kind == "compare" ? Loc.T("Comparación detenida; lo ya comparado se conserva.") : Loc.T("Análisis detenido."))
                 : EngineWrites.Explain(failure);
         }
         catch (OperationCanceledException)
         {
             succeeded = false;
-            Error = kind == "compare" ? "Comparación detenida; lo ya comparado se conserva." : "Análisis detenido.";
+            Error = kind == "compare" ? Loc.T("Comparación detenida; lo ya comparado se conserva.") : Loc.T("Análisis detenido.");
         }
         finally
         {
@@ -218,9 +219,9 @@ public static class DisksModel
         await LoadAsync(state);
         if (succeeded)
         {
-            var name = Target is { } t ? DiskTargets.Name(t) : "El disco";
-            Platform.Notifier.Show(kind == "compare" ? "Comparación terminada" : "Análisis terminado",
-                kind == "compare" ? $"{name}: comparado con el respaldo." : $"{name}: mapa actualizado.", "library:disks");
+            var name = Target is { } t ? DiskTargets.Name(t) : Loc.T("El disco");
+            Platform.Notifier.Show(kind == "compare" ? Loc.T("Comparación terminada") : Loc.T("Análisis terminado"),
+                kind == "compare" ? Loc.F("{0}: comparado con el respaldo.", name) : Loc.F("{0}: mapa actualizado.", name), "library:disks");
             if (then is not null) await then();
         }
     }
@@ -281,7 +282,7 @@ public static class DisksModel
         try
         {
             Accumulations = J.Copy(await state.Calls.WriteAsync("storage_accumulations_scan", new JsonObject()));
-            state.Notify("Acumulados actualizados; no se movió ni borró nada");
+            state.Notify(Loc.T("Acumulados actualizados; no se movió ni borró nada"));
             await Library.CodeProjectsList.LoadAccumulationsAsync(state);
         }
         catch (EngineFailure failure) { Error = EngineWrites.Explain(failure); }
@@ -336,7 +337,7 @@ public static class DisksModel
         var full = DiskTargets.FullPath(target, relative);
         if (!Directory.Exists(full) && !File.Exists(full))
         {
-            Error = "No se encontró en el disco; actualiza el análisis.";
+            Error = Loc.T("No se encontró en el disco; actualiza el análisis.");
             Notify();
             return;
         }

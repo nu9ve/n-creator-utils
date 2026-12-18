@@ -8,6 +8,7 @@ using Nuun.Core.CatchUp;
 using Nuun.Core.Disks;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Pages.Library;
 using Nuun.Ui;
 
@@ -72,10 +73,10 @@ public static class WorkCopyView
 
     public static (UIElement Content, UIElement? Footer) Build(AppState state, MainWindow shell)
     {
-        var back = UI.Button("Discos", Close, glyph: "\uE72B");
+        var back = UI.Button(Loc.T("Discos"), Close, glyph: "\uE72B");
         back.IsEnabled = !InFlight;
-        var column = UI.Column(Space.S12, PageHeader.Build("Copiar al otro disco",
-            "Copia verificada entre dos discos de trabajo: conserva rutas y fechas, deja un recibo en los dos discos y no borra nada.", back));
+        var column = UI.Column(Space.S12, PageHeader.Build(Loc.T("Copiar al otro disco"),
+            Loc.T("Copia verificada entre dos discos de trabajo: conserva rutas y fechas, deja un recibo en los dos discos y no borra nada."), back));
         if (!state.Calls.IsLive)
         {
             column.Children.Add(Banner.Build(BannerTone.Info, LibraryKit.NoEngine));
@@ -89,11 +90,11 @@ public static class WorkCopyView
         if (suggestions is null && source.Length == 0) _ = LoadSuggestionsAsync(state);
         if (source.Length == 0 && suggestions is { Count: > 0 } offered) column.Children.Add(Suggested(state, offered));
 
-        column.Children.Add(Disk(state, shell, "Desde", source, path => SetSource(state, path, keepChosen: false)));
-        column.Children.Add(Disk(state, shell, "Hacia", destination, path => { destination = path; plan = null; DisksModel.Notify(); }));
+        column.Children.Add(Disk(state, shell, Loc.T("Desde"), Loc.T("Elegir el disco desde"), source, path => SetSource(state, path, keepChosen: false)));
+        column.Children.Add(Disk(state, shell, Loc.T("Hacia"), Loc.T("Elegir el disco hacia"), destination, path => { destination = path; plan = null; DisksModel.Notify(); }));
         if (apps is { } read) column.Children.Add(Candidates(state, shell, read));
         else if (loadingApps)
-            column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text("Leyendo los índices del disco…", TextRole.Muted, 12)));
+            column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text(Loc.T("Leyendo los índices del disco…"), TextRole.Muted, 12)));
         if (plan is { } reviewed && done is null) column.Children.Add(Review(reviewed));
         if (done is { } receipt) column.Children.Add(Result(receipt));
         if (failure.Length > 0) column.Children.Add(Banner.Build(BannerTone.Warning, failure));
@@ -110,16 +111,16 @@ public static class WorkCopyView
 
     static UIElement Footer(AppState state, MainWindow shell)
     {
-        var close = UI.Button(done is null ? "Cancelar" : "Cerrar", Close);
+        var close = UI.Button(done is null ? Loc.T("Cancelar") : Loc.T("Cerrar"), Close);
         var buttons = new List<UIElement>();
         if (done is null)
         {
             if (plan is { } reviewed)
                 // After a failed copy the same reviewed plan is tried again; nothing verified is copied twice.
-                buttons.Add(UI.Button(copyFailed ? "Reintentar" : "Copiar y verificar", () => _ = ApplyAsync(state, shell, reviewed), prominent: true));
+                buttons.Add(UI.Button(copyFailed ? Loc.T("Reintentar") : Loc.T("Copiar y verificar"), () => _ = ApplyAsync(state, shell, reviewed), prominent: true));
             else
             {
-                var review = UI.Button("Revisar", () => _ = ReviewAsync(state, shell), prominent: true);
+                var review = UI.Button(Loc.T("Revisar"), () => _ = ReviewAsync(state, shell), prominent: true);
                 review.IsEnabled = chosen.Count > 0 && source.Length > 0 && destination.Length > 0;
                 buttons.Add(review);
             }
@@ -145,24 +146,24 @@ public static class WorkCopyView
 
     static UIElement Suggested(AppState state, IReadOnlyList<JsonNode?> offered)
     {
-        var column = UI.Column(Space.S4, UI.Text("Trabajo nuevo o cambiado entre discos", TextRole.Label));
+        var column = UI.Column(Space.S4, UI.Text(Loc.T("Trabajo nuevo o cambiado entre discos"), TextRole.Label));
         foreach (var suggestion in offered)
         {
             var from = J.S(suggestion, "source", "label");
             var to = J.S(suggestion, "destination", "label");
-            var line = $"{(from.Length > 0 ? from : J.S(suggestion, "source", "root"))} → {(to.Length > 0 ? to : J.S(suggestion, "destination", "root"))} · {J.I(suggestion, "count")} archivos · {DiskTargets.Bytes(J.D(suggestion, "bytes"))}";
-            var use = UI.Button("Usar", () => { Use(state, suggestion); DisksModel.Notify(); });
+            var line = Loc.F("{0} → {1} · {2} archivos · {3}", (from.Length > 0 ? from : J.S(suggestion, "source", "root")), (to.Length > 0 ? to : J.S(suggestion, "destination", "root")), J.I(suggestion, "count"), DiskTargets.Bytes(J.D(suggestion, "bytes")));
+            var use = UI.Button(Loc.T("Usar"), () => { Use(state, suggestion); DisksModel.Notify(); });
             column.Children.Add(UI.Columns((UI.Text(line, TextRole.Body, 12), new GridLength(1, GridUnitType.Star)), (use, GridLength.Auto)));
         }
         return UI.Surface(SurfaceKind.Group, column, Space.S12);
     }
 
-    static UIElement Disk(AppState state, MainWindow shell, string label, string path, Action<string> set)
+    static UIElement Disk(AppState state, MainWindow shell, string label, string pickName, string path, Action<string> set)
     {
-        var shown = UI.Text(path.Length == 0 ? "Sin elegir" : path, path.Length == 0 ? TextRole.Muted : TextRole.Body);
+        var shown = UI.Text(path.Length == 0 ? Loc.T("Sin elegir") : path, path.Length == 0 ? TextRole.Muted : TextRole.Body);
         shown.TextTrimming = TextTrimming.CharacterEllipsis;
         // The registered work disks that are connected, then any folder: a work disk's root is what the plan expects.
-        var pick = LibraryKit.MenuButton("Elegir disco…", "\uEDA2", $"Elegir el disco {label.ToLowerInvariant()}", menu =>
+        var pick = LibraryKit.MenuButton(Loc.T("Elegir disco…"), "\uEDA2", pickName, menu =>
         {
             foreach (var volume in state.Volumes.Where(v => v.Role == VolumeRole.Work && v.Online && v.Root.Length > 0))
             {
@@ -170,7 +171,7 @@ public static class WorkCopyView
                 menu.Items.Add(LibraryKit.Item($"{volume.Name} · {root}", () => set(root), "\uEDA2"));
             }
             if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(LibraryKit.Item("Otra carpeta…", () => _ = PickAsync(shell, set), "\uE8B7"));
+            menu.Items.Add(LibraryKit.Item(Loc.T("Otra carpeta…"), () => _ = PickAsync(shell, set), "\uE8B7"));
         });
         pick.IsEnabled = !InFlight;
         return UI.Columns((UI.Text(label, TextRole.Label), new GridLength(60)), (shown, new GridLength(1, GridUnitType.Star)), (pick, GridLength.Auto));
@@ -212,16 +213,16 @@ public static class WorkCopyView
 
     static UIElement Candidates(AppState state, MainWindow shell, JsonNode read)
     {
-        var column = UI.Column(Space.S8, UI.Text("Qué copiar", TextRole.Heading, 15));
+        var column = UI.Column(Space.S8, UI.Text(Loc.T("Qué copiar"), TextRole.Heading, 15));
         var projects = WorkCopy.Projects(read);
         if (projects.Count > 0)
-            column.Children.Add(UI.Text($"Proyectos de nüün en este disco · índice del {projects[0].Indexed}", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.F("Proyectos de nüün en este disco · índice del {0}", projects[0].Indexed), TextRole.Muted, 12));
         foreach (var project in projects)
         {
             var paths = project.Paths;
             var lines = UI.Column(Space.S2, UI.Text(project.Title),
                 Wrapped($"{string.Join(" · ", paths)} · {DiskTargets.Bytes(project.Bytes)}"));
-            if (project.IncludesMissionMetadata) lines.Children.Add(Wrapped("Incluye el historial de misiones y el mapa de fotos."));
+            if (project.IncludesMissionMetadata) lines.Children.Add(Wrapped(Loc.T("Incluye el historial de misiones y el mapa de fotos.")));
             column.Children.Add(Check(lines, paths.All(chosen.Contains), on =>
             {
                 if (on) chosen.UnionWith(paths); else chosen.ExceptWith(paths);
@@ -229,7 +230,7 @@ public static class WorkCopyView
         }
         var roots = WorkCopy.Roots(read);
         if (roots.Count == 0 && projects.Count == 0)
-            column.Children.Add(Wrapped("Las apps de este disco no declaran carpetas en su índice. Puedes elegir una carpeta a mano."));
+            column.Children.Add(Wrapped(Loc.T("Las apps de este disco no declaran carpetas en su índice. Puedes elegir una carpeta a mano.")));
         foreach (var root in roots)
         {
             var path = root.Path;
@@ -240,21 +241,21 @@ public static class WorkCopyView
         }
         foreach (var path in chosen.Where(p => roots.All(r => r.Path != p) && projects.All(pr => !pr.Paths.Contains(p))).Order(StringComparer.Ordinal).ToList())
         {
-            var remove = UI.Button("Quitar", () => { chosen.Remove(path); plan = null; DisksModel.Notify(); });
+            var remove = UI.Button(Loc.T("Quitar"), () => { chosen.Remove(path); plan = null; DisksModel.Notify(); });
             remove.IsEnabled = !InFlight;
             column.Children.Add(UI.Columns((UI.Row(Space.S8, UI.Icon(Glyphs.Folder, 14, "muted"), UI.Text(path)), new GridLength(1, GridUnitType.Star)), (remove, GridLength.Auto)));
         }
-        var other = UI.Button("Otra carpeta…", () => _ = PickAsync(shell, folder =>
+        var other = UI.Button(Loc.T("Otra carpeta…"), () => _ = PickAsync(shell, folder =>
         {
             if (WorkCopy.Relative(source, folder) is { Length: > 0 } relative) { chosen.Add(relative); plan = null; failure = ""; }
-            else failure = "Esa carpeta no está en el disco de origen";
+            else failure = Loc.T("Esa carpeta no está en el disco de origen");
             DisksModel.Notify();
         }), glyph: "\uE8F4");
         other.IsEnabled = !InFlight && source.Length > 0;
         column.Children.Add(other);
-        column.Children.Add(Check(UI.Column(Space.S2, UI.Text("Actualizar lo que cambió"),
-            Wrapped("Si un archivo ya está en el destino con otro contenido, lo reemplaza después de verificar la copia y guarda la versión anterior en la carpeta de nüün de ese disco. Sin esto, el plan se detiene.")),
-            update, on => update = on, "Actualizar lo que cambió"));
+        column.Children.Add(Check(UI.Column(Space.S2, UI.Text(Loc.T("Actualizar lo que cambió")),
+            Wrapped(Loc.T("Si un archivo ya está en el destino con otro contenido, lo reemplaza después de verificar la copia y guarda la versión anterior en la carpeta de nüün de ese disco. Sin esto, el plan se detiene."))),
+            update, on => update = on, Loc.T("Actualizar lo que cambió")));
         return column;
     }
 
@@ -279,32 +280,32 @@ public static class WorkCopyView
 
     static UIElement Review(JsonNode reviewed)
     {
-        var column = UI.Column(Space.S4, UI.Text("Plan revisado", TextRole.Heading, 15),
-            UI.Text($"{J.I(reviewed, "file_count")} archivos · {DiskTargets.Bytes(J.D(reviewed, "bytes"))} por copiar · {J.I(reviewed, "adopt", "files")} ya están iguales"));
+        var column = UI.Column(Space.S4, UI.Text(Loc.T("Plan revisado"), TextRole.Heading, 15),
+            UI.Text(Loc.F("{0} archivos · {1} por copiar · {2} ya están iguales", J.I(reviewed, "file_count"), DiskTargets.Bytes(J.D(reviewed, "bytes")), J.I(reviewed, "adopt", "files"))));
         if (J.D(reviewed, "replace", "files") > 0)
         {
-            var changed = UI.Colored($"{J.I(reviewed, "replace", "files")} cambiaron y se actualizan; su versión anterior queda en la carpeta de nüün del destino.", "warning", 12);
+            var changed = UI.Colored(Loc.F("{0} cambiaron y se actualizan; su versión anterior queda en la carpeta de nüün del destino.", J.I(reviewed, "replace", "files")), "warning", 12);
             changed.TextWrapping = TextWrapping.Wrap;
             column.Children.Add(changed);
         }
         var projects = J.Strings(reviewed, "context", "projects")
             .Select(key => J.S(reviewed, "context", "titles", key) is { Length: > 0 } title ? title : key).ToList();
-        if (projects.Count > 0) column.Children.Add(UI.Text($"Proyectos: {string.Join(", ", projects)}", TextRole.Body, 12));
+        if (projects.Count > 0) column.Children.Add(UI.Text(Loc.F("Proyectos: {0}", string.Join(", ", projects)), TextRole.Body, 12));
         var carried = J.Arr(reviewed, "carried").Select(c => J.S(c, "app")).Where(a => a.Length > 0).Distinct().Order(StringComparer.Ordinal).ToList();
         if (carried.Count > 0)
-            column.Children.Add(Wrapped($"Lleva una copia exacta de los índices de {string.Join(", ", carried)} en la carpeta de nüün del destino, para que esa app registre la copia sin volver a calcular hashes."));
+            column.Children.Add(Wrapped(Loc.F("Lleva una copia exacta de los índices de {0} en la carpeta de nüün del destino, para que esa app registre la copia sin volver a calcular hashes.", string.Join(", ", carried))));
         return UI.Surface(SurfaceKind.Panel, column, Space.S16);
     }
 
     static UIElement Result(JsonNode receipt)
     {
         var column = UI.Column(Space.S4,
-            UI.Row(Space.S8, UI.Icon("\uE73E", 16, "success"), UI.Colored("Copia verificada", "success", 15, strong: true)),
-            UI.Text($"{J.I(receipt, "receipt", "copied")} copiados · {J.I(receipt, "receipt", "replaced")} actualizados · {J.I(receipt, "receipt", "adopted")} ya estaban iguales"));
+            UI.Row(Space.S8, UI.Icon("\uE73E", 16, "success"), UI.Colored(Loc.T("Copia verificada"), "success", 15, strong: true)),
+            UI.Text(Loc.F("{0} copiados · {1} actualizados · {2} ya estaban iguales", J.I(receipt, "receipt", "copied"), J.I(receipt, "receipt", "replaced"), J.I(receipt, "receipt", "adopted"))));
         var reused = J.I(receipt, "receipt", "reused");
-        if (reused > 0) column.Children.Add(UI.Text($"{reused} archivos reconocidos por recibo previo", TextRole.Muted, 12));
+        if (reused > 0) column.Children.Add(UI.Text(Loc.F("{0} archivos reconocidos por recibo previo", reused), TextRole.Muted, 12));
         var relative = J.S(receipt, "receipt", "path");
-        var where = UI.Text($"Recibo en los dos discos: {relative}", TextRole.Body, 12);
+        var where = UI.Text(Loc.F("Recibo en los dos discos: {0}", relative), TextRole.Body, 12);
         where.IsTextSelectionEnabled = true;
         column.Children.Add(where);
         if (relative.Length > 0)
@@ -312,7 +313,7 @@ public static class WorkCopyView
             var file = Path.Combine(destination, relative.Replace('/', Path.DirectorySeparatorChar));
             if (File.Exists(file))
             {
-                var show = new HyperlinkButton { Content = "Ver el recibo", Padding = new Thickness(0) };
+                var show = new HyperlinkButton { Content = Loc.T("Ver el recibo"), Padding = new Thickness(0) };
                 show.Click += (_, _) => LibraryKit.Reveal(file);
                 column.Children.Add(show);
             }
@@ -325,14 +326,14 @@ public static class WorkCopyView
         var copying = running == "copy";
         var bar = new ProgressBar { Minimum = 0, Maximum = 1, Height = 6, IsIndeterminate = record.Fraction is null };
         if (record.Fraction is { } fraction) bar.Value = fraction;
-        AutomationProperties.SetName(bar, copying ? "Avance de la copia" : "Avance de la revisión");
+        AutomationProperties.SetName(bar, copying ? Loc.T("Avance de la copia") : Loc.T("Avance de la revisión"));
         var reusedFiles = J.I(plan, "adopt", "reused");
         var note = !copying
-            ? "nüün compara lo que ya está en el destino. Lo que un recibo verificó y conserva su tamaño y fecha no se vuelve a leer."
+            ? Loc.T("nüün compara lo que ya está en el destino. Lo que un recibo verificó y conserva su tamaño y fecha no se vuelve a leer.")
             : reusedFiles > 0
-                ? $"El recibo anterior cubre {reusedFiles} archivos. Mantén conectados ambos discos."
-                : "Mantén conectados ambos discos hasta que aparezca el recibo.";
-        var column = UI.Column(Space.S8, UI.Text(copying ? "Copiando y verificando" : "Revisando la copia", TextRole.Heading, 15),
+                ? Loc.F("El recibo anterior cubre {0} archivos. Mantén conectados ambos discos.", reusedFiles)
+                : Loc.T("Mantén conectados ambos discos hasta que aparezca el recibo.");
+        var column = UI.Column(Space.S8, UI.Text(copying ? Loc.T("Copiando y verificando") : Loc.T("Revisando la copia"), TextRole.Heading, 15),
             bar, UI.Text(record.Line(false), TextRole.Muted, 12));
         if (record.Current is { } current) column.Children.Add(UI.Text(current, TextRole.Body, 12));
         foreach (var line in record.Log.TakeLast(6)) column.Children.Add(UI.Text(line.Text, TextRole.Mono));
@@ -354,7 +355,7 @@ public static class WorkCopyView
         var answer = await RunAsync(state, shell, "review", progressId, () => state.Calls.WriteAsync("work_copy_plan", parameters));
         if (answer.Failure is { } engine)
             failure = engine.Code == "destination_conflict"
-                ? "Hay archivos distintos con el mismo nombre en el destino. Marca «Actualizar lo que cambió» para reemplazarlos guardando su versión anterior, o elige otra carpeta."
+                ? Loc.T("Hay archivos distintos con el mismo nombre en el destino. Marca «Actualizar lo que cambió» para reemplazarlos guardando su versión anterior, o elige otra carpeta.")
                 : EngineWrites.Explain(engine);
         else plan = answer.Value;
         DisksModel.Notify();
@@ -379,7 +380,7 @@ public static class WorkCopyView
             done = answer.Value;
             var to = destination.TrimEnd('\\', '/');
             var name = Path.GetFileName(to) is { Length: > 0 } leaf ? leaf : to;
-            Platform.Notifier.Show("Copia verificada", $"{J.I(done, "receipt", "copied")} archivos copiados a {name}, con recibo en los dos discos.", "library:disks");
+            Platform.Notifier.Show(Loc.T("Copia verificada"), Loc.F("{0} archivos copiados a {1}, con recibo en los dos discos.", J.I(done, "receipt", "copied"), name), "library:disks");
         }
         DisksModel.Notify();
     }
@@ -399,7 +400,7 @@ public static class WorkCopyView
         var watch = WatchAsync(state, shell, progressId, watching.Token);
         JsonNode? value = null;
         EngineFailure? failed = null;
-        var problem = await state.OperateAsync(kind == "copy" ? "Copiando y verificando entre discos" : "Revisando la copia entre discos", async () =>
+        var problem = await state.OperateAsync(kind == "copy" ? Loc.T("Copiando y verificando entre discos") : Loc.T("Revisando la copia entre discos"), async () =>
         {
             try { value = J.Copy(await write()); }
             catch (EngineFailure engine) { failed = engine; }
