@@ -6,6 +6,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
@@ -40,23 +41,23 @@ public static class CodeProjectsDialogs
         var failure = UI.Colored("", "warning", 12);
         failure.IsTextSelectionEnabled = true;
         var list = UI.Column(Space.S4, LibraryKit.Spinner());
-        var secrets = new CheckBox { Content = "Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)", Visibility = Visibility.Collapsed };
+        var secrets = new CheckBox { Content = Loc.T("Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)"), Visibility = Visibility.Collapsed };
         secrets.Foreground = ThemeService.Current.Brush("warning");
-        var message = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 80, PlaceholderText = "Mensaje del commit" };
-        AutomationProperties.SetName(message, "Mensaje");
-        var title = UI.Columns((UI.Text($"Commit en {J.S(repo, "name")}", TextRole.Heading), new GridLength(1, GridUnitType.Star)),
+        var message = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 80, PlaceholderText = Loc.T("Mensaje del commit") };
+        AutomationProperties.SetName(message, Loc.T("Mensaje"));
+        var title = UI.Columns((UI.Text(Loc.F("Commit en {0}", J.S(repo, "name")), TextRole.Heading), new GridLength(1, GridUnitType.Star)),
             (UI.Text(J.S(repo, "branch"), TextRole.Mono), GridLength.Auto));
-        var all = UI.Button("Todos");
-        var none = UI.Button("Ninguno");
+        var all = UI.Button(Loc.T("Todos"));
+        var none = UI.Button(Loc.T("Ninguno"));
         var scroll = new ScrollViewer { Content = list, MinHeight = 180, MaxHeight = 260 };
         var content = UI.Column(Space.S12,
             title,
-            UI.Columns((SectionHeader.Build("Cambios"), new GridLength(1, GridUnitType.Star)), (UI.Row(Space.S4, all, none), GridLength.Auto)),
+            UI.Columns((SectionHeader.Build(Loc.T("Cambios")), new GridLength(1, GridUnitType.Star)), (UI.Row(Space.S4, all, none), GridLength.Auto)),
             scroll, secrets,
-            SectionHeader.Build("Mensaje"), message, failure,
-            UI.Text("Con tu nombre de git y tus hooks. No se sube: eso es «Subir».", TextRole.Muted, 12));
+            SectionHeader.Build(Loc.T("Mensaje")), message, failure,
+            UI.Text(Loc.T("Con tu nombre de git y tus hooks. No se sube: eso es «Subir»."), TextRole.Muted, 12));
         content.Width = 520;
-        var dialog = Dialog(shell, "Hacer commit", content, "Hacer commit");
+        var dialog = Dialog(shell, Loc.T("Hacer commit"), content, Loc.T("Hacer commit"));
 
         void Update()
         {
@@ -71,14 +72,14 @@ public static class CodeProjectsDialogs
             {
                 var filePath = J.S(file, "path");
                 var label = UI.Row(Space.S8, UI.Text(CodeProjects.Mark(file), TextRole.Mono, 11), UI.Text(filePath, TextRole.Body, 13));
-                if (J.B(file, "secret_like")) label.Children.Add(UI.Row(Space.S4, UI.Icon("\uE192", 11, "warning"), UI.Colored("Parece un secreto", "warning", 12)));
+                if (J.B(file, "secret_like")) label.Children.Add(UI.Row(Space.S4, UI.Icon("\uE192", 11, "warning"), UI.Colored(Loc.T("Parece un secreto"), "warning", 12)));
                 var check = new CheckBox { Content = label, IsChecked = picked.Contains(filePath) };
                 AutomationProperties.SetName(check, filePath);
                 check.Checked += (_, _) => { picked.Add(filePath); Update(); };
                 check.Unchecked += (_, _) => { picked.Remove(filePath); Update(); };
                 list.Children.Add(check);
             }
-            if (files.Count == 0) list.Children.Add(UI.Text("Sin cambios por commit.", TextRole.Muted, 12));
+            if (files.Count == 0) list.Children.Add(UI.Text(Loc.T("Sin cambios por commit."), TextRole.Muted, 12));
             Update();
         }
         all.Click += (_, _) => { picked = CodeProjects.AllButSecrets(files); Fill(); };
@@ -102,7 +103,7 @@ public static class CodeProjectsDialogs
             catch (EngineFailure error)
             {
                 failure.Text = error.Code == "secret_like"
-                    ? "Lo elegido parece un secreto: confirma «Sí, incluir» o quítalo de la lista."
+                    ? Loc.T("Lo elegido parece un secreto: confirma «Sí, incluir» o quítalo de la lista.")
                     : LibraryKit.Explain(error);
                 e.Cancel = true;
             }
@@ -137,14 +138,14 @@ public static class CodeProjectsDialogs
         var picked = new HashSet<string>(initial);
         var repos = CodeProjects.Sorted(CodeProjectsList.Repos, "pending");
         var groups = CodeProjectsList.GroupList;
-        var name = new TextBox { PlaceholderText = "Nombre del grupo" };
-        AutomationProperties.SetName(name, "Nombre del grupo");
+        var name = new TextBox { PlaceholderText = Loc.T("Nombre del grupo") };
+        AutomationProperties.SetName(name, Loc.T("Nombre del grupo"));
         var lists = new Border();
         var scroll = new ScrollViewer { Content = lists, MinHeight = 160, MaxHeight = 320 };
         var content = UI.Column(Space.S12, name, scroll,
-            UI.Text("Un repo que ya está en otro grupo se mueve a este.", TextRole.Muted, 12));
+            UI.Text(Loc.T("Un repo que ya está en otro grupo se mueve a este."), TextRole.Muted, 12));
         content.Width = 460;
-        var dialog = Dialog(shell, "Nuevo grupo", content, "Crear grupo");
+        var dialog = Dialog(shell, Loc.T("Nuevo grupo"), content, Loc.T("Crear grupo"));
 
         UIElement Check(JsonNode? repo)
         {
@@ -168,11 +169,11 @@ public static class CodeProjectsDialogs
             var column = UI.Column(Space.S8);
             if (suggested.Count > 0)
             {
-                column.Children.Add(SectionHeader.Build("Parecen ir juntos"));
-                column.Children.Add(UI.Text("Misma carpeta o mismo dueño en el remoto que los que elegiste. No se agregan solos.", TextRole.Muted, 12));
+                column.Children.Add(SectionHeader.Build(Loc.T("Parecen ir juntos")));
+                column.Children.Add(UI.Text(Loc.T("Misma carpeta o mismo dueño en el remoto que los que elegiste. No se agregan solos."), TextRole.Muted, 12));
                 foreach (var repo in repos.Where(r => suggested.Contains(J.S(r, "key")))) column.Children.Add(Check(repo));
             }
-            column.Children.Add(SectionHeader.Build("Repos"));
+            column.Children.Add(SectionHeader.Build(Loc.T("Repos")));
             foreach (var repo in repos.Where(r => !suggested.Contains(J.S(r, "key")))) column.Children.Add(Check(repo));
             lists.Child = column;
         }
@@ -192,9 +193,9 @@ public static class CodeProjectsDialogs
 
     public static async Task RenameGroupAsync(AppState state, MainWindow shell, JsonNode? group)
     {
-        var name = new TextBox { Text = J.S(group, "name"), PlaceholderText = "Nombre", Width = 320 };
-        AutomationProperties.SetName(name, "Nombre");
-        var dialog = Dialog(shell, "Renombrar grupo", name, "Renombrar");
+        var name = new TextBox { Text = J.S(group, "name"), PlaceholderText = Loc.T("Nombre"), Width = 320 };
+        AutomationProperties.SetName(name, Loc.T("Nombre"));
+        var dialog = Dialog(shell, Loc.T("Renombrar grupo"), name, Loc.T("Renombrar"));
         name.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = name.Text.Trim().Length > 0;
         var rename = false;
         dialog.PrimaryButtonClick += (_, _) => rename = true;

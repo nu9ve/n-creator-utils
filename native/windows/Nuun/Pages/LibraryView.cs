@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Nu9ve.WinUI.Controls;
+using Nuun.Core.Localization;
 using Nuun.Core.Shell;
 using Nuun.Pages.Library;
 using Nuun.Settings;
@@ -37,10 +38,10 @@ public static class LibraryView
     {
         var section = Section;
         var tabs = UI.Row(Space.S4);
-        AutomationProperties.SetName(tabs, "Secciones de Biblioteca");
+        AutomationProperties.SetName(tabs, Loc.T("Secciones de Biblioteca"));
         foreach (var (id, label, glyph, shortcut) in Sections)
         {
-            var toggle = UI.Toggle(label, section == id, () => shell.ShowLibrary(id), glyph, shortcut);
+            var toggle = UI.Toggle(Loc.T(label), section == id, () => shell.ShowLibrary(id), glyph, shortcut);
             toggle.Tag = id;
             tabs.Children.Add(toggle);
         }

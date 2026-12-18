@@ -8,6 +8,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
@@ -114,17 +115,17 @@ public static class TrayPage
     {
         var host = new Border();
         var header = new Border();
-        var search = new TextBox { PlaceholderText = "Buscar en la Bandeja", Text = store.Filter.Query, MinWidth = 200 };
-        AutomationProperties.SetName(search, "Buscar en la Bandeja");
+        var search = new TextBox { PlaceholderText = Loc.T("Buscar en la Bandeja"), Text = store.Filter.Query, MinWidth = 200 };
+        AutomationProperties.SetName(search, Loc.T("Buscar en la Bandeja"));
         var filters = new Border();
         var notices = new Border();
         void Draw()
         {
-            var refresh = UI.Button("Actualizar", () => _ = store.LoadAsync(state), glyph: "\uE72C");
+            var refresh = UI.Button(Loc.T("Actualizar"), () => _ = store.LoadAsync(state), glyph: "\uE72C");
             refresh.IsEnabled = !store.Loading;
             header.Child = store.Loading
-                ? PageHeader.Build("Bandeja", "Notas, enlaces, ideas y sonidos de todas las apps", LibraryKit.Spinner(), refresh)
-                : PageHeader.Build("Bandeja", "Notas, enlaces, ideas y sonidos de todas las apps", refresh);
+                ? PageHeader.Build(Loc.T("Bandeja"), Loc.T("Notas, enlaces, ideas y sonidos de todas las apps"), LibraryKit.Spinner(), refresh)
+                : PageHeader.Build(Loc.T("Bandeja"), Loc.T("Notas, enlaces, ideas y sonidos de todas las apps"), refresh);
             filters.Child = TrayViews.FilterBar(state, store);
             notices.Child = store.Status.Length > 0 ? Banner.Build(BannerTone.Warning, store.Status, () => { store.Status = ""; Draw(); }) : null;
             host.Child = state.Calls.IsLive ? Body(state, shell) : EmptyState.Build("\uE946", LibraryKit.NoEngine);
@@ -150,7 +151,7 @@ public static class TrayPage
 
     static UIElement Body(AppState state, MainWindow shell)
     {
-        var list = UI.Surface(SurfaceKind.Panel, TrayViews.List(store, "Nada en la Bandeja con estos filtros"), Space.S8);
+        var list = UI.Surface(SurfaceKind.Panel, TrayViews.List(store, Loc.T("Nada en la Bandeja con estos filtros")), Space.S8);
         if (store.Selected is not { } item) return list;
         var detail = UI.Surface(SurfaceKind.Panel, TrayViews.Detail(state, shell, store, item), Space.S16);
         detail.Width = 340;
@@ -168,30 +169,30 @@ public static class TrayViews
     public static UIElement FilterBar(AppState state, TrayStore store)
     {
         void Set(TrayFilter filter) { store.Filter = filter; _ = store.LoadAsync(state); }
-        var kinds = new List<(string Key, string Title)> { ("", "Todo") };
+        var kinds = new List<(string Key, string Title)> { ("", Loc.T("Todo")) };
         foreach (var kind in Tray.Kinds)
         {
             var count = store.Page.Kinds.GetValueOrDefault(kind);
             kinds.Add((kind, count > 0 ? $"{Tray.KindsName(kind)} · {count}" : Tray.KindsName(kind)));
         }
-        var picker = LibraryKit.Segmented("Tipo", kinds.ToArray(), store.Filter.Kind ?? "",
+        var picker = LibraryKit.Segmented(Loc.T("Tipo"), kinds.ToArray(), store.Filter.Kind ?? "",
             key => Set(store.Filter with { Kind = key.Length == 0 ? null : key }));
-        var profile = LibraryKit.MenuButton(store.Filter.ProfileLabel, "\uE77B", "Perfil", flyout =>
+        var profile = LibraryKit.MenuButton(store.Filter.ProfileLabel, "\uE77B", Loc.T("Perfil"), flyout =>
         {
-            flyout.Items.Add(LibraryKit.Item("Todos los perfiles", () => Set(store.Filter with { Profile = null })));
-            flyout.Items.Add(LibraryKit.Item("Sin perfil", () => Set(store.Filter with { Profile = "" })));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Todos los perfiles"), () => Set(store.Filter with { Profile = null })));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Sin perfil"), () => Set(store.Filter with { Profile = "" })));
             if (store.Page.Profiles.Count > 0) flyout.Items.Add(new MenuFlyoutSeparator());
             foreach (var value in store.Page.Profiles) flyout.Items.Add(LibraryKit.Item(value, () => Set(store.Filter with { Profile = value })));
         });
-        var project = LibraryKit.MenuButton(store.Filter.ProjectLabel, "\uE8B7", "Proyecto", flyout =>
+        var project = LibraryKit.MenuButton(store.Filter.ProjectLabel, "\uE8B7", Loc.T("Proyecto"), flyout =>
         {
-            flyout.Items.Add(LibraryKit.Item("Todos los proyectos", () => Set(store.Filter with { Project = null })));
-            flyout.Items.Add(LibraryKit.Item("Sin proyecto", () => Set(store.Filter with { Project = "" })));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Todos los proyectos"), () => Set(store.Filter with { Project = null })));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Sin proyecto"), () => Set(store.Filter with { Project = "" })));
             if (store.Page.Projects.Count > 0) flyout.Items.Add(new MenuFlyoutSeparator());
             foreach (var value in store.Page.Projects) flyout.Items.Add(LibraryKit.Item(value, () => Set(store.Filter with { Project = value })));
         });
-        var done = new CheckBox { Content = "Hechos", IsChecked = store.Filter.ShowDone };
-        ToolTipService.SetToolTip(done, "Mostrar también lo marcado como hecho");
+        var done = new CheckBox { Content = Loc.T("Hechos"), IsChecked = store.Filter.ShowDone };
+        ToolTipService.SetToolTip(done, Loc.T("Mostrar también lo marcado como hecho"));
         done.Click += (_, _) => Set(store.Filter with { ShowDone = done.IsChecked == true });
         return UI.Row(Space.S8, picker, profile, project, done);
     }
@@ -257,19 +258,19 @@ public static class TrayViews
         column.Children.Add(UI.Columns(
             (UI.Row(Space.S8, UI.Icon(Tray.Glyph(item.Kind, item.Voice, item.Favorite), 14, "muted"), UI.Text(Tray.KindName(item.Kind), TextRole.Muted, 12)),
                 new GridLength(1, GridUnitType.Star)),
-            (LibraryKit.IconButton("\uE711", "Cerrar", () => { store.SelectedId = null; StoreChanged(store); }), GridLength.Auto)));
+            (LibraryKit.IconButton("\uE711", Loc.T("Cerrar"), () => { store.SelectedId = null; StoreChanged(store); }), GridLength.Auto)));
         var title = UI.Text(Tray.Label(item), TextRole.Heading, 15);
         title.IsTextSelectionEnabled = true;
         column.Children.Add(title);
 
-        var origin = UI.Column(Space.S2, Field("App", Tray.Source(item)));
+        var origin = UI.Column(Space.S2, Field(Loc.T("App"), Tray.Source(item)));
         if (item.Trigger.Length > 0)
-            origin.Children.Add(Field("Disparador", item.Command.Length == 0 ? Tray.TriggerName(item.Trigger) : $"{Tray.TriggerName(item.Trigger)} · {item.Command}"));
-        if (item.ShownAt.Length > 0) origin.Children.Add(Field(item.Mobile ? "Grabada" : "Hora", Timestamps.Label(item.ShownAt)));
+            origin.Children.Add(Field(Loc.T("Disparador"), item.Command.Length == 0 ? Tray.TriggerName(item.Trigger) : $"{Tray.TriggerName(item.Trigger)} · {item.Command}"));
+        if (item.ShownAt.Length > 0) origin.Children.Add(Field(item.Mobile ? Loc.T("Grabada") : Loc.T("Hora"), Timestamps.Label(item.ShownAt)));
         if (item.Mobile && item.CapturedAt.Length > 0 && item.CreatedAt.Length > 0)
-            origin.Children.Add(Field("Llegó a este equipo", Timestamps.Label(item.CreatedAt)));
-        if (item.Remote) origin.Children.Add(Field("Desde", item.RemoteName.Length == 0 ? "otro dispositivo" : item.RemoteName));
-        if (item.ProfileId.Length > 0) origin.Children.Add(Field("Perfil", item.ProfileId));
+            origin.Children.Add(Field(Loc.T("Llegó a este equipo"), Timestamps.Label(item.CreatedAt)));
+        if (item.Remote) origin.Children.Add(Field(Loc.T("Desde"), item.RemoteName.Length == 0 ? Loc.T("otro dispositivo") : item.RemoteName));
+        if (item.ProfileId.Length > 0) origin.Children.Add(Field(Loc.T("Perfil"), item.ProfileId));
         column.Children.Add(origin);
 
         if (item.Voice || item.AudioPath.Length > 0) column.Children.Add(Audio(item));
@@ -278,19 +279,19 @@ public static class TrayViews
         {
             var text = UI.Text(item.Text, TextRole.Body, 13);
             text.IsTextSelectionEnabled = true;
-            var section = UI.Column(Space.S4, SectionHeader.Build(item.Voice ? "Transcripción" : "Texto"), text);
+            var section = UI.Column(Space.S4, SectionHeader.Build(item.Voice ? Loc.T("Transcripción") : Loc.T("Texto")), text);
             if (item.Voice && item.TranscriptModel.Length > 0)
-                section.Children.Add(UI.Text(item.TranscriptModel + (item.TranscriptFinal == false ? " · provisional" : ""), TextRole.Muted, 11));
+                section.Children.Add(UI.Text(item.TranscriptFinal == false ? Loc.F("{0} · provisional", item.TranscriptModel) : item.TranscriptModel, TextRole.Muted, 11));
             column.Children.Add(section);
         }
         if (item.Urls.Count > 0)
         {
-            var links = UI.Column(Space.S4, SectionHeader.Build("Enlaces", item.Urls.Count));
+            var links = UI.Column(Space.S4, SectionHeader.Build(Loc.T("Enlaces"), item.Urls.Count));
             foreach (var url in item.Urls)
             {
                 var link = new HyperlinkButton { Content = url, Padding = new Thickness(0) };
                 ToolTipService.SetToolTip(link, url);
-                link.Click += (_, _) => { if (!LibraryKit.OpenUrl(url)) { store.Status = "No se pudo abrir ese enlace."; StoreChanged(store); } };
+                link.Click += (_, _) => { if (!LibraryKit.OpenUrl(url)) { store.Status = Loc.T("No se pudo abrir ese enlace."); StoreChanged(store); } };
                 links.Children.Add(link);
             }
             column.Children.Add(links);
@@ -300,7 +301,7 @@ public static class TrayViews
         if (extra is not null) column.Children.Add(extra);
         column.Children.Add(Actions(state, shell, store, item));
         if (!item.Own)
-            column.Children.Add(UI.Text($"Es de {Tray.Source(item)}: nüün le agrega anotaciones y la app dueña lo edita o lo borra.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.F("Es de {0}: nüün le agrega anotaciones y la app dueña lo edita o lo borra.", Tray.Source(item)), TextRole.Muted, 12));
         return column;
     }
 
@@ -317,24 +318,24 @@ public static class TrayViews
                 AreTransportControlsEnabled = true, AutoPlay = false, Height = 64, HorizontalAlignment = HorizontalAlignment.Stretch,
             };
             player.TransportControls.IsCompact = true;
-            AutomationProperties.SetName(player, "Escuchar la nota de voz");
+            AutomationProperties.SetName(player, Loc.T("Escuchar la nota de voz"));
             // Leaving the element stops it (the Mac's PlaybackRegistry).
             player.Unloaded += (_, _) => { player.MediaPlayer?.Pause(); player.Source = null; };
             column.Children.Add(player);
         }
         var line = UI.Row(Space.S8);
         if (item.Duration > 0) line.Children.Add(UI.Text(Timestamps.Duration(item.Duration), TextRole.Mono, 12));
-        var reveal = LibraryKit.IconButton("\uE838", "Mostrar en el Explorador", () => LibraryKit.Reveal(item.AudioPath));
+        var reveal = LibraryKit.IconButton("\uE838", Loc.T("Mostrar en el Explorador"), () => LibraryKit.Reveal(item.AudioPath));
         reveal.IsEnabled = exists;
         line.Children.Add(reveal);
-        if (!exists) line.Children.Add(UI.Text(item.AudioPath.Length == 0 ? "Esta nota no trae audio." : "El audio no está en este equipo.", TextRole.Muted, 12));
+        if (!exists) line.Children.Add(UI.Text(item.AudioPath.Length == 0 ? Loc.T("Esta nota no trae audio.") : Loc.T("El audio no está en este equipo."), TextRole.Muted, 12));
         column.Children.Add(line);
         return column;
     }
 
     static UIElement Tags(AppState state, TrayStore store, TrayItem item)
     {
-        var column = UI.Column(Space.S4, SectionHeader.Build("Etiquetas", item.Tags.Count == 0 ? null : item.Tags.Count));
+        var column = UI.Column(Space.S4, SectionHeader.Build(Loc.T("Etiquetas"), item.Tags.Count == 0 ? null : item.Tags.Count));
         if (item.Tags.Count > 0)
         {
             // Three chips per line: VariableSizedWrapGrid would give every chip the first one's width.
@@ -343,7 +344,7 @@ public static class TrayViews
             foreach (var tag in item.Tags)
             {
                 var remove = new Button { Content = UI.Icon("\uE711", 8), Padding = new Thickness(2), Background = null, BorderThickness = new Thickness(0) };
-                AutomationProperties.SetName(remove, $"Quitar {tag}");
+                AutomationProperties.SetName(remove, Loc.F("Quitar {0}", tag));
                 remove.Click += (_, _) => _ = store.AnnotateAsync(state, item, new JsonObject { ["tags_remove"] = J.Array([tag]) });
                 var chip = UI.Surface(SurfaceKind.Well, UI.Row(Space.S4, UI.Text(tag, TextRole.Body, 12), remove), Space.S4);
                 chip.Margin = new Thickness(0, 0, Space.S4, Space.S4);
@@ -352,9 +353,9 @@ public static class TrayViews
             }
             column.Children.Add(chips);
         }
-        var draft = new TextBox { PlaceholderText = "Agregar etiquetas", MinWidth = 160 };
-        AutomationProperties.SetName(draft, "Agregar etiquetas");
-        var add = UI.Button("Etiquetar");
+        var draft = new TextBox { PlaceholderText = Loc.T("Agregar etiquetas"), MinWidth = 160 };
+        AutomationProperties.SetName(draft, Loc.T("Agregar etiquetas"));
+        var add = UI.Button(Loc.T("Etiquetar"));
         add.IsEnabled = false;
         void Commit()
         {
@@ -371,8 +372,8 @@ public static class TrayViews
 
     static UIElement ProjectField(AppState state, TrayStore store, TrayItem item)
     {
-        var draft = new TextBox { Text = item.Project, PlaceholderText = "Proyecto" };
-        AutomationProperties.SetName(draft, "Proyecto");
+        var draft = new TextBox { Text = item.Project, PlaceholderText = Loc.T("Proyecto") };
+        AutomationProperties.SetName(draft, Loc.T("Proyecto"));
         bool CanMove() => !store.Busy && draft.Text.Trim() is { Length: > 0 } name && name != item.Project;
         void Move()
         {
@@ -380,37 +381,37 @@ public static class TrayViews
             var name = draft.Text.Trim();
             _ = store.AnnotateAsync(state, item, new JsonObject { ["project"] = name.Length > 128 ? name[..128] : name });
         }
-        var move = UI.Button("Mover a este proyecto", Move);
+        var move = UI.Button(Loc.T("Mover a este proyecto"), Move);
         move.IsEnabled = CanMove();
         draft.TextChanged += (_, _) => move.IsEnabled = CanMove();
         draft.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; Move(); } };
         var buttons = UI.Row(Space.S8, move);
         if (item.Project.Length > 0)
         {
-            var remove = UI.Button("Quitar del proyecto", () => _ = store.AnnotateAsync(state, item, new JsonObject { ["project"] = null }));
+            var remove = UI.Button(Loc.T("Quitar del proyecto"), () => _ = store.AnnotateAsync(state, item, new JsonObject { ["project"] = null }));
             remove.IsEnabled = !store.Busy;
             buttons.Children.Add(remove);
         }
-        return UI.Column(Space.S4, SectionHeader.Build("Proyecto"), draft, buttons);
+        return UI.Column(Space.S4, SectionHeader.Build(Loc.T("Proyecto")), draft, buttons);
     }
 
     static UIElement Actions(AppState state, MainWindow shell, TrayStore store, TrayItem item)
     {
-        var done = UI.Button(item.Done ? "Marcar pendiente" : "Marcar hecho",
+        var done = UI.Button(item.Done ? Loc.T("Marcar pendiente") : Loc.T("Marcar hecho"),
             () => _ = store.AnnotateAsync(state, item, new JsonObject { ["done"] = !item.Done }),
             prominent: !item.Done, glyph: item.Done ? "\uE7A7" : "\uE73E");
         done.IsEnabled = !store.Busy;
-        var pin = UI.Button(item.Pinned ? "Soltar" : "Fijar",
+        var pin = UI.Button(item.Pinned ? Loc.T("Soltar") : Loc.T("Fijar"),
             () => _ = store.AnnotateAsync(state, item, new JsonObject { ["pinned"] = !item.Pinned }),
             glyph: item.Pinned ? "\uE77A" : "\uE718");
         pin.IsEnabled = !store.Busy;
         var left = UI.Row(Space.S8, done, pin);
         if (item.OpenTarget is { } target)
-            left.Children.Add(UI.Button("Abrir", () => { if (!LibraryKit.OpenUrl(target)) { store.Status = "No se pudo abrir ese enlace."; StoreChanged(store); } }, glyph: "\uE8A7"));
+            left.Children.Add(UI.Button(Loc.T("Abrir"), () => { if (!LibraryKit.OpenUrl(target)) { store.Status = Loc.T("No se pudo abrir ese enlace."); StoreChanged(store); } }, glyph: "\uE8A7"));
         var right = UI.Row(Space.S8);
         if (item.Own)
         {
-            var delete = UI.Button("Borrar", () => _ = ConfirmDeleteAsync(state, shell, store, item), glyph: "\uE74D", destructive: true);
+            var delete = UI.Button(Loc.T("Borrar"), () => _ = ConfirmDeleteAsync(state, shell, store, item), glyph: "\uE74D", destructive: true);
             delete.IsEnabled = !store.Busy;
             right.Children.Add(delete);
         }
@@ -419,8 +420,8 @@ public static class TrayViews
 
     static async Task ConfirmDeleteAsync(AppState state, MainWindow shell, TrayStore store, TrayItem item)
     {
-        var sure = await LibraryKit.AskAsync(shell, $"¿Borrar «{item.Label}»?",
-            UI.Text("Se borra de nüün y de su registro. No se puede deshacer.", TextRole.Body, 13), "Borrar", destructive: true);
+        var sure = await LibraryKit.AskAsync(shell, Loc.F("¿Borrar «{0}»?", item.Label),
+            UI.Text(Loc.T("Se borra de nüün y de su registro. No se puede deshacer."), TextRole.Body, 13), Loc.T("Borrar"), destructive: true);
         if (sure) await store.DeleteAsync(state, item);
     }
 }

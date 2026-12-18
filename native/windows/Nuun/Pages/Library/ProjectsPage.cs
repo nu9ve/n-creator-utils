@@ -9,6 +9,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
@@ -58,14 +59,14 @@ public static class ProjectsPage
 
     public static UIElement Build(AppState state, MainWindow shell)
     {
-        var search = new TextBox { PlaceholderText = "Buscar proyecto", Text = query, Width = 260 };
-        AutomationProperties.SetName(search, "Buscar proyecto");
+        var search = new TextBox { PlaceholderText = Loc.T("Buscar proyecto"), Text = query, Width = 260 };
+        AutomationProperties.SetName(search, Loc.T("Buscar proyecto"));
         search.TextChanged += (_, _) => { query = search.Text; RenderBody(); };
         var view = new View(state, shell, new Border(), new Border(), new Border(), search);
         current = view;
-        var refresh = UI.Button("Actualizar", () => _ = ReloadAsync(), glyph: "\uE72C");
+        var refresh = UI.Button(Loc.T("Actualizar"), () => _ = ReloadAsync(), glyph: "\uE72C");
         var column = UI.Column(Space.S12,
-            PageHeader.Build("Proyectos", "Qué tienes, en qué estado y cuánto tiene ligado", refresh),
+            PageHeader.Build(Loc.T("Proyectos"), Loc.T("Qué tienes, en qué estado y cuánto tiene ligado"), refresh),
             UI.Columns((view.Toolbar, GridLength.Auto), (search, GridLength.Auto), (new Border(), new GridLength(1, GridUnitType.Star)),
                 (LayoutPicker(), GridLength.Auto)),
             view.Notices,
@@ -121,7 +122,7 @@ public static class ProjectsPage
         var showsCode = Prefs.ProjectsKind == "code";
         // «Código» is offered once there are repos (or it is the one chosen), as on Mac.
         if (CodeProjectsList.HasRepos || showsCode)
-            row.Children.Add(LibraryKit.Segmented("Tipo de proyecto", [("media", "Medios"), ("code", "Código")], Prefs.ProjectsKind, key =>
+            row.Children.Add(LibraryKit.Segmented(Loc.T("Tipo de proyecto"), [("media", Loc.T("Medios")), ("code", Loc.T("Código"))], Prefs.ProjectsKind, key =>
             {
                 Prefs.ProjectsKind = key;
                 LibraryKit.SavePreferences();
@@ -136,11 +137,11 @@ public static class ProjectsPage
         void Draw()
         {
             host.Child = UI.Row(Space.S4,
-                LayoutToggle("list", "\uE8FD", "Lista", Draw),
-                LayoutToggle("grid", "\uF0E2", "Cuadrícula", Draw));
+                LayoutToggle("list", "\uE8FD", Loc.T("Lista"), Draw),
+                LayoutToggle("grid", "\uF0E2", Loc.T("Cuadrícula"), Draw));
         }
         Draw();
-        AutomationProperties.SetName(host, "Vista");
+        AutomationProperties.SetName(host, Loc.T("Vista"));
         return host;
     }
 
@@ -187,7 +188,7 @@ public static class ProjectsPage
         if (projects is null)
         {
             if (loadError is { } error) return Banner.Build(BannerTone.Danger, error);
-            return UI.Row(Space.S8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, UI.Text("Leyendo proyectos…", TextRole.Muted, 12));
+            return UI.Row(Space.S8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, UI.Text(Loc.T("Leyendo proyectos…"), TextRole.Muted, 12));
         }
         var all = projects;
         var rows = ProjectIndex.Rows(all, Prefs.ProjectFilter, Prefs.ProjectFacet, query, ProfileName);
@@ -196,10 +197,10 @@ public static class ProjectsPage
         if (rows.Count == 0)
         {
             column.Children.Add(all.Count == 0
-                ? UI.Column(Space.S8, EmptyState.Build("\uE8B7", "Nombra una sesión en Inicio o respalda algo desde Ingreso."),
-                    UI.Button("Inicio", () => view.Shell.Navigate("home")))
-                : UI.Column(Space.S8, EmptyState.Build("\uE71C", "Ningún proyecto coincide con este filtro."),
-                    UI.Button("Quitar filtros", () =>
+                ? UI.Column(Space.S8, EmptyState.Build("\uE8B7", Loc.T("Nombra una sesión en Inicio o respalda algo desde Ingreso.")),
+                    UI.Button(Loc.T("Inicio"), () => view.Shell.Navigate("home")))
+                : UI.Column(Space.S8, EmptyState.Build("\uE71C", Loc.T("Ningún proyecto coincide con este filtro.")),
+                    UI.Button(Loc.T("Quitar filtros"), () =>
                     {
                         Prefs.ProjectFilter = "all"; Prefs.ProjectFacet = ""; query = "";
                         LibraryKit.SavePreferences();
@@ -235,14 +236,14 @@ public static class ProjectsPage
     static UIElement Filters(IReadOnlyList<JsonNode?> all)
     {
         var shown = ProjectIndex.ShownFilters(all, Prefs.ProjectFilter, Prefs.ProjectFacet);
-        var states = LibraryKit.Segmented("Estado", shown.Select(f => (f.Key, $"{ProjectIndex.FilterTitle(f.Key)} {f.Count}")).ToArray(),
+        var states = LibraryKit.Segmented(Loc.T("Estado"), shown.Select(f => (f.Key, $"{ProjectIndex.FilterTitle(f.Key)} {f.Count}")).ToArray(),
             Prefs.ProjectFilter, key => { Prefs.ProjectFilter = key; LibraryKit.SavePreferences(); RenderBody(); });
         var facets = ProjectIndex.Facets(all);
         var chosen = facets.FirstOrDefault(f => f.Id == Prefs.ProjectFacet);
-        var label = chosen is null ? "Tipo" : FacetLabel(chosen);
-        var menu = LibraryKit.MenuButton(label, "\uE71C", "Filtrar por tipo", flyout =>
+        var label = chosen is null ? Loc.T("Tipo") : FacetLabel(chosen);
+        var menu = LibraryKit.MenuButton(label, "\uE71C", Loc.T("Filtrar por tipo"), flyout =>
         {
-            flyout.Items.Add(LibraryKit.Item("Todos los tipos", () => SetFacet("")));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Todos los tipos"), () => SetFacet("")));
             foreach (var group in Enum.GetValues<ProjectIndex.FacetGroup>())
             {
                 var inGroup = facets.Where(f => f.Group == group).ToList();
@@ -293,7 +294,7 @@ public static class ProjectsPage
         if (ProjectIndex.Pinned(item))
         {
             var pin = UI.Icon("\uE718", 12, "accentText");
-            ToolTipService.SetToolTip(pin, "Fijado: aparece primero al escribir un proyecto");
+            ToolTipService.SetToolTip(pin, Loc.T("Fijado: aparece primero al escribir un proyecto"));
             title.Children.Add(pin);
         }
         var name = UI.Text(ProjectIndex.Title(item));
@@ -317,7 +318,7 @@ public static class ProjectsPage
             Background = null, BorderThickness = new Thickness(0), Padding = new Thickness(0),
         };
         AutomationProperties.SetName(toggle, ProjectIndex.Title(item));
-        AutomationProperties.SetHelpText(toggle, isOpen ? "Ocultar detalle" : "Mostrar detalle");
+        AutomationProperties.SetHelpText(toggle, isOpen ? Loc.T("Ocultar detalle") : Loc.T("Mostrar detalle"));
         toggle.Click += (_, _) => { expanded = expanded == key ? null : key; RenderBody(); };
         var column = UI.Column(Space.S8, UI.Columns((toggle, new GridLength(1, GridUnitType.Star)), (Menu(view, item), GridLength.Auto)));
         if (isOpen) column.Children.Add(Expanded(view, item));
@@ -339,7 +340,7 @@ public static class ProjectsPage
         if (J.I(item, "pending_sessions") > 0)
         {
             var pending = UI.Row(Space.S4, UI.Icon("\uE896", 12, "warning"), UI.Colored(J.I(item, "pending_sessions").ToString(), "warning", 12));
-            ToolTipService.SetToolTip(pending, "Sesiones por respaldar");
+            ToolTipService.SetToolTip(pending, Loc.T("Sesiones por respaldar"));
             badges.Children.Add(pending);
         }
         var title = UI.Row(Space.S8);
@@ -367,48 +368,48 @@ public static class ProjectsPage
 
     static Button Menu(View view, JsonNode? item)
     {
-        var button = LibraryKit.MenuButton(null, "\uE712", "Acciones del proyecto", flyout =>
+        var button = LibraryKit.MenuButton(null, "\uE712", Loc.T("Acciones del proyecto"), flyout =>
         {
             var title = ProjectIndex.Title(item);
             var key = ProjectIndex.Key(item);
             var finished = ProjectIndex.Stage(item) == "finished";
-            flyout.Items.Add(LibraryKit.Item("Usar en Ingreso", () => { view.State.Project = title; view.Shell.Navigate("ingest"); }, "\uE7F1", enabled: !finished));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Usar en Ingreso"), () => { view.State.Project = title; view.Shell.Navigate("ingest"); }, "\uE7F1", enabled: !finished));
             if (ProjectIndex.Pinned(item))
-                flyout.Items.Add(LibraryKit.Item("Quitar de fijados", () => _ = PinAsync(item, false), "\uE77A"));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Quitar de fijados"), () => _ = PinAsync(item, false), "\uE77A"));
             else
-                flyout.Items.Add(LibraryKit.Item("Fijar arriba", () => _ = PinAsync(item, true), "\uE718", enabled: ProjectIndex.State(item) != "finished"));
-            flyout.Items.Add(LibraryKit.Item("Subir a recientes", () => _ = TouchAsync(item), "\uE74A"));
-            flyout.Items.Add(LibraryKit.Item("Renombrar…", () =>
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Fijar arriba"), () => _ = PinAsync(item, true), "\uE718", enabled: ProjectIndex.State(item) != "finished"));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Subir a recientes"), () => _ = TouchAsync(item), "\uE74A"));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Renombrar…"), () =>
             {
                 renaming = key; renameDraft = title; choosingKey = null; expanded = key; RenderBody();
             }, "\uE8AC", enabled: !busy));
             if (!ProjectIndex.HasId(item)) return;
-            flyout.Items.Add(LibraryKit.Item("Clave para la suite…", () =>
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Clave para la suite…"), () =>
             {
                 var info = KeyInfo(item);
                 keyDraft = J.B(info, "chosen") ? J.S(info, "key") : J.S(info, "suggested");
                 choosingKey = key; renaming = null; expanded = key; RenderBody();
             }, "\uE192", enabled: !busy));
             flyout.Items.Add(new MenuFlyoutSeparator());
-            flyout.Items.Add(LibraryKit.Item("Ver archivos", () => FilesPage.ShowProject(view.Shell, title), "\uE8B7"));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Ver archivos"), () => FilesPage.ShowProject(view.Shell, title), "\uE8B7"));
             if (!ProjectIndex.IsFinals(item))
             {
                 flyout.Items.Add(ClosureHere
-                    ? LibraryKit.Item("Completar y liberar…", () => Close(view, item), "\uE73E", enabled: !busy && !view.State.Busy)
-                    : LibraryKit.Unavailable("Completar y liberar…", "\uE73E", LibraryKit.ClosureNotOnWindows));
+                    ? LibraryKit.Item(Loc.T("Completar y liberar…"), () => Close(view, item), "\uE73E", enabled: !busy && !view.State.Busy)
+                    : LibraryKit.Unavailable(Loc.T("Completar y liberar…"), "\uE73E", LibraryKit.ClosureNotOnWindows));
                 flyout.Items.Add(LinkMenu(item));
             }
             flyout.Items.Add(new MenuFlyoutSeparator());
             // exchange §7.1 goes through the suite agent, which does not run on Windows yet (W6).
-            flyout.Items.Add(LibraryKit.Unavailable("Trabajar aquí", "\uE7F4", "Necesita el agente de la suite"));
+            flyout.Items.Add(LibraryKit.Unavailable(Loc.T("Trabajar aquí"), "\uE7F4", Loc.T("Necesita el agente de la suite")));
             flyout.Items.Add(new MenuFlyoutSeparator());
             if (ProjectIndex.State(item) == "active")
             {
-                flyout.Items.Add(LibraryKit.Item("Pausar", () => _ = SetStateAsync(item, "paused"), "\uE769"));
-                flyout.Items.Add(LibraryKit.Item("Marcar terminado", () => _ = SetStateAsync(item, "finished"), "\uE73E"));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Pausar"), () => _ = SetStateAsync(item, "paused"), "\uE769"));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Marcar terminado"), () => _ = SetStateAsync(item, "finished"), "\uE73E"));
             }
             else
-                flyout.Items.Add(LibraryKit.Item("Reabrir", () => _ = SetStateAsync(item, "active"), "\uE7A7"));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Reabrir"), () => _ = SetStateAsync(item, "active"), "\uE7A7"));
         });
         return button;
     }
@@ -416,23 +417,23 @@ public static class ProjectsPage
     /// <summary>Link a re-recording of the same work. The engine suggests by name; choosing one is the confirmation.</summary>
     static MenuFlyoutItemBase LinkMenu(JsonNode? item)
     {
-        var sub = new MenuFlyoutSubItem { Text = "Vincular con otro proyecto…", Icon = new FontIcon { Glyph = "\uE71B" } };
+        var sub = new MenuFlyoutSubItem { Text = Loc.T("Vincular con otro proyecto…"), Icon = new FontIcon { Glyph = "\uE71B" } };
         var candidates = ProjectIndex.LinkCandidates(item, projects ?? []);
         var related = J.Arr(item, "related");
         if (candidates.Count > 0)
         {
-            sub.Items.Add(LibraryKit.Item("Es una regrabación del mismo trabajo", null, enabled: false));
+            sub.Items.Add(LibraryKit.Item(Loc.T("Es una regrabación del mismo trabajo"), null, enabled: false));
             foreach (var (other, suggested) in candidates)
             {
                 var otherId = ProjectIndex.ProjectId(other);
-                sub.Items.Add(LibraryKit.Item(suggested ? $"{ProjectIndex.Title(other)} · sugerido" : ProjectIndex.Title(other),
+                sub.Items.Add(LibraryKit.Item(suggested ? Loc.F("{0} · sugerido", ProjectIndex.Title(other)) : ProjectIndex.Title(other),
                     () => _ = LinkAsync(item, otherId, true)));
             }
         }
         if (related.Count > 0)
         {
             if (candidates.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
-            sub.Items.Add(LibraryKit.Item("Desvincular", null, enabled: false));
+            sub.Items.Add(LibraryKit.Item(Loc.T("Desvincular"), null, enabled: false));
             foreach (var other in related)
             {
                 var otherId = J.S(other, "id");
@@ -472,7 +473,7 @@ public static class ProjectsPage
         if (ProjectIndex.HasId(item) && !ProjectIndex.IsFinals(item))
         {
             column.Children.Add(Details(view, item));
-            var closure = UI.Button("Completar y liberar…", () => Close(view, item), glyph: "\uE73E");
+            var closure = UI.Button(Loc.T("Completar y liberar…"), () => Close(view, item), glyph: "\uE73E");
             closure.IsEnabled = ClosureHere && !busy && !view.State.Busy;
             if (ClosureHere) column.Children.Add(closure);
             else column.Children.Add(UI.Row(Space.S8, closure, UI.Text(LibraryKit.ClosureNotOnWindowsLong, TextRole.Muted, 12)));
@@ -480,17 +481,17 @@ public static class ProjectsPage
             {
                 var otherId = ProjectIndex.ProjectId(other);
                 UIElement action = linking == otherId
-                    ? UI.Row(Space.S4, new ProgressRing { IsActive = true, Width = 14, Height = 14 }, UI.Text("Vinculando…", TextRole.Muted, 12))
-                    : UI.Button("Vincular", () => _ = LinkAsync(item, otherId, true));
+                    ? UI.Row(Space.S4, new ProgressRing { IsActive = true, Width = 14, Height = 14 }, UI.Text(Loc.T("Vinculando…"), TextRole.Muted, 12))
+                    : UI.Button(Loc.T("Vincular"), () => _ = LinkAsync(item, otherId, true));
                 if (action is Control control) control.IsEnabled = !busy;
                 column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE71B", 12, "muted"),
-                    UI.Text($"¿«{ProjectIndex.Title(other)}» es una regrabación de este trabajo?", TextRole.Body, 12), action));
+                    UI.Text(Loc.F("¿«{0}» es una regrabación de este trabajo?", ProjectIndex.Title(other)), TextRole.Body, 12), action));
             }
         }
         if (renaming == key) column.Children.Add(RenameEditor(item));
         if (choosingKey == key) column.Children.Add(KeyEditor(item));
         var info = KeyInfo(item);
-        if (J.B(info, "chosen")) column.Children.Add(Line("\uE192", $"Clave de la suite: {J.S(info, "key")}"));
+        if (J.B(info, "chosen")) column.Children.Add(Line("\uE192", Loc.F("Clave de la suite: {0}", J.S(info, "key"))));
         var kinds = ProjectIndex.Kinds(item);
         if (kinds.Count > 0)
         {
@@ -499,21 +500,21 @@ public static class ProjectsPage
             column.Children.Add(row);
         }
         if (J.Strings(item, "deliveries", "awaiting_names") is { Count: > 0 } awaiting)
-            column.Children.Add(Line("\uE8B2", $"Esperando publicación: {string.Join(", ", awaiting)}"));
+            column.Children.Add(Line("\uE8B2", Loc.F("Esperando publicación: {0}", string.Join(", ", awaiting))));
         if (J.D(item, "assets") > 0)
-            column.Children.Add(Line("\uEDA2", $"Copias para editar: {J.I(item, "work_ready")} listas · {J.I(item, "work_pending")} pendientes · {J.I(item, "work_skipped")} omitidas"));
+            column.Children.Add(Line("\uEDA2", Loc.F("Copias para editar: {0} listas · {1} pendientes · {2} omitidas", J.I(item, "work_ready"), J.I(item, "work_pending"), J.I(item, "work_skipped"))));
         if (J.Strings(item, "cameras") is { Count: > 0 } cameras) column.Children.Add(Line("\uE722", string.Join(", ", cameras)));
         if (J.Strings(item, "places") is { Count: > 0 } places) column.Children.Add(Line("\uE707", string.Join(", ", places)));
-        if (J.Strings(item, "aliases") is { Count: > 0 } aliases) column.Children.Add(Line("\uE81C", $"Antes: {string.Join(", ", aliases)}"));
-        if (J.D(item, "assets") == 0) column.Children.Add(UI.Text("Todavía sin respaldo: sólo existe como nombre en sus sesiones.", TextRole.Muted, 12));
+        if (J.Strings(item, "aliases") is { Count: > 0 } aliases) column.Children.Add(Line("\uE81C", Loc.F("Antes: {0}", string.Join(", ", aliases))));
+        if (J.D(item, "assets") == 0) column.Children.Add(UI.Text(Loc.T("Todavía sin respaldo: sólo existe como nombre en sus sesiones."), TextRole.Muted, 12));
         return column;
     }
 
     static UIElement RenameEditor(JsonNode? item)
     {
         var title = ProjectIndex.Title(item);
-        var box = new TextBox { Text = renameDraft, PlaceholderText = "Nuevo nombre", Width = 260 };
-        AutomationProperties.SetName(box, "Nuevo nombre");
+        var box = new TextBox { Text = renameDraft, PlaceholderText = Loc.T("Nuevo nombre"), Width = 260 };
+        AutomationProperties.SetName(box, Loc.T("Nuevo nombre"));
         bool CanRename() => box.Text.Trim() is { Length: > 0 } t && t != title && !busy;
         void Commit()
         {
@@ -522,13 +523,13 @@ public static class ProjectsPage
             renaming = null;
             _ = RenameAsync(item, target);
         }
-        var commit = UI.Button("Renombrar", Commit);
+        var commit = UI.Button(Loc.T("Renombrar"), Commit);
         commit.IsEnabled = CanRename();
         box.TextChanged += (_, _) => { renameDraft = box.Text; commit.IsEnabled = CanRename(); };
         box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; Commit(); } };
         return UI.Column(Space.S4,
-            UI.Row(Space.S8, box, commit, UI.Button("Cancelar", () => { renaming = null; RenderBody(); })),
-            UI.Text("Biblioteca, sesiones y próximas copias usan el nuevo nombre. Las carpetas ya copiadas conservan el suyo.", TextRole.Muted, 12));
+            UI.Row(Space.S8, box, commit, UI.Button(Loc.T("Cancelar"), () => { renaming = null; RenderBody(); })),
+            UI.Text(Loc.T("Biblioteca, sesiones y próximas copias usan el nuevo nombre. Las carpetas ya copiadas conservan el suyo."), TextRole.Muted, 12));
     }
 
     /// <summary>nu9ve-data-v1 §2: the person chooses the key once; nüün offers the title's slug and never pairs on its own.</summary>
@@ -536,9 +537,9 @@ public static class ProjectsPage
     {
         var info = KeyInfo(item);
         var box = new TextBox { Text = keyDraft, PlaceholderText = "clave-del-proyecto", Width = 260, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas") };
-        AutomationProperties.SetName(box, "Clave del proyecto");
+        AutomationProperties.SetName(box, Loc.T("Clave del proyecto"));
         bool CanSave() => ProjectIndex.ValidKey(box.Text.Trim()) && !busy && !(J.B(info, "chosen") && box.Text.Trim() == J.S(info, "key"));
-        var save = UI.Button("Guardar clave");
+        var save = UI.Button(Loc.T("Guardar clave"));
         void Commit()
         {
             if (!CanSave()) return;
@@ -551,8 +552,8 @@ public static class ProjectsPage
         box.TextChanged += (_, _) => { keyDraft = box.Text; save.IsEnabled = CanSave(); };
         box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; Commit(); } };
         return UI.Column(Space.S4,
-            UI.Row(Space.S8, box, save, UI.Button("Cancelar", () => { choosingKey = null; RenderBody(); })),
-            UI.Text("La misma clave en otra app de la suite es el mismo proyecto: escríbela igual en nove o Clipper. Minúsculas, números y guiones. Cambiarla después es un proyecto nuevo para las demás apps, y una clave usada no vuelve a servir para otro proyecto.", TextRole.Muted, 12));
+            UI.Row(Space.S8, box, save, UI.Button(Loc.T("Cancelar"), () => { choosingKey = null; RenderBody(); })),
+            UI.Text(Loc.T("La misma clave en otra app de la suite es el mismo proyecto: escríbela igual en nove o Clipper. Minúsculas, números y guiones. Cambiarla después es un proyecto nuevo para las demás apps, y una clave usada no vuelve a servir para otro proyecto."), TextRole.Muted, 12));
     }
 
     // ----- Material and deliveries: locations (`sources`) and Clipper (`clipper_project_status`) -----
@@ -568,18 +569,18 @@ public static class ProjectsPage
     {
         var detail = Detail(item);
         if (detail.Sources is null && detail.SourcesError is null && !detail.LoadingSources) _ = LoadSourcesAsync(view, item);
-        var reload = UI.Button("Actualizar", () =>
+        var reload = UI.Button(Loc.T("Actualizar"), () =>
         {
             details.Remove(ProjectIndex.ProjectId(item));
             RenderBody();
         }, glyph: "\uE72C");
         var column = UI.Column(Space.S8,
-            UI.Columns((UI.Text("Material y entregas", TextRole.Label, 12), new GridLength(1, GridUnitType.Star)), (reload, GridLength.Auto)));
+            UI.Columns((UI.Text(Loc.T("Material y entregas"), TextRole.Label, 12), new GridLength(1, GridUnitType.Star)), (reload, GridLength.Auto)));
 
         // Clipper's dependencies, read only on demand (it may start Clipper's own reader).
         var clipper = new Expander
         {
-            Header = "Dependencias de Clipper", IsExpanded = detail.ShowingClipper,
+            Header = Loc.T("Dependencias de Clipper"), IsExpanded = detail.ShowingClipper,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
         };
         clipper.Expanding += (_, _) =>
@@ -594,14 +595,14 @@ public static class ProjectsPage
         if (detail.SourcesError is { } error)
             column.Children.Add(UI.Row(Space.S8, UI.Icon("\uE7BA", 12, "warning"), UI.Text(error, TextRole.Muted, 12)));
         else if (detail.Sources is null)
-            column.Children.Add(UI.Row(Space.S8, new ProgressRing { IsActive = true, Width = 14, Height = 14 }, UI.Text("Consultando ubicaciones…", TextRole.Muted, 12)));
+            column.Children.Add(UI.Row(Space.S8, new ProgressRing { IsActive = true, Width = 14, Height = 14 }, UI.Text(Loc.T("Consultando ubicaciones…"), TextRole.Muted, 12)));
         else if (detail.Sources.Count == 0)
-            column.Children.Add(UI.Text("Sin ubicaciones de media en el catálogo.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.T("Sin ubicaciones de media en el catálogo."), TextRole.Muted, 12));
         else
         {
             var locations = new Expander
             {
-                Header = $"Ubicaciones de media ({detail.Sources.Count})", IsExpanded = detail.ShowingLocations,
+                Header = Loc.F("Ubicaciones de media ({0})", detail.Sources.Count), IsExpanded = detail.ShowingLocations,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
             };
             locations.Expanding += (_, _) => detail.ShowingLocations = true;
@@ -618,7 +619,7 @@ public static class ProjectsPage
                 list.Children.Add(entry);
             }
             if (detail.Visible < detail.Sources.Count)
-                list.Children.Add(UI.Button("Mostrar más ubicaciones", () => { detail.Visible += 20; RenderBody(); }));
+                list.Children.Add(UI.Button(Loc.T("Mostrar más ubicaciones"), () => { detail.Visible += 20; RenderBody(); }));
             locations.Content = list;
             column.Children.Add(locations);
         }
@@ -627,12 +628,12 @@ public static class ProjectsPage
 
     static UIElement Location(JsonNode? value, bool missing)
     {
-        var role = J.S(value, "role") == "archive" ? "Respaldo" : "Copia para editar";
+        var role = J.S(value, "role") == "archive" ? Loc.T("Respaldo") : Loc.T("Copia para editar");
         var path = J.S(value, "path");
         var head = UI.Row(Space.S8, UI.Text($"{role} · {J.S(value, "volume")}", TextRole.Body, 12));
-        if (missing) head.Children.Add(UI.Text("No encontrada", TextRole.Muted, 12));
-        else if (!J.B(value, "online")) head.Children.Add(UI.Text("Desconectado", TextRole.Muted, 12));
-        else head.Children.Add(LibraryKit.IconButton("\uE838", "Mostrar en el Explorador", () => LibraryKit.Reveal(path)));
+        if (missing) head.Children.Add(UI.Text(Loc.T("No encontrada"), TextRole.Muted, 12));
+        else if (!J.B(value, "online")) head.Children.Add(UI.Text(Loc.T("Desconectado"), TextRole.Muted, 12));
+        else head.Children.Add(LibraryKit.IconButton("\uE838", Loc.T("Mostrar en el Explorador"), () => LibraryKit.Reveal(path)));
         return UI.Column(0, head, UI.Text(path, TextRole.Mono, 11));
     }
 
@@ -646,36 +647,36 @@ public static class ProjectsPage
         }
         if (detail.Clipper is not { } status)
         {
-            column.Children.Add(detail.ShowingClipper ? (UIElement)LibraryKit.Spinner() : UI.Text("Se consulta al abrir.", TextRole.Muted, 12));
+            column.Children.Add(detail.ShowingClipper ? (UIElement)LibraryKit.Spinner() : UI.Text(Loc.T("Se consulta al abrir."), TextRole.Muted, 12));
             return column;
         }
         UIElement Line(string glyph, string text, string role = "muted") =>
             UI.Row(Space.S8, UI.Icon(glyph, 12, role), UI.Text(text, TextRole.Body, 12));
         if (J.D(status, "queued_assets") > 0)
         {
-            column.Children.Add(Line("\uE823", "Clipper tiene exportaciones en cola", "warning"));
+            column.Children.Add(Line("\uE823", Loc.T("Clipper tiene exportaciones en cola"), "warning"));
             foreach (var export in J.Strings(status, "queued_exports")) column.Children.Add(UI.Text(export, TextRole.Mono, 11));
-            column.Children.Add(UI.Text("Termina o retira esas exportaciones en Clipper antes de liberar los raws.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.T("Termina o retira esas exportaciones en Clipper antes de liberar los raws."), TextRole.Muted, 12));
         }
-        if (J.D(status, "used_assets") > 0) column.Children.Add(Line("\uE71B", $"{J.I(status, "used_assets")} fuentes en uso"));
+        if (J.D(status, "used_assets") > 0) column.Children.Add(Line("\uE71B", Loc.F("{0} fuentes en uso", J.I(status, "used_assets"))));
         if (J.D(status, "missing_work_assets") > 0)
         {
-            column.Children.Add(Line("\uE9CE", $"{J.I(status, "missing_work_assets")} rutas de edición ausentes", "warning"));
+            column.Children.Add(Line("\uE9CE", Loc.F("{0} rutas de edición ausentes", J.I(status, "missing_work_assets")), "warning"));
             foreach (var row in J.Arr(status, "missing"))
             {
-                var restore = UI.Button("Revisar restauración…");
+                var restore = UI.Button(Loc.T("Revisar restauración…"));
                 restore.IsEnabled = false;
-                ToolTipService.SetToolTip(restore, "Restaurar para Clipper todavía no existe en Windows");
+                ToolTipService.SetToolTip(restore, Loc.T("Restaurar para Clipper todavía no existe en Windows"));
                 var name = UI.Text(Path.GetFileName(J.S(row, "path")), TextRole.Body, 12);
                 name.TextTrimming = TextTrimming.CharacterEllipsis;
                 column.Children.Add(UI.Columns((name, new GridLength(1, GridUnitType.Star)), (restore, GridLength.Auto)));
             }
-            column.Children.Add(UI.Text("Restaurar desde el respaldo para Clipper todavía no existe en Windows: hazlo desde la Mac o restaura el archivo en Archivos.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.T("Restaurar desde el respaldo para Clipper todavía no existe en Windows: hazlo desde la Mac o restaura el archivo en Archivos."), TextRole.Muted, 12));
         }
-        if (J.D(status, "retired") > 0) column.Children.Add(Line("\uE7B8", "Retiro editorial registrado"));
-        if (J.D(status, "offline_projects") > 0) column.Children.Add(Line("\uE7BA", "Hay proyectos Clipper desconectados", "warning"));
+        if (J.D(status, "retired") > 0) column.Children.Add(Line("\uE7B8", Loc.T("Retiro editorial registrado")));
+        if (J.D(status, "offline_projects") > 0) column.Children.Add(Line("\uE7BA", Loc.T("Hay proyectos Clipper desconectados"), "warning"));
         if (J.D(status, "active") == 0 && J.D(status, "retired") == 0)
-            column.Children.Add(UI.Text(J.B(status, "available") ? "Sin vínculo registrado en Clipper" : "Clipper sin configurar", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(J.B(status, "available") ? Loc.T("Sin vínculo registrado en Clipper") : Loc.T("Clipper sin configurar"), TextRole.Muted, 12));
         return column;
     }
 
@@ -769,7 +770,7 @@ public static class ProjectsPage
 
     static Task PinAsync(JsonNode? item, bool pinned) =>
         WriteAsync("pin_project", new JsonObject { ["key"] = ProjectIndex.Key(item), ["pinned"] = pinned },
-            pinned ? "Fijado: aparecerá primero al escribir un proyecto" : "Ya no está fijado");
+            pinned ? Loc.T("Fijado: aparecerá primero al escribir un proyecto") : Loc.T("Ya no está fijado"));
 
     static Task TouchAsync(JsonNode? item) => WriteAsync("touch_project", new JsonObject { ["key"] = ProjectIndex.Key(item) });
 
@@ -777,13 +778,13 @@ public static class ProjectsPage
     {
         var previous = ProjectIndex.Title(item);
         if (await WriteAsync("rename_project", new JsonObject { ["key"] = ProjectIndex.Key(item), ["title"] = title },
-                "Proyecto renombrado; las copias anteriores conservan sus carpetas")
+                Loc.T("Proyecto renombrado; las copias anteriores conservan sus carpetas"))
             && current is { } view && view.State.Project == previous)
             view.State.Project = title;
     }
 
     static Task SetKeyAsync(JsonNode? item, string key) =>
-        WriteAsync("project_key_set", new JsonObject { ["project_id"] = ProjectIndex.ProjectId(item), ["key"] = key }, $"Clave de la suite: {key}");
+        WriteAsync("project_key_set", new JsonObject { ["project_id"] = ProjectIndex.ProjectId(item), ["key"] = key }, Loc.F("Clave de la suite: {0}", key));
 
     static Task SetStateAsync(JsonNode? item, string state) =>
         WriteAsync("set_project_state", new JsonObject { ["project_id"] = ProjectIndex.ProjectId(item), ["state"] = state });
@@ -796,7 +797,7 @@ public static class ProjectsPage
         try
         {
             await WriteAsync("closure_link", new JsonObject { ["project_id"] = ProjectIndex.ProjectId(item), ["other_id"] = otherId, ["linked"] = linked },
-                linked ? "Proyectos vinculados; no se movió media" : "Proyectos desvinculados; no se movió media");
+                linked ? Loc.T("Proyectos vinculados; no se movió media") : Loc.T("Proyectos desvinculados; no se movió media"));
         }
         finally { linking = ""; RenderBody(); }
     }
@@ -808,9 +809,9 @@ public static class ProjectsPage
 /// </summary>
 static class LibraryKit
 {
-    public const string NoEngine = "Sin el motor de nüün no hay nada que mostrar aquí: Biblioteca lee el catálogo de este equipo, nunca datos de ejemplo.";
-    public const string ClosureNotOnWindows = "No en este PC: el motor no declara el cierre (con Clipper configurado, sólo en macOS)";
-    public const string ClosureNotOnWindowsLong = "Completar y liberar no está disponible en este PC: el motor de Windows sólo cierra proyectos sin Clipper configurado, porque la exclusión de Clipper existe sólo en macOS (windows-parity §8).";
+    public static string NoEngine => Loc.T("Sin el motor de nüün no hay nada que mostrar aquí: Biblioteca lee el catálogo de este equipo, nunca datos de ejemplo.");
+    public static string ClosureNotOnWindows => Loc.T("No en este PC: el motor no declara el cierre (con Clipper configurado, sólo en macOS)");
+    public static string ClosureNotOnWindowsLong => Loc.T("Completar y liberar no está disponible en este PC: el motor de Windows sólo cierra proyectos sin Clipper configurado, porque la exclusión de Clipper existe sólo en macOS (windows-parity §8).");
 
     static LibraryPreferences? preferences;
     public static LibraryPreferences Preferences => preferences ??= LibraryPreferences.Parse(Storage.Read(LibraryPreferences.FileName));
@@ -897,12 +898,12 @@ static class LibraryKit
     }
 
     /// <summary>A dialog with the app's theme. True when the primary button was chosen.</summary>
-    public static async Task<bool> AskAsync(MainWindow shell, string title, UIElement content, string primary, string close = "Cancelar",
+    public static async Task<bool> AskAsync(MainWindow shell, string title, UIElement content, string primary, string? close = null,
         bool destructive = false, Func<bool>? canPrimary = null)
     {
         var dialog = new SkinDialog(shell.Content.XamlRoot)
         {
-            Title = title, Content = content, PrimaryButtonText = primary, CloseButtonText = close,
+            Title = title, Content = content, PrimaryButtonText = primary, CloseButtonText = close ?? Loc.T("Cancelar"),
             // A destructive action is never the default: Enter does not confirm it (SkinDialog.ConfirmAsync).
             DefaultButton = destructive ? ContentDialogButton.Close : ContentDialogButton.Primary,
         };

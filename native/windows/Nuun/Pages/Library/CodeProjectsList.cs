@@ -10,6 +10,7 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.Disks;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Pages.Disks;
 using Nuun.Ui;
 
@@ -118,9 +119,9 @@ public static class CodeProjectsList
     {
         var at = Timestamps.Parse(J.S(accumulations, "scanned_at"));
         var text = at is { } scanned
-            ? $"Builds y acumulados del escaneo {Timestamps.Ago(scanned.ToUnixTimeSeconds())}"
-            : "Para ver builds viejas y acumulados por repo, escanea en Acumulados.";
-        var link = new HyperlinkButton { Content = "Acumulados…", Padding = new Thickness(0), FontSize = 12 };
+            ? Loc.F("Builds y acumulados del escaneo {0}", Timestamps.Ago(scanned.ToUnixTimeSeconds()))
+            : Loc.T("Para ver builds viejas y acumulados por repo, escanea en Acumulados.");
+        var link = new HyperlinkButton { Content = Loc.T("Acumulados…"), Padding = new Thickness(0), FontSize = 12 };
         link.Click += (_, _) => DisksPage.Show(view.Shell, DisksScreen.Accumulations);
         var caption = UI.Text(text, TextRole.Muted, 12);
         caption.VerticalAlignment = VerticalAlignment.Center;
@@ -143,13 +144,13 @@ public static class CodeProjectsList
             var clean = new HyperlinkButton
             {
                 Content = UI.Row(Space.S4, UI.Icon("\uE7B8", 12, "warning"),
-                    UI.Colored($"{ids.Count} builds viejas · {DiskTargets.Bytes(piles.OldBuildBytes)}", "warning", 12)),
+                    UI.Colored(Loc.F("{0} builds viejas · {1}", ids.Count, DiskTargets.Bytes(piles.OldBuildBytes)), "warning", 12)),
                 Padding = new Thickness(0),
                 IsEnabled = view.State.Operation is null,
             };
             clean.Click += (_, _) => DisksPage.ReviewOldBuilds(view.State, view.Shell, ids);
-            var help = "Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera de reciclaje";
-            AutomationProperties.SetName(clean, $"Limpiar {ids.Count} builds viejas");
+            var help = Loc.T("Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera de reciclaje");
+            AutomationProperties.SetName(clean, Loc.F("Limpiar {0} builds viejas", ids.Count));
             ToolTipService.SetToolTip(clean, help);
             row.Children.Add(clean);
         }
@@ -157,21 +158,21 @@ public static class CodeProjectsList
         {
             var other = UI.Row(Space.S4, UI.Icon("\uE7B8", 11, "muted"), UI.Text(DiskTargets.Bytes(piles.OtherBytes), TextRole.Muted, 12));
             ToolTipService.SetToolTip(other, string.Join("\n", piles.Others.Select(o =>
-                $"{o.Label} · {DiskTargets.Bytes(o.Bytes)}{(o.InUse ? " · en uso" : "")}")));
+                o.InUse ? Loc.F("{0} · {1} · en uso", o.Label, DiskTargets.Bytes(o.Bytes)) : $"{o.Label} · {DiskTargets.Bytes(o.Bytes)}")));
             row.Children.Add(other);
         }
         if (piles.LocalBranches.Count > 0)
         {
             var branches = UI.Row(Space.S4, UI.Icon("\uE8AD", 11, "muted"), UI.Text(piles.LocalBranches.Count.ToString(), TextRole.Muted, 12));
-            ToolTipService.SetToolTip(branches, $"Ramas sólo en este PC: {string.Join(", ", piles.LocalBranches)}");
+            ToolTipService.SetToolTip(branches, Loc.F("Ramas sólo en este PC: {0}", string.Join(", ", piles.LocalBranches)));
             row.Children.Add(branches);
         }
         if (piles.ExtraWorktrees > 0)
         {
             var worktrees = UI.Row(Space.S4, UI.Icon("\uF156", 11, "muted"), UI.Text(piles.ExtraWorktrees.ToString(), TextRole.Muted, 12));
             ToolTipService.SetToolTip(worktrees, piles.PrunableWorktrees > 0
-                ? $"{piles.ExtraWorktrees} worktrees aparte; {piles.PrunableWorktrees} ya sin carpeta (git worktree prune)"
-                : $"{piles.ExtraWorktrees} worktrees aparte");
+                ? Loc.F("{0} worktrees aparte; {1} ya sin carpeta (git worktree prune)", piles.ExtraWorktrees, piles.PrunableWorktrees)
+                : Loc.F("{0} worktrees aparte", piles.ExtraWorktrees));
             row.Children.Add(worktrees);
         }
         return row;
@@ -191,14 +192,14 @@ public static class CodeProjectsList
         var rows = CodeProjects.Sorted(repos.Where(r => CodeProjects.Matches(r, filter) && CodeProjects.MatchesQuery(r, view.Query)), Prefs.CodeOrder);
 
         // Toolbar: state filters with counts, the order, progress and the list's own actions.
-        var filters = LibraryKit.Segmented("Estado",
+        var filters = LibraryKit.Segmented(Loc.T("Estado"),
             CodeProjects.Offered(repos, filter).Select(f => (f.Filter, $"{CodeProjects.FilterTitle(f.Filter)} {f.Count}")).ToArray(),
             filter, key => { Prefs.CodeFilter = key; LibraryKit.SavePreferences(); Render(); });
         var order = new ComboBox { MinWidth = 170 };
-        foreach (var (_, title) in CodeProjects.Orders) order.Items.Add(title);
+        foreach (var (_, title) in CodeProjects.Orders) order.Items.Add(Loc.T(title));
         order.SelectedIndex = Math.Max(0, Array.FindIndex(CodeProjects.Orders, o => o.Key == Prefs.CodeOrder));
-        AutomationProperties.SetName(order, "Orden");
-        ToolTipService.SetToolTip(order, "Ordenar los repos");
+        AutomationProperties.SetName(order, Loc.T("Orden"));
+        ToolTipService.SetToolTip(order, Loc.T("Ordenar los repos"));
         order.SelectionChanged += (_, _) =>
         {
             if (order.SelectedIndex < 0) return;
@@ -210,35 +211,35 @@ public static class CodeProjectsList
         if (fetchProgress is { } progress)
         {
             status.Children.Add(LibraryKit.Spinner());
-            status.Children.Add(UI.Text($"Trayendo {progress.Done} de {progress.Total}", TextRole.Muted, 12));
+            status.Children.Add(UI.Text(Loc.F("Trayendo {0} de {1}", progress.Done, progress.Total), TextRole.Muted, 12));
         }
         else if (loading) status.Children.Add(LibraryKit.Spinner());
-        var newGroup = UI.Button("Nuevo grupo…", () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, []), glyph: "\uE8F4");
+        var newGroup = UI.Button(Loc.T("Nuevo grupo…"), () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, []), glyph: "\uE8F4");
         newGroup.IsEnabled = repos.Count > 0;
-        var fetchAll = UI.Button("Actualizar todo", () => _ = FetchAsync(view.State, staleOnly: false), glyph: "\uE895");
+        var fetchAll = UI.Button(Loc.T("Actualizar todo"), () => _ = FetchAsync(view.State, staleOnly: false), glyph: "\uE895");
         fetchAll.IsEnabled = !loading && fetchProgress is null;
-        ToolTipService.SetToolTip(fetchAll, "Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada.");
+        ToolTipService.SetToolTip(fetchAll, Loc.T("Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada."));
         column.Children.Add(UI.Columns(
             (UI.Row(Space.S8, filters, order), new GridLength(1, GridUnitType.Star)),
             (UI.Row(Space.S8, status, newGroup, fetchAll, FoldersMenu(view)), GridLength.Auto)));
-        column.Children.Add(UI.Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor.", TextRole.Muted, 12));
+        column.Children.Add(UI.Text(Loc.T("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor."), TextRole.Muted, 12));
         column.Children.Add(PilesCaption(view));
 
         if (loadError is { } error) column.Children.Add(Banner.Build(BannerTone.Danger, error, () => { loadError = null; Render(); }));
         if (inventory is null)
         {
-            if (loading) column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text("Leyendo repos…", TextRole.Muted, 12)));
+            if (loading) column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text(Loc.T("Leyendo repos…"), TextRole.Muted, 12)));
             return column;
         }
         if (repos.Count == 0)
         {
-            column.Children.Add(EmptyState.Build("\uE943", "No hay repos de git en estas carpetas. Elige dónde tienes tu código."));
-            column.Children.Add(UI.Button("Elegir carpetas…", () => _ = ChooseRootsAsync(view, replace: true)));
+            column.Children.Add(EmptyState.Build("\uE943", Loc.T("No hay repos de git en estas carpetas. Elige dónde tienes tu código.")));
+            column.Children.Add(UI.Button(Loc.T("Elegir carpetas…"), () => _ = ChooseRootsAsync(view, replace: true)));
             return column;
         }
         if (rows.Count == 0)
         {
-            column.Children.Add(EmptyState.Build("\uE721", "Ningún repo coincide con la búsqueda."));
+            column.Children.Add(EmptyState.Build("\uE721", Loc.T("Ningún repo coincide con la búsqueda.")));
             return column;
         }
         // C3: the person's groups in their order, then what is in none. An empty group shows only with no filter or
@@ -258,22 +259,22 @@ public static class CodeProjectsList
     static UIElement Section(View view, List<JsonNode?> repos, JsonNode? group)
     {
         var header = UI.Row(Space.S8,
-            SectionHeader.Build(group is null ? "Sin grupo" : J.S(group, "name")),
+            SectionHeader.Build(group is null ? Loc.T("Sin grupo") : J.S(group, "name")),
             UI.Text(CodeProjects.SummaryText(repos), TextRole.Muted, 12));
         UIElement head = header;
         if (group is not null)
         {
             var id = J.S(group, "id");
-            var menu = LibraryKit.MenuButton(null, "\uE712", "Acciones del grupo", flyout =>
+            var menu = LibraryKit.MenuButton(null, "\uE712", Loc.T("Acciones del grupo"), flyout =>
             {
-                flyout.Items.Add(LibraryKit.Item("Renombrar…", () => _ = CodeProjectsDialogs.RenameGroupAsync(view.State, view.Shell, group)));
-                flyout.Items.Add(LibraryKit.Item("Borrar el grupo", () => _ = GroupsAsync(view.State, "delete", new JsonObject { ["id"] = id }), "\uE74D"));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Renombrar…"), () => _ = CodeProjectsDialogs.RenameGroupAsync(view.State, view.Shell, group)));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Borrar el grupo"), () => _ = GroupsAsync(view.State, "delete", new JsonObject { ["id"] = id }), "\uE74D"));
             });
             head = UI.Columns((header, new GridLength(1, GridUnitType.Star)), (menu, GridLength.Auto));
         }
         var column = UI.Column(Space.S8, head);
         if (repos.Count == 0)
-            column.Children.Add(UI.Text("Vacío: mueve repos aquí desde su menú.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.T("Vacío: mueve repos aquí desde su menú."), TextRole.Muted, 12));
         else if (view.Layout == "grid")
         {
             var grid = PageScaffold.Cards(260);
@@ -305,19 +306,19 @@ public static class CodeProjectsList
         if (CodeProjects.ToPull(repo) is > 0 and var pull)
         {
             var text = UI.Colored($"↓{pull}", "warning", 12);
-            ToolTipService.SetToolTip(text, "Commits por bajar");
+            ToolTipService.SetToolTip(text, Loc.T("Commits por bajar"));
             row.Children.Add(text);
         }
         if (CodeProjects.ToPush(repo) is > 0 and var push)
         {
             var text = UI.Colored($"↑{push}", "accentText", 12);
-            ToolTipService.SetToolTip(text, "Commits por subir");
+            ToolTipService.SetToolTip(text, Loc.T("Commits por subir"));
             row.Children.Add(text);
         }
         if (CodeProjects.Changes(repo) is > 0 and var changes)
         {
             var text = UI.Row(Space.S2, UI.Icon("\uE70F", 11, "muted"), UI.Text(changes.ToString(), TextRole.Muted, 12));
-            ToolTipService.SetToolTip(text, "Cambios sin commit (preparados, sin preparar y sin rastrear)");
+            ToolTipService.SetToolTip(text, Loc.T("Cambios sin commit (preparados, sin preparar y sin rastrear)"));
             row.Children.Add(text);
         }
         return row;
@@ -394,24 +395,24 @@ public static class CodeProjectsList
         }
         if (CodeProjects.Changes(repo) > 0 && state != "conflict")
         {
-            var commit = UI.Button("Commit…", () => _ = CodeProjectsDialogs.CommitAsync(view.State, view.Shell, repo), glyph: "\uE73E");
+            var commit = UI.Button(Loc.T("Commit…"), () => _ = CodeProjectsDialogs.CommitAsync(view.State, view.Shell, repo), glyph: "\uE73E");
             commit.IsEnabled = !busy;
-            AutomationProperties.SetName(commit, "Hacer commit…");
+            AutomationProperties.SetName(commit, Loc.T("Hacer commit…"));
             row.Children.Add(commit);
         }
         if (CodeProjects.ToPull(repo) > 0 && CodeProjects.ToPush(repo) == 0 && state != "conflict")
-            row.Children.Add(Step("\uE74B", "Bajar (sólo fast-forward)", () => RunAsync(view.State, "code_project_pull", repo)));
+            row.Children.Add(Step("\uE74B", Loc.T("Bajar (sólo fast-forward)"), () => RunAsync(view.State, "code_project_pull", repo)));
         if (CodeProjects.ToPush(repo) > 0 && CodeProjects.ToPull(repo) == 0 && state != "no_upstream")
-            row.Children.Add(Step("\uE74A", "Subir", () => RunAsync(view.State, "code_project_push", repo)));
+            row.Children.Add(Step("\uE74A", Loc.T("Subir"), () => RunAsync(view.State, "code_project_push", repo)));
         if (state == "no_upstream" && J.S(repo, "branch").Length > 0)
-            row.Children.Add(Step("\uE898", "Publicar la rama en el remoto", () => RunAsync(view.State, "code_project_push", repo, publish: true)));
+            row.Children.Add(Step("\uE898", Loc.T("Publicar la rama en el remoto"), () => RunAsync(view.State, "code_project_push", repo, publish: true)));
         if (CodeProjects.HasRemote(repo))
-            row.Children.Add(Step("\uE895", "Traer del remoto (fetch)", () => RunAsync(view.State, "code_project_fetch", repo)));
+            row.Children.Add(Step("\uE895", Loc.T("Traer del remoto (fetch)"), () => RunAsync(view.State, "code_project_fetch", repo)));
         if (CodeProjects.OffersTerminal(repo, reason))
-            row.Children.Add(LibraryKit.IconButton("\uE756", "Abrir en Windows Terminal", () => OpenInTerminal(path)));
+            row.Children.Add(LibraryKit.IconButton("\uE756", Loc.T("Abrir en Windows Terminal"), () => OpenInTerminal(path)));
         if (CodeProjects.OffersEditor(repo, reason))
-            row.Children.Add(LibraryKit.IconButton("\uE70F", "Abrir en el editor", () => _ = OpenInEditorAsync(view.Shell, path)));
-        row.Children.Add(LibraryKit.IconButton("\uE838", "Mostrar en el Explorador", () => LibraryKit.Reveal(path)));
+            row.Children.Add(LibraryKit.IconButton("\uE70F", Loc.T("Abrir en el editor"), () => _ = OpenInEditorAsync(view.Shell, path)));
+        row.Children.Add(LibraryKit.IconButton("\uE838", Loc.T("Mostrar en el Explorador"), () => LibraryKit.Reveal(path)));
         return row;
     }
 
@@ -421,7 +422,7 @@ public static class CodeProjectsList
         var path = J.S(repo, "path");
         if (!notes.TryGetValue(path, out var note)) return null;
         var line = UI.Row(Space.S8, UI.Icon("\uE7BA", 12, "warning"), UI.Colored(CodeProjects.NoteTitle(J.S(note, "reason")), "warning", 12),
-            UI.Button("Descartar", () => { notes.Remove(path); Notify(); }));
+            UI.Button(Loc.T("Descartar"), () => { notes.Remove(path); Notify(); }));
         ToolTipService.SetToolTip(line, J.S(note, "message"));
         return line;
     }
@@ -434,7 +435,7 @@ public static class CodeProjectsList
         {
             flyout.Items.Clear();
             var key = J.S(repo, "key");
-            var move = new MenuFlyoutSubItem { Text = "Mover a" };
+            var move = new MenuFlyoutSubItem { Text = Loc.T("Mover a") };
             var others = Groups.Where(g => J.S(g, "id") != J.S(repo, "group")).ToList();
             foreach (var group in others)
             {
@@ -442,43 +443,43 @@ public static class CodeProjectsList
                 move.Items.Add(LibraryKit.Item(J.S(group, "name"), () => _ = GroupsAsync(view.State, "assign", new JsonObject { ["key"] = key, ["group"] = id })));
             }
             if (others.Count > 0) move.Items.Add(new MenuFlyoutSeparator());
-            move.Items.Add(LibraryKit.Item("Nuevo grupo…", () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, [key])));
+            move.Items.Add(LibraryKit.Item(Loc.T("Nuevo grupo…"), () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, [key])));
             flyout.Items.Add(move);
             if (!J.IsNull(repo, "group"))
-                flyout.Items.Add(LibraryKit.Item("Quitar del grupo", () => _ = GroupsAsync(view.State, "assign", new JsonObject { ["key"] = key, ["group"] = null })));
+                flyout.Items.Add(LibraryKit.Item(Loc.T("Quitar del grupo"), () => _ = GroupsAsync(view.State, "assign", new JsonObject { ["key"] = key, ["group"] = null })));
             flyout.Items.Add(new MenuFlyoutSeparator());
-            flyout.Items.Add(LibraryKit.Item("Mostrar en el Explorador", () => LibraryKit.Reveal(J.S(repo, "path")), "\uE838"));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Mostrar en el Explorador"), () => LibraryKit.Reveal(J.S(repo, "path")), "\uE838"));
         };
-        flyout.Items.Add(new MenuFlyoutItem { Text = "Mover a" });
+        flyout.Items.Add(new MenuFlyoutItem { Text = Loc.T("Mover a") });
         if (element is FrameworkElement framework) framework.ContextFlyout = flyout;
         return element;
     }
 
     /// <summary>Which folders are read: the chosen roots (or the usual ones), the loose repos, and the editor.</summary>
-    static UIElement FoldersMenu(View view) => LibraryKit.MenuButton("Carpetas", "\uE8B7", "Carpetas", flyout =>
+    static UIElement FoldersMenu(View view) => LibraryKit.MenuButton(Loc.T("Carpetas"), "\uE8B7", Loc.T("Carpetas"), flyout =>
     {
         var chosen = J.B(inventory, "chosen_roots");
-        flyout.Items.Add(LibraryKit.Item(chosen ? "Carpetas elegidas" : "Carpetas de siempre", null, enabled: false));
+        flyout.Items.Add(LibraryKit.Item(chosen ? Loc.T("Carpetas elegidas") : Loc.T("Carpetas de siempre"), null, enabled: false));
         foreach (var root in J.Strings(inventory, "roots")) flyout.Items.Add(LibraryKit.Item(root, null, enabled: false));
-        flyout.Items.Add(LibraryKit.Item("Elegir carpetas…", () => _ = ChooseRootsAsync(view, replace: true)));
+        flyout.Items.Add(LibraryKit.Item(Loc.T("Elegir carpetas…"), () => _ = ChooseRootsAsync(view, replace: true)));
         if (chosen)
         {
-            flyout.Items.Add(LibraryKit.Item("Agregar otra carpeta…", () => _ = ChooseRootsAsync(view, replace: false)));
-            flyout.Items.Add(LibraryKit.Item("Volver a las de siempre", () => _ = SettingsAsync(view.State, new JsonObject { ["roots"] = null })));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Agregar otra carpeta…"), () => _ = ChooseRootsAsync(view, replace: false)));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Volver a las de siempre"), () => _ = SettingsAsync(view.State, new JsonObject { ["roots"] = null })));
         }
         flyout.Items.Add(new MenuFlyoutSeparator());
         var loose = J.Strings(inventory, "loose");
         if (loose.Count > 0)
         {
-            flyout.Items.Add(LibraryKit.Item("Repos sueltos", null, enabled: false));
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Repos sueltos"), null, enabled: false));
             foreach (var path in loose)
                 flyout.Items.Add(LibraryKit.Item(path, () => _ = SettingsAsync(view.State, new JsonObject { ["repos"] = J.Array(loose.Where(p => p != path)) }), "\uE738"));
         }
-        flyout.Items.Add(LibraryKit.Item("Agregar un repo suelto…", () => _ = AddLooseAsync(view)));
+        flyout.Items.Add(LibraryKit.Item(Loc.T("Agregar un repo suelto…"), () => _ = AddLooseAsync(view)));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        var editor = Prefs.CodeEditor.Length == 0 ? "sin elegir" : Path.GetFileNameWithoutExtension(Prefs.CodeEditor);
-        flyout.Items.Add(LibraryKit.Item($"Editor: {editor}…", () => _ = ChooseEditorAsync(view.Shell)));
-        flyout.Items.Add(LibraryKit.Item("Terminal: Windows Terminal", null, enabled: false));
+        var editor = Prefs.CodeEditor.Length == 0 ? Loc.T("sin elegir") : Path.GetFileNameWithoutExtension(Prefs.CodeEditor);
+        flyout.Items.Add(LibraryKit.Item(Loc.F("Editor: {0}…", editor), () => _ = ChooseEditorAsync(view.Shell)));
+        flyout.Items.Add(LibraryKit.Item(Loc.T("Terminal: Windows Terminal"), null, enabled: false));
     });
 
     // ----- Engine calls -----
@@ -630,7 +631,7 @@ public static class CodeProjectsList
         }
         catch (Win32Exception error)
         {
-            loadError = $"No se pudo abrir el editor: {error.Message}";
+            loadError = Loc.F("No se pudo abrir el editor: {0}", error.Message);
             Notify();
         }
     }

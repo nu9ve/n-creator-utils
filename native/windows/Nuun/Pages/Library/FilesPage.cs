@@ -6,6 +6,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
@@ -40,14 +41,14 @@ public static class FilesPage
 
     public static UIElement Build(AppState state, MainWindow shell)
     {
-        var search = new TextBox { PlaceholderText = "Buscar proyecto, perfil, cámara o lugar", Text = query, Width = 360 };
-        AutomationProperties.SetName(search, "Buscar proyecto, perfil, cámara o lugar");
+        var search = new TextBox { PlaceholderText = Loc.T("Buscar proyecto, perfil, cámara o lugar"), Text = query, Width = 360 };
+        AutomationProperties.SetName(search, Loc.T("Buscar proyecto, perfil, cámara o lugar"));
         search.TextChanged += (_, _) => { query = search.Text; RenderBody(); };
         var view = new View(state, shell, new Border(), new Border(), new Border(), search);
         current = view;
-        var refresh = UI.Button("Actualizar", () => _ = ReloadAsync(), glyph: "\uE72C");
+        var refresh = UI.Button(Loc.T("Actualizar"), () => _ = ReloadAsync(), glyph: "\uE72C");
         var filters = new Border();
-        void DrawFilters() => filters.Child = LibraryKit.Segmented("Copias para editar", LibraryText.WorkFilters, workFilter, key =>
+        void DrawFilters() => filters.Child = LibraryKit.Segmented(Loc.T("Copias para editar"), LibraryText.WorkFilters, workFilter, key =>
         {
             workFilter = key;
             selected.Clear();
@@ -56,7 +57,7 @@ public static class FilesPage
         });
         DrawFilters();
         var column = UI.Column(Space.S12,
-            PageHeader.Build("Biblioteca", "Respaldos verificados y copias para editar", refresh),
+            PageHeader.Build(Loc.T("Biblioteca"), Loc.T("Respaldos verificados y copias para editar"), refresh),
             UI.Row(Space.S12, search, filters),
             view.Notices,
             view.Body);
@@ -98,7 +99,7 @@ public static class FilesPage
         if (assets is null)
         {
             view.Body.Child = loadError is { } error ? Banner.Build(BannerTone.Danger, error)
-                : UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text("Leyendo la biblioteca…", TextRole.Muted, 12));
+                : UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text(Loc.T("Leyendo la biblioteca…"), TextRole.Muted, 12));
             return;
         }
         if (delivering is not null)
@@ -110,12 +111,12 @@ public static class FilesPage
         if (rows.Count == 0)
         {
             view.Body.Child = assets.Count == 0
-                ? UI.Column(Space.S8, EmptyState.Build("\uE8F1", "Lo que respaldes desde Ingreso aparecerá aquí."),
-                    UI.Button("Ingreso", () => view.Shell.Navigate("ingest")))
-                : EmptyState.Build("\uE71C", "Ningún archivo coincide con estos filtros.");
+                ? UI.Column(Space.S8, EmptyState.Build("\uE8F1", Loc.T("Lo que respaldes desde Ingreso aparecerá aquí.")),
+                    UI.Button(Loc.T("Ingreso"), () => view.Shell.Navigate("ingest")))
+                : EmptyState.Build("\uE71C", Loc.T("Ningún archivo coincide con estos filtros."));
             return;
         }
-        view.Body.Child = UI.Column(Space.S8, SectionHeader.Build("Archivos", rows.Count), Table(rows));
+        view.Body.Child = UI.Column(Space.S8, SectionHeader.Build(Loc.T("Archivos"), rows.Count), Table(rows));
     }
 
     static readonly GridLength[] Widths =
@@ -152,7 +153,7 @@ public static class FilesPage
         {
             var arrow = c.Key == sortColumn ? (sortDescending ? " ↓" : " ↑") : "";
             var button = new HyperlinkButton { Content = c.Title + arrow, Padding = new Thickness(0), Foreground = ThemeService.Current.Brush("muted") };
-            AutomationProperties.SetName(button, $"Ordenar por {c.Title}");
+            AutomationProperties.SetName(button, Loc.F("Ordenar por {0}", c.Title));
             button.Click += (_, _) =>
             {
                 if (sortColumn == c.Key) sortDescending = !sortDescending;
@@ -163,7 +164,7 @@ public static class FilesPage
         }).ToArray());
         header.Padding = new Thickness(Space.S12 + 28, 0, Space.S12, 0);
         var list = new ListView { SelectionMode = ListViewSelectionMode.Multiple, MaxHeight = 640 };
-        AutomationProperties.SetName(list, "Respaldos");
+        AutomationProperties.SetName(list, Loc.T("Respaldos"));
         foreach (var row in rows)
         {
             var item = Cells(Cell(row.Project), Cell(row.Profile, TextRole.Muted), Cell(row.Kind, TextRole.Muted), Cell(row.Camera, TextRole.Muted),
@@ -187,14 +188,14 @@ public static class FilesPage
         var p = deliverProgress;
         var done = J.D(p, "overall_done") > 0 ? J.D(p, "overall_done") : J.D(p, "files_done");
         var total = J.D(p, "overall_total") > 0 ? J.D(p, "overall_total") : J.D(p, "files_total");
-        var meter = total > 0 ? UI.Meter(done / total, "Copiando desde el respaldo") : (UIElement)new ProgressBar { IsIndeterminate = true };
-        var line = total > 0 ? $"{(int)done}/{(int)total}" : "Preparando…";
+        var meter = total > 0 ? UI.Meter(done / total, Loc.T("Copiando desde el respaldo")) : (UIElement)new ProgressBar { IsIndeterminate = true };
+        var line = total > 0 ? $"{(int)done}/{(int)total}" : Loc.T("Preparando…");
         if (J.S(p, "current", "name") is { Length: > 0 } file) line += $" · {file}";
         return UI.Surface(Nu9ve.Theme.SurfaceKind.Panel, UI.Column(Space.S8,
-            UI.Text("Copiando desde el respaldo", TextRole.Heading),
+            UI.Text(Loc.T("Copiando desde el respaldo"), TextRole.Heading),
             meter,
             UI.Text(line, TextRole.Muted, 12),
-            UI.Text("Cada archivo se copia desde MEDIA al disco de edición y se verifica contra su huella. Puedes pausar: lo verificado se conserva y se adopta al reintentar.", TextRole.Muted, 12)));
+            UI.Text(Loc.T("Cada archivo se copia desde MEDIA al disco de edición y se verifica contra su huella. Puedes pausar: lo verificado se conserva y se adopta al reintentar."), TextRole.Muted, 12)));
     }
 
     static void RenderFooter()
@@ -203,9 +204,9 @@ public static class FilesPage
         if (!view.State.Calls.IsLive) { view.Footer.Child = null; return; }
         var ssd = new ComboBox { MinWidth = 190 };
         AutomationProperties.SetName(ssd, "SSD");
-        ssd.Items.Add("Sin SSD");
+        ssd.Items.Add(Loc.T("Sin SSD"));
         var works = volumes.Where(v => J.S(v, "role") == "work").ToList();
-        foreach (var volume in works) ssd.Items.Add(J.S(volume, "name") + (J.B(volume, "online") ? "" : " · desconectado"));
+        foreach (var volume in works) ssd.Items.Add(J.B(volume, "online") ? J.S(volume, "name") : Loc.F("{0} · desconectado", J.S(volume, "name")));
         var chosen = works.FindIndex(v => J.S(v, "id") == work);
         ssd.SelectedIndex = chosen < 0 ? 0 : chosen + 1;
         ssd.SelectionChanged += (_, _) =>
@@ -213,16 +214,16 @@ public static class FilesPage
             work = ssd.SelectedIndex <= 0 ? "" : J.S(works[ssd.SelectedIndex - 1], "id");
             RenderFooter();
         };
-        var skip = UI.Button("Omitir copias", () => _ = SkipAsync());
+        var skip = UI.Button(Loc.T("Omitir copias"), () => _ = SkipAsync());
         skip.IsEnabled = selected.Count > 0 && !busy;
-        var restore = UI.Button("Restaurar…", () => _ = RestoreAsync());
+        var restore = UI.Button(Loc.T("Restaurar…"), () => _ = RestoreAsync());
         restore.IsEnabled = selected.Count == 1 && !busy;
-        var export = UI.Button("Exportar selección…", () => _ = ExportAsync());
+        var export = UI.Button(Loc.T("Exportar selección…"), () => _ = ExportAsync());
         export.IsEnabled = selected.Count > 0 && !busy;
-        var copy = UI.Button("Copiar al SSD", () => _ = DeliverAsync(), prominent: true, glyph: "\uEDA2");
+        var copy = UI.Button(Loc.T("Copiar al SSD"), () => _ = DeliverAsync(), prominent: true, glyph: "\uEDA2");
         copy.IsEnabled = selected.Count > 0 && work.Length > 0 && !busy;
         UIElement status = delivering is { } running
-            ? UI.Button("Pausar", () => running.Cancel())
+            ? UI.Button(Loc.T("Pausar"), () => running.Cancel())
             : busy ? UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text(busyText, TextRole.Muted, 12)) : new Border();
         view.Footer.Child = ActionFooter.Build(ssd, skip, restore, export, status, copy);
     }
@@ -270,11 +271,11 @@ public static class FilesPage
     static Task SkipAsync()
     {
         var ids = selected.OrderBy(i => i, StringComparer.Ordinal).ToList();
-        return RunAsync("Actualizando pendientes", async state =>
+        return RunAsync(Loc.T("Actualizando pendientes"), async state =>
         {
             await state.Calls.WriteAsync("set_work_state", new JsonObject { ["asset_ids"] = J.Array(ids), ["state"] = "skipped" });
             selected.Clear();
-            return "Copias para editar omitidas";
+            return Loc.T("Copias para editar omitidas");
         });
     }
 
@@ -286,11 +287,11 @@ public static class FilesPage
         picker.FileTypeFilter.Add("*");
         LibraryKit.Own(picker, view.Shell);
         if (await picker.PickSingleFolderAsync() is not { } folder) return;
-        await RunAsync("Restaurando selección", async state =>
+        await RunAsync(Loc.T("Restaurando selección"), async state =>
         {
             var result = await state.Calls.WriteAsync("restore", new JsonObject { ["asset_id"] = id, ["destination"] = folder.Path });
             LibraryKit.Reveal(J.S(result, "path"));
-            return "Restauración verificada";
+            return Loc.T("Restauración verificada");
         });
     }
 
@@ -305,11 +306,11 @@ public static class FilesPage
         picker.FileTypeChoices.Add("JSON", [".json"]);
         LibraryKit.Own(picker, view.Shell);
         if (await picker.PickSaveFileAsync() is not { } file) return;
-        await RunAsync("Preparando selección de biblioteca", async state =>
+        await RunAsync(Loc.T("Preparando selección de biblioteca"), async state =>
         {
             var data = await state.Calls.ReadAsync("handoff", new JsonObject { ["asset_ids"] = J.Array(ids) });
             await Windows.Storage.FileIO.WriteTextAsync(file, data?.ToJsonString() ?? "{}");
-            return "Selección exportada; requiere soporte de biblioteca en Clipper";
+            return Loc.T("Selección exportada; requiere soporte de biblioteca en Clipper");
         });
     }
 
@@ -336,7 +337,7 @@ public static class FilesPage
                 RenderBody();
             }
         }
-        await RunAsync("Preparando copias para editar", async calls =>
+        await RunAsync(Loc.T("Preparando copias para editar"), async calls =>
         {
             var watching = Watch();
             try
@@ -344,10 +345,10 @@ public static class FilesPage
                 await calls.Calls.WriteAsync("deliver_work",
                     new JsonObject { ["asset_ids"] = J.Array(ids), ["work"] = work, ["progress_id"] = progressId }, cancellation.Token);
                 selected.Clear();
-                return "Copias para editar verificadas";
+                return Loc.T("Copias para editar verificadas");
             }
-            catch (OperationCanceledException) { return "En pausa: lo verificado se conserva y se adopta al reintentar."; }
-            catch (EngineFailure failure) when (failure.Code == "cancelled") { return "En pausa: lo verificado se conserva y se adopta al reintentar."; }
+            catch (OperationCanceledException) { return Loc.T("En pausa: lo verificado se conserva y se adopta al reintentar."); }
+            catch (EngineFailure failure) when (failure.Code == "cancelled") { return Loc.T("En pausa: lo verificado se conserva y se adopta al reintentar."); }
             finally
             {
                 delivering = null;

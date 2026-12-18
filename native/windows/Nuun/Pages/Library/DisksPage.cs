@@ -7,6 +7,7 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.Disks;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Core.Shell;
 using Nuun.Pages.Disks;
 using Nuun.Ui;
@@ -113,36 +114,36 @@ public static class DisksPage
     {
         var state = view.State;
         var shell = view.Shell;
-        var copy = UI.Button("Copiar al otro disco…", () => Show(shell, DisksScreen.Copy), glyph: "\uE8C8");
-        ToolTipService.SetToolTip(copy, "Copia verificada entre dos discos de trabajo, con recibo. No borra nada.");
-        var add = UI.Button("Añadir carpeta…", () => _ = DisksModel.AddFolderAsync(state, shell), glyph: "\uE8F4");
-        ToolTipService.SetToolTip(add, "Una carpeta o un disco para ver qué ocupa. Nunca se usa como destino.");
-        var piles = UI.Button("Acumulados…", () => Show(shell, DisksScreen.Accumulations), glyph: "\uE7B8");
-        ToolTipService.SetToolTip(piles, "Builds, dependencias, cachés y respaldos que se acumulan. Sólo lee.");
+        var copy = UI.Button(Loc.T("Copiar al otro disco…"), () => Show(shell, DisksScreen.Copy), glyph: "\uE8C8");
+        ToolTipService.SetToolTip(copy, Loc.T("Copia verificada entre dos discos de trabajo, con recibo. No borra nada."));
+        var add = UI.Button(Loc.T("Añadir carpeta…"), () => _ = DisksModel.AddFolderAsync(state, shell), glyph: "\uE8F4");
+        ToolTipService.SetToolTip(add, Loc.T("Una carpeta o un disco para ver qué ocupa. Nunca se usa como destino."));
+        var piles = UI.Button(Loc.T("Acumulados…"), () => Show(shell, DisksScreen.Accumulations), glyph: "\uE7B8");
+        ToolTipService.SetToolTip(piles, Loc.T("Builds, dependencias, cachés y respaldos que se acumulan. Sólo lee."));
         foreach (var button in new[] { copy, add, piles }) button.IsEnabled = state.Calls.IsLive;
         var column = UI.Column(Space.S12,
-            PageHeader.Build("Discos", "Qué ocupa cada disco y qué ya tiene copia. Esta vista sólo lee: no borra ni mueve nada.", copy, add, piles));
+            PageHeader.Build(Loc.T("Discos"), Loc.T("Qué ocupa cada disco y qué ya tiene copia. Esta vista sólo lee: no borra ni mueve nada."), copy, add, piles));
 
         if (!state.Calls.IsLive)
         {
-            column.Children.Add(Banner.Build(BannerTone.Info, "La maqueta no analiza discos: el mapa de lo que ocupa cada carpeta sale del motor."));
+            column.Children.Add(Banner.Build(BannerTone.Info, Loc.T("La maqueta no analiza discos: el mapa de lo que ocupa cada carpeta sale del motor.")));
             foreach (var volume in state.Snapshot.Volumes) column.Children.Add(HomeView.Disk(volume));
-            if (state.Snapshot.Volumes.Count == 0) column.Children.Add(EmptyState.Build(Glyphs.Disk, "Sin discos registrados."));
+            if (state.Snapshot.Volumes.Count == 0) column.Children.Add(EmptyState.Build(Glyphs.Disk, Loc.T("Sin discos registrados.")));
             return (column, null);
         }
         if (DisksModel.Error.Length > 0)
             column.Children.Add(Banner.Build(BannerTone.Warning, DisksModel.Error, () => { DisksModel.Error = ""; DisksModel.Notify(); }));
         if (!DisksModel.Loaded)
         {
-            column.Children.Add(Loading("Leyendo los discos…"));
+            column.Children.Add(Loading(Loc.T("Leyendo los discos…")));
             return (column, null);
         }
         var targets = DisksModel.Targets;
         if (targets.Count == 0 || DisksModel.Target is not { } target)
         {
-            var settings = UI.Button("Ajustes", () => shell.OpenSettings("disks"));
+            var settings = UI.Button(Loc.T("Ajustes"), () => shell.OpenSettings("disks"));
             settings.HorizontalAlignment = HorizontalAlignment.Center;
-            column.Children.Add(UI.Column(0, EmptyState.Build(Glyphs.Disk, "Registra tus discos en Ajustes o añade una carpeta para ver qué ocupa."), settings));
+            column.Children.Add(UI.Column(0, EmptyState.Build(Glyphs.Disk, Loc.T("Registra tus discos en Ajustes o añade una carpeta para ver qué ocupa.")), settings));
             return (column, Footer(view));
         }
 
@@ -153,7 +154,7 @@ public static class DisksPage
             column.Children.Add(DiskViews.Summary(target, lens));
             if (DiskTargets.Role(target) != "archive" && !DiskTargets.ArchiveReady(targets))
                 column.Children.Add(UI.Row(Space.S4, UI.Icon("\uE9CE", 12, "muted"),
-                    UI.Text("Conecta y analiza tu disco de respaldo para saber qué ya tiene copia.", TextRole.Muted, 12)));
+                    UI.Text(Loc.T("Conecta y analiza tu disco de respaldo para saber qué ya tiene copia."), TextRole.Muted, 12)));
             column.Children.Add(Navigation(view, target));
 
             var rows = DiskRow.Of(tree);
@@ -181,7 +182,7 @@ public static class DisksPage
         }
         else if (DiskTargets.Indexed(target))
         {
-            column.Children.Add(Loading("Leyendo las carpetas…"));
+            column.Children.Add(Loading(Loc.T("Leyendo las carpetas…")));
         }
         else
         {
@@ -195,15 +196,15 @@ public static class DisksPage
     {
         var name = DiskTargets.Name(target);
         var online = DiskTargets.Online(target);
-        var title = online ? $"{name} aún no se ha analizado" : $"{name} está desconectado";
+        var title = online ? Loc.F("{0} aún no se ha analizado", name) : Loc.F("{0} está desconectado", name);
         var detail = J.B(target, "builtin")
-            ? "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo. Puede tardar varios minutos."
-            : online ? "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo."
-            : "Conéctalo para analizarlo. Después podrás consultarlo aunque esté guardado.";
+            ? Loc.T("Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo. Puede tardar varios minutos.")
+            : online ? Loc.T("Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo.")
+            : Loc.T("Conéctalo para analizarlo. Después podrás consultarlo aunque esté guardado.");
         var column = UI.Column(0, EmptyState.Build(Glyphs.Disk, $"{title}. {detail}"));
         if (online)
         {
-            var analyze = UI.Button("Analizar", () => DisksModel.Analyze(view.State, view.Shell), prominent: true, glyph: Glyphs.Refresh);
+            var analyze = UI.Button(Loc.T("Analizar"), () => DisksModel.Analyze(view.State, view.Shell), prominent: true, glyph: Glyphs.Refresh);
             analyze.HorizontalAlignment = HorizontalAlignment.Center;
             analyze.IsEnabled = !DisksModel.StorageRunning && !DisksModel.AnalysisRunning;
             column.Children.Add(analyze);
@@ -227,10 +228,10 @@ public static class DisksPage
             Content = crumbs, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled,
         };
-        var lens = LibraryKit.Segmented("Ver por",
+        var lens = LibraryKit.Segmented(Loc.T("Ver por"),
             [(DiskClasses.Safety, DiskClasses.LensTitle(DiskClasses.Safety)), (DiskClasses.Content, DiskClasses.LensTitle(DiskClasses.Content))],
             DisksModel.Lens, key => DisksModel.Lens = key);
-        ToolTipService.SetToolTip(lens, "Ver por");
+        ToolTipService.SetToolTip(lens, Loc.T("Ver por"));
         return UI.Columns((scroll, new GridLength(1, GridUnitType.Star)), (lens, GridLength.Auto));
     }
 
@@ -263,53 +264,53 @@ public static class DisksPage
             var label = UI.Text(DiskTargets.RunLabel(run, DisksModel.Targets), TextRole.Muted, 12);
             label.TextTrimming = TextTrimming.CharacterEllipsis;
             left.Children.Add(label);
-            if (DisksModel.OwnsRun) left.Children.Add(UI.Button("Cancelar", DisksModel.Cancel));
+            if (DisksModel.OwnsRun) left.Children.Add(UI.Button(Loc.T("Cancelar"), DisksModel.Cancel));
         }
         else if (DisksModel.AccumulationsRunning)
         {
             left.Children.Add(LibraryKit.Spinner());
-            left.Children.Add(UI.Text("Buscando acumulados…", TextRole.Muted, 12));
+            left.Children.Add(UI.Text(Loc.T("Buscando acumulados…"), TextRole.Muted, 12));
         }
         else if (target is { } shown)
         {
             if (J.B(shown, "observed") && !J.B(shown, "builtin"))
             {
                 var id = DiskTargets.Id(shown);
-                left.Children.Add(UI.Button("Olvidar carpeta", () => _ = ForgetAsync(state, shell, shown, id)));
+                left.Children.Add(UI.Button(Loc.T("Olvidar carpeta"), () => _ = ForgetAsync(state, shell, shown, id)));
             }
             // Not indexed and online, the page itself offers «Analizar».
             if (indexed || !online)
             {
-                var analyze = UI.Button("Analizar", () => DisksModel.Analyze(state, shell), glyph: Glyphs.Refresh);
+                var analyze = UI.Button(Loc.T("Analizar"), () => DisksModel.Analyze(state, shell), glyph: Glyphs.Refresh);
                 ToolTipService.SetToolTip(analyze, online
-                    ? "Vuelve a medir este disco y busca acumulados. Sólo lee nombres, tamaños y fechas; no abre archivos."
-                    : "Busca acumulados. El disco está desconectado: su mapa queda como está.");
+                    ? Loc.T("Vuelve a medir este disco y busca acumulados. Sólo lee nombres, tamaños y fechas; no abre archivos.")
+                    : Loc.T("Busca acumulados. El disco está desconectado: su mapa queda como está."));
                 left.Children.Add(analyze);
             }
             if (indexed)
             {
-                var reveal = UI.Button("Mostrar en el Explorador", () => DisksModel.Reveal(path), glyph: Glyphs.Folder);
+                var reveal = UI.Button(Loc.T("Mostrar en el Explorador"), () => DisksModel.Reveal(path), glyph: Glyphs.Folder);
                 reveal.IsEnabled = online;
                 left.Children.Add(reveal);
             }
         }
         if (target is { } work && role == "work" && path.Length > 0 && indexed)
         {
-            var backup = UI.Button("Respaldar…", () => Backup(state, shell, work, path));
-            var release = UI.Button("Revisar liberación…", () => ReleaseView.Open(state, shell, work, path));
+            var backup = UI.Button(Loc.T("Respaldar…"), () => Backup(state, shell, work, path));
+            var release = UI.Button(Loc.T("Revisar liberación…"), () => ReleaseView.Open(state, shell, work, path));
             backup.IsEnabled = release.IsEnabled = online && !state.Busy;
-            ToolTipService.SetToolTip(backup, "Abre Ingreso con esta carpeta como fuente: se respalda y se conserva.");
+            ToolTipService.SetToolTip(backup, Loc.T("Abre Ingreso con esta carpeta como fuente: se respalda y se conserva."));
             right.Children.Add(backup);
             right.Children.Add(release);
         }
         if (target is not null && indexed && role != "archive")
         {
             var ready = DiskTargets.ArchiveReady(DisksModel.Targets);
-            var compare = UI.Button("Comprobar", () => DisksModel.Compare(state, shell), prominent: true, glyph: "\uEA18");
+            var compare = UI.Button(Loc.T("Comprobar"), () => DisksModel.Compare(state, shell), prominent: true, glyph: "\uEA18");
             compare.IsEnabled = online && !DisksModel.StorageRunning && !state.Busy && ready;
             ToolTipService.SetToolTip(compare, ready
-                ? "Lee el contenido y lo compara con el respaldo; en una carpeta grande puede tardar horas. No modifica nada."
-                : "Conecta y analiza el disco de respaldo para comparar.");
+                ? Loc.T("Lee el contenido y lo compara con el respaldo; en una carpeta grande puede tardar horas. No modifica nada.")
+                : Loc.T("Conecta y analiza el disco de respaldo para comparar."));
             right.Children.Add(compare);
         }
         if (left.Children.Count == 0 && right.Children.Count == 0) return null;
@@ -319,8 +320,8 @@ public static class DisksPage
 
     static async Task ForgetAsync(AppState state, MainWindow shell, JsonNode target, string id)
     {
-        if (!await SkinDialog.ConfirmAsync(shell.Content.XamlRoot, "Olvidar carpeta",
-                $"{DiskTargets.Name(target)} deja de aparecer en Discos y su análisis se descarta. No se borra nada de la carpeta.", "Olvidar"))
+        if (!await SkinDialog.ConfirmAsync(shell.Content.XamlRoot, Loc.T("Olvidar carpeta"),
+                Loc.F("{0} deja de aparecer en Discos y su análisis se descarta. No se borra nada de la carpeta.", DiskTargets.Name(target)), Loc.T("Olvidar")))
             return;
         await DisksModel.ForgetFolderAsync(state, id);
     }

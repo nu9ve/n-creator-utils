@@ -8,6 +8,7 @@ using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
@@ -54,11 +55,11 @@ public static class ActivityPage
     static void Render()
     {
         if (current is not { } view) return;
-        var refresh = UI.Button("Actualizar", () => _ = ReloadAsync(), glyph: "\uE72C");
+        var refresh = UI.Button(Loc.T("Actualizar"), () => _ = ReloadAsync(), glyph: "\uE72C");
         refresh.IsEnabled = !loading;
         view.Header.Child = loading
-            ? PageHeader.Build("Actividad", "Operaciones recientes, su estado y lo que requiere atención", LibraryKit.Spinner(), refresh)
-            : PageHeader.Build("Actividad", "Operaciones recientes, su estado y lo que requiere atención", refresh);
+            ? PageHeader.Build(Loc.T("Actividad"), Loc.T("Operaciones recientes, su estado y lo que requiere atención"), LibraryKit.Spinner(), refresh)
+            : PageHeader.Build(Loc.T("Actividad"), Loc.T("Operaciones recientes, su estado y lo que requiere atención"), refresh);
         view.Notices.Child = notice is { } shown ? Banner.Build(shown.Tone, shown.Text, () => { notice = null; Render(); }) : null;
         view.Body.Child = Body(view);
     }
@@ -67,12 +68,12 @@ public static class ActivityPage
     {
         if (!view.State.Calls.IsLive) return EmptyState.Build("\uE946", LibraryKit.NoEngine);
         if (loadError is { } error && jobs.Count == 0) return EmptyState.Build("\uE7BA", error);
-        if (jobs.Count == 0) return loaded ? EmptyState.Build("\uE81C", "Sin actividad") : (UIElement)LibraryKit.Spinner(20);
+        if (jobs.Count == 0) return loaded ? EmptyState.Build("\uE81C", Loc.T("Sin actividad")) : (UIElement)LibraryKit.Spinner(20);
         var column = UI.Column(Space.S8);
         var waiting = jobs.Count(job => Jobs.NeedsAttention(job) && !J.B(job, "dismissed"));
-        column.Children.Add(SectionHeader.Build("Operaciones", jobs.Count));
+        column.Children.Add(SectionHeader.Build(Loc.T("Operaciones"), jobs.Count));
         if (waiting > 0)
-            column.Children.Add(UI.Text(waiting == 1 ? "1 operación requiere atención." : $"{waiting} operaciones requieren atención.", TextRole.Muted, 12));
+            column.Children.Add(UI.Text(Loc.Count(waiting, "{0} operación requiere atención.", "{0} operaciones requieren atención."), TextRole.Muted, 12));
         foreach (var job in jobs) column.Children.Add(Row(view, job));
         return column;
     }
@@ -87,12 +88,12 @@ public static class ActivityPage
         var updated = J.S(job, "updated_at");
         if (updated.Length > 0) text.Children.Add(UI.Text(Timestamps.Label(updated), TextRole.Muted, 12));
         if (Jobs.NeedsAttention(job) && J.B(job, "dismissed"))
-            text.Children.Add(UI.Text("Aviso descartado: Inicio ya no lo recuerda; se puede reanudar igual.", TextRole.Muted, 11));
+            text.Children.Add(UI.Text(Loc.T("Aviso descartado: Inicio ya no lo recuerda; se puede reanudar igual."), TextRole.Muted, 11));
         if (Jobs.RepeatsOnResume(job))
-            text.Children.Add(UI.Text("Reanudar fallaría igual: el origen o el plan cambió desde que se planeó. Vuelve a ingresar desde el origen.", TextRole.Muted, 11));
+            text.Children.Add(UI.Text(Loc.T("Reanudar fallaría igual: el origen o el plan cambió desde que se planeó. Vuelve a ingresar desde el origen."), TextRole.Muted, 11));
         if (Jobs.Running(job) || resuming == id) text.Children.Add(Progress(job));
 
-        var details = LibraryKit.IconButton(expanded.Contains(id) ? "\uE70E" : "\uE70D", "Detalles", () =>
+        var details = LibraryKit.IconButton(expanded.Contains(id) ? "\uE70E" : "\uE70D", Loc.T("Detalles"), () =>
         {
             if (!expanded.Remove(id)) expanded.Add(id);
             Render();
@@ -114,19 +115,19 @@ public static class ActivityPage
         var row = UI.Row(Space.S8);
         if (resuming == id && resumeCancel is { } cancel)
         {
-            row.Children.Add(UI.Button("Pausar", () => cancel.Cancel(), glyph: "\uE769"));
+            row.Children.Add(UI.Button(Loc.T("Pausar"), () => cancel.Cancel(), glyph: "\uE769"));
         }
         else if (Jobs.Resumable(job))
         {
-            var resume = UI.Button("Reanudar", () => _ = ResumeAsync(job), prominent: Jobs.NeedsAttention(job), glyph: "\uE768");
+            var resume = UI.Button(Loc.T("Reanudar"), () => _ = ResumeAsync(job), prominent: Jobs.NeedsAttention(job), glyph: "\uE768");
             resume.IsEnabled = resuming is null;
-            if (resuming is not null) ToolTipService.SetToolTip(resume, "Otra operación se está reanudando.");
+            if (resuming is not null) ToolTipService.SetToolTip(resume, Loc.T("Otra operación se está reanudando."));
             row.Children.Add(resume);
         }
         if (Jobs.NeedsAttention(job) && resuming != id)
         {
             var dismissed = J.B(job, "dismissed");
-            row.Children.Add(UI.Button(dismissed ? "Volver a avisar" : "Descartar aviso", () => _ = DismissAsync(job, !dismissed),
+            row.Children.Add(UI.Button(dismissed ? Loc.T("Volver a avisar") : Loc.T("Descartar aviso"), () => _ = DismissAsync(job, !dismissed),
                 glyph: dismissed ? "\uEA8F" : "\uE7ED"));
         }
         return row;
@@ -170,19 +171,19 @@ public static class ActivityPage
         }
         var state = Jobs.State(job);
         var recorded = J.S(job, "recorded_state");
-        column.Children.Add(UI.Text(recorded.Length > 0 ? $"Estado: {state} (registrado: {recorded})" : $"Estado: {state}", TextRole.Muted, 12));
-        var identifier = UI.Text($"ID: {id}", TextRole.Mono, 11);
+        column.Children.Add(UI.Text(recorded.Length > 0 ? Loc.F("Estado: {0} (registrado: {1})", state, recorded) : Loc.F("Estado: {0}", state), TextRole.Muted, 12));
+        var identifier = UI.Text(Loc.F("ID: {0}", id), TextRole.Mono, 11);
         identifier.IsTextSelectionEnabled = true;
         column.Children.Add(identifier);
         if (Jobs.Resumable(job))
         {
             var command = $"nu9ve media resume {id}";
-            column.Children.Add(UI.Button("Copiar comando para reanudar", () =>
+            column.Children.Add(UI.Button(Loc.T("Copiar comando para reanudar"), () =>
             {
                 var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
                 package.SetText(command);
                 Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-                notice = (BannerTone.Info, $"Copiado: {command}");
+                notice = (BannerTone.Info, Loc.F("Copiado: {0}", command));
                 Render();
             }, glyph: "\uE8C8"));
         }
@@ -262,7 +263,7 @@ public static class ActivityPage
                 ["progress_id"] = $"nuun-resume-{Guid.NewGuid():N}",
             }, cancellation.Token);
             var state = J.S(answer, "state");
-            notice = (BannerTone.Success, state.Length > 0 ? $"Reanudado: {Jobs.StateLabel(state)}." : "Operación reanudada.");
+            notice = (BannerTone.Success, state.Length > 0 ? Loc.F("Reanudado: {0}.", Jobs.StateLabel(state)) : Loc.T("Operación reanudada."));
         }
         catch (OperationCanceledException) { notice = (BannerTone.Info, Jobs.Explain("cancelled", "")); }
         catch (EngineFailure failure)
