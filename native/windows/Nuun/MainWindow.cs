@@ -13,6 +13,8 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.Engine;
 using Nuun.Core.Shell;
 using Nuun.Pages;
+using Nuun.Pages.FlowRun;
+using Nuun.Platform;
 using Nuun.Settings;
 using Nuun.Ui;
 using Windows.System;
@@ -52,9 +54,16 @@ public sealed partial class MainWindow : Window
     string page = "home";
     IngestView? ingest;
     ProcessingView? processing;
+    RunProcessingView? runProcessing;
     SettingsWindow? settings;
     WindowMode before = WindowMode.Full;
     bool processingDetails;
+    // W3: what Ingreso shows while a run of «Poner al día» is open (the run, or Elegir over Ingreso), the badge drawn,
+    // and the cards seen, so a new disk brings back what «Ahora no» hid.
+    (bool Open, string? Choosing) runView;
+    int badge = -1;
+    int cardsSeen;
+    readonly Border choosingBar = new();
 
     /// <summary>The top-level tabs, in the Mac's order (`Route`). Biblioteca has no key of its own: ⌘3–⌘5 go to its subtabs.</summary>
     static readonly (string Id, string Label, string Glyph, string? Shortcut, string AccessKey)[] Tabs =
@@ -119,6 +128,7 @@ public sealed partial class MainWindow : Window
         };
         root.SizeChanged += (_, e) => Fit(e.NewSize.Width);
         State.PropertyChanged += (_, e) => OnState(e.PropertyName);
+        CatchUpState.Changed += () => DispatcherQueue.TryEnqueue(OnCatchUp);
         Activated += (_, e) => ingest?.SetActive(e.WindowActivationState != WindowActivationState.Deactivated);
         // The last frame of the mode on screen, for the next time it opens (windows-app-v1 §2).
         AppWindow.Closing += (_, _) => { RememberFrame(State.Mode); settings?.Close(); };
@@ -222,7 +232,8 @@ public sealed partial class MainWindow : Window
     {
         navigation.Children.Clear();
         navLabels.Clear();
-        var attention = State.Attention;
+        var attention = Attention;
+        badge = attention;
         foreach (var tab in Tabs)
         {
             var label = new TextBlock { Text = tab.Label, VerticalAlignment = VerticalAlignment.Center };
@@ -235,7 +246,11 @@ public sealed partial class MainWindow : Window
             AutomationProperties.SetName(toggle, name);
             UI.Describe(toggle, tab.Label, tab.Shortcut);
             var id = tab.Id;
-            toggle.Click += (_, _) => Navigate(id);
+            toggle.Click += (_, _) =>
+            {
+                if (id != page) Sounds.Play(SoundCue.TabMove);
+                Navigate(id);
+            };
             navigation.Children.Add(toggle);
         }
         // Mac: only the full window has tabs; compact and processing show the step or the run instead.
@@ -266,6 +281,12 @@ public sealed partial class MainWindow : Window
         UpdateSubtitle();
         Fit(root.ActualWidth);
     }
+
+    /// <summary>
+    /// Inicio's badge, the Mac's count (`attentionCount`): cards with something to suggest, Stalker waiting, jobs that need
+    /// the person and closeouts to release. Until «Poner al día» has read, the snapshot's own count.
+    /// </summary>
+    int Attention => !State.Engine.IsFixture && CatchUpState.Loaded ? CatchUpState.Attention : State.Attention;
 
     static Border AttentionBadge(int count)
     {
@@ -405,8 +426,12 @@ public sealed partial class MainWindow : Window
         UpdateSubtitle();
         ingest = null;
         processing = null;
+        runProcessing = null;
+        runView = (CatchUpState.Run is not null, CatchUpState.Run?.Choosing);
         UIElement view = page switch
         {
+            "ingest" when State.Mode == WindowMode.Full && CatchUpState.Run is { Choosing: null } => FlowRunView.Build(State, this),
+            "ingest" when State.Mode == WindowMode.Full && CatchUpState.Run is { Choosing: not null } => Choosing(),
             "ingest" => (ingest = new IngestView(State, this)).Root,
             "flows" => FlowsView.Build(State),
             "library" => LibraryView.Build(State, this),
@@ -432,11 +457,70 @@ public sealed partial class MainWindow : Window
         else Navigate(page);
     }
 
-    /// <summary>«Poner al día…» outside the full window: its place is Inicio, in the full window (W3 brings the run).</summary>
+    /// <summary>«Poner al día…» outside the full window: the run with what is checked, in Ingreso, in the full window.</summary>
     void CatchUp()
     {
-        page = "home";
-        SetMode(WindowMode.Full);
+        if (CatchUpState.Run is null) CatchUpState.StartCatchUp(State);
+        page = "ingest";
+        if (State.Mode == WindowMode.Full) Navigate("ingest");
+        else SetMode(WindowMode.Full);
+    }
+
+    /// <summary>
+    /// Elegir inside the run: Ingreso as it is, under a bar with «Volver al recorrido» and «Agregar al recorrido» (the plan
+    /// Ingreso reviewed joins the run under the step being chosen).
+    /// </summary>
+    UIElement Choosing()
+    {
+        ingest = new IngestView(State, this);
+        Detach(choosingBar);
+        DrawChoosingBar();
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(choosingBar);
+        var view = ingest.Root;
+        Grid.SetRow((FrameworkElement)view, 1);
+        grid.Children.Add(view);
+        return grid;
+
+        static void Detach(FrameworkElement element)
+        {
+            if (element.Parent is Panel panel) panel.Children.Remove(element);
+        }
+    }
+
+    void DrawChoosingBar()
+    {
+        if (CatchUpState.Run is not { Choosing: { } id } run) { choosingBar.Child = null; return; }
+        var title = CatchUpState.StepItems().FirstOrDefault(i => i.Id == id)?.Title ?? run.Title;
+        var back = UI.Button("Volver al recorrido", () => CatchUpState.ReturnToRun(this), glyph: Glyphs.Up);
+        var add = UI.Button("Agregar al recorrido", () => _ = CatchUpState.AddChosenPlanAsync(State, this), prominent: true, glyph: Glyphs.Add);
+        add.IsEnabled = State.Plan?.Document is { Length: > 0 } && !State.Busy && !CatchUpState.Updating;
+        var line = UI.Text(add.IsEnabled
+            ? $"Elegir · {title}: el plan está revisado. «Agregar al recorrido» lo lleva a Revisar."
+            : $"Elegir · {title}: elige la fuente y revisa su plan; luego «Agregar al recorrido».", TextRole.Muted, 12);
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.VerticalAlignment = VerticalAlignment.Center;
+        var row = UI.Columns((UI.Row(Space.S8, UI.Icon(Glyphs.CatchUp, 14, "accentText"), line), new GridLength(1, GridUnitType.Star)),
+            (UI.Row(Space.S8, back, add), GridLength.Auto));
+        var gutter = WindowLayout.Gutter(root.ActualWidth > 0 ? root.ActualWidth : 1180);
+        choosingBar.Margin = new Thickness(gutter, Space.S8, gutter, 0);
+        choosingBar.Child = UI.Surface(SurfaceKind.Well, row, Space.S8);
+        AutomationProperties.SetName(choosingBar, "Recorrido «Poner al día»: elegir");
+    }
+
+    /// <summary>
+    /// «Poner al día» changed: the badge when its count moved, Ingreso when the run opened, closed or went to Elegir, and
+    /// the processing view when Aplicar started while the window was already there.
+    /// </summary>
+    void OnCatchUp()
+    {
+        if (Attention != badge) BuildBar();
+        var now = (CatchUpState.Run is not null, CatchUpState.Run?.Choosing);
+        if (State.Mode == WindowMode.Full && page == "ingest" && now != runView) Navigate("ingest");
+        else if (runView.Choosing is not null) DrawChoosingBar();
+        if (State.Mode == WindowMode.Processing && CatchUpState.Run is { Stage: RunStage.Applying } && runProcessing is null) ShowProcessing();
     }
 
     void OnState(string? property)
@@ -447,6 +531,10 @@ public sealed partial class MainWindow : Window
                 ShowBanners();
                 break;
             case nameof(AppState.Snapshot):
+                var cards = (State.LiveCards ?? State.Snapshot.Cards).Count;
+                if (cards > cardsSeen) CatchUpState.ForgetHidden();
+                cardsSeen = cards;
+                if (CatchUpState.Run is not { Stage: RunStage.Applying }) _ = CatchUpState.RefreshAsync(State);
                 BuildBar();
                 if (State.Mode == WindowMode.Full && page is "home" or "library" or "flows") Navigate(page);
                 else if (page == "ingest" || State.Mode == WindowMode.Compact) ingest?.Rebuild();
@@ -463,7 +551,7 @@ public sealed partial class MainWindow : Window
                 if (property == nameof(AppState.Busy)) BuildBar();
                 UpdateSubtitle();
                 if (State.Mode == WindowMode.Processing) processing?.Update();
-                else if (page == "ingest") ingest?.Rebuild();
+                else if (page == "ingest") { ingest?.Rebuild(); if (runView.Choosing is not null) DrawChoosingBar(); }
                 else if (property == nameof(AppState.Step)) Navigate("ingest");
                 break;
         }
@@ -566,11 +654,23 @@ public sealed partial class MainWindow : Window
         AppPreferences.SetFrame(mode, (AppWindow.Position.X, AppWindow.Position.Y, size.Width, size.Height));
     }
 
+    /// <summary>The run of «Poner al día» while it applies (its own record), else the ingest's progress.</summary>
     void ShowProcessing()
     {
         ingest = null;
-        processing = new ProcessingView(State, this, processingDetails);
-        body.Child = processing.Root;
+        processing = null;
+        runProcessing = null;
+        if (CatchUpState.Run is { Stage: RunStage.Applying } run)
+        {
+            run.ProcessingDetails = processingDetails;
+            runProcessing = new RunProcessingView(this, processingDetails);
+            body.Child = runProcessing.Root;
+        }
+        else
+        {
+            processing = new ProcessingView(State, this, processingDetails);
+            body.Child = processing.Root;
+        }
         UpdateSubtitle();
     }
 
@@ -628,6 +728,7 @@ public sealed partial class MainWindow : Window
                 Navigate("ingest");
                 return true;
             case "ingest.cancel":
+                if (CatchUpState.Run is { Stage: RunStage.Applying }) { CatchUpState.Stop(); return true; }
                 if (!State.Busy) return Unavailable(id);
                 State.Cancel();
                 return true;
