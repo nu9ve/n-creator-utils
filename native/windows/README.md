@@ -1,17 +1,19 @@
 # nüün para Windows
 
-Cliente WinUI 3 de nüün. Con el motor de Rust junto a la app, lee los discos de este PC, registra destinos y hace el ingreso completo: planea (`plan_document`), respalda con verificación (`apply`), pausa en un punto recuperable y reanuda (`resume`). Sin el motor, o con `--maqueta`, muestra datos ficticios rotulados como maqueta. **Aún no se probó con una SD ni un disco USB reales** (paso 4 de la fase A en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/history/plan-2026-10_2026-12-17.md#motor-en-rust--ruta)). Reglas: [windows-app-v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) · guía y aprendizajes: [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md) · estado: [STATUS](../../docs/STATUS.md).
+Cliente WinUI 3 de nüün, que se está igualando con la app de Mac por fases ([plan de paridad](../../docs/features/windows-parity.md), con el estado por fase en su §0). Con el motor de Rust junto a la app lee los discos de este PC y hace el ingreso completo: planea (`plan_document`), respalda con verificación (`apply`), pausa en un punto recuperable y reanuda (`resume`). Sin el motor, o con `--maqueta`, muestra datos ficticios rotulados como maqueta.
+
+**Estado, 18 dic:** los lotes 1 y 2 del plan **compilan** en el PC: el motor con `clippy -D warnings`, y el cliente, las pruebas y el Setup con 0 errores y 0 avisos. Pero **nada de esos lotes se abrió en ventana ni se probó**: no corrió ninguna prueba y nada tocó una SD, un disco USB, el área de notificación ni un aviso reales. La última evidencia ejecutada en Windows es del 16 nov: el ingreso de carpetas locales en una raíz de QA y las pruebas C# contra el binario. Reglas: [windows-app-v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) · guía y aprendizajes: [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md) · estado: [STATUS](../../docs/STATUS.md).
 
 | Proyecto | Contenido | Depende de |
 | --- | --- | --- |
 | `Nu9ve.Core`, `Nu9ve.WinUI` | La base de Windows de la suite, desde la copia fijada en [`vendor/nu9ve-core/windows`](../../vendor/nu9ve-core/windows). No se edita aquí: el cambio va a `nu9ve/core` y se sincroniza. Compila en `vendor/.nu9ve-core-build/` | Windows App SDK |
-| `Nuun.Core` | Lo propio de nüün: su identidad de tema (`Theme/NuunTheme.cs`: ámbar, presets suizos, Cristal y Gótico, textos de Apariencia), transporte JSON con `rpc-serve` y trabajadores `rpc`, DTOs (plan revisado, progreso desde `job`), maqueta (`Fixtures/*.json` con la forma real de `snapshot` y `recipe`), catálogo de atajos, modos de ventana | `Nu9ve.Core` |
-| `Nuun` | La ventana: Inicio, Ingreso (Entrada → Flujo → Resultado), Flujos, Biblioteca (Proyectos, Archivos, Bandeja, Discos, Controladores, Actividad), Acerca de; Ajustes en su propia ventana; piezas comunes en `Ui/` (`PageHeader`, `SectionHeader`, `EmptyState`, `Banner`, `ActionFooter`, `SkinDialog`, `Space`, `Glyphs`) | todo lo anterior |
-| `Nuun.Setup` | `NuunSetup.exe`: instalador con identidad (forma de SD, skins, `PackageManager`, `--quiet`) | `Nu9ve.WinUI`, `Nuun.Core` |
-| `Nuun.Core.Tests` | 38 pruebas: la identidad de tema de nüün (su ámbar, presets en cada skin y superficie), atajos, ventana, transporte, maqueta y contrato con el motor de Rust, incluido el ingreso de una carpeta temporal con pausa y reanudación. La matriz de contraste, los vectores y el instalador se prueban en `nu9ve/core` (`windows/Nu9ve.Core.Tests`) | `Nuun.Core` |
+| `Nuun.Core` | Lo propio de nüün sin WinUI, y por eso probable: identidad de tema (`Theme/NuunTheme.cs`), transporte con `rpc-serve` y trabajadores `rpc` (`Engine/`), catálogo de atajos y modos de ventana (`Shell/`), lógica de Ingreso (`Ingest/`), de «Poner al día» (`CatchUp/`) y de Biblioteca (`Library/`), y la maqueta (`Fixtures/`) | `Nu9ve.Core` |
+| `Nuun` | La ventana (`MainWindow`), sus páginas (`Pages/`: Inicio, Ingreso, el recorrido de «Poner al día» en `FlowRun/`, Flujos, Biblioteca, Acerca de), Ajustes en su propia ventana (`Settings/`), las piezas comunes (`Ui/`) y lo del sistema (`Platform/`: área de notificación, avisos, barra de tareas, sonidos, `nuun://`) | todo lo anterior |
+| `Nuun.Setup` | `NuunSetup.exe`: instalador con identidad (forma de SD, skins, `PackageManager`, `--package`, `--quiet`) | `Nu9ve.WinUI`, `Nuun.Core` |
+| `Nuun.Core.Tests` | La identidad de tema, atajos, ventana, transporte, maqueta y el contrato con el motor de Rust, incluido el ingreso de una carpeta temporal con pausa y reanudación. Las de contrato se omiten sin `nuun-engine.exe`. La matriz de contraste, los vectores y el instalador se prueban en `nu9ve/core` | `Nuun.Core` |
 | `Package` | Plantilla del manifiesto MSIX (`app.nu9ve.media`, la misma identidad que en Mac) | — |
 
-Mismo stack y versiones que nove (`.NET 10`, Windows App SDK 1.8.260921001, xUnit 2.9.3); no se añadió ningún paquete nuevo.
+Mismo stack y versiones que nove (.NET 10, Windows App SDK 1.8.260921001, xUnit 2.9.3); no se añadió ningún paquete nuevo.
 
 ## Compilar, probar y abrir
 
@@ -21,29 +23,87 @@ dotnet build native\windows\Nuun -c Debug
 $env:NUUN_QA_ROOT = "$env:TEMP\nuun-qa\lib"; native\windows\Nuun\bin\Debug\net10.0-windows10.0.22000.0\win-x64\Nuun.exe
 ```
 
-Con `NUUN_QA_ROOT` las preferencias de la ventana van bajo esa raíz y cada ejecución es una instancia aparte. Sin ella, Debug guarda en `%LOCALAPPDATA%\nuun\Desarrollo`. Argumentos: `--page ingest|flows|library|about` (o `settings`, que abre la ventana de Ajustes), `--skin glass|classicMac|win9x|terminal|gothic` (sólo con raíz de QA), `--mode compact|full|processing` (`--compact` sigue valiendo) y `--maqueta` (datos ficticios aunque el motor de Rust esté junto a la app; sin ella, la ventana muestra los datos reales de este PC y no simula respaldos).
+Con `NUUN_QA_ROOT`, las preferencias de la ventana van bajo esa raíz y cada ejecución es una instancia aparte, sin área de notificación, sonidos ni registro de `nuun://`. Sin ella, Debug guarda en `%LOCALAPPDATA%\nuun\Desarrollo`. Argumentos:
+- `--page ingest|flows|library|about`, o `settings` para abrir la ventana de Ajustes;
+- `--skin glass|classicMac|win9x|terminal|gothic`, sólo con raíz de QA;
+- `--mode compact|full|processing` (`--compact` sigue valiendo);
+- `--maqueta`: datos ficticios aunque el motor esté junto a la app. Sin ella, la ventana muestra los datos reales de este PC y no simula respaldos;
+- un enlace `nuun://show?view=…` como primer argumento, que abre donde apunta.
 
-Motor de Rust: si `engine\target\debug\nuun-engine.exe` existe al compilar, se copia junto a la app (`engine\nuun-engine.exe`). La ventana lee por un `rpc-serve` persistente; cada escritura (`register_volume`, `discover`, `plan_document`, `apply`, `resume`) corre en su propio proceso `rpc`, como en la Mac. Ver [engine](../../engine/README.md#desde-la-ventana-de-windows). Las páginas piden al motor por nombre con `state.Calls` (`IEngineCalls`): las lecturas van al `rpc-serve`, las que éste no contesta (`ONCE_READS`) a un `rpc` de una vez, y cada escritura a su propio `rpc`. Ajustes → Diagnóstico dice qué método contestó cuál. No hay rama de Python: el motor es sólo el de Rust.
+**Motor de Rust.** Si `engine\target\debug\nuun-engine.exe` existe al compilar, se copia junto a la app (`engine\nuun-engine.exe`). La ventana lee por un `rpc-serve` persistente y cada escritura corre en su propio proceso `rpc`, como en la Mac. Las páginas piden al motor por nombre con `state.Calls` (`IEngineCalls`):
+- las lecturas van al `rpc-serve`;
+- las que éste no contesta (`ONCE_READS`) van a un `rpc` de una vez;
+- cada escritura va a su propio `rpc` con el `OneShotWorker` del core.
 
-## Ingreso con el motor real
-
-- **Fuente:** una tarjeta montada que el motor lista, u «Otra carpeta…» (selector del sistema o ruta escrita). Una carpeta se respalda y se conserva: sólo se libera la raíz de una tarjeta montada.
-- **Destinos:** los registrados y en línea, por papel. Sin disco de trabajo, el plan es de sólo respaldo y se confirma **en cada operación**: la casilla se reinicia al elegir otra fuente o empezar otra ingesta. Si hay un disco de trabajo registrado pero desconectado, la copia para editar queda `pending`; si no hay ninguno, `skipped`.
-- **Revisar plan:** `plan_document`. Flujo muestra el plan del motor por unidad; la ventana no calcula nada. Cambiar fuente, destinos u opciones invalida el plan.
-- **Respaldar:** `apply` con el documento y el digest revisados, sin cambios. Resultado lee `job` cada medio segundo y muestra la medida global del motor (`overall_done`/`overall_total`), el archivo en curso y el registro.
-- **Pausar:** cada trabajador `rpc` corre con el `OneShotWorker` del core: dentro de un Job Object, con `NUUN_CANCEL_FILE` (ruta absoluta que la ventana crea para cancelar). El motor se detiene en el siguiente punto recuperable, anota el job `paused` y responde `cancelled`; si no termina dentro del plazo de gracia (10 s), `TerminateJobObject` lo corta y la ventana lo dice (`worker_terminated`). Lo verificado queda.
-- **Reanudar:** en Resultado tras una pausa o un error, y en Biblioteca → Actividad para los jobs `paused` o `failed` y los cortados a media copia, también después de cerrar la app o de que muera el trabajador. Lo ya verificado no se vuelve a leer.
+Ajustes → Diagnóstico dice qué método contestó cuál. No hay rama de Python. Ver [engine](../../engine/README.md#desde-la-ventana-de-windows).
 
 ## La ventana
 
-- **Modos** (como la Mac): completo, compacto (sólo Ingreso, encima de las demás) y `processing` (480×360, crece a 640 de alto con «Detalles»), listo para «Poner al día» del siguiente lote. Cada modo recuerda su marco y lo restaura sólo dentro de un monitor presente; si no, toma su lugar por omisión.
-- **Barra:** pestañas con insignia de pendientes en Inicio, sólo íconos bajo 900 px; discos registrados como fichas que ceden antes que las pestañas; la acción larga en curso con su Cancelar; «Poner al día…» fuera del modo completo.
-- **Atajos** (los de la Mac, con Ctrl): 1 Inicio, 2 Ingreso, 3 Archivos, 4 Actividad, 5 Discos, 6 Flujos, `\` modo, N nueva ingesta, O elegir fuente, E expulsar, [ y ] pasos, R revisar plan, Enter aplicar, . cancelar, «,» Ajustes, / todos los atajos.
-- **Ajustes:** ventana propia (Ctrl+,), recuerda la sección. Perfiles, Discos, Suite, Cuenta, Conversaciones, Ingreso, Capturas, Respaldos del catálogo, Apariencia, Idioma y Diagnóstico, en el orden de la Mac. Suite y Cuenta dicen que el agente de la suite todavía no corre en Windows.
+- **Modos**, como en la Mac:
+  - completo;
+  - compacto: el importador rápido, sólo Ingreso y encima de las demás;
+  - `processing`: 480×360, crece a 640 de alto con «Detalles», mientras «Poner al día» aplica.
 
-CI: el job manual `windows-client` de [checks](../../.github/workflows/checks.yml) (sólo `workflow_dispatch`) compila el motor y luego prueba y compila este cliente en `windows-2025`.
+  Cada modo recuerda su marco, también al salir desde el área de notificación, y lo restaura sólo dentro de un monitor presente.
+- **Barra:**
+  - marca y pestañas Inicio, Ingreso, Flujos y Biblioteca, con el badge de pendientes en Inicio y sólo íconos bajo 900 px;
+  - un chip por disco registrado, que cede antes que las pestañas;
+  - la acción larga en curso con su Cancelar;
+  - «Poner al día…» fuera del modo completo;
+  - Atajos, Ajustes y el cambio de modo.
 
-Los vectores de tema compartidos se regeneran en `nu9ve/core` ([windows/README](../../vendor/nu9ve-core/windows)), no aquí.
+  Macintosh y Windows 9x van en dos filas, bajo su caption.
+- **Inicio:** mosaico de dos columnas con divisor recordado.
+  - A la izquierda, los paneles con algo que hacer: Stalker, Finales, Tandas (sólo lectura), Conversaciones y Código.
+  - A la derecha, «Poner al día» y Notas rápidas.
+  - El recorrido Elegir · Revisar · Aplicar · Resultado se abre en Ingreso.
+- **Ingreso:** los cinco pasos de la Mac (Fuente y proyecto → Contenido → Destinos → Revisar → Copiar), agrupados como Entrada → Flujo → Resultado:
+  - miniaturas, selección múltiple y asignación por unidad (proyecto, perfil, cámara, descartar, «+ Edición»);
+  - `ProjectPicker` con fijados y la tabla del plan con los destinos reales;
+  - expulsar la SD.
+
+  Al conectar una tarjeta se abre el importador rápido.
+- **Flujos:** barra de 210 con los diez flujos. Por flujo: la tubería de la receta, lo pendiente, discos y qué sigue. Finales con sus carpetas, y «Lo que falta» detrás del interruptor de Diagnóstico.
+- **Biblioteca, seis subpestañas en el orden de la Mac:**
+  - **Proyectos:** Medios y Código, en lista o cuadrícula;
+  - **Archivos:** respaldos, copiar al SSD, restaurar y exportar;
+  - **Bandeja:** filtros, detalle con audio, etiquetas y borrado confirmado;
+  - **Discos:** el mapa del motor por disco y carpeta;
+  - **Controladores:** espera al agente de la suite;
+  - **Actividad:** jobs, reanudar y descartar avisos.
+- **Ajustes:** ventana propia (Ctrl+,) que recuerda la sección y sigue el tema de la principal. Tiene las once secciones de la Mac, en su orden: Perfiles, Discos, Suite, Cuenta, Conversaciones, Ingreso, Capturas, Respaldos del catálogo, Apariencia, Idioma y Diagnóstico. Suite y Cuenta dicen que el agente de la suite todavía no corre en Windows. Se cierra cuando la ventana principal se oculta en el área de notificación.
+- **Atajos** (los de la Mac, con Ctrl):
+  - 1 Inicio, 2 Ingreso, 3 Archivos, 4 Actividad, 5 Discos, 6 Flujos;
+  - `\` cambia de modo, F11 pantalla completa;
+  - N nueva ingesta, O elegir fuente, E expulsar;
+  - [ y ] cambian de paso, R revisa el plan, Enter lo aplica, «.» cancela;
+  - «,» abre Ajustes, / muestra todos los atajos y F1 la ayuda;
+  - Ctrl+Alt+S silencia los sonidos.
+
+  Todos salen de `Nuun.Core/Shell/ShortcutCatalog.cs`.
+
+## Sistema
+
+- **Área de notificación:** el ícono de nüün con el menú de la Mac. Abrir nüün…, Importador rápido…, Cancelar operación, Ajustes…, Silenciar sonidos y Salir. Marca «…» mientras algo corre y «•» cuando algo espera a la persona.
+- **Cerrar, pausar y salir son cosas distintas:**
+  - la X oculta la ventana si hay trabajo en curso o si Ajustes → «Seguir en el área de notificación» está encendido; el trabajo sigue y su final llega como aviso;
+  - «Salir» pausa una copia en un punto recuperable y después cierra.
+- **Avisos** (`AppNotificationManager`), hasta 30 por hora. Un clic lleva al lugar exacto, aunque nüün esté cerrada: activación COM en el MSIX.
+- **Barra de tareas:** el progreso de la copia y de «Poner al día» en el botón de la app (`ITaskbarList3`).
+- **Sonidos por gesto y por skin**, con volumen y mezcla en Ajustes → Apariencia. **El paquete de sonidos no está:** sin `Assets\sounds\<voz>\*.wav` no suena nada.
+- **`nuun://show?view=…`** (nu9ve-mcp-v1 §2, como `ShowInApp.swift`):
+  - vistas `home`, `ingest`, `flows`, `projects`, `files`, `disks`, `controllers`, `activity` y `settings`;
+  - `query` en proyectos y archivos, `target` y `path` en discos, y `note` (la frase del agente, que se muestra tal cual y nunca se sigue).
+
+  Mientras «Poner al día» aplica, la ventana sólo pasa al frente. Con paquete, el protocolo lo declara el MSIX. Sin paquete, la app lo registra al abrir para este usuario en `HKCU\Software\Classes\nuun`, apuntando a su propio `Nuun.exe`; no pisa un `nuun` que abra otro programa. Para quitarlo, se borra esa clave.
+- **Accesibilidad** (windows-app-v1 §3, §4 y §10):
+  - cada botón de sólo ícono tiene nombre para Narrador y tooltip;
+  - con Alt, la barra muestra sus letras fijas: I Inicio, N Ingreso, F Flujos, B Biblioteca, P Poner al día, T Atajos, A Ajustes, M modo y X Cancelar. Los botones del pie de cada página toman la primera letra libre de su nombre (`Ui/AccessKeys.cs`);
+  - las pestañas son un solo tab stop y se recorren con las flechas;
+  - en alto contraste todo usa los colores del sistema;
+  - con «Efectos de animación» apagado, la animación de copia no corre, y el cambio de modo es instantáneo.
+
+  **Nada de esto se revisó a mano** con Narrador, alto contraste ni escalas de 125/150/200 %.
 
 ## QA visual
 
@@ -52,19 +112,59 @@ powershell -File scripts\windows\qa-skins.ps1 -Out "$env:TEMP\nuun-qa\shots"
 powershell -File scripts\windows\qa-skins.ps1 -Skins win9x -Pages ingest -Compact
 ```
 
-Cada skin × página se captura en una raíz temporal que se borra al terminar. `scripts\windows\ui-invoke.ps1 -ProcessId <pid> -List` recorre el árbol de UI Automation (el de Narrador) y `-Name "Revisar plan"` invoca un control. Las capturas sirven para revisar a mano: no reemplazan las del README ([capturas del producto](../../docs/development.md#capturas-del-producto)).
+Cada skin × página se captura en una raíz temporal que se borra al terminar. `scripts\windows\ui-invoke.ps1 -ProcessId <pid> -List` recorre el árbol de UI Automation (el de Narrador), y `-Name "Revisar plan"` invoca un control. Las capturas sirven para revisar a mano: no reemplazan las del README ([capturas del producto](../../docs/development.md#capturas-del-producto)).
+
+CI: el job manual `windows-client` de [checks](../../.github/workflows/checks.yml) (sólo `workflow_dispatch`) compila el motor y luego prueba y compila este cliente en `windows-2025`.
 
 ## Paquete y Setup
 
 ```powershell
 powershell -File scripts\windows\package-msix.ps1 -NoSign
-native\windows\Nuun.Setup\bin\Debug\net10.0-windows10.0.22000.0\win-x64\NuunSetup.exe
+powershell -File scripts\windows\package-msix.ps1 -Sign -Setup
+dist\windows\setup\NuunSetup.exe --package dist\windows\nuun-<versión>-x64.msix
 ```
 
-`-NoSign` publica, arma el MSIX y valida el manifiesto con `makeappx`, sin tocar certificados. `-Sign` crea, si falta, el certificado de desarrollo en `CurrentUser\My` y firma. Confiar en ese certificado requiere un paso aparte como administrador, que no está automatizado aquí. Sin `--package`, el Setup es una demostración rotulada: `--package dist\windows\nuun-<v>-x64.msix` instala de verdad y `--quiet` lo hace sin ventana (códigos 0/1/2/3).
+`package-msix.ps1` hace esto:
+1. Compila el motor (`cargo --release`) y publica el cliente en `dist\windows\stage`.
+2. Llena el manifiesto: identidad, protocolo `nuun://` y avisos con activación COM.
+3. Arma el MSIX con el `makeappx` del Windows SDK más nuevo que encuentre.
+
+Detalles:
+- **Versión:** `<Version de Directory.Build.props>.<revisión>`. La revisión sólo sube: la última queda en `dist\windows\last-revision.txt`, y un `-Revision` menor o igual se rechaza, porque Windows no instala encima la misma versión ni una menor.
+- **Firma:** `-NoSign` sólo valida el paquete. `-Sign` firma con el certificado de desarrollo `CN=nu9ve dev (local)`: lo crea en `CurrentUser\My` si falta y deja su parte pública en `dist\windows\nu9ve-dev.cer`.
+- **Setup:** `-Setup` publica también `NuunSetup.exe` en `dist\windows\setup`.
+
+Confiar en el certificado es otro paso, una sola vez y como administrador:
+
+```powershell
+powershell -File scripts\windows\trust-dev-cert.ps1
+```
+
+Lo agrega a `LocalMachine\TrustedPeople`; `-Remove` lo quita. El Setup explica con ese mismo comando el error de un certificado sin confianza.
+
+El Setup:
+- sin `--package` es una demostración rotulada;
+- con `--package <msix>` instala de verdad con `PackageManager`, con progreso real y cancelable;
+- con `--quiet` instala sin ventana y devuelve los códigos 0/1/2/3;
+- «Abrir nüün» abre la app por su protocolo.
 
 Instala tú, desde el Explorador o tu terminal: una app agente empaquetada como MSIX virtualiza lo que sus procesos hijos escriben en `AppData` (lección de curado).
 
+**Íconos por variante** (nu9ve-icon-v1 §6). La ventana, Ajustes y el área de notificación usan `Assets\icons\bender\app.ico` y `Assets\icons\original\app.ico`. Los genera el core en una Mac, porque usa `rsvg-convert`, ImageMagick e `iconutil`:
+
+```sh
+python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons
+```
+
+Después, `build/icons/nuun` se copia al PC en `build\icons\nuun`, o la carpeta se pasa con `-Icons`. Sin ellos, el paquete sale igual con el ícono del ejecutable y el script lo avisa. Los mosaicos de Inicio (`Assets\Square*.png`, `StoreLogo.png`, `nuun.ico`) salen de `scripts\windows\make-icons.ps1`, sin dependencias.
+
 ## Límites
 
-El ingreso se probó sólo con carpetas locales en una raíz de QA (NTFS). Faltan la SD y el disco USB reales, expulsar, la confirmación de limpieza de cámara, el progreso en la barra de tareas y el aviso al terminar (pasos 4 y 5 de la fase A). Sin firma ni instalación probada. Los íconos por variante (`Assets\icons\<bender|original>\app.ico`) todavía no vienen en el paquete: la ventana usa `nuun.ico`. La preferencia de sonidos se guarda pero no suena; Conversaciones no respalda nada todavía. `TextBox` y `ComboBox` conservan el estilo del sistema dentro de los skins de época. Las fuentes OFL de los skins siguen pendientes, igual que los sonidos de tema, los badges con capa Ctrl/Shift y el inglés. Alto contraste, escalas 125/150/200 % y Narrador escuchado no se revisaron a mano.
+- **Nada de los lotes 1 a 3 se abrió en ventana ni se probó**, ni con pruebas ni con equipo real. Compilar no es aceptar.
+- El ingreso sólo se probó, el 16 nov, con carpetas locales en NTFS. Faltan la SD y el disco USB reales, y nunca se liberó una tarjeta desde Windows.
+- No hay firma ni instalación probadas en una máquina limpia.
+- Faltan el paquete de sonidos y los íconos por variante.
+- El agente de la suite no corre en Windows, así que no hay Suite, Cuenta, Luces, Controladores ni Launchpad.
+- `TextBox` y `ComboBox` conservan el estilo del sistema dentro de los skins de época, y faltan las fuentes OFL de los skins.
+- No hay inglés.
+- Lo que el motor no porta a Windows está en el [plan de paridad](../../docs/features/windows-parity.md#0-estado-por-fase-lotes-1-a-3).
