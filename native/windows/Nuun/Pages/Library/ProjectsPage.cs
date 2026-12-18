@@ -37,6 +37,8 @@ public static class ProjectsPage
     static bool busy;
     static (BannerTone Tone, string Text)? notice;
     static readonly Dictionary<string, ProjectDetail> details = [];
+    /// <summary>`engine_info.writes`: «Completar y liberar…» is offered where the engine declares the closeout (Windows: without Clipper).</summary>
+    static IReadOnlySet<string> writes = new HashSet<string>();
 
     sealed class ProjectDetail
     {
@@ -391,7 +393,9 @@ public static class ProjectsPage
             flyout.Items.Add(LibraryKit.Item("Ver archivos", () => FilesPage.ShowProject(view.Shell, title), "\uE8B7"));
             if (!ProjectIndex.IsFinals(item))
             {
-                flyout.Items.Add(LibraryKit.Unavailable("Completar y liberar…", "\uE73E", LibraryKit.ClosureNotOnWindows));
+                flyout.Items.Add(ClosureHere
+                    ? LibraryKit.Item("Completar y liberar…", () => Close(view, item), "\uE73E", enabled: !busy && !view.State.Busy)
+                    : LibraryKit.Unavailable("Completar y liberar…", "\uE73E", LibraryKit.ClosureNotOnWindows));
                 flyout.Items.Add(LinkMenu(item));
             }
             flyout.Items.Add(new MenuFlyoutSeparator());
@@ -441,6 +445,18 @@ public static class ProjectsPage
 
     static JsonNode? KeyInfo(JsonNode? item) => J.At(keys, "projects", ProjectIndex.ProjectId(item));
 
+    static bool ClosureHere => Nuun.Core.CatchUp.CatchUpItems.ClosureDeclared(writes);
+
+    /// <summary>
+    /// «Completar y liberar…» (Mac openProjectClosure): the project's closeout as a one-step run in the main window,
+    /// planned and reviewed there, applied with the `processing` window and ended with its receipt.
+    /// </summary>
+    static void Close(View view, JsonNode? item)
+    {
+        if (item is null) return;
+        Nuun.Pages.FlowRun.CatchUpState.StartClosure(view.State, view.Shell, item, ProjectIndex.Title(item));
+    }
+
     // ----- The expanded row -----
 
     static UIElement Expanded(View view, JsonNode? item)
@@ -456,9 +472,10 @@ public static class ProjectsPage
         if (ProjectIndex.HasId(item) && !ProjectIndex.IsFinals(item))
         {
             column.Children.Add(Details(view, item));
-            var closure = UI.Button("Completar y liberar…", glyph: "\uE73E");
-            closure.IsEnabled = false;
-            column.Children.Add(UI.Row(Space.S8, closure, UI.Text(LibraryKit.ClosureNotOnWindowsLong, TextRole.Muted, 12)));
+            var closure = UI.Button("Completar y liberar…", () => Close(view, item), glyph: "\uE73E");
+            closure.IsEnabled = ClosureHere && !busy && !view.State.Busy;
+            if (ClosureHere) column.Children.Add(closure);
+            else column.Children.Add(UI.Row(Space.S8, closure, UI.Text(LibraryKit.ClosureNotOnWindowsLong, TextRole.Muted, 12)));
             foreach (var other in (projects ?? []).Where(p => J.Strings(item, "link_suggestions").Contains(ProjectIndex.ProjectId(p))))
             {
                 var otherId = ProjectIndex.ProjectId(other);
@@ -676,6 +693,7 @@ public static class ProjectsPage
             projects = J.Arr(overview, "projects").Select(J.Copy).ToList();
             if (await LibraryKit.TryReadAsync(view.State, "profiles") is JsonArray list) profiles = list.Select(J.Copy).ToList();
             keys = await LibraryKit.TryReadAsync(view.State, "project_keys");
+            writes = await Nuun.Pages.Disks.DisksModel.WritesAsync(view.State);
         }
         catch (EngineFailure failure)
         {
@@ -791,8 +809,8 @@ public static class ProjectsPage
 static class LibraryKit
 {
     public const string NoEngine = "Sin el motor de nüün no hay nada que mostrar aquí: Biblioteca lee el catálogo de este equipo, nunca datos de ejemplo.";
-    public const string ClosureNotOnWindows = "Todavía no en Windows";
-    public const string ClosureNotOnWindowsLong = "Completar y liberar todavía no existe en Windows: depende de la exclusión de Clipper, que sólo está en macOS (windows-parity §8).";
+    public const string ClosureNotOnWindows = "No en este PC: el motor no declara el cierre (con Clipper configurado, sólo en macOS)";
+    public const string ClosureNotOnWindowsLong = "Completar y liberar no está disponible en este PC: el motor de Windows sólo cierra proyectos sin Clipper configurado, porque la exclusión de Clipper existe sólo en macOS (windows-parity §8).";
 
     static LibraryPreferences? preferences;
     public static LibraryPreferences Preferences => preferences ??= LibraryPreferences.Parse(Storage.Read(LibraryPreferences.FileName));

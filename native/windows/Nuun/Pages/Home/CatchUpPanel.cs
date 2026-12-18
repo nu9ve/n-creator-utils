@@ -156,7 +156,8 @@ public static class CatchUpPanel
             StepAction.Suite when item.IsConversations => LibraryKit.Item("Ver conversaciones", () => shell.Navigate("flows"), glyph),
             StepAction.Suite => LibraryKit.Item("Ver discos", () => shell.ShowLibrary("disks"), glyph),
             StepAction.Missions => LibraryKit.Unavailable("Ver contenido", glyph, CatchUpItems.MissionsUnavailable),
-            StepAction.Closure => LibraryKit.Unavailable("Ver contenido", glyph, CatchUpItems.ClosureUnavailable),
+            StepAction.Closure when item.Blocked is null => LibraryKit.Item("Ver proyecto", () => shell.ShowProjects(item.Title), glyph),
+            StepAction.Closure => LibraryKit.Unavailable("Ver contenido", glyph, item.Blocked ?? CatchUpItems.ClosureUnavailable),
             StepAction.LocalRelease => LibraryKit.Unavailable("Ver contenido", glyph, CatchUpItems.ReleaseUnavailable),
             _ => LibraryKit.Item("Ver contenido", null, glyph),
         };

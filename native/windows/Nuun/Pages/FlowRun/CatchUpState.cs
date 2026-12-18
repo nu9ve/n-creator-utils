@@ -30,6 +30,9 @@ public sealed class CatchUpRun(List<string> ids, string title)
     public HashSet<string> AutoPrepared { get; } = [];
     /// <summary>Finals: keep the working copy, per step (starts with the engine's own default: release).</summary>
     public Dictionary<string, bool> FinalsKeep { get; } = [];
+    /// <summary>Closeouts: each step's choice (its options) and its reviewed `closure_plan`, then what `closure_apply` answered.</summary>
+    public Dictionary<string, ClosureDefaults.Choice> ClosureChoices { get; } = [];
+    public Dictionary<string, JsonNode> Details { get; } = [];
 
     /// <summary>Elegir: the step whose source is being chosen in Ingreso; «Volver al recorrido» clears it.</summary>
     public string? Choosing { get; set; }
@@ -92,6 +95,8 @@ public static class CatchUpState
     public static string? Error { get; private set; }
     public static bool Loading { get; private set; }
     public static bool Loaded { get; private set; }
+    /// <summary>`engine_info.writes` on this system, read with the rest (empty until then, or when the engine cannot say).</summary>
+    public static IReadOnlySet<string> Writes { get; private set; } = new HashSet<string>();
 
     /// <summary>The batch draft: each plan's exact text and its parsed document, and what is unchecked.</summary>
     static Dictionary<string, string> plans = [];
@@ -164,6 +169,7 @@ public static class CatchUpState
         var conversationsTask = Try("conversations_status", new JsonObject());
         var jobsTask = Try("jobs");
         var draftTask = Try("save_all_draft", new JsonObject());
+        Writes = await Nuun.Pages.Disks.DisksModel.WritesAsync(state);
         JsonNode? batches = null;
         var batchesAnswered = false;
         try { batches = J.Copy(await calls.ReadAsync("download_batches", new JsonObject())); batchesAnswered = true; }
@@ -198,6 +204,7 @@ public static class CatchUpState
             Collections = collections,
             OnlineVolumes = online,
             Profiles = state.Snapshot.Profiles.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name),
+            Writes = Writes,
         };
         Items = CatchUpItems.Build(sources).Where(i => !hiddenRows.Contains(i.Id)).ToList();
         await ApplyDefaultSelectionAsync(state);
@@ -430,14 +437,24 @@ public static class CatchUpState
         if (item.Action is StepAction.Suite && !item.IsConversations) return StepState.Outside;
         if (Run?.Loading.Contains(item.Id) == true) return StepState.Loading;
         if (item.Quick) return StepState.Ready;
+        if (item.Action == StepAction.Closure)
+        {
+            if (Run?.Details.ContainsKey(item.Id) == true) return StepState.Ready;
+            return Run?.AutoPrepared.Contains(item.Id) == false ? StepState.Loading : StepState.NeedsPreparing;
+        }
         if (RunPlans().Any(p => p.Key == item.Id)) return Run?.Review is null ? StepState.Loading : StepState.Ready;
         if (item.Action == StepAction.Finals && Run?.AutoPrepared.Contains(item.Id) == false) return StepState.Loading;
         return StepState.NeedsPreparing;
     }
 
     /// <summary>The step's plan releases space: it stops on its page before Aplicar.</summary>
-    public static bool Releases(CatchUpItem item) =>
-        item.Action == StepAction.Finals && J.B(displays.GetValueOrDefault(item.Id), "cleanup");
+    public static bool Releases(CatchUpItem item) => item.Action switch
+    {
+        StepAction.Finals => J.B(displays.GetValueOrDefault(item.Id), "cleanup"),
+        // Mac flowRunStepReleases: a closeout that is more than a backup.
+        StepAction.Closure => Run?.Details.GetValueOrDefault(item.Id) is { } plan && !J.B(plan, "closure_backup_only"),
+        _ => false,
+    };
 
     public static IReadOnlyList<(string Id, StepState State)> Steps() =>
         StepItems().Select(i => (i.Id, StepStateOf(i))).ToList();
@@ -480,6 +497,13 @@ public static class CatchUpState
             if (plans.ContainsKey(item.Id) || run.AutoPrepared.Contains(item.Id)) continue;
             run.AutoPrepared.Add(item.Id);
             await PrepareFinalsAsync(state, item);
+        }
+        // Closeouts prepare on their own too (Mac prepareClosureStep), once; a changed option plans again.
+        foreach (var item in StepItems().Where(i => i.Blocked is null && i.Action == StepAction.Closure))
+        {
+            if (run.Details.ContainsKey(item.Id) || run.AutoPrepared.Contains(item.Id)) continue;
+            run.AutoPrepared.Add(item.Id);
+            await PrepareClosureAsync(state, item, null);
         }
         var batch = RunPlans();
         if (batch.Count == 0) { run.Review = null; return; }
@@ -587,6 +611,10 @@ public static class CatchUpState
                 break;
             case StepAction.Card or StepAction.Stalker or StepAction.Plan:
                 Choose(state, shell, item);
+                break;
+            case StepAction.Closure:
+                run.AutoPrepared.Add(item.Id);
+                _ = PrepareClosureThenNotifyAsync(state, item);
                 break;
             case StepAction.Job:
                 shell.ShowLibrary("activity");
@@ -725,6 +753,196 @@ public static class CatchUpState
         _ = PrepareThenReviewAsync(state, item);
     }
 
+    // ----- Closeouts (Mac FlowRunSteps.prepareClosureStep) -----
+
+    /// <summary>The project id a closeout row or a Proyectos row names.</summary>
+    static string ClosureProjectId(CatchUpItem item) =>
+        J.S(item.Payload, "project_id") is { Length: > 0 } id ? id : J.S(item.Payload, "id") is { Length: > 0 } own ? own : item.Key;
+
+    /// <summary>Where a closeout copies: the project profile's own disk, otherwise the one chosen in Ingreso.</summary>
+    static string ClosureDestination(AppState state, CatchUpItem item, string role)
+    {
+        var profile = state.Snapshot.Profiles.FirstOrDefault(p => p.Id == J.S(item.Payload, "profile"));
+        var configured = role == "archive" ? profile?.Archive : profile?.Work;
+        if (configured is { Length: > 0 }) return configured;
+        return (role == "archive" ? state.Archive : state.Work) ?? "";
+    }
+
+    /// <summary>
+    /// A closeout as a step: its finals and defaults by the project's state (<see cref="ClosureDefaults"/>), saved and
+    /// planned as the sheet would. A closeout of this project left halfway is resumed with its same reviewed plan.
+    /// Without finals to choose from, or when another app depends on its files, the step says so and waits.
+    /// </summary>
+    static async Task PrepareClosureAsync(AppState state, CatchUpItem item, ClosureDefaults.Choice? given)
+    {
+        if (Run is not { } run) return;
+        run.Loading.Add(item.Id);
+        Outcomes.Remove(item.Id);
+        Notify();
+        var projectId = ClosureProjectId(item);
+        try
+        {
+            if (given is null)
+            {
+                var saved = J.Copy(await state.Calls.ReadAsync("release_plans", new JsonObject()));
+                var list = saved is JsonArray array ? array.ToList() : J.Arr(saved, "plans");
+                if (ClosureDefaults.Interrupted(list, projectId) is { } stuck)
+                {
+                    run.ClosureChoices.Remove(item.Id);
+                    run.Confirmed.Remove(item.Id);
+                    run.Details[item.Id] = stuck;
+                    return;
+                }
+            }
+            var choice = given;
+            if (choice is null)
+            {
+                var data = J.Copy(await state.Calls.ReadAsync("closure_candidates", new JsonObject { ["project_id"] = projectId }));
+                choice = ClosureDefaults.Start(J.At(data, "settings"), J.Arr(data, "files"), J.Arr(data, "deliveries"), J.Arr(data, "group"));
+            }
+            if (choice is null)
+            {
+                run.Details.Remove(item.Id);
+                Outcomes[item.Id] = "Sin entregas sugeridas: guarda sus finales en el cierre del proyecto (en la Mac por ahora) y vuelve a preparar este paso.";
+                return;
+            }
+            run.ClosureChoices[item.Id] = choice;
+            await state.Calls.WriteAsync("closure_save", ClosureDefaults.SaveParameters(choice, projectId));
+            var parameters = ClosureDefaults.PlanParameters(choice, projectId);
+            parameters["archive"] = ClosureDestination(state, item, "archive");
+            parameters["work"] = ClosureDestination(state, item, "work");
+            parameters["review_id"] = ActionRun.NewProgressId("closure");
+            var plan = J.Copy(await state.Calls.WriteAsync("closure_plan", parameters));
+            run.Confirmed.Remove(item.Id);
+            if (J.B(plan, "already_complete"))
+            {
+                run.Details.Remove(item.Id);
+                Outcomes[item.Id] = "Ya está completo; no queda nada por aplicar.";
+            }
+            else if (J.Arr(plan, "consumers", "blockers").Count > 0 && J.Arr(plan, "clipper_retirements").Count == 0)
+            {
+                run.Details.Remove(item.Id);
+                Outcomes[item.Id] = "Otra app depende de estos archivos: " + string.Join(" · ", J.Arr(plan, "consumers", "blockers").Select(b => b?.ToString() ?? "").Take(3));
+            }
+            else if (plan is not null) run.Details[item.Id] = plan;
+        }
+        catch (EngineFailure failure)
+        {
+            run.Details.Remove(item.Id);
+            Outcomes[item.Id] = RunErrors.Explain(failure);
+        }
+        finally { run.Loading.Remove(item.Id); Notify(); }
+    }
+
+    static async Task PrepareClosureThenNotifyAsync(AppState state, CatchUpItem item)
+    {
+        await PrepareClosureAsync(state, item, null);
+        Notify();
+    }
+
+    /// <summary>A closeout step's options («Ya son todas las entregas», «Completar y liberar»): changing one plans again.</summary>
+    public static void ToggleClosure(AppState state, CatchUpItem item, ClosureDefaults.Option option)
+    {
+        if (Run is not { Stage: RunStage.Review } run || run.Loading.Contains(item.Id)) return;
+        if (!run.ClosureChoices.TryGetValue(item.Id, out var choice)) return;
+        var next = ClosureDefaults.Toggle(option, choice);
+        if (next == choice) return;
+        run.ClosureChoices[item.Id] = next;
+        _ = PrepareClosureAsync(state, item, next);
+    }
+
+    /// <summary>A closeout's reviewed plan (or what it applied), for its page and Resultado.</summary>
+    public static JsonNode? ClosurePlan(string id) => Run?.Details.GetValueOrDefault(id);
+
+    // ----- One step on its own (Mac `startFlowRun([item])`) -----
+
+    /// <summary>
+    /// A run of one step, from Flujos, Proyectos or a panel. The item may not be a row of «Poner al día» (a closeout
+    /// asked from Proyectos, a backup of the conversations asked now): the run keeps it in its own snapshot.
+    /// </summary>
+    public static void StartOne(AppState state, CatchUpItem item, string title)
+    {
+        if (Run is { Stage: RunStage.Applying }) return;
+        var run = new CatchUpRun([item.Id], title);
+        run.Snapshot[item.Id] = item;
+        Run = run;
+        Outcomes.Remove(item.Id);
+        Notify();
+        _ = ReviewAsync(state);
+    }
+
+    /// <summary>
+    /// «Mover al respaldo…» and «Preparar plan» of Flujos (Mac planFinals): the profile's finals as a one-step run,
+    /// planned with `plan_finals_document`, reviewed, applied with its progress and ended with its receipt.
+    /// </summary>
+    public static async Task StartFinalsAsync(AppState state, MainWindow shell, string folder)
+    {
+        if (Run is { Stage: RunStage.Applying }) { shell.Navigate("ingest"); return; }
+        CatchUpItem? Find() => Items.FirstOrDefault(i => i.Action == StepAction.Finals && i.Key == folder);
+        var item = Find();
+        if (item is null) { await RefreshAsync(state); item = Find(); }
+        if (item is null) { state.Report("Esa carpeta de finales ya no tiene nada por respaldar."); return; }
+        if (item.Blocked is { } blocked) { state.Report(blocked); return; }
+        StartOne(state, item, item.Title);
+        shell.Navigate("ingest");
+    }
+
+    /// <summary>
+    /// «Completar y liberar…» from Proyectos (Mac openProjectClosure): the project's closeout as a one-step run. The
+    /// engine declares it on Windows only without Clipper configured; otherwise it says why.
+    /// </summary>
+    public static void StartClosure(AppState state, MainWindow shell, JsonNode project, string title)
+    {
+        if (Run is { Stage: RunStage.Applying }) { shell.Navigate("ingest"); return; }
+        var id = J.S(project, "project_id") is { Length: > 0 } projectId ? projectId : J.S(project, "id");
+        var item = Items.FirstOrDefault(i => i.Action == StepAction.Closure && i.Key == id)
+            ?? new CatchUpItem("closure:" + id, title, "Revisar entregas y dependencias", StepAction.Closure, id, J.Copy(project),
+                CatchUpItems.ClosureDeclared(Writes) ? null : CatchUpItems.ClosureUnavailable);
+        if (item.Blocked is { } blocked) { state.Report(blocked); return; }
+        StartOne(state, item, $"Completar y liberar · {title}");
+        shell.Navigate("ingest");
+    }
+
+    /// <summary>
+    /// «Respaldar ahora» from the window (Mac startConversationsBackupRun): the engine's due backup when it suggested
+    /// one, else a backup asked now, as a one-step run applied with the common progress and the `processing` window.
+    /// </summary>
+    public static void StartConversationsBackup(AppState state, MainWindow shell)
+    {
+        if (Run is { Stage: RunStage.Applying }) { shell.Navigate("ingest"); return; }
+        var archive = J.S(Conversations, "settings", "archive");
+        var payload = new JsonObject
+        {
+            ["flow"] = "conversations_backup", ["key"] = "conversations-now", ["backup"] = true,
+            ["archive"] = new JsonObject { ["name"] = archive },
+        };
+        var item = new CatchUpItem("suite:conversations-now", "Respaldar conversaciones", archive.Length > 0 ? $"Respaldo en {archive}" : "Respaldo de conversaciones",
+            StepAction.Suite, "conversations-now", payload);
+        StartOne(state, item, "Respaldar conversaciones");
+        shell.Navigate("ingest");
+    }
+
+    /// <summary>
+    /// «Exportar historial…» (Mac startConversationsExportRun): a verifiable copy of the chosen collections on a work
+    /// disk, as a one-step run. The person confirmed it before (their conversations are personal).
+    /// </summary>
+    public static void StartConversationsExport(AppState state, MainWindow shell, string root, IReadOnlyList<string> collections)
+    {
+        if (Run is { Stage: RunStage.Applying }) { shell.Navigate("ingest"); return; }
+        var label = Path.GetFileName(root.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : root;
+        var chosen = new JsonArray();
+        foreach (var id in collections) chosen.Add(new JsonObject { ["id"] = id });
+        var payload = new JsonObject
+        {
+            ["flow"] = "conversations_update", ["key"] = "conversations-export",
+            ["destination"] = new JsonObject { ["root"] = root, ["label"] = label }, ["collections"] = chosen,
+        };
+        var title = $"Exportar historial a {label}";
+        var item = new CatchUpItem("suite:conversations-export", title, label, StepAction.Suite, "conversations-export", payload);
+        StartOne(state, item, title);
+        shell.Navigate("ingest");
+    }
+
     // ----- Aplicar -----
 
     /// <summary>
@@ -736,7 +954,8 @@ public static class CatchUpState
     {
         if (Run is not { Stage: RunStage.Review } run || Updating || FlowRunGate.Primary(Steps()) is not GatePrimary.Apply) return;
         var items = StepItems();
-        var quick = items.Where(i => i.Quick && StepStateOf(i) == StepState.Ready).ToList();
+        // Quick steps run one by one before the batch: the conversations, and the closeouts with their reviewed plan.
+        var quick = items.Where(i => (i.Quick || i.Action == StepAction.Closure && run.Details.ContainsKey(i.Id)) && StepStateOf(i) == StepState.Ready).ToList();
         var batch = RunPlans();
         var reviewed = run.Review;
         run.ApplyStates.Clear();
@@ -774,7 +993,8 @@ public static class CatchUpState
             {
                 if (run.Stopping) break;
                 Begin(run, item.Id, item.Title);
-                var problem = await RunConversationsAsync(state, shell, run, item);
+                var problem = item.Action == StepAction.Closure ? await RunClosureAsync(state, shell, run, item)
+                    : await RunConversationsAsync(state, shell, run, item);
                 Outcomes[item.Id] = problem ?? "";
                 failed |= problem is not null;
             }
@@ -834,7 +1054,7 @@ public static class CatchUpState
     static async Task<string?> RunConversationsAsync(AppState state, MainWindow shell, CatchUpRun run, CatchUpItem item)
     {
         var failures = new List<string>();
-        foreach (var step in J.Arr(item.Payload, "steps").Where(s => J.S(s, "flow") == "conversations_update"))
+        foreach (var step in ConversationUpdates(item.Payload))
         {
             if (run.Stopping) break;
             var destination = J.At(step, "destination");
@@ -846,24 +1066,67 @@ public static class CatchUpState
             };
             if (J.At(destination, "volume_id") is JsonValue volume) parameters["volume_id"] = J.Copy(volume);
             try { await TrackAsync(state, shell, run, "conversations_export_working", parameters); }
-            catch (EngineFailure failure) { failures.Add(EngineWrites.Explain(failure)); }
+            catch (EngineFailure failure) { failures.Add(RunErrors.Explain(failure)); }
         }
-        if (J.B(item.Payload, "backup") && !run.Stopping)
+        if (ConversationBackup(item.Payload) && !run.Stopping)
         {
             try { await TrackAsync(state, shell, run, "conversations_run", new JsonObject { ["when"] = "now" }); }
-            catch (EngineFailure failure) { failures.Add(EngineWrites.Explain(failure)); }
+            catch (EngineFailure failure) { failures.Add(RunErrors.Explain(failure)); }
         }
         return failures.Count == 0 ? null : string.Join(" · ", failures);
+    }
+
+    /// <summary>
+    /// The copies on work disks a conversations step updates: the catch-up row's `steps`, or the step itself when it is
+    /// one suggestion or an export asked from the window (`conversations_update` with its `destination`).
+    /// </summary>
+    public static IReadOnlyList<JsonNode?> ConversationUpdates(JsonNode? payload)
+    {
+        var steps = J.Arr(payload, "steps");
+        if (steps.Count > 0) return steps.Where(s => J.S(s, "flow") == "conversations_update").ToList();
+        var single = new List<JsonNode?>();
+        if (J.S(payload, "flow") == "conversations_update") single.Add(payload);
+        return single;
+    }
+
+    /// <summary>The step also backs up into the archive: the row says so (`backup`), or it is a backup on its own.</summary>
+    public static bool ConversationBackup(JsonNode? payload) =>
+        J.B(payload, "backup") || J.S(payload, "flow") == "conversations_backup";
+
+    /// <summary>
+    /// A closeout at Aplicar (Mac runCatchupQuick `.closure`): `closure_apply` with the reviewed plan's id and digest; the
+    /// list on the step's page and the apply are the consent (2026-11-07), so `confirm_discard` goes with it.
+    /// </summary>
+    static async Task<string?> RunClosureAsync(AppState state, MainWindow shell, CatchUpRun run, CatchUpItem item)
+    {
+        if (run.Details.GetValueOrDefault(item.Id) is not { } plan) return "El cierre no tiene un plan revisado.";
+        var parameters = new JsonObject
+        {
+            ["plan_id"] = J.S(plan, "id"), ["digest"] = J.Copy(J.At(plan, "digest")), ["confirm_discard"] = true,
+        };
+        try
+        {
+            if (J.Copy(await TrackAsync(state, shell, run, "closure_apply", parameters, J.S(plan, "id"))) is { } applied)
+                run.Details[item.Id] = applied;
+            return null;
+        }
+        catch (EngineFailure failure) when (failure.Code == "cancelled")
+        {
+            return "En pausa en un punto recuperable: lo verificado se conserva. Abre el cierre otra vez para seguir con el mismo plan.";
+        }
+        catch (EngineFailure failure) { return RunErrors.Explain(failure); }
     }
 
     /// <summary>
     /// One write with its own `progress_id`, its record read every half second while it runs (on the bar, in the
     /// processing window and on the taskbar). «Detener» cancels it through the worker when its record says it can.
     /// </summary>
-    static async Task<JsonNode?> TrackAsync(AppState state, MainWindow? shell, CatchUpRun run, string method, JsonObject parameters)
+    static async Task<JsonNode?> TrackAsync(AppState state, MainWindow? shell, CatchUpRun run, string method, JsonObject parameters,
+        string? recordId = null)
     {
-        var progressId = ActionRun.NewProgressId("catchup");
-        parameters["progress_id"] = progressId;
+        // A closeout's record is kept under its plan id (Mac `startAction(.closure, plan.id)`); the rest get their own.
+        var progressId = recordId ?? ActionRun.NewProgressId("catchup");
+        if (recordId is null) parameters["progress_id"] = progressId;
         run.ProgressId = progressId;
         using var cancel = new CancellationTokenSource();
         run.Cancel = cancel;

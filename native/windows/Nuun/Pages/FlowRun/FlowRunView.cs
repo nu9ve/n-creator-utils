@@ -250,6 +250,7 @@ public static class FlowRunView
     /// <summary>A step's options: the finals' «Conservar la copia de edición» (changing it plans again).</summary>
     static UIElement? Options(AppState state, CatchUpItem item)
     {
+        if (item.Action == StepAction.Closure) return ClosureOptions(state, item);
         if (item.Action != StepAction.Finals || item.Blocked is not null || CatchUpState.Run is not { } run) return null;
         var keep = run.FinalsKeep.GetValueOrDefault(item.Id);
         var toggle = new ToggleSwitch
@@ -260,6 +261,85 @@ public static class FlowRunView
         toggle.Toggled += (_, _) => { if (toggle.IsOn != keep) CatchUpState.ToggleKeep(state, item); };
         AutomationProperties.SetName(toggle, "Conservar la copia de edición");
         return toggle;
+    }
+
+    /// <summary>
+    /// A closeout's options (Mac flowRunOptions `.closure`): «Ya son todas las entregas» and «Completar y liberar».
+    /// Retiring a Clipper edit is not offered: on Windows the engine closes a project only without Clipper.
+    /// </summary>
+    static UIElement? ClosureOptions(AppState state, CatchUpItem item)
+    {
+        if (item.Blocked is not null || CatchUpState.Run is not { } run || !run.ClosureChoices.TryGetValue(item.Id, out var choice)) return null;
+        var idle = !run.Loading.Contains(item.Id);
+        var column = UI.Column(Space.S4);
+        void Add(ClosureDefaults.Option option, string title)
+        {
+            var on = ClosureDefaults.IsOn(option, choice);
+            var toggle = new ToggleSwitch
+            {
+                IsOn = on, OnContent = title, OffContent = title,
+                IsEnabled = idle && ClosureDefaults.Enabled(option, choice),
+            };
+            toggle.Toggled += (_, _) => { if (toggle.IsOn != on) CatchUpState.ToggleClosure(state, item, option); };
+            AutomationProperties.SetName(toggle, title);
+            column.Children.Add(toggle);
+        }
+        Add(ClosureDefaults.Option.NoMore, "Ya son todas las entregas");
+        Add(ClosureDefaults.Option.Release, "Completar y liberar (si no, sólo respaldar)");
+        var finals = UI.Text($"{choice.Finals.Count} entregas elegidas · requisitos: {(choice.Required.Count == 0 ? "ninguno" : string.Join(", ", choice.Required.Select(RoleLabel)))}",
+            TextRole.Muted, 12);
+        finals.TextWrapping = TextWrapping.Wrap;
+        column.Children.Add(finals);
+        return column;
+    }
+
+    static string RoleLabel(string role) => role switch
+    {
+        "horizontal" => "Horizontal",
+        "vertical" => "Vertical",
+        "thumbnail" => "Thumbnail",
+        "auxiliary" => "Auxiliar",
+        _ => role,
+    };
+
+    /// <summary>What a closeout's reviewed plan does (Mac ProjectClosureSheet.review), written from the plan.</summary>
+    static void ClosureEffects(JsonNode plan, Action<string, string> line)
+    {
+        var entries = J.Arr(plan, "entries");
+        var completed = J.S(plan, "state") == "completed";
+        long Size(IEnumerable<JsonNode?> list) => (long)list.Sum(e => J.D(e, "stamp", "size"));
+        if (J.B(plan, "closure_backup_only"))
+            line("Sólo respalda las entregas elegidas: las copias de edición siguen en su sitio.", "muted");
+        else if (J.OptionalBool(plan, "closure_finish") == false)
+            line("Sólo se respaldan y retiran los finales publicados elegidos. Los raws y los intermedios se conservan.", "muted");
+        else
+            line("Se verifican las fuentes y entregas en el respaldo. Los finales pendientes de publicar conservan su copia de edición.", "muted");
+        var finals = J.Arr(plan, "closure_finals").Where(f => J.S(f, "role") != "source").ToList();
+        if (finals.Count > 0) line($"{finals.Count} entregas van al respaldo o ya están en él.", "ink");
+        foreach (var (category, label, role, verb) in new[]
+                 {
+                     ("final", "Entregas", "warning", "retira su copia de edición"),
+                     ("raw", "Copias raw", "warning", "libera la copia de edición"),
+                     ("intermediate", "Intermedios", "danger", "se descartan sin respaldo"),
+                 })
+        {
+            var group = entries.Where(e => J.S(e, "category") == category).ToList();
+            if (group.Count == 0) continue;
+            line(completed ? $"{label}: {group.Count} archivos retirados ({Presentation.Bytes(Size(group))})."
+                : $"{label}: {group.Count} archivos · {Presentation.Bytes(Size(group))} · {verb}.", completed ? "success" : role);
+        }
+        if (entries.Count == 0) line(completed ? "No había archivos que retirar." : "Sin archivos para retirar.", "muted");
+        foreach (var blocker in J.Arr(plan, "consumers", "blockers"))
+            line(blocker?.ToString() ?? "", "warning");
+        if (J.Arr(plan, "consumers", "relinks").Count > 0)
+            line("Clipper se reenlaza a las copias verificadas durante esta operación; sus colas deben estar libres.", "muted");
+        foreach (var kept in J.Arr(plan, "preserved").Take(5))
+            line("Se conserva: " + (kept?.ToString() ?? ""), "muted");
+        if (J.S(plan, "metadata_backup_error") is { Length: > 0 } backupError) line(backupError, "warning");
+        if (completed && J.S(plan, "metadata_backup", "path") is { Length: > 0 } receipt)
+            line($"Recibo: respaldo del catálogo en {receipt}.json", "muted");
+        if (!completed && entries.Any(e => J.S(e, "category") == "intermediate"))
+            line("Al completar se descartan los intermedios de la lista, sin respaldo. Revisa que ninguna otra edición los necesite.", "muted");
     }
 
     /// <summary>What the step will do, written from its plan (never computed here).</summary>
@@ -275,9 +355,13 @@ public static class FlowRunView
         var plan = CatchUpState.Plans.GetValueOrDefault(item.Id);
         if (item.Quick)
         {
-            foreach (var step in J.Arr(item.Payload, "steps").Where(s => J.S(s, "flow") == "conversations_update"))
+            foreach (var step in CatchUpState.ConversationUpdates(item.Payload))
                 Line($"Actualiza la copia de trabajo en «{J.S(step, "destination", "label")}» ({J.Arr(step, "collections").Count} colecciones).");
-            if (J.B(item.Payload, "backup")) Line("Respalda las conversaciones ahora en el archivo.");
+            if (CatchUpState.ConversationBackup(item.Payload)) Line("Respalda las conversaciones ahora en el archivo.");
+        }
+        else if (item.Action == StepAction.Closure && CatchUpState.ClosurePlan(item.Id) is { } closure)
+        {
+            ClosureEffects(closure, (text, role) => Line(text, role));
         }
         else if (plan is not null)
         {
@@ -401,9 +485,18 @@ public static class FlowRunView
             };
             var label = UI.Colored(text, role, 12);
             label.TextWrapping = TextWrapping.Wrap;
+            var body = UI.Column(0, UI.Text(item.Title), label);
+            // The closeout's receipt: what it retired and where the catalog backup went (Mac ReceiptLink).
+            if (item.Action == StepAction.Closure && outcome is StepOutcome.Done && CatchUpState.ClosurePlan(item.Id) is { } closure)
+                ClosureEffects(closure, (line, tone) =>
+                {
+                    var block = UI.Colored("• " + line, tone, 12);
+                    block.TextWrapping = TextWrapping.Wrap;
+                    body.Children.Add(block);
+                });
             var row = UI.Columns(
                 (UI.Icon(glyph, 16, role), new GridLength(28)),
-                (UI.Column(0, UI.Text(item.Title), label), new GridLength(1, GridUnitType.Star)));
+                (body, new GridLength(1, GridUnitType.Star)));
             row.ColumnSpacing = Space.S8;
             var surface = UI.Surface(SurfaceKind.Card, row, Space.S12);
             AutomationProperties.SetName(surface, $"{item.Title}: {text}");

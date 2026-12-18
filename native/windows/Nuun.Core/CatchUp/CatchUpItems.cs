@@ -104,6 +104,8 @@ public sealed record CatchUpSources
     public IReadOnlySet<string> OnlineVolumes { get; init; } = new HashSet<string>();
     /// <summary>Profile id → name.</summary>
     public IReadOnlyDictionary<string, string> Profiles { get; init; } = new Dictionary<string, string>();
+    /// <summary>The writes this engine declares on this system (`engine_info.writes`); null when it was not read.</summary>
+    public IReadOnlySet<string>? Writes { get; init; }
 }
 
 /// <summary>
@@ -116,7 +118,10 @@ public static class CatchUpItems
 {
     public const string ConversationsKey = "conversations";
     public const string MissionsUnavailable = "Incorporar exports de misiones todavía no existe en Windows: el motor sólo lo hace en macOS.";
-    public const string ClosureUnavailable = "Completar y liberar todavía no existe en Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.";
+    public const string ClosureUnavailable = "Completar y liberar todavía no existe en este motor de Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.";
+
+    /// <summary>A closeout can be planned and applied here: the engine declares `closure_plan` and `closure_apply` (Windows: only without Clipper).</summary>
+    public static bool ClosureDeclared(IReadOnlySet<string>? writes) => writes is not null && writes.Contains("closure_plan") && writes.Contains("closure_apply");
     public const string ReleaseUnavailable = "Liberar originales de Stalker todavía no existe en Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.";
 
     public static IReadOnlyList<CatchUpItem> Build(CatchUpSources sources)
@@ -171,7 +176,7 @@ public static class CatchUpItems
         {
             var waiting = J.I(project, "unpublished_verticals");
             var detail = waiting > 0 ? $"{waiting} verticales por publicar · Revisar respaldo y cierre" : "Revisar entregas y dependencias";
-            items.Add(new("closure:" + J.S(project, "id"), J.S(project, "title"), detail, StepAction.Closure, J.S(project, "id"), J.Copy(project), ClosureUnavailable));
+            items.Add(new("closure:" + J.S(project, "id"), J.S(project, "title"), detail, StepAction.Closure, J.S(project, "id"), J.Copy(project), ClosureDeclared(sources.Writes) ? null : ClosureUnavailable));
         }
 
         foreach (var capture in J.Arr(sources.Captures, "sessions").Where(c => J.B(c, "archived") && J.S(c, "status") == "completed"))
