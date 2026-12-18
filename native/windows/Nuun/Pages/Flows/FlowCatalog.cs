@@ -233,8 +233,8 @@ public static class FlowCatalog
             {
                 Disks = [new FlowDisk(workId, "Finales"), new FlowDisk(archiveId, "Respaldo")],
                 Gaps = ["Aceptación física del respaldo y la liberación de publicados",
-                        "En Windows: «Mover al respaldo…» espera la revisión de planes de finales en Ingreso (plan_finals_document)",
-                        "En Windows: el cierre y el retiro de Clipper son sólo de Unix (closure_plan, closure_apply)"],
+                        "En Windows: «Mover al respaldo…» se revisa y aplica como recorrido de un paso; falta recorrerlo en ventana",
+                        "En Windows: el cierre sólo sin Clipper configurado; el retiro de Clipper y la hoja para elegir entregas siguen en la Mac"],
             },
             new("music", FlowWords.Glyph("music.note.list"), "Música",
                 "Un enlace se descarga a una carpeta de Descargas; la tanda se copia al SSD de música y se verifica, y sólo entonces Descargas va a la Papelera. La carpeta de trabajo del SSD se respalda entera, en un solo sentido: sólo lo nuevo o cambiado, sin borrar nada del respaldo.",
@@ -372,6 +372,7 @@ public static class FlowCatalog
         {
             if (J.D(group, "pending") <= 0) continue;
             var folder = J.S(group, "published_folder");
+            var folderKey = J.S(group, "folder");
             // Without a published folder the engine refuses the plan (`no_published_folder`): the row says what to do.
             var blocked = folder.Length > 0 ? null
                 : J.Arr(group, "subfolders").Count == 0
@@ -379,7 +380,7 @@ public static class FlowCatalog
                     : "Sin carpeta de publicados: elígela en Carpetas de finales";
             items.Add(new FlowItem("finals:" + J.S(group, "folder"), "finals", "\uE714",
                 $"Finales publicados · {ProfileName(state, J.S(group, "profile"))}",
-                Presentation.Bytes((long)J.D(group, "pending_bytes")), "Preparar plan", null, blocked));
+                Presentation.Bytes((long)J.D(group, "pending_bytes")), "Preparar plan", () => _ = Nuun.Pages.FlowRun.CatchUpState.StartFinalsAsync(state, shell, folderKey), blocked));
         }
         foreach (var job in state.Snapshot.Jobs.Where(j => j.NeedsAttention || j.Resumable))
             items.Add(new FlowItem("job:" + job.Id, "camera", "\uE81C", job.Title, Presentation.JobState(job.State), "Ver actividad",

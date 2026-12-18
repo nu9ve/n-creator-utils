@@ -60,7 +60,7 @@ static class FlowParts
                 if (item.Run is null)
                 {
                     button.IsEnabled = false;
-                    ToolTipService.SetToolTip(button, "En Windows, el plan de finales se revisa desde Ingreso cuando llegue esa revisión (W2).");
+                    ToolTipService.SetToolTip(button, "Esto todavía no se hace desde aquí en Windows.");
                 }
             }
             button.IsEnabled = button.IsEnabled && !page.State.Busy;
@@ -318,11 +318,12 @@ static class FlowParts
             Cell(Count(group, "in_archive"), row, 4);
             if (J.S(group, "published_folder").Length > 0 && J.D(group, "pending") > 0)
             {
-                var move = UI.Button("Mover al respaldo…");
-                move.IsEnabled = false;
+                // Mac planFinals: the profile's plan, reviewed in the main window as a one-step run, then applied.
+                var move = UI.Button("Mover al respaldo…", () => _ = Nuun.Pages.FlowRun.CatchUpState.StartFinalsAsync(state, page.Shell, folder));
+                move.IsEnabled = state.Calls.IsLive && !state.Busy && Nuun.Pages.FlowRun.CatchUpState.Run is not { Stage: Nuun.Pages.FlowRun.RunStage.Applying };
                 move.Padding = new Thickness(8, 2, 8, 2);
                 move.HorizontalAlignment = HorizontalAlignment.Left;
-                ToolTipService.SetToolTip(move, "En Windows, el plan de finales se revisa desde Ingreso cuando llegue esa revisión (W2). Nada se mueve sin un plan revisado.");
+                ToolTipService.SetToolTip(move, "Prepara el plan, lo revisas en la ventana principal y se aplica con su progreso. Nada se mueve sin un plan revisado.");
                 Cell(move, row, 5);
             }
             row++;
