@@ -48,7 +48,9 @@ sha2 = "0.10"
 regex = { version = "1.13", default-features = false, features = ["std", "unicode-perl"] }
 # `Win32_Devices_DeviceAndDriverInstallation` y `Win32_Devices_Properties` (2026-12-18): expulsar una tarjeta en Windows
 # con el administrador de Plug and Play (`CM_Request_Device_EjectW`, el ID de instancia de cada disco), volumes/eject.rs.
-windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_IO", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties"] }
+# `Win32_Globalization` (2026-12-18): `NormalizeString` compone en NFC los nombres que escribió una Mac, para que el
+# índice de almacenamiento reconozca el recibo de una copia (storage/write.rs `nfc`), como CoreFoundation en macOS.
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_IO", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Globalization"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 tempfile = "3"
 # Sony sidecar XML (`camera_evidence`): the same version nove uses.

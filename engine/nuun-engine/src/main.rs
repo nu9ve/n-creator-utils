@@ -426,7 +426,8 @@ fn writes_for(
         writes.extend(["work_copy_plan", "work_copy_apply"]);
         writes.push("missions_archived_apply");
         // Ported to the Windows backend too (docs/features/windows-parity.md §4): the safe eject of a card (Plug and
-        // Play removal), the folder backups (`living`) and the conversations that ride on them.
+        // Play removal), the folder backups (`living`) and the conversations that ride on them, and the disk index
+        // (scan and compare only write `storage-index.sqlite3`).
         if macos || windows {
             writes.extend([
                 "eject_card",
@@ -436,12 +437,12 @@ fn writes_for(
                 "conversations_backup_apply",
                 "conversations_run",
                 "conversations_export_working",
+                "storage_scan",
+                "storage_compare",
             ]);
         }
         if macos {
             writes.extend([
-                "storage_scan",
-                "storage_compare",
                 "missions_incorporate",
                 "save_all_incorporate_missions",
                 "dng_plan",
@@ -988,11 +989,11 @@ impl Engine {
                 nuun_media::storage::add_folder(&self.home(), write_backend(platform)?, params)
             }
             "storage_remove_folder" => nuun_media::storage::remove_folder(&self.home(), params),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "storage_scan" => {
                 nuun_media::storage::scan(&self.home(), write_backend(platform)?, params)
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "storage_compare" => {
                 nuun_media::storage::compare(&self.home(), write_backend(platform)?, params)
             }
@@ -1991,7 +1992,7 @@ mod tests {
                 r#"{"id": 10, "method": "storage_scan", "params": {}}"#,
                 Mode::Once
             )["error"]["code"],
-            if cfg!(target_os = "macos") {
+            if cfg!(any(target_os = "macos", windows)) {
                 "internal_error"
             } else {
                 "not_ported"

@@ -4,6 +4,8 @@ use crate::tree::Root;
 use nu9ve_volumes::fs;
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{File, Metadata, OpenOptions};
+use std::io;
+#[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -34,14 +36,11 @@ fn writable(home: &Path) -> Result<Connection> {
                 "Storage index must not be a symlink",
             )?;
         }
-        OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&path)
-            .map_err(|e| fs::io_error(e, &path))?;
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+        options.open(&path).map_err(|e| fs::io_error(e, &path))?;
         let db = Connection::open_with_flags(
             &path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -222,24 +221,45 @@ struct Scan<'a> {
     flushed: Instant,
 }
 
+#[cfg(unix)]
 fn mtime(stat: &Metadata) -> i64 {
     stat.mtime() * 1_000_000_000 + stat.mtime_nsec()
 }
+/// The last write in nanoseconds since 1970, from the 100 ns ticks since 1601, as `nu9ve_volumes::stamp`.
+#[cfg(windows)]
+fn mtime(stat: &Metadata) -> i64 {
+    use std::os::windows::fs::MetadataExt;
+    (stat.last_write_time() as i64 - 116_444_736_000_000_000) * 100
+}
 fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(p, _)| p)
+}
+/// An index path, with `/` between components on every system (a Windows name holds neither `/` nor `\`).
+fn rel_text(path: &Path) -> Option<String> {
+    let text = path.to_str()?;
+    Some(if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text.to_owned()
+    })
 }
 
 impl Scan<'_> {
     fn unreadable(&mut self, path: &Path) {
         self.unreadable += 1;
         if self.samples.len() < 50 {
-            self.samples.push(path.to_string_lossy().into_owned());
+            let shown = path.to_string_lossy();
+            self.samples.push(if cfg!(windows) {
+                shown.replace('\\', "/")
+            } else {
+                shown.into_owned()
+            });
         }
     }
 
     fn flush(&mut self) -> Result<()> {
         require(
-            nu9ve_volumes::macos::disk_usage(self.home)
+            usage_of(self.home)
                 .map_err(|e| fs::io_error(e, self.home))?
                 .2
                 >= MIN_FREE,
@@ -324,10 +344,7 @@ impl Scan<'_> {
             if error.kind() == io::ErrorKind::NotFound {
                 self.changed += 1;
             } else {
-                if !matches!(
-                    error.raw_os_error(),
-                    Some(libc::EACCES | libc::EPERM | libc::ELOOP | libc::ENOTDIR | libc::EXDEV)
-                ) {
+                if !skippable(&error) {
                     Directory::open(
                         self.root
                             .directory(Path::new(""))
@@ -349,17 +366,15 @@ impl Scan<'_> {
         }
         for (name, stat) in found {
             let path = frame.rel.join(&name);
-            if stat.st_mode & libc::S_IFMT == libc::S_IFDIR {
-                if stat.st_dev as u64 == self.root.dev {
+            if stat.kind == Kind::Dir {
+                if stat.dev == self.root.dev {
                     frame
                         .children
                         .push(Frame::new(path, &name.to_string_lossy(), Some(frame)));
                 }
                 continue;
             }
-            if stat.st_mode & libc::S_IFMT != libc::S_IFREG
-                || (stat.st_nlink > 1 && !self.seen.insert(stat.st_ino))
-            {
+            if stat.kind != Kind::File || (stat.linked && !self.seen.insert(stat.ino)) {
                 continue;
             }
             let kind = if frame.kind.is_empty() {
@@ -367,24 +382,20 @@ impl Scan<'_> {
             } else {
                 frame.kind
             };
-            let size = stat.st_size as u64;
-            let allocated = if stat.st_blocks == 0 {
-                size
-            } else {
-                stat.st_blocks as u64 * 512
-            };
+            let size = stat.size;
+            let allocated = stat.allocated;
             frame.rollup.files += 1;
             frame.rollup.bytes += size;
             frame.rollup.allocated += allocated;
             *frame.rollup.kinds.entry(kind).or_default() += allocated;
-            if let Some(path) = path.to_str() {
+            if let Some(path) = rel_text(&path) {
                 if self.keep_small || size >= MIN_ENTRY && kind != "derived" {
                     self.entries.push(Entry {
-                        path: path.to_owned(),
-                        parent: parent(path).to_owned(),
+                        parent: parent(&path).to_owned(),
+                        path,
                         size,
                         allocated,
-                        mtime: stat.st_mtime * 1_000_000_000 + stat.st_mtime_nsec,
+                        mtime: stat.mtime,
                         kind,
                     });
                 }
@@ -417,11 +428,11 @@ impl Scan<'_> {
                 };
                 if !frame.hidden
                     && (self.keep_small || top.is_some() || frame.rollup.allocated >= MIN_FOLDER)
-                    && let Some(path) = frame.rel.to_str()
+                    && let Some(path) = rel_text(&frame.rel)
                 {
                     self.folders.push(Folder {
-                        path: path.to_owned(),
-                        parent: parent(path).to_owned(),
+                        parent: parent(&path).to_owned(),
+                        path,
                         rollup: frame.rollup,
                         kind: frame.kind,
                         opaque: frame.opaque,
@@ -511,7 +522,7 @@ pub(super) fn scan_with(
             "volume_replaced",
             "Disk changed during scan",
         )?;
-        let (total, used, free) = nu9ve_volumes::macos::disk_usage(root)
+        let (total, used, free) = usage_of(root)
             .map_err(|e| fs::io_error(e, root))?;
         check_cancel(cancelled, "Scan cancelled")?;
         let tx = scan.db.transaction().map_err(index_error)?;
@@ -612,7 +623,47 @@ fn receipts(catalog: &Catalog, id: &str) -> Result<Vec<Value>> {
     )
 }
 
+/// NTFS and exFAT keep a name as it was written, decomposed when a Mac wrote it: compose it as the Mac does. When
+/// Windows cannot, the path stays as it is and the file reads as without a receipt, never as a copy.
+#[cfg(windows)]
+fn nfc(path: &str) -> String {
+    use windows_sys::Win32::Globalization::{NormalizationC, NormalizeString};
+    if path.is_ascii() {
+        return path.to_owned();
+    }
+    let source: Vec<u16> = path.encode_utf16().collect();
+    let Ok(length) = i32::try_from(source.len()) else {
+        return path.to_owned();
+    };
+    // SAFETY: both buffers are owned and their lengths are the ones passed.
+    unsafe {
+        let estimate = NormalizeString(
+            NormalizationC,
+            source.as_ptr(),
+            length,
+            std::ptr::null_mut(),
+            0,
+        );
+        if estimate <= 0 {
+            return path.to_owned();
+        }
+        let mut buffer = vec![0u16; estimate as usize];
+        let written = NormalizeString(
+            NormalizationC,
+            source.as_ptr(),
+            length,
+            buffer.as_mut_ptr(),
+            estimate,
+        );
+        if written <= 0 {
+            return path.to_owned();
+        }
+        String::from_utf16(&buffer[..written as usize]).unwrap_or_else(|_| path.to_owned())
+    }
+}
+
 // HFS+ returns decomposed filenames even when the receipt used a composed filename.
+#[cfg(target_os = "macos")]
 fn nfc(path: &str) -> String {
     use std::ffi::c_void;
     type CfString = *const c_void;
@@ -845,157 +896,383 @@ fn recompute(
     tx.commit().map_err(index_error)
 }
 
-use std::ffi::{CStr, CString};
-use std::io;
-use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd};
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+/// What the walk needs from one entry, without following it: unix `lstat`, Windows `FindNextFileW`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Dir,
+    File,
+    Other,
+}
 
-struct DiskRoot {
-    path: PathBuf,
-    file: File,
+struct Stat {
+    kind: Kind,
     dev: u64,
     ino: u64,
+    /// More than one name: count it once by `ino`.
+    linked: bool,
+    size: u64,
+    allocated: u64,
+    mtime: i64,
 }
 
-fn open_at(dir: &File, name: &CStr, flags: i32) -> io::Result<File> {
-    // A successful openat returns an owned descriptor. No component may be a symlink.
-    let fd = unsafe {
-        libc::openat(
-            dir.as_raw_fd(),
-            name.as_ptr(),
-            flags | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-        )
-    };
-    if fd < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(unsafe { File::from_raw_fd(fd) })
-}
+#[cfg(unix)]
+mod platform {
+    use super::*;
+    use std::ffi::{CStr, CString};
+    use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd};
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
-impl DiskRoot {
-    fn open(path: &Path) -> Result<Self> {
-        Root::open(path)?;
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
-            .open(path)
-            .map_err(|e| fs::io_error(e, path))?;
-        let stat = file.metadata().map_err(|e| fs::io_error(e, path))?;
-        let root = Self {
-            path: path.to_owned(),
-            file,
-            dev: stat.dev(),
-            ino: stat.ino(),
-        };
-        root.check()?;
-        Ok(root)
-    }
-
-    fn check(&self) -> Result<()> {
-        require(
-            std::fs::symlink_metadata(&self.path).is_ok_and(|stat| {
-                stat.is_dir() && (stat.dev(), stat.ino()) == (self.dev, self.ino)
-            }),
-            "root_changed",
-            format!(
-                "Root directory was replaced or disconnected: {}",
-                self.path.display()
-            ),
+    /// Folders denied, looped or on another device are reported as unreadable, not as a failed scan.
+    pub(super) fn skippable(error: &io::Error) -> bool {
+        matches!(
+            error.raw_os_error(),
+            Some(libc::EACCES | libc::EPERM | libc::ELOOP | libc::ENOTDIR | libc::EXDEV)
         )
     }
 
-    fn directory(&self, rel: &Path) -> io::Result<File> {
-        // Open "." independently so readdir cannot change the root descriptor's offset.
-        let mut dir = open_at(&self.file, c".", libc::O_RDONLY | libc::O_DIRECTORY)?;
-        for component in rel.components() {
-            let std::path::Component::Normal(name) = component else {
-                return Err(io::Error::from_raw_os_error(libc::EINVAL));
-            };
-            let name = CString::new(name.as_bytes())?;
-            dir = open_at(&dir, &name, libc::O_RDONLY | libc::O_DIRECTORY)?;
-            if dir.metadata()?.dev() != self.dev {
-                return Err(io::Error::from_raw_os_error(libc::EXDEV));
-            }
-        }
-        Ok(dir)
+    pub(super) fn on_device(stat: &Metadata, dev: u64) -> bool {
+        stat.dev() == dev
     }
 
-    fn open_file(&self, rel: &str) -> Result<Option<File>> {
-        self.check()?;
-        let name = rel.rsplit('/').next().unwrap_or_default();
-        let open = || {
-            let dir = self.directory(Path::new(parent(rel)))?;
-            let name = CString::new(name)?;
-            open_at(&dir, &name, libc::O_RDONLY | libc::O_NONBLOCK)
+    fn stat_of(stat: &libc::stat) -> Stat {
+        let size = stat.st_size as u64;
+        Stat {
+            kind: match stat.st_mode & libc::S_IFMT {
+                libc::S_IFDIR => Kind::Dir,
+                libc::S_IFREG => Kind::File,
+                _ => Kind::Other,
+            },
+            dev: stat.st_dev as u64,
+            ino: stat.st_ino,
+            linked: stat.st_nlink > 1,
+            size,
+            allocated: if stat.st_blocks == 0 {
+                size
+            } else {
+                stat.st_blocks as u64 * 512
+            },
+            mtime: stat.st_mtime * 1_000_000_000 + stat.st_mtime_nsec,
+        }
+    }
+
+    pub(super) struct DiskRoot {
+        pub(super) path: PathBuf,
+        file: File,
+        pub(super) dev: u64,
+        ino: u64,
+    }
+
+    fn open_at(dir: &File, name: &CStr, flags: i32) -> io::Result<File> {
+        // A successful openat returns an owned descriptor. No component may be a symlink.
+        let fd = unsafe {
+            libc::openat(
+                dir.as_raw_fd(),
+                name.as_ptr(),
+                flags | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
         };
-        match open() {
-            Ok(file) => Ok(Some(file)),
-            Err(_) => {
-                self.check()?;
-                Ok(None)
-            }
-        }
-    }
-}
-
-struct Directory(*mut libc::DIR);
-
-impl Directory {
-    fn open(file: File) -> io::Result<Self> {
-        // fdopendir owns the file descriptor on success.
-        let dir = unsafe { libc::fdopendir(file.as_raw_fd()) };
-        if dir.is_null() {
+        if fd < 0 {
             return Err(io::Error::last_os_error());
         }
-        let _ = file.into_raw_fd();
-        Ok(Self(dir))
+        Ok(unsafe { File::from_raw_fd(fd) })
     }
 
-    fn next(&mut self) -> io::Result<Option<(std::ffi::OsString, io::Result<libc::stat>)>> {
-        // readdir's pointer is valid until the next call. Copy its name before returning.
-        unsafe {
-            loop {
-                *libc::__error() = 0;
-                let entry = libc::readdir(self.0);
-                if entry.is_null() {
-                    return if *libc::__error() == 0 {
-                        Ok(None)
+    impl DiskRoot {
+        pub(super) fn open(path: &Path) -> Result<Self> {
+            Root::open(path)?;
+            let file = OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+                .open(path)
+                .map_err(|e| fs::io_error(e, path))?;
+            let stat = file.metadata().map_err(|e| fs::io_error(e, path))?;
+            let root = Self {
+                path: path.to_owned(),
+                file,
+                dev: stat.dev(),
+                ino: stat.ino(),
+            };
+            root.check()?;
+            Ok(root)
+        }
+
+        pub(super) fn check(&self) -> Result<()> {
+            require(
+                std::fs::symlink_metadata(&self.path).is_ok_and(|stat| {
+                    stat.is_dir() && (stat.dev(), stat.ino()) == (self.dev, self.ino)
+                }),
+                "root_changed",
+                format!(
+                    "Root directory was replaced or disconnected: {}",
+                    self.path.display()
+                ),
+            )
+        }
+
+        pub(super) fn directory(&self, rel: &Path) -> io::Result<File> {
+            // Open "." independently so readdir cannot change the root descriptor's offset.
+            let mut dir = open_at(&self.file, c".", libc::O_RDONLY | libc::O_DIRECTORY)?;
+            for component in rel.components() {
+                let std::path::Component::Normal(name) = component else {
+                    return Err(io::Error::from_raw_os_error(libc::EINVAL));
+                };
+                let name = CString::new(name.as_bytes())?;
+                dir = open_at(&dir, &name, libc::O_RDONLY | libc::O_DIRECTORY)?;
+                if dir.metadata()?.dev() != self.dev {
+                    return Err(io::Error::from_raw_os_error(libc::EXDEV));
+                }
+            }
+            Ok(dir)
+        }
+
+        pub(super) fn open_file(&self, rel: &str) -> Result<Option<File>> {
+            self.check()?;
+            let name = rel.rsplit('/').next().unwrap_or_default();
+            let open = || {
+                let dir = self.directory(Path::new(parent(rel)))?;
+                let name = CString::new(name)?;
+                open_at(&dir, &name, libc::O_RDONLY | libc::O_NONBLOCK)
+            };
+            match open() {
+                Ok(file) => Ok(Some(file)),
+                Err(_) => {
+                    self.check()?;
+                    Ok(None)
+                }
+            }
+        }
+    }
+
+    pub(super) struct Directory(*mut libc::DIR);
+
+    impl Directory {
+        pub(super) fn open(file: File) -> io::Result<Self> {
+            // fdopendir owns the file descriptor on success.
+            let dir = unsafe { libc::fdopendir(file.as_raw_fd()) };
+            if dir.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            let _ = file.into_raw_fd();
+            Ok(Self(dir))
+        }
+
+        pub(super) fn next(
+            &mut self,
+        ) -> io::Result<Option<(std::ffi::OsString, io::Result<Stat>)>> {
+            // readdir's pointer is valid until the next call. Copy its name before returning.
+            unsafe {
+                loop {
+                    *libc::__error() = 0;
+                    let entry = libc::readdir(self.0);
+                    if entry.is_null() {
+                        return if *libc::__error() == 0 {
+                            Ok(None)
+                        } else {
+                            Err(io::Error::last_os_error())
+                        };
+                    }
+                    let name = CStr::from_ptr((*entry).d_name.as_ptr());
+                    if matches!(name.to_bytes(), b"." | b"..") {
+                        continue;
+                    }
+                    let mut stat = std::mem::MaybeUninit::uninit();
+                    let code = libc::fstatat(
+                        libc::dirfd(self.0),
+                        name.as_ptr(),
+                        stat.as_mut_ptr(),
+                        libc::AT_SYMLINK_NOFOLLOW,
+                    );
+                    let stat = if code == 0 {
+                        Ok(stat_of(&stat.assume_init()))
                     } else {
                         Err(io::Error::last_os_error())
                     };
+                    return Ok(Some((
+                        std::ffi::OsString::from_vec(name.to_bytes().to_vec()),
+                        stat,
+                    )));
                 }
-                let name = CStr::from_ptr((*entry).d_name.as_ptr());
-                if matches!(name.to_bytes(), b"." | b"..") {
-                    continue;
-                }
-                let mut stat = std::mem::MaybeUninit::uninit();
-                let code = libc::fstatat(
-                    libc::dirfd(self.0),
-                    name.as_ptr(),
-                    stat.as_mut_ptr(),
-                    libc::AT_SYMLINK_NOFOLLOW,
-                );
-                let stat = if code == 0 {
-                    Ok(stat.assume_init())
-                } else {
-                    Err(io::Error::last_os_error())
-                };
-                return Ok(Some((
-                    std::ffi::OsString::from_vec(name.to_bytes().to_vec()),
-                    stat,
-                )));
+            }
+        }
+    }
+
+    impl Drop for Directory {
+        fn drop(&mut self) {
+            unsafe {
+                libc::closedir(self.0);
             }
         }
     }
 }
 
-impl Drop for Directory {
-    fn drop(&mut self) {
-        unsafe {
-            libc::closedir(self.0);
+/// Windows walks by path, as `tree::Root` does: every folder on the way is checked again before it is listed, and
+/// any reparse point (link, junction, mount point, cloud placeholder) is neither followed nor counted. Without a
+/// stable file index in `std`, hard links count once per name and every entry is on the root's volume (`dev` 0).
+#[cfg(windows)]
+mod platform {
+    use super::*;
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::MetadataExt;
+
+    const REPARSE_POINT: u32 = 0x400;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    const ERROR_INVALID_NAME: i32 = 123;
+    const ERROR_DIRECTORY: i32 = 267;
+    const ERROR_CANT_ACCESS_FILE: i32 = 1920;
+    const ERROR_CANT_RESOLVE_FILENAME: i32 = 1921;
+
+    /// Folders denied, in use or behind a reparse point are reported as unreadable, not as a failed scan.
+    pub(super) fn skippable(error: &io::Error) -> bool {
+        error.kind() == io::ErrorKind::PermissionDenied
+            || matches!(
+                error.raw_os_error(),
+                Some(
+                    ERROR_ACCESS_DENIED
+                        | ERROR_SHARING_VIOLATION
+                        | ERROR_INVALID_NAME
+                        | ERROR_DIRECTORY
+                        | ERROR_CANT_ACCESS_FILE
+                        | ERROR_CANT_RESOLVE_FILENAME
+                )
+            )
+    }
+
+    pub(super) fn on_device(_stat: &Metadata, _dev: u64) -> bool {
+        true
+    }
+
+    fn stat_of(stat: &Metadata, cluster: u64) -> Stat {
+        let size = stat.len();
+        Stat {
+            kind: if stat.file_attributes() & REPARSE_POINT != 0 {
+                Kind::Other
+            } else if stat.is_dir() {
+                Kind::Dir
+            } else if stat.is_file() {
+                Kind::File
+            } else {
+                Kind::Other
+            },
+            dev: 0,
+            ino: 0,
+            linked: false,
+            size,
+            // The logical size in whole clusters: compressed and sparse files are counted as if they were not.
+            allocated: size.div_ceil(cluster) * cluster,
+            mtime: mtime(stat),
+        }
+    }
+
+    fn wide(path: &Path) -> Vec<u16> {
+        path.as_os_str().encode_wide().chain([0]).collect()
+    }
+
+    /// Bytes per cluster of the volume that holds `path`; `None` when Windows does not say.
+    fn cluster_of(path: &Path) -> Option<u64> {
+        use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceW, GetVolumePathNameW};
+        let name = wide(path);
+        let mut volume = [0u16; 1024];
+        // GetDiskFreeSpaceW wants the volume's root (`C:\`, `\\server\share\`, a mount folder), not any folder.
+        if unsafe { GetVolumePathNameW(name.as_ptr(), volume.as_mut_ptr(), volume.len() as u32) }
+            == 0
+        {
+            return None;
+        }
+        let (mut sectors, mut bytes, mut free, mut total) = (0u32, 0u32, 0u32, 0u32);
+        let ok = unsafe {
+            GetDiskFreeSpaceW(
+                volume.as_ptr(),
+                &mut sectors,
+                &mut bytes,
+                &mut free,
+                &mut total,
+            )
+        };
+        let cluster = u64::from(sectors) * u64::from(bytes);
+        (ok != 0 && cluster > 0).then_some(cluster)
+    }
+
+    pub(super) struct DiskRoot {
+        pub(super) path: PathBuf,
+        pub(super) dev: u64,
+        tree: Root,
+        cluster: u64,
+    }
+
+    impl DiskRoot {
+        pub(super) fn open(path: &Path) -> Result<Self> {
+            let tree = Root::open(path)?;
+            let cluster = cluster_of(&tree.path).unwrap_or(4096);
+            Ok(Self {
+                path: path.to_owned(),
+                dev: 0,
+                tree,
+                cluster,
+            })
+        }
+
+        pub(super) fn check(&self) -> Result<()> {
+            self.tree.check()
+        }
+
+        pub(super) fn directory(&self, rel: &Path) -> io::Result<Directory> {
+            let mut dir = self.tree.path.clone();
+            for component in rel.components() {
+                let std::path::Component::Normal(name) = component else {
+                    return Err(io::Error::from_raw_os_error(ERROR_INVALID_NAME));
+                };
+                dir.push(name);
+                let stat = std::fs::symlink_metadata(&dir)?;
+                if stat.file_attributes() & REPARSE_POINT != 0 {
+                    return Err(io::Error::from_raw_os_error(ERROR_CANT_ACCESS_FILE));
+                }
+                if !stat.is_dir() {
+                    return Err(io::Error::from_raw_os_error(ERROR_DIRECTORY));
+                }
+            }
+            Ok(Directory {
+                entries: std::fs::read_dir(&dir)?,
+                cluster: self.cluster,
+            })
+        }
+
+        pub(super) fn open_file(&self, rel: &str) -> Result<Option<File>> {
+            self.check()?;
+            match self.tree.open_read(rel) {
+                Ok(file) => Ok(file),
+                Err(_) => {
+                    self.check()?;
+                    Ok(None)
+                }
+            }
+        }
+    }
+
+    pub(super) struct Directory {
+        entries: std::fs::ReadDir,
+        cluster: u64,
+    }
+
+    impl Directory {
+        /// `DiskRoot::directory` already opened the listing; this keeps the scan's code the same on both systems.
+        pub(super) fn open(listing: Directory) -> io::Result<Self> {
+            Ok(listing)
+        }
+
+        pub(super) fn next(
+            &mut self,
+        ) -> io::Result<Option<(std::ffi::OsString, io::Result<Stat>)>> {
+            let Some(entry) = self.entries.next().transpose()? else {
+                return Ok(None);
+            };
+            let stat = entry.metadata().map(|stat| stat_of(&stat, self.cluster));
+            Ok(Some((entry.file_name(), stat)))
         }
     }
 }
+
+use platform::{Directory, DiskRoot, on_device, skippable};
 
 struct Candidate {
     path: String,
@@ -1064,7 +1341,7 @@ impl Compare<'_> {
         let first = metadata()?;
         let matches = |stat: &Metadata| {
             stat.is_file()
-                && stat.dev() == tree.dev
+                && on_device(stat, tree.dev)
                 && (stat.len(), mtime(stat)) == (row.size, row.mtime)
         };
         if !matches(&first) {
@@ -1370,6 +1647,7 @@ mod tests {
     }
 
     /// test_scan_opens_no_file_and_reports_denied_folders.
+    #[cfg(unix)]
     #[test]
     fn denied_folders_are_reported_and_unreadable_files_still_counted() {
         use std::os::unix::fs::PermissionsExt;
@@ -1394,6 +1672,7 @@ mod tests {
     }
 
     /// test_links_are_not_followed_and_hard_links_count_once.
+    #[cfg(unix)]
     #[test]
     fn links_are_not_followed_and_hard_links_count_once() {
         let s = setup();

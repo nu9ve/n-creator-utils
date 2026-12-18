@@ -14,9 +14,9 @@ use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod write;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub use write::{compare, scan};
 
 const SCHEMA: i64 = 1;
@@ -263,7 +263,31 @@ fn alive(pid: i64) -> bool {
     answer == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
 }
 
-#[cfg(not(unix))]
+/// The process still runs, or Windows will not say (denied): only a process that is gone counts as gone.
+#[cfg(windows)]
+fn alive(pid: i64) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, GetLastError};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    const STILL_ACTIVE: u32 = 259;
+    let Ok(pid) = u32::try_from(pid) else {
+        return true;
+    };
+    // SAFETY: the handle is only queried and is closed before returning.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return GetLastError() != ERROR_INVALID_PARAMETER;
+        }
+        let mut code = 0u32;
+        let known = GetExitCodeProcess(process, &mut code) != 0;
+        CloseHandle(process);
+        !known || code == STILL_ACTIVE
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 fn alive(_: i64) -> bool {
     true
 }
@@ -317,14 +341,34 @@ fn safety_view(db: &Connection, target: &Value, path: &str, allocated: &Value) -
 
 /// `shutil.disk_usage`: `(total, used, free)`.
 fn disk_usage(root: &str) -> Option<(u64, u64, u64)> {
+    usage_of(Path::new(root)).ok()
+}
+
+/// `shutil.disk_usage` of the volume that holds `path`: `(total, used, free)`, free as this user may use it.
+fn usage_of(path: &Path) -> std::io::Result<(u64, u64, u64)> {
     #[cfg(target_os = "macos")]
     {
-        nu9ve_volumes::macos::disk_usage(Path::new(root)).ok()
+        nu9ve_volumes::macos::disk_usage(path)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     {
-        let _ = root;
-        None
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let (mut available, mut total, mut total_free) = (0u64, 0u64, 0u64);
+        // SAFETY: a NUL-terminated wide path and three owned counters.
+        let ok = unsafe {
+            GetDiskFreeSpaceExW(name.as_ptr(), &mut available, &mut total, &mut total_free)
+        };
+        if ok == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok((total, total.saturating_sub(total_free), available))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = path;
+        Err(std::io::ErrorKind::Unsupported.into())
     }
 }
 
