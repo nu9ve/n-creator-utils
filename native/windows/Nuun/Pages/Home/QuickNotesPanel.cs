@@ -9,6 +9,7 @@ using Nuun.Core.Engine;
 using Nuun.Core.Library;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Home;
 
@@ -29,18 +30,18 @@ public static class QuickNotesPanel
         var header = new Border();
         var list = new Border();
         var status = UI.Text("", TextRole.Muted, 12);
-        var entry = new TextBox { PlaceholderText = "Escribe una nota o pega un enlace", AcceptsReturn = false };
-        AutomationProperties.SetName(entry, "Nota rápida");
-        var save = UI.Button("Guardar", null, prominent: true, glyph: "\uE74E");
+        var entry = new TextBox { PlaceholderText = Loc.T("Escribe una nota o pega un enlace"), AcceptsReturn = false };
+        AutomationProperties.SetName(entry, Loc.T("Nota rápida"));
+        var save = UI.Button(Loc.T("Guardar"), null, prominent: true, glyph: "\uE74E");
 
         void Draw()
         {
             var items = Tray.QuickItems(store.Page.Items);
-            var refresh = LibraryKit.IconButton("\uE72C", "Actualizar", () => _ = store.LoadAsync(state));
+            var refresh = LibraryKit.IconButton("\uE72C", Loc.T("Actualizar"), () => _ = store.LoadAsync(state));
             refresh.IsEnabled = state.Calls.IsLive && !store.Loading;
-            var all = UI.Button("Ver notas", () => shell.ShowLibrary("tray"));
+            var all = UI.Button(Loc.T("Ver notas"), () => shell.ShowLibrary("tray"));
             header.Child = UI.Columns(
-                (SectionHeader.Build("Notas rápidas", items.Count == 0 ? null : items.Count), new GridLength(1, GridUnitType.Star)),
+                (SectionHeader.Build(Loc.T("Notas rápidas"), items.Count == 0 ? null : items.Count), new GridLength(1, GridUnitType.Star)),
                 (UI.Row(Space.S4, refresh, all), GridLength.Auto));
             save.IsEnabled = state.Calls.IsLive && !saving && Tray.Quick(entry.Text) is not null;
             entry.IsEnabled = state.Calls.IsLive;
@@ -63,11 +64,11 @@ public static class QuickNotesPanel
                 {
                     case QuickEntry.Links links:
                         foreach (var url in links.Urls) await state.Calls.WriteAsync("bookmark_save", new JsonObject { ["url"] = url });
-                        saved = links.Urls.Count == 1 ? "Enlace guardado." : $"{links.Urls.Count} enlaces guardados.";
+                        saved = links.Urls.Count == 1 ? Loc.T("Enlace guardado.") : Loc.F("{0} enlaces guardados.", links.Urls.Count);
                         break;
                     case QuickEntry.Text text:
                         var answer = await state.Calls.WriteAsync("items_save", new JsonObject { ["text"] = text.Value });
-                        saved = J.S(answer, "saved_as") == "link" ? "Guardado como enlace." : "Nota guardada.";
+                        saved = J.S(answer, "saved_as") == "link" ? Loc.T("Guardado como enlace.") : Loc.T("Nota guardada.");
                         break;
                 }
                 entry.Text = "";
@@ -93,7 +94,7 @@ public static class QuickNotesPanel
         column.Unloaded += (_, _) => store.Changed -= OnChanged;
         Draw();
         var surface = UI.Surface(SurfaceKind.Panel, column);
-        AutomationProperties.SetName(surface, "Notas rápidas");
+        AutomationProperties.SetName(surface, Loc.T("Notas rápidas"));
         return surface;
     }
 
@@ -101,7 +102,7 @@ public static class QuickNotesPanel
     {
         if (!state.Calls.IsLive) return UI.Text(LibraryKit.NoEngine, TextRole.Muted, 12);
         if (items.Count == 0)
-            return store.Loading ? LibraryKit.Spinner() : (UIElement)UI.Text("Sin notas pendientes: lo que guardes aquí aparece en la Bandeja.", TextRole.Muted, 12);
+            return store.Loading ? LibraryKit.Spinner() : (UIElement)UI.Text(Loc.T("Sin notas pendientes: lo que guardes aquí aparece en la Bandeja."), TextRole.Muted, 12);
         var column = UI.Column(Space.S2);
         foreach (var item in items)
         {
@@ -121,12 +122,12 @@ public static class QuickNotesPanel
             };
             var target = item.Kind == "link" ? item.OpenTarget : null;
             var id = item.Id;
-            ToolTipService.SetToolTip(button, target ?? "Abrir en la Bandeja");
+            ToolTipService.SetToolTip(button, target ?? Loc.T("Abrir en la Bandeja"));
             AutomationProperties.SetName(button, $"{Tray.KindName(item.Kind)}: {Tray.Label(item)}");
             button.Click += (_, _) =>
             {
                 if (target is null) TrayPage.ShowItem(shell, id);
-                else if (!LibraryKit.OpenUrl(target)) { store.Status = "No se pudo abrir ese enlace."; store.Notify(); }
+                else if (!LibraryKit.OpenUrl(target)) { store.Status = Loc.T("No se pudo abrir ese enlace."); store.Notify(); }
             };
             column.Children.Add(button);
         }

@@ -7,6 +7,7 @@ using Nuun.Core.Library;
 using Nuun.Pages.FlowRun;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Home;
 
@@ -24,7 +25,7 @@ public static class ConversationsRun
 
     public static void BackUp(AppState state, MainWindow shell)
     {
-        if (!CanBackUp(state)) { state.Report("Elige primero el disco de respaldo de las conversaciones en Ajustes → Conversaciones."); return; }
+        if (!CanBackUp(state)) { state.Report(Loc.T("Elige primero el disco de respaldo de las conversaciones en Ajustes → Conversaciones.")); return; }
         CatchUpState.StartConversationsBackup(state, shell);
     }
 
@@ -35,10 +36,10 @@ public static class ConversationsRun
     public static async Task ExportAsync(AppState state, MainWindow shell)
     {
         var present = J.Arr(CatchUpState.Conversations, "collections").Where(c => J.B(c, "present")).ToList();
-        if (present.Count == 0) { state.Report("No hay colecciones de conversaciones en este equipo para exportar."); return; }
+        if (present.Count == 0) { state.Report(Loc.T("No hay colecciones de conversaciones en este equipo para exportar.")); return; }
         var chosen = new HashSet<string>(StringComparer.Ordinal);
         var list = UI.Column(Space.S4);
-        var help = UI.Text("Crea una copia verificable para consultar en otro equipo. Vuelve a exportar cuando quieras actualizarla.", TextRole.Muted, 12);
+        var help = UI.Text(Loc.T("Crea una copia verificable para consultar en otro equipo. Vuelve a exportar cuando quieras actualizarla."), TextRole.Muted, 12);
         help.TextWrapping = TextWrapping.Wrap;
         list.Children.Add(help);
         foreach (var collection in present)
@@ -49,8 +50,8 @@ public static class ConversationsRun
             box.Unchecked += (_, _) => chosen.Remove(id);
             list.Children.Add(box);
         }
-        if (!await LibraryKit.AskAsync(shell, "Exportar historial a un SSD de trabajo", list, "Elegir SSD…")) return;
-        if (chosen.Count == 0) { state.Report("Elige al menos una colección para exportar."); return; }
+        if (!await LibraryKit.AskAsync(shell, Loc.T("Exportar historial a un SSD de trabajo"), list, Loc.T("Elegir SSD…"))) return;
+        if (chosen.Count == 0) { state.Report(Loc.T("Elige al menos una colección para exportar.")); return; }
 
         var picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder };
         picker.FileTypeFilter.Add("*");
@@ -58,9 +59,9 @@ public static class ConversationsRun
         if (await picker.PickSingleFolderAsync() is not { } folder) return;
 
         var name = Path.GetFileName(folder.Path.TrimEnd('\\', '/')) is { Length: > 0 } leaf ? leaf : folder.Path;
-        var warning = UI.Text("Los historiales elegidos son personales. Se copiarán en una carpeta de este dispositivo. Puedes actualizar la copia cuando lo decidas.");
+        var warning = UI.Text(Loc.T("Los historiales elegidos son personales. Se copiarán en una carpeta de este dispositivo. Puedes actualizar la copia cuando lo decidas."));
         warning.TextWrapping = TextWrapping.Wrap;
-        if (!await LibraryKit.AskAsync(shell, $"¿Exportar el historial a {name}?", warning, "Sí, exportar")) return;
+        if (!await LibraryKit.AskAsync(shell, Loc.F("¿Exportar el historial a {0}?", name), warning, Loc.T("Sí, exportar"))) return;
         CatchUpState.StartConversationsExport(state, shell, folder.Path, chosen.Order(StringComparer.Ordinal).ToList());
     }
 }

@@ -1,4 +1,5 @@
 using Nuun.Core.Engine;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.CatchUp;
 
@@ -9,18 +10,18 @@ namespace Nuun.Core.CatchUp;
 public static class RunErrors
 {
     /// <summary>The engine plans and applies this only on macOS while Clipper is configured on this PC.</summary>
-    public const string ClipperPlatform =
-        "Clipper está configurado en este PC y en Windows nüün todavía no puede coordinarse con él: no se movió ni se liberó nada. En la Mac sí se puede.";
+    public static string ClipperPlatform =>
+        Loc.T("Clipper está configurado en este PC y en Windows nüün todavía no puede coordinarse con él: no se movió ni se liberó nada. En la Mac sí se puede.");
 
-    public const string ClipperUnavailable =
-        "No se pudo consultar a Clipper, así que no se liberó nada: abre Clipper o revisa su configuración en Ajustes → Capturas y vuelve a revisar el plan.";
+    public static string ClipperUnavailable =>
+        Loc.T("No se pudo consultar a Clipper, así que no se liberó nada: abre Clipper o revisa su configuración en Ajustes → Capturas y vuelve a revisar el plan.");
 
     public static string Explain(EngineFailure failure, string? path = null) => failure.Code switch
     {
         "recycle_bin_unavailable" => RecycleBin(failure, path),
         "clipper_unavailable" => ClipperUnavailable,
         "platform_unavailable" => failure.Message.Contains("Clipper", StringComparison.OrdinalIgnoreCase) ? ClipperPlatform
-            : "Esto todavía no existe en Windows: el motor sólo lo hace en macOS por ahora. No se movió nada.",
+            : Loc.T("Esto todavía no existe en Windows: el motor sólo lo hace en macOS por ahora. No se movió nada."),
         "not_ported" when failure.Reason == "platform_unavailable" && failure.Message.Contains("Clipper", StringComparison.OrdinalIgnoreCase) => ClipperPlatform,
         _ => EngineWrites.Explain(failure),
     };
@@ -31,7 +32,7 @@ public static class RunErrors
     /// </summary>
     public static string RecycleBin(EngineFailure failure, string? path)
     {
-        var where = path is { Length: > 0 } ? $"«{path}»" : failure.Message.Length > 0 ? $"lo indicado ({failure.Message})" : "esos archivos";
-        return $"La unidad no tiene Papelera de reciclaje, así que no se borró nada. Revisa {where} y, si ya no lo necesitas, bórralo a mano desde el Explorador.";
+        var where = path is { Length: > 0 } ? $"«{path}»" : failure.Message.Length > 0 ? Loc.F("lo indicado ({0})", failure.Message) : Loc.T("esos archivos");
+        return Loc.F("La unidad no tiene Papelera de reciclaje, así que no se borró nada. Revisa {0} y, si ya no lo necesitas, bórralo a mano desde el Explorador.", where);
     }
 }

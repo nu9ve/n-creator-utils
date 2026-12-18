@@ -8,6 +8,7 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.Library;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Home;
 
@@ -28,11 +29,11 @@ public static class CodeQuickPanel
         {
             column.Children.Clear();
             var rows = CodeProjects.QuickRows(CodeProjectsList.Repos);
-            var open = UI.Button("Ver repos", () => ProjectsPage.ShowCode(shell), glyph: "\uE943");
-            var refresh = LibraryKit.IconButton("\uE72C", "Actualizar", () => _ = RefreshAsync(state));
+            var open = UI.Button(Loc.T("Ver repos"), () => ProjectsPage.ShowCode(shell), glyph: "\uE943");
+            var refresh = LibraryKit.IconButton("\uE72C", Loc.T("Actualizar"), () => _ = RefreshAsync(state));
             refresh.IsEnabled = state.Calls.IsLive;
             column.Children.Add(UI.Columns(
-                (SectionHeader.Build("Código", rows.Count == 0 ? null : rows.Count), new GridLength(1, GridUnitType.Star)),
+                (SectionHeader.Build(Loc.T("Código"), rows.Count == 0 ? null : rows.Count), new GridLength(1, GridUnitType.Star)),
                 (UI.Row(Space.S4, refresh, open), GridLength.Auto)));
             if (!state.Calls.IsLive)
             {
@@ -46,13 +47,13 @@ public static class CodeQuickPanel
             }
             if (rows.Count == 0)
             {
-                column.Children.Add(UI.Text(CodeProjectsList.HasRepos ? "Sin repos por subir o bajar." : "Sin repos: elige sus carpetas en Biblioteca → Proyectos → Código.",
+                column.Children.Add(UI.Text(CodeProjectsList.HasRepos ? Loc.T("Sin repos por subir o bajar.") : Loc.T("Sin repos: elige sus carpetas en Biblioteca → Proyectos → Código."),
                     TextRole.Muted, 12));
                 return;
             }
             foreach (var repo in rows.Take(Shown)) column.Children.Add(Row(state, shell, repo));
             if (rows.Count > Shown)
-                column.Children.Add(UI.Text($"y {rows.Count - Shown} más en Código", TextRole.Muted, 12));
+                column.Children.Add(UI.Text(Loc.F("y {0} más en Código", rows.Count - Shown), TextRole.Muted, 12));
         }
 
         void OnChanged() => Draw();
@@ -60,7 +61,7 @@ public static class CodeQuickPanel
         column.Unloaded += (_, _) => CodeProjectsList.Changed -= OnChanged;
         Draw();
         var surface = UI.Surface(SurfaceKind.Panel, column);
-        AutomationProperties.SetName(surface, "Código");
+        AutomationProperties.SetName(surface, Loc.T("Código"));
         return surface;
     }
 
@@ -92,10 +93,10 @@ public static class CodeQuickPanel
         {
             var button = CodeProjects.NextStep(repo) switch
             {
-                CodeProjects.Step.Commit => UI.Button("Commit…", () => _ = CodeProjectsDialogs.CommitAsync(state, shell, repo), prominent: true, glyph: "\uE73E"),
-                CodeProjects.Step.Pull => UI.Button("Bajar", () => _ = CodeProjectsList.RunAsync(state, "code_project_pull", repo), glyph: "\uE896"),
-                CodeProjects.Step.Push => UI.Button("Subir", () => _ = CodeProjectsList.RunAsync(state, "code_project_push", repo), glyph: "\uE898"),
-                _ => UI.Button("Ver…", () => ProjectsPage.ShowCode(shell)),
+                CodeProjects.Step.Commit => UI.Button(Loc.T("Commit…"), () => _ = CodeProjectsDialogs.CommitAsync(state, shell, repo), prominent: true, glyph: "\uE73E"),
+                CodeProjects.Step.Pull => UI.Button(Loc.T("Bajar"), () => _ = CodeProjectsList.RunAsync(state, "code_project_pull", repo), glyph: "\uE896"),
+                CodeProjects.Step.Push => UI.Button(Loc.T("Subir"), () => _ = CodeProjectsList.RunAsync(state, "code_project_push", repo), glyph: "\uE898"),
+                _ => UI.Button(Loc.T("Ver…"), () => ProjectsPage.ShowCode(shell)),
             };
             AutomationProperties.SetName(button, $"{AutomationProperties.GetName(button)} {J.S(repo, "name")}".Trim());
             action = button;

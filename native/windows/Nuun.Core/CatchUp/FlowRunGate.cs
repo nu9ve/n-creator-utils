@@ -1,3 +1,4 @@
+using Nuun.Core.Localization;
 namespace Nuun.Core.CatchUp;
 
 /// <summary>A step of the run, as the gate sees it (NuunCore/FlowRunGate.swift `StepState`).</summary>
@@ -115,19 +116,19 @@ public static class FlowRunGate
 
     public static string ReasonText(NotAppliedReason reason) => reason switch
     {
-        NotAppliedReason.NotPrepared => "Sin aplicar · faltaba prepararlo",
-        NotAppliedReason.Blocked => "Sin aplicar · bloqueado",
-        NotAppliedReason.Stopped => "Sin aplicar · se detuvo antes",
-        _ => "Se atiende aparte",
+        NotAppliedReason.NotPrepared => Loc.T("Sin aplicar · faltaba prepararlo"),
+        NotAppliedReason.Blocked => Loc.T("Sin aplicar · bloqueado"),
+        NotAppliedReason.Stopped => Loc.T("Sin aplicar · se detuvo antes"),
+        _ => Loc.T("Se atiende aparte"),
     };
 
     /// <summary>What a step page says under its options (FlowRunStepPage.note).</summary>
     public static string Note(StepState state) => state switch
     {
-        StepState.Loading => "Preparando el plan; nada se mueve todavía.",
-        StepState.NeedsPreparing => "Este paso se prepara en su pantalla: «Avanzar» la abre, y al agregarlo vuelves aquí.",
-        StepState.ToConfirm => "Este plan libera espacio o retira archivos. Revísalo y «Avanzar» lo confirma; se aplica con todo al final.",
-        StepState.Ready => "Listo. Se aplica con todo al final.",
-        _ => "Este paso no se aplica en el recorrido.",
+        StepState.Loading => Loc.T("Preparando el plan; nada se mueve todavía."),
+        StepState.NeedsPreparing => Loc.T("Este paso se prepara en su pantalla: «Avanzar» la abre, y al agregarlo vuelves aquí."),
+        StepState.ToConfirm => Loc.T("Este plan libera espacio o retira archivos. Revísalo y «Avanzar» lo confirma; se aplica con todo al final."),
+        StepState.Ready => Loc.T("Listo. Se aplica con todo al final."),
+        _ => Loc.T("Este paso no se aplica en el recorrido."),
     };
 }

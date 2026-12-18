@@ -1,9 +1,9 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
 using Nuun.Core.Shell;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.CatchUp;
 
@@ -44,31 +44,31 @@ public sealed record CatchUpItem(string Id, string Title, string Detail, StepAct
     /// <summary>What its own button says, by kind (SaveAllItem.Action.label).</summary>
     public string Label => Action switch
     {
-        StepAction.Card or StepAction.Stalker => "Asignar y planear",
-        StepAction.Missions => "Incorporar exports",
-        StepAction.Finals => "Preparar plan",
-        StepAction.Work => "Preparar copias",
-        StepAction.Closure => "Revisar cierre",
-        StepAction.LocalRelease => "Revisar liberación",
-        StepAction.Job => "Ver actividad",
-        StepAction.Music => "Revisar tanda",
+        StepAction.Card or StepAction.Stalker => Loc.T("Asignar y planear"),
+        StepAction.Missions => Loc.T("Incorporar exports"),
+        StepAction.Finals => Loc.T("Preparar plan"),
+        StepAction.Work => Loc.T("Preparar copias"),
+        StepAction.Closure => Loc.T("Revisar cierre"),
+        StepAction.LocalRelease => Loc.T("Revisar liberación"),
+        StepAction.Job => Loc.T("Ver actividad"),
+        StepAction.Music => Loc.T("Revisar tanda"),
         StepAction.Suite => J.S(Payload, "flow") switch
         {
-            "conversations_catchup" => "Poner al día",
-            "conversations_backup" => "Respaldar ahora",
-            "conversations_update" => "Actualizar copia",
-            _ => "Revisar copia",
+            "conversations_catchup" => Loc.T("Poner al día"),
+            "conversations_backup" => Loc.T("Respaldar ahora"),
+            "conversations_update" => Loc.T("Actualizar copia"),
+            _ => Loc.T("Revisar copia"),
         },
-        _ => "Revisar plan",
+        _ => Loc.T("Revisar plan"),
     };
 
     /// <summary>The row's action in a chip's menu (catchupRowLabel).</summary>
     public string RowLabel => Action switch
     {
-        StepAction.Missions => "Incorporar",
-        StepAction.Card => "Preparar",
-        StepAction.Stalker => "Preparar lote",
-        StepAction.Finals => "Mover al respaldo…",
+        StepAction.Missions => Loc.T("Incorporar"),
+        StepAction.Card => Loc.T("Preparar"),
+        StepAction.Stalker => Loc.T("Preparar lote"),
+        StepAction.Finals => Loc.T("Mover al respaldo…"),
         _ => Label,
     };
 
@@ -117,12 +117,12 @@ public sealed record CatchUpSources
 public static class CatchUpItems
 {
     public const string ConversationsKey = "conversations";
-    public const string MissionsUnavailable = "Incorporar exports de misiones todavía no existe en Windows: el motor sólo lo hace en macOS.";
-    public const string ClosureUnavailable = "Completar y liberar todavía no existe en este motor de Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.";
+    public static string MissionsUnavailable => Loc.T("Incorporar exports de misiones todavía no existe en Windows: el motor sólo lo hace en macOS.");
+    public static string ClosureUnavailable => Loc.T("Completar y liberar todavía no existe en este motor de Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.");
 
     /// <summary>A closeout can be planned and applied here: the engine declares `closure_plan` and `closure_apply` (Windows: only without Clipper).</summary>
     public static bool ClosureDeclared(IReadOnlySet<string>? writes) => writes is not null && writes.Contains("closure_plan") && writes.Contains("closure_apply");
-    public const string ReleaseUnavailable = "Liberar originales de Stalker todavía no existe en Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.";
+    public static string ReleaseUnavailable => Loc.T("Liberar originales de Stalker todavía no existe en Windows: depende de la exclusión de Clipper, que sólo está en macOS y Linux.");
 
     public static IReadOnlyList<CatchUpItem> Build(CatchUpSources sources)
     {
@@ -130,7 +130,7 @@ public static class CatchUpItems
 
         var missions = J.Arr(sources.Missions, "files").Where(f => J.S(f, "state") != "invalid").ToList();
         if (missions.Count > 0)
-            items.Add(new("missions", "Exports de misiones", $"{missions.Count} por incorporar", StepAction.Missions, Blocked: MissionsUnavailable));
+            items.Add(new("missions", Loc.T("Exports de misiones"), Loc.F("{0} por incorporar", missions.Count), StepAction.Missions, Blocked: MissionsUnavailable));
 
         foreach (var card in sources.SourceCards)
         {
@@ -145,7 +145,7 @@ public static class CatchUpItems
         {
             var count = group.Count();
             var tagged = group.Count(c => J.S(c, "tag", "name").Length > 0);
-            items.Add(new("stalker:" + group.Key, "Stalker", $"{count} sesiones · {tagged} con proyecto · {LastName(group.Key)}", StepAction.Stalker, group.Key));
+            items.Add(new("stalker:" + group.Key, "Stalker", Loc.F("{0} sesiones · {1} con proyecto · {2}", count, tagged, LastName(group.Key)), StepAction.Stalker, group.Key));
         }
 
         foreach (var group in J.Arr(sources.Finals, "groups"))
@@ -154,11 +154,11 @@ public static class CatchUpItems
             // Without a published folder the engine refuses the plan (`no_published_folder`): the row says what to do.
             string? blocked = J.S(group, "published_folder").Length > 0 ? null
                 : J.Arr(group, "subfolders").Count == 0
-                    ? "Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Flujos"
-                    : "Sin carpeta de publicados: elígela en Flujos";
+                    ? Loc.T("Sin carpeta de publicados: crea una (p. ej. 03_subidos) y elígela en Flujos")
+                    : Loc.T("Sin carpeta de publicados: elígela en Flujos");
             var profile = J.S(group, "profile");
             var name = sources.Profiles.TryGetValue(profile, out var known) ? known : profile;
-            items.Add(new("finals:" + J.S(group, "folder"), $"Finales publicados · {name}", Presentation.Bytes((long)J.D(group, "pending_bytes")),
+            items.Add(new("finals:" + J.S(group, "folder"), Loc.F("Finales publicados · {0}", name), Presentation.Bytes((long)J.D(group, "pending_bytes")),
                 StepAction.Finals, J.S(group, "folder"), J.Copy(group), blocked));
         }
 
@@ -168,21 +168,21 @@ public static class CatchUpItems
             var title = J.S(first, "project");
             if (title.Length == 0) title = J.Arr(first, "projects").Select(p => J.S(p, "title")).FirstOrDefault(t => t.Length > 0) ?? "";
             var ids = J.Array(project.Select(a => J.S(a, "id")).Where(id => id.Length > 0).Distinct());
-            items.Add(new("work:" + project.Key, title.Length == 0 ? "Copias para editar" : title, $"{project.Count()} copias para editar pendientes",
+            items.Add(new("work:" + project.Key, title.Length == 0 ? Loc.T("Copias para editar") : title, Loc.F("{0} copias para editar pendientes", project.Count()),
                 StepAction.Work, project.Key, ids));
         }
 
         foreach (var project in sources.Closures.Where(p => J.B(p, "needs_release")))
         {
             var waiting = J.I(project, "unpublished_verticals");
-            var detail = waiting > 0 ? $"{waiting} verticales por publicar · Revisar respaldo y cierre" : "Revisar entregas y dependencias";
+            var detail = waiting > 0 ? Loc.F("{0} verticales por publicar · Revisar respaldo y cierre", waiting) : Loc.T("Revisar entregas y dependencias");
             items.Add(new("closure:" + J.S(project, "id"), J.S(project, "title"), detail, StepAction.Closure, J.S(project, "id"), J.Copy(project), ClosureDeclared(sources.Writes) ? null : ClosureUnavailable));
         }
 
         foreach (var capture in J.Arr(sources.Captures, "sessions").Where(c => J.B(c, "archived") && J.S(c, "status") == "completed"))
         {
             var path = J.S(capture, "path");
-            items.Add(new("local:" + path, LastName(path), "Stalker · original local archivado", StepAction.LocalRelease, path, J.Copy(capture), ReleaseUnavailable));
+            items.Add(new("local:" + path, LastName(path), Loc.T("Stalker · original local archivado"), StepAction.LocalRelease, path, J.Copy(capture), ReleaseUnavailable));
         }
 
         items.AddRange(SuiteItems(sources));
@@ -213,7 +213,7 @@ public static class CatchUpItems
         if (conversations.Count > 0) yield return ConversationsItem(conversations, sources);
         foreach (var suggestion in others)
         {
-            var title = J.S(suggestion, "flow") == "work_copy_changed" ? "Trabajo nuevo o cambiado entre discos" : "Trabajo por copiar entre discos";
+            var title = J.S(suggestion, "flow") == "work_copy_changed" ? Loc.T("Trabajo nuevo o cambiado entre discos") : Loc.T("Trabajo por copiar entre discos");
             var detail = $"{J.S(suggestion, "source", "label")} → {J.S(suggestion, "destination", "label")}";
             yield return new("suite:" + J.S(suggestion, "key"), title, detail, StepAction.Suite, J.S(suggestion, "key"), J.Copy(suggestion));
         }
@@ -230,15 +230,15 @@ public static class CatchUpItems
         var backup = rest.Count > 0 || CanRunConversations(sources.Conversations, sources.OnlineVolumes);
         var archive = suggestions.Where(s => J.S(s, "flow") == "conversations_backup").Select(s => J.S(s, "archive", "name")).FirstOrDefault(n => n.Length > 0)
             ?? J.S(sources.Conversations, "settings", "archive");
-        var parts = updates.Select(u => $"Copia en {J.S(u, "destination", "label")}").ToList();
-        if (backup && archive.Length > 0) parts.Add($"Respaldo en {archive}");
+        var parts = updates.Select(u => Loc.F("Copia en {0}", J.S(u, "destination", "label"))).ToList();
+        if (backup && archive.Length > 0) parts.Add(Loc.F("Respaldo en {0}", archive));
         var steps = new JsonArray();
         foreach (var step in updates.Concat(rest)) steps.Add(J.Copy(step));
         var payload = new JsonObject
         {
             ["flow"] = "conversations_catchup", ["key"] = ConversationsKey, ["steps"] = steps, ["backup"] = backup,
         };
-        return new("suite:" + ConversationsKey, "Poner al día las conversaciones", string.Join(" · ", parts), StepAction.Suite, ConversationsKey, payload);
+        return new("suite:" + ConversationsKey, Loc.T("Poner al día las conversaciones"), string.Join(" · ", parts), StepAction.Suite, ConversationsKey, payload);
     }
 
     /// <summary>Respaldar is possible: its disk is chosen and here, and a collection was decided.</summary>
@@ -274,13 +274,13 @@ public static class CatchUpItems
             {
                 case "nuun-save-all-living/1":
                     var collection = sources.Collections.FirstOrDefault(c => J.S(c, "source") == source);
-                    yield return new(key, $"Respaldar {(collection is null ? name : J.S(collection, "name"))}", source, StepAction.Plan, key);
+                    yield return new(key, Loc.F("Respaldar {0}", collection is null ? name : J.S(collection, "name")), source, StepAction.Plan, key);
                     break;
                 case "nuun-save-all-work/1":
-                    yield return new(key, title.Length == 0 ? "Copias para editar" : title, "Plan guardado", StepAction.Plan, key);
+                    yield return new(key, title.Length == 0 ? Loc.T("Copias para editar") : title, Loc.T("Plan guardado"), StepAction.Plan, key);
                     break;
                 default:
-                    yield return new(key, title.Length == 0 ? name : title, "Plan guardado", StepAction.Plan, key);
+                    yield return new(key, title.Length == 0 ? name : title, Loc.T("Plan guardado"), StepAction.Plan, key);
                     break;
             }
         }
@@ -310,7 +310,7 @@ public static class CatchUpItems
         return device.Length > 0 ? device : J.S(hint, "family") switch
         {
             "sony" => "Sony", "dji" => "DJI", "h6" => "Zoom H6", "gopro" => "GoPro", "insta360" => "Insta360", "canon" => "Canon",
-            "stalker" => "Stalker", var other => other.Length == 0 ? "Tarjeta" : other,
+            "stalker" => "Stalker", var other => other.Length == 0 ? Loc.T("Tarjeta") : other,
         };
     }
 
@@ -332,14 +332,14 @@ public static class CatchUpItems
     /// <summary>A state of a plan of the batch in words, by its source kind (Mac `stateLabel(_:kind:)`).</summary>
     public static string StateLabel(string state, string kind) => state switch
     {
-        "completed" when kind == "delivery" => "Respaldado · copia de edición liberada",
-        "source_retained" when kind == "delivery" => "Respaldado · copia de edición conservada",
-        "completed" when kind == "stalker" => "Respaldo verificado · originales liberados",
-        "completed" => "Respaldo verificado · origen liberado",
-        "stale" => "Ya no aplica · el origen cambió",
+        "completed" when kind == "delivery" => Loc.T("Respaldado · copia de edición liberada"),
+        "source_retained" when kind == "delivery" => Loc.T("Respaldado · copia de edición conservada"),
+        "completed" when kind == "stalker" => Loc.T("Respaldo verificado · originales liberados"),
+        "completed" => Loc.T("Respaldo verificado · origen liberado"),
+        "stale" => Loc.T("Ya no aplica · el origen cambió"),
         _ => Presentation.JobState(state),
     };
 
     /// <summary>«1 paso» / «3 pasos».</summary>
-    public static string Steps(int count) => count == 1 ? "1 paso" : $"{count.ToString(CultureInfo.InvariantCulture)} pasos";
+    public static string Steps(int count) => Loc.Count(count, "{0} paso", "{0} pasos");
 }

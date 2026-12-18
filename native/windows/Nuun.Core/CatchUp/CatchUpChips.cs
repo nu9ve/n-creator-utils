@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.CatchUp;
 
@@ -34,10 +35,10 @@ public readonly record struct CatchUpSummary(int Auto, int Review, int Blocked)
         get
         {
             var parts = new List<string>();
-            if (Auto > 0) parts.Add($"{Auto} se preparan solos");
-            if (Review > 0) parts.Add($"{Review} por revisar");
-            if (Blocked > 0) parts.Add(Blocked == 1 ? "1 bloqueado" : $"{Blocked} bloqueados");
-            return parts.Count == 0 ? "Todo al día" : string.Join(" · ", parts);
+            if (Auto > 0) parts.Add(Loc.F("{0} se preparan solos", Auto));
+            if (Review > 0) parts.Add(Loc.F("{0} por revisar", Review));
+            if (Blocked > 0) parts.Add(Loc.Count(Blocked, "{0} bloqueado", "{0} bloqueados"));
+            return parts.Count == 0 ? Loc.T("Todo al día") : string.Join(" · ", parts);
         }
     }
 
@@ -109,15 +110,15 @@ public static class CatchUpChips
     {
         CatchUpKind.Card => "SD",
         CatchUpKind.Stalker => "Stalker",
-        CatchUpKind.Missions => "Misiones",
-        CatchUpKind.Finals => "Finales",
-        CatchUpKind.Work => "Copias",
-        CatchUpKind.Closure => "Cierres",
-        CatchUpKind.Music => "Tandas",
-        CatchUpKind.Conversations => "Conversaciones",
-        CatchUpKind.WorkCopy => "Entre discos",
-        CatchUpKind.Plan => "Planes",
-        _ => "Actividad",
+        CatchUpKind.Missions => Loc.T("Misiones"),
+        CatchUpKind.Finals => Loc.T("Finales"),
+        CatchUpKind.Work => Loc.T("Copias"),
+        CatchUpKind.Closure => Loc.T("Cierres"),
+        CatchUpKind.Music => Loc.T("Tandas"),
+        CatchUpKind.Conversations => Loc.T("Conversaciones"),
+        CatchUpKind.WorkCopy => Loc.T("Entre discos"),
+        CatchUpKind.Plan => Loc.T("Planes"),
+        _ => Loc.T("Actividad"),
     };
 
     /// <summary>The Segoe Fluent Icons glyph of a kind (the Mac's SF Symbol in the comment).</summary>

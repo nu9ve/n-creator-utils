@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.CatchUp;
 
@@ -50,24 +51,24 @@ public sealed record ActionRecord(string State, string Stage, long Done, long? T
     /// <summary>The stage in words (action §3.2); an app stage it does not know reads «Trabajando».</summary>
     public string StageText => State switch
     {
-        "unknown" => "Preparando",
-        "complete" => "Terminado",
-        "failed" => "Falló",
-        "cancelled" => "Detenido",
+        "unknown" => Loc.T("Preparando"),
+        "complete" => Loc.T("Terminado"),
+        "failed" => Loc.T("Falló"),
+        "cancelled" => Loc.T("Detenido"),
         _ => Stage switch
         {
-            "preparing" => "Preparando",
-            "listing" => "Listando",
-            "scanning" => "Leyendo",
-            "reviewing" => "Revisando",
-            "copying" => "Copiando",
-            "verifying" => "Verificando",
-            "rendering" => "Convirtiendo",
-            "analyzing" => "Analizando",
-            "releasing" => "Liberando tras verificar",
-            "writing" => "Escribiendo",
-            "finishing" => "Cerrando",
-            _ => "Trabajando",
+            "preparing" => Loc.T("Preparando"),
+            "listing" => Loc.T("Listando"),
+            "scanning" => Loc.T("Leyendo"),
+            "reviewing" => Loc.T("Revisando"),
+            "copying" => Loc.T("Copiando"),
+            "verifying" => Loc.T("Verificando"),
+            "rendering" => Loc.T("Convirtiendo"),
+            "analyzing" => Loc.T("Analizando"),
+            "releasing" => Loc.T("Liberando tras verificar"),
+            "writing" => Loc.T("Escribiendo"),
+            "finishing" => Loc.T("Cerrando"),
+            _ => Loc.T("Trabajando"),
         },
     };
 
@@ -78,8 +79,8 @@ public sealed record ActionRecord(string State, string Stage, long Done, long? T
     public string Line(bool ofStep)
     {
         var parts = new List<string>();
-        if (Percent is { } percent) parts.Add(ofStep ? $"Paso {percent}\u00A0%" : $"{percent}\u00A0%");
-        if (FilesTotal is { } files && files > 0) parts.Add($"{(FilesDone ?? 0).ToString(CultureInfo.InvariantCulture)} de {files.ToString(CultureInfo.InvariantCulture)} archivos");
+        if (Percent is { } percent) parts.Add(ofStep ? Loc.F("Paso {0}\u00A0%", percent) : $"{percent}\u00A0%");
+        if (FilesTotal is { } files && files > 0) parts.Add(Loc.F("{0} de {1} archivos", (FilesDone ?? 0).ToString(CultureInfo.InvariantCulture), files.ToString(CultureInfo.InvariantCulture)));
         return parts.Count == 0 ? StageText : string.Join(" · ", parts);
     }
 }

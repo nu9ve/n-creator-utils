@@ -10,6 +10,7 @@ using Nuun.Core.Library;
 using Nuun.Core.Shell;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.FlowRun;
 
@@ -36,7 +37,7 @@ public static class FlowRunView
     static UIElement Content(AppState state, MainWindow shell)
     {
         if (CatchUpState.Run is not { } run)
-            return PageScaffold.Build(EmptyState.Build(Glyphs.CatchUp, "No hay un recorrido abierto. «Poner al día» se abre desde Inicio."));
+            return PageScaffold.Build(EmptyState.Build(Glyphs.CatchUp, Loc.T("No hay un recorrido abierto. «Poner al día» se abre desde Inicio.")));
         var column = UI.Column(Space.S12);
         column.Children.Add(PageHeader.Build(run.Title, Subtitle(run)));
         column.Children.Add(Stages(run));
@@ -54,8 +55,8 @@ public static class FlowRunView
             case RunStage.Result:
                 column.Children.Add(Result(run));
                 footer = ActionFooter.Build(
-                    UI.Button("Ver actividad", () => shell.ShowLibrary("activity"), glyph: Glyphs.Snapshots),
-                    UI.Button("Volver a Inicio", () => { CatchUpState.End(); shell.Navigate("home"); }, prominent: true, glyph: Glyphs.Home));
+                    UI.Button(Loc.T("Ver actividad"), () => shell.ShowLibrary("activity"), glyph: Glyphs.Snapshots),
+                    UI.Button(Loc.T("Volver a Inicio"), () => { CatchUpState.End(); shell.Navigate("home"); }, prominent: true, glyph: Glyphs.Home));
                 break;
             default:
                 if (run.Focus is { } focus && CatchUpState.StepItems().FirstOrDefault(i => i.Id == focus) is { } item)
@@ -75,25 +76,25 @@ public static class FlowRunView
 
     static string Subtitle(CatchUpRun run) => run.Stage switch
     {
-        RunStage.Applying => "Aplicando lo revisado. Puedes detenerlo en un punto recuperable.",
-        RunStage.Result => "Lo que hizo cada paso. Nada que no se aplicó se movió.",
-        _ => "Revisa cada paso; nada se mueve hasta «Aplicar».",
+        RunStage.Applying => Loc.T("Aplicando lo revisado. Puedes detenerlo en un punto recuperable."),
+        RunStage.Result => Loc.T("Lo que hizo cada paso. Nada que no se aplicó se movió."),
+        _ => Loc.T("Revisa cada paso; nada se mueve hasta «Aplicar»."),
     };
 
     /// <summary>Elegir · Revisar · Aplicar · Resultado, the current one marked.</summary>
     static UIElement Stages(CatchUpRun run)
     {
         var current = run.Choosing is not null ? 0 : run.Stage switch { RunStage.Applying => 2, RunStage.Result => 3, _ => 1 };
-        string[] names = ["Elegir", "Revisar", "Aplicar", "Resultado"];
+        string[] names = [Loc.T("Elegir"), Loc.T("Revisar"), Loc.T("Aplicar"), Loc.T("Resultado")];
         var row = UI.Row(Space.S4);
         for (var i = 0; i < names.Length; i++)
         {
             if (i > 0) row.Children.Add(UI.Text("·", TextRole.Muted));
             var badge = UI.Badge(names[i], i == current ? SurfaceKind.PillSelected : i < current ? SurfaceKind.Pill : SurfaceKind.Well);
-            AutomationProperties.SetName(badge, i == current ? $"{names[i]}, etapa actual" : names[i]);
+            AutomationProperties.SetName(badge, i == current ? Loc.F("{0}, etapa actual", names[i]) : names[i]);
             row.Children.Add(badge);
         }
-        AutomationProperties.SetName(row, "Etapas del recorrido");
+        AutomationProperties.SetName(row, Loc.T("Etapas del recorrido"));
         return row;
     }
 
@@ -106,13 +107,13 @@ public static class FlowRunView
         var column = UI.Column(Space.S12);
         var steps = CatchUpState.StepItems();
         if (steps.Count == 0)
-            column.Children.Add(EmptyState.Build(Glyphs.Check, "El recorrido no tiene pasos. Agrega uno de «Otros pendientes» o vuelve a Inicio."));
+            column.Children.Add(EmptyState.Build(Glyphs.Check, Loc.T("El recorrido no tiene pasos. Agrega uno de «Otros pendientes» o vuelve a Inicio.")));
         else
         {
             var list = UI.Column(Space.S8);
             var all = CatchUpState.Steps();
             for (var i = 0; i < steps.Count; i++) list.Children.Add(StepRow(state, shell, steps[i], i + 1, all.Count));
-            column.Children.Add(SectionHeader.Build("Pasos", steps.Count));
+            column.Children.Add(SectionHeader.Build(Loc.T("Pasos"), steps.Count));
             column.Children.Add(list);
         }
         if (CatchUpState.Run?.Review is { } review) column.Children.Add(Volumes(review));
@@ -122,7 +123,7 @@ public static class FlowRunView
         {
             var list = UI.Column(Space.S4);
             foreach (var item in others) list.Children.Add(OtherRow(state, item));
-            column.Children.Add(SectionHeader.Build("Otros pendientes", others.Count));
+            column.Children.Add(SectionHeader.Build(Loc.T("Otros pendientes"), others.Count));
             column.Children.Add(list);
         }
         return column;
@@ -141,12 +142,12 @@ public static class FlowRunView
 
         var actions = UI.Row(Space.S4);
         if (stepState == StepState.Loading) actions.Children.Add(LibraryKit.Spinner());
-        if (item.Fixable) actions.Children.Add(UI.Button("Elegir carpeta en Flujos", () => shell.Navigate("flows")));
+        if (item.Fixable) actions.Children.Add(UI.Button(Loc.T("Elegir carpeta en Flujos"), () => shell.Navigate("flows")));
         else if (item.Blocked is null && stepState != StepState.Outside)
-            actions.Children.Add(UI.Button("Abrir", () => CatchUpState.OpenStep(item.Id), glyph: Glyphs.Details));
+            actions.Children.Add(UI.Button(Loc.T("Abrir"), () => CatchUpState.OpenStep(item.Id), glyph: Glyphs.Details));
         else if (stepState == StepState.Outside)
-            actions.Children.Add(UI.Button(item.Action == StepAction.Suite ? "Copiar al otro disco…" : item.Label, () => CatchUpState.Prepare(state, shell, item)));
-        actions.Children.Add(LibraryKit.IconButton(Glyphs.Cancel, $"Quitar «{item.Title}» del recorrido",
+            actions.Children.Add(UI.Button(item.Action == StepAction.Suite ? Loc.T("Copiar al otro disco…") : item.Label, () => CatchUpState.Prepare(state, shell, item)));
+        actions.Children.Add(LibraryKit.IconButton(Glyphs.Cancel, Loc.F("Quitar «{0}» del recorrido", item.Title),
             () => _ = CatchUpState.SetIncludedAsync(state, item, false)));
 
         var row = UI.Columns(
@@ -155,16 +156,16 @@ public static class FlowRunView
             (actions, GridLength.Auto));
         row.ColumnSpacing = Space.S8;
         var surface = UI.Surface(SurfaceKind.Card, row, Space.S12);
-        AutomationProperties.SetName(surface, $"Paso {index} de {count}: {item.Title}, {StateText(item, stepState)}");
+        AutomationProperties.SetName(surface, Loc.F("Paso {0} de {1}: {2}, {3}", index, count, item.Title, StateText(item, stepState)));
         return surface;
     }
 
     static UIElement OtherRow(AppState state, CatchUpItem item)
     {
         var text = UI.Column(0, UI.Text(item.Title), UI.Text(item.Blocked ?? item.Detail, TextRole.Muted, 12));
-        var add = UI.Button("Agregar", () => _ = CatchUpState.SetIncludedAsync(state, item, true), glyph: Glyphs.Add);
+        var add = UI.Button(Loc.T("Agregar"), () => _ = CatchUpState.SetIncludedAsync(state, item, true), glyph: Glyphs.Add);
         add.IsEnabled = item.Blocked is null;
-        AutomationProperties.SetName(add, $"Agregar «{item.Title}» al recorrido");
+        AutomationProperties.SetName(add, Loc.F("Agregar «{0}» al recorrido", item.Title));
         var row = UI.Columns((UI.Icon(item.Glyph, 16, "muted"), new GridLength(28)), (text, new GridLength(1, GridUnitType.Star)), (add, GridLength.Auto));
         row.ColumnSpacing = Space.S8;
         return UI.Surface(SurfaceKind.Well, row, Space.S8);
@@ -180,39 +181,40 @@ public static class FlowRunView
             var copy = (long)J.D(volume, "copy_bytes");
             var release = (long)J.D(volume, "release_bytes");
             var free = J.IsNull(volume, "estimated_free") ? (long?)null : (long)J.D(volume, "estimated_free");
-            var parts = new List<string> { $"recibe {Presentation.Bytes(copy)}" };
-            if (release > 0) parts.Add($"libera {Presentation.Bytes(release)}");
-            parts.Add(free is null ? "espacio libre desconocido" : $"quedan {Presentation.Bytes(free)} libres");
+            var parts = new List<string> { Loc.F("recibe {0}", Presentation.Bytes(copy)) };
+            if (release > 0) parts.Add(Loc.F("libera {0}", Presentation.Bytes(release)));
+            parts.Add(free is null ? Loc.T("espacio libre desconocido") : Loc.F("quedan {0} libres", Presentation.Bytes(free)));
+            if (!fits) parts.Add(Loc.T("no cabe"));
             var line = UI.Row(Space.S8,
                 UI.Icon(fits ? Glyphs.Disk : Glyphs.DiskOff, 14, fits ? "success" : "danger"),
                 UI.Text(J.S(volume, "name"), TextRole.Body),
-                UI.Colored(string.Join(" · ", parts) + (fits ? "" : " · no cabe"), fits ? "muted" : "danger", 12));
+                UI.Colored(string.Join(" · ", parts), fits ? "muted" : "danger", 12));
             column.Children.Add(line);
         }
         foreach (var stale in J.Arr(review, "stale"))
-            column.Children.Add(UI.Colored($"{J.S(stale, "source")}: el plan quedó viejo y se prepara de nuevo.", "warning", 12));
-        return column.Children.Count == 0 ? new Border() : UI.Section("Discos", column);
+            column.Children.Add(UI.Colored(Loc.F("{0}: el plan quedó viejo y se prepara de nuevo.", J.S(stale, "source")), "warning", 12));
+        return column.Children.Count == 0 ? new Border() : UI.Section(Loc.T("Discos"), column);
     }
 
     static UIElement ReviewFooter(AppState state, MainWindow shell)
     {
         var steps = CatchUpState.Steps();
         var gate = FlowRunGate.Primary(steps);
-        var back = UI.Button("Volver a Inicio", () => { CatchUpState.End(); shell.Navigate("home"); });
+        var back = UI.Button(Loc.T("Volver a Inicio"), () => { CatchUpState.End(); shell.Navigate("home"); });
         NuButton primary = gate switch
         {
-            GatePrimary.Visit visit => UI.Button($"Revisar paso a paso · faltan {visit.Remaining}", CatchUpState.StartVisit, prominent: true, glyph: Glyphs.Play),
-            GatePrimary.Apply apply => UI.Button($"Aplicar ({apply.Count})", () => _ = CatchUpState.ApplyAsync(state, shell), prominent: true, glyph: Glyphs.Check),
-            GatePrimary.Wait => UI.Button("Preparando…", null, prominent: true),
-            _ => UI.Button("Nada que aplicar", null, prominent: true),
+            GatePrimary.Visit visit => UI.Button(Loc.F("Revisar paso a paso · faltan {0}", visit.Remaining), CatchUpState.StartVisit, prominent: true, glyph: Glyphs.Play),
+            GatePrimary.Apply apply => UI.Button(Loc.F("Aplicar ({0})", apply.Count), () => _ = CatchUpState.ApplyAsync(state, shell), prominent: true, glyph: Glyphs.Check),
+            GatePrimary.Wait => UI.Button(Loc.T("Preparando…"), null, prominent: true),
+            _ => UI.Button(Loc.T("Nada que aplicar"), null, prominent: true),
         };
         primary.IsEnabled = gate is GatePrimary.Visit or GatePrimary.Apply && !CatchUpState.Updating;
         var status = gate switch
         {
-            GatePrimary.Visit visit => $"{visit.Remaining} pasos necesitan tu revisión antes de aplicar.",
-            GatePrimary.Apply apply => $"{apply.Count} pasos listos. Nada se mueve hasta «Aplicar».",
-            GatePrimary.Wait => "Preparando los planes; nada se mueve todavía.",
-            _ => "Ningún paso puede aplicarse desde aquí.",
+            GatePrimary.Visit visit => Loc.Count(visit.Remaining, "{0} paso necesita tu revisión antes de aplicar.", "{0} pasos necesitan tu revisión antes de aplicar."),
+            GatePrimary.Apply apply => Loc.Count(apply.Count, "{0} paso listo. Nada se mueve hasta «Aplicar».", "{0} pasos listos. Nada se mueve hasta «Aplicar»."),
+            GatePrimary.Wait => Loc.T("Preparando los planes; nada se mueve todavía."),
+            _ => Loc.T("Ningún paso puede aplicarse desde aquí."),
         };
         return ActionFooter.Build(PageScaffold.Footer(status, back, primary));
     }
@@ -238,8 +240,8 @@ public static class FlowRunView
             column.Children.Add(Banner.Build(BannerTone.Danger, outcome));
 
         var options = Options(state, item);
-        if (options is not null) column.Children.Add(UI.Section("Opciones", options));
-        column.Children.Add(UI.Section("Qué hará", Effects(item, stepState)));
+        if (options is not null) column.Children.Add(UI.Section(Loc.T("Opciones"), options));
+        column.Children.Add(UI.Section(Loc.T("Qué hará"), Effects(item, stepState)));
 
         var note = UI.Text(FlowRunGate.Note(stepState), TextRole.Muted, 12);
         note.TextWrapping = TextWrapping.Wrap;
@@ -255,11 +257,11 @@ public static class FlowRunView
         var keep = run.FinalsKeep.GetValueOrDefault(item.Id);
         var toggle = new ToggleSwitch
         {
-            IsOn = keep, OnContent = "Conservar la copia de edición", OffContent = "Liberar la copia de edición al respaldar",
+            IsOn = keep, OnContent = Loc.T("Conservar la copia de edición"), OffContent = Loc.T("Liberar la copia de edición al respaldar"),
             IsEnabled = !run.Loading.Contains(item.Id),
         };
         toggle.Toggled += (_, _) => { if (toggle.IsOn != keep) CatchUpState.ToggleKeep(state, item); };
-        AutomationProperties.SetName(toggle, "Conservar la copia de edición");
+        AutomationProperties.SetName(toggle, Loc.T("Conservar la copia de edición"));
         return toggle;
     }
 
@@ -284,9 +286,10 @@ public static class FlowRunView
             AutomationProperties.SetName(toggle, title);
             column.Children.Add(toggle);
         }
-        Add(ClosureDefaults.Option.NoMore, "Ya son todas las entregas");
-        Add(ClosureDefaults.Option.Release, "Completar y liberar (si no, sólo respaldar)");
-        var finals = UI.Text($"{choice.Finals.Count} entregas elegidas · requisitos: {(choice.Required.Count == 0 ? "ninguno" : string.Join(", ", choice.Required.Select(RoleLabel)))}",
+        Add(ClosureDefaults.Option.NoMore, Loc.T("Ya son todas las entregas"));
+        Add(ClosureDefaults.Option.Release, Loc.T("Completar y liberar (si no, sólo respaldar)"));
+        var finals = UI.Text(Loc.F("{0} entregas elegidas · requisitos: {1}", choice.Finals.Count,
+                choice.Required.Count == 0 ? Loc.T("ninguno") : string.Join(", ", choice.Required.Select(RoleLabel))),
             TextRole.Muted, 12);
         finals.TextWrapping = TextWrapping.Wrap;
         column.Children.Add(finals);
@@ -298,7 +301,7 @@ public static class FlowRunView
         "horizontal" => "Horizontal",
         "vertical" => "Vertical",
         "thumbnail" => "Thumbnail",
-        "auxiliary" => "Auxiliar",
+        "auxiliary" => Loc.T("Auxiliar"),
         _ => role,
     };
 
@@ -309,37 +312,37 @@ public static class FlowRunView
         var completed = J.S(plan, "state") == "completed";
         long Size(IEnumerable<JsonNode?> list) => (long)list.Sum(e => J.D(e, "stamp", "size"));
         if (J.B(plan, "closure_backup_only"))
-            line("Sólo respalda las entregas elegidas: las copias de edición siguen en su sitio.", "muted");
+            line(Loc.T("Sólo respalda las entregas elegidas: las copias de edición siguen en su sitio."), "muted");
         else if (J.OptionalBool(plan, "closure_finish") == false)
-            line("Sólo se respaldan y retiran los finales publicados elegidos. Los raws y los intermedios se conservan.", "muted");
+            line(Loc.T("Sólo se respaldan y retiran los finales publicados elegidos. Los raws y los intermedios se conservan."), "muted");
         else
-            line("Se verifican las fuentes y entregas en el respaldo. Los finales pendientes de publicar conservan su copia de edición.", "muted");
+            line(Loc.T("Se verifican las fuentes y entregas en el respaldo. Los finales pendientes de publicar conservan su copia de edición."), "muted");
         var finals = J.Arr(plan, "closure_finals").Where(f => J.S(f, "role") != "source").ToList();
-        if (finals.Count > 0) line($"{finals.Count} entregas van al respaldo o ya están en él.", "ink");
-        foreach (var (category, label, role, verb) in new[]
+        if (finals.Count > 0) line(Loc.F("{0} entregas van al respaldo o ya están en él.", finals.Count), "ink");
+        foreach (var (category, role, retired, pending) in new[]
                  {
-                     ("final", "Entregas", "warning", "retira su copia de edición"),
-                     ("raw", "Copias raw", "warning", "libera la copia de edición"),
-                     ("intermediate", "Intermedios", "danger", "se descartan sin respaldo"),
+                     ("final", "warning", Loc.T("Entregas: {0} archivos retirados ({1})."), Loc.T("Entregas: {0} archivos · {1} · retira su copia de edición.")),
+                     ("raw", "warning", Loc.T("Copias raw: {0} archivos retirados ({1})."), Loc.T("Copias raw: {0} archivos · {1} · libera la copia de edición.")),
+                     ("intermediate", "danger", Loc.T("Intermedios: {0} archivos retirados ({1})."), Loc.T("Intermedios: {0} archivos · {1} · se descartan sin respaldo.")),
                  })
         {
             var group = entries.Where(e => J.S(e, "category") == category).ToList();
             if (group.Count == 0) continue;
-            line(completed ? $"{label}: {group.Count} archivos retirados ({Presentation.Bytes(Size(group))})."
-                : $"{label}: {group.Count} archivos · {Presentation.Bytes(Size(group))} · {verb}.", completed ? "success" : role);
+            line(string.Format(System.Globalization.CultureInfo.CurrentCulture, completed ? retired : pending, group.Count, Presentation.Bytes(Size(group))),
+                completed ? "success" : role);
         }
-        if (entries.Count == 0) line(completed ? "No había archivos que retirar." : "Sin archivos para retirar.", "muted");
+        if (entries.Count == 0) line(completed ? Loc.T("No había archivos que retirar.") : Loc.T("Sin archivos para retirar."), "muted");
         foreach (var blocker in J.Arr(plan, "consumers", "blockers"))
             line(blocker?.ToString() ?? "", "warning");
         if (J.Arr(plan, "consumers", "relinks").Count > 0)
-            line("Clipper se reenlaza a las copias verificadas durante esta operación; sus colas deben estar libres.", "muted");
+            line(Loc.T("Clipper se reenlaza a las copias verificadas durante esta operación; sus colas deben estar libres."), "muted");
         foreach (var kept in J.Arr(plan, "preserved").Take(5))
-            line("Se conserva: " + (kept?.ToString() ?? ""), "muted");
+            line(Loc.F("Se conserva: {0}", kept?.ToString() ?? ""), "muted");
         if (J.S(plan, "metadata_backup_error") is { Length: > 0 } backupError) line(backupError, "warning");
         if (completed && J.S(plan, "metadata_backup", "path") is { Length: > 0 } receipt)
-            line($"Recibo: respaldo del catálogo en {receipt}.json", "muted");
+            line(Loc.F("Recibo: respaldo del catálogo en {0}.json", receipt), "muted");
         if (!completed && entries.Any(e => J.S(e, "category") == "intermediate"))
-            line("Al completar se descartan los intermedios de la lista, sin respaldo. Revisa que ninguna otra edición los necesite.", "muted");
+            line(Loc.T("Al completar se descartan los intermedios de la lista, sin respaldo. Revisa que ninguna otra edición los necesite."), "muted");
     }
 
     /// <summary>What the step will do, written from its plan (never computed here).</summary>
@@ -356,8 +359,8 @@ public static class FlowRunView
         if (item.Quick)
         {
             foreach (var step in CatchUpState.ConversationUpdates(item.Payload))
-                Line($"Actualiza la copia de trabajo en «{J.S(step, "destination", "label")}» ({J.Arr(step, "collections").Count} colecciones).");
-            if (CatchUpState.ConversationBackup(item.Payload)) Line("Respalda las conversaciones ahora en el archivo.");
+                Line(Loc.F("Actualiza la copia de trabajo en «{0}» ({1} colecciones).", J.S(step, "destination", "label"), J.Arr(step, "collections").Count));
+            if (CatchUpState.ConversationBackup(item.Payload)) Line(Loc.T("Respalda las conversaciones ahora en el archivo."));
         }
         else if (item.Action == StepAction.Closure && CatchUpState.ClosurePlan(item.Id) is { } closure)
         {
@@ -365,33 +368,33 @@ public static class FlowRunView
         }
         else if (plan is not null)
         {
-            if (J.S(plan, "source") is { Length: > 0 } source) Line($"Origen: {source}");
+            if (J.S(plan, "source") is { Length: > 0 } source) Line(Loc.F("Origen: {0}", source));
             var files = J.Arr(plan, "files").Count;
-            if (files > 0) Line($"{files} archivos en el plan.");
-            if (J.S(plan, "work_decision") is { Length: > 0 } work) Line(work == "skipped" ? "Sin copia de edición." : "Copia de edición en el disco de trabajo.");
-            Line(J.B(plan, "cleanup") ? "Al verificar, libera el origen (se pide confirmación en este paso)." : "No borra nada del origen.",
+            if (files > 0) Line(Loc.Count(files, "{0} archivo en el plan.", "{0} archivos en el plan."));
+            if (J.S(plan, "work_decision") is { Length: > 0 } work) Line(work == "skipped" ? Loc.T("Sin copia de edición.") : Loc.T("Copia de edición en el disco de trabajo."));
+            Line(J.B(plan, "cleanup") ? Loc.T("Al verificar, libera el origen (se pide confirmación en este paso).") : Loc.T("No borra nada del origen."),
                 J.B(plan, "cleanup") ? "warning" : "muted");
             if (CatchUpState.Run?.Review is { } review)
             {
                 var id = J.S(plan, "id");
                 if (J.Arr(review, "plans").FirstOrDefault(p => J.S(p, "id") == id) is { } reviewed && J.S(reviewed, "kind") is { Length: > 0 } kind)
-                    Line($"Revisado por el motor: {kind}.", "muted");
+                    Line(Loc.F("Revisado por el motor: {0}.", kind), "muted");
             }
         }
         else
         {
             Line(stepState switch
             {
-                StepState.Loading => "Preparando su plan…",
+                StepState.Loading => Loc.T("Preparando su plan…"),
                 StepState.NeedsPreparing => item.Action switch
                 {
-                    StepAction.Card or StepAction.Stalker or StepAction.Plan => "Se elige en Ingreso: «Avanzar» abre la fuente y «Agregar al recorrido» trae su plan aquí.",
-                    StepAction.Work => "Lee las copias pendientes y prepara su plan al disco de trabajo.",
-                    _ => "Necesita un plan antes de aplicar.",
+                    StepAction.Card or StepAction.Stalker or StepAction.Plan => Loc.T("Se elige en Ingreso: «Avanzar» abre la fuente y «Agregar al recorrido» trae su plan aquí."),
+                    StepAction.Work => Loc.T("Lee las copias pendientes y prepara su plan al disco de trabajo."),
+                    _ => Loc.T("Necesita un plan antes de aplicar."),
                 },
-                StepState.Outside => item.Action == StepAction.Job ? "Se atiende en Biblioteca → Actividad." : "Se copia en «Copiar al otro disco», en Biblioteca → Discos.",
-                StepState.Blocked => item.Blocked ?? "No se puede preparar desde aquí.",
-                _ => "Sin plan todavía.",
+                StepState.Outside => item.Action == StepAction.Job ? Loc.T("Se atiende en Biblioteca → Actividad.") : Loc.T("Se copia en «Copiar al otro disco», en Biblioteca → Discos."),
+                StepState.Blocked => item.Blocked ?? Loc.T("No se puede preparar desde aquí."),
+                _ => Loc.T("Sin plan todavía."),
             }, "muted");
         }
         return column;
@@ -400,17 +403,17 @@ public static class FlowRunView
     static UIElement StepFooter(AppState state, MainWindow shell, CatchUpItem item)
     {
         var stepState = CatchUpState.StepStateOf(item);
-        var back = UI.Button("Volver", CatchUpState.Back);
-        var remove = UI.Button("Quitar del recorrido", () => _ = CatchUpState.SetIncludedAsync(state, item, false), glyph: Glyphs.Cancel);
-        var skip = UI.Button("Saltar este", () => CatchUpState.Skip(state));
+        var back = UI.Button(Loc.T("Volver"), CatchUpState.Back);
+        var remove = UI.Button(Loc.T("Quitar del recorrido"), () => _ = CatchUpState.SetIncludedAsync(state, item, false), glyph: Glyphs.Cancel);
+        var skip = UI.Button(Loc.T("Saltar este"), () => CatchUpState.Skip(state));
         var advance = stepState switch
         {
-            StepState.NeedsPreparing => UI.Button(item.Action is StepAction.Card or StepAction.Stalker or StepAction.Plan ? "Elegir en Ingreso" : $"Preparar «{item.Title}»",
+            StepState.NeedsPreparing => UI.Button(item.Action is StepAction.Card or StepAction.Stalker or StepAction.Plan ? Loc.T("Elegir en Ingreso") : Loc.F("Preparar «{0}»", item.Title),
                 () => CatchUpState.Advance(state, shell), prominent: true),
-            StepState.ToConfirm => UI.Button("Confirmar y seguir", () => CatchUpState.Advance(state, shell), prominent: true, glyph: Glyphs.Check),
-            StepState.Loading => UI.Button("Preparando…", null, prominent: true),
-            StepState.Ready => UI.Button("Avanzar", () => CatchUpState.Advance(state, shell), prominent: true),
-            _ => UI.Button("Avanzar", () => CatchUpState.Skip(state), prominent: true),
+            StepState.ToConfirm => UI.Button(Loc.T("Confirmar y seguir"), () => CatchUpState.Advance(state, shell), prominent: true, glyph: Glyphs.Check),
+            StepState.Loading => UI.Button(Loc.T("Preparando…"), null, prominent: true),
+            StepState.Ready => UI.Button(Loc.T("Avanzar"), () => CatchUpState.Advance(state, shell), prominent: true),
+            _ => UI.Button(Loc.T("Avanzar"), () => CatchUpState.Skip(state), prominent: true),
         };
         advance.IsEnabled = stepState != StepState.Loading && !CatchUpState.Updating;
         return ActionFooter.Build(PageScaffold.Footer(FlowRunGate.Note(stepState), back, remove, skip, advance));
@@ -424,18 +427,18 @@ public static class FlowRunView
     static UIElement Applying(CatchUpRun run)
     {
         var column = UI.Column(Space.S8);
-        var title = ActionRun.Shown(run.Position, run.Count) ? $"Paso {run.Position} de {run.Count}: {run.CurrentTitle}" : run.CurrentTitle;
-        column.Children.Add(UI.Text(title.Length > 0 ? title : "Preparando…", TextRole.Heading, 17));
+        var title = ActionRun.Shown(run.Position, run.Count) ? Loc.F("Paso {0} de {1}: {2}", run.Position, run.Count, run.CurrentTitle) : run.CurrentTitle;
+        column.Children.Add(UI.Text(title.Length > 0 ? title : Loc.T("Preparando…"), TextRole.Heading, 17));
         if (run.Record.Current is { Length: > 0 } current) column.Children.Add(UI.Text(current, TextRole.Muted, 12));
         var fraction = run.Overall;
-        var bar = UI.Meter(fraction ?? 0, $"Progreso total {ActionRun.Percent(fraction ?? 0)} %", "info");
+        var bar = UI.Meter(fraction ?? 0, Loc.F("Progreso total {0} %", ActionRun.Percent(fraction ?? 0)), "info");
         bar.IsIndeterminate = fraction is null;
         bar.Height = 8;
         column.Children.Add(bar);
         column.Children.Add(UI.Text(run.Record.Line(ActionRun.Shown(run.Position, run.Count)), TextRole.Mono, 11));
         column.Children.Add(Trail(run));
         var log = Log(run);
-        if (log is not null) column.Children.Add(UI.Section("Registro", log));
+        if (log is not null) column.Children.Add(UI.Section(Loc.T("Registro"), log));
         return column;
     }
 
@@ -451,7 +454,7 @@ public static class FlowRunView
             var role = done ? "success" : running ? "accentText" : "muted";
             column.Children.Add(UI.Row(Space.S8, UI.Icon(glyph, 12, role), UI.Colored(item.Title, running ? "ink" : "muted", 12, strong: running)));
         }
-        return UI.Section("Pasos", column);
+        return UI.Section(Loc.T("Pasos"), column);
     }
 
     internal static UIElement? Log(CatchUpRun run)
@@ -464,7 +467,7 @@ public static class FlowRunView
 
     internal static NuButton StopButton(CatchUpRun run)
     {
-        var stop = UI.Button(run.Stopping ? "Deteniendo…" : "Detener", CatchUpState.Stop, destructive: true, shortcut: "ingest.cancel");
+        var stop = UI.Button(run.Stopping ? Loc.T("Deteniendo…") : Loc.T("Detener"), CatchUpState.Stop, destructive: true, shortcut: "ingest.cancel");
         stop.IsEnabled = !run.Stopping;
         return stop;
     }
@@ -477,7 +480,7 @@ public static class FlowRunView
             var outcome = CatchUpState.OutcomeOf(item);
             var (glyph, role, text) = outcome switch
             {
-                StepOutcome.Done => (Glyphs.Check, "success", "Hecho"),
+                StepOutcome.Done => (Glyphs.Check, "success", Loc.T("Hecho")),
                 StepOutcome.Applied applied => (Glyphs.Check, "success", CatchUpItems.StateLabel(applied.State, run.BatchKinds.GetValueOrDefault(item.Id) ?? "")),
                 StepOutcome.Failed failed => (Glyphs.Cancel, "danger", failed.Message),
                 StepOutcome.NotApplied notApplied => (Glyphs.Info, "muted", FlowRunGate.ReasonText(notApplied.Reason)),
@@ -504,18 +507,18 @@ public static class FlowRunView
         }
         if (run.Record.Summary is { Length: > 0 } summary) column.Children.Add(UI.Text(summary, TextRole.Muted, 12));
         var log = Log(run);
-        if (log is not null) column.Children.Add(UI.Section("Registro", log));
+        if (log is not null) column.Children.Add(UI.Section(Loc.T("Registro"), log));
         return column;
     }
 
     static string StateText(CatchUpItem item, StepState stepState) => stepState switch
     {
-        StepState.Ready => item.Quick ? "Se aplica al final" : "Plan listo",
-        StepState.Loading => "Preparando…",
-        StepState.NeedsPreparing => "Falta prepararlo",
-        StepState.ToConfirm => "Libera espacio: confírmalo en su página",
-        StepState.Blocked => item.Blocked ?? "Bloqueado",
-        _ => item.Action == StepAction.Job ? "Se atiende en Actividad" : "Se revisa aparte",
+        StepState.Ready => item.Quick ? Loc.T("Se aplica al final") : Loc.T("Plan listo"),
+        StepState.Loading => Loc.T("Preparando…"),
+        StepState.NeedsPreparing => Loc.T("Falta prepararlo"),
+        StepState.ToConfirm => Loc.T("Libera espacio: confírmalo en su página"),
+        StepState.Blocked => item.Blocked ?? Loc.T("Bloqueado"),
+        _ => item.Action == StepAction.Job ? Loc.T("Se atiende en Actividad") : Loc.T("Se revisa aparte"),
     };
 
     static string StateRole(StepState stepState) => stepState switch

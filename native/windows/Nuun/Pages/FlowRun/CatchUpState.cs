@@ -4,6 +4,7 @@ using Nuun.Core.CatchUp;
 using Nuun.Core.Engine;
 using Nuun.Core.Library;
 using Nuun.Platform;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.FlowRun;
 
@@ -348,7 +349,7 @@ public static class CatchUpState
     {
         foreach (var key in CatchUpItems.SuggestionKeys(item.Payload))
         {
-            var problem = await state.OperateAsync("Guardando la preferencia…",
+            var problem = await state.OperateAsync(Loc.T("Guardando la preferencia…"),
                 () => state.Calls.WriteAsync("suggestions_dismiss", new JsonObject { ["key"] = key, ["dismissed"] = true }));
             if (problem is not null) { state.Report(problem); return; }
         }
@@ -378,7 +379,7 @@ public static class CatchUpState
     }
 
     /// <summary>«Poner al día» from anywhere (Inicio, the bar): the run at Revisar with what is checked.</summary>
-    public static void StartCatchUp(AppState state) => Start(state, Items.Where(Selectable), "Poner al día");
+    public static void StartCatchUp(AppState state) => Start(state, Items.Where(Selectable), Loc.T("Poner al día"));
 
     /// <summary>A chip opens the run at its kind: the run with what is checked, at the page of its first row.</summary>
     public static void OpenChip(AppState state, CatchUpChip chip)
@@ -550,7 +551,7 @@ public static class CatchUpState
             };
             var answer = await state.Calls.WriteAsync("plan_finals_document", parameters);
             var document = answer is JsonValue value && value.TryGetValue<string>(out var text) ? text : J.S(answer, "document");
-            if (document.Length == 0) throw new EngineFailure("invalid_plan", "El motor no devolvió el plan de finales.");
+            if (document.Length == 0) throw new EngineFailure("invalid_plan", Loc.T("El motor no devolvió el plan de finales."));
             await ReplacePlanAsync(state, item.Id, document);
         }
         catch (EngineFailure failure) { Outcomes[item.Id] = EngineWrites.Explain(failure); }
@@ -564,7 +565,7 @@ public static class CatchUpState
         var work = state.Work ?? state.OnlineDestinations(VolumeRole.Work).FirstOrDefault()?.Name;
         if (work is null)
         {
-            Outcomes[item.Id] = "Conecta un disco de trabajo registrado para preparar las copias.";
+            Outcomes[item.Id] = Loc.T("Conecta un disco de trabajo registrado para preparar las copias.");
             Notify();
             return;
         }
@@ -574,7 +575,7 @@ public static class CatchUpState
         try
         {
             var answer = await state.Calls.ReadAsync("save_all_work_plan", new JsonObject { ["asset_ids"] = J.Copy(item.Payload), ["work"] = work });
-            if (J.Copy(answer) is not JsonObject plan) throw new EngineFailure("invalid_plan", "El motor no devolvió el plan de copias.");
+            if (J.Copy(answer) is not JsonObject plan) throw new EngineFailure("invalid_plan", Loc.T("El motor no devolvió el plan de copias."));
             plan["title"] = item.Title;
             await SaveDraftAsync(state, new JsonObject { ["key"] = item.Id, ["document"] = plan.ToJsonString(), ["include"] = true });
             Outcomes.Remove(item.Id);
@@ -803,7 +804,7 @@ public static class CatchUpState
             if (choice is null)
             {
                 run.Details.Remove(item.Id);
-                Outcomes[item.Id] = "Sin entregas sugeridas: guarda sus finales en el cierre del proyecto (en la Mac por ahora) y vuelve a preparar este paso.";
+                Outcomes[item.Id] = Loc.T("Sin entregas sugeridas: guarda sus finales en el cierre del proyecto (en la Mac por ahora) y vuelve a preparar este paso.");
                 return;
             }
             run.ClosureChoices[item.Id] = choice;
@@ -817,12 +818,12 @@ public static class CatchUpState
             if (J.B(plan, "already_complete"))
             {
                 run.Details.Remove(item.Id);
-                Outcomes[item.Id] = "Ya está completo; no queda nada por aplicar.";
+                Outcomes[item.Id] = Loc.T("Ya está completo; no queda nada por aplicar.");
             }
             else if (J.Arr(plan, "consumers", "blockers").Count > 0 && J.Arr(plan, "clipper_retirements").Count == 0)
             {
                 run.Details.Remove(item.Id);
-                Outcomes[item.Id] = "Otra app depende de estos archivos: " + string.Join(" · ", J.Arr(plan, "consumers", "blockers").Select(b => b?.ToString() ?? "").Take(3));
+                Outcomes[item.Id] = Loc.F("Otra app depende de estos archivos: {0}", string.Join(" · ", J.Arr(plan, "consumers", "blockers").Select(b => b?.ToString() ?? "").Take(3)));
             }
             else if (plan is not null) run.Details[item.Id] = plan;
         }
@@ -881,7 +882,7 @@ public static class CatchUpState
         CatchUpItem? Find() => Items.FirstOrDefault(i => i.Action == StepAction.Finals && i.Key == folder);
         var item = Find();
         if (item is null) { await RefreshAsync(state); item = Find(); }
-        if (item is null) { state.Report("Esa carpeta de finales ya no tiene nada por respaldar."); return; }
+        if (item is null) { state.Report(Loc.T("Esa carpeta de finales ya no tiene nada por respaldar.")); return; }
         if (item.Blocked is { } blocked) { state.Report(blocked); return; }
         StartOne(state, item, item.Title);
         shell.Navigate("ingest");
@@ -896,10 +897,10 @@ public static class CatchUpState
         if (Run is { Stage: RunStage.Applying }) { shell.Navigate("ingest"); return; }
         var id = J.S(project, "project_id") is { Length: > 0 } projectId ? projectId : J.S(project, "id");
         var item = Items.FirstOrDefault(i => i.Action == StepAction.Closure && i.Key == id)
-            ?? new CatchUpItem("closure:" + id, title, "Revisar entregas y dependencias", StepAction.Closure, id, J.Copy(project),
+            ?? new CatchUpItem("closure:" + id, title, Loc.T("Revisar entregas y dependencias"), StepAction.Closure, id, J.Copy(project),
                 CatchUpItems.ClosureDeclared(Writes) ? null : CatchUpItems.ClosureUnavailable);
         if (item.Blocked is { } blocked) { state.Report(blocked); return; }
-        StartOne(state, item, $"Completar y liberar · {title}");
+        StartOne(state, item, Loc.F("Completar y liberar · {0}", title));
         shell.Navigate("ingest");
     }
 
@@ -916,9 +917,9 @@ public static class CatchUpState
             ["flow"] = "conversations_backup", ["key"] = "conversations-now", ["backup"] = true,
             ["archive"] = new JsonObject { ["name"] = archive },
         };
-        var item = new CatchUpItem("suite:conversations-now", "Respaldar conversaciones", archive.Length > 0 ? $"Respaldo en {archive}" : "Respaldo de conversaciones",
+        var item = new CatchUpItem("suite:conversations-now", Loc.T("Respaldar conversaciones"), archive.Length > 0 ? Loc.F("Respaldo en {0}", archive) : Loc.T("Respaldo de conversaciones"),
             StepAction.Suite, "conversations-now", payload);
-        StartOne(state, item, "Respaldar conversaciones");
+        StartOne(state, item, Loc.T("Respaldar conversaciones"));
         shell.Navigate("ingest");
     }
 
@@ -937,7 +938,7 @@ public static class CatchUpState
             ["flow"] = "conversations_update", ["key"] = "conversations-export",
             ["destination"] = new JsonObject { ["root"] = root, ["label"] = label }, ["collections"] = chosen,
         };
-        var title = $"Exportar historial a {label}";
+        var title = Loc.F("Exportar historial a {0}", label);
         var item = new CatchUpItem("suite:conversations-export", title, label, StepAction.Suite, "conversations-export", payload);
         StartOne(state, item, title);
         shell.Navigate("ingest");
@@ -1000,7 +1001,7 @@ public static class CatchUpState
             }
             if (withBatch && !run.Stopping)
             {
-                Begin(run, CatchUpRun.PlansStep, $"Planes revisados ({batch.Count})");
+                Begin(run, CatchUpRun.PlansStep, Loc.F("Planes revisados ({0})", batch.Count));
                 var request = new JsonObject
                 {
                     ["plans"] = J.Array(batch.Select(p => p.Document)), ["digest"] = J.Copy(J.At(reviewed, "digest")),
@@ -1012,7 +1013,7 @@ public static class CatchUpState
                 }
                 catch (EngineFailure failure) when (failure.Code == "cancelled")
                 {
-                    run.Failure = "Se detuvo en un punto recuperable: lo copiado queda verificado y nada se limpió. Reanúdalo en Actividad.";
+                    run.Failure = Loc.T("Se detuvo en un punto recuperable: lo copiado queda verificado y nada se limpió. Reanúdalo en Actividad.");
                 }
                 catch (EngineFailure failure)
                 {
@@ -1032,7 +1033,7 @@ public static class CatchUpState
         }
         shell.LeaveProcessing();
         Sounds.Play(failed || run.Failure is not null ? SoundCue.JobFailed : SoundCue.JobSucceeded);
-        Notifier.Show("Poner al día", Summary(run), "home");
+        Notifier.Show(Loc.T("Poner al día"), Summary(run), "home");
         await RefreshAsync(state);
     }
 
@@ -1099,7 +1100,7 @@ public static class CatchUpState
     /// </summary>
     static async Task<string?> RunClosureAsync(AppState state, MainWindow shell, CatchUpRun run, CatchUpItem item)
     {
-        if (run.Details.GetValueOrDefault(item.Id) is not { } plan) return "El cierre no tiene un plan revisado.";
+        if (run.Details.GetValueOrDefault(item.Id) is not { } plan) return Loc.T("El cierre no tiene un plan revisado.");
         var parameters = new JsonObject
         {
             ["plan_id"] = J.S(plan, "id"), ["digest"] = J.Copy(J.At(plan, "digest")), ["confirm_discard"] = true,
@@ -1112,7 +1113,7 @@ public static class CatchUpState
         }
         catch (EngineFailure failure) when (failure.Code == "cancelled")
         {
-            return "En pausa en un punto recuperable: lo verificado se conserva. Abre el cierre otra vez para seguir con el mismo plan.";
+            return Loc.T("En pausa en un punto recuperable: lo verificado se conserva. Abre el cierre otra vez para seguir con el mismo plan.");
         }
         catch (EngineFailure failure) { return RunErrors.Explain(failure); }
     }
@@ -1138,7 +1139,7 @@ public static class CatchUpState
         }
         catch (OperationCanceledException)
         {
-            throw new EngineFailure("cancelled", "Detenido en un punto recuperable.");
+            throw new EngineFailure("cancelled", Loc.T("Detenido en un punto recuperable."));
         }
         finally
         {
@@ -1187,9 +1188,9 @@ public static class CatchUpState
         var done = outcomes.Count(o => o is StepOutcome.Done or StepOutcome.Applied);
         var failed = outcomes.Count(o => o is StepOutcome.Failed);
         var notApplied = outcomes.Count(o => o is StepOutcome.NotApplied);
-        var parts = new List<string> { $"{done} hechos" };
-        if (failed > 0) parts.Add($"{failed} fallaron");
-        if (notApplied > 0) parts.Add($"{notApplied} sin aplicar");
+        var parts = new List<string> { Loc.F("{0} hechos", done) };
+        if (failed > 0) parts.Add(Loc.F("{0} fallaron", failed));
+        if (notApplied > 0) parts.Add(Loc.F("{0} sin aplicar", notApplied));
         return string.Join(" · ", parts);
     }
 }

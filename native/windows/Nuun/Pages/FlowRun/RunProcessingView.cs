@@ -6,6 +6,7 @@ using Nu9ve.WinUI.Controls;
 using Nuun.Core.CatchUp;
 using Nuun.Core.Shell;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.FlowRun;
 
@@ -43,11 +44,11 @@ public sealed class RunProcessingView
         file.TextTrimming = TextTrimming.CharacterEllipsis;
         file.TextWrapping = TextWrapping.NoWrap;
         bar.Height = 8;
-        detailsToggle = UI.Toggle(showDetails ? "Ocultar detalles" : "Detalles", showDetails, () => { }, Glyphs.Details);
+        detailsToggle = UI.Toggle(showDetails ? Loc.T("Ocultar detalles") : Loc.T("Detalles"), showDetails, () => { }, Glyphs.Details);
         detailsToggle.Click += (_, _) =>
         {
             this.showDetails = detailsToggle.IsChecked == true;
-            detailsToggle.Content = this.showDetails ? "Ocultar detalles" : "Detalles";
+            detailsToggle.Content = this.showDetails ? Loc.T("Ocultar detalles") : Loc.T("Detalles");
             shell.SetProcessingDetails(this.showDetails);
             Update();
         };
@@ -73,29 +74,29 @@ public sealed class RunProcessingView
         var several = ActionRun.Shown(run.Position, run.Count);
         title.Text = run.Stage switch
         {
-            RunStage.Result => "Terminado",
-            _ when run.CurrentTitle.Length == 0 => "Preparando…",
-            _ => several ? $"Paso {run.Position} de {run.Count}: {run.CurrentTitle}" : run.CurrentTitle,
+            RunStage.Result => Loc.T("Terminado"),
+            _ when run.CurrentTitle.Length == 0 => Loc.T("Preparando…"),
+            _ => several ? Loc.F("Paso {0} de {1}: {2}", run.Position, run.Count, run.CurrentTitle) : run.CurrentTitle,
         };
-        file.Text = run.Record.Current ?? (run.Stopping ? "Deteniendo en un punto recuperable…" : run.Record.StageText);
+        file.Text = run.Record.Current ?? (run.Stopping ? Loc.T("Deteniendo en un punto recuperable…") : run.Record.StageText);
         var fraction = run.Overall;
         bar.IsIndeterminate = fraction is null && run.Stage == RunStage.Applying;
         bar.Value = fraction ?? 0;
         var percent = ActionRun.Percent(fraction ?? 0);
-        AutomationProperties.SetName(bar, $"Progreso total {percent} %");
+        AutomationProperties.SetName(bar, Loc.F("Progreso total {0} %", percent));
         step.Text = run.Record.Line(several);
-        total.Text = several ? $"Total {percent}\u00A0%" : "";
+        total.Text = several ? Loc.F("Total {0}\u00A0%", percent) : "";
         total.Visibility = several ? Visibility.Visible : Visibility.Collapsed;
 
         buttons.Children.Clear();
         buttons.Children.Add(detailsToggle);
-        buttons.Children.Add(UI.Button("Vista grande", () => { shell.SetMode(WindowMode.Full); shell.Navigate("ingest"); }, glyph: Glyphs.ToFull));
+        buttons.Children.Add(UI.Button(Loc.T("Vista grande"), () => { shell.SetMode(WindowMode.Full); shell.Navigate("ingest"); }, glyph: Glyphs.ToFull));
         buttons.Children.Add(FlowRunView.StopButton(run));
 
         if (!showDetails) { details.Child = null; details.Visibility = Visibility.Collapsed; return; }
         details.Visibility = Visibility.Visible;
         var column = UI.Column(Space.S8, FlowRunView.Trail(run));
-        if (FlowRunView.Log(run) is { } log) column.Children.Add(UI.Section("Registro", log));
+        if (FlowRunView.Log(run) is { } log) column.Children.Add(UI.Section(Loc.T("Registro"), log));
         details.Child = new ScrollViewer { Content = column };
     }
 }

@@ -11,6 +11,7 @@ using Nuun.Core.Shell;
 using Nuun.Pages.FlowRun;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Home;
 
@@ -101,12 +102,12 @@ public static class FlowPanels
         var actions = new List<UIElement>();
         var untagged = pending.Where(c => J.S(c, "tag", "name").Length == 0).ToList();
         if (untagged.Count > 1)
-            actions.Add(UI.Button($"Asignar {untagged.Count}…", () => _ = TagAsync(state, shell, untagged)));
+            actions.Add(UI.Button(Loc.F("Asignar {0}…", untagged.Count), () => _ = TagAsync(state, shell, untagged)));
         if (items.Count > 0)
-            actions.Add(UI.Button("Preparar", () => Open(state, shell, items, "Stalker"), prominent: items.All(i => CatchUpState.Status(i) == CatchUpStatus.Auto)));
+            actions.Add(UI.Button(Loc.T("Preparar"), () => Open(state, shell, items, "Stalker"), prominent: items.All(i => CatchUpState.Status(i) == CatchUpStatus.Auto)));
         var rows = pending.Select(capture => (Func<UIElement>)(() => StalkerRow(state, shell, capture))).ToList();
         UIElement? note = CatchUpState.CaptureError.Length > 0 ? UI.Colored(CatchUpState.CaptureError, "warning", 12) : null;
-        return new PanelBody("Stalker", pending.Count, actions, rows, "Sin sesiones de Stalker por respaldar.", note);
+        return new PanelBody("Stalker", pending.Count, actions, rows, Loc.T("Sin sesiones de Stalker por respaldar."), note);
     }
 
     static UIElement StalkerRow(AppState state, MainWindow shell, JsonNode? capture)
@@ -118,11 +119,11 @@ public static class FlowPanels
         var parts = new List<string>();
         if (created.Length > 0) parts.Add(Timestamps.Label(created));
         if (J.D(capture, "duration_seconds") > 0) parts.Add(Timestamps.Duration(J.D(capture, "duration_seconds")));
-        parts.Add($"{J.I(capture, "track_count")} pistas");
-        parts.Add(tag.Length > 0 ? $"→ {tag}" : hint.Length > 0 ? $"¿{hint}?" : "sin proyecto");
-        var assign = UI.Button(tag.Length > 0 ? "Cambiar…" : "Asignar…", () => _ = TagAsync(state, shell, [capture]));
-        AutomationProperties.SetName(assign, $"Asignar proyecto a {CatchUpItems.LastName(path)}");
-        var discard = LibraryKit.IconButton("\uE74D", $"Descartar {CatchUpItems.LastName(path)}…", () => _ = DiscardAsync(state, shell, capture));
+        parts.Add(Loc.Count(J.I(capture, "track_count"), "{0} pista", "{0} pistas"));
+        parts.Add(tag.Length > 0 ? $"→ {tag}" : hint.Length > 0 ? Loc.F("¿{0}?", hint) : Loc.T("sin proyecto"));
+        var assign = UI.Button(tag.Length > 0 ? Loc.T("Cambiar…") : Loc.T("Asignar…"), () => _ = TagAsync(state, shell, [capture]));
+        AutomationProperties.SetName(assign, Loc.F("Asignar proyecto a {0}", CatchUpItems.LastName(path)));
+        var discard = LibraryKit.IconButton("\uE74D", Loc.F("Descartar {0}…", CatchUpItems.LastName(path)), () => _ = DiscardAsync(state, shell, capture));
         return Row(Glyphs.Capture, tag.Length > 0 ? "success" : "warning", CatchUpItems.LastName(path), string.Join(" · ", parts), assign, discard);
     }
 
@@ -133,22 +134,22 @@ public static class FlowPanels
         var first = captures[0];
         var project = new TextBox
         {
-            Header = "Proyecto", PlaceholderText = "nombre-del-proyecto",
+            Header = Loc.T("Proyecto"), PlaceholderText = Loc.T("nombre-del-proyecto"),
             Text = J.S(first, "tag", "name") is { Length: > 0 } tag ? tag : J.S(first, "project_hint"),
         };
-        var country = new TextBox { Header = "País (opcional)", PlaceholderText = "mx", Text = J.S(first, "tag", "country") };
-        var help = UI.Text(captures.Count == 1 ? "La sesión queda con este proyecto; su respaldo va a su carpeta." : $"Las {captures.Count} sesiones quedan con este proyecto.",
+        var country = new TextBox { Header = Loc.T("País (opcional)"), PlaceholderText = "mx", Text = J.S(first, "tag", "country") };
+        var help = UI.Text(captures.Count == 1 ? Loc.T("La sesión queda con este proyecto; su respaldo va a su carpeta.") : Loc.F("Las {0} sesiones quedan con este proyecto.", captures.Count),
             TextRole.Muted, 12);
         help.TextWrapping = TextWrapping.Wrap;
         var content = UI.Column(Space.S8, help, project, country);
-        if (!await LibraryKit.AskAsync(shell, "Asignar proyecto", content, "Asignar")) return;
-        if (project.Text.Trim() is not { Length: > 0 } name) { state.Report("Escribe el nombre del proyecto."); return; }
+        if (!await LibraryKit.AskAsync(shell, Loc.T("Asignar proyecto"), content, Loc.T("Asignar"))) return;
+        if (project.Text.Trim() is not { Length: > 0 } name) { state.Report(Loc.T("Escribe el nombre del proyecto.")); return; }
         var parameters = new JsonObject
         {
             ["session_ids"] = J.Array(captures.Select(c => J.S(c, "session_id")).Where(s => s.Length > 0)), ["project"] = name,
         };
         if (country.Text.Trim() is { Length: > 0 } place) parameters["country"] = place;
-        var problem = await state.OperateAsync("Asignando el proyecto…", () => state.Calls.WriteAsync("save_capture_tags", parameters), "Proyecto asignado");
+        var problem = await state.OperateAsync(Loc.T("Asignando el proyecto…"), () => state.Calls.WriteAsync("save_capture_tags", parameters), Loc.T("Proyecto asignado"));
         if (problem is not null) state.Report(problem);
         else await CatchUpState.RefreshAsync(state);
     }
@@ -173,18 +174,18 @@ public static class FlowPanels
         var blockers = J.Arr(check, "blockers");
         var lines = new List<string>
         {
-            $"{J.S(check, "name")}: {J.I(check, "files")} archivos, {Presentation.Bytes((long)J.D(check, "bytes"))}.",
-            "Nunca se respaldó. Va a la Papelera de reciclaje; puedes restaurarla desde ahí.",
+            Loc.F("{0}: {1} archivos, {2}.", J.S(check, "name"), J.I(check, "files"), Presentation.Bytes((long)J.D(check, "bytes"))),
+            Loc.T("Nunca se respaldó. Va a la Papelera de reciclaje; puedes restaurarla desde ahí."),
         };
-        if (J.S(check, "project") is { Length: > 0 } project) lines.Add($"Proyecto asignado: {project} (se conserva por si la restauras).");
-        if (blockers.Count > 0) lines.Add("Clipper todavía la usa en un proyecto: quítala de ahí primero.");
-        if (J.Strings(check, "warnings").Contains("clipper_unknown")) lines.Add("No se pudo consultar a Clipper.");
+        if (J.S(check, "project") is { Length: > 0 } project) lines.Add(Loc.F("Proyecto asignado: {0} (se conserva por si la restauras).", project));
+        if (blockers.Count > 0) lines.Add(Loc.T("Clipper todavía la usa en un proyecto: quítala de ahí primero."));
+        if (J.Strings(check, "warnings").Contains("clipper_unknown")) lines.Add(Loc.T("No se pudo consultar a Clipper."));
         var text = UI.Text(string.Join("\n", lines));
         text.TextWrapping = TextWrapping.Wrap;
-        if (!await LibraryKit.AskAsync(shell, "Descartar la sesión", text, "Mover a la Papelera", destructive: true, canPrimary: () => blockers.Count == 0))
+        if (!await LibraryKit.AskAsync(shell, Loc.T("Descartar la sesión"), text, Loc.T("Mover a la Papelera"), destructive: true, canPrimary: () => blockers.Count == 0))
             return;
 
-        var problem = await state.OperateAsync("Moviendo a la Papelera…", async () =>
+        var problem = await state.OperateAsync(Loc.T("Moviendo a la Papelera…"), async () =>
         {
             await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path,
                 Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin));
@@ -193,7 +194,7 @@ public static class FlowPanels
                 ["session_id"] = J.S(check, "session_id"), ["name"] = J.S(check, "name"),
                 ["trash_path"] = "recycle-bin:" + path, ["bytes"] = (long)J.D(check, "bytes"),
             });
-        }, "Sesión en la Papelera");
+        }, Loc.T("Sesión en la Papelera"));
         if (problem is not null) state.Report(problem);
         else await CatchUpState.RefreshAsync(state);
     }
@@ -206,18 +207,18 @@ public static class FlowPanels
         var items = CatchUpState.Items.Where(i => i.Action == StepAction.Finals).ToList();
         var actions = new List<UIElement>();
         if (items.Any(i => i.Blocked is null))
-            actions.Add(UI.Button("Mover al respaldo…", () => Open(state, shell, items, "Finales"), prominent: true));
+            actions.Add(UI.Button(Loc.T("Mover al respaldo…"), () => Open(state, shell, items, Loc.T("Finales")), prominent: true));
         var rows = groups.Select(group => (Func<UIElement>)(() =>
         {
             var item = items.FirstOrDefault(i => i.Key == J.S(group, "folder"));
-            var detail = $"{J.I(group, "pending")} finales · {Presentation.Bytes((long)J.D(group, "pending_bytes"))} · {J.S(group, "work")}";
+            var detail = Loc.F("{0} finales · {1} · {2}", J.I(group, "pending"), Presentation.Bytes((long)J.D(group, "pending_bytes")), J.S(group, "work"));
             UIElement action = item?.Blocked is { } blocked
-                ? Tip(UI.Button("Elegir en Flujos", () => shell.Navigate("flows")), blocked)
-                : UI.Button("Preparar", () => { if (item is not null) Open(state, shell, [item], item.Title); });
+                ? Tip(UI.Button(Loc.T("Elegir en Flujos"), () => shell.Navigate("flows")), blocked)
+                : UI.Button(Loc.T("Preparar"), () => { if (item is not null) Open(state, shell, [item], item.Title); });
             return Row(Glyphs.Folder, item?.Blocked is null ? "accentText" : "warning", item?.Title ?? J.S(group, "profile"),
                 item?.Blocked ?? detail, action);
         })).ToList();
-        return new PanelBody("Finales", groups.Count, actions, rows, "Sin finales publicados por respaldar.");
+        return new PanelBody(Loc.T("Finales"), groups.Count, actions, rows, Loc.T("Sin finales publicados por respaldar."));
     }
 
     static UIElement Tip(FrameworkElement element, string tip)
@@ -235,19 +236,19 @@ public static class FlowPanels
         var item = CatchUpState.Items.FirstOrDefault(i => i.IsConversations);
         var actions = new List<UIElement>();
         // Mac fase 4b: both open the run as one step in the main window, with its progress and the processing window.
-        var backup = UI.Button("Respaldar ahora", () => ConversationsRun.BackUp(state, shell), glyph: Glyphs.Conversations);
+        var backup = UI.Button(Loc.T("Respaldar ahora"), () => ConversationsRun.BackUp(state, shell), glyph: Glyphs.Conversations);
         backup.IsEnabled = status is not null && ConversationsRun.CanBackUp(state) && !state.Busy;
         actions.Add(backup);
-        var export = LibraryKit.IconButton("\uEDE1", "Exportar historial a un SSD de trabajo…", () => _ = ConversationsRun.ExportAsync(state, shell));
+        var export = LibraryKit.IconButton("\uEDE1", Loc.T("Exportar historial a un SSD de trabajo…"), () => _ = ConversationsRun.ExportAsync(state, shell));
         export.IsEnabled = status is not null && state.Calls.IsLive && !state.Busy && CatchUpState.Run is not { Stage: RunStage.Applying };
         actions.Add(export);
-        if (item is not null) actions.Add(UI.Button("Poner al día", () => Open(state, shell, [item], "Conversaciones"), prominent: true));
+        if (item is not null) actions.Add(UI.Button(Loc.T("Poner al día"), () => Open(state, shell, [item], Loc.T("Conversaciones")), prominent: true));
         var rows = new List<Func<UIElement>>();
         if (item is not null) rows.Add(() => Row(Glyphs.Conversations, "warning", item.Title, item.Detail));
         var archive = J.S(status, "settings", "archive");
         UIElement? note = status is null ? null
-            : Line($"{collections.Count} colecciones{(archive.Length > 0 ? $" · respaldo en {archive}" : "")}");
-        return new PanelBody("Conversaciones", rows.Count, actions, rows, "Conversaciones al día.", note);
+            : Line(archive.Length > 0 ? Loc.F("{0} colecciones · respaldo en {1}", collections.Count, archive) : Loc.F("{0} colecciones", collections.Count));
+        return new PanelBody(Loc.T("Conversaciones"), rows.Count, actions, rows, Loc.T("Conversaciones al día."), note);
     }
 
     // ----- Tandas -----
@@ -271,7 +272,7 @@ public static class FlowPanels
         }
         UIElement Summary() => UI.Column(Space.S4, batches.Select(batch => (UIElement)Row("\uE8D6", "muted",
             J.S(batch, "name") is { Length: > 0 } name ? name : CatchUpItems.LastName(J.S(batch, "folder")),
-            $"{J.Arr(batch, "files").Count} archivos · {J.S(batch, "state")}")).ToArray());
-        return new PanelBody("Tandas", batches.Count, [UI.Button("Ver en Flujos", () => shell.Navigate("flows"))], [Full], "Sin tandas por revisar.");
+            Loc.F("{0} archivos · {1}", J.Arr(batch, "files").Count, J.S(batch, "state")))).ToArray());
+        return new PanelBody(Loc.T("Tandas"), batches.Count, [UI.Button(Loc.T("Ver en Flujos"), () => shell.Navigate("flows"))], [Full], Loc.T("Sin tandas por revisar."));
     }
 }

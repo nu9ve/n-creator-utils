@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nuun.Core.Library;
+using Nuun.Core.Localization;
 
 namespace Nuun.Core.CatchUp;
 
@@ -102,11 +103,11 @@ public sealed class HomeLayout
     public static string Name(HomePanel panel) => panel switch
     {
         HomePanel.Stalker => "Stalker",
-        HomePanel.Finals => "Finales",
-        HomePanel.Music => "Tandas",
-        HomePanel.Conversations => "Conversaciones",
-        HomePanel.Code => "Código",
-        _ => "Notas rápidas",
+        HomePanel.Finals => Loc.T("Finales"),
+        HomePanel.Music => Loc.T("Tandas"),
+        HomePanel.Conversations => Loc.T("Conversaciones"),
+        HomePanel.Code => Loc.T("Código"),
+        _ => Loc.T("Notas rápidas"),
     };
 
     /// <summary>The panels with something to do, the most urgent first; equal ones keep the column's order.</summary>

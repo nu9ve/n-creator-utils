@@ -12,6 +12,7 @@ using Nuun.Core.Library;
 using Nuun.Pages.Disks;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages.Home;
 
@@ -78,12 +79,12 @@ public static class MusicPanel
         var column = UI.Column(Space.S8, Header(state, shell, unfinished.Count, backupPending));
         if (Destinations.Work.Length == 0)
         {
-            var choose = new HyperlinkButton { Content = "Elige el SSD de música para que las tandas entren en «Poner al día»", Padding = new Thickness(0), FontSize = 12 };
+            var choose = new HyperlinkButton { Content = Loc.T("Elige el SSD de música para que las tandas entren en «Poner al día»"), Padding = new Thickness(0), FontSize = 12 };
             choose.Click += (_, _) => { pendingFlyout = true; Notify(); };
             column.Children.Add(choose);
         }
         if (!CanApply("download_batch_apply"))
-            column.Children.Add(Note("Copiar tandas al SSD y respaldarlas todavía no corre en Windows: el motor sólo lo declara en macOS. Aquí se ven y se revisan."));
+            column.Children.Add(Note(Loc.T("Copiar tandas al SSD y respaldarlas todavía no corre en Windows: el motor sólo lo declara en macOS. Aquí se ven y se revisan.")));
         if (applying.Length > 0) column.Children.Add(Progress());
         foreach (var batch in found) column.Children.Add(BatchRow(state, shell, batch));
         foreach (var batch in unfinished) column.Children.Add(UnfinishedRow(state, shell, batch));
@@ -129,7 +130,7 @@ public static class MusicPanel
     static bool Online(AppState state, string id) => id.Length > 0 && state.Volumes.Any(v => v.Online && (v.Id == id || v.Name == id));
 
     static string VolumeName(AppState state, string id) =>
-        state.Volumes.FirstOrDefault(v => v.Id == id || v.Name == id)?.Name ?? (id.Length > 0 ? id : "sin elegir");
+        state.Volumes.FirstOrDefault(v => v.Id == id || v.Name == id)?.Name ?? (id.Length > 0 ? id : Loc.T("sin elegir"));
 
     static bool CanApply(string method) => writes.Contains(method);
 
@@ -159,7 +160,7 @@ public static class MusicPanel
     static string Unsupported(JsonNode? plan)
     {
         var names = string.Join(", ", J.Strings(plan, "unsupported").Take(3));
-        return $"{J.I(plan, "unsupported_count")} nombres chocan con otro al cambiar «:» por «_» y se quedan sólo en el SSD: {names}.";
+        return Loc.F("{0} nombres chocan con otro al cambiar «:» por «_» y se quedan sólo en el SSD: {1}.", J.I(plan, "unsupported_count"), names);
     }
 
     // ----- Header and destinations -----
@@ -169,16 +170,16 @@ public static class MusicPanel
     static UIElement Header(AppState state, MainWindow shell, int unfinished, bool backupPending)
     {
         var parts = new List<string>();
-        if (batches is { Count: > 0 } found) parts.Add($"{found.Count} en Descargas");
-        if (unfinished > 0) parts.Add($"{unfinished} sin terminar");
-        if (backupPending) parts.Add("respaldo pendiente");
-        var title = UI.Row(Space.S8, UI.Icon("\uE8D6", 14, "accentText"), UI.Text("Tandas", TextRole.Heading, 14),
+        if (batches is { Count: > 0 } found) parts.Add(Loc.F("{0} en Descargas", found.Count));
+        if (unfinished > 0) parts.Add(Loc.F("{0} sin terminar", unfinished));
+        if (backupPending) parts.Add(Loc.T("respaldo pendiente"));
+        var title = UI.Row(Space.S8, UI.Icon("\uE8D6", 14, "accentText"), UI.Text(Loc.T("Tandas"), TextRole.Heading, 14),
             UI.Text(string.Join(" · ", parts), TextRole.Muted, 12));
         foreach (var child in title.Children.OfType<FrameworkElement>()) child.VerticalAlignment = VerticalAlignment.Center;
 
         var settings = new NuButton { Content = UI.Icon("\uE9E9", 14) };
-        AutomationProperties.SetName(settings, "Destinos de música");
-        ToolTipService.SetToolTip(settings, "Destinos de música");
+        AutomationProperties.SetName(settings, Loc.T("Destinos de música"));
+        ToolTipService.SetToolTip(settings, Loc.T("Destinos de música"));
         settings.Flyout = new Flyout { Content = DestinationsForm(state, shell), Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom };
         settings.IsEnabled = state.Operation is null;
         if (pendingFlyout)
@@ -187,8 +188,8 @@ public static class MusicPanel
             settings.Loaded += (_, _) => settings.Flyout.ShowAt(settings);
         }
         var refresh = new NuButton { Content = loading ? LibraryKit.Spinner() : (UIElement)UI.Icon("\uE72C", 14) };
-        AutomationProperties.SetName(refresh, "Actualizar");
-        ToolTipService.SetToolTip(refresh, "Actualizar");
+        AutomationProperties.SetName(refresh, Loc.T("Actualizar"));
+        ToolTipService.SetToolTip(refresh, Loc.T("Actualizar"));
         refresh.IsEnabled = !loading && state.Operation is null;
         refresh.Click += (_, _) => _ = RefreshAsync(state);
         return UI.Columns((title, new GridLength(1, GridUnitType.Star)), (UI.Row(Space.S4, settings, refresh), GridLength.Auto));
@@ -198,33 +199,33 @@ public static class MusicPanel
     static UIElement DestinationsForm(AppState state, MainWindow shell)
     {
         var chosen = Destinations;
-        var work = Choice(state, VolumeRole.Work, "Disco de trabajo", chosen.Work, id => { chosen.Work = id; Save(); });
-        var workFolder = new TextBox { Header = "Carpeta de trabajo", Text = chosen.WorkFolder, Width = 300 };
+        var work = Choice(state, VolumeRole.Work, Loc.T("Disco de trabajo"), chosen.Work, id => { chosen.Work = id; Save(); });
+        var workFolder = new TextBox { Header = Loc.T("Carpeta de trabajo"), Text = chosen.WorkFolder, Width = 300 };
         workFolder.LostFocus += (_, _) =>
         {
             var text = workFolder.Text.Trim();
             if (text.Length > 0 && text != chosen.WorkFolder) { chosen.WorkFolder = text; Save(); }
         };
-        var archive = Choice(state, VolumeRole.Archive, "Respaldo activo", chosen.Archive, id => { chosen.Archive = id; Save(); });
-        var archiveFolder = new TextBox { Header = "Carpeta en respaldo", Text = chosen.ArchiveFolder, Width = 300 };
+        var archive = Choice(state, VolumeRole.Archive, Loc.T("Respaldo activo"), chosen.Archive, id => { chosen.Archive = id; Save(); });
+        var archiveFolder = new TextBox { Header = Loc.T("Carpeta en respaldo"), Text = chosen.ArchiveFolder, Width = 300 };
         archiveFolder.LostFocus += (_, _) =>
         {
             var text = archiveFolder.Text.Trim();
             if (text.Length > 0 && text != chosen.ArchiveFolder) { chosen.ArchiveFolder = text; Save(); }
         };
         // Registering a disk lives in Ajustes → Discos, where its folder is chosen and its identity is checked.
-        var add = UI.Button("Añadir disco…", () => shell.OpenSettings("disks"), glyph: Glyphs.Add);
-        return UI.Column(Space.S8, UI.Text("Destinos de música", TextRole.Heading, 14), work, workFolder, archive, archiveFolder, add);
+        var add = UI.Button(Loc.T("Añadir disco…"), () => shell.OpenSettings("disks"), glyph: Glyphs.Add);
+        return UI.Column(Space.S8, UI.Text(Loc.T("Destinos de música"), TextRole.Heading, 14), work, workFolder, archive, archiveFolder, add);
     }
 
     static ComboBox Choice(AppState state, VolumeRole role, string title, string selected, Action<string> choose)
     {
         var box = new ComboBox { Header = title, Width = 300 };
-        box.Items.Add(new ComboBoxItem { Content = "Elegir disco", Tag = "" });
+        box.Items.Add(new ComboBoxItem { Content = Loc.T("Elegir disco"), Tag = "" });
         foreach (var volume in state.Volumes.Where(v => v.Role == role))
         {
             var id = volume.Id.Length > 0 ? volume.Id : volume.Name;
-            box.Items.Add(new ComboBoxItem { Content = volume.Online ? volume.Name : $"{volume.Name} · desconectado", Tag = id });
+            box.Items.Add(new ComboBoxItem { Content = volume.Online ? volume.Name : Loc.F("{0} · desconectado", volume.Name), Tag = id });
         }
         box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == selected) ?? box.Items[0];
         AutomationProperties.SetName(box, title);
@@ -244,10 +245,10 @@ public static class MusicPanel
         var tracks = J.At(batch, "tracks") is JsonValue ? J.I(batch, "tracks") : J.Arr(batch, "files").Count;
         var key = "music:" + name;
         var online = Online(state, Destinations.Work);
-        var detail = Destinations.Work.Length == 0 ? $"{tracks} pistas · elige el SSD de música"
-            : online ? $"{tracks} pistas → {VolumeName(state, Destinations.Work)}/{Destinations.WorkFolder}"
-            : $"{tracks} pistas · {VolumeName(state, Destinations.Work)} no está conectado";
-        var review = UI.Button(reviewing == key ? "Ocultar" : "Revisar", () => Toggle(state, key, () => PlanBatchAsync(state, key, name)));
+        var detail = Destinations.Work.Length == 0 ? Loc.F("{0} pistas · elige el SSD de música", tracks)
+            : online ? Loc.F("{0} pistas → {1}/{2}", tracks, VolumeName(state, Destinations.Work), Destinations.WorkFolder)
+            : Loc.F("{0} pistas · {1} no está conectado", tracks, VolumeName(state, Destinations.Work));
+        var review = UI.Button(reviewing == key ? Loc.T("Ocultar") : Loc.T("Revisar"), () => Toggle(state, key, () => PlanBatchAsync(state, key, name)));
         review.IsEnabled = online && applying.Length == 0;
         return RowWith(state, shell, key, "\uE8D6", "muted", name, detail, review, false);
     }
@@ -258,27 +259,27 @@ public static class MusicPanel
         var key = "music:" + name;
         var online = Online(state, Destinations.Work);
         // Its stored review applies again and resumes.
-        var review = UI.Button(reviewing == key ? "Ocultar" : "Revisar", () =>
+        var review = UI.Button(reviewing == key ? Loc.T("Ocultar") : Loc.T("Revisar"), () =>
         {
             plans[key] = J.Copy(batch);
             Toggle(state, key, null);
         });
         review.IsEnabled = online && applying.Length == 0;
-        return RowWith(state, shell, key, "\uE7BA", "warning", name, "Sin terminar", review, true);
+        return RowWith(state, shell, key, "\uE7BA", "warning", name, Loc.T("Sin terminar"), review, true);
     }
 
     static UIElement BackupRow(AppState state, MainWindow shell, (int Batches, int Tracks) owed)
     {
         var chosen = Destinations;
-        var title = $"Respaldo de {chosen.WorkFolder}";
-        string? blocked = chosen.Archive.Length == 0 ? "Elige el respaldo activo en Destinos de música"
-            : !Online(state, chosen.Archive) ? $"Conecta {VolumeName(state, chosen.Archive)} para respaldar"
-            : !Online(state, chosen.Work) ? $"Conecta {VolumeName(state, chosen.Work)} para respaldar"
+        var title = Loc.F("Respaldo de {0}", chosen.WorkFolder);
+        string? blocked = chosen.Archive.Length == 0 ? Loc.T("Elige el respaldo activo en Destinos de música")
+            : !Online(state, chosen.Archive) ? Loc.F("Conecta {0} para respaldar", VolumeName(state, chosen.Archive))
+            : !Online(state, chosen.Work) ? Loc.F("Conecta {0} para respaldar", VolumeName(state, chosen.Work))
             : null;
         var detail = blocked ?? (plans.TryGetValue(BackupKey, out var plan) && plan is not null
-            ? $"{J.Arr(plan, "new").Count + J.Arr(plan, "changed").Count} archivos nuevos o cambiados"
-            : $"{owed.Tracks} pistas de {owed.Batches} tandas sólo en el SSD");
-        var review = UI.Button(reviewing == BackupKey ? "Ocultar" : "Revisar", () => Toggle(state, BackupKey, () => PlanBackupAsync(state)));
+            ? Loc.F("{0} archivos nuevos o cambiados", J.Arr(plan, "new").Count + J.Arr(plan, "changed").Count)
+            : Loc.F("{0} pistas de {1} tandas sólo en el SSD", owed.Tracks, owed.Batches));
+        var review = UI.Button(reviewing == BackupKey ? Loc.T("Ocultar") : Loc.T("Revisar"), () => Toggle(state, BackupKey, () => PlanBackupAsync(state)));
         review.IsEnabled = blocked is null && applying.Length == 0;
         return RowWith(state, shell, BackupKey, Glyphs.Disk, blocked is null ? "muted" : "warning", title, detail, review, blocked is not null);
     }
@@ -322,7 +323,7 @@ public static class MusicPanel
     {
         if (!CanApply("download_batch_plan"))
         {
-            outcomes[key] = "Revisar una tanda todavía no corre en Windows: el motor sólo lo declara en macOS.";
+            outcomes[key] = Loc.T("Revisar una tanda todavía no corre en Windows: el motor sólo lo declara en macOS.");
             return;
         }
         try
@@ -339,7 +340,7 @@ public static class MusicPanel
     {
         if (!CanApply("download_batch_archive_plan"))
         {
-            outcomes[BackupKey] = "Respaldar la carpeta de música todavía no corre en Windows: el motor sólo lo declara en macOS.";
+            outcomes[BackupKey] = Loc.T("Respaldar la carpeta de música todavía no corre en Windows: el motor sólo lo declara en macOS.");
             return;
         }
         try
@@ -349,7 +350,7 @@ public static class MusicPanel
             {
                 plans.Remove(BackupKey);
                 reviewing = "";
-                status = $"El respaldo de {Destinations.WorkFolder} ya está al día.";
+                status = Loc.F("El respaldo de {0} ya está al día.", Destinations.WorkFolder);
                 history = await HistoryAsync(state);
             }
             else plans[BackupKey] = plan;
@@ -364,19 +365,19 @@ public static class MusicPanel
         if (!plans.TryGetValue(key, out var plan) || plan is null)
         {
             if (!outcomes.ContainsKey(key))
-                column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text("Leyendo la tanda…", TextRole.Muted, 12)));
+                column.Children.Add(UI.Row(Space.S8, LibraryKit.Spinner(), UI.Text(Loc.T("Leyendo la tanda…"), TextRole.Muted, 12)));
             return Indented(column);
         }
         if (backup)
         {
             column.Children.Add(Selectable($"{J.S(plan, "source")} → {J.S(plan, "folder")}"));
-            column.Children.Add(UI.Text($"{J.Arr(plan, "new").Count} nuevos · {J.Arr(plan, "changed").Count} cambiados · {DiskTargets.Bytes(J.D(plan, "bytes"))}", TextRole.Body, 12));
-            column.Children.Add(Note("Va en un solo sentido: se copia y verifica sólo lo nuevo o cambiado. Una versión anterior se guarda en _nuun/versions y nada que borres en el SSD se borra del respaldo."));
+            column.Children.Add(UI.Text(Loc.F("{0} nuevos · {1} cambiados · {2}", J.Arr(plan, "new").Count, J.Arr(plan, "changed").Count, DiskTargets.Bytes(J.D(plan, "bytes"))), TextRole.Body, 12));
+            column.Children.Add(Note(Loc.T("Va en un solo sentido: se copia y verifica sólo lo nuevo o cambiado. Una versión anterior se guarda en _nuun/versions y nada que borres en el SSD se borra del respaldo.")));
             var renamed = J.I(plan, "renamed_count");
             if (renamed > 0)
             {
-                column.Children.Add(Listing($"{renamed} nombres con «:» se guardan con «_» en el respaldo", J.Strings(plan, "renamed")));
-                column.Children.Add(Note("En el SSD no cambian. El nombre original queda en el manifiesto del respaldo."));
+                column.Children.Add(Listing(Loc.F("{0} nombres con «:» se guardan con «_» en el respaldo", renamed), J.Strings(plan, "renamed")));
+                column.Children.Add(Note(Loc.T("En el SSD no cambian. El nombre original queda en el manifiesto del respaldo.")));
             }
             if (J.D(plan, "unsupported_count") > 0) column.Children.Add(Note(Unsupported(plan)));
         }
@@ -385,9 +386,9 @@ public static class MusicPanel
             var files = J.Arr(plan, "files");
             var present = J.I(plan, "existing");
             column.Children.Add(Selectable(J.S(plan, "destination")));
-            column.Children.Add(UI.Text($"{present} ya presentes · {files.Count - present} por copiar", TextRole.Body, 12));
-            column.Children.Add(Note("Después de verificar el SSD, las pistas revisadas de Descargas irán a la Papelera de reciclaje."));
-            column.Children.Add(Listing("Revisar pistas", files.Select(file =>
+            column.Children.Add(UI.Text(Loc.F("{0} ya presentes · {1} por copiar", present, files.Count - present), TextRole.Body, 12));
+            column.Children.Add(Note(Loc.T("Después de verificar el SSD, las pistas revisadas de Descargas irán a la Papelera de reciclaje.")));
+            column.Children.Add(Listing(Loc.T("Revisar pistas"), files.Select(file =>
             {
                 var original = Path.GetFileName(J.S(file, "source"));
                 var destination = Path.GetFileName(J.S(file, "target"));
@@ -395,9 +396,9 @@ public static class MusicPanel
             }).ToList()));
         }
         var method = backup ? "download_batch_archive_apply" : "download_batch_apply";
-        var apply = UI.Button(backup ? "Respaldar" : "Copiar al SSD y liberar Descargas", () => _ = ApplyAsync(state, shell, key), prominent: true, glyph: "\uE8F5");
+        var apply = UI.Button(backup ? Loc.T("Respaldar") : Loc.T("Copiar al SSD y liberar Descargas"), () => _ = ApplyAsync(state, shell, key), prominent: true, glyph: "\uE8F5");
         apply.IsEnabled = CanApply(method) && applying.Length == 0 && state.Operation is null;
-        if (!CanApply(method)) ToolTipService.SetToolTip(apply, "Todavía no en Windows: el motor sólo lo declara en macOS.");
+        if (!CanApply(method)) ToolTipService.SetToolTip(apply, Loc.T("Todavía no en Windows: el motor sólo lo declara en macOS."));
         column.Children.Add(UI.Columns((new Border(), new GridLength(1, GridUnitType.Star)), (apply, GridLength.Auto)));
         return Indented(column);
     }
@@ -422,9 +423,9 @@ public static class MusicPanel
         Notify();
         using var watching = new CancellationTokenSource();
         var watch = WatchAsync(state, shell, progressId, watching.Token);
-        var title = backup ? $"Respaldo de {Destinations.WorkFolder}" : key["music:".Length..];
+        var title = backup ? Loc.F("Respaldo de {0}", Destinations.WorkFolder) : key["music:".Length..];
         string? message = null;
-        var problem = await state.OperateAsync($"Copiando {title}", async () =>
+        var problem = await state.OperateAsync(Loc.F("Copiando {0}", title), async () =>
         {
             var reviewed = new JsonObject { ["plan_id"] = J.Copy(J.At(plan, "id")), ["digest"] = J.Copy(J.At(plan, "digest")) };
             if (backup)
@@ -432,7 +433,7 @@ public static class MusicPanel
                 reviewed["progress_id"] = progressId;
                 var done = await state.Calls.WriteAsync("download_batch_archive_apply", reviewed);
                 var copied = J.I(done, "result", "copied") + J.I(done, "result", "adopted");
-                message = $"Respaldo de {Destinations.WorkFolder} verificado: {copied} archivos.";
+                message = Loc.F("Respaldo de {0} verificado: {1} archivos.", Destinations.WorkFolder, copied);
                 return;
             }
             var parameters = (JsonObject)reviewed.DeepClone();
@@ -450,10 +451,10 @@ public static class MusicPanel
                 }
                 if (failed.Count > 0)
                     throw new EngineFailure("release_incomplete",
-                        $"Copia verificada en el SSD, pero no se pudieron mover a la Papelera de reciclaje: {string.Join(", ", failed)}. Vuelve a aplicar la tanda.");
+                        Loc.F("Copia verificada en el SSD, pero no se pudieron mover a la Papelera de reciclaje: {0}. Vuelve a aplicar la tanda.", string.Join(", ", failed)));
                 await state.Calls.WriteAsync("download_batch_released", reviewed);
             }
-            message = "Tanda verificada en el SSD. Las pistas locales están en la Papelera de reciclaje.";
+            message = Loc.T("Tanda verificada en el SSD. Las pistas locales están en la Papelera de reciclaje.");
         });
         watching.Cancel();
         await watch;
@@ -465,7 +466,7 @@ public static class MusicPanel
             plans.Remove(key);
             reviewing = "";
             status = message ?? "";
-            Platform.Notifier.Show(backup ? "Música respaldada" : "Tanda copiada", status, "home");
+            Platform.Notifier.Show(backup ? Loc.T("Música respaldada") : Loc.T("Tanda copiada"), status, "home");
         }
         Notify();
         await RefreshAsync(state);
@@ -504,7 +505,7 @@ public static class MusicPanel
     {
         var bar = new ProgressBar { Minimum = 0, Maximum = 1, Height = 4, IsIndeterminate = record.Fraction is null };
         if (record.Fraction is { } fraction) bar.Value = fraction;
-        AutomationProperties.SetName(bar, "Avance de la tanda");
+        AutomationProperties.SetName(bar, Loc.T("Avance de la tanda"));
         var column = UI.Column(Space.S4, bar, UI.Text(record.Line(false), TextRole.Muted, 12));
         if (record.Current is { } current) column.Children.Add(UI.Text(current, TextRole.Body, 12));
         return column;

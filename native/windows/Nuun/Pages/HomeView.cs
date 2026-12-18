@@ -15,6 +15,7 @@ using Nuun.Pages.FlowRun;
 using Nuun.Pages.Home;
 using Nuun.Pages.Library;
 using Nuun.Ui;
+using Nuun.Core.Localization;
 
 namespace Nuun.Pages;
 
@@ -101,7 +102,7 @@ public static class HomeView
             DrawFlows();
         }
 
-        var panels = LibraryKit.MenuButton("Paneles", "\uF0E2", "Paneles", menu =>
+        var panels = LibraryKit.MenuButton(Loc.T("Paneles"), "\uF0E2", Loc.T("Paneles"), menu =>
         {
             foreach (var panel in HomeLayout.Flows.Where(FlowPanels.Available).Concat(HomeLayout.Controls))
             {
@@ -111,7 +112,7 @@ public static class HomeView
                 menu.Items.Add(toggle);
             }
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(LibraryKit.Item("Restablecer la disposición", Layout.IsPreset ? null : () =>
+            menu.Items.Add(LibraryKit.Item(Loc.T("Restablecer la disposición"), Layout.IsPreset ? null : () =>
             {
                 Layout.Reset();
                 SaveLayout();
@@ -119,10 +120,10 @@ public static class HomeView
                 Redraw();
             }, Glyphs.Refresh));
         });
-        root.Children.Add(PageHeader.Build("Inicio", "Lo que falta por respaldar y preparar, lo más urgente primero.", panels));
+        root.Children.Add(PageHeader.Build(Loc.T("Inicio"), Loc.T("Lo que falta por respaldar y preparar, lo más urgente primero."), panels));
         if (state.Engine.IsFixture)
         {
-            var banner = Banner.Build(BannerTone.Info, "Maqueta: datos ficticios. No se lee ni se escribe ningún disco.");
+            var banner = Banner.Build(BannerTone.Info, Loc.T("Maqueta: datos ficticios. No se lee ni se escribe ningún disco."));
             Grid.SetRow(banner, 1);
             banner.Margin = new Thickness(0, 0, 0, Space.S8);
             root.Children.Add(banner);
@@ -192,8 +193,8 @@ public static class HomeView
     {
         var line = new Rectangle { Width = 1, Fill = ThemeService.Current.Brush("line"), HorizontalAlignment = HorizontalAlignment.Center };
         var handle = new Border { Child = line, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        AutomationProperties.SetName(handle, "Divisor entre columnas");
-        ToolTipService.SetToolTip(handle, "Arrastra para cambiar el ancho; doble clic lo restablece");
+        AutomationProperties.SetName(handle, Loc.T("Divisor entre columnas"));
+        ToolTipService.SetToolTip(handle, Loc.T("Arrastra para cambiar el ancho; doble clic lo restablece"));
         var dragging = false;
         handle.PointerPressed += (_, e) => { dragging = handle.CapturePointer(e.Pointer); e.Handled = true; };
         handle.PointerMoved += (_, e) =>
@@ -246,7 +247,7 @@ public static class HomeView
         }
         if (idle.Count > 0) column.Children.Add(IdleLine(state, shell, idle));
         if (active.Count == 0 && idle.Count == 0)
-            column.Children.Add(EmptyState.Build(Glyphs.Info, "Todos los paneles de flujos están ocultos. «Paneles» los vuelve a mostrar."));
+            column.Children.Add(EmptyState.Build(Glyphs.Info, Loc.T("Todos los paneles de flujos están ocultos. «Paneles» los vuelve a mostrar.")));
         return column;
     }
 
@@ -260,7 +261,7 @@ public static class HomeView
         if (!collapsed && body is not null) foreach (var action in body.Actions) header.Children.Add(action);
         if (redraw is not null)
         {
-            var fold = LibraryKit.IconButton(collapsed ? "\uE76C" : "\uE70D", collapsed ? $"Desplegar {title}" : $"Plegar {title}", () =>
+            var fold = LibraryKit.IconButton(collapsed ? "\uE76C" : "\uE70D", collapsed ? Loc.F("Desplegar {0}", title) : Loc.F("Plegar {0}", title), () =>
             {
                 Layout.SetCollapsed(kind, !collapsed);
                 SaveLayout();
@@ -278,9 +279,9 @@ public static class HomeView
             foreach (var row in body.Rows.Take(Math.Max(rows, 0))) column.Children.Add(row());
             if (body.Rows.Count > rows)
             {
-                var more = UI.Button($"Ver las {body.Rows.Count}", null);
+                var more = UI.Button(Loc.F("Ver las {0}", body.Rows.Count), null);
                 more.Flyout = Popover(() => FlowPanel(state, shell, kind, int.MaxValue, false, null));
-                AutomationProperties.SetName(more, $"Ver las {body.Rows.Count} de {title}");
+                AutomationProperties.SetName(more, Loc.F("Ver las {0} de {1}", body.Rows.Count, title));
                 column.Children.Add(more);
             }
         }
@@ -292,7 +293,7 @@ public static class HomeView
     /// <summary>«Al día»: the panels with nothing to do, each a button that opens it in a popover.</summary>
     static UIElement IdleLine(AppState state, MainWindow shell, IReadOnlyList<HomePanel> idle)
     {
-        var row = UI.Row(Space.S8, UI.Icon(Glyphs.Check, 14, "success"), UI.Text("Al día:", TextRole.Muted, 12));
+        var row = UI.Row(Space.S8, UI.Icon(Glyphs.Check, 14, "success"), UI.Text(Loc.T("Al día:"), TextRole.Muted, 12));
         foreach (var kind in idle)
         {
             var open = new HyperlinkButton { Content = HomeLayout.Name(kind), Padding = new Thickness(4, 0, 4, 0), FontSize = 12 };
@@ -301,7 +302,7 @@ public static class HomeView
                 ? CodeQuickPanel.Build(state, shell)
                 : FlowPanel(state, shell, panel, int.MaxValue, false, null)));
             open.Click += (_, _) => FlyoutBase.ShowAttachedFlyout(open);
-            AutomationProperties.SetName(open, $"{HomeLayout.Name(kind)}, al día. Abre el panel");
+            AutomationProperties.SetName(open, Loc.F("{0}, al día. Abre el panel", HomeLayout.Name(kind)));
             row.Children.Add(open);
         }
         row.MinHeight = HomeLayout.IdleLineHeight;
@@ -331,9 +332,9 @@ public static class HomeView
     public static UIElement Disk(Volume volume)
     {
         var fraction = volume.Capacity is > 0 && volume.Free is { } free ? 1 - (double)free / volume.Capacity.Value : 0;
-        var role = volume.Role switch { VolumeRole.Archive => "Archivo", VolumeRole.Work => "Trabajo", _ => "Otro" };
-        var state = !volume.Online ? "Desconectado"
-            : volume.Capacity is null ? $"{Presentation.Bytes(volume.Free)} libres" : $"{Presentation.Bytes(volume.Free)} libres de {Presentation.Bytes(volume.Capacity)}";
+        var role = volume.Role switch { VolumeRole.Archive => Loc.T("Archivo"), VolumeRole.Work => Loc.T("Trabajo"), _ => Loc.T("Otro") };
+        var state = !volume.Online ? Loc.T("Desconectado")
+            : volume.Capacity is null ? Loc.F("{0} libres", Presentation.Bytes(volume.Free)) : Loc.F("{0} libres de {1}", Presentation.Bytes(volume.Free), Presentation.Bytes(volume.Capacity));
         var row = UI.Columns(
             (UI.Row(10, UI.Icon("\uEDA2", 18, volume.Online ? "success" : "muted"), UI.Column(0, UI.Text(volume.Name, TextRole.Body), UI.Text($"{role} · {volume.Prefix}", TextRole.Muted, 12))), new GridLength(220)),
             (UI.Column(4, UI.Meter(fraction, $"{volume.Name}: {state}", volume.Online ? "accent" : "line"), UI.Text(state, TextRole.Muted, 12)), new GridLength(1, GridUnitType.Star)));
@@ -342,6 +343,6 @@ public static class HomeView
 
     public static string FamilyLabel(string family) => family switch
     {
-        "sony" => "Sony", "dji" => "DJI", "stalker" => "Stalker", "h6" => "Zoom H6", "gopro" => "GoPro", "insta360" => "Insta360", "canon" => "Canon", _ => "Tarjeta",
+        "sony" => "Sony", "dji" => "DJI", "stalker" => "Stalker", "h6" => "Zoom H6", "gopro" => "GoPro", "insta360" => "Insta360", "canon" => "Canon", _ => Loc.T("Tarjeta"),
     };
 }
