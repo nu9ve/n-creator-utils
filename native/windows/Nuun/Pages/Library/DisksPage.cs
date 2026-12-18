@@ -2,335 +2,340 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Nu9ve.Shell;
 using Nu9ve.Theme;
-using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
+using Nuun.Core.Disks;
 using Nuun.Core.Engine;
+using Nuun.Core.Library;
 using Nuun.Core.Shell;
+using Nuun.Pages.Disks;
 using Nuun.Ui;
 
 namespace Nuun.Pages.Library;
 
 /// <summary>
-/// Biblioteca → Discos (Mac `StorageView`): what fills each registered disk, folder by folder, from the engine's own
-/// analysis (`storage_overview`, `storage_tree`). A disk nobody analyzed yet shows only what the file system says —
-/// used and free — and never invented shares. «Registrar destino…» adds a disk to the catalog.
+/// Biblioteca → Discos (DisksView.swift): what fills each disk and what already has a copy, by Seguridad or Contenido,
+/// from the engine's own analysis (`storage_overview`, `storage_tree`). The page only reads; its sheets — Acumulados,
+/// Copiar al otro disco and Revisar liberación — open over it, each with its own review before anything moves.
 /// </summary>
 public static class DisksPage
 {
-    static string? target;
-    static string? path;
-    static IReadOnlyList<StorageTarget>? overview;
+    sealed record View(AppState State, MainWindow Shell, Border Content, Border Footer);
+    static View? current;
 
     public static UIElement Build(AppState state, MainWindow shell)
     {
-        var body = UI.Column(Space.S12);
-        var refresh = UI.Button("Actualizar", () => _ = LoadAsync(state, shell, body, reload: true), glyph: Glyphs.Refresh);
-        var register = UI.Button("Registrar destino…", () => _ = RegisterAsync(state, shell), glyph: Glyphs.Add);
-        register.IsEnabled = state.RustBinary is not null;
-        if (!register.IsEnabled) ToolTipService.SetToolTip(register, "Hace falta el motor junto a la app para registrar un disco");
-        var column = UI.Column(Space.S12, PageHeader.Build("Discos", "Qué ocupa cada disco y cada carpeta", refresh, register), body);
-        if (!state.Calls.IsLive) Fixture(state, body);
-        else _ = LoadAsync(state, shell, body, reload: overview is null);
-        return PageScaffold.Build(column, null, 1180);
+        var content = new Border();
+        var footer = new Border();
+        var view = new View(state, shell, content, footer);
+        var grid = Frame(content, footer);
+        void OnChanged() { if (current == view) Render(); }
+        void OnRun() { if (current == view && DisksModel.Screen == DisksScreen.Map) view.Footer.Child = Footer(view); }
+        grid.Loaded += (_, _) =>
+        {
+            current = view;
+            DisksModel.Changed += OnChanged;
+            DisksModel.RunChanged += OnRun;
+            Render();
+            if (state.Calls.IsLive && !DisksModel.Loaded) _ = DisksModel.LoadAsync(state);
+            else if (state.Calls.IsLive && DisksModel.Screen == DisksScreen.Map) _ = DisksModel.LoadAsync(state);
+        };
+        grid.Unloaded += (_, _) =>
+        {
+            DisksModel.Changed -= OnChanged;
+            DisksModel.RunChanged -= OnRun;
+            if (current == view) current = null;
+        };
+        current = view;
+        Render();
+        return grid;
     }
 
-    /// <summary>The maqueta has no analysis: the disks and their totals, and why there is no map.</summary>
-    static void Fixture(AppState state, StackPanel body)
+    /// <summary>A page that scrolls with its footer fixed under it; the content and the footer are drawn again in place.</summary>
+    static Grid Frame(Border content, Border footer)
     {
-        body.Children.Clear();
-        body.Children.Add(Banner.Build(BannerTone.Info, "La maqueta no analiza discos: el mapa de lo que ocupa cada carpeta sale del motor."));
-        foreach (var volume in state.Snapshot.Volumes) body.Children.Add(HomeView.Disk(volume));
-        if (state.Snapshot.Volumes.Count == 0) body.Children.Add(EmptyState.Build(Glyphs.Disk, "Sin discos registrados."));
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var column = new Border { Child = content, MaxWidth = 1180, HorizontalAlignment = HorizontalAlignment.Left };
+        var scroll = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        grid.Children.Add(scroll);
+        Grid.SetRow(footer, 1);
+        grid.Children.Add(footer);
+        grid.SizeChanged += (_, e) =>
+        {
+            var gutter = WindowLayout.Gutter(e.NewSize.Width);
+            column.Padding = new Thickness(gutter, Space.S8, gutter, Space.S24);
+            column.Width = Math.Min(1180, Math.Max(0, e.NewSize.Width));
+            footer.Padding = new Thickness(gutter * 0.5, 0, gutter * 0.5, gutter * 0.5);
+        };
+        return grid;
     }
 
-    static async Task LoadAsync(AppState state, MainWindow shell, StackPanel body, bool reload)
+    static void Render()
     {
-        if (reload || overview is null)
+        if (current is not { } view) return;
+        var (content, footer) = DisksModel.Screen switch
         {
-            body.Children.Clear();
-            body.Children.Add(Loading("Leyendo los discos…"));
-            try { overview = StorageTarget.ParseOverview(await state.Calls.ReadAsync("storage_overview")); }
-            catch (EngineFailure failure)
-            {
-                body.Children.Clear();
-                body.Children.Add(Banner.Build(BannerTone.Danger, EngineWrites.Explain(failure)));
-                return;
-            }
-        }
-        var targets = overview ?? [];
-        if (target is null || targets.All(t => t.Id != target))
-        {
-            target = (targets.FirstOrDefault(t => t.Online && t.Indexed) ?? targets.FirstOrDefault(t => t.Online) ?? targets.FirstOrDefault())?.Id;
-            path = null;
-        }
-        body.Children.Clear();
-        if (targets.Count == 0)
-        {
-            body.Children.Add(EmptyState.Build(Glyphs.Disk, "Sin discos registrados. «Registrar destino…» agrega uno al catálogo de este equipo."));
-            return;
-        }
-        var picker = UI.Row(Space.S4);
-        AutomationProperties.SetName(picker, "Discos");
-        foreach (var item in targets)
-        {
-            var id = item.Id;
-            var toggle = UI.Toggle(item.Name, id == target, () => { target = id; path = null; _ = LoadAsync(state, shell, body, reload: false); },
-                item.Online ? Glyphs.Disk : Glyphs.DiskOff);
-            ToolTipService.SetToolTip(toggle, $"{Role(item.Role)} · {(item.Online ? item.Root : "desconectado")}");
-            picker.Children.Add(toggle);
-        }
-        body.Children.Add(new ScrollViewer { Content = picker, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled });
-
-        var selected = targets.First(t => t.Id == target);
-        var detail = UI.Column(Space.S12);
-        body.Children.Add(detail);
-        await Show(state, shell, body, detail, selected);
+            DisksScreen.Accumulations => AccumulationsView.Build(view.State, view.Shell),
+            DisksScreen.Copy => WorkCopyView.Build(view.State, view.Shell),
+            DisksScreen.Release => ReleaseView.Build(view.State, view.Shell),
+            _ => Map(view),
+        };
+        view.Content.Child = content;
+        view.Footer.Child = footer;
     }
 
-    static async Task Show(AppState state, MainWindow shell, StackPanel body, StackPanel detail, StorageTarget disk)
+    /// <summary>Opens a sheet of Discos over the map (from Código, Inicio or the map itself).</summary>
+    public static void Show(MainWindow shell, DisksScreen screen)
     {
-        detail.Children.Clear();
-        detail.Children.Add(Summary(disk));
-        if (!disk.Online)
-        {
-            detail.Children.Add(EmptyState.Build(Glyphs.DiskOff, $"{disk.Name} no está conectado. Conéctalo para ver qué ocupa."));
-            return;
-        }
-        if (!disk.Indexed)
-        {
-            detail.Children.Add(SectionHeader.Build("Sin analizar"));
-            var parts = new List<(string Name, double Bytes, string Role, string? Path)>();
-            if (disk.FsUsed is { } used) parts.Add(("usado", used, "accent", null));
-            if (disk.FsFree is { } free) parts.Add(("libre", free, "raised", null));
-            if (parts.Count > 0) detail.Children.Add(Map(parts, _ => { }));
-            detail.Children.Add(UI.Text("El sistema dice cuánto está usado y cuánto libre. Qué carpetas lo ocupan se sabe al analizar el disco: se lee cada carpeta, no se escribe nada.", TextRole.Muted, 12));
-            detail.Children.Add(Analyze(state, shell, body, disk));
-            return;
-        }
-        detail.Children.Add(Loading("Leyendo las carpetas…"));
-        StorageTree tree;
-        try
-        {
-            var parameters = new JsonObject { ["target"] = disk.Id };
-            if (path is { Length: > 0 }) parameters["path"] = path;
-            tree = StorageTree.Parse(await state.Calls.ReadAsync("storage_tree", parameters));
-        }
-        catch (EngineFailure failure) when (failure.Code == "unknown_path" && path is not null)
-        {
-            // The folder left the index (a new analysis): back to the disk's root.
-            path = null;
-            await Show(state, shell, body, detail, disk);
-            return;
-        }
-        catch (EngineFailure failure)
-        {
-            detail.Children.RemoveAt(detail.Children.Count - 1);
-            detail.Children.Add(Banner.Build(BannerTone.Danger, EngineWrites.Explain(failure)));
-            return;
-        }
-        detail.Children.RemoveAt(detail.Children.Count - 1);
-
-        var up = UI.Button("Subir", () => { path = tree.Parent; _ = Show(state, shell, body, detail, disk); }, glyph: Glyphs.Up);
-        up.IsEnabled = tree.Parent is not null;
-        var where = UI.Text(tree.Path.Length == 0 ? disk.Root : tree.Path, TextRole.Mono);
-        where.TextTrimming = TextTrimming.CharacterEllipsis;
-        where.VerticalAlignment = VerticalAlignment.Center;
-        var crumbs = UI.Columns((up, GridLength.Auto), (where, new GridLength(1, GridUnitType.Star)),
-            (UI.Text(Presentation.Bytes(tree.Allocated), TextRole.Muted, 12), GridLength.Auto));
-        crumbs.ColumnSpacing = Space.S8;
-        detail.Children.Add(crumbs);
-
-        var shown = tree.Entries.Take(24).ToList();
-        var parts2 = shown.Select(e => (e.Name, (double)e.Allocated, e.Folder ? RoleFor(e.Kind) : "raised", e.Folder ? e.Path : (string?)null)).ToList();
-        var rest = tree.Rest + tree.Entries.Skip(24).Sum(e => e.Allocated);
-        if (rest > 0) parts2.Add(("resto", rest, "raised", null));
-        if (parts2.Count == 0)
-        {
-            detail.Children.Add(EmptyState.Build(Glyphs.Folder, "Carpeta vacía."));
-            return;
-        }
-        detail.Children.Add(Map(parts2, folder => { path = folder; _ = Show(state, shell, body, detail, disk); }));
-        detail.Children.Add(SectionHeader.Build("Contenido", tree.Entries.Count));
-        var list = UI.Column(Space.S4);
-        foreach (var entry in shown)
-        {
-            var name = UI.Text(entry.Name);
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            var row = UI.Columns(
-                (UI.Icon(entry.Folder ? Glyphs.Folder : "\uE7C3", 14, entry.Folder ? "accentText" : "muted"), new GridLength(22)),
-                (name, new GridLength(1, GridUnitType.Star)),
-                (UI.Text(FileState(entry.State), TextRole.Muted, 12), GridLength.Auto),
-                (UI.Text(Presentation.Bytes(entry.Allocated), TextRole.Mono), new GridLength(90)));
-            row.ColumnSpacing = Space.S8;
-            if (entry.Folder)
-            {
-                var open = new NuButton { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = Space.Pad(Space.S8, Space.S4) };
-                AutomationProperties.SetName(open, $"{entry.Name}, {Presentation.Bytes(entry.Allocated)}. Abrir carpeta");
-                var folder = entry.Path;
-                open.Click += (_, _) => { path = folder; _ = Show(state, shell, body, detail, disk); };
-                list.Children.Add(open);
-            }
-            else
-            {
-                row.Padding = Space.Pad(Space.S8, Space.S4);
-                list.Children.Add(row);
-            }
-        }
-        detail.Children.Add(list);
-        detail.Children.Add(Analyze(state, shell, body, disk));
-    }
-
-    static UIElement Summary(StorageTarget disk)
-    {
-        var facts = new List<string> { Role(disk.Role) };
-        if (disk.FsTotal is { } total) facts.Add($"{Presentation.Bytes(total)} en total");
-        if (disk.FsFree is { } free) facts.Add($"{Presentation.Bytes(free)} libres");
-        if (disk.Indexed && disk.IndexedAt is { } at) facts.Add($"analizado {at[..Math.Min(16, at.Length)].Replace('T', ' ')}");
-        return UI.Column(0, UI.Text(disk.Name, TextRole.Heading, 17), UI.Text(string.Join(" · ", facts), TextRole.Muted, 12));
+        DisksModel.Screen = screen;
+        shell.ShowLibrary("disks");
+        DisksModel.Notify();
     }
 
     /// <summary>
-    /// «Analizar» (`storage_scan`): the engine walks the disk and keeps the index. Where this engine cannot yet (it says
-    /// `not_ported` / `platform_unavailable`), the banner says so in words.
+    /// Código's «Limpiar builds viejas…» (46ccdfa): the same reviewed plan as Acumulados, with only this repo's old builds
+    /// (every build of a folder but the newest). The review opens in Acumulados; nothing moves before it.
     /// </summary>
-    static UIElement Analyze(AppState state, MainWindow shell, StackPanel body, StorageTarget disk)
+    public static void ReviewOldBuilds(AppState state, MainWindow shell, IReadOnlyList<string> ids)
     {
-        var button = UI.Button(disk.Indexed ? "Analizar de nuevo" : "Analizar", null, prominent: !disk.Indexed, glyph: Glyphs.Refresh);
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.IsEnabled = state.Calls.IsLive && state.Operation is null;
-        button.Click += async (_, _) =>
-        {
-            button.IsEnabled = false;
-            var problem = await state.OperateAsync($"Analizando {disk.Name}…",
-                () => state.Calls.WriteAsync("storage_scan", new JsonObject { ["target"] = disk.Id }), $"{disk.Name} analizado");
-            if (problem is not null) state.Report(problem);
-            else { path = null; await LoadAsync(state, shell, body, reload: true); }
-            button.IsEnabled = true;
-        };
-        return button;
+        if (ids.Count == 0) return;
+        Show(shell, DisksScreen.Accumulations);
+        _ = AccumulationsView.PlanAsync(state, shell, "previous_builds", ids);
     }
 
-    /// <summary>A file's copy state as the Mac list says it; an unknown state is shown as the engine wrote it.</summary>
-    static string FileState(string? state) => state switch
-    {
-        null => "", "verified" => "verificado", "backed_up" or "backup" => "respaldado", "pending" => "pendiente", "copied" => "copiado", _ => state,
-    };
+    // ----- The map -----
 
-    static StackPanel Loading(string text)
+    static (UIElement Content, UIElement? Footer) Map(View view)
     {
-        var ring = new ProgressRing { IsActive = true, Width = 16, Height = 16 };
-        return UI.Row(Space.S8, ring, UI.Text(text, TextRole.Muted, 12));
-    }
+        var state = view.State;
+        var shell = view.Shell;
+        var copy = UI.Button("Copiar al otro disco…", () => Show(shell, DisksScreen.Copy), glyph: "\uE8C8");
+        ToolTipService.SetToolTip(copy, "Copia verificada entre dos discos de trabajo, con recibo. No borra nada.");
+        var add = UI.Button("Añadir carpeta…", () => _ = DisksModel.AddFolderAsync(state, shell), glyph: "\uE8F4");
+        ToolTipService.SetToolTip(add, "Una carpeta o un disco para ver qué ocupa. Nunca se usa como destino.");
+        var piles = UI.Button("Acumulados…", () => Show(shell, DisksScreen.Accumulations), glyph: "\uE7B8");
+        ToolTipService.SetToolTip(piles, "Builds, dependencias, cachés y respaldos que se acumulan. Sólo lee.");
+        foreach (var button in new[] { copy, add, piles }) button.IsEnabled = state.Calls.IsLive;
+        var column = UI.Column(Space.S12,
+            PageHeader.Build("Discos", "Qué ocupa cada disco y qué ya tiene copia. Esta vista sólo lee: no borra ni mueve nada.", copy, add, piles));
 
-    static string Role(string role) => role switch
-    {
-        "archive" => "Respaldo", "work" => "Edición", "sound" => "Sonido", "builtin" or "system" => "Este equipo", _ => role,
-    };
-
-    /// <summary>A tile's role by what the folder holds; unknown kinds share the accent.</summary>
-    static string RoleFor(string kind) => kind switch
-    {
-        "video" => "accent", "photo" or "image" => "info", "audio" => "success", "project" or "document" => "warning", _ => "accent",
-    };
-
-    /// <summary>Squarified treemap (Nu9ve.Shell.Treemap, ported from Swift). Tiles carry name and size for Narrator; folders open.</summary>
-    static UIElement Map(IReadOnlyList<(string Name, double Bytes, string Role, string? Path)> parts, Action<string> open)
-    {
-        const double height = 200;
-        var canvas = new Canvas { Height = height };
-        AutomationProperties.SetName(canvas, "Mapa de lo que ocupa");
-        void Draw(double width)
+        if (!state.Calls.IsLive)
         {
-            canvas.Children.Clear();
-            if (width <= 0) return;
-            var rects = Treemap.Layout(parts.Select(p => Math.Max(p.Bytes, 0)).ToArray(), new Treemap.Rect(0, 0, width, height));
-            for (var i = 0; i < parts.Count; i++)
-            {
-                var r = rects[i];
-                if (r.Width < 1 || r.Height < 1) continue;
-                var part = parts[i];
-                var tile = new Border
-                {
-                    Width = Math.Max(0, r.Width - 2), Height = Math.Max(0, r.Height - 2),
-                    Background = ThemeService.Current.Brush(part.Role),
-                    CornerRadius = new CornerRadius(Math.Min(4, ThemeService.Current.Roles.Skin.ControlRadius())),
-                    Padding = new Thickness(6, 4, 6, 4),
-                };
-                if (r.Width > 70 && r.Height > 34)
-                {
-                    // Black or white, whichever reads on this tile's fill (theme §3 step 5).
-                    var fill = ThemeService.Current.Roles.ByName()[part.Role];
-                    var ink = ThemeService.NewBrush(fill.OnColor);
-                    tile.Child = UI.Column(0,
-                        new TextBlock { Text = part.Name, Foreground = ink, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock { Text = Presentation.Bytes((long)part.Bytes), Foreground = ink, FontSize = 11 });
-                }
-                AutomationProperties.SetName(tile, $"{part.Name}: {Presentation.Bytes((long)part.Bytes)}");
-                ToolTipService.SetToolTip(tile, $"{part.Name} · {Presentation.Bytes((long)part.Bytes)}");
-                if (part.Path is { } folder)
-                {
-                    tile.IsTabStop = false;
-                    tile.Tapped += (_, _) => open(folder);
-                    tile.PointerEntered += (_, _) => tile.Opacity = 0.85;
-                    tile.PointerExited += (_, _) => tile.Opacity = 1;
-                }
-                Canvas.SetLeft(tile, r.X);
-                Canvas.SetTop(tile, r.Y);
-                canvas.Children.Add(tile);
-            }
+            column.Children.Add(Banner.Build(BannerTone.Info, "La maqueta no analiza discos: el mapa de lo que ocupa cada carpeta sale del motor."));
+            foreach (var volume in state.Snapshot.Volumes) column.Children.Add(HomeView.Disk(volume));
+            if (state.Snapshot.Volumes.Count == 0) column.Children.Add(EmptyState.Build(Glyphs.Disk, "Sin discos registrados."));
+            return (column, null);
         }
-        canvas.SizeChanged += (_, e) => Draw(e.NewSize.Width);
-        return canvas;
+        if (DisksModel.Error.Length > 0)
+            column.Children.Add(Banner.Build(BannerTone.Warning, DisksModel.Error, () => { DisksModel.Error = ""; DisksModel.Notify(); }));
+        if (!DisksModel.Loaded)
+        {
+            column.Children.Add(Loading("Leyendo los discos…"));
+            return (column, null);
+        }
+        var targets = DisksModel.Targets;
+        if (targets.Count == 0 || DisksModel.Target is not { } target)
+        {
+            var settings = UI.Button("Ajustes", () => shell.OpenSettings("disks"));
+            settings.HorizontalAlignment = HorizontalAlignment.Center;
+            column.Children.Add(UI.Column(0, EmptyState.Build(Glyphs.Disk, "Registra tus discos en Ajustes o añade una carpeta para ver qué ocupa."), settings));
+            return (column, Footer(view));
+        }
+
+        column.Children.Add(DiskViews.TargetStrip(targets, DisksModel.TargetId, id => DisksModel.Select(id, reload: true, state)));
+        if (DiskTargets.Indexed(target) && DisksModel.Tree is { } tree)
+        {
+            var lens = DisksModel.Lens;
+            column.Children.Add(DiskViews.Summary(target, lens));
+            if (DiskTargets.Role(target) != "archive" && !DiskTargets.ArchiveReady(targets))
+                column.Children.Add(UI.Row(Space.S4, UI.Icon("\uE9CE", 12, "muted"),
+                    UI.Text("Conecta y analiza tu disco de respaldo para saber qué ya tiene copia.", TextRole.Muted, 12)));
+            column.Children.Add(Navigation(view, target));
+
+            var rows = DiskRow.Of(tree);
+            var detail = new Border();
+            var accumulations = DisksModel.Accumulations;
+            void Focus(DiskRow? row)
+            {
+                DisksModel.Selection = row?.Id;
+                detail.Child = DiskViews.Detail(target, tree, row, DisksModel.FolderPath, accumulations, () => Show(shell, DisksScreen.Accumulations));
+                view.Footer.Child = Footer(view);
+            }
+            void Act(DiskRow row)
+            {
+                if (row.IsFolder && !row.Opaque) DisksModel.Open(state, row.Id);
+                else { Focus(row); DisksModel.Notify(); }
+            }
+            var map = DiskViews.Treemap(rows, J.D(tree, "rest"), lens, DisksModel.Selection,
+                row => row.IsFolder ? DiskTargets.Accumulated(target, accumulations, row.Id).Bytes : 0, Act);
+            var table = DiskViews.Table(rows, DisksModel.Selection, Focus, row => DisksModel.Open(state, row.Id), () => DisksModel.Notify());
+            column.Children.Add(map);
+            column.Children.Add(table);
+            detail.Child = DiskViews.Detail(target, tree, rows.FirstOrDefault(r => r.Id == DisksModel.Selection), DisksModel.FolderPath, accumulations,
+                () => Show(shell, DisksScreen.Accumulations));
+            column.Children.Add(detail);
+        }
+        else if (DiskTargets.Indexed(target))
+        {
+            column.Children.Add(Loading("Leyendo las carpetas…"));
+        }
+        else
+        {
+            column.Children.Add(NotIndexed(view, target));
+        }
+        return (column, Footer(view));
+    }
+
+    /// <summary>A disk nobody analyzed, or away: what analyzing reads, and the button when it is here.</summary>
+    static UIElement NotIndexed(View view, JsonNode target)
+    {
+        var name = DiskTargets.Name(target);
+        var online = DiskTargets.Online(target);
+        var title = online ? $"{name} aún no se ha analizado" : $"{name} está desconectado";
+        var detail = J.B(target, "builtin")
+            ? "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo. Puede tardar varios minutos."
+            : online ? "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo."
+            : "Conéctalo para analizarlo. Después podrás consultarlo aunque esté guardado.";
+        var column = UI.Column(0, EmptyState.Build(Glyphs.Disk, $"{title}. {detail}"));
+        if (online)
+        {
+            var analyze = UI.Button("Analizar", () => DisksModel.Analyze(view.State, view.Shell), prominent: true, glyph: Glyphs.Refresh);
+            analyze.HorizontalAlignment = HorizontalAlignment.Center;
+            analyze.IsEnabled = !DisksModel.StorageRunning && !DisksModel.AnalysisRunning;
+            column.Children.Add(analyze);
+        }
+        return column;
+    }
+
+    /// <summary>The crumbs from the disk to the folder on screen, and «Ver por».</summary>
+    static UIElement Navigation(View view, JsonNode target)
+    {
+        var state = view.State;
+        var crumbs = UI.Row(Space.S4);
+        crumbs.Children.Add(Link(DiskTargets.Name(target), () => DisksModel.Open(state, "")));
+        foreach (var (name, path) in DiskTargets.Crumbs(DisksModel.FolderPath))
+        {
+            crumbs.Children.Add(UI.Icon("\uE76C", 10, "muted"));
+            crumbs.Children.Add(Link(name, () => DisksModel.Open(state, path)));
+        }
+        var scroll = new ScrollViewer
+        {
+            Content = crumbs, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled,
+        };
+        var lens = LibraryKit.Segmented("Ver por",
+            [(DiskClasses.Safety, DiskClasses.LensTitle(DiskClasses.Safety)), (DiskClasses.Content, DiskClasses.LensTitle(DiskClasses.Content))],
+            DisksModel.Lens, key => DisksModel.Lens = key);
+        ToolTipService.SetToolTip(lens, "Ver por");
+        return UI.Columns((scroll, new GridLength(1, GridUnitType.Star)), (lens, GridLength.Auto));
+    }
+
+    static HyperlinkButton Link(string text, Action click)
+    {
+        var link = new HyperlinkButton { Content = text, Padding = new Thickness(2, 0, 2, 0) };
+        link.Click += (_, _) => click();
+        return link;
     }
 
     /// <summary>
-    /// Registers a disk or folder as a destination on this PC (`register_volume`). Configuration only (the catalog):
-    /// nothing on the disk is read or written. External disks by default; an internal folder needs an explicit check.
+    /// The footer (`DisksView.footer`): the run with its Cancelar; otherwise Olvidar carpeta, Analizar and Mostrar en el
+    /// Explorador; Respaldar… and Revisar liberación… on a work disk's folder; Comprobar against the backup.
     /// </summary>
-    public static async Task RegisterAsync(AppState state, MainWindow shell)
+    static UIElement? Footer(View view)
     {
-        var root = new TextBox { PlaceholderText = "E:\\", Width = 260 };
-        AutomationProperties.SetName(root, "Carpeta raíz del destino");
-        var pick = UI.Button("Elegir…", () => _ = PickFolderAsync(shell, root), glyph: Glyphs.Folder);
-        var name = new TextBox { PlaceholderText = "MEDIA9", Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(name, "Nombre del destino");
-        var role = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Items = { "Archivo (respaldo)", "Trabajo (copia para editar)" } };
-        role.SelectedIndex = 0;
-        AutomationProperties.SetName(role, "Papel del destino");
-        var prefix = new TextBox { PlaceholderText = "001_raw · 001_proyectos", Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(prefix, "Carpeta dentro del disco");
-        var local = new CheckBox { Content = "Es una carpeta interna (no un disco externo)" };
-        var message = UI.Colored("", "danger", 12);
-        var form = UI.Column(Space.S8,
-            UI.Text("Sólo se guarda en el catálogo de este equipo: no se lee ni se escribe nada en el disco.", TextRole.Muted, 12),
-            UI.Row(Space.S8, root, pick), name, role, prefix, local, message);
-        var dialog = new SkinDialog(shell.Content.XamlRoot) { Title = "Registrar destino", Content = form, PrimaryButtonText = "Registrar" };
-        dialog.PrimaryButtonClick += async (_, e) =>
+        var state = view.State;
+        var shell = view.Shell;
+        if (!state.Calls.IsLive) return null;
+        var target = DisksModel.Target;
+        var online = DiskTargets.Online(target);
+        var indexed = DiskTargets.Indexed(target);
+        var role = DiskTargets.Role(target);
+        var path = DisksModel.ActionPath;
+        var left = UI.Row(Space.S8);
+        var right = UI.Row(Space.S8);
+        if (DisksModel.Run is { } run)
         {
-            var deferral = e.GetDeferral();
-            try
-            {
-                var problem = await state.RegisterDestinationAsync(name.Text.Trim(), role.SelectedIndex == 1 ? "work" : "archive",
-                    root.Text.Trim(), prefix.Text, local.IsChecked == true);
-                if (problem is not null) { message.Text = problem; e.Cancel = true; }
-            }
-            finally { deferral.Complete(); }
-        };
-        if (await dialog.ShowSafelyAsync() == ContentDialogResult.Primary)
-        {
-            overview = null;
-            shell.ShowLibrary("disks");
+            left.Children.Add(LibraryKit.Spinner());
+            var label = UI.Text(DiskTargets.RunLabel(run, DisksModel.Targets), TextRole.Muted, 12);
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            left.Children.Add(label);
+            if (DisksModel.OwnsRun) left.Children.Add(UI.Button("Cancelar", DisksModel.Cancel));
         }
+        else if (DisksModel.AccumulationsRunning)
+        {
+            left.Children.Add(LibraryKit.Spinner());
+            left.Children.Add(UI.Text("Buscando acumulados…", TextRole.Muted, 12));
+        }
+        else if (target is { } shown)
+        {
+            if (J.B(shown, "observed") && !J.B(shown, "builtin"))
+            {
+                var id = DiskTargets.Id(shown);
+                left.Children.Add(UI.Button("Olvidar carpeta", () => _ = ForgetAsync(state, shell, shown, id)));
+            }
+            // Not indexed and online, the page itself offers «Analizar».
+            if (indexed || !online)
+            {
+                var analyze = UI.Button("Analizar", () => DisksModel.Analyze(state, shell), glyph: Glyphs.Refresh);
+                ToolTipService.SetToolTip(analyze, online
+                    ? "Vuelve a medir este disco y busca acumulados. Sólo lee nombres, tamaños y fechas; no abre archivos."
+                    : "Busca acumulados. El disco está desconectado: su mapa queda como está.");
+                left.Children.Add(analyze);
+            }
+            if (indexed)
+            {
+                var reveal = UI.Button("Mostrar en el Explorador", () => DisksModel.Reveal(path), glyph: Glyphs.Folder);
+                reveal.IsEnabled = online;
+                left.Children.Add(reveal);
+            }
+        }
+        if (target is { } work && role == "work" && path.Length > 0 && indexed)
+        {
+            var backup = UI.Button("Respaldar…", () => Backup(state, shell, work, path));
+            var release = UI.Button("Revisar liberación…", () => ReleaseView.Open(state, shell, work, path));
+            backup.IsEnabled = release.IsEnabled = online && !state.Busy;
+            ToolTipService.SetToolTip(backup, "Abre Ingreso con esta carpeta como fuente: se respalda y se conserva.");
+            right.Children.Add(backup);
+            right.Children.Add(release);
+        }
+        if (target is not null && indexed && role != "archive")
+        {
+            var ready = DiskTargets.ArchiveReady(DisksModel.Targets);
+            var compare = UI.Button("Comprobar", () => DisksModel.Compare(state, shell), prominent: true, glyph: "\uEA18");
+            compare.IsEnabled = online && !DisksModel.StorageRunning && !state.Busy && ready;
+            ToolTipService.SetToolTip(compare, ready
+                ? "Lee el contenido y lo compara con el respaldo; en una carpeta grande puede tardar horas. No modifica nada."
+                : "Conecta y analiza el disco de respaldo para comparar.");
+            right.Children.Add(compare);
+        }
+        if (left.Children.Count == 0 && right.Children.Count == 0) return null;
+        var row = UI.Columns((left, new GridLength(1, GridUnitType.Star)), (right, GridLength.Auto));
+        return UI.Surface(SurfaceKind.Panel, row, Space.S12);
     }
 
-    static async Task PickFolderAsync(Window owner, TextBox target)
+    static async Task ForgetAsync(AppState state, MainWindow shell, JsonNode target, string id)
     {
-        var picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder };
-        picker.FileTypeFilter.Add("*");
-        // Unpackaged WinUI: the picker needs its owner window.
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(owner));
-        if (await picker.PickSingleFolderAsync() is { } folder) target.Text = folder.Path;
+        if (!await SkinDialog.ConfirmAsync(shell.Content.XamlRoot, "Olvidar carpeta",
+                $"{DiskTargets.Name(target)} deja de aparecer en Discos y su análisis se descarta. No se borra nada de la carpeta.", "Olvidar"))
+            return;
+        await DisksModel.ForgetFolderAsync(state, id);
     }
+
+    /// <summary>
+    /// «Respaldar…» (`archiveAuditFolder`): the folder of the work disk as an ingest source, with its name as the project,
+    /// without cleanup and without another copy for editing. The plan is reviewed in Ingreso, as always.
+    /// </summary>
+    static void Backup(AppState state, MainWindow shell, JsonNode target, string path)
+    {
+        var full = DiskTargets.FullPath(target, path);
+        state.UseFolder(full);
+        if (state.Source is null) return;
+        state.Project = DiskTargets.LastPart(path);
+        state.SetCopyChoice("none");
+        shell.Navigate("ingest");
+    }
+
+    static StackPanel Loading(string text) => UI.Row(Space.S8, LibraryKit.Spinner(16), UI.Text(text, TextRole.Muted, 12));
 }
