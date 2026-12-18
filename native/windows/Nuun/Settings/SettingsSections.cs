@@ -48,11 +48,20 @@ static class SettingsSections
         {
             var edit = UI.Button("Editar", () => Load(profile));
             AutomationProperties.SetName(edit, $"Editar {profile.Name}");
+            // «Usar» (SettingsView.swift): the profile for the next import, with its suggested disks.
+            var profileId = profile.Id;
+            var use = UI.Button("Usar", () =>
+            {
+                state.SelectProfile(profileId);
+                state.Notify($"Perfil {profile.Name} en uso");
+            });
+            AutomationProperties.SetName(use, $"Usar {profile.Name}");
             var row = UI.Columns(
                 (UI.Icon(Glyphs.Folder, 15), new GridLength(24)),
                 (UI.Row(Space.S8, UI.Text(profile.Name), UI.Text(profile.Id, TextRole.Muted, 12)), new GridLength(1, GridUnitType.Star)),
                 (UI.Text(profile.RawDir, TextRole.Mono), GridLength.Auto),
-                (edit, GridLength.Auto));
+                (edit, GridLength.Auto),
+                (use, GridLength.Auto));
             row.ColumnSpacing = Space.S8;
             column.Children.Add(row);
             column.Children.Add(UI.Rule());
@@ -90,6 +99,8 @@ static class SettingsSections
         };
         column.Children.Add(save);
         column.Children.Add(Caption("Ejemplo: SSD / 001_proyectos / mi-canal_raw / PROYECTO. Los discos sugeridos se aplican al elegir el perfil; el plan siempre muestra los destinos reales."));
+        column.Children.Add(UI.Rule());
+        column.Children.Add(Pages.Disks.SuiteProfilesSection.Build(state));
         return column;
     }
 
@@ -188,11 +199,8 @@ static class SettingsSections
             row.ColumnSpacing = Space.S8;
             column.Children.Add(row);
 
-            var register = UI.Button("Registrar en la suite", () => _ = context.RunAsync("Registrando disco en la suite",
-                () => state.Calls.WriteAsync("suite_register_volume", new JsonObject
-                {
-                    ["root"] = volume.Root, ["role"] = volume.Role == VolumeRole.Archive ? "archive" : "work", ["label"] = volume.Name,
-                }), "Disco registrado en la suite"));
+            // A changed serial or a duplicated identity is decided on screen (SuiteVolumeReview), as on the Mac.
+            var register = UI.Button("Registrar en la suite", () => _ = SuiteVolumeReview.RegisterAsync(context, volume));
             var publish = UI.Button("Publicar índice…", () => _ = PublishAsync(context, volume));
             register.IsEnabled = live;
             publish.IsEnabled = live && online;
@@ -268,10 +276,7 @@ static class SettingsSections
 
     // ---------- Conversaciones ----------
 
-    public static UIElement Conversations(SettingsContext context) => UI.Column(Space.S12,
-        Heading(Glyphs.Conversations, "Conversaciones"),
-        Body("Respalda el historial de tus agentes (Claude Code, Codex, Claude) en un disco de respaldo, en una carpeta por dispositivo. Nunca credenciales, ajustes ni cachés. Nada sale de este equipo sin que lo decidas aquí."),
-        Banner.Build(BannerTone.Info, "En Windows este respaldo todavía no está conectado: falta leer dónde guarda cada agente su historial en este sistema. Hasta entonces no se copia nada."));
+    public static UIElement Conversations(SettingsContext context) => ConversationsSettings.Build(context);
 
     // ---------- Ingreso ----------
 
