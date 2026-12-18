@@ -68,6 +68,14 @@ public static class Sounds
         MutedChanged?.Invoke();
     }
 
+    static int playback;
+
+    /// <summary>
+    /// A view that plays media says when it starts and stops (the Mac's `PlaybackRegistry`): with «Callar al reproducir»
+    /// on, the interface and the results are quiet meanwhile (§6). Counted, so two players overlap safely. UI thread.
+    /// </summary>
+    public static void Playback(bool playing) => playback = Math.Max(0, playback + (playing ? 1 : -1));
+
     /// <summary>The menu title that says the state (§7).</summary>
     public static string MuteTitle => Muted ? "Activar sonidos" : "Silenciar sonidos";
 
@@ -75,6 +83,8 @@ public static class Sounds
     public static void Play(SoundCue cue)
     {
         if (!attached || Muted) return;
+        // §6: playing a voice note quiets the interface and the results only if the person chose it.
+        if (playback > 0 && AppPreferences.QuietWhilePlaying) return;
         var result = cue is SoundCue.JobFailed or SoundCue.JobSucceeded;
         // §6: in the background only the end of a long action sounds.
         if (!result && !Win32.AppInFront()) return;

@@ -14,8 +14,9 @@ using static Nuun.Settings.SettingsKit;
 namespace Nuun.Settings;
 
 /// <summary>
-/// Apariencia in the Mac's order (Appearance.swift): Ícono, Tema, color (presets, H/S/V, «Restaurar claro · #FFBB5C»),
-/// Skin, Época for the period skins, and Sonidos. Every control changes what is on screen at once, in both windows.
+/// Apariencia one to one with the Mac (Appearance.swift, Sounds.swift): Ícono, Tema, color (presets, H/S/V, «Restaurar claro · #FFBB5C»),
+/// Skin with its cards as preview, Época for the period skins, and Sonidos (with «Callar al reproducir»); then, Windows
+/// only, «Al iniciar sesión». Every control changes what is on screen at once, in both windows.
 /// </summary>
 static class AppearanceSettings
 {
@@ -29,14 +30,14 @@ static class AppearanceSettings
         var icons = UI.Row(Space.S12);
         foreach (var style in new[] { AppIconStyle.Bender, AppIconStyle.Original })
         {
-            var picture = new Image { Width = 48, Height = 48 };
+            var picture = new Image { Width = 56, Height = 56 };
             var path = style.IcoPath(Path.Combine(AppContext.BaseDirectory, "Assets", "icons"));
             var png = Path.ChangeExtension(path, ".png");
             if (File.Exists(png)) picture.Source = new BitmapImage(new Uri(png));
             var label = UI.Text(style == AppIconStyle.Bender ? "MediaBender" : "nüün", TextRole.Body, 12);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             var stack = UI.Column(Space.S4, picture.Source is null ? null : picture, label);
-            var toggle = new NuToggle { Card = true, Content = stack, IsChecked = prefs.Icon == style, Padding = new Thickness(8) };
+            var toggle = new NuToggle { Card = true, Content = stack, IsChecked = prefs.Icon == style, Padding = new Thickness(6) };
             AutomationProperties.SetName(toggle, style.Title());
             toggle.Click += (_, _) => theme.Update(theme.Preferences with { Icon = style });
             icons.Children.Add(toggle);
@@ -85,12 +86,9 @@ static class AppearanceSettings
         var hue = Slider("Matiz (H)", h, 0);
         var saturation = Slider("Saturación (S)", s, 0);
         var brightness = Slider("Brillo (V)", Math.Max(0.15, v), 0.15);
-        var hex = new TextBox { Text = prefs.Seed.ToHex(), Width = 110, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(hex, "Color base en hexadecimal");
         void Commit()
         {
             var color = ThemeColor.FromHsv(hue.Value % 1, saturation.Value, brightness.Value);
-            hex.Text = color.ToHex();
             if (color.ToHex() != theme.Preferences.Base) theme.Update(theme.Preferences with { Base = color.ToHex() });
         }
         foreach (var slider in new[] { hue, saturation, brightness })
@@ -98,15 +96,9 @@ static class AppearanceSettings
             slider.PointerCaptureLost += (_, _) => Commit();
             slider.KeyUp += (_, _) => Commit();
         }
-        hex.LostFocus += (_, _) =>
-        {
-            if (ThemeColor.FromHex(hex.Text) is { } color) theme.Update(theme.Preferences with { Base = color.ToHex() });
-            else hex.Text = theme.Preferences.Seed.ToHex();
-        };
         column.Children.Add(Labeled("Matiz (H)", hue));
         column.Children.Add(Labeled("Saturación (S)", saturation));
         column.Children.Add(Labeled("Brillo (V)", brightness));
-        column.Children.Add(Labeled("Hex", hex));
         var accent = new Border { Width = 32, Height = 24, CornerRadius = Space.Control, Background = theme.Brush("accent") };
         var restore = UI.Button($"Restaurar claro · {NuunTheme.Defaults.Base}", () =>
             theme.Update((theme.Preferences with { Mode = ThemeMode.Light, Base = NuunTheme.Defaults.Base }).WithSkin(ThemeSkin.Glass)));
@@ -167,9 +159,59 @@ static class AppearanceSettings
         };
         column.Children.Add(Labeled("Mientras se graba", recording));
         column.Children.Add(Caption("Cuando Stalker u otra app de la suite graba. Callar la interfaz deja sonar el fin de un trabajo largo y los avisos."));
+        var quietPlaying = Switch("Callar al reproducir", AppPreferences.QuietWhilePlaying, on => AppPreferences.QuietWhilePlaying = on);
+        quietPlaying.IsEnabled = soundsOn;
+        column.Children.Add(quietPlaying);
+        column.Children.Add(Caption("Mientras suena una nota de voz en la Bandeja, la interfaz y los resultados callan."));
         if (AppPreferences.ShowDevelopment)
             column.Children.Add(Caption("En desarrollo: Windows todavía no tiene la señal de grabación ni el paquete de sonidos de la suite. Hasta que lleguen, la interfaz calla y el fin de un trabajo largo usa el sonido del sistema para ese evento."));
+
+        // Al iniciar sesión (windows-app-v1 §8): the Mac starts at login with `--background`; here it is a switch,
+        // off until the person turns it on, and nüün starts hidden in the notification area.
+        column.Children.Add(UI.Rule());
+        column.Children.Add(Subheading("Al iniciar sesión"));
+        column.Children.Add(LoginSwitch());
         return column;
+    }
+
+    /// <summary>
+    /// «Abrir nüün al iniciar sesión»: the package's StartupTask or, without a package, this user's Run key. What the
+    /// person turned off in Windows only comes back from Windows, so the switch then says where.
+    /// </summary>
+    static UIElement LoginSwitch()
+    {
+        var toggle = new ToggleSwitch { Header = "Abrir nüün al iniciar sesión", OnContent = "Sí", OffContent = "No", IsEnabled = false };
+        var note = Caption("");
+        var startup = UI.Button("Abrir Inicio en Configuración", () =>
+            _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps")));
+        startup.Visibility = Visibility.Collapsed;
+        var showing = false;
+        void Show(LoginStartupState state)
+        {
+            showing = true;
+            toggle.IsOn = state == LoginStartupState.On;
+            showing = false;
+            toggle.IsEnabled = state is LoginStartupState.On or LoginStartupState.Off;
+            startup.Visibility = state == LoginStartupState.DisabledByUser ? Visibility.Visible : Visibility.Collapsed;
+            note.Text = state switch
+            {
+                LoginStartupState.DisabledByUser => "Lo apagaste en Windows (Configuración › Aplicaciones › Inicio o el Administrador de tareas). Sólo ahí vuelve a encenderse.",
+                LoginStartupState.ByPolicy => "Lo decide una directiva de tu organización.",
+                LoginStartupState.Unavailable when Storage.IsQa => "En QA nüün no toca el inicio de sesión.",
+                LoginStartupState.Unavailable => "Windows no dejó leer este ajuste; el detalle queda en last-startup-error.txt (Diagnóstico).",
+                _ when ProtocolRegistration.Packaged => "nüün arranca oculta, con su ícono en el área de notificación; la ventana se abre desde ahí. Windows lo quita al desinstalar.",
+                _ => "nüün arranca oculta, con su ícono en el área de notificación. Sin paquete se guarda para este usuario (HKCU › Run) y abre esta copia de Nuun.exe.",
+            };
+        }
+        toggle.Toggled += async (_, _) =>
+        {
+            if (showing) return;
+            toggle.IsEnabled = false;
+            Show(await LoginStartup.SetAsync(toggle.IsOn));
+        };
+        _ = Load();
+        async Task Load() => Show(await LoginStartup.StateAsync());
+        return UI.Column(Space.S4, toggle, note, startup);
     }
 
     /// <summary>A 0…100 % level that saves when the person lets go (not on every step of the drag).</summary>

@@ -81,6 +81,12 @@ public static class AppPreferences
         set => Set("sound.whileRecording", value);
     }
 
+    /// <summary>
+    /// «Callar al reproducir» (§6, `quiet_while_playing`): while a voice note plays in the Bandeja, the interface and the
+    /// results are quiet. Off by default, as on Mac.
+    /// </summary>
+    public static bool QuietWhilePlaying { get => Flag("sound.quietWhilePlaying", false); set => Set("sound.quietWhilePlaying", value); }
+
     static double Number(string key, double fallback) =>
         Data[key] is JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? Math.Clamp(d, 0, 1) : fallback;
 
