@@ -1629,6 +1629,13 @@ impl Surface {
             };
             if conn == SUITE {
                 if reading.gesture == Gesture::Press {
+                    // Every press on the suite page leaves a line, so a lost one can be told apart from
+                    // an app that did not come to the front.
+                    out.push(Out::Log(format!(
+                        "suite page: press {} on {port}: {}",
+                        control.unwrap_or("?"),
+                        mapping.action
+                    )));
                     out.extend(self.suite_press(port, &mapping, control, host_ns));
                 }
                 continue;

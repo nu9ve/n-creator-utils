@@ -32,23 +32,104 @@ pub fn open_args(bundle: &Path, url: Option<&str>, hidden: bool) -> Vec<String> 
     args
 }
 
-/// Opens the app and, with `keys`, sends them once it is in front. Blocks: call it on a thread.
-pub fn open(app: &str, bundle: &Path, url: Option<&str>, keys: Option<&str>, hidden: bool) {
-    let running = pid_of(bundle).is_some();
-    let status = Command::new("/usr/bin/open")
-        .args(open_args(bundle, url, hidden))
+/// How long an app has to come to the front after `open`: one that already runs only has to be activated,
+/// one that starts has to launch first.
+const FRONT_RUNNING: Duration = Duration::from_millis(1500);
+const FRONT_NEW: Duration = Duration::from_secs(6);
+const FRONT_POLL: Duration = Duration::from_millis(150);
+
+/// What an open in front came to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Opened {
+    /// In front after this many runs of `open` (1 or 2).
+    Front(u8),
+    /// `open` ran, twice, and the app never came to the front; what was in front instead, if known.
+    NotFront(Option<String>),
+    /// `open` failed both times; the last error.
+    Failed(String),
+}
+
+/// Runs `open` and waits up to `wait` for `front` to say the app is in front; if it is not, or `open`
+/// failed, once more. `open` gets the try (1 or 2). `front` returns `Ok(true)` when it is, `Err(what)`
+/// with what is in front instead. macOS may refuse a background process the focus once (cooperative
+/// activation) or the first `open` after a long idle may come too late: a second one is enough.
+pub fn bring_to_front(
+    mut open: impl FnMut(u8) -> Result<(), String>,
+    mut front: impl FnMut() -> Result<(), Option<String>>,
+    wait: Duration,
+    poll: Duration,
+) -> Opened {
+    let mut last = Opened::Failed(String::new());
+    for tries in 1..=2u8 {
+        if let Err(e) = open(tries) {
+            last = Opened::Failed(e);
+            continue;
+        }
+        let deadline = Instant::now() + wait;
+        loop {
+            match front() {
+                Ok(()) => return Opened::Front(tries),
+                Err(other) if Instant::now() >= deadline => {
+                    last = Opened::NotFront(other);
+                    break;
+                }
+                Err(_) => std::thread::sleep(poll),
+            }
+        }
+    }
+    last
+}
+
+/// One run of `/usr/bin/open`.
+fn run_open(args: &[String]) -> Result<(), String> {
+    match Command::new("/usr/bin/open")
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
-    match status {
-        Ok(s) if s.success() => {}
-        Ok(s) => {
-            super::serve::log(&format!("suite page: open {app}: {s}"));
-            return;
+        .status()
+    {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(s.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Opens the app and, with `keys`, sends them once it is in front. Blocks: call it on a thread. Every
+/// open leaves a line in the agent's log with what it came to.
+pub fn open(app: &str, bundle: &Path, url: Option<&str>, keys: Option<&str>, hidden: bool) {
+    let log = |m: String| super::serve::log(&format!("suite page: open {app}: {m}"));
+    let running = pid_of(bundle).is_some();
+    if hidden {
+        match run_open(&open_args(bundle, url, true)) {
+            Ok(()) => log("opened hidden".into()),
+            Err(e) => log(e),
         }
-        Err(e) => {
-            super::serve::log(&format!("suite page: open {app}: {e}"));
+        return;
+    }
+    let inside = std::fs::canonicalize(bundle).map(|b| b.join("Contents/MacOS"));
+    let start = Instant::now();
+    let opened = bring_to_front(
+        // The second try only activates it: the URL went with the first one.
+        |tries| run_open(&open_args(bundle, url.filter(|_| tries == 1), false)),
+        || match (&inside, front_pid()) {
+            (Ok(inside), Some(pid)) if runs_inside(pid, inside) => Ok(()),
+            (_, pid) => Err(pid.and_then(path_of)),
+        },
+        if running { FRONT_RUNNING } else { FRONT_NEW },
+        FRONT_POLL,
+    );
+    let took = start.elapsed().as_millis();
+    let was = if running { "running" } else { "not running" };
+    match &opened {
+        Opened::Front(1) => log(format!("in front in {took} ms ({was})")),
+        Opened::Front(n) => log(format!("in front after {n} opens, {took} ms ({was})")),
+        Opened::NotFront(other) => log(format!(
+            "opened twice but not in front after {took} ms ({was}); in front: {}",
+            other.as_deref().unwrap_or("unknown")
+        )),
+        Opened::Failed(e) => {
+            log(format!("failed twice ({was}): {e}"));
             return;
         }
     }
@@ -78,6 +159,51 @@ pub fn open(app: &str, bundle: &Path, url: Option<&str>, keys: Option<&str>, hid
     post(pid, keys);
 }
 
+/// The process of the app in front, as LaunchServices sees it: `lsappinfo front`, then its pid.
+fn front_pid() -> Option<i32> {
+    let lsappinfo = |args: &[&str]| {
+        Command::new("/usr/bin/lsappinfo")
+            .args(args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let front = lsappinfo(&["front"])?;
+    let asn = front_asn(&front)?;
+    parse_pid(&lsappinfo(&["info", "-only", "pid", asn])?)
+}
+
+/// The ASN `lsappinfo front` prints, as `ASN:0x0-0x1d01d:`.
+fn front_asn(out: &str) -> Option<&str> {
+    let asn = out.trim();
+    asn.starts_with("ASN:").then_some(asn)
+}
+
+/// The pid of `lsappinfo info -only pid`, as `"pid"=1234`.
+fn parse_pid(out: &str) -> Option<i32> {
+    out.trim()
+        .strip_prefix("\"pid\"=")?
+        .parse()
+        .ok()
+        .filter(|p| *p > 0)
+}
+
+/// The executable of a process, if it runs as this user.
+fn path_of(pid: i32) -> Option<String> {
+    let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: a buffer of its own size.
+    let len = unsafe { libc::proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
+    (len > 0).then(|| String::from_utf8_lossy(&path[..len as usize]).into_owned())
+}
+
+/// Whether the executable of `pid` is inside `inside` (a bundle's `Contents/MacOS`).
+fn runs_inside(pid: i32, inside: &Path) -> bool {
+    path_of(pid).is_some_and(|p| Path::new(&p).starts_with(inside))
+}
+
 /// The process of the app whose executable is inside `bundle`, if it runs as this user.
 fn pid_of(bundle: &Path) -> Option<i32> {
     let inside: PathBuf = std::fs::canonicalize(bundle).ok()?.join("Contents/MacOS");
@@ -92,15 +218,10 @@ fn pid_of(bundle: &Path) -> Option<i32> {
     if n <= 0 {
         return None;
     }
-    let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
     pids.truncate(n as usize);
-    pids.into_iter().filter(|p| *p > 0).find(|pid| {
-        // SAFETY: a buffer of its own size.
-        let len = unsafe { libc::proc_pidpath(*pid, path.as_mut_ptr().cast(), path.len() as u32) };
-        len > 0
-            && Path::new(std::str::from_utf8(&path[..len as usize]).unwrap_or(""))
-                .starts_with(&inside)
-    })
+    pids.into_iter()
+        .filter(|p| *p > 0)
+        .find(|pid| runs_inside(*pid, &inside))
 }
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -189,6 +310,102 @@ mod tests {
             open_args(b, Some("demo://controls"), false),
             ["-a", "/Applications/Demo.app", "demo://controls"]
         );
+    }
+
+    #[test]
+    fn lsappinfo_answers_are_read() {
+        assert_eq!(front_asn("ASN:0x0-0x1d01d:\n"), Some("ASN:0x0-0x1d01d:"));
+        assert_eq!(front_asn(""), None);
+        assert_eq!(parse_pid("\"pid\"=78620\n"), Some(78620));
+        assert_eq!(parse_pid("\"pid\"=[ NULL ]"), None);
+        assert_eq!(parse_pid(""), None);
+    }
+
+    const NOW: Duration = Duration::ZERO;
+    const POLL: Duration = Duration::from_millis(1);
+
+    #[test]
+    fn an_app_in_front_at_once_is_opened_once() {
+        let mut opens = Vec::new();
+        let got = bring_to_front(
+            |t| {
+                opens.push(t);
+                Ok(())
+            },
+            || Ok(()),
+            NOW,
+            POLL,
+        );
+        assert_eq!(got, Opened::Front(1));
+        assert_eq!(opens, [1]);
+    }
+
+    #[test]
+    fn an_app_that_comes_late_is_waited_for() {
+        let mut asked = 0;
+        let got = bring_to_front(
+            |_| Ok(()),
+            || {
+                asked += 1;
+                if asked < 3 { Err(None) } else { Ok(()) }
+            },
+            Duration::from_secs(5),
+            POLL,
+        );
+        assert_eq!(got, Opened::Front(1));
+    }
+
+    #[test]
+    fn an_app_not_in_front_is_opened_once_more() {
+        let mut opens = Vec::new();
+        let front = std::cell::Cell::new(false);
+        let got = bring_to_front(
+            |t| {
+                opens.push(t);
+                front.set(t == 2);
+                Ok(())
+            },
+            || {
+                if front.get() {
+                    Ok(())
+                } else {
+                    Err(Some("/Other.app".into()))
+                }
+            },
+            NOW,
+            POLL,
+        );
+        assert_eq!(got, Opened::Front(2));
+        assert_eq!(opens, [1, 2]);
+    }
+
+    #[test]
+    fn never_in_front_says_what_was_and_stops_at_two() {
+        let mut opens = 0;
+        let got = bring_to_front(
+            |_| {
+                opens += 1;
+                Ok(())
+            },
+            || Err(Some("/Other.app".into())),
+            NOW,
+            POLL,
+        );
+        assert_eq!(got, Opened::NotFront(Some("/Other.app".into())));
+        assert_eq!(opens, 2);
+    }
+
+    #[test]
+    fn a_failed_open_is_tried_once_more() {
+        let got = bring_to_front(
+            |t| if t == 1 { Err("exit 1".into()) } else { Ok(()) },
+            || Ok(()),
+            NOW,
+            POLL,
+        );
+        assert_eq!(got, Opened::Front(2));
+        let got = bring_to_front(|t| Err(format!("exit {t}")), || Ok(()), NOW, POLL);
+        assert_eq!(got, Opened::Failed("exit 2".into()));
     }
 
     #[test]

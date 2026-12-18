@@ -19,6 +19,7 @@ Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Con la versi
 
 En la carpeta: el binario (`nu9ve` o `nu9ve.exe`) y `agent.json` (§2). Es hermana de `engines/` ([registro §1](nu9ve-registry-v1.md#1-dónde)) y de `device.json` ([dispositivo §1](nu9ve-device-v1.md#1-dónde)).
 
+- **Debe:** en macOS, el LaunchAgent declara `ProcessType` `Interactive`: el agente atiende entrada en vivo (pads MIDI) y abre apps al frente, y la política de fondo de `Background` lo frena. El plist se vuelve a escribir y cargar en cada instalación o actualización (§3, §4) y en «Arrancar» (§5); uno viejo se corrige al actualizar el agente.
 - **Debe:** `NU9VE_AGENT_DIR` (ruta absoluta) reemplaza la carpeta. En QA se usa **siempre**, y un instalador en QA **no** registra el arranque en el sistema: sólo copia y escribe `agent.json`. Si la variable no es absoluta, no hay agente.
 - **Debe:** un instalador con sandbox o en un paquete MSIX escribe la carpeta real, sin virtualizar. Si no puede, no instala: un agente en el contenedor de una app sería otro agente.
 

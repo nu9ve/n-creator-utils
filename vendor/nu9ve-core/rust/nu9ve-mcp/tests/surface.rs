@@ -1694,8 +1694,11 @@ fn a_page_mapping_that_does_not_read_stays_dark_and_an_uninstalled_app_too() {
     }
     for press in [0x50u8, 0x46, 0x3c] {
         assert!(
-            surface.midi(PORT, [0xb0, press, 127], 1).is_empty(),
-            "a press there does nothing"
+            surface
+                .midi(PORT, [0xb0, press, 127], 1)
+                .iter()
+                .all(|o| matches!(o, Out::Log(_))),
+            "a press there does nothing but leave its line in the log"
         );
     }
 }

@@ -316,7 +316,11 @@ fn signal_stop(pid: u32) -> io::Result<()> {
 mod startup {
     use super::*;
 
-    /// The LaunchAgent: at login, kept alive if it crashes, not after an orderly stop.
+    /// The LaunchAgent: at login, kept alive if it crashes, not after an orderly stop. `Interactive`, not
+    /// `Background`: the agent answers live input (MIDI pads) and opens apps in front, and launchd's
+    /// background policy (throttled CPU and I/O, coalesced timers, inherited by the `open` it runs) made the
+    /// first press after a while arrive late or the app not come to the front. Not `Adaptive`: that one
+    /// is raised only while it serves XPC requests, and the agent has none.
     pub fn plist(binary: &Path, dir: &Path) -> String {
         let escape = |p: &Path| {
             p.to_string_lossy()
@@ -345,7 +349,7 @@ mod startup {
 		<false/>
 	</dict>
 	<key>ProcessType</key>
-	<string>Background</string>
+	<string>Interactive</string>
 	<key>StandardErrorPath</key>
 	<string>{}</string>
 </dict>
@@ -974,5 +978,6 @@ mod tests {
         assert!(text.contains("<string>/A &amp; B/nu9ve</string>"));
         assert!(text.contains("<string>serve</string>"));
         assert!(text.contains("<string>/A &amp; B/agent.log</string>"));
+        assert!(text.contains("<key>ProcessType</key>\n\t<string>Interactive</string>"));
     }
 }
