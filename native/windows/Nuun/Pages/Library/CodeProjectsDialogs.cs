@@ -16,19 +16,14 @@ namespace Nuun.Pages.Library;
 /// </summary>
 public static class CodeProjectsDialogs
 {
-    static ContentDialog Dialog(MainWindow shell, string title, UIElement content, string primary) => new()
-    {
-        XamlRoot = shell.Content.XamlRoot, Title = title, Content = content,
-        PrimaryButtonText = primary, CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Primary,
-        RequestedTheme = ThemeService.Current.ElementTheme,
-        Background = ThemeService.Current.Brush("surface"), Foreground = ThemeService.Current.Brush("ink"),
-    };
+    static SkinDialog Dialog(MainWindow shell, string title, UIElement content, string primary) =>
+        new(shell.Content.XamlRoot) { Title = title, Content = content, PrimaryButtonText = primary };
 
-    static async Task ShowAsync(ContentDialog dialog)
+    static async Task ShowAsync(SkinDialog dialog)
     {
-        try { await dialog.ShowAsync(); }
         // Only one dialog at a time: a second one is not shown.
-        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+        try { await dialog.ShowSafelyAsync(); }
+        catch (System.Runtime.InteropServices.COMException) { }
     }
 
     /// <summary>

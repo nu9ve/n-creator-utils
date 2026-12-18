@@ -860,18 +860,22 @@ static class LibraryKit
     public static async Task<bool> AskAsync(MainWindow shell, string title, UIElement content, string primary, string close = "Cancelar",
         bool destructive = false, Func<bool>? canPrimary = null)
     {
-        var dialog = new ContentDialog
+        var dialog = new SkinDialog(shell.Content.XamlRoot)
         {
-            XamlRoot = shell.Content.XamlRoot, Title = title, Content = content,
-            PrimaryButtonText = primary, CloseButtonText = close,
+            Title = title, Content = content, PrimaryButtonText = primary, CloseButtonText = close,
+            // A destructive action is never the default: Enter does not confirm it (SkinDialog.ConfirmAsync).
             DefaultButton = destructive ? ContentDialogButton.Close : ContentDialogButton.Primary,
-            RequestedTheme = ThemeService.Current.ElementTheme,
-            Background = ThemeService.Current.Brush("surface"), Foreground = ThemeService.Current.Brush("ink"),
         };
+        if (destructive)
+        {
+            var style = new Style(typeof(Button));
+            style.Setters.Add(new Setter(Control.ForegroundProperty, ThemeService.Current.Brush("danger")));
+            dialog.PrimaryButtonStyle = style;
+        }
         if (canPrimary is not null) dialog.IsPrimaryButtonEnabled = canPrimary();
-        try { return await dialog.ShowAsync() == ContentDialogResult.Primary; }
-        // Only one dialog at a time: a second one is not shown.
-        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException) { return false; }
+        // Only one dialog at a time: a second one answers None.
+        try { return await dialog.ShowSafelyAsync() == ContentDialogResult.Primary; }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
     }
 
     /// <summary>The picker owner for an unpackaged WinUI window.</summary>

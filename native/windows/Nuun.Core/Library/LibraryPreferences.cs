@@ -4,21 +4,6 @@ using System.Text.Json.Nodes;
 namespace Nuun.Core.Library;
 
 /// <summary>
-/// The spacing tokens of Nu9ve.WinUI (Themes/Nu9ve.xaml `Space4…Space32`), for pages built in code. The same
-/// values as the XAML resources; a page uses these names, never loose numbers.
-/// </summary>
-public static class Space
-{
-    public const double S2 = 2;
-    public const double S4 = 4;
-    public const double S8 = 8;
-    public const double S12 = 12;
-    public const double S16 = 16;
-    public const double S24 = 24;
-    public const double S32 = 32;
-}
-
-/// <summary>
 /// What Biblioteca remembers between launches, as the Mac app's `@AppStorage` keys (`projectsKind`,
 /// `projectFilter`, `projectFacet`, `projectLayout`, `codeProjectFilter`, `codeProjectOrder`). Pure: the page reads
 /// and writes the text through the shell's storage (`library.json`).
