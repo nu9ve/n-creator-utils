@@ -1,0 +1,547 @@
+{
+  "contract": "contracts/nu9ve-projects-v1.md",
+  "regenerate": "python3 -I scripts/projects-examples.py",
+  "note": "remotes: §3, key null means no global key; hosts: §3; snapshots: §4, problem null means valid, at is code/<i> or media/<i> for a problem inside one entry.",
+  "remotes": [
+    {
+      "url": "git@github.com:ana/notas.git",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "git@github.com:Ana/Notas.git",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "https://github.com/ana/notas",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "https://github.com/ana/notas.git/",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "HTTPS://GitHub.com/ana/notas",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "https://x-access-token:ghp_secreto@github.com/ana/notas.git",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "ssh://git@github.com:22/ana/notas.git",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "ssh://git@ssh.github.com:443/ana/notas.git",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "git+ssh://git@github.com/ana/notas",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "git@github.com:/ana/notas.git",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "  https://github.com/ana/notas\n",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "https://github.com/ana/notas?tab=readme#top",
+      "key": "github.com/ana/notas",
+      "service": "github"
+    },
+    {
+      "url": "git@gitlab.com:ana/grupo/web.git",
+      "key": "gitlab.com/ana/grupo/web",
+      "service": "gitlab"
+    },
+    {
+      "url": "https://gitlab.example.com/equipo/app.git",
+      "key": "gitlab.example.com/equipo/app",
+      "service": "gitlab"
+    },
+    {
+      "url": "ssh://git@altssh.gitlab.com:443/ana/web.git",
+      "key": "gitlab.com/ana/web",
+      "service": "gitlab"
+    },
+    {
+      "url": "git://git.example.org/equipo/herramientas.git",
+      "key": "git.example.org/equipo/herramientas",
+      "service": "other"
+    },
+    {
+      "url": "https://git.example.org/~ana/notas",
+      "key": "git.example.org/~ana/notas",
+      "service": "other"
+    },
+    {
+      "url": "/Volumes/Disco/notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "../notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "file:///tmp/notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "C:\\code\\notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "C:/code/notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "\\\\servidor\\repos\\notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "ftp://example.org/ana/notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "ssh://git@servidor/ana/notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "ssh://git@[::1]:22/ana/notas.git",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "https://github.com",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "https://github.com/",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "https://github.com/ana//notas",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "https://github.com/ana/../notas",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "https://github.com/ana/mis notas",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "https://github.com/ana/ñandú",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "notas",
+      "key": null,
+      "service": null
+    },
+    {
+      "url": "",
+      "key": null,
+      "service": null
+    }
+  ],
+  "hosts": [
+    {
+      "host": "github.com",
+      "service": "github"
+    },
+    {
+      "host": "ssh.github.com",
+      "service": "github"
+    },
+    {
+      "host": "gitlab.com",
+      "service": "gitlab"
+    },
+    {
+      "host": "gitlab.example.com",
+      "service": "gitlab"
+    },
+    {
+      "host": "codeberg.org",
+      "service": "other"
+    },
+    {
+      "host": "notgithub.com",
+      "service": "other"
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "every state and service, with media; the same key twice on one machine",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"a7Qe2\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"ahead\",\"ahead\":2,\"behind\":0,\"changes\":3,\"conflicts\":0,\"group\":\"Escritura\",\"last_commit\":{\"at\":\"2026-12-17T18:42:10Z\",\"subject\":\"Índice por fecha\"},\"last_fetch\":\"2026-12-17T19:55:00Z\"},{\"id\":\"b81kz\",\"name\":\"web\",\"key\":\"gitlab.com/ana/web\",\"service\":\"gitlab\",\"branch\":\"feat/menu\",\"state\":\"diverged\",\"ahead\":1,\"behind\":4,\"changes\":0,\"conflicts\":0,\"last_fetch\":\"2026-12-16T09:00:00.250Z\"},{\"id\":\"c0\",\"name\":\"herramientas\",\"key\":\"git.example.org/equipo/herramientas\",\"service\":\"other\",\"branch\":null,\"state\":\"no_upstream\",\"ahead\":0,\"behind\":0,\"changes\":1,\"conflicts\":0},{\"id\":\"d-9_\",\"name\":\"borrador\",\"service\":\"none\",\"branch\":\"main\",\"state\":\"changes\",\"ahead\":0,\"behind\":0,\"changes\":7,\"conflicts\":0,\"last_commit\":{\"at\":\"2026-12-01T10:00:00Z\",\"subject\":\"\"}},{\"id\":\"e1\",\"name\":\"espejo\",\"service\":\"local\",\"branch\":\"main\",\"state\":\"behind\",\"ahead\":0,\"behind\":1,\"changes\":0,\"conflicts\":0},{\"id\":\"f1\",\"name\":\"notas-copia\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"behind\",\"ahead\":0,\"behind\":3,\"changes\":0,\"conflicts\":0},{\"id\":\"g1\",\"name\":\"roto\",\"service\":\"none\",\"branch\":null,\"state\":\"error\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}],\"media\":[{\"key\":\"terra\",\"name\":\"Terra\",\"stage\":\"editing\",\"pending\":4}]}",
+      "problem": null,
+      "at": null
+    },
+    {
+      "name": "code only, the smallest",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": null,
+      "at": null
+    },
+    {
+      "name": "empty code, media null",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[],\"media\":null}",
+      "problem": null,
+      "at": null
+    },
+    {
+      "name": "unknown fields are ignored",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"stars\":3}],\"extra\":{\"a\":1}}",
+      "problem": null,
+      "at": null
+    },
+    {
+      "name": "a 64-character device name",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": null,
+      "at": null
+    },
+    {
+      "name": "pretty-printed",
+      "text": "{\n  \"contract\": \"nu9ve-projects-snapshot/1\",\n  \"device_id\": \"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\n  \"device_name\": \"M1\",\n  \"taken_at\": \"2026-12-17T20:00:00Z\",\n  \"code\": [\n    {\n      \"id\": \"r1\",\n      \"name\": \"notas\",\n      \"key\": \"github.com/ana/notas\",\n      \"service\": \"github\",\n      \"branch\": \"main\",\n      \"state\": \"clean\",\n      \"ahead\": 0,\n      \"behind\": 0,\n      \"changes\": 0,\n      \"conflicts\": 0\n    }\n  ]\n}",
+      "problem": null,
+      "at": null
+    },
+    {
+      "name": "a BOM",
+      "text": "﻿{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bom",
+      "at": null
+    },
+    {
+      "name": "not JSON",
+      "text": "{\"contract\":",
+      "problem": "not_json",
+      "at": null
+    },
+    {
+      "name": "NaN is not JSON",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[],\"x\":NaN}",
+      "problem": "not_json",
+      "at": null
+    },
+    {
+      "name": "an array",
+      "text": "[]",
+      "problem": "not_object",
+      "at": null
+    },
+    {
+      "name": "no device_id",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "missing_field",
+      "at": null
+    },
+    {
+      "name": "code is not an array",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":{}}",
+      "problem": "wrong_type",
+      "at": null
+    },
+    {
+      "name": "media is not an array",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}],\"media\":{}}",
+      "problem": "wrong_type",
+      "at": null
+    },
+    {
+      "name": "another contract",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/2\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "unknown_contract",
+      "at": null
+    },
+    {
+      "name": "an uppercase device_id",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236D-8F1E-4C2B-9A3D-0E1F2A3B4C5D\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_device_id",
+      "at": null
+    },
+    {
+      "name": "an empty device name",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_device_name",
+      "at": null
+    },
+    {
+      "name": "a device name with a newline",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\\n\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_device_name",
+      "at": null
+    },
+    {
+      "name": "a local time",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00+01:00\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_taken_at",
+      "at": null
+    },
+    {
+      "name": "a repo that is not an object",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[\"notas\"]}",
+      "problem": "bad_entry",
+      "at": "code/0"
+    },
+    {
+      "name": "a repo with its path",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"path\":\"/Users/ana/code/notas\"}]}",
+      "problem": "forbidden_field",
+      "at": "code/0"
+    },
+    {
+      "name": "a repo with its remote URL",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"remote\":\"git@github.com:ana/notas.git\"}]}",
+      "problem": "forbidden_field",
+      "at": "code/0"
+    },
+    {
+      "name": "a repo with its files",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"files\":[\"README.md\"]}]}",
+      "problem": "forbidden_field",
+      "at": "code/0"
+    },
+    {
+      "name": "a repo without state",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "missing_field",
+      "at": "code/0"
+    },
+    {
+      "name": "a count as a string",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":\"2\",\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "wrong_type",
+      "at": "code/0"
+    },
+    {
+      "name": "a count as a float",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"ahead\",\"ahead\":2.0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "wrong_type",
+      "at": "code/0"
+    },
+    {
+      "name": "a count as a boolean",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":false}]}",
+      "problem": "wrong_type",
+      "at": "code/0"
+    },
+    {
+      "name": "a key that is a number",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":7,\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "wrong_type",
+      "at": "code/0"
+    },
+    {
+      "name": "an id with a slash",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"a/b\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_id",
+      "at": "code/0"
+    },
+    {
+      "name": "two repos with the same id",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0},{\"id\":\"r1\",\"name\":\"otra\",\"key\":\"github.com/ana/otra\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "duplicate_id",
+      "at": "code/1"
+    },
+    {
+      "name": "a name that is a path",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"code/notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_name",
+      "at": "code/0"
+    },
+    {
+      "name": "a Windows path as name",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"C:\\\\code\\\\notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_name",
+      "at": "code/0"
+    },
+    {
+      "name": "an empty name",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_name",
+      "at": "code/0"
+    },
+    {
+      "name": "an unknown service",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"bitbucket\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_service",
+      "at": "code/0"
+    },
+    {
+      "name": "github without key",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_key",
+      "at": "code/0"
+    },
+    {
+      "name": "a key with uppercase",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/Ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_key",
+      "at": "code/0"
+    },
+    {
+      "name": "a key ending in .git",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas.git\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_key",
+      "at": "code/0"
+    },
+    {
+      "name": "a key that is a URL",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"https://github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_key",
+      "at": "code/0"
+    },
+    {
+      "name": "a key with a host alias",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"ssh.github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_key",
+      "at": "code/0"
+    },
+    {
+      "name": "a key for a repo without remote",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"none\",\"branch\":\"main\",\"state\":\"no_remote\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_service",
+      "at": "code/0"
+    },
+    {
+      "name": "a key with the wrong service",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"gitlab.com/ana/web\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_service",
+      "at": "code/0"
+    },
+    {
+      "name": "an empty group",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"group\":\"\"}]}",
+      "problem": "bad_group",
+      "at": "code/0"
+    },
+    {
+      "name": "an empty branch",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_branch",
+      "at": "code/0"
+    },
+    {
+      "name": "an unknown state",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"dirty\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_state",
+      "at": "code/0"
+    },
+    {
+      "name": "a negative count",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":-1,\"conflicts\":0}]}",
+      "problem": "bad_count",
+      "at": "code/0"
+    },
+    {
+      "name": "clean with changes",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":2,\"conflicts\":0}]}",
+      "problem": "state_mismatch",
+      "at": "code/0"
+    },
+    {
+      "name": "ahead and behind but not diverged",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"ahead\",\"ahead\":1,\"behind\":1,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "state_mismatch",
+      "at": "code/0"
+    },
+    {
+      "name": "conflicts that do not say so",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"changes\",\"ahead\":0,\"behind\":0,\"changes\":2,\"conflicts\":1}]}",
+      "problem": "state_mismatch",
+      "at": "code/0"
+    },
+    {
+      "name": "no_remote with a remote",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"no_remote\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "state_mismatch",
+      "at": "code/0"
+    },
+    {
+      "name": "no_upstream that is behind",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"no_upstream\",\"ahead\":0,\"behind\":2,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "state_mismatch",
+      "at": "code/0"
+    },
+    {
+      "name": "a commit without time",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"last_commit\":{\"subject\":\"x\"}}]}",
+      "problem": "bad_last_commit",
+      "at": "code/0"
+    },
+    {
+      "name": "a commit subject too long",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"last_commit\":{\"at\":\"2026-12-17T18:00:00Z\",\"subject\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}]}",
+      "problem": "bad_last_commit",
+      "at": "code/0"
+    },
+    {
+      "name": "a fetch time without zone",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0,\"last_fetch\":\"2026-12-17T19:55:00\"}]}",
+      "problem": "bad_last_fetch",
+      "at": "code/0"
+    },
+    {
+      "name": "the problem of the second repo",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0},{\"id\":\"r2\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}]}",
+      "problem": "bad_branch",
+      "at": "code/1"
+    },
+    {
+      "name": "a media key with a space",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}],\"media\":[{\"key\":\"mi viaje\",\"name\":\"Viaje\",\"stage\":\"ingest\",\"pending\":0}]}",
+      "problem": "bad_key",
+      "at": "media/0"
+    },
+    {
+      "name": "a media entry without pending",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}],\"media\":[{\"key\":\"terra\",\"name\":\"Terra\",\"stage\":\"editing\"}]}",
+      "problem": "missing_field",
+      "at": "media/0"
+    },
+    {
+      "name": "two media entries with one key",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{\"id\":\"r1\",\"name\":\"notas\",\"key\":\"github.com/ana/notas\",\"service\":\"github\",\"branch\":\"main\",\"state\":\"clean\",\"ahead\":0,\"behind\":0,\"changes\":0,\"conflicts\":0}],\"media\":[{\"key\":\"terra\",\"name\":\"T\",\"stage\":\"a\",\"pending\":0},{\"key\":\"terra\",\"name\":\"U\",\"stage\":\"b\",\"pending\":1}]}",
+      "problem": "duplicate_key",
+      "at": "media/1"
+    },
+    {
+      "name": "too many repos, counted before any is read",
+      "text": "{\"contract\":\"nu9ve-projects-snapshot/1\",\"device_id\":\"5577236d-8f1e-4c2b-9a3d-0e1f2a3b4c5d\",\"device_name\":\"M1\",\"taken_at\":\"2026-12-17T20:00:00Z\",\"code\":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]}",
+      "problem": "too_many",
+      "at": null
+    }
+  ]
+}

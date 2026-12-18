@@ -91,3 +91,7 @@ rust/nu9ve-items
 # El canal entre agentes (nu9ve-link-v1, core 85f5d09, 2026-12-18): el agente 0.13.0 lo usa, y el motor pide por él
 # los archivos de una oferta de otra Mac (`nu9ve_link::fetch`) y comprueba las rutas de sus ofertas.
 rust/nu9ve-link
+
+# La foto de los proyectos de una máquina (nu9ve-projects-v1, core 258458e, 2026-12-18): el motor arma
+# `code_projects_snapshot` con su `remote_key` y la valida con su validador antes de entregarla (P1b).
+rust/nu9ve-projects

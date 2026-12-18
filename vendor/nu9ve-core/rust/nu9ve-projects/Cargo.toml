@@ -1,0 +1,15 @@
+[package]
+name = "nu9ve-projects"
+description = "The snapshot of a machine's projects: the key of a remote and the problem of a snapshot (nu9ve-projects-v1)"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# A snapshot is JSON.
+serde_json = "=1.0.157"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
