@@ -82,9 +82,53 @@ fn known(id: &str) -> Result<&'static Known> {
 }
 
 fn source_of(user_home: &Path, k: &Known) -> PathBuf {
+    #[cfg(windows)]
+    if k.id == "claude-desktop" {
+        return claude_desktop_windows(user_home, k);
+    }
     k.root
         .iter()
         .fold(user_home.to_path_buf(), |p, part| p.join(part))
+}
+
+/// Claude (app) on Windows: the packaged app keeps its sessions in `%LOCALAPPDATA%\Claude-Data\claude_<package>`
+/// and older builds in `%APPDATA%\Claude` (the README of `Claude-Data` names both). The first of them with a
+/// history entry, in that order; else the packaged folder that exists; else the old one, which reads as absent.
+/// Claude Code and Codex keep `.claude` and `.codex` under the home folder on Windows too.
+#[cfg(windows)]
+fn claude_desktop_windows(user_home: &Path, k: &Known) -> PathBuf {
+    let listed = |dir: &Path| -> Vec<std::fs::DirEntry> {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.ok())
+            .collect()
+    };
+    let mut packaged: Vec<PathBuf> = listed(&user_home.join(r"AppData\Local\Claude-Data"))
+        .into_iter()
+        .filter(|entry| {
+            entry.file_name().to_string_lossy().starts_with("claude_")
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+        })
+        .map(|entry| entry.path())
+        .collect();
+    packaged.sort();
+    let roaming = user_home.join(r"AppData\Roaming\Claude");
+    let has_history = |dir: &Path| {
+        listed(dir).iter().any(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            k.include
+                .iter()
+                .any(|pattern| crate::agent_storage::glob(pattern, &name))
+        })
+    };
+    let found = packaged
+        .iter()
+        .chain(std::iter::once(&roaming))
+        .find(|dir| has_history(dir))
+        .or(packaged.first())
+        .cloned();
+    found.unwrap_or(roaming)
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {

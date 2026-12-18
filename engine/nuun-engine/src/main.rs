@@ -341,11 +341,18 @@ fn ported_writes(backend: Option<&dyn Backend>) -> Vec<&'static str> {
         backend.is_some(),
         backend.is_some_and(|b| b.writes()),
         cfg!(target_os = "macos"),
+        cfg!(windows),
         cfg!(unix),
     )
 }
 
-fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Vec<&'static str> {
+fn writes_for(
+    has_backend: bool,
+    can_write: bool,
+    macos: bool,
+    windows: bool,
+    unix: bool,
+) -> Vec<&'static str> {
     let mut writes = CATALOG_WRITES.to_vec();
     writes.push("suite_device");
     // profiles.json (nu9ve-profile-v1): only nüün's own `nuun` entry, after the person confirms.
@@ -418,6 +425,18 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
         // Copies between suite work disks (docs/contracts/suite-work-copy-v1.md).
         writes.extend(["work_copy_plan", "work_copy_apply"]);
         writes.push("missions_archived_apply");
+        // Ported to the Windows backend too (docs/features/windows-parity.md §4): the folder backups (`living`)
+        // and the conversations that ride on them.
+        if macos || windows {
+            writes.extend([
+                "living_plan",
+                "living_apply",
+                "conversations_backup_plan",
+                "conversations_backup_apply",
+                "conversations_run",
+                "conversations_export_working",
+            ]);
+        }
         if macos {
             writes.extend([
                 "eject_card",
@@ -427,12 +446,6 @@ fn writes_for(has_backend: bool, can_write: bool, macos: bool, unix: bool) -> Ve
                 "save_all_incorporate_missions",
                 "dng_plan",
                 "dng_apply",
-                "living_plan",
-                "living_apply",
-                "conversations_backup_plan",
-                "conversations_backup_apply",
-                "conversations_run",
-                "conversations_export_working",
                 "collection_release_plan",
                 "collection_release_apply",
             ]);
@@ -999,7 +1012,6 @@ impl Engine {
                 write_backend(platform)?,
                 params,
             ),
-            #[cfg(target_os = "macos")]
             "living_plan" => {
                 // A new collection keeps one folder per device; the device is created if this machine has none.
                 let params = nuun_media::living::device_folder(
@@ -1014,7 +1026,7 @@ impl Engine {
                 &self.home(),
                 backend(platform)?,
                 &user_home()?,
-                &if cfg!(target_os = "macos") {
+                &if cfg!(any(target_os = "macos", windows)) {
                     nuun_media::conversations::device_of(isolated)
                 } else {
                     Value::Null
@@ -1037,7 +1049,6 @@ impl Engine {
                     nuun_media::suggestions::conversation_disks(&self.home(), backend(platform)?);
                 Ok(status)
             }
-            #[cfg(target_os = "macos")]
             "conversations_backup_plan" => nuun_media::conversations::backup_plan(
                 &self.home(),
                 write_backend(platform)?,
@@ -1045,7 +1056,6 @@ impl Engine {
                 this_device(isolated)?,
                 params,
             ),
-            #[cfg(target_os = "macos")]
             "conversations_backup_apply" => nuun_media::conversations::backup_apply(
                 &self.home(),
                 write_backend(platform)?,
@@ -1053,7 +1063,6 @@ impl Engine {
                 &user_home()?,
                 params,
             ),
-            #[cfg(target_os = "macos")]
             "conversations_run" => nuun_media::conversations::run(
                 &self.home(),
                 write_backend(platform)?,
@@ -1062,7 +1071,6 @@ impl Engine {
                 this_device(isolated)?,
                 params,
             ),
-            #[cfg(target_os = "macos")]
             "conversations_export_working" => nuun_media::conversations::export_working(
                 &self.home(),
                 write_backend(platform)?,
@@ -1070,7 +1078,6 @@ impl Engine {
                 &user_home()?,
                 params,
             ),
-            #[cfg(target_os = "macos")]
             "living_apply" => {
                 nuun_media::living::apply(&self.home(), write_backend(platform)?, params)
             }
@@ -1214,7 +1221,7 @@ impl Engine {
             && !ported_writes(platform_backend(&self.home()).as_deref()).contains(&method)
             && !ONCE_READS.contains(&method)
         {
-            let reason = if writes_for(true, true, true, true).contains(&method) {
+            let reason = if writes_for(true, true, true, true, true).contains(&method) {
                 "platform_unavailable"
             } else {
                 "method_unavailable"
