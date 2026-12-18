@@ -64,6 +64,7 @@ public sealed partial class MainWindow : Window
     int badge = -1;
     int cardsSeen;
     readonly Border choosingBar = new();
+    bool windowActive = true;
 
     /// <summary>The top-level tabs, in the Mac's order (`Route`). Biblioteca has no key of its own: ⌘3–⌘5 go to its subtabs.</summary>
     static readonly (string Id, string Label, string Glyph, string? Shortcut, string AccessKey)[] Tabs =
@@ -112,6 +113,9 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetHeadingLevel(wordmark, AutomationHeadingLevel.Level1);
         AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
         AutomationProperties.SetName(navigation, "Secciones");
+        // One tab stop for the tabs, arrows between them (a segmented control); then the bar's actions, then the page.
+        navigation.TabFocusNavigation = KeyboardNavigationMode.Once;
+        navigation.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled;
 
         Content = root;
         SetTitleBar(titleBar);
@@ -129,7 +133,11 @@ public sealed partial class MainWindow : Window
         root.SizeChanged += (_, e) => Fit(e.NewSize.Width);
         State.PropertyChanged += (_, e) => OnState(e.PropertyName);
         CatchUpState.Changed += () => DispatcherQueue.TryEnqueue(OnCatchUp);
-        Activated += (_, e) => ingest?.SetActive(e.WindowActivationState != WindowActivationState.Deactivated);
+        Activated += (_, e) =>
+        {
+            windowActive = e.WindowActivationState != WindowActivationState.Deactivated;
+            ingest?.SetActive(windowActive);
+        };
         // The last frame of the mode on screen, for the next time it opens (windows-app-v1 §2). Ajustes closes with it,
         // also when App cancels the close to keep nüün in the notification area (HideToTray does the same).
         AppWindow.Closing += (_, _) => { RememberFrame(); settings?.Close(); };
@@ -206,7 +214,11 @@ public sealed partial class MainWindow : Window
         brandBox.Padding = mac ? new Thickness(6, 0, 6, 0) : new Thickness(0);
         brand.Margin = mac ? new Thickness(0) : new Thickness(12, 0, 8, 0);
         brandBox.Margin = mac ? new Thickness(12, 0, 8, 0) : new Thickness(0);
-        toolbarRule.Background = roles.Skin == ThemeSkin.Win9x ? ThemeService.NewBrush(new ThemeColor(128 / 255.0, 128 / 255.0, 128 / 255.0)) : theme.Brush("ink");
+        toolbarRule.Background = roles.Skin == ThemeSkin.Win9x && !theme.HighContrast ? ThemeService.NewBrush(new ThemeColor(128 / 255.0, 128 / 255.0, 128 / 255.0)) : theme.Brush("ink");
+        // «Efectos de animación» (UISettings.AnimationsEnabled) also arrives here: the transfer animations on screen
+        // start or stop again (TransferAnimation only runs while the setting is on).
+        ingest?.SetActive(windowActive);
+        processing?.Update();
         if (skinChanged)
         {
             Arrange();
@@ -289,7 +301,7 @@ public sealed partial class MainWindow : Window
         BuildDisks();
         if (State.Mode != WindowMode.Full && State.Mode != WindowMode.Processing)
         {
-            var catchUp = IconButton(Glyphs.CatchUp, "Poner al día…", null, CatchUp);
+            var catchUp = IconButton(Glyphs.CatchUp, "Poner al día…", null, CatchUp, AccessKeys.CatchUp);
             catchUp.IsEnabled = !State.Busy;
             actions.Children.Add(catchUp);
         }
@@ -302,10 +314,10 @@ public sealed partial class MainWindow : Window
             AutomationProperties.SetName(badge, "Maqueta: datos ficticios");
             actions.Children.Add(badge);
         }
-        if (State.Mode == WindowMode.Full) actions.Children.Add(IconButton(Glyphs.Keyboard, "Atajos de teclado", "app.shortcuts", ShowShortcuts));
-        actions.Children.Add(IconButton(Glyphs.Settings, "Ajustes", "app.settings", () => OpenSettings()));
+        if (State.Mode == WindowMode.Full) actions.Children.Add(IconButton(Glyphs.Keyboard, "Atajos de teclado", "app.shortcuts", ShowShortcuts, AccessKeys.Shortcuts));
+        actions.Children.Add(IconButton(Glyphs.Settings, "Ajustes", "app.settings", () => OpenSettings(), AccessKeys.Settings));
         var full = State.Mode == WindowMode.Full;
-        actions.Children.Add(IconButton(full ? Glyphs.ToCompact : Glyphs.ToFull, full ? "Vista compacta" : "Vista completa", "app.mode", ToggleMode));
+        actions.Children.Add(IconButton(full ? Glyphs.ToCompact : Glyphs.ToFull, full ? "Vista compacta" : "Vista completa", "app.mode", ToggleMode, AccessKeys.Mode));
         UpdateSubtitle();
         Fit(root.ActualWidth);
     }
@@ -362,9 +374,10 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    static NuButton IconButton(string glyph, string name, string? shortcut, Action action)
+    /// <summary>A bar button with only its icon: the name is what Narrador reads and the tooltip shows; Alt shows its letter.</summary>
+    static NuButton IconButton(string glyph, string name, string? shortcut, Action action, string accessKey)
     {
-        var button = new NuButton { Content = UI.Icon(glyph, 15), Padding = new Thickness(8, 4, 8, 4), MinHeight = 30 };
+        var button = new NuButton { Content = UI.Icon(glyph, 15), Padding = new Thickness(8, 4, 8, 4), MinHeight = 30, AccessKey = accessKey };
         ((FontIcon)button.Content).ClearValue(FontIcon.ForegroundProperty);
         AutomationProperties.SetName(button, name);
         UI.Describe(button, name, shortcut);
@@ -397,6 +410,7 @@ public sealed partial class MainWindow : Window
         if (busy && State.Mode != WindowMode.Processing)
         {
             var cancel = UI.Button("Cancelar", State.Cancel, shortcut: "ingest.cancel");
+            cancel.AccessKey = AccessKeys.Cancel;
             cancel.Padding = new Thickness(8, 2, 8, 2);
             cancel.MinHeight = 26;
             indicator.Children.Add(cancel);
@@ -757,6 +771,8 @@ public sealed partial class MainWindow : Window
             presenter.IsAlwaysOnTop = WindowLayout.AlwaysOnTop(mode);
         }
         var frame = FrameFor(mode);
+        // The change is instant on Windows: the Mac's 0.24 s resize is not drawn here, so there is nothing for
+        // «Efectos de animación» off to reduce. An animated change must ask ThemeService.Current.AnimationsEnabled first.
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(frame.X, frame.Y, frame.Width, frame.Height));
 
         BuildBar();

@@ -47,6 +47,8 @@ public static class PageScaffold
         line.VerticalAlignment = VerticalAlignment.Center;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         line.MaxLines = 2;
+        // The footer's buttons are the view's main actions: each gets its Alt letter (windows-app-v1 §4).
+        AccessKeys.Assign(buttons);
         return UI.Columns((line, new GridLength(1, GridUnitType.Star)), (UI.Row(Space.S8, buttons), GridLength.Auto));
     }
 

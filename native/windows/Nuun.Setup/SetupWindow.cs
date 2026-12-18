@@ -97,12 +97,14 @@ public sealed partial class SetupWindow : Window
         var roles = theme.Roles;
         root.RequestedTheme = theme.ElementTheme;
         root.Background = theme.Brush("canvas");
-        outline.Stroke = roles.Skin == ThemeSkin.Glass ? ThemeService.NewBrush(roles.AccentText, 0.6) : theme.Brush("ink");
+        // High contrast: system colors only (the shared brushes carry them), never the skin's accent.
+        var high = theme.HighContrast;
+        outline.Stroke = roles.Skin == ThemeSkin.Glass && !high ? ThemeService.NewBrush(roles.AccentText, 0.6) : theme.Brush("ink");
         header.Children.Clear();
         // The SD card's three contacts: the one ornament of this window (theme §7: one per context).
         var contacts = UI.Row(10);
         for (var i = 0; i < 3; i++)
-            contacts.Children.Add(new Rectangle { Width = 14, Height = 22, RadiusX = Math.Min(4, roles.Skin.ControlRadius()), RadiusY = Math.Min(4, roles.Skin.ControlRadius()), Fill = ThemeService.NewBrush(roles.AccentText, 0.7) });
+            contacts.Children.Add(new Rectangle { Width = 14, Height = 22, RadiusX = Math.Min(4, roles.Skin.ControlRadius()), RadiusY = Math.Min(4, roles.Skin.ControlRadius()), Fill = high ? theme.Brush("accentText") : ThemeService.NewBrush(roles.AccentText, 0.7) });
         contacts.Margin = new Thickness(250, 18, 0, 0);
         contacts.VerticalAlignment = VerticalAlignment.Top;
         contacts.HorizontalAlignment = HorizontalAlignment.Left;
@@ -161,7 +163,10 @@ public sealed partial class SetupWindow : Window
             skins.Children.Add(UI.Toggle(skin.Name(), theme.Preferences.Skin == skin, () => theme.Update(theme.Preferences with { Skin = skin })));
         var content = UI.Column(14, facts, UI.Column(6, UI.Text("El instalador se viste como la app", TextRole.Label), skins));
         var install = UI.Button(arguments.Demo ? "Ver demostración" : "Instalar", () => _ = InstallAsync(), prominent: true, glyph: "");
-        var actions = UI.Row(8, UI.Button("Cancelar", Close), install);
+        install.AccessKey = "I";
+        var cancel = UI.Button("Cancelar", Close);
+        cancel.AccessKey = "C";
+        var actions = UI.Row(8, cancel, install);
         body.Child = Page(content, actions);
         install.Loaded += (_, _) => install.Focus(FocusState.Programmatic);
     }

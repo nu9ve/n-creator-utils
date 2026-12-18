@@ -65,7 +65,10 @@ public static class Banner
             Child = grid, Padding = new Thickness(10), Background = theme.Brush(role + "Soft"),
             BorderThickness = new Thickness(1), CornerRadius = Space.Banner,
         };
-        void Paint() => border.BorderBrush = ThemeService.NewBrush(ThemeService.Current.Roles.ByName()[role], theme.HighContrast ? 1 : 0.35);
+        // High contrast: the system's text color (the shared role brush), never the skin's.
+        void Paint() => border.BorderBrush = ThemeService.Current.HighContrast
+            ? ThemeService.Current.Brush(role)
+            : ThemeService.NewBrush(ThemeService.Current.Roles.ByName()[role], 0.35);
         Paint();
         // The soft fill is a shared brush; the 35 % line is not, so it follows a change of color here.
         void OnTheme(bool _) { Paint(); border.CornerRadius = Space.Banner; }

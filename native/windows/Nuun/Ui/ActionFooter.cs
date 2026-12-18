@@ -16,6 +16,8 @@ public static class ActionFooter
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
         foreach (var action in actions) if (action is not null) row.Children.Add(action);
+        // The footer holds the view's main actions: each gets its Alt letter (windows-app-v1 §4).
+        AccessKeys.Assign(row);
         return new NuSurface
         {
             Kind = SurfaceKind.Panel, Child = row, Padding = new Thickness(14, 8, 14, 8),
