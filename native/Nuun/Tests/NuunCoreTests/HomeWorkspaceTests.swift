@@ -9,7 +9,7 @@ import Nu9veWorkspace
         #expect(preset.isValid)
         let columns = HomeWorkspace.columns(preset)
         #expect(columns.flows == [.stalker, .finals, .music, .conversations, .code])
-        #expect(columns.controls == [.lights, .links])
+        #expect(columns.controls == [.lights, .links, .devices])
         #expect(abs(HomeWorkspace.flowsFraction(preset) - HomeWorkspace.flowsShare) < 1e-9)
     }
 
@@ -20,7 +20,7 @@ import Nu9veWorkspace
         let read = HomeWorkspace.adopted(try PanelLayout(data: layout.data))
         #expect(HomeWorkspace.isCollapsed(read, "music"))
         #expect(!HomeWorkspace.isCollapsed(read, "stalker"))
-        #expect(HomeWorkspace.columns(read).controls == [.lights])
+        #expect(HomeWorkspace.columns(read).controls == [.lights, .devices])
         // Opening again writes no options.
         let open = HomeWorkspace.settingCollapsed(read, "music", false)
         #expect(open.panel("music")?.options.isEmpty == true)
@@ -33,7 +33,7 @@ import Nu9veWorkspace
         _ = odd.setHidden("lights", true)
         let adopted = HomeWorkspace.adopted(odd.normalized())
         #expect(HomeWorkspace.columns(adopted).flows == [.stalker, .finals, .music, .conversations, .code])
-        #expect(HomeWorkspace.columns(adopted).controls == [.links])
+        #expect(HomeWorkspace.columns(adopted).controls == [.links, .devices])
         #expect(HomeWorkspace.isCollapsed(adopted, "stalker"))
     }
 
@@ -45,7 +45,25 @@ import Nu9veWorkspace
                        children: [.panel("lights"), .panel("music"), .panel("conversations")]),
             ]),
             panels: HomeWorkspace.Kind.allCases.map { WorkspacePanel(id: $0.rawValue, kind: $0.rawValue) }).normalized()
-        #expect(HomeWorkspace.columns(HomeWorkspace.adopted(swapped)).controls == [.lights, .links])
+        #expect(HomeWorkspace.columns(HomeWorkspace.adopted(swapped)).controls == [.lights, .links, .devices])
+    }
+
+    /// 18 dic: a layout saved before Equipos existed comes back as the preset with Equipos at the foot, keeping
+    /// what the person had hidden or folded.
+    @Test func aLayoutFromBeforeEquiposGetsItAtTheFoot() {
+        let old = PanelLayout(
+            root: .split(horizontal: true, fractions: [0.6, 0.4], children: [
+                .split(horizontal: false, fractions: [0.2, 0.2, 0.2, 0.2, 0.2],
+                       children: ["stalker", "finals", "music", "conversations", "code"].map(MosaicNode.panel)),
+                .split(horizontal: false, fractions: [0.5, 0.5], children: [.panel("lights"), .panel("links")]),
+            ]),
+            panels: ["stalker", "finals", "music", "conversations", "code", "lights", "links"].map { WorkspacePanel(id: $0, kind: $0) })
+        var folded = HomeWorkspace.settingCollapsed(old.normalized(), "links", true)
+        _ = folded.setHidden("music", true)
+        let adopted = HomeWorkspace.adopted(folded)
+        #expect(HomeWorkspace.columns(adopted).controls == [.lights, .links, .devices])
+        #expect(HomeWorkspace.isCollapsed(adopted, "links"))
+        #expect(!HomeWorkspace.columns(adopted).flows.contains(.music))
     }
 
     @Test func aShortWindowFoldsByOrderOnlyUntilItFits() {

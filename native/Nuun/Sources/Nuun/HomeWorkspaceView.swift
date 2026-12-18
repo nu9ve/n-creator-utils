@@ -180,7 +180,7 @@ struct HomeColumns: View {
         case .music: MusicQuickPanel(model: model, limit: limit, showAll: all, collapsed: fold)
         case .conversations: ConversationsQuickPanel(model: model, limit: limit, showAll: all, collapsed: fold)
         case .code: CodeQuickPanel(model: model, limit: limit, showAll: all, collapsed: fold)
-        case .lights, .links: EmptyView()
+        case .lights, .links, .devices: EmptyView()
         }
     }
 
@@ -188,6 +188,7 @@ struct HomeColumns: View {
         switch kind {
         case .lights: HomeLightsSection(store: lights, expanded: $model.homeLightsExpanded, padPanel: model.homeLightPanel)
         case .links: LinksView(model: model, expanded: $model.homeLinksExpanded)
+        case .devices: HomeDevicesSection(model: model, collapsed: collapse(.devices, folded: folded))
         case .stalker, .finals, .music, .conversations, .code: EmptyView()
         }
     }
@@ -243,5 +244,6 @@ func homePanelName(_ kind: HomeWorkspace.Kind) -> LocalizedStringKey {
     case .code: "Código"
     case .lights: "Luces"
     case .links: "Notas rápidas"
+    case .devices: "Equipos"
     }
 }

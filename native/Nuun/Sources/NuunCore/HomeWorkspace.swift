@@ -11,9 +11,9 @@ import Nu9veWorkspace
 
 public enum HomeWorkspace {
     public enum Kind: String, CaseIterable, Sendable {
-        case stalker, finals, music, conversations, code, lights, links
+        case stalker, finals, music, conversations, code, lights, links, devices
 
-        public var isFlow: Bool { self != .lights && self != .links }
+        public var isFlow: Bool { ![.lights, .links, .devices].contains(self) }
 
         /// The least height of the panel open, its header included, before the window folds it (§3).
         public var minimumHeight: Double {
@@ -25,6 +25,7 @@ public enum HomeWorkspace {
             case .code: 80
             case .lights: 180
             case .links: 150
+            case .devices: 120
             }
         }
 
@@ -36,6 +37,7 @@ public enum HomeWorkspace {
             case .finals: 2
             case .code: 3
             case .links: 0
+            case .devices: 1
             case .stalker, .lights: nil
             }
         }
@@ -55,10 +57,11 @@ public enum HomeWorkspace {
     /// The preset: flows on the left, controls on the right, every panel open.
     public static var preset: PanelLayout {
         let flows = [Kind.stalker, .finals, .music, .conversations, .code].map { MosaicNode.panel($0.rawValue) }
-        let controls = [Kind.lights, .links].map { MosaicNode.panel($0.rawValue) }
+        // Equipos at the foot of the right column (18 dic).
+        let controls = [Kind.lights, .links, .devices].map { MosaicNode.panel($0.rawValue) }
         let root = MosaicNode.split(horizontal: true, fractions: [flowsShare, 1 - flowsShare], children: [
             .split(horizontal: false, fractions: [0.32, 0.17, 0.17, 0.17, 0.17], children: flows),
-            .split(horizontal: false, fractions: [0.5, 0.5], children: controls),
+            .split(horizontal: false, fractions: [0.4, 0.3, 0.3], children: controls),
         ])
         let panels = Kind.allCases.map { WorkspacePanel(id: $0.rawValue, kind: $0.rawValue) }
         return PanelLayout(root: root, panels: panels, focused: Kind.stalker.rawValue).normalized()

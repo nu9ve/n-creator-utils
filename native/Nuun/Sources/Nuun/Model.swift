@@ -387,6 +387,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var suiteDeviceName = ""
     /// The suite agent (nu9ve-agent-v1 §5), as `nu9ve agent state` sees it.
     var suiteAgent = SuiteAgentStatus.unavailable
+    /// Inicio › Equipos reads the account through the agent (18 dic); Ajustes keeps its own store.
+    let suiteAccount = SuiteAccountStore()
     /// The version §3.1 updated the agent to at launch; Settings says it once, then clears it.
     var agentUpdatedTo: String?
     /// The nüün projects some machine works on, by project key (exchange §7.1), as the agent last said.
