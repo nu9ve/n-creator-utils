@@ -1,4 +1,5 @@
-//! Reviewed release of verified collection media to the source volume's Trash.
+//! Reviewed release of verified collection media to the source volume's Trash (macOS) or to its drive's Recycle
+//! Bin (Windows, recycle.rs: a fixed drive only, never a permanent delete).
 
 use crate::action::{Action, ActionProgress};
 use crate::catalog::{Catalog, WritableCatalog, sql, writer_lock};
@@ -13,6 +14,7 @@ use nu9ve_json::{Error, Result, digest, require, uid};
 use nu9ve_volumes::fs;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+#[cfg(target_os = "macos")]
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
@@ -152,6 +154,18 @@ fn mount(root: &Path, info: &Value) -> Result<PathBuf> {
     if let Some(path) = info["mount"].as_str().filter(|p| !p.is_empty()) {
         return Ok(PathBuf::from(path));
     }
+    mount_of(root)
+}
+
+/// The folder the volume holding `root` is mounted at, as Windows names it.
+#[cfg(windows)]
+fn mount_of(root: &Path) -> Result<PathBuf> {
+    crate::recycle::volume_root(root)
+}
+
+/// The highest folder above `root` on the same device.
+#[cfg(target_os = "macos")]
+fn mount_of(root: &Path) -> Result<PathBuf> {
     let mut at = root;
     let dev = std::fs::metadata(root)
         .map_err(|e| fs::io_error(e, root))?
@@ -376,12 +390,18 @@ fn plan_with(
         "keep_rules":{"asd":asd,"als_roots":roots,"paths":explicit,"ableton_sets":sets,"unreadable_sets":unreadable},
         "entries":entries,"kept":kept,"uncovered":uncovered,"preserved":preserved,"bytes":bytes,
         "consumers":{"blockers":blockers,"relinks":[]},"summary":summary(&entries,&kept,&uncovered),"state":"review","moved":{}});
+    // Windows: the Recycle Bin of the source drive, said before applying (a removable or network drive has none).
+    #[cfg(windows)]
+    {
+        value["recycle_bin"] = crate::recycle::note(&root);
+    }
     value["digest"] = json!(digest(&value));
     let _lock = writer_lock(home)?;
     writer.set(&format!("collection-release:{id}"), &value)?;
     Ok(value)
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn trash_parent(
     volume: &Root,
     rel: &str,
@@ -455,18 +475,35 @@ fn apply_with(
     let prefix = root
         .strip_prefix(&volume)
         .map_err(|_| Error::new("invalid_plan", "Source is not inside its volume"))?;
-    let prefix = prefix
-        .to_str()
-        .ok_or_else(|| Error::new("unsafe_path", "Invalid source path"))?;
-    if !prefix.is_empty() {
-        relative(prefix)?;
+    // macOS moves each file to `.Trashes/<uid>/nuun-<id>/<path from the volume root>`; Windows hands each one to
+    // the Recycle Bin from the source folder itself, so only the containment matters there.
+    #[cfg(target_os = "macos")]
+    let (prefix, volume_tree, device) = {
+        let prefix = prefix
+            .to_str()
+            .ok_or_else(|| Error::new("unsafe_path", "Invalid source path"))?;
+        if !prefix.is_empty() {
+            relative(prefix)?;
+        }
+        let device = std::fs::metadata(&volume)
+            .map_err(|e| fs::io_error(e, &volume))?
+            .dev();
+        (prefix, Root::open(&volume)?, device)
+    };
+    #[cfg(windows)]
+    {
+        let _ = prefix;
+        let pending = value["entries"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|entry| value["moved"][text(entry, "path")] != "done");
+        if pending {
+            crate::recycle::check(&root)?;
+        }
     }
     let records = archives(&catalog, backend, &value["archives"], &info)?;
     let origin = Root::open(&root)?;
-    let volume_tree = Root::open(&volume)?;
-    let device = std::fs::metadata(&volume)
-        .map_err(|e| fs::io_error(e, &volume))?
-        .dev();
     let trees: BTreeMap<_, _> = records
         .iter()
         .map(|(id, record)| {
@@ -530,6 +567,7 @@ fn apply_with(
         }
     }
     let paths = paths(&root, &entries, &records)?;
+    #[cfg(target_os = "macos")]
     // SAFETY: getuid has no arguments or memory effects.
     let trash = format!(".Trashes/{}/nuun-{}", unsafe { libc::getuid() }, &id[..8]);
     let writer = WritableCatalog::open(home)?;
@@ -543,22 +581,43 @@ fn apply_with(
     for entry in &entries {
         let path = text(entry, "path");
         let moved = &value["moved"][path];
+        #[cfg(target_os = "macos")]
         let from = if prefix.is_empty() {
             path.to_owned()
         } else {
             format!("{prefix}/{path}")
         };
+        #[cfg(target_os = "macos")]
         let to = format!("{trash}/{from}");
         let size = entry["stamp"]["size"].as_u64().unwrap_or_default();
         if moved != "done" {
             progress.meter.holding(path, "", "", "release");
             progress.report()?;
             if moved == "intent" && origin.stat(path)?.is_none() {
-                trash_parent(&volume_tree, &to, device, false)?;
+                #[cfg(target_os = "macos")]
+                {
+                    trash_parent(&volume_tree, &to, device, false)?;
+                    require(
+                        checked_hash(&volume_tree, &to)?
+                            .is_some_and(|(sha, _)| entry["sha256"] == sha),
+                        "source_changed",
+                        format!("Interrupted release left an unexpected file: {path}"),
+                    )?;
+                }
+                // Windows: only where the Recycle Bin said the file went; a run stopped before it answered leaves
+                // the file to be found there by the person.
+                #[cfg(windows)]
                 require(
-                    checked_hash(&volume_tree, &to)?.is_some_and(|(sha, _)| entry["sha256"] == sha),
+                    value["recycled"][path]
+                        .as_str()
+                        .map(|recycled| crate::recycle::hashed(Path::new(recycled)))
+                        .transpose()?
+                        .flatten()
+                        .is_some_and(|(sha, _)| entry["sha256"] == sha),
                     "source_changed",
-                    format!("Interrupted release left an unexpected file: {path}"),
+                    format!(
+                        "Interrupted release left an unexpected file: {path}; look for it in the Recycle Bin"
+                    ),
                 )?;
             } else {
                 if last_check.is_none_or(|at: std::time::Instant| at.elapsed().as_secs() >= 60) {
@@ -590,38 +649,69 @@ fn apply_with(
                 )?;
                 value["moved"][path] = json!("intent");
                 writer.set(&key, &value)?;
-                let (src, name) = volume_tree.parent(&from, false)?;
-                let original = src.join(&name);
-                require(
-                    std::fs::symlink_metadata(&original)
-                        .map_err(|e| fs::io_error(e, &original))?
-                        .dev()
-                        == device,
-                    "unsafe_path",
-                    "Source file left its volume",
-                )?;
-                let (dst, trash_name) = trash_parent(&volume_tree, &to, device, true)?;
-                require(
-                    volume_tree
-                        .stat(&from)?
-                        .is_some_and(|stamp| crate::tree::stamp_json(&stamp) == entry["stamp"]),
-                    "source_changed",
-                    format!("File changed before release: {path}"),
-                )?;
-                fs::rename_new(&original, &dst.join(trash_name))?;
-                fs::sync_dir(&src)?;
-                crate::tree::sync_trash_dir(&dst)?;
+                #[cfg(target_os = "macos")]
+                {
+                    let (src, name) = volume_tree.parent(&from, false)?;
+                    let original = src.join(&name);
+                    require(
+                        std::fs::symlink_metadata(&original)
+                            .map_err(|e| fs::io_error(e, &original))?
+                            .dev()
+                            == device,
+                        "unsafe_path",
+                        "Source file left its volume",
+                    )?;
+                    let (dst, trash_name) = trash_parent(&volume_tree, &to, device, true)?;
+                    require(
+                        volume_tree
+                            .stat(&from)?
+                            .is_some_and(|stamp| crate::tree::stamp_json(&stamp) == entry["stamp"]),
+                        "source_changed",
+                        format!("File changed before release: {path}"),
+                    )?;
+                    fs::rename_new(&original, &dst.join(trash_name))?;
+                    fs::sync_dir(&src)?;
+                    crate::tree::sync_trash_dir(&dst)?;
+                }
+                // Windows: the Recycle Bin of a fixed drive, never a permanent delete (recycle.rs). Where the file
+                // went is kept before it is checked there once more.
+                #[cfg(windows)]
+                {
+                    let (src, name) = origin.parent(path, false)?;
+                    require(
+                        origin
+                            .stat(path)?
+                            .is_some_and(|stamp| crate::tree::stamp_json(&stamp) == entry["stamp"]),
+                        "source_changed",
+                        format!("File changed before release: {path}"),
+                    )?;
+                    let recycled = crate::recycle::recycle(&src.join(name))?;
+                    value["recycled"][path] = json!(recycled);
+                    writer.set(&key, &value)?;
+                    require(
+                        crate::recycle::hashed(&recycled)?
+                            .is_some_and(|(sha, _)| entry["sha256"] == sha),
+                        "source_changed",
+                        format!(
+                            "The file in the Recycle Bin is not the reviewed one: {}",
+                            recycled.display()
+                        ),
+                    )?;
+                }
                 hook("after_rename", entry)?;
             }
             value["moved"][path] = json!("done");
+            // The receipt: the original path and where it went (the volume Trash, or the file in the Recycle Bin).
+            #[cfg(target_os = "macos")]
+            let receipt = json!({"path":path,"archive_id":entry["archive_id"],
+                "archive_path":entry["archive_path"],"sha256":entry["sha256"],"trash":to});
+            #[cfg(windows)]
+            let receipt = json!({"path":path,"archive_id":entry["archive_id"],
+                "archive_path":entry["archive_path"],"sha256":entry["sha256"],
+                "original":root.join(path),"trash":value["recycled"][path]});
             let tx = writer.db().unchecked_transaction().map_err(sql)?;
             writer.set(&key, &value)?;
-            writer.event(
-                id,
-                "collection_released",
-                &json!({"path":path,"archive_id":entry["archive_id"],
-                "archive_path":entry["archive_path"],"sha256":entry["sha256"],"trash":to}),
-            )?;
+            writer.event(id, "collection_released", &receipt)?;
             tx.commit().map_err(sql)?;
             hook("after_move", entry)?;
         }
@@ -631,7 +721,15 @@ fn apply_with(
     }
     value["state"] = json!("completed");
     value["completed_at"] = json!(nu9ve_time::now_utc());
-    value["trash"] = json!(volume.join(trash));
+    // On Windows there is no one folder: each file is in the Recycle Bin, at `recycled[path]`.
+    #[cfg(target_os = "macos")]
+    {
+        value["trash"] = json!(volume.join(trash));
+    }
+    #[cfg(windows)]
+    {
+        value["trash"] = Value::Null;
+    }
     let tx = writer.db().unchecked_transaction().map_err(sql)?;
     writer.set(&key, &value)?;
     writer.event(
@@ -646,7 +744,8 @@ fn apply_with(
     Ok(value)
 }
 
-#[cfg(test)]
+// The fixtures check the volume Trash; on Windows the Recycle Bin is the person's own and stays out of tests.
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 

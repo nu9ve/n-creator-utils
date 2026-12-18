@@ -14,13 +14,13 @@ pub mod clipper;
 mod clipper_release;
 pub mod closeout;
 pub mod code_projects;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub mod collection_release;
 pub mod conversations;
 pub mod coverage;
 pub mod delivery;
 pub mod devices;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub mod dng;
 pub mod download_batches;
 mod editorial;
@@ -43,6 +43,10 @@ pub mod project_picks;
 pub mod projects;
 pub mod reads;
 pub mod recovery;
+// The Recycle Bin for the reviewed releases (dng, collection_release) on Windows: `IFileOperation`, never a
+// permanent delete.
+#[cfg(windows)]
+mod recycle;
 #[cfg(unix)]
 pub mod relayout;
 pub mod release;

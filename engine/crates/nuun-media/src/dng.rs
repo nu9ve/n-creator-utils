@@ -8,6 +8,7 @@ use crate::transfer::{Target, Transfer};
 use crate::tree::{Root, stamp_json};
 use crate::volumes::{self, Backend, truthy};
 use nu9ve_json::{Error, Result, canonical, digest, require};
+#[cfg(target_os = "macos")]
 use nu9ve_volumes::fs;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -446,10 +447,16 @@ pub fn plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Value>
         "groups":groups,"kept":kept,"copy":copy,"release":release,"trash_unbacked":unbacked,"problems":problems,
         "totals":{"release_files":release.len(),"release_bytes":bytes(&release),"copy_files":copy.len(),"copy_bytes":bytes(&copy),
             "kept_files":kept.len(),"unbacked_files":unbacked.len(),"unbacked_bytes":bytes(&unbacked)}});
+    // Windows: the Recycle Bin of the work drive, said before applying (a removable or network drive has none).
+    #[cfg(windows)]
+    {
+        value["recycle_bin"] = crate::recycle::note(&root.path);
+    }
     value["digest"] = json!(digest(&value));
     Ok(value)
 }
 
+#[cfg(target_os = "macos")]
 fn trash_path(tree: &Root, path: &str) -> Result<String> {
     let path = Path::new(path);
     let name = path
@@ -576,6 +583,15 @@ fn apply_with(
             }
         }
     }
+    // Windows: without a Recycle Bin on the work drive nothing is copied or released.
+    #[cfg(windows)]
+    if ["release", "trash_unbacked"].iter().any(|key| {
+        value[*key]
+            .as_array()
+            .is_some_and(|items| !items.is_empty())
+    }) {
+        crate::recycle::check(&work_tree.path)?;
+    }
     let mut transfer = Transfer::new(home, &writer, backend, &|_, _| Ok(()));
     let (mut copied, mut released, mut trashed) = (0, 0, 0);
     for item in value["copy"].as_array().into_iter().flatten() {
@@ -617,7 +633,7 @@ fn apply_with(
             let prior = writer.get(&journal)?;
             let Some(stamp) = work_tree.stat(rel)? else {
                 if let Some(prior) = prior.filter(|prior| prior["state"] == "intent") {
-                    let archived = checked_hash(&work_tree, text(&prior, "target"))?;
+                    let archived = in_trash(&work_tree, &prior)?;
                     require(
                         archived.is_some_and(|(sha, stamp)| {
                             prior["sha256"] == sha
@@ -667,32 +683,69 @@ fn apply_with(
                 "source_changed",
                 format!("Source reappeared after moving to Trash: {rel}"),
             )?;
-            let target = match prior {
-                Some(prior) => {
-                    require(
-                        prior["stamp"] == stamp && prior["sha256"] == source_sha,
-                        "source_changed",
-                        format!("Changed since review: {rel}"),
-                    )?;
-                    text(&prior, "target").to_owned()
-                }
-                None => trash_path(&work_tree, rel)?,
+            if let Some(prior) = &prior {
+                require(
+                    prior["stamp"] == stamp && prior["sha256"] == source_sha,
+                    "source_changed",
+                    format!("Changed since review: {rel}"),
+                )?;
+            }
+            #[cfg(target_os = "macos")]
+            let intent = {
+                let target = match &prior {
+                    Some(prior) => text(prior, "target").to_owned(),
+                    None => trash_path(&work_tree, rel)?,
+                };
+                let intent =
+                    json!({"state":"intent","target":target,"stamp":stamp,"sha256":source_sha});
+                writer.set(&journal, &intent)?;
+                let (src, name) = work_tree.parent(rel, false)?;
+                let (dst, trash_name) = work_tree.parent(&target, true)?;
+                require(
+                    work_tree
+                        .stat(rel)?
+                        .is_some_and(|found| stamp_json(&found) == stamp),
+                    "source_changed",
+                    format!("Changed since review: {rel}"),
+                )?;
+                fs::rename_new(&src.join(name), &dst.join(trash_name))?;
+                fs::sync_dir(&src)?;
+                crate::tree::sync_trash_dir(&dst)?;
+                intent
             };
-            let intent =
-                json!({"state":"intent","target":target,"stamp":stamp,"sha256":source_sha});
-            writer.set(&journal, &intent)?;
-            let (src, name) = work_tree.parent(rel, false)?;
-            let (dst, trash_name) = work_tree.parent(&target, true)?;
-            require(
-                work_tree
-                    .stat(rel)?
-                    .is_some_and(|found| stamp_json(&found) == stamp),
-                "source_changed",
-                format!("Changed since review: {rel}"),
-            )?;
-            fs::rename_new(&src.join(name), &dst.join(trash_name))?;
-            fs::sync_dir(&src)?;
-            crate::tree::sync_trash_dir(&dst)?;
+            // Windows: the Recycle Bin, which names the file it made only after the move. The intent keeps the
+            // original path first and then where the file is now, before the moved file is checked once more.
+            #[cfg(windows)]
+            let intent = {
+                let (src, name) = work_tree.parent(rel, false)?;
+                let original = src.join(name);
+                let mut intent =
+                    json!({"state":"intent","original":original,"stamp":stamp,"sha256":source_sha});
+                writer.set(&journal, &intent)?;
+                require(
+                    work_tree
+                        .stat(rel)?
+                        .is_some_and(|found| stamp_json(&found) == stamp),
+                    "source_changed",
+                    format!("Changed since review: {rel}"),
+                )?;
+                let recycled = crate::recycle::recycle(&original)?;
+                intent["target"] = json!(recycled);
+                writer.set(&journal, &intent)?;
+                require(
+                    crate::recycle::hashed(&recycled)?.is_some_and(|(sha, found)| {
+                        sha == source_sha
+                            && found["size"] == stamp["size"]
+                            && found["inode"] == stamp["inode"]
+                    }),
+                    "source_changed",
+                    format!(
+                        "The file in the Recycle Bin is not the reviewed one: {}",
+                        recycled.display()
+                    ),
+                )?;
+                intent
+            };
             hook("after_trash_rename", item)?;
             finish_trash(&writer, &operation, event, &journal, item, intent)?;
             *count += 1;
@@ -725,6 +778,23 @@ fn apply_with(
     )
 }
 
+/// The reviewed file where an interrupted move left it: the volume Trash on macOS (relative to the root), the
+/// Recycle Bin path Windows gave on Windows (none when the run stopped before Windows answered).
+fn in_trash(tree: &Root, prior: &Value) -> Result<Option<(String, Value)>> {
+    #[cfg(target_os = "macos")]
+    {
+        checked_hash(tree, text(prior, "target"))
+    }
+    #[cfg(windows)]
+    {
+        let _ = tree;
+        match prior["target"].as_str() {
+            Some(target) => crate::recycle::hashed(Path::new(target)),
+            None => Ok(None),
+        }
+    }
+}
+
 fn finish_trash(
     catalog: &WritableCatalog,
     operation: &str,
@@ -733,11 +803,16 @@ fn finish_trash(
     item: &Value,
     mut intent: Value,
 ) -> Result<()> {
-    let payload = if event == "dng_released" {
+    let mut payload = if event == "dng_released" {
         json!({"asset_id":item["asset_id"],"work":item["work"],"archive":item["archive"]})
     } else {
         json!({"work":item["work"]})
     };
+    // Windows: the receipt names the original path and the file in the Recycle Bin, to restore it from there.
+    if !intent["original"].is_null() {
+        payload["original"] = intent["original"].clone();
+        payload["recycle_bin"] = intent["target"].clone();
+    }
     let tx = catalog.db().unchecked_transaction().map_err(sql)?;
     catalog.event(operation, event, &payload)?;
     intent["state"] = json!("done");
@@ -745,7 +820,8 @@ fn finish_trash(
     tx.commit().map_err(sql)
 }
 
-#[cfg(test)]
+// The fixtures build a volume Trash with `getuid`; on Windows the Recycle Bin is the person's own and stays out of tests.
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use crate::volumes::test_backend::{Setup, setup};

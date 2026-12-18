@@ -449,7 +449,10 @@ fn writes_for(
         if macos || windows {
             writes.extend(["missions_incorporate", "save_all_incorporate_missions"]);
         }
-        if macos {
+        // Reviewed releases to the volume Trash on macOS and to the Recycle Bin on Windows (nuun-media recycle.rs):
+        // only a fixed drive, `recycle_bin_unavailable` before anything moves when there is none or Windows would
+        // delete permanently. collection_release_apply takes Clipper's exclusion like apply_release below.
+        if macos || windows {
             writes.extend([
                 "dng_plan",
                 "dng_apply",
@@ -1012,11 +1015,11 @@ impl Engine {
                 backend(platform)?,
                 Some(nuun_media::storage::THIS_MAC_ROOT),
             ),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "collection_release_plan" => {
                 nuun_media::collection_release::plan(&self.home(), write_backend(platform)?, params)
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "collection_release_apply" => nuun_media::collection_release::apply(
                 &self.home(),
                 write_backend(platform)?,
@@ -1091,9 +1094,9 @@ impl Engine {
             "living_apply" => {
                 nuun_media::living::apply(&self.home(), write_backend(platform)?, params)
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "dng_plan" => nuun_media::dng::plan(&self.home(), write_backend(platform)?, params),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             "dng_apply" => nuun_media::dng::apply(&self.home(), write_backend(platform)?, params),
             #[cfg(any(target_os = "macos", windows))]
             "missions_incorporate" => nuun_media::mission_review::incorporate(
