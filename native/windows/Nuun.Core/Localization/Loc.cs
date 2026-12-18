@@ -8,7 +8,7 @@ namespace Nuun.Core.Localization;
 /// <summary>
 /// The window's words in Spanish or English, as on Mac (`native/Nuun/Localization`): the key is always the Spanish
 /// source text, written as is in the code, and English looks it up. Two tables, both embedded: the Mac's
-/// `en.lproj/Localizable.strings` (its `%@`/`%lld` become `{0}`, `{1}`…) and Windows' own `Localization/en.strings`,
+/// `en.lproj/Localizable.strings` (its `%@`/`%lld` become `{0}`, `{1}`…) and Windows' own `Localization/en*.strings` (one per area),
 /// which wins when both have a key. A key with no English stays in Spanish and is remembered in <see cref="Missing"/>.
 ///
 /// Use: <c>Loc.T("Abrir actividad")</c>; with values, <c>Loc.F("{0} de {1} archivos", done, total)</c> (.NET composite
@@ -67,8 +67,13 @@ public static class Loc
         var table = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, value) in Parse(Resource("Nuun.Core.Localization.mac.en.strings")))
             table[FromApple(key)] = FromApple(value);
-        foreach (var (key, value) in Parse(Resource("Nuun.Core.Localization.en.strings")))
-            table[key] = value;
+        // Windows' own tables, one per area (`en.strings`, `en.home.strings`, `en.library.strings`…), in name order.
+        var own = Assembly.GetExecutingAssembly().GetManifestResourceNames()
+            .Where(name => name.StartsWith("Nuun.Core.Localization.en", StringComparison.Ordinal) && name.EndsWith(".strings", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal);
+        foreach (var name in own)
+            foreach (var (key, value) in Parse(Resource(name)))
+                table[key] = value;
         return table;
     }
 

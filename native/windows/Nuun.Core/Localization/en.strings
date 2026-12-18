@@ -1,4 +1,4 @@
-/* English for the Windows window. Keys are the Spanish source strings exactly as written in the C# code, with .NET
+/* English for the Windows window, shared words. Each area has its own en.<area>.strings next to this one. Keys are the Spanish source strings exactly as written in the C# code, with .NET
    placeholders ({0}, {1}…). The Mac's native/Nuun/Localization/en.lproj/Localizable.strings is read too; this file
    wins when both have a key, so only add here what the Mac does not already say the same way. One entry per line,
    grouped by screen, in the order the screens appear. See Nuun.Core/Localization/Loc.cs. */
