@@ -132,6 +132,11 @@ public sealed partial class PeriodWindowBar : Grid
     readonly Border brandPlate = new() { VerticalAlignment = VerticalAlignment.Stretch };
     readonly ContentPresenter markHolder = new() { VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock name = new() { VerticalAlignment = VerticalAlignment.Center, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBlock subtitle = new()
+    {
+        FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+        Visibility = Visibility.Collapsed,
+    };
     // With SingleRow on a period caption, each group sits on its margin of paper or its raised panel (the Mac's singleRow).
     readonly NuPeriodPlate navigationPlate = new();
     readonly NuPeriodPlate actionsPlate = new() { Plate = true };
@@ -147,6 +152,10 @@ public sealed partial class PeriodWindowBar : Grid
     /// <summary>The height of a period caption with <see cref="SingleRow"/>: the system's standard caption buttons.</summary>
     public const double CaptionHeight = 32;
 
+    /// <summary>The tallest an app's control may be on a period caption with <see cref="SingleRow"/>: the caption's 32
+    /// less the paper's 2 + 1 and the capsule's shadow. Buttons there use it; tabs and chips stay a little under.</summary>
+    public const double CaptionControlHeight = 24;
+
     /// <summary>The system title bar. <see cref="Attach"/> passes it to <c>Window.SetTitleBar</c>; its back and pane buttons are the app's.</summary>
     public TitleBar TitleBar { get; } = new() { IsBackButtonVisible = false, IsPaneToggleButtonVisible = false };
 
@@ -156,6 +165,44 @@ public sealed partial class PeriodWindowBar : Grid
     /// <summary>The app's mark (a <see cref="PathIcon"/>, <see cref="BitmapIcon"/> or <see cref="FontIcon"/>), 20 on the original
     /// and as tall as the title on a period caption, white on Windows 9x and <c>accentText</c> on Macintosh and Terminal.</summary>
     public IconElement? Mark { get => markHolder.Content as IconElement; set { markHolder.Content = value; Rearrange(); } }
+
+    /// <summary>
+    /// The mark's size; null: 20 on the original and 14 on a period caption (and Terminal). Given, a
+    /// <see cref="FontIcon"/> mark also takes it as its font size, so a glyph mark sits at the name's height.
+    /// </summary>
+    public double? MarkSize { get => markSize; set { markSize = value; Rearrange(); } }
+    double? markSize;
+
+    /// <summary>
+    /// The brand's distance from the window's left edge where it is not on paper (Macintosh's paper always keeps
+    /// <see cref="PeriodInset"/>); null: flush. Given, it also keeps 8 between the brand and the navigation.
+    /// </summary>
+    public double? BrandInset { get => brandInset; set { brandInset = value; Rearrange(); } }
+    double? brandInset;
+
+    /// <summary>
+    /// Where the window is, after the name (the page, a step, «Aplicando»): 12 in the UI face, <c>muted</c>, white at
+    /// 86 % on Windows 9x's gradient. Null or empty: none.
+    /// </summary>
+    public string? Subtitle
+    {
+        get => subtitle.Text;
+        set { subtitle.Text = value ?? ""; Refit(); }
+    }
+
+    /// <summary>Show the name. An app narrowing its bar (<see cref="Fitting"/>) may hide it and keep the mark.</summary>
+    public bool ShowName { get => showName; set { showName = value; Refit(); } }
+    bool showName = true;
+
+    /// <summary>Show <see cref="Subtitle"/> when it has text. An app narrowing its bar may hide it.</summary>
+    public bool ShowSubtitle { get => showSubtitle; set { showSubtitle = value; Refit(); } }
+    bool showSubtitle = true;
+
+    /// <summary>
+    /// Raised with the bar's width when it changes size: the app hides what does not fit, step by step (its own
+    /// labels, chips, <see cref="ShowSubtitle"/>, <see cref="ShowName"/>), as the Mac's bar gives way.
+    /// </summary>
+    public event EventHandler<double>? Fitting;
 
     public FrameworkElement? Navigation { get => navigation; set { Detach(navigation); navigation = value; Rearrange(); } }
     FrameworkElement? navigation;
@@ -205,11 +252,13 @@ public sealed partial class PeriodWindowBar : Grid
         Children.Add(rowArea);
         brand.Children.Add(markHolder);
         brand.Children.Add(name);
+        brand.Children.Add(subtitle);
         brandPlate.Child = brand;
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level1);
         AutomationProperties.SetAccessibilityView(markHolder, AccessibilityView.Raw);
         Loaded += (_, _) => { ThemeService.Current.Changed += OnTheme; Rearrange(); };
         Unloaded += (_, _) => ThemeService.Current.Changed -= OnTheme;
+        SizeChanged += (_, e) => { if (e.NewSize.Width > 0) Fitting?.Invoke(this, e.NewSize.Width); };
     }
 
     /// <summary>Extends the window's content into the title bar and makes <see cref="TitleBar"/> its title bar.</summary>
@@ -315,25 +364,36 @@ public sealed partial class PeriodWindowBar : Grid
         name.FontSize = period ? 12 : 14;
         var white = !theme.HighContrast && roles.Skin == ThemeSkin.Win9x;
         name.Foreground = white ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("ink");
-        var size = period ? 14 : 20;
+        var size = markSize ?? (period ? 14 : 20);
         markHolder.Width = size;
         markHolder.Height = size;
         if (Mark is { } mark)
         {
             mark.Width = size;
             mark.Height = size;
+            if (markSize is not null && mark is FontIcon glyph) glyph.FontSize = size;
             if (white) mark.Foreground = new SolidColorBrush(Microsoft.UI.Colors.White);
             else if (period) mark.Foreground = theme.Brush("accentText");
             else mark.ClearValue(IconElement.ForegroundProperty);
         }
         markHolder.Visibility = Mark is null ? Visibility.Collapsed : Visibility.Visible;
+        subtitle.FontFamily = theme.UiFont;
+        subtitle.Foreground = white ? new SolidColorBrush(Windows.UI.Color.FromArgb(220, 255, 255, 255)) : theme.Brush("muted");
+        Refit();
         var paper = !theme.HighContrast && roles.Skin == ThemeSkin.ClassicMac;
         brandPlate.Background = paper ? theme.Brush("surface") : null;
         // The paper reaches from 2 px under the caption's top to its bottom rule; the name stays centred on it.
         brandPlate.Padding = paper ? new Thickness(7, 0, 7, 0) : new Thickness(0);
-        brandPlate.Margin = paper ? new Thickness(PeriodInset, 2, 0, 1) : new Thickness(0);
+        brandPlate.Margin = paper ? new Thickness(PeriodInset, 2, brandInset is null ? 0 : 8, 1)
+            : brandInset is { } inset ? new Thickness(inset, 0, 8, 0) : new Thickness(0);
         brand.VerticalAlignment = VerticalAlignment.Center;
         brand.Spacing = period ? 4 : 6;
+    }
+
+    void Refit()
+    {
+        name.Visibility = showName ? Visibility.Visible : Visibility.Collapsed;
+        subtitle.Visibility = showSubtitle && subtitle.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The era's rule under the app's row: Windows 9x's sunken 2 px bevel, Macintosh's 1 px rule.</summary>
