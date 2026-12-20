@@ -24,37 +24,27 @@ namespace Nuun;
 
 /// <summary>
 /// One window, four presentations (compact, selection, full, processing) of the same <see cref="AppState"/>.
-/// windows-app-v1 §1: the system's TitleBar (drag, Snap Layouts, caption buttons on the right); nüün's bar — mark,
-/// tabs, disks, the long action and its Cancelar, Ajustes and the mode — lives inside it. On a period caption
-/// (Macintosh, Windows 9x) it is one row on the stripes or the gradient, each group on its margin of paper or its
-/// raised panel, as the Mac app's `SkinnedWindow(singleBar: true)` (nu9ve-theme-v1 §8, «una sola fila»).
+/// windows-app-v1 §1: the suite's <see cref="PeriodWindowBar"/> with <c>SingleRow</c> (the system's TitleBar: drag, Snap
+/// Layouts, caption buttons on the right); nüün puts in it its mark, the page as subtitle, the tabs, and the disks, the
+/// long action and its Cancelar, Ajustes and the mode. On a period caption (Macintosh, Windows 9x) the bar keeps it one
+/// row on the stripes or the gradient, as the Mac app's `SkinnedWindow(singleBar: true)` (nu9ve-theme-v1 §8).
 /// </summary>
 public sealed partial class MainWindow : Window
 {
     public AppState State { get; }
     readonly Grid root = new();
-    readonly SkinCaption caption = new();
-    readonly TitleBar titleBar = new() { IsBackButtonVisible = false, IsPaneToggleButtonVisible = false };
-    readonly StackPanel brand = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
-    // Macintosh: the name sits on a margin of paper over the pinstripes (the Mac's PeriodWindowBar, singleRow).
-    readonly Border brandBox = new() { VerticalAlignment = VerticalAlignment.Center };
+    // The suite's bar, one row for the main window (theme §8): brand, tabs centred on the window, actions.
+    readonly PeriodWindowBar bar = new() { SingleRow = true, BrandInset = 12 };
     readonly StackPanel navigation = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     // The skin's navigation capsule, as AppNavigation's GlassSurface(shape: pill) on the Mac (theme §8).
     readonly NuSurface navGroup = new() { Kind = SurfaceKind.Navigation, Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center };
-    // On a period caption: the tabs on paper (periodClearing), the actions on paper or a raised panel (periodPlate).
-    readonly NuPeriodPlate navPlate = new() { HorizontalAlignment = HorizontalAlignment.Left };
-    readonly NuPeriodPlate actionsPlate = new() { Plate = true };
-    // The tabs centred on the window, as the Mac's `measuredCenter`, never over the actions.
-    readonly NuWindowCentered centered = new();
     readonly StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     readonly StackPanel disks = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel indicator = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel banners = new() { Spacing = 6 };
     readonly Border body = new();
     readonly Scanlines scanlines = new() { Visibility = Visibility.Collapsed };
-    readonly TextBlock mark = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock wordmark = new() { Text = "nüün", FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock subtitle = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly FontIcon mark = new() { Glyph = Glyphs.Ingest, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     readonly List<TextBlock> navLabels = [];
     readonly List<TextBlock> diskFree = [];
     string page = "home";
@@ -88,17 +78,13 @@ public sealed partial class MainWindow : Window
         State = new AppState(DispatcherQueue);
         Title = "nüün";
         AppWindow.SetIcon(IconPath());
-        ExtendsContentIntoTitleBar = true;
 
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.Background = ThemeService.Current.Brush("backdrop");
 
-        var titleArea = new Grid();
-        titleArea.Children.Add(caption);
-        titleArea.Children.Add(titleBar);
-        root.Children.Add(titleArea);
+        root.Children.Add(bar);
         Grid.SetRow(banners, 1);
         root.Children.Add(banners);
         Grid.SetRow(body, 2);
@@ -106,33 +92,38 @@ public sealed partial class MainWindow : Window
         Grid.SetRowSpan(scanlines, 3);
         root.Children.Add(scanlines);
 
-        brand.Children.Add(mark);
-        brand.Children.Add(wordmark);
-        brand.Children.Add(subtitle);
         navGroup.Child = navigation;
-        brandBox.Child = brand;
-        AutomationProperties.SetName(wordmark, "nüün");
-        AutomationProperties.SetHeadingLevel(wordmark, AutomationHeadingLevel.Level1);
-        AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
+        mark.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+        bar.Title = "nüün";
+        bar.Mark = mark;
+        bar.Navigation = navGroup;
+        bar.Actions = actions;
+        // nüün's mark is its glyph at the name's size, in accentText (white on Windows 9x), on every skin.
+        bar.Arranged += (_, _) => StyleMark();
+        bar.Fitting += (_, width) => Fit(width);
         AutomationProperties.SetName(navigation, Loc.T("Secciones"));
         // One tab stop for the tabs, arrows between them (a segmented control); then the bar's actions, then the page.
         navigation.TabFocusNavigation = KeyboardNavigationMode.Once;
         navigation.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled;
 
         Content = root;
-        SetTitleBar(titleBar);
+        // The content reaches into the title bar from the first frame; the bar attaches (and asks for the tall caption)
+        // once loaded, so the TitleBar keeps the spacing to the system buttons nüün has always had (measured: attached
+        // here, the actions and a centred Terminal navigation move 6 px).
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(bar.TitleBar);
         InstallAccelerators();
 
         ThemeService.Current.Follow(DispatcherQueue);
         ThemeService.Current.Changed += skinChanged => ApplyTheme(skinChanged);
         root.Loaded += (_, _) =>
         {
+            bar.Attach(this);
             ApplyTheme(true);
             SetMode(Program.RequestedMode, initial: true);
             if (Program.RequestedPage == "settings") OpenSettings();
             else if (State.Mode != WindowMode.Compact && State.Mode != WindowMode.Processing) Navigate(Program.RequestedPage ?? "home");
         };
-        root.SizeChanged += (_, e) => Fit(e.NewSize.Width);
         State.PropertyChanged += (_, e) => OnState(e.PropertyName);
         CatchUpState.Changed += () => DispatcherQueue.TryEnqueue(OnCatchUp);
         Activated += (_, e) =>
@@ -192,13 +183,7 @@ public sealed partial class MainWindow : Window
     // ---------- Theme and bar ----------
 
     /// <summary>Macintosh or Windows 9x: nüün's row sits on the period caption (theme §8, «una sola fila»).</summary>
-    /// <summary>The standard height of the system's caption buttons: the period caption is exactly that tall.</summary>
-    const double CaptionHeight = 32;
-
-    /// <summary>The height of a control on the period caption: 32 less the paper's 2 + 1 and the capsule's shadow.</summary>
-    const double CaptionControl = 24;
-
-    static bool OnPeriodCaption => ThemeService.Current.Roles.Skin is ThemeSkin.ClassicMac or ThemeSkin.Win9x && !ThemeService.Current.HighContrast;
+    bool OnPeriodCaption => bar.OnPeriodCaption;
 
     void ApplyTheme(bool skinChanged)
     {
@@ -207,92 +192,29 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(IconPath());
         var roles = theme.Roles;
         scanlines.Visibility = roles.Skin == ThemeSkin.Terminal && !theme.HighContrast ? Visibility.Visible : Visibility.Collapsed;
-        wordmark.FontFamily = theme.DisplayFont;
-        wordmark.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        // Terminal writes its name as a prompt, as on Mac.
-        wordmark.Text = roles.Skin == ThemeSkin.Terminal && !theme.HighContrast ? "~$ nüün" : "nüün";
-        mark.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-        mark.Text = Glyphs.Ingest;
-        var light = roles.Skin == ThemeSkin.Win9x && !theme.HighContrast;
-        wordmark.Foreground = light ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("ink");
-        mark.Foreground = light ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("accentText");
-        subtitle.Foreground = light ? new SolidColorBrush(Windows.UI.Color.FromArgb(220, 255, 255, 255)) : theme.Brush("muted");
-        subtitle.FontFamily = theme.UiFont;
-        // Macintosh: the name on a margin of paper (the roles' surface) from 2 px under the caption's top to its rule.
-        var mac = roles.Skin == ThemeSkin.ClassicMac && !theme.HighContrast;
-        brandBox.Background = mac ? theme.Brush("surface") : null;
-        brandBox.Padding = mac ? new Thickness(7, 0, 7, 0) : new Thickness(0);
-        brandBox.VerticalAlignment = mac ? VerticalAlignment.Stretch : VerticalAlignment.Center;
-        brand.Margin = mac ? new Thickness(0) : new Thickness(12, 0, 8, 0);
-        brandBox.Margin = mac ? new Thickness(PeriodWindowBar.PeriodInset, 2, 8, 1) : new Thickness(0);
-        // A period caption writes the name at 12, as the Mac's bar (Silom / Tahoma Bold 12).
-        var period = OnPeriodCaption || (roles.Skin == ThemeSkin.Terminal && !theme.HighContrast);
-        wordmark.FontSize = period ? 12 : 14;
-        mark.FontSize = period ? 12 : 14;
+        // Terminal writes its name as a prompt, as on Mac; Narrador still reads «nüün».
+        // The mark at the name's size: 12 on a period caption and Terminal, else 14 (before the bar rearranges).
+        bar.MarkSize = !theme.HighContrast && roles.Skin is ThemeSkin.ClassicMac or ThemeSkin.Win9x or ThemeSkin.Terminal ? 12 : 14;
+        bar.Title = roles.Skin == ThemeSkin.Terminal && !theme.HighContrast ? "~$ nüün" : "nüün";
+        AutomationProperties.SetName(bar, "nüün");
         // «Efectos de animación» (UISettings.AnimationsEnabled) also arrives here: the transfer animations on screen
         // start or stop again (TransferAnimation only runs while the setting is on).
         ingest?.SetActive(windowActive);
         processing?.Update();
         if (skinChanged)
         {
-            Arrange();
             BuildBar();
             ShowBanners();
             Rebuild();
         }
     }
 
-    /// <summary>
-    /// One row in the TitleBar for every skin, as on the Mac. On a period caption it keeps the standard height of the
-    /// system's bar (32), with the tabs on their margin of paper and the actions on paper or a raised panel; elsewhere
-    /// the tall bar (48) with the tabs in the centre.
-    /// </summary>
-    void Arrange()
+    /// <summary>The mark in accentText on every skin (white on Windows 9x), after the bar styled it.</summary>
+    void StyleMark()
     {
-        Detach(brandBox); Detach(navGroup); Detach(actions); Detach(navPlate); Detach(actionsPlate);
-        centered.Child = null;
-        titleBar.LeftHeader = null; titleBar.Content = null; titleBar.RightHeader = null;
-        navGroup.HorizontalAlignment = HorizontalAlignment.Left;
-        navGroup.Padding = new Thickness(OnPeriodCaption ? 1 : 2);
-        titleBar.LeftHeader = brandBox;
-        if (OnPeriodCaption)
-        {
-            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
-            // With content the TitleBar goes to its expanded height (48, TitleBarExpandedHeight); held at the system
-            // buttons' 32 the stripes end with them and nothing is clipped.
-            titleBar.Resources["TitleBarExpandedHeight"] = CaptionHeight;
-            titleBar.Height = CaptionHeight;
-            navPlate.Child = navGroup;
-            actionsPlate.Child = actions;
-            centered.Child = navPlate;
-            centered.Limit = actionsPlate;
-            titleBar.Content = centered;
-            titleBar.RightHeader = actionsPlate;
-        }
-        else
-        {
-            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-            titleBar.Resources.Remove("TitleBarExpandedHeight");
-            titleBar.ClearValue(FrameworkElement.HeightProperty);
-            centered.Child = navGroup;
-            centered.Limit = actions;
-            titleBar.Content = centered;
-            titleBar.RightHeader = actions;
-        }
-        static void Detach(FrameworkElement element)
-        {
-            switch (element.Parent)
-            {
-                case NuPeriodPlate plate: plate.Child = null; break;
-                case Border border: border.Child = null; break;
-                case Panel panel: panel.Children.Remove(element); break;
-                case TitleBar bar:
-                    if (bar.LeftHeader == element) bar.LeftHeader = null;
-                    if (bar.Content == element) bar.Content = null;
-                    if (bar.RightHeader == element) bar.RightHeader = null;
-                    break;
-            }
-        }
+        var theme = ThemeService.Current;
+        var skin = theme.Roles.Skin;
+        mark.Foreground = !theme.HighContrast && skin == ThemeSkin.Win9x ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("accentText");
     }
 
     void BuildBar()
@@ -301,6 +223,7 @@ public sealed partial class MainWindow : Window
         navLabels.Clear();
         var attention = Attention;
         badge = attention;
+        navGroup.Padding = new Thickness(OnPeriodCaption ? 1 : 2);
         foreach (var tab in Tabs)
         {
             var tabLabel = Loc.T(tab.Label);
@@ -314,7 +237,7 @@ public sealed partial class MainWindow : Window
             {
                 Navigation = true, Content = content, IsChecked = page == tab.Id, Tag = tab.Id, AccessKey = tab.AccessKey,
                 Padding = OnPeriodCaption ? new Thickness(8, 1, 8, 1) : new Thickness(10, 4, 10, 4),
-                MinHeight = OnPeriodCaption ? CaptionControl - 4 : 30,
+                MinHeight = OnPeriodCaption ? PeriodWindowBar.CaptionControlHeight - 4 : 30,
             };
             var name = tab.Id == "home" && attention > 0 ? Loc.F("{0}, {1} pendientes", tabLabel, attention) : tabLabel;
             AutomationProperties.SetName(toggle, name);
@@ -397,7 +320,7 @@ public sealed partial class MainWindow : Window
             if (online && volume.Free is not null) diskFree.Add(free);
             var row = UI.Row(4, UI.Icon(online ? Glyphs.Disk : Glyphs.DiskOff, 12, online ? "success" : "muted"),
                 new TextBlock { Text = volume.Name, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, free);
-            var chip = new NuButton { Content = row, Padding = new Thickness(7, OnPeriodCaption ? 1 : 2, 7, OnPeriodCaption ? 1 : 2), MinHeight = OnPeriodCaption ? CaptionControl - 2 : 24 };
+            var chip = new NuButton { Content = row, Padding = new Thickness(7, OnPeriodCaption ? 1 : 2, 7, OnPeriodCaption ? 1 : 2), MinHeight = OnPeriodCaption ? PeriodWindowBar.CaptionControlHeight - 2 : 24 };
             var role = Loc.T(volume.Role == VolumeRole.Archive ? "Respaldo" : "Edición");
             var state = !online ? Loc.T("desconectado") : volume.Free is null ? Loc.T("conectado") : Loc.F("{0} libres", Presentation.Bytes(volume.Free));
             var detail = $"{volume.Name} · {role} · {state}";
@@ -409,13 +332,13 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>A bar button with only its icon: the name is what Narrador reads and the tooltip shows; Alt shows its letter.</summary>
-    static NuButton IconButton(string glyph, string name, string? shortcut, Action action, string accessKey)
+    NuButton IconButton(string glyph, string name, string? shortcut, Action action, string accessKey)
     {
         var caption = OnPeriodCaption;
         var button = new NuButton
         {
             Content = UI.Icon(glyph, caption ? 13 : 15), Padding = caption ? new Thickness(6, 1, 6, 1) : new Thickness(8, 4, 8, 4),
-            MinHeight = caption ? CaptionControl : 30, AccessKey = accessKey,
+            MinHeight = caption ? PeriodWindowBar.CaptionControlHeight : 30, AccessKey = accessKey,
         };
         ((FontIcon)button.Content).ClearValue(FontIcon.ForegroundProperty);
         AutomationProperties.SetName(button, name);
@@ -459,7 +382,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The subtitle says where the window is: the page in full, the ingest step in compact, the run in processing.</summary>
     void UpdateSubtitle()
     {
-        subtitle.Text = Loc.T(State.Mode switch
+        bar.Subtitle = Loc.T(State.Mode switch
         {
             WindowMode.Compact => State.Step switch { IngestStep.Flow => "Flujo", IngestStep.Result => "Resultado", _ => "Entrada" },
             WindowMode.Processing => "Aplicando",
@@ -474,8 +397,8 @@ public sealed partial class MainWindow : Window
         var fit = TitleBarFit.For(width, State.Snapshot.Volumes.Count);
         disks.Visibility = fit.Disks && State.Mode == WindowMode.Full ? Visibility.Visible : Visibility.Collapsed;
         foreach (var free in diskFree) free.Visibility = fit.DiskFree ? Visibility.Visible : Visibility.Collapsed;
-        subtitle.Visibility = fit.Subtitle || State.Mode != WindowMode.Full ? Visibility.Visible : Visibility.Collapsed;
-        wordmark.Visibility = fit.Wordmark ? Visibility.Visible : Visibility.Collapsed;
+        bar.ShowSubtitle = fit.Subtitle || State.Mode != WindowMode.Full;
+        bar.ShowName = fit.Wordmark;
         foreach (var label in navLabels) label.Visibility = fit.NavigationLabels ? Visibility.Visible : Visibility.Collapsed;
     }
 
