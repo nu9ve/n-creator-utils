@@ -52,9 +52,23 @@ public sealed record ThemePreferences(
 
     public ThemeColor Seed => ThemeColor.Hex(Base);
 
+    /// <summary>
+    /// The mode drawn: a skin that fixes its own wins; with «Sistema», the mode the skin starts in (a tinted Macintosh
+    /// starts on light paper, nu9ve-theme-v1 §5, <see cref="ThemeSkinInfo.DefaultDark"/>), else the system's. Light
+    /// or dark chosen by hand still wins where the skin allows it. Par de <c>AppearanceRecord.isDark</c> en Swift.
+    /// </summary>
+    public bool IsDark(bool systemDark) => Skin.ForcedDark(Era) ?? Mode switch
+    {
+        ThemeMode.Dark => true,
+        ThemeMode.Light => false,
+        _ => Skin.DefaultDark(Era) ?? systemDark,
+    };
+
+    /// <summary>True when the window can stay on the system's mode: «Sistema» with a skin that takes it.</summary>
+    public bool FollowsSystem => Mode == ThemeMode.System && Skin.DefaultDark(Era) is null;
+
     /// <summary>Roles for this choice. <paramref name="systemDark"/> answers «Sistema».</summary>
-    public ThemeRoles Roles(bool systemDark) =>
-        ThemeRoles.From(Skin, Mode switch { ThemeMode.Dark => true, ThemeMode.Light => false, _ => systemDark }, Seed, Era);
+    public ThemeRoles Roles(bool systemDark) => ThemeRoles.From(Skin, IsDark(systemDark), Seed, Era);
 
     static readonly string[] Textures = ["auto", "dither", "smooth", "flat"];
     static readonly string[] Typographies = ["auto", "display", "pixel", "mono", "system"];

@@ -52,12 +52,16 @@ public sealed partial class SkinCaption : Grid
             }
             case ThemeSkin.ClassicMac:
             {
-                Background = new SolidColorBrush(Colors.White);
-                var stripes = new StackPanel { Spacing = 1, Margin = new Thickness(0, 6, 0, 6), VerticalAlignment = VerticalAlignment.Stretch };
-                var rows = Math.Max(1, (int)((ActualHeight - 12) / 2));
-                for (var i = 0; i < rows; i++) stripes.Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Colors.Black) });
+                // The Mac's ClassicPinstripes: a 1 px rule every 2 px from 3 px down to 2 px above the edge, on paper, and
+                // the bar's bottom rule. Paper and lines are the roles' `surface` and `line`: white and black in the
+                // original era, the person's color with «Con tu color» (theme §5 «Época»).
+                var rule = ThemeService.NewBrush(roles.Line);
+                Background = ThemeService.NewBrush(roles.Surface);
+                var stripes = new StackPanel { Spacing = 1, Margin = new Thickness(0, 3, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+                var rows = Math.Max(0, (int)Math.Ceiling((ActualHeight - 5) / 2));
+                for (var i = 0; i < rows; i++) stripes.Children.Add(new Rectangle { Height = 1, Fill = rule });
                 Children.Add(stripes);
-                Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Colors.Black), VerticalAlignment = VerticalAlignment.Bottom });
+                Children.Add(new Rectangle { Height = 1, Fill = rule, VerticalAlignment = VerticalAlignment.Bottom });
                 break;
             }
             case ThemeSkin.Gothic:

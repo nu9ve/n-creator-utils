@@ -22,6 +22,14 @@ public static class NuText
     public static string Dismiss => English ? "Dismiss" : "Descartar";
     public static string Loading => English ? "Loading" : "Cargando";
     public static string Sections => English ? "Sections" : "Secciones";
+    public static string SearchShortcuts => English ? "Search shortcuts" : "Buscar atajos";
+    public static string NoShortcutMatches => English ? "No shortcut matches" : "Ningún atajo coincide";
+    public static string NoKey => English ? "No key" : "Sin tecla";
+    public static string Details => English ? "Details" : "Detalles";
+    public static string Cancel => English ? "Cancel" : "Cancelar";
+    public static string Resume => English ? "Resume" : "Reanudar";
+    public static string Retry => English ? "Try again" : "Reintentar";
+    public static string Close => English ? "Close" : "Cerrar";
 }
 
 /// <summary>The icon of each banner role: a different shape per role, so the role never depends on color alone.</summary>

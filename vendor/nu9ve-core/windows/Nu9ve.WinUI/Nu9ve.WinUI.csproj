@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Base WinUI 3 de la suite: ThemeService (roles → pinceles compartidos, alto contraste del sistema),
        controles con skin (NuSurface, NuButton, NuToggle), franja de título de época, cromo de ventana
-       (Mica, esquinas DWM, botones del sistema teñidos) y constructores de UI. No conoce el motor ni
+       (Mica, esquinas DWM, botones del sistema teñidos), constructores de UI, las teclas del catálogo como
+       KeyboardAccelerator, el reproductor de sonidos (AudioGraph) y las vistas de progreso. No conoce el motor ni
        el nombre de ninguna app: cada una pasa su identidad. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>

@@ -5,7 +5,10 @@ public enum ShortcutScope { Global, View, Panel, Focus }
 [Flags]
 public enum Modifiers { None = 0, Ctrl = 1, Shift = 2, Alt = 4 }
 
-/// <summary>A key in Windows terms. `Key` is a stable name (`N`, `1`, `Comma`, `Slash`, `F1`, `Enter`, `Backslash`).</summary>
+/// <summary>
+/// A key in Windows terms. `Key` is a stable name (`N`, `1`, `Comma`, `Slash`, `F1`, `Enter`, `Backslash`; the full
+/// list is in `Nu9ve.Commands.WindowsKeys`, which also writes it in Spanish: «Ctrl+Mayús+N»).
+/// </summary>
 public readonly record struct KeyChord(Modifiers Modifiers, string Key)
 {
     /// <summary>What the keycap and tooltips print: «Ctrl+Shift+N».</summary>
@@ -20,7 +23,8 @@ public readonly record struct KeyChord(Modifiers Modifiers, string Key)
             parts.Add(Key switch
             {
                 "Comma" => ",", "Slash" => "/", "Backslash" => "\\", "Enter" => "Enter",
-                "BracketLeft" => "[", "BracketRight" => "]", _ => Key,
+                "BracketLeft" => "[", "BracketRight" => "]", "Period" => ".", "Semicolon" => ";", "Quote" => "'",
+                "Minus" => "-", "Equal" => "=", "Plus" => "+", "Backquote" => "`", _ => Key,
             });
             return string.Join('+', parts);
         }

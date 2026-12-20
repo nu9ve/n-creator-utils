@@ -1,4 +1,3 @@
-using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -10,25 +9,24 @@ using Microsoft.UI.Xaml.Media;
 using Nu9ve.Workspace;
 using Nu9ve.WinUI.Controls;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Foundation;
 using Rectangle = Microsoft.UI.Xaml.Shapes.Rectangle;
 
 namespace Nu9ve.WinUI.Workspace;
 
-// nu9ve-workspace-v1 §3, §6 and §7 · origen: MosaicWorkspaceView.swift y MosaicTreeView.swift de
-// swift/Sources/Nu9veWorkspaceUI. A whole workspace drawn from a PanelLayout and the app's registry: the tree with its
-// draggable dividers, each panel in a frame with a compact header (its kind's glyph, its title, maximize and close)
-// painted with MosaicStyle, a header dragged beside another panel or onto it (swap), and the focused panel marked by its
-// frame and for Narrator. Hidden and folded panels (§3) are not drawn but keep their place and share.
+// nu9ve-workspace-v1 §3, §6 and §7 · origen: swift/Sources/Nu9veWorkspaceUI/MosaicWorkspaceView.swift. A whole
+// workspace drawn from a PanelLayout and the app's registry, on a MosaicTreeView (the tree with its draggable dividers,
+// as in Swift): each panel in a frame with a compact header (its kind's glyph, its title, maximize and close) painted
+// with MosaicStyle, a header dragged beside another panel or onto it (swap), and the focused panel marked by its frame
+// and for Narrator. Hidden and folded panels (§3) are not drawn but keep their place and share.
 //
 // The view keeps no layout of its own and computes no change by hand: every change (a divider released, a click that
 // focuses, a close, a move, a renderer's update, a command) is the pure function of Nu9ve.Workspace applied to the
 // layout it was given, raised as LayoutChanged. Whoever uses it sends that layout to its store (the engine) and gives
 // it back through Layout; until then the view shows the layout it has. What is of the window and not of the layout
-// (the maximized panel, the folded ones, a divider being dragged) lives here and is never saved.
+// (the maximized panel, the folded ones, a divider being dragged) lives here and in the tree, and is never saved.
 //
-// Divergencias Windows: the drop uses WinUI's drag and drop with the panel's id in the package; the divider and the
-// side column are adjusted by Narrator through the RangeValue pattern and by the arrow keys when focused.
+// Divergencias Windows: the drop uses WinUI's drag and drop with the panel's id in the package; the maximized panel is
+// the tree's Alone, so its frame keeps its parent.
 
 /// <summary>Why the view proposes a new layout.</summary>
 public enum MosaicChange
@@ -61,13 +59,9 @@ public sealed class MosaicLayoutChangedEventArgs(PanelLayout layout, MosaicChang
 /// </summary>
 public sealed partial class MosaicWorkspaceView : UserControl
 {
-    static readonly IReadOnlySet<string> None = new HashSet<string>();
-
-    readonly MosaicSurface surface = new();
+    readonly MosaicTreeView tree = new();
     readonly Border emptyHost = new();
     readonly Dictionary<string, MosaicPanelFrame> frames = new(StringComparer.Ordinal);
-    readonly Dictionary<string, MosaicDividerHandle> dividers = new(StringComparer.Ordinal);
-    readonly Dictionary<string, double[]> live = new(StringComparer.Ordinal);
     PanelLayout layout = new();
     PanelRegistry registry = new();
     MosaicMetrics metrics = new();
@@ -75,24 +69,27 @@ public sealed partial class MosaicWorkspaceView : UserControl
     MosaicStyle style = MosaicStyle.Current();
     UIElement? emptyContent;
     string? maximized;
-    IReadOnlySet<string> hidden = None;
-    IReadOnlySet<string> folded = None;
-    IReadOnlySet<string> drawnHiding = None;
 
     public MosaicWorkspaceView()
     {
         IsTabStop = false;
-        surface.Plan = Plan;
+        tree.Minimum = Least;
+        tree.PanelContent = id => frames.GetValueOrDefault(id);
+        tree.TreeChanged += (_, e) =>
+        {
+            var next = layout.WithFractions(e.Fractions, e.Path);
+            if (!next.Equals(layout)) Propose(next, MosaicChange.Fractions);
+        };
+        tree.FoldedChanged += (_, now) => FoldedChanged?.Invoke(this, now);
         var root = new Grid();
-        root.Children.Add(surface);
+        root.Children.Add(tree);
         root.Children.Add(emptyHost);
         Content = root;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        SizeChanged += (_, _) => Refold();
         Loaded += (_, _) => { ThemeService.Current.Changed += OnTheme; Restyle(); };
         Unloaded += (_, _) => ThemeService.Current.Changed -= OnTheme;
-        Sync();
+        Sync(newLayout: true);
     }
 
     // ----- What the owner gives -----
@@ -104,8 +101,7 @@ public sealed partial class MosaicWorkspaceView : UserControl
         set
         {
             layout = value;
-            live.Clear();
-            Sync();
+            Sync(newLayout: true);
         }
     }
 
@@ -170,11 +166,10 @@ public sealed partial class MosaicWorkspaceView : UserControl
     }
 
     /// <summary>The panels folded now because the window has no room for them (§3 «Plegar»). Not saved.</summary>
-    public IReadOnlySet<string> Folded => folded;
+    public IReadOnlySet<string> Folded => tree.Folded;
 
     /// <summary>Whether a panel is drawn now: in the tree, neither hidden nor folded (or the one maximized).</summary>
-    public bool IsDrawn(string id) =>
-        maximized is { } alone ? alone == id : layout.Root?.Contains(id) == true && !drawnHiding.Contains(id);
+    public bool IsDrawn(string id) => tree.IsDrawn(id);
 
     // ----- What the view says -----
 
@@ -194,8 +189,9 @@ public sealed partial class MosaicWorkspaceView : UserControl
 
     /// <summary>
     /// Runs a command of the mosaic on the layout it has, with the window's maximized and folded panels
-    /// (<see cref="WorkspaceCommands.Apply"/>), and raises what changed. <paramref name="newPanel"/> makes the copy a split
-    /// adds (null: splitting does nothing). False when nothing changed.
+    /// (<see cref="WorkspaceCommands.Apply(PanelLayout, WorkspaceCommand, string, IReadOnlySet{string}, Func{WorkspacePanel, string, WorkspacePanel})"/>),
+    /// and raises what changed. <paramref name="newPanel"/> makes the copy a split adds (null: splitting does nothing).
+    /// False when nothing changed.
     /// </summary>
     public bool Run(WorkspaceCommand command, Func<WorkspacePanel, string, WorkspacePanel>? newPanel = null)
     {
@@ -205,7 +201,7 @@ public sealed partial class MosaicWorkspaceView : UserControl
             ResetRequested?.Invoke(this, EventArgs.Empty);
             return true;
         }
-        var step = layout.Apply(command, maximized, folded, newPanel);
+        var step = layout.Apply(command, maximized, tree.Folded, newPanel);
         if (!step.Changed) return false;
         var proposed = step.Layout;
         Maximized = step.Maximized;
@@ -216,9 +212,9 @@ public sealed partial class MosaicWorkspaceView : UserControl
     /// <summary>Whether a command would change something now (to enable it in a menu). A split counts with a copy of the panel.</summary>
     public bool CanRun(WorkspaceCommand command) =>
         command == WorkspaceCommand.Reset
-        || layout.Apply(command, maximized, folded, (spec, id) => spec with { Id = id }).Changed;
+        || layout.Apply(command, maximized, tree.Folded, (spec, id) => spec with { Id = id }).Changed;
 
-    // ----- Changes from the frames and dividers -----
+    // ----- Changes from the frames -----
 
     internal void RequestFocus(string id)
     {
@@ -247,32 +243,6 @@ public sealed partial class MosaicWorkspaceView : UserControl
         if (!next.Equals(layout)) Propose(next, MosaicChange.Panel);
     }
 
-    /// <summary>A divider being dragged: its split drawn with these fractions until it is released.</summary>
-    internal void SetLive(IReadOnlyList<int> path, double[] fractions)
-    {
-        live[PathKey(path)] = fractions;
-        surface.InvalidateMeasure();
-    }
-
-    /// <summary>A divider released: the live fractions of its split, proposed.</summary>
-    internal void CommitLive(IReadOnlyList<int> path)
-    {
-        if (live.TryGetValue(PathKey(path), out var fractions)) CommitFractions(path, fractions);
-    }
-
-    internal void CommitFractions(IReadOnlyList<int> path, double[] fractions)
-    {
-        var next = layout.WithFractions(fractions, path);
-        if (next.Equals(layout))
-        {
-            live.Remove(PathKey(path));
-            surface.InvalidateMeasure();
-            return;
-        }
-        live[PathKey(path)] = [.. next.Root?.NodeAt(path)?.Fractions ?? fractions];
-        Propose(next, MosaicChange.Fractions);
-    }
-
     void Propose(PanelLayout next, MosaicChange reason) => LayoutChanged?.Invoke(this, new MosaicLayoutChangedEventArgs(next, reason));
 
     // ----- Drawing -----
@@ -280,8 +250,6 @@ public sealed partial class MosaicWorkspaceView : UserControl
     MosaicSize Least(string id) => layout.Panel(id) is { } panel
         ? registry.MinimumSize(panel, metrics.MinimumPane)
         : new MosaicSize(metrics.MinimumPane, metrics.MinimumPane);
-
-    static string PathKey(IReadOnlyList<int> path) => "r" + string.Concat(path.Select(i => "." + i));
 
     void OnTheme(bool _) => Restyle();
 
@@ -291,21 +259,10 @@ public sealed partial class MosaicWorkspaceView : UserControl
         Sync();
     }
 
-    IReadOnlySet<string> FoldedNow(IReadOnlySet<string> hiding)
-    {
-        if (layout.Root is not { } root || ActualWidth <= 0 || ActualHeight <= 0) return None;
-        var order = registry.FoldOrder(layout);
-        if (order.Count == 0) return None;
-        return root.Folding(order, new MosaicSize(ActualWidth, ActualHeight), metrics.Gap, Least, hiding);
-    }
-
-    void Refold()
-    {
-        if (!FoldedNow(hidden).SetEquals(folded)) Sync();
-    }
-
-    /// <summary>Brings the frames and dividers in step with the layout, the window's state and the style.</summary>
-    void Sync()
+    /// <summary>Brings the frames in step with the layout, the window's state and the style, and gives the tree its root,
+    /// hidden, fold order, maximized panel, metrics and style in one redraw. <paramref name="newLayout"/>: the owner set
+    /// <see cref="Layout"/>, so a divider being dragged ends.</summary>
+    void Sync(bool newLayout = false)
     {
         var root = layout.Root;
         if (maximized is { } alone && (layout.Panel(alone) is null || layout.Hidden.Contains(alone)))
@@ -313,143 +270,37 @@ public sealed partial class MosaicWorkspaceView : UserControl
             maximized = null;
             MaximizedChanged?.Invoke(this, null);
         }
-        // The last panel shown is drawn anyway (§3).
-        hidden = root?.IsShown(layout.Hiding) == true ? layout.Hiding : None;
-        var nowFolded = FoldedNow(hidden);
-        var foldChanged = !nowFolded.SetEquals(folded);
-        folded = nowFolded;
-        drawnHiding = new HashSet<string>(hidden.Concat(folded));
 
         var ids = layout.Panels.Select(p => p.Id).ToHashSet();
-        foreach (var id in frames.Keys.Where(known => !ids.Contains(known)).ToList())
-        {
-            surface.Children.Remove(frames[id]);
-            frames.Remove(id);
-        }
+        var gone = frames.Keys.Where(known => !ids.Contains(known)).ToList();
+        foreach (var id in gone) frames.Remove(id);
         foreach (var panel in layout.Panels)
         {
             if (!frames.TryGetValue(panel.Id, out var frame))
             {
                 frame = new MosaicPanelFrame(this, panel, registry);
                 frames[panel.Id] = frame;
-                surface.Children.Add(frame);
             }
             frame.Show(panel, layout.Focused == panel.Id, maximized == panel.Id, style, registry);
-            frame.Visibility = IsDrawn(panel.Id) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        var wanted = maximized is null && root is not null ? DividerKeys(root) : new Dictionary<string, bool>();
-        foreach (var key in dividers.Keys.Where(made => !wanted.ContainsKey(made)).ToList())
+        tree.Batch(() =>
         {
-            surface.Children.Remove(dividers[key]);
-            dividers.Remove(key);
-        }
-        foreach (var (key, horizontal) in wanted)
-        {
-            if (!dividers.TryGetValue(key, out var divider))
-            {
-                divider = new MosaicDividerHandle(this);
-                dividers[key] = divider;
-                surface.Children.Add(divider);
-            }
-            divider.Show(horizontal, style);
-        }
+            // A frame let go leaves the tree even if its id is still there (a layout out of step with its panels).
+            foreach (var id in gone) tree.Refresh(id);
+            if (newLayout || !ReferenceEquals(tree.Root, root)) tree.Root = root;
+            tree.Hidden = layout.Hiding;
+            tree.FoldOrder = registry.FoldOrder(layout);
+            tree.Alone = maximized;
+            tree.Metrics = metrics;
+            tree.CustomStyle = style;
+        });
 
         emptyHost.Child = root is null ? emptyContent ?? new NuEmptyState { Message = MosaicText.NoPanels, Glyph = "\uF0E2" } : null;
         emptyHost.Visibility = root is null ? Visibility.Visible : Visibility.Collapsed;
-        surface.InvalidateMeasure();
-        if (foldChanged) FoldedChanged?.Invoke(this, folded);
-    }
-
-    /// <summary>The dividers the tree needs now: one after each shown child of a split but the last shown, keyed by the
-    /// split's path and the child's index.</summary>
-    Dictionary<string, bool> DividerKeys(MosaicNode root)
-    {
-        var keys = new Dictionary<string, bool>(StringComparer.Ordinal);
-        void Walk(MosaicNode node, List<int> path)
-        {
-            if (node.IsPanel) return;
-            var shown = Enumerable.Range(0, node.Children.Count).Where(i => node.Children[i].IsShown(drawnHiding)).ToList();
-            for (var k = 0; k + 1 < shown.Count; k++) keys[$"{PathKey(path)}:{shown[k]}"] = node.Horizontal;
-            foreach (var index in shown) Walk(node.Children[index], [.. path, index]);
-        }
-        Walk(root, []);
-        return keys;
-    }
-
-    /// <summary>Where every frame and divider goes in <paramref name="size"/>: the same Lengths as the geometry and the
-    /// keyboard (MosaicSplitRoom), each pane at least its least while they fit.</summary>
-    void Plan(Size size, Action<UIElement, Rect> place)
-    {
-        var bounds = new Rect(0, 0, size.Width, size.Height);
-        if (maximized is { } alone && frames.TryGetValue(alone, out var single))
-        {
-            place(single, bounds);
-            return;
-        }
-        if (layout.Root is { } root && root.IsShown(drawnHiding)) Place(root, [], bounds, place);
-    }
-
-    void Place(MosaicNode node, List<int> path, Rect rect, Action<UIElement, Rect> place)
-    {
-        if (node.PanelId is { } id)
-        {
-            if (frames.TryGetValue(id, out var frame)) place(frame, rect);
-            return;
-        }
-        var key = PathKey(path);
-        var fractions = live.TryGetValue(key, out var dragged) ? dragged : node.Fractions;
-        var horizontal = node.Horizontal;
-        var room = MosaicSplitRoom.Of(node, fractions, horizontal ? rect.Width : rect.Height, metrics.Gap, Least, drawnHiding);
-        var offset = horizontal ? rect.X : rect.Y;
-        for (var at = 0; at < room.Shown.Count; at++)
-        {
-            var index = room.Shown[at];
-            var length = Math.Max(0, room.Lengths[at]);
-            var child = horizontal ? new Rect(offset, rect.Y, length, rect.Height) : new Rect(rect.X, offset, rect.Width, length);
-            Place(node.Children[index], [.. path, index], child, place);
-            offset += length;
-            if (at + 1 >= room.Shown.Count) continue;
-            if (dividers.TryGetValue($"{key}:{index}", out var divider))
-            {
-                divider.Bind(path, at, room, node.Fractions);
-                place(divider, horizontal
-                    ? new Rect(offset, rect.Y, metrics.Gap, rect.Height)
-                    : new Rect(rect.X, offset, rect.Width, metrics.Gap));
-            }
-            offset += metrics.Gap;
-        }
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
-}
-
-/// <summary>The panel that lays out the frames and dividers where the view's plan says.</summary>
-internal sealed partial class MosaicSurface : Panel
-{
-    internal Action<Size, Action<UIElement, Rect>>? Plan { get; set; }
-
-    protected override Size MeasureOverride(Size availableSize)
-    {
-        var size = new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : 0,
-            double.IsFinite(availableSize.Height) ? availableSize.Height : 0);
-        Plan?.Invoke(size, (element, rect) => element.Measure(new Size(rect.Width, rect.Height)));
-        return size;
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        var placed = new HashSet<UIElement>();
-        Plan?.Invoke(finalSize, (element, rect) =>
-        {
-            placed.Add(element);
-            element.Arrange(rect);
-        });
-        // A frame or divider the plan does not place this time takes no room and gets no input.
-        foreach (var child in Children)
-            if (!placed.Contains(child)) child.Arrange(new Rect(0, 0, 0, 0));
-        return finalSize;
-    }
 }
 
 /// <summary>One panel: its header and its renderer's view, in the skin's frame (§7).</summary>
@@ -656,147 +507,4 @@ internal sealed partial class MosaicPanelFrame : UserControl
         public void RemoveFromSelection() { }
         public void Select() => owner.Select();
     }
-}
-
-/// <summary>The grip between two panes: a hairline that thickens on hover, with the resize cursor (§3, §6).</summary>
-internal sealed partial class MosaicDividerHandle : UserControl
-{
-    readonly MosaicWorkspaceView view;
-    readonly Grid area = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-    readonly Rectangle line = new();
-    IReadOnlyList<int> path = Array.Empty<int>();
-    int place;
-    MosaicSplitRoom? room;
-    IReadOnlyList<double> fractions = Array.Empty<double>();
-    bool horizontal;
-    bool hovering;
-    bool dragging;
-    Point start;
-    double[] dragBase = [];
-    MosaicStyle? style;
-
-    internal MosaicDividerHandle(MosaicWorkspaceView view)
-    {
-        this.view = view;
-        IsTabStop = true;
-        UseSystemFocusVisuals = true;
-        area.Children.Add(line);
-        Content = area;
-        AutomationProperties.SetName(this, MosaicText.Divider);
-        AutomationProperties.SetHelpText(this, MosaicText.DividerHelp);
-        ToolTipService.SetToolTip(this, MosaicText.DividerHelp);
-        PointerEntered += (_, _) => { hovering = true; Paint(); };
-        PointerExited += (_, _) => { hovering = false; Paint(); };
-        PointerPressed += OnPressed;
-        PointerMoved += OnMoved;
-        PointerReleased += (_, e) => End(e.Pointer);
-        PointerCaptureLost += (_, e) => End(e.Pointer);
-        DoubleTapped += (_, e) =>
-        {
-            e.Handled = true;
-            if (room is { } current) view.CommitFractions(path, current.Equalized(fractions));
-        };
-        KeyDown += OnKey;
-    }
-
-    /// <summary>Its axis and the style; the plan binds it to its split each time it lays out.</summary>
-    internal void Show(bool isHorizontal, MosaicStyle chrome)
-    {
-        horizontal = isHorizontal;
-        style = chrome;
-        ProtectedCursor = InputSystemCursor.Create(horizontal ? InputSystemCursorShape.SizeWestEast : InputSystemCursorShape.SizeNorthSouth);
-        Paint();
-    }
-
-    /// <summary>The split it moves: its path, the shown place it follows, the room as it is on screen and the split's own fractions.</summary>
-    internal void Bind(IReadOnlyList<int> splitPath, int shownPlace, MosaicSplitRoom splitRoom, IReadOnlyList<double> splitFractions)
-    {
-        path = splitPath.ToArray();
-        place = shownPlace;
-        room = splitRoom;
-        fractions = splitFractions;
-    }
-
-    void Paint()
-    {
-        if (style is not { } chrome) return;
-        var strong = hovering || dragging;
-        line.Fill = strong ? chrome.Hover : chrome.Line;
-        var thickness = strong ? 2 : chrome.LineWidth;
-        if (horizontal)
-        {
-            line.Width = thickness;
-            line.ClearValue(FrameworkElement.HeightProperty);
-            line.HorizontalAlignment = HorizontalAlignment.Center;
-            line.VerticalAlignment = VerticalAlignment.Stretch;
-        }
-        else
-        {
-            line.Height = thickness;
-            line.ClearValue(FrameworkElement.WidthProperty);
-            line.HorizontalAlignment = HorizontalAlignment.Stretch;
-            line.VerticalAlignment = VerticalAlignment.Center;
-        }
-    }
-
-    void OnPressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (room is not { } current) return;
-        dragging = CapturePointer(e.Pointer);
-        if (!dragging) return;
-        start = e.GetCurrentPoint(view).Position;
-        dragBase = current.OnScreen(fractions);
-        e.Handled = true;
-        Paint();
-    }
-
-    void OnMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (!dragging || room is not { } current) return;
-        var now = e.GetCurrentPoint(view).Position;
-        var moved = horizontal ? now.X - start.X : now.Y - start.Y;
-        view.SetLive(path, current.Resized(dragBase, place, moved / current.Available));
-        e.Handled = true;
-    }
-
-    void End(Pointer pointer)
-    {
-        if (!dragging) return;
-        dragging = false;
-        ReleasePointerCapture(pointer);
-        Paint();
-        view.CommitLive(path);
-    }
-
-    void OnKey(object sender, KeyRoutedEventArgs e)
-    {
-        var step = e.Key switch
-        {
-            Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Up => -MosaicMetrics.KeyStep,
-            Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Down => MosaicMetrics.KeyStep,
-            _ => 0,
-        };
-        if (step == 0 || room is not { } current) return;
-        e.Handled = true;
-        view.CommitFractions(path, current.Resized(current.OnScreen(fractions), place, step));
-    }
-
-    /// <summary>Where the divider is, in percent of its split's shown room, for Narrator.</summary>
-    double Position()
-    {
-        if (room is not { } current || current.ShownShare <= 0) return 0;
-        var screen = current.OnScreen(fractions);
-        var before = 0.0;
-        for (var at = 0; at <= place && at < current.Shown.Count; at++) before += screen[current.Shown[at]];
-        return before / current.ShownShare * 100;
-    }
-
-    void SetPosition(double percent)
-    {
-        if (room is not { } current) return;
-        view.CommitFractions(path, current.Resized(current.OnScreen(fractions), place, (percent - Position()) / 100));
-    }
-
-    protected override AutomationPeer OnCreateAutomationPeer() =>
-        new AdjusterPeer(this, Position, 0, 100, MosaicMetrics.KeyStep * 100, SetPosition);
 }

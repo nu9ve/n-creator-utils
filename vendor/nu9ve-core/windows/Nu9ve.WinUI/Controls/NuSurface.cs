@@ -90,7 +90,6 @@ public sealed partial class NuSurface : Panel
         var theme = ThemeService.Current;
         spec = customSpec ?? SurfaceChrome.For(theme.Roles, Kind);
         shadow.Background = spec.HardShadow > 0 && !theme.HighContrast ? ThemeService.NewBrush(spec.ShadowColor) : null;
-        shadow.CornerRadius = new CornerRadius(Math.Min(spec.Radius, 999));
         var fillColor = spec.Fill;
         var opacity = spec.FillOpacity;
         if (Hovered)
@@ -99,7 +98,6 @@ public sealed partial class NuSurface : Panel
             else fillColor = fillColor.Mixed(theme.Roles.Ink, 0.06);
         }
         fill.Background = theme.HighContrast ? theme.Brush("surface") : ThemeService.NewBrush(fillColor, opacity);
-        fill.CornerRadius = new CornerRadius(Math.Min(spec.Radius, 999));
         // One ring per edge: uniform edges are one Border; a bevel is two (top-left, bottom-right).
         foreach (var ring in rings) Children.Remove(ring);
         rings.Clear();
@@ -134,11 +132,22 @@ public sealed partial class NuSurface : Panel
         return new Size(child.DesiredSize.Width + horizontal, child.DesiredSize.Height + vertical);
     }
 
+    /// <summary>
+    /// The radius drawn at this size: never more than half the shorter side, so a pill (999) is a capsule, as SwiftUI's
+    /// <c>Capsule()</c>. WinUI does not clamp a CornerRadius that way: past half the height it turns the corners into
+    /// an ellipse (the navigation and the badges of Cristal looked like ovals until 2026-12-20).
+    /// </summary>
+    public static double FittedRadius(double radius, Size size) =>
+        Math.Max(0, Math.Min(radius, Math.Min(size.Width, size.Height) / 2));
+
     protected override Size ArrangeOverride(Size outer)
     {
         var s = HardShadowSize;
         shadow.Arrange(s > 0 ? new Rect(s, s, Math.Max(0, outer.Width - s), Math.Max(0, outer.Height - s)) : new Rect(0, 0, 0, 0));
         var final = new Size(Math.Max(0, outer.Width - s), Math.Max(0, outer.Height - s));
+        var fitted = FittedRadius(spec.Radius, final);
+        shadow.CornerRadius = new CornerRadius(fitted);
+        fill.CornerRadius = new CornerRadius(fitted);
         fill.Arrange(new Rect(0, 0, final.Width, final.Height));
         double offset = 0;
         var ringIndex = 0;
@@ -147,7 +156,7 @@ public sealed partial class NuSurface : Panel
         {
             var rect = new Rect(offset, offset, Math.Max(0, final.Width - offset * 2), Math.Max(0, final.Height - offset * 2));
             var w = edge.Width;
-            var radius = new CornerRadius(Math.Max(0, Math.Min(spec.Radius, 999) - offset));
+            var radius = new CornerRadius(Math.Max(0, fitted - offset));
             var tl = rings[ringIndex++];
             if (edge.Uniform)
             {

@@ -4,8 +4,8 @@ namespace Nu9ve.Workspace;
 
 // nu9ve-workspace-v1 §6 · origen: swift/Sources/Nu9veWorkspace/WorkspaceCommands.swift. The mosaic's keyboard as
 // commands of nu9ve-commands-v1. The app adds them to its own catalog (so the menu, the palette, the controller and the
-// person's own keys all see them) and runs them with PanelLayout.Apply. They change a preference of the app, never the
-// document: level `show`.
+// person's own keys all see them) and runs them with Apply, on a PanelLayout or on any IMosaicLayout. They change a
+// preference of the app, never the document: level `show`.
 
 /// <summary>The mosaic's commands (§6).</summary>
 public enum WorkspaceCommand
@@ -14,9 +14,13 @@ public enum WorkspaceCommand
     SplitRight, SplitDown, ClosePanel, ToggleMaximize, Equalize, Reset,
 }
 
-/// <summary>What <see cref="WorkspaceCommands.Apply"/> gives back: the new layout, the panel shown alone (a state of the
-/// window, not saved) and whether anything changed.</summary>
+/// <summary>What <c>WorkspaceCommands.Apply</c> gives back on a <see cref="PanelLayout"/>: the new layout, the panel shown
+/// alone (a state of the window, not saved) and whether anything changed.</summary>
 public readonly record struct WorkspaceStep(PanelLayout Layout, string? Maximized, bool Changed);
+
+/// <summary>What <c>WorkspaceCommands.Apply</c> gives back on any <see cref="IMosaicLayout{TPanel, TLayout}"/>: the same
+/// as <see cref="WorkspaceStep"/>, with the app's own layout.</summary>
+public readonly record struct MosaicStep<TLayout>(TLayout Layout, string? Maximized, bool Changed);
 
 public static class WorkspaceCommands
 {
@@ -106,16 +110,28 @@ public static class WorkspaceCommands
     public static WorkspaceStep Apply(this PanelLayout layout, WorkspaceCommand command, string? maximized,
         IReadOnlySet<string>? folded = null, Func<WorkspacePanel, string, WorkspacePanel>? newPanel = null)
     {
-        var next = layout;
+        var step = Apply<WorkspacePanel, PanelLayout>(layout, command, maximized, folded, newPanel);
+        return new WorkspaceStep(step.Layout, step.Maximized, step.Changed);
+    }
+
+    /// <summary>
+    /// The same as the <c>Apply</c> of a <see cref="PanelLayout"/>, on any layout
+    /// (<see cref="IMosaicLayout{TPanel, TLayout}"/>): the same rules, with the app's own panels and layout.
+    /// </summary>
+    public static MosaicStep<TLayout> Apply<TPanel, TLayout>(this IMosaicLayout<TPanel, TLayout> layout, WorkspaceCommand command,
+        string? maximized, IReadOnlySet<string>? folded = null, Func<TPanel, string, TPanel>? newPanel = null)
+        where TPanel : IMosaicPanel where TLayout : IMosaicLayout<TPanel, TLayout>
+    {
+        var next = (TLayout)layout;
         var before = maximized;
-        var current = layout.FocusedPanel?.Id;
+        var current = layout.FocusedId();
         var hiding = new HashSet<string>(layout.Hidden);
         if (folded is not null) hiding.UnionWith(folded);
         switch (command)
         {
             case WorkspaceCommand.FocusNext or WorkspaceCommand.FocusPrevious:
                 if (layout.Root?.PanelAfter(current, command == WorkspaceCommand.FocusPrevious, hiding) is { } after)
-                    next = next with { Focused = after };
+                    next = layout.With(layout.Parts() with { Focused = after });
                 break;
             case WorkspaceCommand.FocusLeft or WorkspaceCommand.FocusRight or WorkspaceCommand.FocusUp or WorkspaceCommand.FocusDown:
                 var direction = command switch
@@ -126,7 +142,7 @@ public static class WorkspaceCommands
                     _ => MosaicDirection.Down,
                 };
                 if (current is not null && layout.Root?.Neighbor(current, direction, hiding) is { } neighbor)
-                    next = next with { Focused = neighbor };
+                    next = layout.With(layout.Parts() with { Focused = neighbor });
                 break;
             case WorkspaceCommand.SplitRight or WorkspaceCommand.SplitDown:
                 if (current is null || layout.Panel(current) is not { } spec || newPanel is null) break;
@@ -145,17 +161,17 @@ public static class WorkspaceCommands
                 maximized = maximized == current ? null : current;
                 break;
             case WorkspaceCommand.Equalize:
-                next = next with { Root = layout.Root?.Equalized() };
+                next = layout.With(layout.Parts() with { Root = layout.Root?.Equalized() });
                 break;
             case WorkspaceCommand.Reset:
                 break;
         }
-        if (maximized is not null && (next.Panel(maximized) is null || next.Hidden.Contains(maximized))) maximized = null;
+        if (maximized is not null && (!next.HasPanel(maximized) || next.Hidden.Contains(maximized))) maximized = null;
         if (next.Focused != current && maximized is not null && next.Focused is { } focused) maximized = focused;
         var changed = next.Root != layout.Root
             || !next.Panels.Select(p => p.Id).SequenceEqual(layout.Panels.Select(p => p.Id))
             || next.Focused != layout.Focused
             || maximized != before;
-        return new WorkspaceStep(next, maximized, changed);
+        return new MosaicStep<TLayout>(next, maximized, changed);
     }
 }

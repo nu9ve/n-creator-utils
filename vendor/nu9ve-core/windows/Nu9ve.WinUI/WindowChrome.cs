@@ -56,9 +56,10 @@ public static partial class WindowChrome
         bar.ButtonHoverForegroundColor = ink;
         bar.ButtonPressedForegroundColor = ink;
         bar.ButtonInactiveForegroundColor = light ? Windows.UI.Color.FromArgb(170, 255, 255, 255) : ThemeService.Color(roles.Muted);
-        var paper = roles.Skin == ThemeSkin.ClassicMac;
-        bar.ButtonBackgroundColor = paper ? Colors.White : Colors.Transparent;
-        bar.ButtonInactiveBackgroundColor = paper ? Colors.White : Colors.Transparent;
+        // On Macintosh's stripes the buttons sit on a margin of paper: the roles' surface, white in the original era.
+        var paper = roles.Skin == ThemeSkin.ClassicMac ? ThemeService.Color(roles.Surface) : Colors.Transparent;
+        bar.ButtonBackgroundColor = paper;
+        bar.ButtonInactiveBackgroundColor = paper;
         bar.ButtonHoverBackgroundColor = light ? Windows.UI.Color.FromArgb(48, 255, 255, 255) : Windows.UI.Color.FromArgb(24, 0, 0, 0);
         bar.ButtonPressedBackgroundColor = light ? Windows.UI.Color.FromArgb(80, 255, 255, 255) : Windows.UI.Color.FromArgb(48, 0, 0, 0);
     }

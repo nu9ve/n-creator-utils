@@ -132,9 +132,20 @@ public sealed partial class PeriodWindowBar : Grid
     readonly Border brandPlate = new() { VerticalAlignment = VerticalAlignment.Stretch };
     readonly ContentPresenter markHolder = new() { VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock name = new() { VerticalAlignment = VerticalAlignment.Center, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
+    // With SingleRow on a period caption, each group sits on its margin of paper or its raised panel (the Mac's singleRow).
+    readonly NuPeriodPlate navigationPlate = new();
+    readonly NuPeriodPlate actionsPlate = new() { Plate = true };
+    // The navigation centred on the window, as on the Mac, not on the TitleBar's middle column.
+    readonly NuWindowCentered centered = new();
     Window? window;
 
     public SkinCaption Caption { get; } = new();
+
+    /// <summary>The margin of the bar's first group from the window's edge (the Mac's <c>PeriodEra.inset</c>).</summary>
+    public const double PeriodInset = 8;
+
+    /// <summary>The height of a period caption with <see cref="SingleRow"/>: the system's standard caption buttons.</summary>
+    public const double CaptionHeight = 32;
 
     /// <summary>The system title bar. <see cref="Attach"/> passes it to <c>Window.SetTitleBar</c>; its back and pane buttons are the app's.</summary>
     public TitleBar TitleBar { get; } = new() { IsBackButtonVisible = false, IsPaneToggleButtonVisible = false };
@@ -155,6 +166,16 @@ public sealed partial class PeriodWindowBar : Grid
     /// <summary>Keep the app's row on the period caption (theme §8, «una sola fila»). False (default): windows-app-v1 §3.</summary>
     public bool SingleRow { get => singleRow; set { singleRow = value; Rearrange(); } }
     bool singleRow;
+
+    /// <summary>True while the app's row sits on a period caption (Macintosh, Windows 9x) with <see cref="SingleRow"/>.</summary>
+    public bool OnPeriodCaption
+    {
+        get
+        {
+            var theme = ThemeService.Current;
+            return SingleRow && !theme.HighContrast && theme.Roles.Skin.HasEra();
+        }
+    }
 
     /// <summary>True while the app's row sits under the caption, in its own row.</summary>
     public bool TwoRows
@@ -210,11 +231,16 @@ public sealed partial class PeriodWindowBar : Grid
         Detach(brandPlate);
         Detach(navigation);
         Detach(actions);
+        Detach(navigationPlate);
+        Detach(actionsPlate);
+        centered.Child = null;
         TitleBar.LeftHeader = null;
         TitleBar.Content = null;
         TitleBar.RightHeader = null;
         StyleBrand(theme);
         TitleBar.LeftHeader = brandPlate;
+        TitleBar.Resources.Remove("TitleBarExpandedHeight");
+        TitleBar.ClearValue(HeightProperty);
 
         if (TwoRows)
         {
@@ -236,12 +262,41 @@ public sealed partial class PeriodWindowBar : Grid
             }
             rowArea.Visibility = Visibility.Visible;
         }
+        else if (OnPeriodCaption)
+        {
+            // The Mac's singleRow: the standard caption height, so the stripes or the gradient stay a caption and the
+            // groups keep the era's margins (theme §8). Navigation on paper (Macintosh), actions on a plate.
+            if (window is not null) window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
+            // With content the TitleBar takes its expanded height (48, TitleBarExpandedHeight): held at the system
+            // buttons' 32, the caption ends with them and nothing is clipped. The app's controls on it stay ≤ 24.
+            TitleBar.Resources["TitleBarExpandedHeight"] = CaptionHeight;
+            TitleBar.Height = CaptionHeight;
+            if (navigation is not null)
+            {
+                navigation.HorizontalAlignment = HorizontalAlignment.Center;
+                navigationPlate.Child = navigation;
+                centered.Child = navigationPlate;
+                TitleBar.Content = centered;
+            }
+            if (actions is not null)
+            {
+                actionsPlate.Child = actions;
+                TitleBar.RightHeader = actionsPlate;
+            }
+            centered.Limit = actions is null ? null : actionsPlate;
+            rowArea.Visibility = Visibility.Collapsed;
+        }
         else
         {
             if (window is not null) window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-            if (navigation is not null) navigation.HorizontalAlignment = HorizontalAlignment.Center;
-            TitleBar.Content = navigation;
+            if (navigation is not null)
+            {
+                navigation.HorizontalAlignment = HorizontalAlignment.Left;
+                centered.Child = navigation;
+                TitleBar.Content = centered;
+            }
             TitleBar.RightHeader = actions;
+            centered.Limit = actions;
             rowArea.Visibility = Visibility.Collapsed;
         }
         Arranged?.Invoke(this, EventArgs.Empty);
@@ -274,7 +329,10 @@ public sealed partial class PeriodWindowBar : Grid
         markHolder.Visibility = Mark is null ? Visibility.Collapsed : Visibility.Visible;
         var paper = !theme.HighContrast && roles.Skin == ThemeSkin.ClassicMac;
         brandPlate.Background = paper ? theme.Brush("surface") : null;
-        brandPlate.Padding = paper ? new Thickness(7, 2, 7, 1) : new Thickness(0);
+        // The paper reaches from 2 px under the caption's top to its bottom rule; the name stays centred on it.
+        brandPlate.Padding = paper ? new Thickness(7, 0, 7, 0) : new Thickness(0);
+        brandPlate.Margin = paper ? new Thickness(PeriodInset, 2, 0, 1) : new Thickness(0);
+        brand.VerticalAlignment = VerticalAlignment.Center;
         brand.Spacing = period ? 4 : 6;
     }
 
@@ -298,6 +356,8 @@ public sealed partial class PeriodWindowBar : Grid
         if (TitleBar.Content == element) TitleBar.Content = null;
         if (TitleBar.RightHeader == element) TitleBar.RightHeader = null;
         if (element.Parent is Panel panel) panel.Children.Remove(element);
+        else if (element.Parent is Border border) border.Child = null;
+        else if (element.Parent is NuPeriodPlate plate) plate.Child = null;
         SetColumn(element, 0);
     }
 }

@@ -9,7 +9,8 @@ namespace Nu9ve.Workspace;
 // nu9ve-workspace-v1 §2–§4 · origen: swift/Sources/Nu9veWorkspace/PanelLayout.swift y MosaicLayout.swift. The layout
 // record: read field by field, keys it does not know kept and written back as they came, written as canonical JSON
 // (nu9ve-json-v1), so a layout read and written again gives the same bytes the Swift module and the engine write. All
-// operations are pure: each returns a new layout. An app with richer panels (its sources, its filters) keeps them in
+// operations are pure, each returns a new layout, and are those of MosaicLayouts (MosaicLayout.cs): an app with its own
+// panel type implements IMosaicLayout and shares them. An app with richer panels (its sources, its filters) keeps them in
 // the panel's options or in its own keys, which travel untouched (§4).
 
 /// <summary>
@@ -17,7 +18,7 @@ namespace Nu9ve.Workspace;
 /// Immutable; equal when its canonical JSON is. <see cref="Options"/> and <see cref="Unknown"/> are read-only by
 /// convention: change them with <c>with</c> and a new object.
 /// </summary>
-public sealed record WorkspacePanel
+public sealed record WorkspacePanel : IMosaicPanel
 {
     public WorkspacePanel(string id, string kind, string title = "", JsonObject? options = null, JsonObject? unknown = null)
     {
@@ -92,7 +93,7 @@ public sealed class PanelLayoutException(string code, string message) : Exceptio
 /// keys this version does not read. Immutable; equal when its canonical bytes are. Read it with <see cref="Parse(byte[])"/>
 /// or <see cref="Read"/>, write it with <see cref="ToBytes"/>.
 /// </summary>
-public sealed record PanelLayout
+public sealed record PanelLayout : IMosaicLayout<WorkspacePanel, PanelLayout>
 {
     /// <summary>§2: the <c>version</c> this module reads and writes.</summary>
     public const int CurrentVersion = 1;
@@ -127,30 +128,13 @@ public sealed record PanelLayout
     public bool IsShown(string id) => Root?.Contains(id) == true && !Hidden.Contains(id);
 
     /// <summary>A free id: <c>p</c> and the next number.</summary>
-    public string NextPanelId()
-    {
-        var used = Panels.Select(p => p.Id).ToHashSet();
-        var next = Panels.Select(p => p.Id.StartsWith('p') && int.TryParse(p.Id.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0)
-            .DefaultIfEmpty(0).Max() + 1;
-        while (used.Contains($"p{next}")) next++;
-        return $"p{next}";
-    }
+    public string NextPanelId() => MosaicLayouts.NextPanelId<WorkspacePanel, PanelLayout>(this);
 
     /// <summary>
     /// §3: unique ids, every panel in the tree and every id of the tree a panel, at most 12, depth within the limit,
     /// version 1.
     /// </summary>
-    public bool IsValid
-    {
-        get
-        {
-            var ids = Panels.Select(p => p.Id).ToList();
-            if (ids.Distinct().Count() != ids.Count || ids.Count > MosaicNode.MaxPanels || Version != CurrentVersion) return false;
-            if (Root is null) return ids.Count == 0;
-            var tree = Root.PanelIds;
-            return tree.Distinct().Count() == tree.Count && tree.ToHashSet().SetEquals(ids) && Root.Depth <= MosaicNode.MaxDepth;
-        }
-    }
+    public bool IsValid => MosaicLayouts.IsValid<WorkspacePanel, PanelLayout>(this);
 
     // ----- Repair -----
 
@@ -159,48 +143,7 @@ public sealed record PanelLayout
     /// last one, excess and the deepest removed, pins and hidden kept only if present and without repeats, never every
     /// panel hidden, and the focus on a panel shown.
     /// </summary>
-    public PanelLayout Normalized()
-    {
-        var seen = new HashSet<string>();
-        var panels = Panels.Where(p => seen.Add(p.Id)).ToList();
-        var root = Root?.Normalized();
-        var known = panels.Select(p => p.Id).ToHashSet();
-        foreach (var id in root?.PanelIds ?? [])
-            if (!known.Contains(id)) root = root?.Removing(id);
-        foreach (var spec in panels)
-        {
-            if (root?.Contains(spec.Id) == true) continue;
-            if (root is null) root = MosaicNode.Panel(spec.Id);
-            else if (root.PanelIds.Count > 0) root = root.Inserting(spec.Id, root.PanelIds[^1], MosaicEdge.Bottom);
-        }
-        var order = root?.PanelIds ?? [];
-        if (order.Count > MosaicNode.MaxPanels || (root?.Depth ?? 0) > MosaicNode.MaxDepth)
-        {
-            foreach (var id in order.Skip(MosaicNode.MaxPanels)) root = root?.Removing(id);
-            while (root is { } current && current.Depth > MosaicNode.MaxDepth && current.PanelIds.Count > 0)
-                root = current.Removing(current.PanelIds[^1]);
-            order = root?.PanelIds ?? [];
-        }
-        var inTree = order.ToHashSet();
-        var pinned = Pinned.Where(inTree.Contains).Distinct().ToList();
-        var hiding = Hidden.Where(inTree.Contains).Distinct().ToList();
-        // Never every panel hidden: the one in focus (or the first) comes back.
-        if (order.Count > 0 && hiding.Count == order.Count)
-        {
-            var back = Focused is { } f && inTree.Contains(f) ? f : order[0];
-            hiding.Remove(back);
-        }
-        var shown = order.Where(id => !hiding.Contains(id)).ToList();
-        return this with
-        {
-            Version = CurrentVersion,
-            Root = root,
-            Panels = panels.Where(p => inTree.Contains(p.Id)).ToList(),
-            Pinned = pinned,
-            Hidden = hiding,
-            Focused = Focused is { } focused && shown.Contains(focused) ? focused : shown.FirstOrDefault(),
-        };
-    }
+    public PanelLayout Normalized() => MosaicLayouts.Normalized<WorkspacePanel, PanelLayout>(this);
 
     // ----- Changes (each returns a new layout) -----
 
@@ -209,27 +152,8 @@ public sealed record PanelLayout
     /// hidden; a hidden panel in focus passes the focus to the next one shown. False (and <paramref name="next"/> the same
     /// layout) when nothing changed.
     /// </summary>
-    public bool TrySetHidden(string id, bool hide, out PanelLayout next)
-    {
-        next = this;
-        if (Root is not { } root || !root.Contains(id) || Hidden.Contains(id) == hide) return false;
-        if (hide)
-        {
-            var hiding = Hiding;
-            if (root.ShownPanelIds(hiding).Count <= 1) return false;
-            var after = root.PanelAfter(id, hiding: hiding);
-            next = this with
-            {
-                Hidden = [.. Hidden, id],
-                Focused = Focused == id || Focused is null ? after : Focused,
-            };
-        }
-        else
-        {
-            next = this with { Hidden = Hidden.Where(h => h != id).ToList() };
-        }
-        return true;
-    }
+    public bool TrySetHidden(string id, bool hide, out PanelLayout next) =>
+        MosaicLayouts.TrySetHidden<WorkspacePanel, PanelLayout>(this, id, hide, out next);
 
     /// <summary>Shows a hidden panel, or hides a shown one.</summary>
     public bool TryToggleHidden(string id, out PanelLayout next) => TrySetHidden(id, !Hidden.Contains(id), out next);
@@ -238,73 +162,37 @@ public sealed record PanelLayout
     /// Adds a panel beside <paramref name="target"/> (or the focused one, or the last), on <paramref name="edge"/> or,
     /// when that would nest too deep, across it, and gives it the focus. False when the layout is full or the id is taken.
     /// </summary>
-    public bool TryAdd(WorkspacePanel spec, out PanelLayout next, string? target = null, MosaicEdge edge = MosaicEdge.Trailing)
-    {
-        next = this;
-        if (Panels.Count >= MosaicNode.MaxPanels || Panel(spec.Id) is not null) return false;
-        MosaicNode root;
-        if (Root is { } current)
-        {
-            var anchor = (target is not null && current.Contains(target) ? target : null) ?? Focused ?? current.PanelIds.LastOrDefault();
-            if (anchor is null) return false;
-            var side = current.CanSplit(anchor, edge) ? edge : edge.IsHorizontal() ? MosaicEdge.Bottom : MosaicEdge.Trailing;
-            if (!current.CanSplit(anchor, side)) return false;
-            root = current.Inserting(spec.Id, anchor, side);
-        }
-        else
-        {
-            root = MosaicNode.Panel(spec.Id);
-        }
-        next = this with { Root = root, Panels = [.. Panels, spec], Focused = spec.Id };
-        return true;
-    }
+    public bool TryAdd(WorkspacePanel spec, out PanelLayout next, string? target = null, MosaicEdge edge = MosaicEdge.Trailing) =>
+        MosaicLayouts.TryAdd<WorkspacePanel, PanelLayout>(this, spec, out next, target, edge);
 
     /// <summary>Removes a panel from the tree, the list, the pins, the hidden and the focus; if no panel would be shown,
     /// the first one comes back.</summary>
-    public PanelLayout Remove(string id)
-    {
-        var root = Root?.Removing(id);
-        var hidden = Hidden.Where(h => h != id).ToList();
-        if (root is not null && root.ShownPanelIds(new HashSet<string>(hidden)).Count == 0 && root.PanelIds.Count > 0)
-        {
-            var first = root.PanelIds[0];
-            hidden.RemoveAll(h => h == first);
-        }
-        var focused = Focused == id ? root?.ShownPanelIds(new HashSet<string>(hidden)).FirstOrDefault() : Focused;
-        return this with
-        {
-            Root = root,
-            Panels = Panels.Where(p => p.Id != id).ToList(),
-            Pinned = Pinned.Where(p => p != id).ToList(),
-            Hidden = hidden,
-            Focused = focused,
-        };
-    }
+    public PanelLayout Remove(string id) => MosaicLayouts.Remove<WorkspacePanel, PanelLayout>(this, id);
 
     /// <summary>Moves a panel beside another (or swaps them, with <see cref="MosaicEdge.Center"/>). False when nothing changed.</summary>
-    public bool TryMove(string id, string target, MosaicEdge edge, out PanelLayout next)
-    {
-        next = this;
-        if (Root is not { } root || !root.Contains(id) || !root.Contains(target)) return false;
-        var moved = root.Moving(id, target, edge);
-        if (moved == root) return false;
-        next = this with { Root = moved };
-        return true;
-    }
+    public bool TryMove(string id, string target, MosaicEdge edge, out PanelLayout next) =>
+        MosaicLayouts.TryMove<WorkspacePanel, PanelLayout>(this, id, target, edge, out next);
 
     /// <summary>New fractions for the split at <paramref name="path"/>.</summary>
     public PanelLayout WithFractions(IReadOnlyList<double> fractions, IReadOnlyList<int> path) =>
-        this with { Root = Root?.WithFractions(fractions, path) };
+        MosaicLayouts.WithFractions<WorkspacePanel, PanelLayout>(this, fractions, path);
 
     /// <summary>The focus on a panel of the layout (a click, a tab). The same layout when it is not one.</summary>
-    public PanelLayout Focus(string id) => Panel(id) is null || Focused == id ? this : this with { Focused = id };
+    public PanelLayout Focus(string id) => MosaicLayouts.Focus<WorkspacePanel, PanelLayout>(this, id);
 
     /// <summary>A panel changed by its renderer (its title or options); the same layout when no panel has its id.</summary>
-    public PanelLayout Update(WorkspacePanel panel)
+    public PanelLayout Update(WorkspacePanel panel) => MosaicLayouts.Update<WorkspacePanel, PanelLayout>(this, panel);
+
+    /// <summary>The six fields of §2 changed and the unknown keys kept: what MosaicLayouts builds its results with.</summary>
+    PanelLayout IMosaicLayout<WorkspacePanel, PanelLayout>.With(MosaicLayoutParts<WorkspacePanel> parts) => this with
     {
-        if (Panel(panel.Id) is null) return this;
-        return this with { Panels = Panels.Select(p => p.Id == panel.Id ? panel : p).ToList() };
-    }
+        Version = parts.Version,
+        Root = parts.Root,
+        Panels = parts.Panels,
+        Pinned = parts.Pinned,
+        Hidden = parts.Hidden,
+        Focused = parts.Focused,
+    };
 
     // ----- Reading the wire (§4) -----
 
