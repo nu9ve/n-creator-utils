@@ -612,8 +612,8 @@ struct NewCodeGroupSheet: View {
             Text("Nuevo grupo").font(.title3.weight(.semibold))
             TextField("Nombre del grupo", text: $name)
             if !suggested.isEmpty {
-                Nu9veSectionHeader("Parecen ir juntos")
-                Text("Misma carpeta o mismo dueño en el remoto que los que elegiste. No se agregan solos.").font(.caption).foregroundStyle(.secondary)
+                Nu9veSectionHeader("Parecen ir juntos",
+                                   subtitle: "Misma carpeta o mismo dueño en el remoto que los que elegiste. No se agregan solos.")
                 list(repos.filter { suggested.contains($0["key"].string) })
             }
             Nu9veSectionHeader("Repos")

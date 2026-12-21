@@ -251,9 +251,8 @@ struct SuitePageView: View {
     }
 
     @ViewBuilder private func fills(_ current: SuitePage) -> some View {
-        Nu9veSectionHeader("Relleno automático")
-        Text("Llena los controles libres de la lista, en orden. Lo puesto a mano va primero.")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Nu9veSectionHeader("Relleno automático",
+                           subtitle: "Llena los controles libres de la lista, en orden. Lo puesto a mano va primero.")
         ForEach(current.fills.indices, id: \.self) { index in
             let fill = current.fills[index]
             VStack(alignment: .leading, spacing: 4) {

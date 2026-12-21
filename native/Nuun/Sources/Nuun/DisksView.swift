@@ -373,7 +373,7 @@ struct DisksView: View {
             detail = online ? String(localized: "Se leen sólo nombres, tamaños y fechas. No se abre ningún archivo.")
                 : String(localized: "Conéctalo para analizarlo. Después podrás consultarlo aunque esté guardado.")
         }
-        return Nu9veEmptyState(verbatim: "\(title). \(detail)", systemImage: "externaldrive",
+        return Nu9veEmptyState(verbatimTitle: title, message: detail, systemImage: "externaldrive",
                                action: online ? Nu9veInlineAction("Analizar") { model.analyze() } : nil)
             .disabled(online && (model.storageRunning || model.analysisRunning))
     }

@@ -246,9 +246,8 @@ struct HomeLightsSection: View {
             @Bindable var session = session
             let d = session.draft
             VStack(alignment: .leading, spacing: 8) {
-                Nu9veSectionHeader(d.id == nil ? "Nuevo preset" : "Editar preset")
-                Text("Se guarda como look de la suite: lo ven Stalker y las demás apps.").font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Nu9veSectionHeader(d.id == nil ? "Nuevo preset" : "Editar preset",
+                                   subtitle: "Se guarda como look de la suite: lo ven Stalker y las demás apps.")
                 TextField("Nombre", text: $session.draft.title).textFieldStyle(.roundedBorder)
                 HStack {
                     ColorPicker("Color del botón", selection: Binding(

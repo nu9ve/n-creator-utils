@@ -183,10 +183,9 @@ struct SuiteLightsView: View {
 
     @ViewBuilder private func lookInspector(_ look: SuiteLightsLibrary.Look) -> some View {
         let own = editor.draft.own.contains { $0.id == look.id } && !editor.draft.looks.contains { $0.id == look.id }
-        Nu9veSectionHeader(own ? "Look de nüün" : "Look de la suite")
+        Nu9veSectionHeader(own ? "Look de nüün" : "Look de la suite",
+                           subtitle: own ? "Es propio de nüün (por ejemplo, una escena marcada como favorita en Inicio). Aquí sólo cambia si es favorito." : nil)
         if own {
-            Text("Es propio de nüün (por ejemplo, una escena marcada como favorita en Inicio). Aquí sólo cambia si es favorito.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(verbatim: look.title)
         } else {
             TextField("Nombre", text: Binding(get: { look.title }, set: { editor.draft.rename(look: look.id, to: $0) }))
