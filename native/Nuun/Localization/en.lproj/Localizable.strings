@@ -1996,7 +1996,7 @@
 "Avisos" = "Notices";
 "Callar la interfaz" = "Quiet the interface";
 "Callar todo" = "Quiet everything";
-"Cuando Stalker u otra app de la suite graba. Callar la interfaz deja sonar el fin de un trabajo largo y los avisos." = "When Stalker or another suite app records. Quiet the interface still lets the end of a long job and notices sound.";
+"Vale cuando graba cualquier app de la suite. Callar la interfaz deja sonar los resultados y los avisos." = "Applies when any suite app records. Quieting the interface still lets results and notices sound.";
 "Interfaz" = "Interface";
 "Los sonidos de la interfaz están encendidos" = "Interface sounds are on";
 "Mientras se graba" = "While recording";
@@ -2006,7 +2006,8 @@
 "Silenciar sonidos" = "Mute sounds";
 "Sonidos de interfaz" = "Interface sounds";
 "Volumen general" = "Master volume";
-"macOS tiene apagados los efectos de sonido de la interfaz (Ajustes del Sistema › Sonido), así que nüün calla aunque estén encendidos aquí." = "macOS has interface sound effects off (System Settings › Sound), so nüün stays quiet even if they are on here.";
+"macOS tiene apagados los efectos de sonido de la interfaz (Ajustes del Sistema › Sonido), así que %@ calla aunque estén encendidos aquí." = "macOS has interface sound effects off (System Settings › Sound), so %@ stays quiet even if they are on here.";
+"Este skin todavía no tiene voz: con él, %@ calla." = "This skin has no voice yet: with it, %@ stays quiet.";
 "%lld cambios sin guardar" = "%lld unsaved changes";
 "%lld luces" = "%lld lights";
 "1 luz" = "1 light";
@@ -2072,8 +2073,10 @@
 "Nota de voz sin texto" = "Voice note without text";
 "Grabada" = "Recorded";
 "Llegó a esta Mac" = "Reached this Mac";
-"Callar al reproducir" = "Quiet while playing";
-"Mientras suena una nota de voz en la Bandeja, la interfaz y los resultados callan." = "While a voice note plays in the Inbox, the interface and results stay quiet.";
+"Al reproducir o grabar" = "While playing or recording";
+"Callar" = "Stay quiet";
+"Háptica" = "Haptics";
+"Más información" = "More information";
 "otro dispositivo" = "another device";
 
 /* Ajustes › Cuenta: the key of the person's files and the notes of other devices (K4) */

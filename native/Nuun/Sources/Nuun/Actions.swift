@@ -1,6 +1,7 @@
 import Foundation
 import Nu9veAction
 import Nu9veActionProgress
+import Nu9veSoundUI
 import NuunCore
 import NuMacShell
 import SwiftUI
@@ -302,7 +303,7 @@ struct ActionBarIndicator: View {
                 }
                 if !NSApp.isActive { ended.forEach(model.notifyActionEnded) }
                 // nu9ve-sound-v1 §2: the end of a long action, once for all that ended now; a failure wins.
-                if !ended.isEmpty { NuunSounds.shared.actionsEnded(failed: ended.contains { $0.display == .failed }) }
+                if !ended.isEmpty { AppSounds.nuun.jobsEnded(failed: ended.contains { $0.display == .failed }) }
             }
     }
 }

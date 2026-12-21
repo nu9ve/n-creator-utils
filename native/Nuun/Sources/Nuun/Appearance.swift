@@ -3,7 +3,15 @@ import SwiftUI
 import Nu9veActionProgress
 import NuMacShell
 import NuunCore
+import Nu9veSoundUI
 import Nu9veTheme
+
+extension AppSounds {
+    /// nüün's interface sounds (nu9ve-sound-v1), by the core: the settings are the `sound` object of the Appearance
+    /// record (§7), and whether the first-sound line was shown stays per installation. Silent until the app attaches,
+    /// after QA.
+    static let nuun = AppSounds(source: .appearance(load: { NuunAppearance.load() }, save: { NuunAppearance.save($0) }))
+}
 
 /// nu9ve-theme-v1 §2: the common roles, resolved by `ThemeRoles` (pure, tested in Nu9veTheme), plus the
 /// skin's shapes and display type (§5–6). Backgrounds and window chrome derive from the same seed.
@@ -270,7 +278,11 @@ struct AppearanceSettings: View {
                     .font(.caption).foregroundStyle(palette.muted)
             }
             Divider()
-            SoundSettingsSection()
+            // nu9ve-sound-v1 §7, by the core. nüün has no haptic responses, so «Háptica» is not offered.
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Sonidos").font(palette.heading(.headline))
+                SoundSettingsRows(sounds: .nuun, appName: "nüün")
+            }
         }
         .onAppear(perform: readColor)
     }

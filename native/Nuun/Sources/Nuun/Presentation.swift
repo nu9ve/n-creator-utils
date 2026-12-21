@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Nu9veActionProgress
+import Nu9veSoundUI
 import NuMacShell
 import NuunCore
 
@@ -47,7 +48,7 @@ struct WindowRoot: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 3).background(Color.yellow)
                         .help(sandbox)
                 }
-                SoundNoticeLine { model.openSettings?("appearance") }
+                SoundNoticeLine(sounds: .nuun) { model.openSettings?("appearance") }
                 if noticeSurface == .main { WindowNotices(model: model) }
                 Group {
                     switch model.presentation {

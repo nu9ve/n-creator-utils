@@ -5,6 +5,8 @@ import NuunCore
 import Nu9veTheme
 import Nu9veRegistry
 import Nu9veCommands
+import Nu9veSound
+import Nu9veSoundUI
 import os
 
 private extension NSToolbarItem.Identifier {
@@ -84,7 +86,7 @@ private extension NSToolbarItem.Identifier {
         #endif
         publishInstalled()
         // nu9ve-sound-v1: after QA (which returned above), so captures never open audio.
-        NuunSounds.shared.attach()
+        AppSounds.nuun.attach()
         startController()
         if !CommandLine.arguments.contains("--background") { show() }
         model.mountChanged()
@@ -358,7 +360,7 @@ private extension NSToolbarItem.Identifier {
 
     @objc func settings() { openSettings("") }
     func openSettings(_ section: String) {
-        NuunSounds.shared.windowOpened()
+        AppSounds.nuun.play(SoundCue(.windowOpen))
         if !section.isEmpty { UserDefaults.standard.set(section, forKey: "settingsSection") }
         if settingsWindow == nil {
             let value = ShellWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -391,7 +393,7 @@ private extension NSToolbarItem.Identifier {
 
     /// macos-app-v1 §5: the app's own About, in its theme and skin, fixed size, never restored.
     @objc func showAbout() {
-        NuunSounds.shared.windowOpened()
+        AppSounds.nuun.play(SoundCue(.windowOpen))
         if aboutWindow == nil {
             let value = ShellWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 400), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             let title = String(localized: "Acerca de nüün")
@@ -485,7 +487,7 @@ private extension NSToolbarItem.Identifier {
                                        ingestLocked: model.ingestLocked)
         // nu9ve-sound-v1 §7: Silenciar says its state in the title, in the bar and in the status item's menu.
         if menuItem.action == #selector(toggleSounds) {
-            menuItem.title = NuunSounds.shared.muted ? String(localized: "Activar sonidos") : String(localized: "Silenciar sonidos")
+            menuItem.title = AppSounds.nuun.muted ? String(localized: "Activar sonidos") : String(localized: "Silenciar sonidos")
         }
         if let id = menuItem.representedObject as? String { return NuunCommands.enabled(id, in: state) }
         // The status item's menu has no ids: its «Cancelar operación» is the catalog's.
@@ -493,7 +495,7 @@ private extension NSToolbarItem.Identifier {
         return true
     }
     /// nu9ve-sound-v1 §7: durable, in the Appearance record.
-    @objc func toggleSounds() { NuunSounds.shared.toggleMuted() }
+    @objc func toggleSounds() { AppSounds.nuun.toggleMuted() }
     @objc func goRoute(_ sender: NSMenuItem) {
         switch sender.representedObject as? String {
         case "view.home": model.route = .home
