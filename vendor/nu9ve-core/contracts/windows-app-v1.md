@@ -125,6 +125,7 @@ Para lo que lanzan herramientas externas usa **alias MSIX con un solo rol permit
 ## 9. Paquete y distribución
 
 - **Debe:** MSIX con versión monotónica por build, para poder instalar encima. Mientras no haya firma real: certificado de desarrollo con un script para confiar en él (una vez, como administrador). Nunca un `.exe` sin firma.
+- **Debe:** un paquete sin firmar (para validar el manifiesto) sale en una carpeta aparte de los firmados, para que el Setup y el armado de la release, que toman el paquete más nuevo, nunca tomen uno sin firma. Los íconos y logos del paquete los genera la máquina que empaqueta, también en Windows ([nu9ve-icon-v1 §4](nu9ve-icon-v1.md#4-archivos)).
 - **Debe:** decidir y documentar dónde viven los datos. Lo que debe sobrevivir a desinstalar (la biblioteca) va en `%LOCALAPPDATA%\<App>` **sin virtualizar** (`unvirtualizedResources`). Lo que no debe heredarse (concesiones, tokens) va en `LocalState` del paquete, que Windows borra.
 - **Debe:** desinstalar quita tareas, helpers y StartupTask. Borrar la biblioteca es una acción explícita.
 - Tauri (curado) usa los instaladores de Tauri (NSIS/MSI). Esto también se documenta con firma, actualización y desinstalación.

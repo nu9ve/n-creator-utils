@@ -6,8 +6,11 @@
     python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py kyu --out build/icons
                                                                     desde la copia fijada de una app, al empaquetar
 
-Corre en macOS: usa rsvg-convert y magick (Homebrew), iconutil (del sistema), Pillow, fontTools y las
-fuentes OFL de brand/fonts.json. Ni el core ni las apps guardan lo generado: cada app fija el generador y lo
+En macOS usa rsvg-convert y magick (Homebrew), iconutil (del sistema), Pillow, fontTools y las fuentes OFL de
+brand/fonts.json, y escribe todo lo de nu9ve-icon-v1 §4. Fuera de macOS (Windows, Linux) rasteriza con resvg-py
+(pip, con ruedas para Windows) y Pillow, sin programas externos, y escribe lo que una app de Windows usa: los PNG,
+los SVG, app.ico por variante y los logos del MSIX; no el AppIcon.icns, los PDF de la marca ni las hojas de vista
+previa, que son de la Mac. Ni el core ni las apps guardan lo generado: cada app fija el generador y lo
 corre en su paso de empaquetado hacia una carpeta fuera de git, así que al volver a fijar el core su
 siguiente build sale con los íconos al día. Desde una copia fijada no escribe nada dentro de ella (pide
 --out, no deja __pycache__ y las fuentes van a la caché del usuario). Generar es determinista.
@@ -22,6 +25,7 @@ import sys
 import tempfile
 import zlib
 
+DARWIN = sys.platform == "darwin"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # sin __pycache__: en la copia fijada de una app sería un archivo de más
 sys.path.insert(0, HERE)  # con -I el directorio del script no está en sys.path
@@ -32,11 +36,12 @@ def require_modules():
     """Pillow y fontTools no vienen con Python: sin ellos, un mensaje claro en vez de una traza."""
     import importlib.util
 
-    missing = [package for module, package in (("PIL", "Pillow"), ("fontTools", "fontTools"))
-               if importlib.util.find_spec(module) is None]
+    needed = [("PIL", "Pillow"), ("fontTools", "fontTools")] + ([] if DARWIN else [("resvg_py", "resvg-py")])
+    missing = [package for module, package in needed if importlib.util.find_spec(module) is None]
     if missing:
+        pip = "python3 -m pip" if DARWIN or os.name != "nt" else "py -3 -m pip"
         sys.exit(f"make-icons: falta {' y '.join(missing)} en {sys.executable}. Instálalo en ese Python "
-                 f"(python3 -m pip install {' '.join(missing)}) o corre el script con el .venv de la app que lo tenga.")
+                 f"({pip} install {' '.join(missing)}) o corre el script con el .venv de la app que lo tenga.")
 
 
 require_modules()
@@ -47,6 +52,22 @@ BRAND = os.path.normpath(os.path.join(HERE, ".."))
 ICONS = os.path.join(BRAND, "icons")
 # La copia fijada de una app (vendor/nu9ve-core/brand) no se toca: ahí --out es obligatorio.
 VENDORED = os.sep + os.path.join("vendor", "nu9ve-core", "brand") in BRAND
+# Los logos del MSIX (windows-app-v1 §9), en <clave>/bender/msix/: el lado cuadrado o (ancho, alto) de cada uno. Una
+# loseta ancha lleva el ícono centrado al 60 % de su alto.
+MSIX_LOGOS = {
+    "Square44x44Logo.png": 44,
+    "Square44x44Logo.scale-200.png": 88,
+    "Square44x44Logo.targetsize-24_altform-unplated.png": 24,
+    "Square44x44Logo.targetsize-48_altform-unplated.png": 48,
+    "Square150x150Logo.png": 150,
+    "Square150x150Logo.scale-200.png": 300,
+    "StoreLogo.png": 50,
+    "Wide310x150Logo.png": (310, 150),
+    "Wide310x150Logo.scale-200.png": (620, 300),
+    "SplashScreen.png": (620, 300),
+}
+ICO_SIZES = (256, 64, 48, 32, 24, 16)
+TILE_BACKGROUND = None  # fondo de las losetas anchas, "#RRGGBB"; transparente por omisión (--tile-background)
 PNG_FLAGS = ["-define", "png:exclude-chunks=date,time", "-strip"]
 
 
@@ -57,21 +78,70 @@ def run(*cmd):
 
 
 def svg_to_png(svg, png, size):
-    run("rsvg-convert", "-w", str(size), "-h", str(size), svg, "-o", png)
+    if DARWIN:
+        run("rsvg-convert", "-w", str(size), "-h", str(size), svg, "-o", png)
+    else:
+        resvg(svg, png, width=size, height=size)
+
+
+def svg_to_png_height(svg, png, height):
+    """A una altura dada, con el ancho que dé su proporción (la marca, recortada a su borde)."""
+    if DARWIN:
+        run("rsvg-convert", "-h", str(height), svg, "-o", png)
+    else:
+        resvg(svg, png, height=height)
+
+
+def resvg(svg, png, width=None, height=None):
+    """Fuera de macOS: resvg-py, que devuelve los bytes del PNG. Sin fuentes del sistema: los SVG no tienen <text>
+    (§7), así que no hacen falta y el resultado no depende de la máquina."""
+    import resvg_py
+    with open(svg, encoding="utf-8") as f:
+        text = f.read()
+    data = resvg_py.svg_to_bytes(svg_string=text, width=width, height=height, skip_system_fonts=True)
+    if isinstance(data, list):  # alguna versión vieja devolvía una lista de enteros
+        data = bytes(data)
+    with open(png, "wb") as f:
+        f.write(data)
 
 
 def package(folder):
-    """AppIcon.icns (macOS) y app.ico (Windows) desde icon-1024.png."""
+    """AppIcon.icns (sólo en macOS) y app.ico (Windows) desde icon-1024.png."""
     src = os.path.join(folder, "icon-1024.png")
-    with tempfile.TemporaryDirectory() as tmp:
-        iconset = os.path.join(tmp, "AppIcon.iconset")
-        os.mkdir(iconset)
-        for size in (16, 32, 128, 256, 512):
-            for scale in (1, 2):
-                name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
-                run("magick", src, "-resize", f"{size*scale}x{size*scale}", *PNG_FLAGS, os.path.join(iconset, name))
-        run("iconutil", "-c", "icns", iconset, "-o", os.path.join(folder, "AppIcon.icns"))
-    run("magick", src, "-define", "icon:auto-resize=256,64,48,32,24,16", os.path.join(folder, "app.ico"))
+    if DARWIN:
+        with tempfile.TemporaryDirectory() as tmp:
+            iconset = os.path.join(tmp, "AppIcon.iconset")
+            os.mkdir(iconset)
+            for size in (16, 32, 128, 256, 512):
+                for scale in (1, 2):
+                    name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
+                    run("magick", src, "-resize", f"{size*scale}x{size*scale}", *PNG_FLAGS, os.path.join(iconset, name))
+            run("iconutil", "-c", "icns", iconset, "-o", os.path.join(folder, "AppIcon.icns"))
+        run("magick", src, "-define", "icon:auto-resize=" + ",".join(map(str, ICO_SIZES)), os.path.join(folder, "app.ico"))
+    else:
+        # Pillow guarda cada tamaño como PNG dentro del .ico (el formato de Vista en adelante), reducido con Lanczos.
+        from PIL import Image
+        with Image.open(src) as image:
+            image.convert("RGBA").save(os.path.join(folder, "app.ico"), sizes=[(s, s) for s in ICO_SIZES])
+
+
+def msix_logos(folder):
+    """Los logos del MSIX desde icon-1024.png del Bender, en <folder>/msix/: el ícono del paquete es el Bender (§6)."""
+    from PIL import Image
+    out = os.path.join(folder, "msix")
+    os.makedirs(out, exist_ok=True)
+    with Image.open(os.path.join(folder, "icon-1024.png")) as image:
+        icon = image.convert("RGBA")
+    for name, size in MSIX_LOGOS.items():
+        if isinstance(size, int):
+            logo = icon.resize((size, size), Image.Resampling.LANCZOS)
+        else:
+            width, height = size
+            fill = TILE_BACKGROUND or (0, 0, 0, 0)
+            logo = Image.new("RGBA", (width, height), fill)
+            side = int(height * 0.6)
+            logo.alpha_composite(icon.resize((side, side), Image.Resampling.LANCZOS), ((width - side) // 2, (height - side) // 2))
+        logo.save(os.path.join(out, name), optimize=False)
 
 
 def write(folder, name, svg, sizes):
@@ -91,6 +161,7 @@ def make_bender(key, accent, glyph):
     write(folder, "template", bender.icon(key, accent, glyph, "template"), [18, 36])
     make_mark(folder, bender.icon(key, accent, glyph, "mark"))
     package(folder)
+    msix_logos(folder)
 
 
 def make_mark(folder, svg):
@@ -111,12 +182,13 @@ def make_mark(folder, svg):
     path = os.path.join(folder, "mark.svg")
     with open(path, "w", encoding="utf-8") as f:
         f.write(svg + "\n")
-    write_mark_pdf(svg, path, os.path.join(folder, "mark.pdf"))
+    if DARWIN:  # los PDF son para Xcode y el bordado; sin rsvg-convert no hay PDF vectorial
+        write_mark_pdf(svg, path, os.path.join(folder, "mark.pdf"))
     write_stitch(svg, folder)
     for scale in (1, 2, 3):
         height = 20 * scale
         name = f"mark-20{'' if scale == 1 else f'@{scale}x'}.png"
-        run("rsvg-convert", "-h", str(height), path, "-o", os.path.join(folder, name))
+        svg_to_png_height(path, os.path.join(folder, name), height)
 
 
 STITCH_WIDTH_MM = 25    # el ancho de referencia de un bordado de pecho
@@ -143,7 +215,8 @@ def write_stitch(svg, folder):
     path = os.path.join(folder, "mark-stitch.svg")
     with open(path, "w", encoding="utf-8") as f:
         f.write(stitch)
-    run("rsvg-convert", "-f", "pdf", path, "-o", os.path.join(folder, "mark-stitch.pdf"))
+    if DARWIN:
+        run("rsvg-convert", "-f", "pdf", path, "-o", os.path.join(folder, "mark-stitch.pdf"))
 
 
 def write_mark_pdf(svg, path, pdf):
@@ -212,9 +285,10 @@ def sheet(variant, keys, out):
         "-background", "#1b1b20", "-colors", "256", *PNG_FLAGS, out)
 
 
-def main(only, out):
-    global ICONS
-    if VENDORED and os.path.abspath(out).startswith(BRAND):
+def main(only, out, tile_background=None):
+    global ICONS, TILE_BACKGROUND
+    TILE_BACKGROUND = tile_background
+    if VENDORED and os.path.normcase(os.path.abspath(out)).startswith(os.path.normcase(BRAND)):
         sys.exit("make-icons: desde la copia fijada de una app, --out va fuera de vendor/nu9ve-core (p. ej. build/icons)")
     ICONS = os.path.abspath(out)
     entries = bender.APPS + bender.MASTERS
@@ -223,7 +297,8 @@ def main(only, out):
     unknown = wanted - {e[0] for e in entries}
     if unknown:
         sys.exit(f"make-icons: no hay app {', '.join(sorted(unknown))}")
-    for tool in ("rsvg-convert", "magick", "iconutil"):
+    # Fuera de macOS no hace falta ningún programa: resvg-py y Pillow (require_modules) lo hacen todo.
+    for tool in ("rsvg-convert", "magick", "iconutil") if DARWIN else ():
         if shutil.which(tool) is None:
             sys.exit(f"make-icons: falta {tool} (rsvg-convert y magick con Homebrew; iconutil viene con macOS)")
     for key, _name, _bender_name, accent, glyph in entries:
@@ -233,7 +308,9 @@ def main(only, out):
         if key in drawers:
             make_original(key, drawers[key])
         print(f"{key}: listo")
-    if ICONS == os.path.join(BRAND, "icons") and not only:
+    if ICONS == os.path.join(BRAND, "icons") and not only and not DARWIN:
+        print("make-icons: las hojas de vista previa (brand/preview-*.png) se rehacen en la Mac, con rsvg-convert y magick")
+    elif ICONS == os.path.join(BRAND, "icons") and not only:
         keys = [e[0] for e in entries]
         sheet("bender", keys, os.path.join(BRAND, "preview-bender.png"))
         sheet("original", keys, os.path.join(BRAND, "preview-original.png"))
@@ -243,5 +320,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Genera los íconos de nu9ve-icon-v1.")
     parser.add_argument("apps", nargs="*", help="claves de las apps; ninguna = todas")
     parser.add_argument("--out", default=ICONS, help="carpeta de salida (por omisión brand/icons, fuera de git; obligatoria desde una copia fijada)")
+    parser.add_argument("--tile-background", default=None, metavar="#RRGGBB",
+                        help="fondo de las losetas anchas y la pantalla de inicio del MSIX (transparente por omisión)")
     args = parser.parse_args()
-    main(args.apps, args.out)
+    if args.tile_background is not None and not re.fullmatch(r"#[0-9A-Fa-f]{6}", args.tile_background):
+        sys.exit("make-icons: --tile-background espera un color #RRGGBB")
+    main(args.apps, args.out, args.tile_background)

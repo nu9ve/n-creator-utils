@@ -21,6 +21,11 @@ sha2 = "=0.10.9"
 # wait4 and getrusage for CPU time and peak RSS; sysctlbyname and uname for the machine.
 libc = "=0.2.191"
 
+[target.'cfg(windows)'.dependencies]
+# Resident memory and CPU time of a process (GetProcessMemoryInfo, GetProcessTimes). Already locked by
+# nu9ve-fs and nu9ve-json. MIT or Apache-2.0.
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
 [dev-dependencies]
 # Isolated logs for the tests.
 tempfile = "=3.27.0"

@@ -64,6 +64,16 @@ public sealed class ThemeService
         ("ToggleButtonBackgroundChecked", "accent"), ("ToggleButtonBackgroundCheckedPointerOver", "accent"), ("ToggleButtonBackgroundCheckedPressed", "accent"),
         ("ToggleButtonForegroundChecked", "onAccent"), ("ToggleButtonForegroundCheckedPointerOver", "onAccent"), ("ToggleButtonForegroundCheckedPressed", "onAccent"),
         ("ToggleButtonBorderBrushChecked", "accent"), ("SelectorBarItemPillFill", "accent"), ("NavigationViewSelectionIndicatorForeground", "accent"),
+        // Check boxes and radio buttons, for the same reason.
+        ("CheckBoxCheckBackgroundFillChecked", "accent"), ("CheckBoxCheckBackgroundFillCheckedPointerOver", "accent"), ("CheckBoxCheckBackgroundFillCheckedPressed", "accent"),
+        ("CheckBoxCheckBackgroundStrokeChecked", "accent"), ("CheckBoxCheckBackgroundStrokeCheckedPointerOver", "accent"), ("CheckBoxCheckBackgroundStrokeCheckedPressed", "accent"),
+        ("CheckBoxCheckGlyphForegroundChecked", "onAccent"), ("CheckBoxCheckGlyphForegroundCheckedPointerOver", "onAccent"), ("CheckBoxCheckGlyphForegroundCheckedPressed", "onAccent"),
+        ("CheckBoxCheckBackgroundFillIndeterminate", "accent"), ("CheckBoxCheckBackgroundFillIndeterminatePointerOver", "accent"), ("CheckBoxCheckBackgroundFillIndeterminatePressed", "accent"),
+        ("CheckBoxCheckBackgroundStrokeIndeterminate", "accent"), ("CheckBoxCheckBackgroundStrokeIndeterminatePointerOver", "accent"), ("CheckBoxCheckBackgroundStrokeIndeterminatePressed", "accent"),
+        ("CheckBoxCheckGlyphForegroundIndeterminate", "onAccent"), ("CheckBoxCheckGlyphForegroundIndeterminatePointerOver", "onAccent"), ("CheckBoxCheckGlyphForegroundIndeterminatePressed", "onAccent"),
+        ("RadioButtonOuterEllipseCheckedFill", "accent"), ("RadioButtonOuterEllipseCheckedFillPointerOver", "accent"), ("RadioButtonOuterEllipseCheckedFillPressed", "accent"),
+        ("RadioButtonOuterEllipseCheckedStroke", "accent"), ("RadioButtonOuterEllipseCheckedStrokePointerOver", "accent"), ("RadioButtonOuterEllipseCheckedStrokePressed", "accent"),
+        ("RadioButtonCheckGlyphFill", "onAccent"), ("RadioButtonCheckGlyphFillPointerOver", "onAccent"), ("RadioButtonCheckGlyphFillPressed", "onAccent"),
     ];
 
     ThemeService()

@@ -497,7 +497,12 @@ fn where_is(path: &Path) -> Value {
             .ok()
             .and_then(|b| nu9ve_volumes::marker::parse_marker(&b).ok());
         if let Some(marker) = marker {
-            return json!({"volume_id": marker["volume_id"], "path": rest.to_string_lossy()});
+            // The path inside the disk is the same from any system: its names joined with `/`.
+            let names: Vec<_> = rest
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect();
+            return json!({"volume_id": marker["volume_id"], "path": names.join("/")});
         }
     }
     json!({"volume_id": null, "path": path.to_string_lossy()})

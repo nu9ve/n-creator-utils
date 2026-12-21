@@ -218,8 +218,9 @@ fn files_that_changed_or_leave_the_root_are_refused() {
 
 #[test]
 fn modified_times_and_frames() {
-    let t = std::time::UNIX_EPOCH + std::time::Duration::new(1_797_588_000, 123_456_789);
-    assert_eq!(modified_text(t), "2026-12-18T10:00:00.123456789Z");
+    // Whole 100 ns: Windows keeps a SystemTime in 100 ns intervals and would drop the last two digits.
+    let t = std::time::UNIX_EPOCH + std::time::Duration::new(1_797_588_000, 123_456_700);
+    assert_eq!(modified_text(t), "2026-12-18T10:00:00.123456700Z");
     assert_eq!(utc_text(0), "1970-01-01T00:00:00Z");
     assert_eq!(utc_text(951_782_400), "2000-02-29T00:00:00Z");
     let mut buf = Vec::new();

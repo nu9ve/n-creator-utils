@@ -5,6 +5,8 @@ use nu9ve_probe::{
     DEFAULT_ENTRIES, ProbeError, ffprobe_binary, probe, probe_facts, probe_facts_lenient,
 };
 use std::path::{Path, PathBuf};
+#[cfg_attr(not(unix), allow(unused_imports))]
+// `Instant`: sólo las pruebas con scripts de Unix.
 use std::time::{Duration, Instant};
 
 fn scratch(name: &str) -> PathBuf {

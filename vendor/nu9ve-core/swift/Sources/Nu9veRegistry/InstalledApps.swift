@@ -142,7 +142,9 @@ public enum InstalledApps {
         return .success(URL(fileURLWithPath: engine))
     }
 
-    static func signatureProblem(bundle: String, team: String) -> String? {
+    /// §10.4: why the code at `bundle` (a bundle or an executable) has no valid signature of `team`, strict and with
+    /// its resources: `signature_invalid`, `team_mismatch` or nil. It reads all of it: not on the main actor.
+    public static func signatureProblem(bundle: String, team: String) -> String? {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: bundle) as CFURL, [], &code) == errSecSuccess,
               let code else { return "signature_invalid" }

@@ -1,17 +1,22 @@
 import Nu9veTheme
 import SwiftUI
 
-/// What a banner says: an error, a warning, information or an action that went well (nu9ve-theme-v1 §8, «Avisos»).
+/// What a banner says: an error, a warning, information, an action that went well or something still loading
+/// (nu9ve-theme-v1 §8, «Avisos»).
 public enum Nu9veBannerRole: String, CaseIterable, Sendable {
     case danger, warning, info, success
+    /// What the view waits for, in the place where it will be. Neutral: loading is not a state of the content.
+    case loading
 
-    /// The icon: a different shape per role, so the role never depends on color alone.
+    /// The icon: a different shape per role, so the role never depends on color alone. `loading` draws the system's
+    /// spinner instead; its symbol is for a place that cannot move.
     public var symbol: String {
         switch self {
         case .danger: "xmark.octagon.fill"
         case .warning: "exclamationmark.triangle.fill"
         case .info: "info.circle.fill"
         case .success: "checkmark.circle.fill"
+        case .loading: "hourglass"
         }
     }
 
@@ -22,6 +27,7 @@ public enum Nu9veBannerRole: String, CaseIterable, Sendable {
         case .warning: "Aviso"
         case .info: "Información"
         case .success: "Hecho"
+        case .loading: "Cargando"
         }
     }
 
@@ -32,6 +38,7 @@ public enum Nu9veBannerRole: String, CaseIterable, Sendable {
         case .warning: (c.warning, c.warningSoft)
         case .info: (c.info, c.infoSoft)
         case .success: (c.success, c.successSoft)
+        case .loading: (c.muted, c.raised)
         }
     }
 }
@@ -47,10 +54,10 @@ public struct Nu9veInlineAction {
     }
 }
 
-/// An error, warning, information or success banner drawn by its skin, with an optional action and close.
+/// An error, warning, information, success or loading banner drawn by its skin, with an optional action and close.
 ///
 /// The message is selectable and wraps; the icon changes shape by role; VoiceOver reads «Error: <message>» and
-/// then the action and the close as buttons.
+/// then the action and the close as buttons. `loading` has a spinner for an icon and its message in `muted`.
 ///
 /// - Cristal: the role's soft background in the skin's radius with a 1 pt line of the role at 35 %.
 /// - Macintosh: `surface` with a 1 pt `ink` border and the period's hard 2 pt shadow.
@@ -79,8 +86,12 @@ public struct Nu9veBanner: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: role.symbol).foregroundStyle(tone.text).accessibilityHidden(true)
-                Text(verbatim: message).font(.callout).foregroundStyle(c.ink)
+                if role == .loading {
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                } else {
+                    Image(systemName: role.symbol).foregroundStyle(tone.text).accessibilityHidden(true)
+                }
+                Text(verbatim: message).font(.callout).foregroundStyle(role == .loading ? c.muted : c.ink)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .ignore)

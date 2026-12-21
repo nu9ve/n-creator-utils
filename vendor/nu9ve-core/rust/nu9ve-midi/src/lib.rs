@@ -21,6 +21,8 @@ pub mod pickup;
 pub mod port;
 pub mod profile;
 pub mod reader;
+#[cfg(windows)]
+pub mod winmm;
 
 pub use class::{
     CatalogArgument, CatalogItem, ClassEntry, ClassMapping, DISCOVERED, DeviceClass, Discovery,

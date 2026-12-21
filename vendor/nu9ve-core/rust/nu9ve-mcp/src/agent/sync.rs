@@ -22,6 +22,7 @@ pub const EVERY: Duration = Duration::from_secs(15 * 60);
 /// More than this between the wall clock and the monotonic one is a sleep.
 const SLEEP_GAP: Duration = Duration::from_secs(60);
 /// The notice an app listens to: a replica changed; reread. No object, no data.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // Sólo lo publica macOS.
 pub const NOTICE: &str = "app.nu9ve.items.changed";
 
 /// Why a pass runs, for the log and for `cloud_sync_state`.

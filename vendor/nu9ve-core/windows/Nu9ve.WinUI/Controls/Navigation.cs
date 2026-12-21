@@ -51,6 +51,23 @@ public sealed partial class NuNavigationTabs : UserControl
 
     public string? SelectedId { get => (string?)GetValue(SelectedIdProperty); set => SetValue(SelectedIdProperty, value); }
 
+    /// <summary>
+    /// True on a period caption 32 high: the capsule and its tabs lose padding so they fit in it
+    /// (<see cref="PeriodWindowBar.CaptionControlHeight"/>). <see cref="PeriodWindowBar"/> sets it for its navigation.
+    /// </summary>
+    public bool OnCaption
+    {
+        get => onCaption;
+        set
+        {
+            if (onCaption == value) return;
+            onCaption = value;
+            capsule.Padding = new Thickness(value ? 1 : 3);
+            Build();
+        }
+    }
+    bool onCaption;
+
     /// <summary>The id chosen by the person (not raised when the app sets <see cref="SelectedId"/>).</summary>
     public event EventHandler<string>? SelectionChanged;
 
@@ -85,7 +102,7 @@ public sealed partial class NuNavigationTabs : UserControl
             var toggle = new NuToggle
             {
                 Navigation = true, Content = content, IsChecked = item.Id == SelectedId, Tag = item.Id,
-                Padding = new Thickness(10, 4, 10, 4), MinHeight = 26,
+                Padding = onCaption ? new Thickness(10, 1, 10, 1) : new Thickness(10, 4, 10, 4), MinHeight = onCaption ? 22 : 26,
             };
             if (item.AccessKey is not null) toggle.AccessKey = item.AccessKey;
             AutomationProperties.SetName(toggle, string.IsNullOrEmpty(item.Badge) ? item.Title : $"{item.Title}, {item.Badge}");
@@ -290,6 +307,7 @@ public sealed partial class PeriodWindowBar : Grid
         TitleBar.LeftHeader = brandPlate;
         TitleBar.Resources.Remove("TitleBarExpandedHeight");
         TitleBar.ClearValue(HeightProperty);
+        if (navigation is NuNavigationTabs tabs) tabs.OnCaption = OnPeriodCaption;
 
         if (TwoRows)
         {

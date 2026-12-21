@@ -79,7 +79,12 @@ pub fn append(path: &Path, run: &Value) -> io::Result<()> {
         ));
     }
     line.push('\n');
-    let mut file = OpenOptions::new().append(true).create(true).open(path)?;
+    // Read access too: Windows locks only a handle that can read or write data, and append alone cannot.
+    let mut file = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(path)?;
     nu9ve_fs::lock(&file, LockMode::Exclusive, Duration::from_secs(10))?;
     let written = file.write(line.as_bytes())?;
     if written != line.len() {

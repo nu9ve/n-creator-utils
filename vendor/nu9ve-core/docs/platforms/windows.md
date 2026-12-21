@@ -65,7 +65,8 @@ flowchart TB
 
 - **`TitleBar` de Windows App SDK** con `ExtendsContentIntoTitleBar`. Los botones del sistema quedan a la derecha (minimizar, maximizar con Snap Layouts, cerrar); la app nunca los dibuja.
 - `PeriodWindowBar` (de `Nu9ve.WinUI`) arma la barra: la franja de época detrás de la `TitleBar`, la marca y el nombre en `LeftHeader`, la navegación (`NuNavigationTabs`) en `Content` y las acciones en `RightHeader`. Con un skin de época que lleva franja de título (Macintosh, Windows 9x), la navegación y las acciones bajan a una segunda fila, igual que `SkinWindowBar` en Mac: la navegación no se lee sobre rayas ni sobre un degradado. `SingleRow` deja todo en la franja, como la barra de una fila del tema §8.
-- **Franja de época** (`SkinCaption`) detrás de la `TitleBar`: degradado con el color del usuario (Windows 9x), rayas con caja blanca en el título (Macintosh), dintel (Gótico), regla de fósforo (Terminal). Los botones del sistema se tiñen para leerse encima (`WindowChrome.TintCaptionButtons`); en alto contraste se liberan.
+- **Franja de época** (`SkinCaption`) detrás de la `TitleBar`: degradado con el color del usuario (Windows 9x), rayas con caja blanca en el título (Macintosh), dintel (Gótico), regla de fósforo (Terminal). Los botones del sistema se tiñen para leerse encima (`WindowChrome.TintCaptionButtons`); en alto contraste se liberan. Una ventana secundaria sin `ExtendsContentIntoTitleBar` conserva la barra del sistema, que ignora la transparencia: ahí `WindowChrome.Apply` le da el canvas y la tinta del tema en colores opacos.
+- **Navegación centrada** (`NuWindowCentered`): se centra en la ventana mientras quepa; al estrecharse deja el centro antes que recortarse. Sobre la franja de 32, `NuNavigationTabs.OnCaption` le quita relleno para que quepa.
 - **Esquinas:** Cristal conserva las redondeadas de Windows 11; los skins de época piden `DWMWCP_DONOTROUND`. **Fondo:** Mica sólo en Cristal y con «Efectos de transparencia» activo; si no, canvas sólido.
 - **Modos:** mismos tamaños que Mac en DIPs (440×700, 780×820, 1180×900), escalados por `RasterizationScale` y encajados en el área de trabajo del monitor. Compacto queda siempre encima, como en Mac.
 - La barra cede por pasos con una regla pura probada (`TitleBarFit`): primero los discos, luego el subtítulo, luego las etiquetas de navegación (quedan iconos con nombre accesible).
@@ -95,6 +96,10 @@ flowchart TB
 | Pruebas | Contra el motor real en raíces temporales | Transporte con flujos en memoria; contrato real pendiente hasta portar volúmenes |
 
 - La app de Windows **presenta y pide**; no recalcula planes, copias ni limpieza.
+- **Piezas de Rust para un motor en Windows** (desde el 2026-12-20, escritas en el PC; las pruebas de Windows todavía no se han corrido):
+  - `nu9ve_ipc::pipe` sirve y llama a un named pipe con las reglas de [motor §9](../../contracts/nu9ve-engine-v1.md#9-seguridad-sólo-local-sólo-el-usuario), tomadas de `pipe.rs` de nove: un nombre nuevo en cada arranque, `FILE_FLAG_FIRST_PIPE_INSTANCE`, una DACL sólo del usuario, `PIPE_REJECT_REMOTE_CLIENTS`, el usuario del cliente comprobado y siempre una instancia escuchando. El motor pasa un `handler` de bytes a bytes; su cola y el `engine_busy` siguen siendo suyos. Cómo se usa: [rust/README.md](../../rust/README.md#registro-y-nu9ve-mcp).
+  - `nu9ve_midi::winmm::WinMidi` es el `MidiSystem` de Windows, por WinMM, con la misma API que `CoreMidi` ([nu9ve-midi](../../rust/nu9ve-midi/README.md#abrir-el-aparato)).
+  - Las dos usan `windows-sys` 0.61.2, ya fijado por `nu9ve-fs`, `nu9ve-json` y `nu9ve-volumes`: no hay licencias nuevas.
 - Una maqueta (`FixtureEngine`) tiene la forma del motor real (copiada de `_snapshot`, `source_cards`/`card_hint` y `recipe`), usa nombres `-DEMO` y lo dice en pantalla. Nunca toca un disco.
 
 ## 8. Datos, QA y diagnóstico
@@ -108,8 +113,8 @@ flowchart TB
 | `qa-skins.ps1` | Cada skin × página (y compacto) con raíz de QA temporal; par de `--qa-skins` de Mac | nuevo |
 | `capture-window.ps1` | Captura con `PrintWindow` (sirve con WinUI y ventanas tapadas) | nove |
 | `ui-invoke.ps1` | Recorrer e invocar por UI Automation, el árbol de Narrador | nove |
-| `make-icons.ps1` | `.ico` y logos del MSIX desde vectores, mismo dibujo que `media_icon.swift` | nove (escritor de .ico) |
-| `package-msix.ps1` | `-NoSign` empaqueta y valida el manifiesto | nove |
+| `make-icons.ps1` | `-App <clave>`: corre el generador de `brand/` en el PC (`py -3 -I`) y deja `app.ico` por variante y los logos del MSIX; `-Source <png>`: lo mismo desde otro PNG, con System.Drawing | nove (escritor de .ico) |
+| `package-msix.ps1` | `-NoSign` empaqueta en `dist\windows\unsigned\` y valida el manifiesto; `-Identity` sube la revisión sobre la instalada; comprueba los `Assets\…` del manifiesto antes de `makeappx` | nove |
 
 ## 9. Paquete e instalador con identidad
 
@@ -125,6 +130,18 @@ flowchart TB
 - Cada app elige su forma según su identidad ([tema §7](../../contracts/nu9ve-theme-v1.md#7-identidad-de-cada-app)), sin marcas protegidas. Propuestas por decidir: nove con la vela latina o la rosa de los vientos; curado con un disco o un cassette; kyu con el visor de una cámara.
 - Tauri (curado) usa NSIS: icono, cabecera, barra lateral, idiomas y plantilla propia. Ver [curado/docs/SUITE-WINDOWS.md](https://github.com/nu9ve/curado/blob/main/docs/SUITE-WINDOWS.md).
 - El tema de un instalador NSIS (paleta y tipografía por defines, alto contraste, la app abierta no se cierra a la fuerza, `/DEMO`) está en [`windows/installer`](../../windows/installer/README.md), con un ejemplo que compila cada macro. Entra en una plantilla de Tauri por su ranura `installerHooks`.
+
+### Piezas comunes del Setup y scripts
+
+Lo que nüün y nove repetían vive en el core desde el 2026-12-20: las piezas del Setup en `Nu9ve.WinUI.Setup` (argumentos con `--demo` y rechazo de lo desconocido, identidad leída del manifiesto, errores en palabras con el nombre de la app como parámetro, `PackageInstaller`, `ShapedWindow`, `QuietConsole` y la vista previa de skins sin guardar) y los scripts en `scripts/windows/` (`package-msix`, `trust-dev-cert`, `make-icons`, `release`, `capture-window`, `ui-invoke`, `qa-skins`). Qué hace cada uno y cómo se llama: [windows/README.md](../../windows/README.md#setup-con-identidad-nu9vewinuisetup).
+
+- **Centrar una vez.** `ShapedWindow.Apply` centra la ventana y se llama al cargar; al cambiar de escala (`XamlRoot.Changed`, que también llega al minimizar y restaurar) se llama `ShapedWindow.Reshape`, que rehace tamaño y región sin moverla de donde la dejó la persona.
+- **Borde de DWM.** Una ventana recortada con `SetWindowRgn` conserva en Windows 11 un borde de 1 px redondeado en su rectángulo, fuera de la región. `ShapedWindow.Apply` y `Reshape` piden `DWMWA_BORDER_COLOR` (34) = `DWMWA_COLOR_NONE` (`0xFFFFFFFE`) y `DWMWA_WINDOW_CORNER_PREFERENCE` (33) = `DWMWCP_DONOTROUND`. Visto en nove; nüün no lo tenía.
+- **Los `.ps1` en UTF-8 con BOM.** Windows PowerShell 5.1 lee un archivo sin BOM con la página de códigos del sistema y rompe los acentos de los mensajes.
+- **Un certificado para la suite.** `CN=nu9ve dev (local)`, exportado como `nu9ve-dev.cer`: se confía una vez por equipo, no una por app.
+- **Sin firmar, aparte.** `package-msix.ps1 -NoSign` deja el paquete en `<Dist>\unsigned\`: el Setup (`SetupArguments.PackageBeside`) y `release.ps1` toman el `.msix` más nuevo de `<Dist>` y nunca deben tomar uno sin firma.
+- **Íconos en el PC.** `brand/scripts/make-icons.py` corre en Windows con Pillow, fontTools y `resvg-py` ([nu9ve-icon-v1 §8](../../contracts/nu9ve-icon-v1.md#8-regenerar)); el paso de empaquetado de la app lo llama con `make-icons.ps1 -App <clave>` y pasa `<salida>\<clave>\bender\msix` a `-Assets` y `<salida>\<clave>` a `-Icons`. Las fuentes se bajan a `%LOCALAPPDATA%\nu9ve\brand-fonts`.
+- **Pendiente.** Las reglas puras viven en `Nu9ve.WinUI/Setup` y se prueban enlazadas desde `Nu9ve.Setup.Tests`; podrían mudarse a `Nu9ve.Core.Portable/Shell` en un cambio propio. `ThemeService.Preview` (recalcular sin escribir `theme.json`) sigue propuesta: `SetupThemePreview` usa el rodeo de apuntar `Storage` a una carpeta inexistente. Sin probar: la ventana con forma de la base en un Setup, `Reshape` al pasar a otro monitor, la instalación con un paquete firmado, el paso de UAC, Narrador escuchado y alto contraste; el generador de `brand/` en Windows con `resvg-py` (escrito, sin correr todavía).
 
 ## 10. Aprendizajes con evidencia
 
@@ -162,4 +179,12 @@ flowchart TB
 
 - nüün: motor en Windows (adaptador de volúmenes, runtime de Python empaquetado), contrato contra `media/service.py` real, firma e instalación del MSIX, Setup con un paquete real, recordar el marco por modo, tema de `TextBox`/`ComboBox` en skins de época, fuentes OFL, sonidos de tema, capa de badges con Ctrl/Shift, inglés.
 - Alto contraste, escala 125/150/200 % y Narrador escuchado: **no** revisados a mano en nüün.
+- `nu9ve-ipc` y `nu9ve-midi` en Windows: **pruebas y clippy pasan en el PC** (2026-12-20; el named pipe con 7 pruebas sobre pipes reales). Falta probar WinMM con un aparato real (SysEx largo, luces, enchufar y desenchufar). La vida de un registro en Windows está escrita y sin verificar con cargo: `process` lee la hora de inicio con `GetProcessTimes` y `runs_as_current_user` compara el SID del proceso con el del usuario, así que un registro de este usuario ya puede estar vivo ahí. En la Mac hay que pasar clippy y las pruebas de los dos crates para confirmar que la parte de Unix no cambió (`client.rs` sólo sumó la rama de Windows; `is_live` pasa por `runs_as_current_user`, que en Unix es la misma comparación de uid).
+- **El workspace de Rust en Windows** (2026-12-20): `cargo clippy --workspace --all-targets -- -D warnings` pasa. Los 12 fallos de `cargo test --workspace` por supuestos de Unix están arreglados en el código, **sin verificar todavía con cargo en el PC**:
+  - `nu9ve-bench`: `process_sample` mide en Windows (`GetProcessMemoryInfo` y `GetProcessTimes`), y `append` abre el registro también para leer, porque Windows sólo pone candado a un manejador que lee o escribe datos.
+  - `nu9ve-items`: `rebuild` de una réplica suelta `writer.lock` justo antes del cambio de carpetas, porque Windows no renombra una carpeta con un archivo abierto dentro; la réplica tiene un solo escritor (§3.2).
+  - `nu9ve-link`: la prueba de `modified_text` usa centenas de ns, lo que guarda el reloj de Windows.
+  - `nu9ve-mcp`: la ruta dentro de un disco (`where`) junta sus nombres con `/` en todos los sistemas, y la prueba del plist compara la ruta del log como la une el sistema.
+  - `nu9ve-recording` y `nu9ve-surface`: la hora de inicio y el usuario de un proceso vienen de `nu9ve-ipc` (arriba).
+  - En la Mac hay que pasar clippy y las pruebas de `nu9ve-bench`, `nu9ve-items`, `nu9ve-link`, `nu9ve-mcp`, `nu9ve-recording`, `nu9ve-surface` y `nu9ve-ipc`, para confirmar que la parte de Unix no cambió.
 - Motor de nüün en Windows: ver [¿Pasar el motor a Rust?](https://github.com/nu9ve/n-creator-utils/blob/master/docs/platforms/rust-engine.md) para la opción de un motor común; MCP de cada app: [nu9ve-mcp-v1](../../contracts/nu9ve-mcp-v1.md).

@@ -1,5 +1,7 @@
 //! `nu9ve agent` end to end: two QA agents (two machines) share one exchange folder in a temporary
 //! directory. Nothing touches the person's device, keychain, engines or folders.
+// Los casos que arrancan el agente son de Unix (socket); en Windows sólo compilan los ayudantes.
+#![cfg_attr(not(unix), allow(unused_imports, dead_code))]
 
 #[cfg(unix)]
 mod common;
@@ -335,6 +337,14 @@ fn install_update_and_uninstall_in_qa_never_touch_identity_or_startup() {
     let absent = run(&["state"]);
     assert_eq!(absent["state"], "absent");
     assert_eq!(absent["action"], "install");
+    let auto = run(&["install", "--by", "una-app", "--auto"]);
+    assert_eq!(
+        (auto["auto"].as_str(), auto["action"].as_str()),
+        (Some("qa"), Some("keep")),
+        "QA is never offered nor installed by itself"
+    );
+    assert_eq!(auto["bundled"]["version"], version);
+    assert!(!agent_json.exists());
 
     let installed = run(&["install", "--by", "una-app"]);
     assert_eq!(installed["action"], "install");

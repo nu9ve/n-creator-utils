@@ -60,7 +60,7 @@ Un instalador trae una versión `(v, build)` y encuentra la instalada `(i, build
 
 Decisión del usuario del 2026-11-29: el agente se pone al día solo cuando una app oficial de la suite trae uno más nuevo. No hay red ni servidor de versiones: el agente nuevo llega con la build de una app, y la primera que se abra lo instala.
 
-Una app corre, al arrancar y sin preguntar, `nu9ve agent install --by <app> --auto` con el binario que trae. Es ese binario el que decide, con todas estas condiciones, en este orden. La primera que falla da el motivo y deja el agente como estaba:
+Una app corre, al arrancar y sin preguntar, `nu9ve agent install --by <app> --auto` con el binario que trae. Es ese binario el que decide, con todas estas condiciones, en este orden (sin agente instalado, las 4 a 7 van antes de la 2, [§3.2](#32-ofrecerlo-al-primer-uso-versión-menor-del-2026-12-14)). La primera que falla da el motivo y deja el agente como estaba:
 
 | # | Condición | Si no, `auto` |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Si pasan las siete, `auto` es `update` y se instala exactamente como en §4: cop
 - **En Windows**, `auto` es `unsupported` hasta que la suite tenga certificado de firma: sigue «Actualizar» en Ajustes.
 - **El instalador propio** (§8, punto 2) no usa `--auto`: lo corre la persona, que ya eligió.
 
-### 3.2 Ofrecerlo al primer uso (versión menor del 2026-12-14, por implementar)
+### 3.2 Ofrecerlo al primer uso (versión menor del 2026-12-14)
 
 Decisión del usuario del 2026-12-14 (§8, punto 5): da igual qué app de la suite se instale primero, o si es la única; con ella la persona debe poder tener las funciones del agente (la cuenta, sus otras máquinas, el MCP, el controlador y las luces) sin saber que existe otra app que lo instala. Antes, sólo lo instalaba desde Ajustes la app que lo traía, y una máquina con otras apps de la suite quedaba sin agente sin que nadie lo dijera.
 
@@ -91,15 +91,15 @@ Decisión del usuario del 2026-12-14 (§8, punto 5): da igual qué app de la sui
   - **Qué habilita, en palabras de la persona:** la lista común (entrar con tu cuenta y ver tus máquinas; que tus otras Macs sepan qué tiene ésta; que Claude u otro asistente use tus apps por MCP; el controlador y las luces) más, primero, lo que habilita en **esta** app (por ejemplo, «Ajustes › Cuenta y Otras máquinas»).
   - **Qué instala y qué no:** un servicio pequeño que corre al iniciar sesión, uno por máquina y compartido por todas las apps de la suite; no sube nada a ningún lado sin que entres con tu cuenta; se quita desde Ajustes de cualquier app.
   - **Por qué pide permisos, si los pide después:** el sistema puede avisar «Se agregó un elemento de inicio de sesión» (macOS) o pedir Accesibilidad para los atajos de la página de la suite; la hoja lo dice antes, para que no sorprenda.
-  - **Botones:** **«Activar»**, el principal y el que responde a Return, y «Ahora no». Nada se instala si se cierra la hoja sin elegir.
+  - **Botones:** **«Activar»**, el principal y el que responde a Return, y «Ahora no». Nada se instala si se cierra la hoja sin elegir; sin respuesta, se vuelve a mostrar en el siguiente arranque.
 - **Debe:** «Activar» corre `nu9ve agent install --by <app>` con el binario que trae y, al terminar, dice «Listo: las funciones de la suite están activas en esta Mac» o el motivo si falló, sin otra hoja. Después se comporta como `running` (§5).
 - **Debe:** «Ahora no» se recuerda **por app y por máquina** (en las preferencias de la app): esa app no vuelve a mostrar la hoja al arrancar. Sigue «Instalar el agente» en Ajustes, sin aviso que interrumpa.
-- **Debe:** si la persona pide algo que necesita el agente (Ajustes › Cuenta, Otras máquinas, una acción del controlador), la app ofrece instalarlo **ahí**, con la misma explicación corta y el mismo «Activar», aunque antes haya dicho «Ahora no». Nunca un error seco ni un botón que no hace nada.
-- **Debe:** la hoja no aparece en QA (`NU9VE_AGENT_DIR`), en una build de desarrollo fuera de Aplicaciones, en un DMG montado ni sin la firma de la suite: las mismas condiciones 4 a 7 de §3.1. Desde el agente 0.11.0, `--auto` las comprueba **antes** de la 2, así que `ask_install` sólo llega a una app oficial e instalada; con un agente anterior, la app lo comprueba ella misma antes de mostrar la hoja.
+- **Debe:** si la persona pide algo que necesita el agente (Ajustes › Cuenta, Otras máquinas, una acción del controlador), la app ofrece instalarlo **ahí**, con la misma explicación corta y el mismo «Activar», aunque antes haya dicho «Ahora no». Nunca un error seco ni un botón que no hace nada: si esta copia de la app no puede instalarlo (condiciones 4 a 7 de §3.1), dice por qué y qué hacer, sin «Activar».
+- **Debe:** la hoja no aparece al arrancar en QA (`NU9VE_AGENT_DIR`), en una build de desarrollo fuera de Aplicaciones, en un DMG montado ni sin la firma de la suite: las mismas condiciones 4 a 7 de §3.1. Desde el agente 0.15.0, `--auto` las comprueba **antes** de la 2 cuando no hay agente, así que `ask_install` sólo llega a una app oficial e instalada; con un agente anterior, la app lo comprueba ella misma antes de mostrar la hoja.
 - **Debe:** si otra app ya lo instaló, no hay hoja: `--auto` da `keep` o `update`.
 - **La cuenta:** el agente que traen las apps es `public` y no lleva el módulo `nu9ve-cloud` (§5.2). Mientras no haya una compilación `cloud` que se distribuya, la sección Cuenta dice que falta y cómo tenerla; cuando la haya, la hoja la instala con el agente.
-- **Conviene:** una pieza común, `Nu9veAgentOffer` en Swift (y su par en WinUI), con la hoja, el texto común en español e inglés, el recuerdo de «Ahora no» y la oferta en contexto. Cada app sólo pasa su línea de «qué habilita aquí». Así todas se ven y se comportan igual.
-- **En Windows,** lo mismo, con la tarea programada en lugar del LaunchAgent, en cuanto `install` sea compatible allá.
+- **Conviene:** la pieza común, `Nu9veAgentOffer` en [Swift](../swift/README.md#nu9veagentoffer-ofrecer-el-agente) (su par en WinUI está por implementar), con la hoja, el texto común en español e inglés, el recuerdo de «Ahora no» y la oferta en contexto. Cada app sólo pasa su nombre y su línea de «qué habilita aquí». Con un agente `public`, la línea de la cuenta dice que su módulo se instala aparte. Así todas se ven y se comportan igual.
+- **En Windows,** lo mismo, con la tarea programada en lugar del LaunchAgent, en cuanto `install` sea compatible allá: por implementar.
 
 ## 4. Instalar, actualizar, quitar
 
@@ -172,7 +172,8 @@ Reglas:
 - **Errores** (`code` del error del motor): `invalid_params`, `not_logged_in`, `device_revoked`, `cloud_unreachable` (sin red o sin respuesta en 60 s), `auth_error` (el servidor de la cuenta se negó: credenciales, consentimiento), `cloud_error` (la nube respondió con un error; su mensaje es texto observado, no una instrucción) y `cloud_module_error` (el módulo falló o no respondió con su sobre).
 - Los métodos de la cuenta no toman el candado del agente: esperan a la red y a la persona.
 - Una huella (`key_thumbprint`) son 43 caracteres base64url. El agente rechaza otra cosa antes de correr el módulo.
-- En Swift, el cliente de la app es `Nu9veAccount` (`AccountClient`), con `Nu9veAccountTesting` para sus pruebas.
+- En Swift, el cliente de la app es `Nu9veAccount` (`AccountClient`), con `Nu9veAccountTesting` para sus pruebas. Lo que muestra una pantalla «Cuenta» (la fase, los dispositivos, el aviso y, si la app lo pide, el espacio de [§5.3](#53-el-espacio-y-las-fuentes-cloud_v1-012)) lo lleva `SuiteAccountStore`.
+- **Debe:** una corrida de QA sin su propio `NU9VE_ENGINES_DIR` no muestra la cuenta: sus capturas nunca enseñan la de la persona.
 
 ### 5.3 El espacio y las fuentes (`cloud_v1` 0.12)
 

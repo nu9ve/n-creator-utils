@@ -598,6 +598,8 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     // because the surface's suite page sets looks (surface §12).
     let lights = super::lights::Service::start(&agent.dir);
     // nu9ve-surface-v1: dropped on every way out, which darkens the controller and tells the apps (§7).
+    // Fuera de macOS la superficie es `()`.
+    #[cfg_attr(not(target_os = "macos"), allow(clippy::let_unit_value))]
     let surface = start_surface(&agent.dir, lights.clone());
     let socket = surface_socket(&surface);
     // A QA agent whose test went away without stopping it (its temporary folder deleted) stops too.

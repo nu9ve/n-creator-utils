@@ -55,17 +55,19 @@ El generador escribe en `<salida>/<clave>/<variante>/`, con `<variante>` `bender
 | Archivo | Para qué | Variantes |
 | --- | --- | --- |
 | `icon.svg`, `icon-1024.png` | Fuente y render del ícono | Las dos |
-| `AppIcon.icns` | El ícono de una app de macOS, de 16 a 1024 | Las dos |
+| `AppIcon.icns` | El ícono de una app de macOS, de 16 a 1024. Sólo al generar en macOS | Las dos |
 | `app.ico` | El ícono de un ejecutable o ventana de Windows, de 16 a 256 | Las dos |
+| `msix/Square44x44Logo.png` (y `.scale-200`, `.targetsize-24_altform-unplated`, `.targetsize-48_altform-unplated`), `msix/Square150x150Logo.png` (y `.scale-200`), `msix/StoreLogo.png`, `msix/Wide310x150Logo.png` (y `.scale-200`), `msix/SplashScreen.png` | Los logos del MSIX ([windows-app-v1 §9](windows-app-v1.md#9-paquete-y-distribución)), desde `icon-1024.png`; las losetas anchas llevan el ícono centrado al 60 % de su alto, sobre transparente o el `--tile-background` que pida la app | Bender |
 | `favicon.svg`, `favicon-32.png`, `favicon-64.png`, `favicon-180.png` | La web: loseta completa, trazo más grueso, sin grano ni retícula; 180 para `apple-touch-icon` | Bender |
 | `template.svg`, `template-18.png`, `template-36.png` | Plantilla monocroma de la barra de menús (18 pt, @1x y @2x) | Bender |
-| `mark.svg`, `mark.pdf`, `mark-20.png`, `mark-20@2x.png`, `mark-20@3x.png` | La marca de la barra de título: el glifo solo, sin loseta, recortado a su borde, monocromo y con el mismo trazo del ícono, el peso de las líneas del cristal de Fractos. El PDF no lleva máscara, para que macOS lo dibuje y lo tiña como plantilla: es vectorial salvo en las marcas que recortan con negro (neuf, nove), que van como imagen de alfa de 480 px de alto | Bender |
-| `mark-stitch.svg`, `mark-stitch.pdf` | La marca para bordado (la `by_technique.embroidery` de un ADN de [`nu9ve-brand-v1`](nu9ve-brand-v1.md#5-logos)): la misma marca en una sola tinta, sin máscara, recortes, líneas punteadas ni medios tonos, con cada trazo de al menos 0,4 mm a 25 mm de ancho. Una marca que recorta con negro (neuf, nove) no la tiene | Bender |
+| `mark.svg`, `mark.pdf`, `mark-20.png`, `mark-20@2x.png`, `mark-20@3x.png` | La marca de la barra de título: el glifo solo, sin loseta, recortado a su borde, monocromo y con el mismo trazo del ícono, el peso de las líneas del cristal de Fractos. El PDF no lleva máscara, para que macOS lo dibuje y lo tiña como plantilla: es vectorial salvo en las marcas que recortan con negro (neuf, nove), que van como imagen de alfa de 480 px de alto. El PDF, sólo al generar en macOS | Bender |
+| `mark-stitch.svg`, `mark-stitch.pdf` | La marca para bordado (la `by_technique.embroidery` de un ADN de [`nu9ve-brand-v1`](nu9ve-brand-v1.md#5-logos)): la misma marca en una sola tinta, sin máscara, recortes, líneas punteadas ni medios tonos, con cada trazo de al menos 0,4 mm a 25 mm de ancho. Una marca que recorta con negro (neuf, nove) no la tiene. El PDF, sólo al generar en macOS | Bender |
 
 - **Debe:** **ningún repo guarda lo generado**, ni el core ni las apps (decisión del usuario, 2026-11-29). El core guarda el generador, la lista de fuentes y una vista previa.
 - **Debe:** cada app fija el generador en su `vendor/nu9ve-core.paths` (`brand/scripts`, `brand/sources`, `brand/fonts.json` y este contrato) y lo corre **en su paso de empaquetado**, hacia una carpeta fuera de git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py <clave> --out <carpeta de build>`. Así, al volver a fijar el core, su siguiente build sale con los íconos al día, sin un commit de íconos.
 - **Debe:** desde una copia fijada el generador no escribe nada dentro de ella: `--out` va fuera de `vendor/nu9ve-core/` (si no, se niega), no deja `__pycache__` y baja las fuentes a la caché del usuario (§7). Así `sync-core.sh --check` sigue en verde.
-- **Debe:** generar es determinista: sin cambios de diseño da los mismos bytes (la fecha del PDF va fija con `SOURCE_DATE_EPOCH`).
+- **Debe:** generar es determinista: sin cambios de diseño da los mismos bytes en el mismo sistema (la fecha del PDF va fija con `SOURCE_DATE_EPOCH`). macOS y Windows rasterizan con programas distintos (`rsvg-convert` y `resvg`), así que sus PNG pueden diferir en algún píxel de borde: el dibujo es el mismo.
+- **Debe:** el generador corre en macOS y en Windows (y en Linux). En macOS escribe todo lo de la tabla; fuera de macOS, todo menos `AppIcon.icns` y los PDF, que son de Xcode y del bordado, y sin las hojas de vista previa del core. Así una app de Windows genera sus íconos en el PC que empaqueta, sin una Mac.
 - **Debe:** los archivos no se editan en la app. Un cambio de diseño va al generador del core, en su propio commit, y llega a cada app con su siguiente fijado.
 - **Debe:** los SVG no usan `<text>`: todo texto va como trazado (§7), así que se ven igual en cualquier máquina.
 
@@ -114,7 +116,7 @@ Sólo fuentes OFL (decisión del usuario, 2026-11-29): la licencia de macOS deja
 | jiu original (el 九 del tipo móvil y «jiu») | LXGW WenKai TC | — |
 | clipper y nu9ve originales (la terminal, la etiqueta) | VT323 | Menlo |
 
-- **Debe:** las fuentes se fijan en [`brand/fonts.json`](../brand/fonts.json) a un commit de `google/fonts` y a su sha256. El generador las baja una vez a la caché del usuario (`~/Library/Caches/nu9ve/brand-fonts`, o `NU9VE_BRAND_FONTS`), nunca dentro de un repo, las comprueba y dibuja el texto como trazados: ni el core ni las apps distribuyen el archivo de la fuente.
+- **Debe:** las fuentes se fijan en [`brand/fonts.json`](../brand/fonts.json) a un commit de `google/fonts` y a su sha256. El generador las baja una vez a la caché del usuario (`~/Library/Caches/nu9ve/brand-fonts` en macOS, `%LOCALAPPDATA%\nu9ve\brand-fonts` en Windows, `~/.cache/nu9ve/brand-fonts` en Linux, o `NU9VE_BRAND_FONTS`), nunca dentro de un repo, las comprueba y dibuja el texto como trazados: ni el core ni las apps distribuyen el archivo de la fuente.
 - **Debe:** una fuente nueva entra sólo si es OFL, con su línea en `fonts.json`.
 
 ## 8. Regenerar
@@ -124,7 +126,12 @@ python3 -I brand/scripts/make-icons.py                       # todas, en brand/i
 python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py kyu --out build/icons  # en kyu, al empaquetar
 ```
 
-Corre en macOS con `rsvg-convert` y `magick` (Homebrew), `iconutil`, Pillow y fontTools. Las fuentes del §7 se bajan solas la primera vez. Detalles en [`brand/`](../brand/README.md).
+```powershell
+py -3 -I vendor\nu9ve-core\brand\scripts\make-icons.py kyu --out build\icons   # en Windows, al empaquetar
+powershell -NoProfile -File vendor\nu9ve-core\scripts\windows\make-icons.ps1 -App kyu -Out build\icons   # lo mismo, desde PowerShell
+```
+
+En macOS corre con `rsvg-convert` y `magick` (Homebrew), `iconutil`, Pillow y fontTools. En Windows y Linux, con Pillow, fontTools y `resvg-py` (`py -3 -m pip install Pillow fontTools resvg-py`; MIT, con ruedas para Windows), sin programas externos. Las fuentes del §7 se bajan solas la primera vez. Detalles en [`brand/`](../brand/README.md).
 
 ## Cambios
 
@@ -135,3 +142,4 @@ Corre en macOS con `rsvg-convert` y `magick` (Homebrew), `iconutil`, Pillow y fo
 - **2026-11-30:** `mark.pdf` sin máscara (§4): antes salía vacío en macOS.
 - **2026-12-04:** fila de `jiu`: PrintBender y jiu (decisión del usuario), acento `#5A6CFF`, un cobalto encendido que se aparta del azul de nove y del violeta de Fractos. Se revisa al ver los dos en el Dock. El glifo y el original de jiu están **por dibujar** en `brand/`: hasta entonces, `make-icons.py jiu` dice que no hay app.
 - **2026-12-07:** el original y el Bender de jiu dibujados: el 九 de un tipo móvil en LXGW WenKai sobre porcelana con borde de 青花, y la marca de registro de la imprenta entre marcas de corte. Se revisan al verlos en el Dock.
+- **2026-12-21:** el generador corre también fuera de macOS (§4, §8): `resvg-py` y Pillow en lugar de `rsvg-convert`, `magick` e `iconutil`, sin `AppIcon.icns` ni PDF; caché de fuentes por sistema (§7). Los logos del MSIX salen del generador en `<clave>/bender/msix/`, en los dos sistemas. No cambia ningún archivo que ya existía.

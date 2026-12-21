@@ -81,6 +81,15 @@ public struct SoundCue: Hashable, Sendable {
     ]
 }
 
+extension SoundCue {
+    /// A move between two pages or destinations in order: `tab`, towards where it goes (§2). nil when it stays where
+    /// it was, which is silent; without a direction when either place is unknown.
+    public static func tab(from old: Int?, to new: Int?) -> SoundCue? {
+        guard let old, let new else { return SoundCue(.tab) }
+        return old == new ? nil : SoundCue(.tab, direction: new > old ? 1 : -1)
+    }
+}
+
 extension SoundTheme {
     /// §3: the theme a skin of the catalog sounds in (its id, as `ThemeSkin.rawValue`), in light or dark. nil: the
     /// skin has no voice yet, and the app stays quiet with it.

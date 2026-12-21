@@ -336,7 +336,7 @@ pub struct Process {
 pub fn process(pid: u32) -> Option<Process> {
     let p = nu9ve_ipc::process(pid)?;
     Some(Process {
-        own_user: Some(p.uid) == nu9ve_ipc::current_uid(),
+        own_user: nu9ve_ipc::runs_as_current_user(pid, &p),
         start_us: p.start_us,
     })
 }

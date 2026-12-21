@@ -70,6 +70,7 @@ struct SkinControlsTests {
                     #expect(Nu9veBannerRole.warning.colors(in: colors) == (color(roles.warning), color(roles.warningSoft)))
                     #expect(Nu9veBannerRole.info.colors(in: colors) == (color(roles.info), color(roles.infoSoft)))
                     #expect(Nu9veBannerRole.success.colors(in: colors) == (color(roles.success), color(roles.successSoft)))
+                    #expect(Nu9veBannerRole.loading.colors(in: colors) == (color(roles.muted), color(roles.raised)))
                     #expect(colors.muted == color(roles.muted))
                 }
             }
@@ -96,6 +97,7 @@ struct SkinControlsTests {
                 Nu9veBanner(.warning, message: "Quedan 3 GB.")
                 Nu9veBanner(.info, message: "Hay una versión nueva.", onClose: {})
                 Nu9veBanner(.success, message: "Copiado.", onClose: {})
+                Nu9veBanner(.loading, message: "Leyendo las miniaturas…")
             }
             .frame(width: 320)
             .environment(\.skinControls, colors)
@@ -122,6 +124,47 @@ struct SkinControlsTests {
             let image = try #require(renderer.cgImage)
             #expect(image.width == Int(320 * renderer.scale))
             #expect(image.height > Int(200 * renderer.scale))
+        }
+    }
+
+    /// The height in points of a view 300 pt wide.
+    @MainActor
+    private func height(_ view: some View, skin: ThemeSkin = .glass) throws -> Double {
+        let colors = SkinControlColors(skin: skin, roles: ThemeRoles(skin: skin, dark: false, base: base))
+        let renderer = ImageRenderer(content: view.frame(width: 300).environment(\.skinControls, colors))
+        return Double(try #require(renderer.cgImage).height) / renderer.scale
+    }
+
+    @MainActor
+    @Test func aSubtitleAddsItsLinesUnderTheHeaderInEverySkin() throws {
+        for skin in ThemeSkin.allCases {
+            let bare = try height(Nu9veSectionHeader("Salida", count: 2), skin: skin)
+            let noted = try height(Nu9veSectionHeader("Salida", count: 2, subtitle: "Lo que sale."), skin: skin)
+            let long = try height(Nu9veSectionHeader(verbatim: "Salida", count: 2, subtitle: String(repeating: "Lo que sale. ", count: 12)),
+                                  skin: skin)
+            #expect(noted > bare + 8 && long > noted + 8, "\(skin)")
+        }
+    }
+
+    @MainActor
+    @Test func theInfoButtonFitsInTheHeadersLine() throws {
+        for skin in ThemeSkin.allCases {
+            let bare = try height(Nu9veSectionHeader("Salida"), skin: skin)
+            #expect(try height(Nu9veSectionHeader("Salida", info: "De dónde sale cada archivo."), skin: skin) <= bare + 2, "\(skin)")
+        }
+    }
+
+    @MainActor
+    @Test func anEmptyStateWithATitleSaysBothInEverySkin() throws {
+        for skin in ThemeSkin.allCases {
+            let line = try height(Nu9veEmptyState("Abre una carpeta.", systemImage: "folder"), skin: skin)
+            let both = try height(Nu9veEmptyState(title: "Sin biblioteca", message: "Abre una carpeta.", systemImage: "folder"),
+                                  skin: skin)
+            #expect(both > line + 10, "\(skin)")
+            // Compact, it stays in one line.
+            let compact = Nu9veEmptyState(verbatimTitle: "Sin biblioteca", message: String(repeating: "Abre una carpeta. ", count: 6),
+                                          systemImage: "folder", compact: true)
+            #expect(try height(compact, skin: skin) < 34, "\(skin)")
         }
     }
 

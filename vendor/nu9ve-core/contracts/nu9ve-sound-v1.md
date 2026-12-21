@@ -1,6 +1,6 @@
 # Sonido de tema de las apps de nu9ve v1
 
-Estado: **vigente en el core** desde el 2026-12-08, versión **1.1** (2026-12-16: la interfaz y la háptica suenan también al reproducir y al grabar, y callarlas es una opción, §6 y §7). El motor, el reproductor, las señales, los ajustes y las reglas de silencio están en `Nu9veSound` (Swift, [README](../swift/README.md#nu9vesound-sonidos-de-interfaz)), con los ejemplos de [`sound-examples-v1.json`](../data/sound-examples-v1.json). Ninguna app lo usa todavía; cada una lo adopta en su sesión. Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya.
+Estado: **vigente en el core** desde el 2026-12-08, versión **1.2** (2026-12-21: dónde viven los ajustes en el registro y cómo los une la app, §7 y §9). El motor, el reproductor, las señales, los ajustes y las reglas de silencio están en `Nu9veSound` (Swift, [README](../swift/README.md#nu9vesound-sonidos-de-interfaz)), con los ejemplos de [`sound-examples-v1.json`](../data/sound-examples-v1.json), y lo que une una app de Mac con ellos, en `Nu9veSoundUI`. Desarrolla el [§12 del tema visual](nu9ve-theme-v1.md#12-sonido-y-háptica-de-tema): cómo una app de la suite suena a su skin usando **una sola fuente de sonidos**, la de Fractos, en vez de que cada app invente la suya.
 
 **Debe** es obligatorio salvo que la app documente por qué no aplica. **Conviene** es lo recomendado.
 
@@ -105,6 +105,7 @@ Fractos ya empareja cada tema con un material (`ios-fractos`: `docs/DESIGN_SYSTE
 
 - **Debe:** la voz la da el skin. No hay un selector de voz aparte.
 - **Debe:** si el usuario cambia de skin, el cambio suena `shift` en la voz nueva.
+- **Debe:** la voz es la del skin como se ve en ese momento: si la ventana pasa de clara a oscura con el sistema, el siguiente sonido ya es el oscuro. Un skin propio de una app dice qué voz toma; sin voz, la app calla con él y Ajustes lo dice.
 - La diferencia de nombres (`y2k` ↔ `chrome`, y los tres skins de la suite que Fractos no tiene) debe resolverse en el [tema §5](nu9ve-theme-v1.md#5-catálogo-de-skins) (auditoría C8 (documento retirado)).
 
 ## 4. Cómo llegan los sonidos a cada app
@@ -165,7 +166,7 @@ Para el camino A:
 Encendido por defecto obliga a que silenciar sea inmediato y a que el sonido nunca estorbe:
 
 - **Debe:** un control de **Silenciar** a un paso, sin entrar a Ajustes: en el menú de la app en Mac, en el menú de la barra o de la bandeja en Windows, y con un atajo del catálogo. Dice su estado («Sonidos: silenciados»).
-- **Debe:** la primera vez que la app suena, una línea discreta y descartable: «Los sonidos de la interfaz están encendidos · Silenciar · Ajustes». Una sola vez por instalación.
+- **Debe:** la primera vez que la app suena, una línea discreta y descartable: «Los sonidos de la interfaz están encendidos · Silenciar · Ajustes». Una sola vez por instalación. Su «Silenciar» apaga y nunca enciende, aunque la persona ya haya silenciado desde el menú.
 - **Debe:** silenciar es durable, sobrevive a reinstalar y también calla el sonido de tema de los avisos del sistema ([avisos §7](nu9ve-notifications-v1.md#7-sonido)).
 - **Debe:** las reglas de [§6](#6-cuándo-calla) pesan más que el valor por defecto: con el sistema en silencio, con sus efectos de sonido apagados, o al reproducir o grabar si la persona eligió callar, la app calla aunque esté «encendida».
 - **Debe:** el volumen por defecto es moderado y lo frecuente es lo más bajo, como ya fija la receta (`hover` a −37 dB de sonoridad).
@@ -196,6 +197,7 @@ Se añade al formato del [tema §4](nu9ve-theme-v1.md#4-lo-que-el-usuario-config
 }
 ```
 
+- **Debe:** `sound` es una clave del registro de Apariencia, y restablecer la apariencia no la toca: los sonidos son otra decisión. Al escribirlo se conservan los campos de `sound` que esta versión no conoce. Una app que todavía no guarda un registro de Apariencia puede guardar el mismo objeto solo, bajo una clave suya.
 - Lo que falta o está mal toma su valor por defecto; los volúmenes se recortan a 0…1; una clave de `mix` que no es un nombre de canal se descarta; `while_recording` es `keep_playing`, `quiet_interface` o `quiet_all`; `quiet_while_playing` es un booleano. Un registro guardado antes de la versión 1.1 sin `while_recording` lee ahora `keep_playing`. Los casos, en [`sound-examples-v1.json`](../data/sound-examples-v1.json).
 
 - **Claves que ya existen:** `Nu9ve.Core` (`ThemePreferences.cs`, nüün Windows) guarda `app.interfaceSounds` sin que nada suene; Fractos Mac guarda `fractos.sound.enabled.v1` y `fractos.haptics.enabled.v1` en `UserDefaults` y no tiene volumen. Al adoptar el contrato, cada app migra su clave leyéndola una vez.
@@ -219,6 +221,7 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 | Receta y eventos | Fractos, web | `nu9ve.xyz`: `packages/lib/src/audio/engine`, `packages/lib/src/audio/index.ts` |
 | Motor y reproductor Swift | El core | `Nu9veSound` (`SoundEngine`, `SoundPlayer`), copiado de `FractosSoundV2` |
 | Señales de componente, ajustes y reglas de silencio | El core | `Nu9veSound` (`SoundCue`, `SoundSettings`, `SoundDecision`, `InterfaceSounds`); la referencia es [`sound-examples.py`](../scripts/sound-examples.py) |
+| Unión con la app de Mac: arranque, ajustes en el registro, momento, señal de grabación, reproducción propia, primer aviso y filas de Ajustes | El core | `Nu9veSoundUI` (`AppSounds`, `SoundSource`, `SoundNoticeLine`, `SoundSettingsRows`, `SoundRecordingPicker`) |
 | Puente de los controles a `SoundCue` y al tacto | Cada app | Fractos: `FractosCue.swift` y `SoundCues.swift` |
 | Háptica | Fractos | `NuMacShell` `HapticPlayer.swift` |
 | Referencia medida y calibración | Fractos mide la web; el core la guarda y calibra | `ios-fractos` `scripts/generate-sound-reference.ts`; aquí [`sound/web-reference-v3.json`](../data/sound/web-reference-v3.json) y `SoundEngineTests` |
@@ -241,5 +244,6 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 
 Regla nueva o más estricta: añadirla aquí, actualizar la tabla y avisar en cada app afectada. Cambiar una voz de §3 la cambia en todas las apps que tienen ese skin. Un cambio de receta en la web sube `FRACTOS_SOUND_RECIPE_VERSION` y obliga a regenerar todo paquete.
 
+- **2026-12-21, versión 1.2 (menor):** restablecer la apariencia no toca los sonidos y se conservan los campos de `sound` que no se conocen (§7); la voz sigue a la ventana en cada sonido (§3); el «Silenciar» del primer aviso sólo apaga (§7). En el core, `Nu9veSoundUI` (§9). El formato no cambia.
 - **2026-12-16, versión 1.1 (menor, cambia el comportamiento por omisión):** la interfaz y la háptica suenan también al reproducir y al grabar (§0, §6 y §8). Callarlas es una opción de Ajustes, apagada por omisión: `quiet_while_playing` (nueva) y `while_recording`, que pasa a `keep_playing` por omisión (§7). Un registro que no traía `while_recording` cambia de comportamiento; uno que lo traía, no. En el core: `SoundSettings.quietWhilePlaying`, `PlaybackRegistry.quietWhilePlaying` y `keepsInterfaceQuiet`.
 - **2026-12-15:** la señal `windowOpen` (§2): la app abre una ventana propia, como Acerca de o Ajustes, y suena `open`. Una ventana que se abre sola, sin un gesto de la persona, no suena.

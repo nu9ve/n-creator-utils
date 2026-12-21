@@ -1,4 +1,8 @@
 //! Installed apps (registry §10) against data/registry-examples-v1.json and real folders.
+//!
+//! Unix only: the cases check file modes and symlinks. On Windows the registry has no live check yet
+//! (docs/platforms/windows.md).
+#![cfg(unix)]
 
 use nu9ve_ipc::installed::{self, Found, Installed, Missing, Serve};
 use serde_json::Value;

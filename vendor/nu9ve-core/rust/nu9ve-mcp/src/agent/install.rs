@@ -526,9 +526,10 @@ impl Location {
     }
 }
 
-/// §3.1 from its inputs, in the contract's order: `update`, or the first reason not to. `location` is
-/// `None` outside an app; `app_team` and `agent_team` are the Team ID of a valid signature, or `None`
-/// (ad hoc, unsigned or broken).
+/// §3.1 from its inputs: `update`, `ask_install`, or the first reason for neither. With no agent, conditions
+/// 4 to 7 come before 2 (§3.2), so only an official, installed app gets `ask_install`. `location` is `None`
+/// outside an app; `app_team` and `agent_team` are the Team ID of a valid signature, or `None` (ad hoc,
+/// unsigned or broken).
 pub fn auto(
     qa: bool,
     installed: Option<(&str, &str)>,
@@ -540,10 +541,7 @@ pub fn auto(
     if qa {
         return "qa";
     }
-    if installed.is_none() {
-        return "ask_install";
-    }
-    if action(bundled, installed) != Action::OfferUpdate {
+    if installed.is_some() && action(bundled, installed) != Action::OfferUpdate {
         return "keep";
     }
     let Some(location) = location else {
@@ -560,6 +558,9 @@ pub fn auto(
     }
     if agent_team != Some(app_team) {
         return "team_mismatch";
+    }
+    if installed.is_none() {
+        return "ask_install";
     }
     "update"
 }
@@ -605,8 +606,46 @@ fn suite_team_of(path: &Path) -> Result<Option<&'static str>, &'static str> {
     }
 }
 
+/// [`auto`] for the agent at `binary` (canonical), reading its app and both signatures from the system.
+/// Changes nothing.
+fn auto_verdict(qa: bool, installed: Option<(&str, &str)>, binary: &Path) -> &'static str {
+    let bundled = (VERSION, BUILD);
+    // What needs no signature first, so a QA run or an up-to-date agent costs nothing.
+    let team = Some(SUITE_TEAMS[0]);
+    let early = auto(
+        qa,
+        installed,
+        bundled,
+        Some(Location::Applications),
+        team,
+        team,
+    );
+    if !matches!(early, "update" | "ask_install") {
+        return early;
+    }
+    if !cfg!(target_os = "macos") {
+        return "unsupported";
+    }
+    let bundle = outer_app(binary);
+    let location = bundle.map(location_of);
+    // Where the app is comes before its signature, which reads the whole bundle.
+    let early = auto(false, installed, bundled, location, team, team);
+    if !matches!(early, "update" | "ask_install") {
+        return early;
+    }
+    let app_team = match bundle.map(suite_team_of) {
+        None | Some(Ok(None)) => None,
+        Some(Ok(Some(team))) => Some(team),
+        Some(Err(reason)) => return reason,
+    };
+    let agent_team =
+        app_team.filter(|team| nu9ve_ipc::installed::verify_signature(binary, team).is_ok());
+    auto(false, installed, bundled, location, app_team, agent_team)
+}
+
 /// §3.1: `nu9ve agent install --by <app> --auto`, run by an app at launch without asking. Updates only
-/// as §3.1 says; any other answer is not an error, and the agent is left as it was.
+/// as §3.1 says; any other answer is not an error, and the agent is left as it was. `ask_install` means the
+/// app may offer it (§3.2).
 pub fn install_auto(installed_by: &str) -> io::Result<Value> {
     if !app_name(installed_by) {
         return Err(other(
@@ -620,49 +659,12 @@ pub fn install_auto(installed_by: &str) -> io::Result<Value> {
             v["build"].as_str().unwrap_or_default(),
         )
     });
-    let refuse = |reason: &str| -> io::Result<Value> {
-        Ok(json!({"auto": reason, "action": "keep",
-            "installed": installed_pair.map(|(version, build)| json!({"version": version, "build": build})),
-            "bundled": {"version": VERSION, "build": BUILD}}))
-    };
-    // The order of §3.1: what needs no signature first, so a QA run or an up-to-date agent costs nothing.
-    let early = auto(
-        qa(),
-        installed_pair,
-        (VERSION, BUILD),
-        Some(Location::Applications),
-        Some(SUITE_TEAMS[0]),
-        Some(SUITE_TEAMS[0]),
-    );
-    if early != "update" {
-        return refuse(early);
-    }
-    if !cfg!(target_os = "macos") {
-        return refuse("unsupported");
-    }
     let binary = fs::canonicalize(std::env::current_exe()?)?;
-    let bundle = outer_app(&binary);
-    let location = bundle.map(location_of);
-    let app_team = match bundle.map(suite_team_of) {
-        None | Some(Ok(None)) => None,
-        Some(Ok(Some(team))) => Some(team),
-        Some(Err(reason)) => return refuse(reason),
-    };
-    let agent_team = app_team.and_then(|team| {
-        nu9ve_ipc::installed::verify_signature(&binary, team)
-            .ok()
-            .map(|()| team)
-    });
-    let verdict = auto(
-        false,
-        installed_pair,
-        (VERSION, BUILD),
-        location,
-        app_team,
-        agent_team,
-    );
+    let verdict = auto_verdict(qa(), installed_pair, &binary);
     if verdict != "update" {
-        return refuse(verdict);
+        return Ok(json!({"auto": verdict, "action": "keep",
+            "installed": installed_pair.map(|(version, build)| json!({"version": version, "build": build})),
+            "bundled": {"version": VERSION, "build": BUILD}}));
     }
     let mut done = install(installed_by)?;
     // With the lock held, another app may have installed this version or a newer one first.
@@ -920,6 +922,41 @@ mod tests {
         }
     }
 
+    /// The checks against the system, with no agent and with an older one. Nothing here is installed.
+    #[test]
+    fn verdicts_of_this_machine() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        let macos = root.join("A.app/Contents/MacOS");
+        fs::create_dir_all(&macos).unwrap();
+        let (inside, outside) = (macos.join("nu9ve"), root.join("nu9ve"));
+        for binary in [&inside, &outside] {
+            fs::write(binary, "not signed").unwrap();
+        }
+        let system = |reason| {
+            if cfg!(target_os = "macos") {
+                reason
+            } else {
+                "unsupported"
+            }
+        };
+        for installed in [None, Some(("0.0.1", "public"))] {
+            assert_eq!(auto_verdict(true, installed, &inside), "qa");
+            assert_eq!(
+                auto_verdict(false, installed, &inside),
+                system("app_elsewhere")
+            );
+            assert_eq!(
+                auto_verdict(false, installed, &outside),
+                system("not_in_app")
+            );
+        }
+        assert_eq!(
+            auto_verdict(false, Some((VERSION, BUILD)), &outside),
+            "keep"
+        );
+    }
+
     #[test]
     fn the_outermost_app_carries_the_binary() {
         let binary = Path::new("/Applications/Media.app/Contents/Resources/backend/nu9ve");
@@ -977,7 +1014,10 @@ mod tests {
         assert!(text.contains("<string>xyz.nu9ve.agent</string>"));
         assert!(text.contains("<string>/A &amp; B/nu9ve</string>"));
         assert!(text.contains("<string>serve</string>"));
-        assert!(text.contains("<string>/A &amp; B/agent.log</string>"));
+        // The log is joined to the folder as the system joins paths (`\` on Windows).
+        let log = Path::new("/A & B").join("agent.log");
+        let log = log.to_string_lossy().replace('&', "&amp;");
+        assert!(text.contains(&format!("<string>{log}</string>")));
         assert!(text.contains("<key>ProcessType</key>\n\t<string>Interactive</string>"));
     }
 }

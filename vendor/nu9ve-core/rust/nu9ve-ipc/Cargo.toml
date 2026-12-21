@@ -1,6 +1,6 @@
 [package]
 name = "nu9ve-ipc"
-description = "Engine registry (nu9ve-registry-v1) and a local framed client for nu9ve-engine-v1 sockets, and a line client for child engines"
+description = "Engine registry (nu9ve-registry-v1), a local framed client and a Windows named-pipe server for nu9ve-engine-v1, and a line client for child engines"
 edition = "2024"
 rust-version = "1.89"
 version = "0.1.1"
@@ -18,6 +18,11 @@ serde_json = "=1.0.157"
 [target.'cfg(unix)'.dependencies]
 # Process start time and owner, socket peer uid, and killing a child's process group.
 libc = "=0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+# Named pipe server and client (engine §9): pipe security from SDDL, the token user of each peer,
+# overlapped I/O with deadlines. Already locked by nu9ve-fs and nu9ve-json. MIT or Apache-2.0.
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
 
 [dev-dependencies]
 # Isolated registry folders for the tests.

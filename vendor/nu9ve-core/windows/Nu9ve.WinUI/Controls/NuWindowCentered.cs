@@ -5,7 +5,7 @@ using Windows.Foundation;
 
 namespace Nu9ve.WinUI.Controls;
 
-// nu9ve-theme-v1 §8 «Barra de título» · par del centrado de la navegación en Mac (nüün WindowTopBar, `measuredCenter`).
+// nu9ve-theme-v1 §8 «Barra de título» · par del centrado de la navegación en Mac (centro medido sobre la ventana).
 
 /// <summary>
 /// Holds the bar's navigation centred on the window, not on the space the TitleBar leaves it between the name and the
@@ -33,10 +33,23 @@ public sealed partial class NuWindowCentered : Grid
     /// <summary>The room kept between the child and <see cref="Limit"/>.</summary>
     public double Gap { get; set; } = 8;
 
+    // The child's own width and its slot's. ActualWidth is not enough: a narrowed window squeezes the child against the
+    // margin it had, and centring that squeezed width would keep it cut for good.
+    double natural, slot = double.PositiveInfinity;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        slot = availableSize.Width;
+        holder.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+        natural = Math.Max(0, holder.DesiredSize.Width - holder.Margin.Left);
+        return base.MeasureOverride(availableSize);
+    }
+
     void Center()
     {
         if (XamlRoot?.Content is not UIElement root || holder.Child is not FrameworkElement child) return;
-        var width = child.ActualWidth;
+        if (child.ActualWidth <= 0) return;
+        var width = Math.Max(child.ActualWidth, natural);
         if (width <= 0 || XamlRoot.Size.Width <= 0) return;
         double left;
         try
@@ -52,6 +65,8 @@ public sealed partial class NuWindowCentered : Grid
             }
         }
         catch (ArgumentException) { return; } // not in the same tree yet
+        // Off centre before cut: the child gives up the window's centre when its slot has no room for both.
+        left = Math.Min(left, slot - width);
         left = Math.Max(0, Math.Round(left));
         if (Math.Abs(holder.Margin.Left - left) >= 1) holder.Margin = new Thickness(left, 0, 0, 0);
     }

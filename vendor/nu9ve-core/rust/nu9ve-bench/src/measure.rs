@@ -6,8 +6,8 @@
 //! run; [`new_run`] puts a run together.
 //!
 //! [`measure_soak`] repeats one operation many times while a thread samples the resident memory and CPU time
-//! of a process ([`process_sample`]: `proc_pid_rusage` on macOS, `/proc` on Linux), and gives the `resources`
-//! series and the memory slope of a soak (§5.1, §5.2).
+//! of a process ([`process_sample`]: `proc_pid_rusage` on macOS, `/proc` on Linux, the working set and
+//! `GetProcessTimes` on Windows), and gives the `resources` series and the memory slope of a soak (§5.1, §5.2).
 
 use crate::{
     CONTRACT, MAX_RESOURCE_SAMPLES, SOAK_GROWTH, SOAK_SLOPE, distribution, memory_slope,
@@ -433,7 +433,69 @@ pub fn process_sample(pid: Option<u32>) -> Option<ProcessSample> {
     })
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// The working set and CPU time of an open process, or `None` when it has ended or cannot be read.
+#[cfg(windows)]
+fn handle_sample(process: windows_sys::Win32::Foundation::HANDLE) -> Option<ProcessSample> {
+    use windows_sys::Win32::Foundation::STILL_ACTIVE;
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+    };
+    use windows_sys::Win32::System::Threading::GetExitCodeProcess;
+    let mut code = 0u32;
+    // SAFETY: `process` is an open process handle and `code` is writable.
+    if unsafe { GetExitCodeProcess(process, &mut code) } == 0 || code != STILL_ACTIVE as u32 {
+        return None;
+    }
+    let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    let mut counters = PROCESS_MEMORY_COUNTERS {
+        cb: size,
+        ..Default::default()
+    };
+    // SAFETY: `counters` is writable and `cb` says its size.
+    let rc = unsafe { K32GetProcessMemoryInfo(process, &mut counters, size) };
+    let cpu_ms = handle_cpu_ms(process)?;
+    (rc != 0).then_some(ProcessSample {
+        rss_bytes: counters.WorkingSetSize as u64,
+        cpu_ms,
+    })
+}
+
+/// User and kernel time of an open process, in milliseconds.
+#[cfg(windows)]
+fn handle_cpu_ms(process: windows_sys::Win32::Foundation::HANDLE) -> Option<u64> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::GetProcessTimes;
+    let [mut created, mut exited, mut kernel, mut user] = [FILETIME::default(); 4];
+    // SAFETY: `process` is an open process handle and the four FILETIMEs are writable.
+    let rc = unsafe { GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user) };
+    // FILETIME counts 100 ns intervals.
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    (rc != 0).then(|| (ticks(kernel) + ticks(user)) / 10_000)
+}
+
+#[cfg(windows)]
+pub fn process_sample(pid: Option<u32>) -> Option<ProcessSample> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ,
+    };
+    let Some(pid) = pid.filter(|p| *p != std::process::id()) else {
+        // SAFETY: the pseudo handle of this process needs no closing.
+        return handle_sample(unsafe { GetCurrentProcess() });
+    };
+    // SAFETY: OpenProcess takes plain values and returns null when it fails.
+    let process =
+        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0, pid) };
+    if process.is_null() {
+        return None;
+    }
+    let sample = handle_sample(process);
+    // SAFETY: `process` was opened above and is closed once.
+    unsafe { CloseHandle(process) };
+    sample
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub fn process_sample(_pid: Option<u32>) -> Option<ProcessSample> {
     None
 }

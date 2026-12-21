@@ -301,7 +301,7 @@ impl ReplicaWriter {
         writer: &Value,
         extra: &Map<String, Value>,
     ) -> Result<Applied, WriterError> {
-        let _lock = take_lock(&self.dir)?;
+        let lock = take_lock(&self.dir)?;
         let before = self.state();
         let unique = nu9ve_json::uid().map_err(|e| io::Error::other(e.to_string()))?;
         let parent = self.dir.parent().unwrap_or(Path::new("."));
@@ -337,12 +337,21 @@ impl ReplicaWriter {
             }
         };
         let old = parent.join(format!("{}.old-{unique}", self.app));
-        fs::rename(&self.dir, &old)?;
+        // Windows does not rename a folder with a file open inside, and the lock is one: it is let go just
+        // before the swap. The replica has a single writer (§3.2), and a swap that fails leaves the old folder.
+        #[cfg(windows)]
+        drop(lock);
+        if let Err(e) = fs::rename(&self.dir, &old) {
+            let _ = fs::remove_dir_all(&fresh);
+            return Err(e.into());
+        }
         if let Err(e) = fs::rename(&fresh, &self.dir) {
             let _ = fs::rename(&old, &self.dir);
             return Err(e.into());
         }
         let _ = fs::remove_dir_all(&old);
+        #[cfg(not(windows))]
+        drop(lock);
         Ok(applied)
     }
 

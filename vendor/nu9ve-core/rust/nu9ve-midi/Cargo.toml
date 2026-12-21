@@ -1,6 +1,6 @@
 [package]
 name = "nu9ve-midi"
-description = "MIDI control reading, gesture detection, hardware profiles, lights and the CoreMIDI port"
+description = "MIDI control reading, gesture detection, hardware profiles, lights and the CoreMIDI and WinMM ports"
 edition = "2024"
 rust-version = "1.89"
 version = "0.3.1"
@@ -13,6 +13,11 @@ serde = { version = "=1.0.230", features = ["derive"] }
 # Read versioned physical controller profiles.
 serde_json = "=1.0.157"
 # CoreMIDI and CoreFoundation are reached by direct FFI to the system frameworks (src/coremidi.rs): no crate.
+
+[target.'cfg(windows)'.dependencies]
+# WinMM ports, device notices (cfgmgr32) and the host clock (src/winmm.rs). Already locked by other
+# nu9ve crates. MIT or Apache-2.0.
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Media", "Win32_Media_Audio", "Win32_Devices_DeviceAndDriverInstallation", "Win32_System_Performance"] }
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

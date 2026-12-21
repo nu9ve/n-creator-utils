@@ -1,5 +1,7 @@
 //! The child client against this same executable, which serves lines as a fake engine when
 //! `NU9VE_IPC_FAKE_ENGINE` is set. Without a test harness: libtest would write to stdout.
+// `App` and the extra cases are Unix only (registry with a live check).
+#![cfg_attr(not(unix), allow(unused_imports, unused_mut))]
 
 use nu9ve_ipc::child::{
     App, Checks, Child, ChildError, Options, RouteKind, Session, Spawn, Target,

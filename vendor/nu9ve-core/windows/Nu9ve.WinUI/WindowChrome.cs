@@ -48,6 +48,24 @@ public static partial class WindowChrome
         {
             bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonInactiveForegroundColor = bar.ButtonPressedForegroundColor = null;
             bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = bar.ButtonHoverBackgroundColor = bar.ButtonPressedBackgroundColor = null;
+            bar.BackgroundColor = bar.InactiveBackgroundColor = bar.ForegroundColor = bar.InactiveForegroundColor = null;
+            return;
+        }
+        if (!bar.ExtendsContentIntoTitleBar)
+        {
+            // A secondary window keeps the system's bar, and there Windows ignores the alpha: a transparent button is
+            // painted white, and on a dark skin its white glyph disappears. The whole bar takes opaque colors.
+            var canvas = ThemeService.Color(roles.Canvas);
+            var text = ThemeService.Color(roles.Ink);
+            var quiet = ThemeService.Color(roles.Muted);
+            bar.BackgroundColor = bar.InactiveBackgroundColor = canvas;
+            bar.ForegroundColor = text;
+            bar.InactiveForegroundColor = quiet;
+            bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = canvas;
+            bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = text;
+            bar.ButtonInactiveForegroundColor = quiet;
+            bar.ButtonHoverBackgroundColor = ThemeService.Color(roles.Raised);
+            bar.ButtonPressedBackgroundColor = ThemeService.Color(roles.Line);
             return;
         }
         var light = SkinCaption.LightGlyphs(roles);

@@ -1,6 +1,6 @@
 # Setup con identidad en Windows: lo que repiten las apps
 
-Propuesta (2026-12-20), sin código en el core todavía. Hoy hay dos Setups propios según [windows-app-v1 §9](../contracts/windows-app-v1.md#instalador-con-identidad): `NuunSetup.exe` (nüün, `native/windows/Nuun.Setup`) y `NoveSetup.exe` (nove, `apps/windows/Nove.Setup`, en `main` desde `7bd6166`). Del core ya usan `InstallerArguments`, `InstallerExit` y, nüün, `WindowShapes.SdCard` (`Nu9ve.Core.Portable/Shell/Installer.cs`). Lo demás está copiado de nüün a nove con cambios mínimos, así que pertenece aquí.
+**Hecho en parte** (2026-12-20): `PackageInstaller`, `InstallerErrors`, `PackageIdentity`, `ShapedWindow`, `WindowOutline`, `SetupArguments`, `QuietConsole` y `SetupThemePreview` están en [`Nu9ve.WinUI/Setup/`](../windows/README.md), con pruebas en `windows/Nu9ve.Setup.Tests`, y los scripts comunes en `scripts/windows/`. Falta `ThemeService.Preview` (hoy `SetupThemePreview` lo rodea) y que las apps migren. Lo de abajo es la propuesta original. Hoy hay dos Setups propios según [windows-app-v1 §9](../contracts/windows-app-v1.md#instalador-con-identidad): `NuunSetup.exe` (nüün, `native/windows/Nuun.Setup`) y `NoveSetup.exe` (nove, `apps/windows/Nove.Setup`, en `main` desde `7bd6166`). Del core ya usan `InstallerArguments`, `InstallerExit` y, nüün, `WindowShapes.SdCard` (`Nu9ve.Core.Portable/Shell/Installer.cs`). Lo demás está copiado de nüün a nove con cambios mínimos, así que pertenece aquí.
 
 | Pieza | Hoy en | Propuesta | Por qué |
 | --- | --- | --- | --- |

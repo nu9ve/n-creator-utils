@@ -429,6 +429,113 @@
       "app_team": "CL6T53DD56",
       "agent_team": null,
       "auto": "team_mismatch"
+    },
+    {
+      "name": "up to date: keep wherever the app is",
+      "qa": false,
+      "installed": [
+        "0.3.1",
+        "public"
+      ],
+      "bundled": [
+        "0.3.1",
+        "public"
+      ],
+      "location": "elsewhere",
+      "app_team": null,
+      "agent_team": null,
+      "auto": "keep"
+    },
+    {
+      "name": "no agent, app in /Applications",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "ask_install"
+    },
+    {
+      "name": "no agent, QA",
+      "qa": true,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "qa"
+    },
+    {
+      "name": "no agent, a binary outside any app",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": null,
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "not_in_app"
+    },
+    {
+      "name": "no agent, a development build or a mounted disk image",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "elsewhere",
+      "app_team": "CL6T53DD56",
+      "agent_team": "CL6T53DD56",
+      "auto": "app_elsewhere"
+    },
+    {
+      "name": "no agent, an ad hoc app",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": null,
+      "agent_team": null,
+      "auto": "unsigned"
+    },
+    {
+      "name": "no agent, an app of another team",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "applications",
+      "app_team": "ABCDE12345",
+      "agent_team": "ABCDE12345",
+      "auto": "team_not_suite"
+    },
+    {
+      "name": "no agent, the agent signed by another team",
+      "qa": false,
+      "installed": null,
+      "bundled": [
+        "0.3.2",
+        "public"
+      ],
+      "location": "user_applications",
+      "app_team": "CL6T53DD56",
+      "agent_team": "ABCDE12345",
+      "auto": "team_mismatch"
     }
   ],
   "states": [

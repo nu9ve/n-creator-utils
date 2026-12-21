@@ -126,6 +126,7 @@ mod keystore {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // El llavero sólo existe en macOS.
     const SERVICE: &str = "xyz.nu9ve.agent";
 
     fn decode(text: &str) -> io::Result<[u8; 32]> {

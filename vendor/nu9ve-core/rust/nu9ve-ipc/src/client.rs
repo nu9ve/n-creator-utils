@@ -31,13 +31,13 @@ pub fn call(record: &Record, request: &[u8], timeout: Duration) -> Result<Vec<u8
             "engine_unavailable",
             "Unix sockets are not available on this system.",
         )),
-        Transport::Pipe { .. } => {
-            let _ = timeout;
-            Err(Error::new(
-                "engine_unavailable",
-                "Named pipes are not supported by this client yet.",
-            ))
-        }
+        #[cfg(windows)]
+        Transport::Pipe { name } => crate::pipe::call(name, record.pid, request, timeout),
+        #[cfg(not(windows))]
+        Transport::Pipe { .. } => Err(Error::new(
+            "engine_unavailable",
+            "Named pipes are only available on Windows.",
+        )),
     }
 }
 

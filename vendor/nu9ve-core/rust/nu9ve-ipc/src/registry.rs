@@ -5,7 +5,9 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use crate::process::{current_uid, process};
+#[cfg(unix)]
+use crate::process::current_uid;
+use crate::process::{process, runs_as_current_user};
 
 pub const CONTRACT: &str = "nu9ve-registry/1";
 pub const ENV_DIR: &str = "NU9VE_ENGINES_DIR";
@@ -325,10 +327,9 @@ pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Record, &'static str> {
 
 /// §4: the pid exists, belongs to this user and started when the record says.
 pub fn is_live(record: &Record) -> bool {
-    match (process(record.pid), current_uid()) {
-        (Some(p), Some(uid)) => p.uid == uid && p.start_us == record.process_start_us,
-        _ => false,
-    }
+    process(record.pid).is_some_and(|p| {
+        runs_as_current_user(record.pid, &p) && p.start_us == record.process_start_us
+    })
 }
 
 /// What a client sees for one `<app>.json` (§6).

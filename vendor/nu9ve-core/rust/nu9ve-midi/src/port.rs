@@ -1,7 +1,7 @@
 //! Opening the controller: a [`MidiSystem`] trait that the owner of a controller uses, so it can be tested
 //! with a fake one, and the byte stream of a native port split into channel messages. The CoreMIDI adapter
-//! is [`crate::coremidi`] (macOS). Everything arrives by events: a port that appears or goes away, and each
-//! message, never by polling.
+//! is [`crate::coremidi`] (macOS) and the WinMM one `crate::winmm` (Windows). Everything arrives by
+//! events: a port that appears or goes away, and each message, never by polling.
 
 use std::io;
 use std::sync::Arc;
@@ -14,7 +14,8 @@ pub enum PortEvent {
     /// A source went away. If it was open, it is closed.
     Disconnected { name: String },
     /// A channel message from an open source. `host_ns` is the host clock in nanoseconds
-    /// (`mach_absolute_time` on macOS, the clock of nu9ve-recording-v1 §5).
+    /// (`mach_absolute_time` on macOS, `QueryPerformanceCounter` on Windows; the clock of
+    /// nu9ve-recording-v1 §5).
     Message {
         name: String,
         bytes: [u8; 3],
