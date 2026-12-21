@@ -262,7 +262,7 @@ extension Model {
             return demand(status, rows: rows.count, extra: Double(extra), rowHeight: 28, spacing: 6)
         case .code:
             let rows = codeRows
-            return demand(rows.isEmpty ? nil : .review, rows: rows.count, extra: 0, rowHeight: 28, spacing: 6)
+            return demand(rows.isEmpty ? nil : .review, rows: rows.count, extra: codeDormantPending > 0 ? 34 : 0, rowHeight: 28, spacing: 6)
         case .lights, .links, .devices:
             return HomeWorkspace.FlowDemand(kind: kind, status: nil, rows: 0, fixed: 0, rowHeight: 0)
         }

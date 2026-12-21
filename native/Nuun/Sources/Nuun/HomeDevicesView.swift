@@ -89,6 +89,8 @@ struct HomeDevicesSection: View {
         case .pending(let n): ("person.badge.clock", Text("\(n) equipos esperan aprobación en Ajustes › Cuenta."))
         case .bringsNotes(let n): ("tray.and.arrow.down", Text("Trae las notas de \(n) equipos a la Bandeja."))
         case .bringsNothing: ("tray", Text("No trae notas de otros equipos."))
+        case .keepsRetired(let devices, let notes):
+            ("clock.arrow.circlepath", Text("Guarda \(notes) notas de \(devices) equipos que ya no están en la cuenta. Se ven en la Bandeja; Ajustes › Cuenta las quita."))
         case .publishesNothing: ("tray.and.arrow.up", Text("No publica sus notas ni sus proyectos: eso llega después."))
         }
         return Label { text } icon: { Image(systemName: symbol) }

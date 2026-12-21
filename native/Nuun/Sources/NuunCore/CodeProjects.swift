@@ -5,7 +5,17 @@ import Foundation
 
 public enum CodeProjects {
     public enum Filter: String, CaseIterable, Sendable {
-        case all, push, pull, changes, attention, clean
+        case all, active, push, pull, changes, attention, clean
+    }
+
+    /// A repo with no commit in this long is dormant (21 dic): of 150 repos on the M1, 113 had none in six months
+    /// (tutorial clones, old forks). Nothing fetches it by itself and Inicio leaves it out; «Actualizar todo» and
+    /// its own «Traer» still do. A repo without commits yet is not dormant.
+    public static let dormantAfter: TimeInterval = 180 * 86_400
+
+    public static func isDormant(_ repo: JSONValue, now: Date = Date()) -> Bool {
+        let last = lastCommit(repo)
+        return last > 0 && now.timeIntervalSince1970 - last > dormantAfter
     }
 
     static func number(_ repo: JSONValue, _ key: String) -> Int { Int(repo[key].double) }
@@ -24,6 +34,7 @@ public enum CodeProjects {
     public static func matches(_ repo: JSONValue, _ filter: Filter) -> Bool {
         switch filter {
         case .all: true
+        case .active: !isDormant(repo)
         case .push: toPush(repo) > 0
         case .pull: toPull(repo) > 0
         case .changes: changes(repo) > 0
@@ -32,17 +43,20 @@ public enum CodeProjects {
         }
     }
 
-    /// The filters with some repo, plus `all` and the chosen one.
+    /// The filters with some repo, plus `all` and the chosen one; `active` only when it leaves some repo out.
     public static func offered(_ repos: [JSONValue], chosen: Filter) -> [(Filter, Int)] {
         Filter.allCases.compactMap { filter in
             let count = repos.filter { matches($0, filter) }.count
+            // «Activos» says something only when some repo is dormant; otherwise it is «Todos» again.
+            if filter == .active && count == repos.count && chosen != .active { return nil }
             return filter == .all || filter == chosen || count > 0 ? (filter, count) : nil
         }
     }
 
-    /// How the list orders the repos (18 dic): by the last commit by default, what needs something first, or by name.
+    /// How the list orders the repos (18 dic): by the last commit by default, what needs something first, the most
+    /// uncommitted changes (21 dic), or by name.
     public enum Order: String, CaseIterable, Sendable {
-        case recent, pending, name
+        case recent, pending, changes, name
     }
 
     /// Seconds since 1970 of the last commit; 0 without one.
@@ -52,6 +66,13 @@ public enum CodeProjects {
         switch order {
         case .pending: return sorted(repos)
         case .name: return repos.sorted { byName($0, $1) }
+        case .changes:
+            return repos.sorted { a, b in
+                let (ca, cb) = (changes(a), changes(b))
+                if ca != cb { return ca > cb }
+                let (ta, tb) = (lastCommit(a), lastCommit(b))
+                return ta != tb ? ta > tb : byName(a, b)
+            }
         case .recent:
             return repos.sorted { a, b in
                 let (ta, tb) = (lastCommit(a), lastCommit(b))
@@ -76,7 +97,7 @@ public enum CodeProjects {
         return .look
     }
 
-    /// What needs something first (attention, then to pull, to push, changes), then by name.
+    /// What needs something first (attention, then to pull, to push, changes), then by the last commit and name.
     public static func sorted(_ repos: [JSONValue]) -> [JSONValue] {
         func rank(_ repo: JSONValue) -> Int {
             if needsAttention(repo) { return 0 }
@@ -85,9 +106,12 @@ public enum CodeProjects {
             if changes(repo) > 0 { return 3 }
             return 4
         }
+        // Within a rank, the most recently committed first (21 dic): alphabetical put an old clone ahead of today's work.
         return repos.sorted { a, b in
             let (ra, rb) = (rank(a), rank(b))
-            return ra != rb ? ra < rb : byName(a, b)
+            if ra != rb { return ra < rb }
+            let (ta, tb) = (lastCommit(a), lastCommit(b))
+            return ta != tb ? ta > tb : byName(a, b)
         }
     }
 

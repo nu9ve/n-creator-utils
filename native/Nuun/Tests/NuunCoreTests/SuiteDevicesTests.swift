@@ -43,6 +43,26 @@ import Nu9veAccount
         #expect(summary.agentVersion == "0.12.1" && !summary.agentOutdated)
     }
 
+    /// 21 dic: the iPhone signed in again with a new key. The old key's feed stays paused with its notes; it is not
+    /// a second «iPhone» row, and its notes are said once.
+    @Test func aReLinkedPhoneIsOneRowAndTheOldKeysNotesAreALine() throws {
+        let devices = [
+            AccountDevice(name: "Mac", platform: "macos", keyThumbprint: "m", createdAt: iso(9e6), lastSeenAt: iso(60), current: true),
+            AccountDevice(name: "iPhone", platform: "ios", keyThumbprint: "new", createdAt: iso(30_000), lastSeenAt: iso(28_000)),
+        ]
+        let sync = try decode(SyncState.self, """
+        {"enabled": true, "feeds": [
+          {"device": {"device_id": "d-old", "name": "iPhone", "platform": "ios", "key_thumbprint": "old", "active": false},
+           "app": "navi", "state": "paused", "seq_applied": 2, "items": 2, "last_change_at": "\(iso(4 * 86_400))", "conflicts": 0,
+           "message": "the writer is not an active device"}]}
+        """)
+        let space = SpaceState(spaceId: "s", epoch: 2, here: .ready, holders: [SpaceHolder.fixture("m"), SpaceHolder.fixture("new")])
+        let summary = SuiteDevices.summary(available: true, state: AccountState(loggedIn: true, principal: "u", device: devices[0]),
+                                           devices: devices, space: space, sync: sync, agent: agent, now: now)
+        #expect(summary.rows.map(\.id) == ["m", "new"])
+        #expect(summary.access == [.holdsKey, .bringsNothing, .keepsRetired(devices: 1, notes: 2), .publishesNothing])
+    }
+
     @Test func withoutSessionOrAgentNothingIsShared() {
         #expect(SuiteDevices.summary(available: false, state: nil, devices: [], space: nil, sync: nil, agent: .unavailable, now: now).access == [.noAgent])
         let out = SuiteDevices.summary(available: true, state: AccountState(loggedIn: false), devices: [], space: nil, sync: nil,

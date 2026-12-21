@@ -36,6 +36,23 @@ import Testing
         #expect(CodeProjects.sorted(repos, by: .pending).first?["name"].string == "mid")
     }
 
+    /// 21 dic: six months without a commit is dormant; «Activos» is offered only when it leaves something out.
+    @Test func dormantReposAreLeftOutOfActive() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fresh = committed(repo("fresh", "behind", behind: 1), now.timeIntervalSince1970 - 86_400)
+        let old = committed(repo("tinygrad", "behind", behind: 14_405), now.timeIntervalSince1970 - 400 * 86_400)
+        #expect(!CodeProjects.isDormant(fresh, now: now) && CodeProjects.isDormant(old, now: now))
+        #expect(!CodeProjects.isDormant(repo("empty", "clean"), now: now))
+        #expect(!CodeProjects.offered([repo("a", "clean")], chosen: .all).map(\.0).contains(.active))
+    }
+
+    @Test func pendingTiesGoByTheLastCommitAndChangesHasItsOwnOrder() {
+        let repos = [committed(repo("alpha", "changes", untracked: 14), 100), committed(repo("zeta", "changes", untracked: 2), 300),
+                     committed(repo("mid", "changes", untracked: 7), 200)]
+        #expect(CodeProjects.sorted(repos).map(\.["name"].string) == ["zeta", "mid", "alpha"])
+        #expect(CodeProjects.sorted(repos, by: .changes).map(\.["name"].string) == ["alpha", "mid", "zeta"])
+    }
+
     @Test func changesAreCommittedBeforeAPush() {
         #expect(CodeProjects.step(repo("a", "ahead", ahead: 2, untracked: 1)) == .commit)
         #expect(CodeProjects.step(repo("b", "changes", untracked: 4)) == .commit)

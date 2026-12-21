@@ -58,10 +58,15 @@ extension Model {
     }
 
     /// Fetches the repos with a remote, four at a time, with progress. `staleOnly`: only those not fetched in 15 min.
-    func fetchCode(staleOnly: Bool) async {
+    /// `dormantToo`: also the repos without a commit in six months (`CodeProjects.isDormant`); only «Actualizar todo»
+    /// asks for them, so opening the view or the daily pass do not ask a hundred old remotes every time (21 dic).
+    func fetchCode(staleOnly: Bool, dormantToo: Bool = false) async {
         guard codeFetchProgress == nil else { return }
         let now = Date().timeIntervalSince1970
-        let repos = codeRepos.filter { $0["remote"] != .null && (!staleOnly || now - $0["last_fetch"].double > 15 * 60) }
+        let repos = codeRepos.filter {
+            $0["remote"] != .null && (dormantToo || !CodeProjects.isDormant($0))
+                && (!staleOnly || now - $0["last_fetch"].double > 15 * 60)
+        }
         guard !repos.isEmpty else { return }
         codeFetchProgress = (0, repos.count)
         defer { codeFetchProgress = nil }
@@ -129,6 +134,7 @@ struct CodeProjectsList: View {
                 Picker("Orden", selection: $orderKey) {
                     Text("Últimos cambios").tag(CodeProjects.Order.recent.rawValue)
                     Text("Pendientes primero").tag(CodeProjects.Order.pending.rawValue)
+                    Text("Más cambios").tag(CodeProjects.Order.changes.rawValue)
                     Text("Nombre").tag(CodeProjects.Order.name.rawValue)
                 }.labelsHidden().fixedSize().help("Ordenar los repos")
                 Spacer()
@@ -138,12 +144,12 @@ struct CodeProjectsList: View {
                 } else if model.codeLoading { ProgressView().controlSize(.small) }
                 Button { model.codeNewGroup = NewCodeGroup() } label: { Label("Nuevo grupo…", systemImage: "folder.badge.plus") }
                     .disabled(model.codeRepos.isEmpty)
-                Button { Task { await model.fetchCode(staleOnly: false) } } label: { Label("Actualizar todo", systemImage: "arrow.triangle.2.circlepath") }
+                Button { Task { await model.fetchCode(staleOnly: false, dormantToo: true) } } label: { Label("Actualizar todo", systemImage: "arrow.triangle.2.circlepath") }
                     .disabled(model.codeLoading || model.codeFetchProgress != nil)
-                    .help("Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada.")
+                    .help("Pregunta a cada remoto qué hay de nuevo (fetch), también a los dormidos. No baja ni sube nada.")
                 CodeFoldersMenu(model: model)
             }
-            Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor.")
+            Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos de los repos activos (con commits en los últimos seis meses); los dormidos, con «Actualizar todo». Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor.")
                 .font(.caption).foregroundStyle(.secondary)
             // 18 dic: the piles come from the last Acumulados scan; say how old it is, and where to scan again.
             HStack(spacing: 6) {
@@ -245,6 +251,7 @@ struct CodeProjectsList: View {
     static func title(_ filter: CodeProjects.Filter) -> LocalizedStringKey {
         switch filter {
         case .all: "Todos"
+        case .active: "Activos"
         case .push: "Por subir"
         case .pull: "Por bajar"
         case .changes: "Con cambios"
@@ -662,11 +669,23 @@ extension Model {
         open(.projects)
     }
 
-    /// Inicio's «Código» rows: repos with changes to commit, commits to pull or to push, or that diverged; the most
-    /// pressing first. Each offers one step (`CodeProjects.step`): commit before push, since pushing would leave the
-    /// changes out (18 dic). Nothing runs by itself (decided 17 dic).
-    var codeRows: [HomeFlowRow] {
-        CodeProjects.sorted(codeRepos.filter { CodeProjects.toPull($0) > 0 || CodeProjects.toPush($0) > 0 || CodeProjects.changes($0) > 0 }).map { repo in
+    /// Inicio's «Código» rows: active repos (`CodeProjects.isDormant`, 21 dic) with changes to commit, commits to
+    /// pull or to push, or that diverged, in the order chosen in the panel (by default the most recent commit first).
+    /// Each offers one step (`CodeProjects.step`): commit before push, since pushing would leave the changes out
+    /// (18 dic). Nothing runs by itself (decided 17 dic).
+    var codeRows: [HomeFlowRow] { codeRows(order: .recent) }
+
+    /// Repos left out of Inicio because they are dormant but have something pending.
+    var codeDormantPending: Int {
+        codeRepos.filter { CodeProjects.isDormant($0) && Self.codePending($0) }.count
+    }
+
+    static func codePending(_ repo: JSONValue) -> Bool {
+        CodeProjects.toPull(repo) > 0 || CodeProjects.toPush(repo) > 0 || CodeProjects.changes(repo) > 0
+    }
+
+    func codeRows(order: CodeProjects.Order) -> [HomeFlowRow] {
+        CodeProjects.sorted(codeRepos.filter { !CodeProjects.isDormant($0) && Self.codePending($0) }, by: order).map { repo in
             let pull = CodeProjects.toPull(repo), push = CodeProjects.toPush(repo), changes = CodeProjects.changes(repo)
             let detail = [pull > 0 ? "↓\(pull)" : nil, push > 0 ? "↑\(push)" : nil,
                           changes > 0 ? String(localized: "\(changes) cambios") : nil, repo["branch"].string].compactMap { $0 }.joined(separator: " · ")
@@ -696,7 +715,7 @@ extension Model {
         let now = Date().timeIntervalSince1970
         guard !codeRepos.isEmpty, now - UserDefaults.standard.double(forKey: Self.codeDailyKey) > 24 * 60 * 60 else { return }
         UserDefaults.standard.set(now, forKey: Self.codeDailyKey)
-        await fetchCode(staleOnly: false)
+        await fetchCode(staleOnly: false)  // the active ones; dormant repos only with «Actualizar todo»
         // P1b: the daily pass publishes even if nothing changed, so the snapshot's age says something.
         await projectsPublisher.offer(daily: true) { [self] in try await oneShot("code_projects_snapshot", [:]) }
         let push = codeRepos.filter { CodeProjects.toPush($0) > 0 }.count
@@ -714,14 +733,32 @@ struct CodeQuickPanel: View {
     var limit: Int? = nil
     var showAll: Binding<Bool>? = nil
     var collapsed: Binding<Bool>? = nil
+    /// 21 dic: which repos lead the panel, as quick chips: the latest commits, what needs something, the most changes.
+    @AppStorage("homeCodeOrder") private var orderKey = CodeProjects.Order.recent.rawValue
+    private var order: CodeProjects.Order { CodeProjects.Order(rawValue: orderKey) ?? .recent }
     var body: some View {
-        let rows = model.codeRows
+        let rows = model.codeRows(order: order)
         VStack(alignment: .leading, spacing: 6) {
             HomeSectionHeader(symbol: "chevron.left.forwardslash.chevron.right", title: "Código", collapsed: collapsed,
-                              count: rows.isEmpty ? nil : rows.count, empty: rows.isEmpty ? "Sin repos por subir o bajar" : nil) {
+                              count: rows.isEmpty ? nil : rows.count, empty: rows.isEmpty ? "Sin repos activos por subir o bajar" : nil) {
+                if !rows.isEmpty {
+                    Picker("Orden", selection: $orderKey) {
+                        Text("Recientes").tag(CodeProjects.Order.recent.rawValue)
+                        Text("Pendientes").tag(CodeProjects.Order.pending.rawValue)
+                        Text("Más cambios").tag(CodeProjects.Order.changes.rawValue)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize().help("Qué repos van primero")
+                }
                 Button("Ver repos") { model.openCode() }.controlSize(.small)
             }
-            if !(collapsed?.wrappedValue ?? false) { HomeFlowRows(rows: rows, limit: limit, showAll: showAll) }
+            if !(collapsed?.wrappedValue ?? false) {
+                HomeFlowRows(rows: rows, limit: limit, showAll: showAll)
+                let dormant = model.codeDormantPending
+                if dormant > 0 {
+                    Text("\(dormant) repos sin commits en seis meses también tienen pendientes: están en Ver repos.")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
         }
         .modifier(Panel())
     }

@@ -52,6 +52,9 @@ public enum SuiteDevices {
         case pending(Int)
         case bringsNotes(devices: Int)
         case bringsNothing
+        /// Notes kept here from devices no longer in the account (revoked, or an iPhone signed in again with a new
+        /// key): they stay in the Bandeja, but the device is not a row (21 dic).
+        case keepsRetired(devices: Int, notes: Int)
         /// Publishing this Mac's notes and projects (K5a) does not exist yet.
         case publishesNothing
     }
@@ -84,7 +87,9 @@ public enum SuiteDevices {
     }
 
     /// The rows: this Mac first, then by how recently each was seen; devices that only appear through their notes
-    /// (an agent that lists no devices) still get a row.
+    /// (an agent that lists no devices) still get a row while they are active. A device the account no longer has
+    /// (`active: false`, its feed paused) is not a row: re-linking an iPhone gives it a new key, and the old one
+    /// would otherwise stay forever as a second «iPhone» (21 dic). Its notes are said in one access line.
     public static func summary(available: Bool, state: AccountState?, devices: [AccountDevice], space: SpaceState?,
                                sync: SyncState?, agent: SuiteAgentStatus, now: Date = Date()) -> Summary {
         let holders = Set(space?.holders.map(\.keyThumbprint) ?? [])
@@ -98,7 +103,9 @@ public enum SuiteDevices {
                        feeds: mine.map { Feed(app: $0.app, lastChange: date($0.lastChangeAt), state: $0.state.rawValue) })
         }
         let known = Set(rows.map(\.id))
-        for (thumbprint, group) in Dictionary(grouping: feeds, by: \.device.keyThumbprint) where !known.contains(thumbprint) {
+        let retired = feeds.filter { !known.contains($0.device.keyThumbprint) && !$0.device.active }
+        for (thumbprint, group) in Dictionary(grouping: feeds.filter(\.device.active), by: \.device.keyThumbprint)
+            where !known.contains(thumbprint) {
             guard let first = group.first else { continue }
             let seen = group.compactMap { date($0.lastChangeAt) }.max()
             rows.append(Row(id: thumbprint, name: first.device.name, platform: first.device.platform, current: false,
@@ -121,8 +128,12 @@ public enum SuiteDevices {
             case nil: break
             }
             if let pending = space?.pending.count, pending > 0 { access.append(.pending(pending)) }
-            let bringing = Set(feeds.filter { $0.state != .paused }.map(\.device.keyThumbprint)).count
+            let bringing = Set(feeds.filter { $0.state != .paused && $0.device.active }.map(\.device.keyThumbprint)).count
             access.append(sync?.enabled == true && bringing > 0 ? .bringsNotes(devices: bringing) : .bringsNothing)
+            if !retired.isEmpty {
+                access.append(.keepsRetired(devices: Set(retired.map(\.device.keyThumbprint)).count,
+                                            notes: retired.reduce(0) { $0 + $1.items }))
+            }
             access.append(.publishesNothing)
         }
         return Summary(rows: rows, access: access, agentVersion: agent.installedVersion, agentOutdated: agent.offersUpdate)

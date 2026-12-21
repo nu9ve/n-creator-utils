@@ -2166,7 +2166,7 @@
 "Abrir en la terminal" = "Open in the terminal";
 "Actualizar todo" = "Update all";
 "Bajar (sólo fast-forward)" = "Pull (fast-forward only)";
-"Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor." = "While this view is open, the remotes are asked every 15 minutes. Pull is fast-forward only and push never forces; what can't be settled here opens in the terminal or the editor.";
+"Con la vista abierta, cada 15 minutos se pregunta a los remotos de los repos activos (con commits en los últimos seis meses); los dormidos, con «Actualizar todo». Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor." = "While this view is open, the remotes of active repos (with commits in the last six months) are asked every 15 minutes; dormant ones, with “Update all”. Pull is fast-forward only and push never forces; what can't be settled here opens in the terminal or the editor.";
 "Editor: %@…" = "Editor: %@…";
 "El remoto no respondió a tiempo" = "The remote did not answer in time";
 "El remoto tiene commits que faltan aquí: baja primero" = "The remote has commits missing here: pull first";
@@ -2176,7 +2176,7 @@
 "Hay cambios sin commit que se pisarían" = "Uncommitted changes would be overwritten";
 "Las ramas divergieron: no se mezcla desde aquí" = "The branches diverged: nothing is merged from here";
 "Pide contraseña o llave: ábrelo en la terminal" = "It asks for a password or key: open it in the terminal";
-"Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada." = "Asks each remote what is new (fetch). Nothing is pulled or pushed.";
+"Pregunta a cada remoto qué hay de nuevo (fetch), también a los dormidos. No baja ni sube nada." = "Asks each remote what is new (fetch), dormant ones too. Nothing is pulled or pushed.";
 "Publicar la rama en el remoto" = "Publish the branch on the remote";
 "Subir" = "Push";
 "Terminal: %@…" = "Terminal: %@…";
@@ -2200,7 +2200,12 @@
 "Renombrar grupo" = "Rename group";
 "Repos" = "Repos";
 "Repos de código" = "Code repos";
-"Sin repos por subir o bajar" = "No repos to push or pull";
+"Sin repos activos por subir o bajar" = "No active repos to push or pull";
+"%lld repos sin commits en seis meses también tienen pendientes: están en Ver repos." = "%lld repos without commits in six months also have pending work: see them in See repos.";
+"Activos" = "Active";
+"Más cambios" = "Most changes";
+"Qué repos van primero" = "Which repos come first";
+"Guarda %lld notas de %lld equipos que ya no están en la cuenta. Se ven en la Bandeja; Ajustes › Cuenta las quita." = "Keeps %lld notes from %lld devices no longer in the account. They show in the Inbox; Settings › Account removes them.";
 "Un repo que ya está en otro grupo se mueve a este." = "A repo already in another group moves to this one.";
 "Vacío: mueve repos aquí desde su menú." = "Empty: move repos here from their menu.";
 "Ver repos" = "See repos";
