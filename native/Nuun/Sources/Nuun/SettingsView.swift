@@ -1,5 +1,6 @@
 import AppKit
 import NuMacShell
+import Nu9veAccount
 import SwiftUI
 import NuunCore
 
@@ -16,7 +17,7 @@ struct SettingsView: View {
     @State private var archive = ""
     @State private var deviceName = ""
     /// Ajustes › Cuenta, only with an agent that announces cloud_v1 (nu9ve-agent-v1 §5.2).
-    @State private var account = SuiteAccountStore()
+    @State private var account = SuiteAccountStore.nuun()
     private let sections: [(String, LocalizedStringKey, String)] = [("profiles", "Perfiles", "person.crop.square"), ("disks", "Discos", "externaldrive"),
         ("suite", "Suite", "point.3.connected.trianglepath.dotted"), ("account", "Cuenta", "person.crop.circle"),
         ("conversations", "Conversaciones", "bubble.left.and.text.bubble.right"),

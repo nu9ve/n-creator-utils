@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import NuMacShell
+import Nu9veAccount
 import SwiftUI
 import NuunCore
 
@@ -49,7 +50,7 @@ import NuunCore
 
     /// «Actualizar»: ask the agent for a pass through the account now (another device's notes), then read again.
     func refreshNow() async {
-        await SuiteAccountStore().syncNowQuietly()
+        await SuiteAccountStore.nuun().syncNowQuietly()
         await load()
     }
 
@@ -62,7 +63,7 @@ import NuunCore
                                        (DistributedNotificationCenter.default(), Tray.itemsChanged),
                                        (NotificationCenter.default, NSApplication.didBecomeActiveNotification)])
         defer { signal.stop() }
-        Task { await SuiteAccountStore().syncNowQuietly() }
+        Task { await SuiteAccountStore.nuun().syncNowQuietly() }
         for await _ in signal.changes {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }

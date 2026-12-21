@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import NuunCore
+import Nu9veAccount
 import Nu9veAction
 import Nu9veActionProgress
 import os
@@ -399,9 +400,9 @@ enum OperationScope { case ingest, library, space, settings, source }
     /// The suite agent (nu9ve-agent-v1 §5), as `nu9ve agent state` sees it.
     var suiteAgent = SuiteAgentStatus.unavailable
     /// Inicio › Equipos reads the account through the agent (18 dic); Ajustes keeps its own store.
-    let suiteAccount = SuiteAccountStore()
+    let suiteAccount = SuiteAccountStore.nuun()
     /// «Publicar mis proyectos» (P1b): off until the person turns it on in Ajustes › Cuenta, on this Mac.
-    let projectsPublisher = ProjectsPublisher(delivery: SuiteAccountStore.defaultClient().map(AgentProjectsDelivery.init))
+    let projectsPublisher = ProjectsPublisher(delivery: SuiteAccountStore.nuunClient().map(AgentProjectsDelivery.init))
     /// The version §3.1 updated the agent to at launch; Settings says it once, then clears it.
     var agentUpdatedTo: String?
     /// The nüün projects some machine works on, by project key (exchange §7.1), as the agent last said.
