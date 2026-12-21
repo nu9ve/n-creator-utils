@@ -1,6 +1,7 @@
 import AppKit
 import NuMacShell
 import Nu9veAccount
+import Nu9veAgentOffer
 import SwiftUI
 import NuunCore
 
@@ -16,7 +17,7 @@ struct SettingsView: View {
     @State private var work = ""
     @State private var archive = ""
     @State private var deviceName = ""
-    /// Ajustes › Cuenta, only with an agent that announces cloud_v1 (nu9ve-agent-v1 §5.2).
+    /// Ajustes › Cuenta: with an agent that announces cloud_v1 (nu9ve-agent-v1 §5.2), or with none, to offer it there.
     @State private var account = SuiteAccountStore.nuun()
     private let sections: [(String, LocalizedStringKey, String)] = [("profiles", "Perfiles", "person.crop.square"), ("disks", "Discos", "externaldrive"),
         ("suite", "Suite", "point.3.connected.trianglepath.dotted"), ("account", "Cuenta", "person.crop.circle"),
@@ -27,7 +28,7 @@ struct SettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(sections.filter { $0.0 != "account" || account.isAvailable }, id: \.0) { key, title, icon in
+                ForEach(sections.filter { $0.0 != "account" || account.isAvailable || offersAgent }, id: \.0) { key, title, icon in
                     Button { section = key } label: {
                         Label(title, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -43,8 +44,9 @@ struct SettingsView: View {
                     switch section {
                     case "profiles": profiles
                     case "disks": disks
-                    case "suite": suite
                     case "account" where account.isAvailable: AccountSettings(store: account, model: model)
+                    case "account" where offersAgent: accountWithoutAgent
+                    case "suite", "account": suite
                     case "conversations": ConversationsSettings(model: model)
                     case "ingest": IngestSettings(model: model)
                     case "appearance": AppearanceSettings()
@@ -59,6 +61,9 @@ struct SettingsView: View {
         .windowNotices(model, visible: model.settingsOwnsNotices)
         // nu9ve-agent-v1 §5: every time Settings opens, the agent's state again.
         .task { await model.loadSuiteAgent(); account.checkAvailability() }
+        .onChange(of: model.agentOffer.phase) { _, phase in
+            if phase == .activated { Task { await model.agentActivated(); account.checkAvailability() } }
+        }
         .onAppear {
             guard id.isEmpty else { return }
             // Saving must not blank what the current profile already has.
@@ -121,6 +126,17 @@ struct SettingsView: View {
             Text("Incluye proyectos, etiquetas, perfiles, decisiones y registro de operaciones. También se guarda después del ingreso y antes/después de liberar.").font(.caption).foregroundStyle(.secondary)
         }.task { await model.loadSuiteDevice(); deviceName = model.suiteDeviceName }
     }
+    /// This Mac has no agent, or it was just activated here and the result still shows (§3.2). Only then does the core's
+    /// offer appear: each time it does, it runs `--auto`, which with an agent could update it.
+    private var offersAgent: Bool { model.suiteAgent.offersInstall || model.agentOffer.phase == .activated }
+
+    private var accountWithoutAgent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Cuenta de la suite", systemImage: "person.crop.circle").font(palette.heading(.title3))
+            AgentOfferInline(offer: model.agentOffer)
+        }
+    }
+
     /// The suite agent (nu9ve-agent-v1 §5). nüün works complete without it; with it, the suite sees this machine.
     var suite: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -139,16 +155,16 @@ struct SettingsView: View {
                 default: Text("No se pudo consultar el agente")
                 }
             }
+            if offersAgent { AgentOfferInline(offer: model.agentOffer) }
             HStack {
-                if agent.offersInstall { Button("Instalar el agente") { model.installSuiteAgent() } }
                 if agent.offersUpdate { Button("Actualizar") { model.installSuiteAgent() } }
                 // In QA (`NU9VE_AGENT_DIR`) there is no system startup to kick: the agent is started by hand.
                 if agent.state == "installed" && !model.agentIsQA { Button("Arrancar") { model.startSuiteAgent() } }
                 Button("Volver a consultar") { Task { await model.loadSuiteAgent() } }
             }.disabled(model.busy)
-            if let version = model.agentUpdatedTo {
-                Text("Se actualizó el agente a \(version)").font(.caption).foregroundStyle(palette.success)
-                    .onDisappear { model.agentUpdatedTo = nil }
+            if let version = model.agentOffer.updatedVersion {
+                Text(verbatim: model.agentOffer.text.updated(to: version)).font(.caption).foregroundStyle(palette.success)
+                    .onDisappear { model.agentOffer.updatedVersion = nil }
             }
             if agent.state == "unavailable" && !agent.problem.isEmpty {
                 Text(agent.problem).font(.caption).foregroundStyle(palette.warning).textSelection(.enabled)
@@ -156,7 +172,7 @@ struct SettingsView: View {
             if agent.state == "installed" && model.agentIsQA {
                 Text("Agente de prueba: se arranca a mano con nu9ve agent serve.").font(.caption).foregroundStyle(.secondary)
             }
-            Text("Instalar sólo ocurre cuando lo pides aquí. Un agente más viejo se actualiza solo al abrir nüün firmada desde Aplicaciones. nüün nunca arranca su propia copia del agente.")
+            Text("Instalar sólo ocurre cuando lo pides. Un agente más viejo se actualiza solo al abrir nüün firmada desde Aplicaciones. nüün nunca arranca su propia copia del agente.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

@@ -93,8 +93,15 @@ struct HomeDevicesSection: View {
             ("clock.arrow.circlepath", Text("Guarda \(notes) notas de \(devices) equipos que ya no están en la cuenta. Se ven en la Bandeja; Ajustes › Cuenta las quita."))
         case .publishesNothing: ("tray.and.arrow.up", Text("No publica sus notas ni sus proyectos: eso llega después."))
         }
-        return Label { text } icon: { Image(systemName: symbol) }
-            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        return HStack(spacing: 6) {
+            Label { text } icon: { Image(systemName: symbol) }.lineLimit(2)
+            if item == .noAgent, model.suiteAgent.offersInstall {
+                Spacer(minLength: 0)
+                // nu9ve-agent-v1 §3.2: offered where it is missing, also after «Ahora no».
+                Button("Activar…") { Task { _ = await model.agentOffer.requireAgent() } }.buttonStyle(.link)
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 
     private func color(_ presence: SuiteDevices.Presence) -> Color {

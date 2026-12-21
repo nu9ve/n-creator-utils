@@ -1,4 +1,5 @@
 import Foundation
+import Nu9veAgentOffer
 import Testing
 @testable import NuunCore
 
@@ -57,16 +58,46 @@ func installOnlyWhenAskedThenItIsKept() async throws {
     #expect(try await SuiteAgent.install(binary: agentBinary, environment: env)["action"].string == "keep")
 }
 
-@Test(.enabled(if: FileManager.default.isExecutableFile(atPath: agentBinary)))
-func autoAtLaunchNeverUpdatesInQA() async throws {
-    let root = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("nuun-agent-auto-" + UUID().uuidString)
+/// The core's offer (§3.2) with the real binary: in QA the sheet never shows at launch, «Activar» in context does
+/// install, and only in the folders nüün gives it, which this process does not have in its own environment.
+@MainActor @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: agentBinary)))
+func theOfferInstallsOnlyWhenActivatedAndOnlyInItsFolders() async throws {
+    let root = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("nuun-agent-offer-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: root) }
-    let env = qaEnvironment(root)
-    // nüün does not even launch it in QA; the binary, asked directly, answers `qa` and keeps (§3.1, row 1).
-    #expect(await SuiteAgent.autoUpdate(binary: agentBinary, environment: env) == nil)
-    let direct = try await SuiteAgent.run(agentBinary, ["agent", "install", "--by", "nuun", "--auto"], environment: env)
-    #expect(direct["auto"].string == "qa" && direct["action"].string == "keep")
-    #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("agent/agent.json").path))
-    #expect(await SuiteAgent.autoUpdate(binary: "") == nil)
+    let suite = "nuun-agent-offer-" + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+    let env = qaEnvironment(root), record = root.appendingPathComponent("agent/agent.json").path
+    let offer = SuiteAgent.offer(binary: agentBinary, enables: "Ajustes › Cuenta.", environment: env, defaults: defaults)
+    await offer.start()
+    #expect(offer.phase == .offered && !offer.isPresented && offer.updatedVersion == nil)
+    #expect(!FileManager.default.fileExists(atPath: record))
+    // Something needs it: the sheet, still without installing.
+    #expect(await offer.requireAgent() == false)
+    #expect(offer.isPresented && !FileManager.default.fileExists(atPath: record))
+    await offer.activate()
+    #expect(offer.phase == .activated && offer.answer == .accepted)
+    #expect(try json(String(contentsOfFile: record, encoding: .utf8))["installed_by"].string == "nuun")
+    #expect(await SuiteAgent.state(binary: agentBinary, environment: env).state == "installed")
+    await offer.refresh()
+    #expect(offer.phase == .present)
+}
+
+@MainActor @Test func aBuildWithoutTheBinaryOffersNothingAtLaunch() async throws {
+    let suite = "nuun-agent-offer-" + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let offer = SuiteAgent.offer(binary: "", enables: "", defaults: defaults)
+    await offer.start()
+    #expect(offer.phase == .unknown && !offer.isPresented)
+}
+
+@Test func theRunnerAddsOnlyWhatThisProcessLacks() async throws {
+    let same = ["PATH": "/usr/bin", "HOME": "/Users/x"]
+    let run = SuiteAgent.runner(binary: "/bin/echo", environment: same.merging(["NU9VE_AGENT_DIR": "/tmp/a b"]) { $1 }, own: same)
+    let reply = try await run.run(["agent", "state"])
+    #expect(reply.status == 0 && String(decoding: reply.stdout, as: UTF8.self) == "agent state\n")
+    let env = SuiteAgent.runner(binary: "/usr/bin/env", environment: same.merging(["NU9VE_AGENT_DIR": "/tmp/a b"]) { $1 }, own: same)
+    let shown = String(decoding: try await env.run([]).stdout, as: UTF8.self).split(separator: "\n")
+    #expect(shown.contains("NU9VE_AGENT_DIR=/tmp/a b") && !shown.contains("HOME=/Users/x"))
 }

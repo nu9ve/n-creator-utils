@@ -1,11 +1,13 @@
 import Foundation
+import Nu9veAgentOffer
 
 /// The suite agent as an app sees it (nu9ve-agent-v1 §5), from the `nu9ve` binary nüün carries in its bundle.
 ///
-/// nüün only runs three orders of that binary: `agent install --by nuun --auto` once at launch, where the binary
-/// itself decides whether an older installed agent is updated (§3.1); `agent state`, a query, at launch and whenever
-/// Settings opens; and `agent install --by nuun`, only after the person chose «Instalar el agente» or «Actualizar».
-/// It never runs `serve`: without an installed agent there is no agent (§5).
+/// nüün runs four orders of that binary: `agent install --by nuun --auto`, where the binary itself decides whether an
+/// older installed agent is updated (§3.1) and whether nüün may offer one (§3.2, `AgentOffer` of the core); `agent
+/// state`, a query, at launch and whenever Settings opens; `agent install --by nuun`, only after the person chose
+/// «Activar» or «Actualizar»; and `agent start`, with «Arrancar». It never runs `serve`: without an installed agent
+/// there is no agent (§5).
 public struct SuiteAgentStatus: Equatable, Sendable {
     /// `absent`, `installed`, `running` or `outdated`; `unavailable` when the bundle has no binary or it failed.
     public var state: String
@@ -30,7 +32,7 @@ public struct SuiteAgentStatus: Equatable, Sendable {
                   action: value["action"].string, problem: "")
     }
 
-    /// Settings offers «Instalar el agente» once, without interrupting (§5).
+    /// No agent: Settings and Inicio offer it in context (§3.2).
     public var offersInstall: Bool { state == "absent" && action == "install" }
     /// «Actualizar» when the bundled binary is newer (§3), never in silence.
     public var offersUpdate: Bool { state == "outdated" && action == "offer_update" }
@@ -64,15 +66,26 @@ public enum SuiteAgent {
         try await run(binary, ["agent", "start"], environment: environment)
     }
 
-    /// `nu9ve agent install --by nuun --auto` (§3.1): run once at launch, before `state`, without asking. The binary
-    /// decides; any `auto` other than `update` leaves the agent as it was and is not an error. Returns the version
-    /// it updated to, or nil. Never run in QA (`NU9VE_AGENT_DIR`): the binary would answer `qa` anyway.
-    public static func autoUpdate(binary: String, environment: [String: String] = EngineEnvironment.values) async -> String? {
-        guard !binary.isEmpty, environment["NU9VE_AGENT_DIR"] == nil,
-              let result = try? await run(binary, ["agent", "install", "--by", "nuun", "--auto"], environment: environment),
-              result["auto"].string == "update" else { return nil }
-        let version = result["version"].string
-        return version.isEmpty ? result["bundled"]["version"].string : version
+    /// The core's offer at first use (§3.2) with the bundled binary: `--auto` at launch, the sheet once and «Activar»,
+    /// here with nüün's name and what the agent enables in it.
+    @MainActor public static func offer(binary: String, enables: String, environment: [String: String] = EngineEnvironment.values,
+                                        defaults: UserDefaults = .standard) -> AgentOffer {
+        let url = URL(fileURLWithPath: binary)
+        return AgentOffer(app: "nuun", runner: runner(binary: binary, environment: environment),
+                          text: AgentOfferText(appName: "nüün", enables: enables), defaults: defaults,
+                          ownCheck: { await Task.detached { AgentEligibility.problem(binary: url) }.value })
+    }
+
+    /// `AgentRunner.process` gives the agent this process's environment, but in the sandbox the QA folders are only in
+    /// `EngineEnvironment`: without them, «Activar» there would reach this Mac's agent. `env` adds what differs.
+    static func runner(binary: String, environment: [String: String],
+                       own: [String: String] = ProcessInfo.processInfo.environment) -> AgentRunner {
+        guard FileManager.default.isExecutableFile(atPath: binary) else {
+            return AgentRunner { _ in throw AgentCommandError.notRunnable }
+        }
+        let added = environment.filter { own[$0.key] != $0.value }.map { "\($0.key)=\($0.value)" }.sorted()
+        let env = AgentRunner.process(URL(fileURLWithPath: "/usr/bin/env"))
+        return AgentRunner { arguments in try await env.run(added + [binary] + arguments) }
     }
 
     /// One order of the binary: its JSON on stdout (at most 64 KiB), a bounded wait, stderr only for the message.

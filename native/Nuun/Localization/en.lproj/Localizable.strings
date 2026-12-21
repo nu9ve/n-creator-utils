@@ -971,7 +971,7 @@
 "Hay una versión nueva del agente: %@ (instalada: %@)" = "A new agent version is available: %1$@ (installed: %2$@)";
 "El agente no está instalado en esta máquina" = "The agent is not installed on this machine";
 "No se pudo consultar el agente" = "Could not check the agent";
-"Instalar el agente" = "Install the agent";
+"Activar…" = "Activate…";
 "Arrancar" = "Start";
 "Volver a consultar" = "Check again";
 "Instalando el agente de la suite" = "Installing the suite agent";
@@ -1327,8 +1327,8 @@
 "Se detuvo: %@. «Reintentar» vuelve a revisar; lo ya verificado en el disco no se copia otra vez." = "It stopped: %@. “Retry” reviews again; what is already verified on the disk is not copied again.";
 "Respaldo verificado en %@" = "Backup verified on %@";
 "%@: %lld archivos nuevos o cambiados" = "%@: %lld new or changed files";
-"Instalar sólo ocurre cuando lo pides aquí. Un agente más viejo se actualiza solo al abrir nüün firmada desde Aplicaciones. nüün nunca arranca su propia copia del agente." = "Installing only happens when you ask here. An older agent updates itself when you open a signed nüün from Applications. nüün never starts its own copy of the agent.";
-"Se actualizó el agente a %@" = "The agent was updated to %@";
+"Instalar sólo ocurre cuando lo pides. Un agente más viejo se actualiza solo al abrir nüün firmada desde Aplicaciones. nüün nunca arranca su propia copia del agente." = "Installing only happens when you ask. An older agent updates itself when you open a signed nüün from Applications. nüün never starts its own copy of the agent.";
+"Ajustes › Cuenta, las notas de tus otros dispositivos en la Bandeja, y las luces y el controlador en Inicio." = "Settings › Account, the notes from your other devices in the Inbox, and the lights and the controller in Home.";
 "Ícono" = "Icon";
 "Se ve en el Dock y al cambiar de app mientras nüün está abierta; Finder muestra siempre MediaBender." = "Shows in the Dock and the app switcher while nüün is open; Finder always shows MediaBender.";
 "«Poner al día» en el Launchpad (Pad 1·8)" = "“Catch up” on the Launchpad (Pad 1·8)";

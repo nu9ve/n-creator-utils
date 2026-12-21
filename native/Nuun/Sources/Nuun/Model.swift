@@ -4,8 +4,8 @@ import NuunCore
 import Nu9veAccount
 import Nu9veAction
 import Nu9veActionProgress
-import os
 import Nu9veSoundUI
+import os
 
 /// Card arrival timing, to measure the popup: `log stream --predicate 'subsystem == "app.nu9ve.media"'`.
 let cardLog = Logger(subsystem: "app.nu9ve.media", category: "cards")
@@ -403,8 +403,11 @@ enum OperationScope { case ingest, library, space, settings, source }
     let suiteAccount = SuiteAccountStore.nuun()
     /// «Publicar mis proyectos» (P1b): off until the person turns it on in Ajustes › Cuenta, on this Mac.
     let projectsPublisher = ProjectsPublisher(delivery: SuiteAccountStore.nuunClient().map(AgentProjectsDelivery.init))
-    /// The version §3.1 updated the agent to at launch; Settings says it once, then clears it.
-    var agentUpdatedTo: String?
+    /// The core's offer of the agent (nu9ve-agent-v1 §3.2): `--auto` at launch, the sheet once and «Activar». Its
+    /// `updatedVersion` is the one §3.1 updated to at launch; Settings says it once.
+    @ObservationIgnored private(set) lazy var agentOffer = SuiteAgent.offer(
+        binary: agentBinary,
+        enables: String(localized: "Ajustes › Cuenta, las notas de tus otros dispositivos en la Bandeja, y las luces y el controlador en Inicio."))
     /// The nüün projects some machine works on, by project key (exchange §7.1), as the agent last said.
     var projectLeases: [String: JSONValue] = [:]
     /// `project_keys`, by local project id: `{key, chosen, suggested}`.
@@ -504,9 +507,10 @@ enum OperationScope { case ingest, library, space, settings, source }
         captureRoot = sandbox == nil ? prefs.string(forKey: "captureRoot") ?? "" : ""
         configure()
         // nu9ve-agent-v1 §3.1 then §5: once at launch the bundled binary may update an older installed agent by itself
-        // (only a signed suite app in ~/Applications or /Applications); then the state, a query.
+        // (only a signed suite app in ~/Applications or /Applications) or, with none, offer it once (§3.2); then the
+        // state, a query.
         Task {
-            if let version = await SuiteAgent.autoUpdate(binary: self.agentBinary) { self.agentUpdatedTo = version }
+            await self.agentOffer.start()
             await self.loadSuiteAgent()
         }
     }
@@ -985,7 +989,13 @@ enum OperationScope { case ingest, library, space, settings, source }
         suiteAgent = await SuiteAgent.state(binary: agentBinary)
     }
 
-    /// «Instalar el agente» or «Actualizar»: only because the person chose it here (agent §3).
+    /// «Activar» just installed it (`AgentOffer`): the state and the device's name again.
+    func agentActivated() async {
+        await loadSuiteAgent()
+        await loadSuiteDevice()
+    }
+
+    /// «Actualizar»: only because the person chose it here (agent §3).
     func installSuiteAgent() {
         let binary = agentBinary
         operation(String(localized: "Instalando el agente de la suite"), scope: .settings) {

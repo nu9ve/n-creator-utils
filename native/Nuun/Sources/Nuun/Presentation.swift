@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Nu9veActionProgress
+import Nu9veAgentOffer
 import Nu9veSoundUI
 import NuMacShell
 import NuunCore
@@ -86,6 +87,9 @@ struct WindowRoot: View {
         // nu9ve-icon-v1 §6: the core's period bars draw it before the name; nüün's own bar draws it itself.
         .windowMark { BrandMark() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // nu9ve-agent-v1 §3.2: «Funciones de la suite», once, when this Mac has no agent. Below the skin's environment.
+        .agentOfferSheet(model.agentOffer)
+        .onChange(of: model.agentOffer.phase) { _, phase in if phase == .activated { Task { await model.agentActivated() } } }
         .modifier(CreatorAppearance())
     }
 }
