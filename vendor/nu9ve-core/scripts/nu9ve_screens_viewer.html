@@ -173,6 +173,7 @@ function card(set, screen, look, caption) {
   const notes = countFor(set, screen, look);
   const label = el('span', { className: 'label' }, el('b', { textContent: caption || screen.name }),
     failed ? el('span', { className: 'alert', textContent: shot ? 'anterior: falló la última' : 'falló', title: failed }) : null,
+    shot && shot.method === 'view' ? el('span', { className: 'alert', textContent: 'sin vidrio ni Metal', title: 'No se pudo capturar la ventana real: es sólo su jerarquía de vistas' }) : null,
     shot && shot.clip ? el('span', { className: 'muted', textContent: 'clip' }) : null,
     notes ? el('span', { className: 'mark', textContent: notes === 1 ? '1 comentario' : notes + ' comentarios' }) : null);
   if (!shot) return el('div', { className: 'none card' }, el('span', { className: 'frame', textContent: 'Sin captura' }), label);

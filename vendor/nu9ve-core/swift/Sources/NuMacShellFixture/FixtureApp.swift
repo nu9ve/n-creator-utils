@@ -24,16 +24,18 @@ final class FixtureApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // As an app does on a normal launch; during a run neither may reach the person.
+        NSApplication.shared.setActivationPolicy(.regular)
         main.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate()
         ScreenRun.start(stops, apply: { [model] look in
             model.skin = ThemeSkin(rawValue: look.theme) ?? .glass
             model.dark = look.dark
-            for window in [self.main, self.settings] {
-                window.appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
-            }
+            // As an app that follows the system: the mode of the run must hold.
+            NSApplication.shared.appearance = nil
         })
     }
+
+    private lazy var blank = window(title: "Vacía", size: NSSize(width: 1100, height: 700), Color.white)
 
     private var stops: [ScreenRun.Stop] {
         var stops = [
@@ -45,10 +47,24 @@ final class FixtureApp: NSObject, NSApplicationDelegate {
                 return settings
             })
         ]
-        // For the test of a screen that the app no longer reaches.
-        if let broken = ProcessInfo.processInfo.environment["SCREENS_FIXTURE_BROKEN"] {
-            stops.removeAll { $0.id == broken }
-            stops.append(ScreenRun.Stop(broken, show: { nil }))
+        // For the tests: SCREENS_FIXTURE=<how>:<screen>, a screen that goes wrong.
+        let fault = (ProcessInfo.processInfo.environment["SCREENS_FIXTURE"] ?? "").split(separator: ":").map(String.init)
+        if fault.count == 2, let index = stops.firstIndex(where: { $0.id == fault[1] }) {
+            let show = stops[index].show
+            var visits = 0
+            stops[index] = ScreenRun.Stop(fault[1], show: { [self] in
+                visits += 1
+                switch fault[0] {
+                case "none": return nil
+                case "blank": return blank
+                case "blank-once": return visits == 1 ? blank : try await show()
+                case "shrink":
+                    let window = try await show()
+                    Task { try await Task.sleep(for: .milliseconds(150)); window?.setContentSize(NSSize(width: 700, height: 400)) }
+                    return window
+                default: exit(9)
+                }
+            })
         }
         return stops
     }
@@ -58,6 +74,8 @@ final class FixtureApp: NSObject, NSApplicationDelegate {
     }
 
     private func go(_ page: FixtureModel.Page) -> NSWindow {
+        // Said by the first screen: nothing the app does may bring it back to the Dock during a run.
+        precondition(!ScreenRun.isRequested || NSApplication.shared.activationPolicy() == .prohibited)
         model.page = page
         model.playing = false
         return main

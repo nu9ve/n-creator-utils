@@ -57,9 +57,12 @@ struct ShellWindowTests {
     }
 
     @Test func theSizeBeforeFillingSurvivesARelaunch() throws {
-        let suite = "nu9ve.shell.tests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        // By path: a suite by name leaves its empty plist in ~/Library/Preferences.
+        let suite = UUID().uuidString
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("nu9ve.shell.tests.\(suite)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let defaults = try #require(UserDefaults(suiteName: folder.appendingPathComponent("suite").path))
         let saved = NSRect(x: 120, y: 140, width: 1_000, height: 700)
 
         let first = squareWindow()
@@ -80,9 +83,12 @@ struct ShellWindowTests {
     }
 
     @Test func doubleClickFollowsTheSystemSetting() throws {
-        let suite = "nu9ve.shell.tests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        // By path: a suite by name leaves its empty plist in ~/Library/Preferences.
+        let suite = UUID().uuidString
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("nu9ve.shell.tests.\(suite)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let defaults = try #require(UserDefaults(suiteName: folder.appendingPathComponent("suite").path))
 
         // AppKit registers its own default for the key, so the legacy fallback cannot be
         // reached from a test process.

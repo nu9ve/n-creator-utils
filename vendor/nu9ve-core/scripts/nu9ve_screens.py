@@ -50,6 +50,17 @@ QUALITY = 82
 GIF_LIMIT = 2_000_000
 MP4_LIMIT = 1_500_000
 
+# What an app needs to open, and nothing else of who captures: a variable that points to other data, engines or
+# accounts would end in the pictures. The rest comes from the catalog's `qa.env`.
+ENVIRONMENT = {
+    'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', '__CF_USER_TEXT_ENCODING',
+    # Windows
+    'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
+    'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'ALLUSERSPROFILE', 'PUBLIC', 'PROGRAMFILES', 'PROGRAMFILES(X86)',
+    'PROGRAMW6432', 'COMMONPROGRAMFILES', 'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432', 'USERNAME', 'USERDOMAIN',
+    'COMPUTERNAME', 'OS', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'PSMODULEPATH',
+    'DOTNET_ROOT'}
+
 APP = re.compile(r'[a-z][a-z0-9-]{0,31}')
 SCREEN = re.compile(r'(?=.{1,64}$)[a-z][a-z0-9]*([.-][a-z0-9]+)*')
 THEME = re.compile(r'[A-Za-z][A-Za-z0-9]{0,31}')
@@ -278,6 +289,25 @@ def digest_of(files):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
 
 
+def pinned_core(repo):
+    """The commit of nu9ve/core that the app pins, or '' (README, «Cómo lo usa una app»)."""
+    try:
+        source = (repo / 'vendor' / 'nu9ve-core' / 'SOURCE').read_text('utf-8')
+    except OSError:
+        return ''
+    match = re.search(r'^commit=([0-9a-f]{40})$', source, re.M)
+    return match.group(1) if match else ''
+
+
+def build_of(app):
+    """The content of the built app: its executable and the libraries next to it, where some builds leave the code."""
+    digest = hashlib.sha256()
+    for path in sorted(app.parent.iterdir()):
+        if path == app or path.suffix.lower() in ('.dylib', '.dll') and path.is_file():
+            digest.update(path.name.encode('utf-8') + b'\0' + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()[:16]
+
+
 def changed_since(repo, commit, files):
     """The files that differ from `commit`, to say why a screen changed. Empty when git no longer has the commit."""
     if not commit or not files:
@@ -348,7 +378,10 @@ def report(catalog, repo, index, platform):
     ids = {s['id'] for s in screens_of(catalog, platform)}
     count = sum(s['state'] in ('new', 'changed', 'incomplete') for s in states)
     after = catalog.get('update_after', UPDATE_AFTER)
-    return {'platform': platform, 'screens': states, 'gone': sorted(set(shots) - ids),
+    # The shared pieces draw in every screen: said, and not counted, since most changes of the core do not show.
+    was, now = (index or {}).get('core', ''), pinned_core(repo)
+    core_changed = [was, now] if was and now and was != now else None
+    return {'platform': platform, 'screens': states, 'core_changed': core_changed, 'gone': sorted(set(shots) - ids),
             'failed': (index or {}).get('failed', []), 'to_update': count, 'update_after': after,
             'update': index is None or count >= after}
 
@@ -433,7 +466,7 @@ def run_app(app, catalog, plan, work, platform, timeout):
     ended = ''
     with open(work / 'app.log', 'wb') as log:
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                   env=dict(os.environ, **env))
+                                   env=dict({k: v for k, v in os.environ.items() if k.upper() in ENVIRONMENT}, **env))
         try:
             process.wait(timeout)
         except subprocess.TimeoutExpired:
@@ -442,17 +475,17 @@ def run_app(app, catalog, plan, work, platform, timeout):
             if process.poll() is None:
                 process.kill()
                 process.wait()
+    tail = '\n'.join((work / 'app.log').read_text('utf-8', 'replace').strip()[-1500:].splitlines()[-15:])
     try:
         result = json.loads((work / 'result.json').read_text('utf-8'))
         if result.get('contract') != RESULT:
             raise ValueError(result.get('contract'))
     except (OSError, ValueError):
-        tail = (work / 'app.log').read_text('utf-8', 'replace').strip()[-800:]
         raise Problem('La app no dejó resultado (%s). ¿Atiende --qa-screens?\n%s'
                       % (ended or 'salida %s' % process.returncode, tail))
     if result.get('error'):
         raise Problem('La app no pudo empezar: %s' % result['error'])
-    return result, ended or 'la app se cerró antes de llegar (salida %s)' % process.returncode
+    return result, ended or 'la app se cerró antes de llegar (salida %s)' % process.returncode, tail
 
 
 def pick(asked, known, what):
@@ -501,15 +534,19 @@ def capture(args, catalog, repo, folder):
 
     commit = head(repo)
     sources = {s['id']: screen_files(repo, s, platform) for s in screens}
-    built = app.stat().st_mtime
-    newer = sorted({p for files, _ in sources.values() for p in files if (repo / p).stat().st_mtime > built})
-    if newer:
-        print('Ojo: %d archivos son más nuevos que la app (%s…). Si no la compilaste después, esto captura lo viejo.'
-              % (len(newer), newer[0]))
+    core = pinned_core(repo)
+    build = build_of(app)
     now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     index = read_index(folder, platform) or {'shots': [], 'failed': []}
+    # By content, not by date: a build or a formatter touches files without changing them.
+    stale = sorted({s['screen'] for s in index['shots'] if s['screen'] in sources and s.get('build') == build
+                    and s.get('sources') != digest_of(sources[s['screen']][0])})
+    if stale:
+        print('Ojo: cambiaron los archivos de %s, y la app es la misma de la captura anterior. ¿La compilaste?'
+              % ', '.join(stale))
     # What the catalog no longer has goes away with its files, whatever this run captures.
     known = {(s['id'],) + look for s in everything for look in looks_of(catalog)}
+    previous_core = index.get('core', '')
     kept = {(s['screen'], s['theme'], s['mode']): s for s in index['shots']}
     gone = sorted({key[0] for key in kept} - {s['id'] for s in everything})
     kept = {key: shot for key, shot in kept.items() if key in known}
@@ -525,9 +562,11 @@ def capture(args, catalog, repo, folder):
     done, wrong = 0, []
     with tempfile.TemporaryDirectory(prefix='nu9ve-screens-') as temporary:
         work = Path(temporary)
-        result, unreached = run_app(app, catalog, plan, work, platform, timeout)
+        result, unreached, tail = run_app(app, catalog, plan, work, platform, timeout)
         got = {(s['screen'], s['theme'], s['mode']): s for s in result['shots']}
         version = args.version or result.get('version', '')
+        if len(got) < len(plan['shots']):
+            print('La app no terminó el plan: %s. Lo último que dijo:\n%s' % (unreached, tail or '(nada)'))
         for asked in plan['shots']:
             key = (asked['screen'], asked['theme'], asked['mode'])
             shot = got.get(key) or {'error': unreached}
@@ -545,11 +584,11 @@ def capture(args, catalog, repo, folder):
                     shutil.move(str(fresh), str(out))
                     entry = {'screen': key[0], 'theme': key[1], 'mode': key[2], 'file': '%s/%s.webp' % (look, key[0]),
                              'width': width, 'height': height, 'bytes': out.stat().st_size, 'method': shot.get('method'),
-                             'version': version, 'commit': commit, 'captured_at': now,
+                             'version': version, 'commit': commit, 'captured_at': now, 'build': build,
                              'sources': digest_of(sources[key[0]][0])}
                     before = kept.get(key, {})
                     # A clip not recorded again stays only while it shows the same code, or when its new one fails.
-                    if before.get('clip') and ('clip' in asked or before['sources'] == entry['sources']):
+                    if before.get('clip') and ('clip' in asked or before.get('sources') == entry['sources']):
                         entry['clip'] = before['clip']
                     kept[key] = entry
                     failed.pop(key, None)
@@ -580,6 +619,11 @@ def capture(args, catalog, repo, folder):
     index = {'contract': INDEX, 'app': catalog['app'], 'name': catalog.get('name', catalog['app']), 'platform': platform,
              'captured_at': now, 'themes': catalog['themes'], 'screens': everything, 'shots': shots,
              'failed': [failed[key] for key in sorted(failed, key=order.get)]}
+    # Only a whole run renews it: in a partial one, other pictures still show the core of before.
+    whole = {(s['screen'], s['theme'], s['mode']) for s in plan['shots']} == known
+    before = core if whole else previous_core
+    if before:
+        index['core'] = before
     write_json(base / 'index.json', index)
     named = {base / 'index.json'}
     for shot in shots:
@@ -600,6 +644,9 @@ def capture(args, catalog, repo, folder):
     for id_, (_, dead) in sources.items():
         for glob in dead:
             print('Ningún archivo coincide con el glob de %s: %s' % (id_, glob))
+    views = sorted({s['screen'] for s in shots if s.get('method') == 'view' and s['captured_at'] == now})
+    if views:
+        print('Sin la ventana real, sólo con su jerarquía de vistas (el vidrio y Metal no salen): %s' % ', '.join(views))
     if wrong:
         print('Fallaron %d; si había una captura anterior, sigue ahí y el visor la marca:' % len(wrong))
         for line in wrong:
@@ -899,6 +946,9 @@ def status(args, catalog, repo, folder):
         print('%s: tiene captura y ya no está en el catálogo' % id_)
     for f in result['failed']:
         print('%s en %s-%s falló la última vez: %s' % (f['screen'], f['theme'], f['mode'], f['reason']))
+    if result['core_changed']:
+        print('El core fijado cambió desde la última captura (%s → %s). No cuenta como pantalla cambiada: míralo si '
+              'tocó temas o controles.' % tuple(c[:10] for c in result['core_changed']))
     print('%d de %d pantallas por actualizar (umbral %d): %s' % (
         result['to_update'], len(result['screens']), result['update_after'],
         'toca actualizar.' if result['update'] else 'no hace falta.'))

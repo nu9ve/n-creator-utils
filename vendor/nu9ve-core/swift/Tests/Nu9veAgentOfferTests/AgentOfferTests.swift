@@ -49,9 +49,11 @@ private let words = AgentOfferText(appName: "Notas", enables: "Ajustes › Cuent
 
 /// Preferences of its own, removed at the end.
 private final class Preferences {
-    let name = "nu9ve-agent-offer-tests-\(UUID().uuidString)"
-    var defaults: UserDefaults { UserDefaults(suiteName: name)! }
-    deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
+    // By path: a suite by name leaves its empty plist in ~/Library/Preferences.
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("nu9ve-agent-offer-tests-\(UUID().uuidString)")
+    var defaults: UserDefaults { UserDefaults(suiteName: folder.appendingPathComponent("suite").path)! }
+    init() { try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+    deinit { try? FileManager.default.removeItem(at: folder) }
 }
 
 @MainActor @Observable private final class Condition { var allowed = false }

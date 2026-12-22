@@ -277,14 +277,16 @@ final class WorkspaceCommandTests: XCTestCase {
 }
 
 final class DefaultsWorkspacesTests: XCTestCase {
-    private var suite = ""
+    // By path: a suite by name leaves its empty plist in ~/Library/Preferences.
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("nu9ve.workspace.tests.\(UUID().uuidString)")
+    private var suite: String { folder.appendingPathComponent("suite").path }
 
-    override func setUp() {
-        suite = "nu9ve.workspace.tests.\(UUID().uuidString)"
+    override func setUpWithError() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
-        UserDefaults().removePersistentDomain(forName: suite)
+    override func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: folder)
     }
 
     func testSaveListGetConflictAndResetOneWorkspace() async throws {

@@ -61,8 +61,17 @@ Una clave desconocida es un error: el archivo se escribe a mano, y una mal escri
 - `plan.json`: `{"contract": "nu9ve-screens-plan/1", "shots": [{"screen", "theme", "mode", "width"?, "height"?, "real_window", "clip"?}]}`.
 - `result.json`: `{"contract": "nu9ve-screens-result/1", "version", "registered": [ids], "shots": [{"screen", "theme", "mode", "file", "method", "clip"?, "clip_error"?, "error"?}]}`. `method` es `window` (compuesta por el sistema) o `view` (sólo la jerarquía de vistas). Se reescribe tras cada captura, así que un cierre inesperado conserva lo hecho.
 - Un id que la app no registra es un error de esa captura, nunca una imagen de otra pantalla.
+- **El entorno** de quien captura no llega a la app: sólo lo básico para abrir (`PATH`, `HOME`, idioma, carpeta temporal y, en Windows, las del sistema) y lo de `qa.env`. Lo que la app necesite de más va ahí, también `TZ`.
+- **Conviene una ventana nueva por pantalla.** Una reutilizada conserva lo que dejó la anterior (paneles, desplazamiento, foco), y el resultado depende del orden y del tema. Mostrar una pantalla dos veces debe dar lo mismo.
+- Si la app se cierra antes de terminar, el comando enseña lo último que escribió.
 
-**Mac:** `ScreenRun` de `NuMacShell` hace todo menos llegar a cada pantalla. La app captura sus propias ventanas.
+**Mac:** `ScreenRun` de `NuMacShell` hace todo menos llegar a cada pantalla. La app captura sus propias ventanas. Durante la corrida, `ScreenRun` también manda en esto:
+
+- **Claro u oscuro** es el del plan, esté como esté la Mac. Una app que pone su propia apariencia la conserva.
+- **La app no vuelve al Dock** ni se activa, aunque al abrir pida otra política de activación.
+- **Una captura mala es un error:** la que sale más chica que su ventana, o de un solo color bajo la barra (menos de 1 pixel distinto en 2000). Antes se repite una vez, desde `show` y con más espera. Una pantalla que de verdad es de un color se registra con `allowsBlank`.
+
+En Windows no hay todavía esa comprobación de la imagen.
 
 **Windows:** `ScreenRun` de `Nu9ve.Core.Portable` recorre el plan y `scripts/windows/qa-skins.ps1` captura desde fuera con `PrintWindow`. Por cada captura `n` (desde 0), la app deja `n.ready` con `{"window": <HWND>}` o `{"error"}` y espera `n.done`. La app muestra sus ventanas sin activarlas.
 
@@ -75,7 +84,7 @@ Una clave desconocida es un error: el archivo se escribe a mano, y una mal escri
 | `screencapture -l <ventana>` desde otro proceso | Sí | Grabación de pantalla, para quien lo lanza | Sí |
 | `CGWindowListCreateImage` | Sí | Ninguno para las propias | Sí, pero el SDK de macOS 15 ya no la ofrece |
 
-Se usa la segunda. Si falla, una pantalla con `real_window` es un error, y las demás se capturan con `cacheDisplay` y `method: view`. Lo que hace falta:
+Se usa la segunda. Si falla, una pantalla con `real_window` es un error, y las demás se capturan con `cacheDisplay` y `method: view`; el comando y el visor lo dicen. Lo que hace falta:
 
 - **Una sesión gráfica.** Por SSH o sin iniciar sesión no hay ventanas que componer.
 - **La ventana, abierta y con opacidad.** Con `alphaValue` 0 sale vacía.
@@ -101,9 +110,11 @@ Sólo en la Mac, sólo en el tema de `reference`, y desde la ventana real. Salen
   index.html  comments.json
 ```
 
-`index.json` (`nu9ve-screens-index/1`) trae `app`, `name`, `platform`, `captured_at`, `themes`, `screens`, `shots` y `failed`. Cada captura lleva su `screen`, `theme`, `mode`, `file`, medidas, `bytes`, `method`, `version`, `commit`, `captured_at` y `sources`: el resumen del contenido de sus `files`.
+`index.json` (`nu9ve-screens-index/1`) trae `app`, `name`, `platform`, `captured_at`, `themes`, `screens`, `shots` y `failed`. Cada captura lleva su `screen`, `theme`, `mode`, `file`, medidas, `bytes`, `method`, `version`, `commit`, `captured_at`, `sources` (el resumen del contenido de sus `files`) y `build` (el del ejecutable y sus bibliotecas). `core` es el commit de `nu9ve/core` fijado en la última corrida completa. Un lector acepta un índice sin `build` ni `core`.
 
-`status` recalcula ese resumen con git sobre la copia de trabajo. Cuenta un cambio sin commit; no cuenta un rebase que deja el contenido igual. Una pantalla está por actualizar si cambió, no tiene captura o le faltan temas. Toca actualizar cuando son `update_after` o más. También dice qué globs no coinciden con nada y qué capturas son de pantallas que ya no están.
+Si los `files` de una pantalla cambiaron y `build` es el mismo, `capture` avisa: probablemente falta compilar.
+
+`status` recalcula ese resumen con git sobre la copia de trabajo. Cuenta un cambio sin commit; no cuenta un rebase que deja el contenido igual. Una pantalla está por actualizar si cambió, no tiene captura o le faltan temas. Toca actualizar cuando son `update_after` o más. Si cambió el core fijado, lo dice sin contarlo: puede tocar todas las pantallas o ninguna. También dice qué globs no coinciden con nada y qué capturas son de pantallas que ya no están.
 
 ## 5. Dónde viven
 

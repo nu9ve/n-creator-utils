@@ -90,6 +90,8 @@ ScreenRun.start([
 ```
 
 - **`prepare()`** deja la app sin Dock y sin poder activarse, y pone cada ventana detrás de todas antes de que aparezca. Bajarla después parpadearía. Para eso intercambia los métodos con que `NSWindow` se ordena, sólo en un proceso con `--qa-screens`.
+- **El modo claro u oscuro** lo pone `ScreenRun` en `NSApp.appearance`, y una política de activación que pida la app durante la corrida no hace nada.
+- **Una captura encogida o de un solo color** se repite una vez, llamando otra vez a `show`, y si sigue mal es un error. `allowsBlank` es para la pantalla que de verdad es de un color.
 - **`show`** devuelve la ventana que se captura; `nil` o un error es una pantalla fallida. `settle` alarga la espera de una que carga despacio. **`play`** es lo que se ve en el clip.
 - La app de muestra es `NuMacShellFixture`. `python3 -I scripts/test-nu9ve-screens.py --app swift/.build/debug/NuMacShellFixture` la recorre de verdad.
 
