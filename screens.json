@@ -132,7 +132,7 @@
       "parent": "ingest",
       "importance": "secondary",
       "files": {
-        "macos": ["native/Nuun/Sources/Nuun/ImportViews.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/NuunCore/WindowMode.swift"],
+        "macos": ["native/Nuun/Sources/Nuun/IngestFlow.swift", "native/Nuun/Sources/Nuun/ImportViews.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/NuunCore/WindowMode.swift"],
         "windows": ["native/windows/Nuun/Pages/IngestView.cs", "native/windows/Nuun/Pages/Ingest/IngestView.Source.cs", "native/windows/Nuun.Core/Shell/WindowLayout.cs"]
       },
       "size": [440, 700]
