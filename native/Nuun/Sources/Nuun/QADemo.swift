@@ -124,6 +124,9 @@ import NuunCore
 
     // MARK: The card: twelve scenes and their plan
 
+    /// The JPG beside each clip.
+    static let stillBytes = 4.1e5
+
     static func units() -> [DraftUnit] {
         (0..<12).map { index in
             let name = String(format: "C%04d", 101 + index)
@@ -143,7 +146,7 @@ import NuunCore
             let project = unit.project.isEmpty ? "mercado-nocturno" : unit.project
             for path in unit.paths {
                 let name = "26DIC20_SONYA6400_MX-\(path)"
-                preview.append(.object(["source": .string(path), "bytes": .number(path.hasSuffix("MP4") ? unit.bytes : 4.1e5),
+                preview.append(.object(["source": .string(path), "bytes": .number(path.hasSuffix("MP4") ? unit.bytes : stillBytes),
                     "archive_path": .string("/Volumes/RESPALDO/001_raw/video/2026/12/\(project)/\(name)"),
                     "work_path": path.hasSuffix("MP4") ? .string("/Volumes/EDICION/001_proyectos/estudio_raw/\(project)/\(name)") : .null,
                     "source_action": .string("release_verified")]))

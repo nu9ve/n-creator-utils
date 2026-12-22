@@ -54,6 +54,7 @@ import SwiftUI
             // The run's own preferences: `CFFIXED_USER_HOME` puts them under the root.
             NuunAppearance.update { $0.skin = look.theme; $0.mode = look.dark ? .dark : .light }
             delegate.applySkinChrome(force: true)
+            // Still needed with the core's retry: without it, 2 of 5 runs lost the real window in a shot and fell back to the view hierarchy.
             try? await Task.sleep(for: .milliseconds(500))
         }
     }
@@ -196,10 +197,13 @@ import SwiftUI
     // MARK: A copy that moves
 
     private static func record(_ fraction: Double) -> [String: JSONValue] {
-        let total = 28_600_000_000.0, done = total * fraction, clip = Int(done / 2_383_000_000), inClip = done.truncatingRemainder(dividingBy: 2_383_000_000)
+        // The same card and the same bytes as the plan's screen.
+        let sizes = QADemo.units().map { $0.bytes + QADemo.stillBytes }, total = sizes.reduce(0, +), done = total * fraction
+        var clip = 0, inClip = done
+        while clip < sizes.count - 1, inClip >= sizes[clip] { inClip -= sizes[clip]; clip += 1 }
         return ["overall_done": .integer(Int64(done)), "overall_total": .integer(Int64(total)), "files_done": .integer(Int64(clip * 2)), "files_total": .integer(24),
                 "current": .object(["name": .string(String(format: "C%04d.MP4", 101 + clip)), "from": .string("CAM-A"), "to": .string("EDICION + RESPALDO"), "action": .string("copy"),
-                                    "file_done": .integer(Int64(inClip)), "file_total": .integer(2_383_000_000)]),
+                                    "file_done": .integer(Int64(inClip)), "file_total": .integer(Int64(sizes[clip]))]),
                 "log": .array((max(0, clip - 3)..<max(1, clip)).map { Model.qaLogLine("copied", String(format: "C%04d.MP4", 101 + $0), "EDICION + RESPALDO") })]
     }
     private static func progress(_ model: Model, _ fraction: Double) async {
