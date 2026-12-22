@@ -32,6 +32,3 @@
 *.exe binary
 *.dll binary
 .DS_Store binary
-
-# The pinned copy of the core is checked byte for byte against its manifest, and its PowerShell scripts come with CRLF.
-vendor/nu9ve-core/** -text

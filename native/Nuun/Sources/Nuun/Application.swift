@@ -105,11 +105,8 @@ private extension NSToolbarItem.Identifier {
         model.dismissCompact = { [weak self] in self?.window?.performClose(nil) }
         model.openSettings = { [weak self] section in self?.openSettings(section) }
     }
-    /// To the front, with a Dock icon while a window is open. A catalog capture stays behind everything.
+    /// To the front, with a Dock icon while a window is open. In a catalog capture `ScreenRun` turns both into nothing.
     private func comeForward() {
-        #if DEBUG
-        if QAScreens.isRunning { return }
-        #endif
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }

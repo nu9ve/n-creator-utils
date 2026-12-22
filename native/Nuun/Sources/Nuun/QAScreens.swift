@@ -53,8 +53,6 @@ import SwiftUI
         ScreenRun.start(stops(delegate)) { look in
             // The run's own preferences: `CFFIXED_USER_HOME` puts them under the root.
             NuunAppearance.update { $0.skin = look.theme; $0.mode = look.dark ? .dark : .light }
-            // A new window is born with the Mac's own light or dark, and some AppKit controls keep that color.
-            NSApp.appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
             delegate.applySkinChrome(force: true)
             try? await Task.sleep(for: .milliseconds(500))
         }
