@@ -19,6 +19,7 @@ Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Define cómo
 | Windows | `%LOCALAPPDATA%\nu9ve\engines\` |
 
 - **Debe:** la variable `NU9VE_ENGINES_DIR` (ruta absoluta) reemplaza la carpeta, para el motor y para el cliente. Las pruebas y la QA la usan **siempre**: un motor con raíz de QA (`<APP>_QA_ROOT` o similar) **no debe** escribir en la carpeta de la persona. Si la variable no es absoluta, el motor no se registra y el cliente no lee nada.
+- **Debe:** con `NU9VE_AGENT_DIR` puesta ([agente §1](nu9ve-agent-v1.md#1-dónde)) y sin `NU9VE_ENGINES_DIR`, tampoco hay carpeta, con cualquier valor: la de la persona es de otro agente. Vale para todo proceso con ese entorno: el agente y todas sus órdenes, `nu9ve mcp`, los motores y los clientes. El agente sirve sin registrarse y lo dice en su registro de actividad.
 - **Debe** en Windows: una app MSIX escribe la carpeta **sin virtualizar**, igual que su biblioteca ([Windows §9](windows-app-v1.md#9-paquete-y-distribución), `unvirtualizedResources`). Si no, el archivo queda en la copia privada del paquete y ningún otro proceso lo ve. Sin probar todavía en un paquete real (§9).
 - Otros sistemas: sin carpeta en v1. Ninguna app de la suite corre ahí.
 
@@ -145,7 +146,7 @@ Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el
 | macOS | `~/Library/Application Support/nu9ve/installed/` |
 | Windows | `%LOCALAPPDATA%\nu9ve\installed\` (sin probar, §10.6) |
 
-- **Debe:** `NU9VE_INSTALLED_DIR` (ruta absoluta) reemplaza la carpeta, como `NU9VE_ENGINES_DIR` en §1, con las mismas reglas: la QA la usa siempre y una ruta relativa apaga la carpeta.
+- **Debe:** `NU9VE_INSTALLED_DIR` (ruta absoluta) reemplaza la carpeta, como `NU9VE_ENGINES_DIR` en §1, con las mismas reglas: la QA la usa siempre, y una ruta relativa, o `NU9VE_AGENT_DIR` sin ella, apaga la carpeta.
 - Un archivo por app, `<app>.json`, con el nombre de §2 y los permisos de §5 (carpeta `0700`, archivo `0600`, regular, del usuario). Como mucho 16 KiB.
 
 ```json

@@ -159,6 +159,8 @@ import Nu9veAgentLinkTesting
         #expect(engines(isQA: true, [:]) == nil, "a QA run never shows the person's account")
         #expect(engines(isQA: false, ["NU9VE_ENGINES_DIR": "relative"]) == nil)
         #expect(engines(isQA: true, ["NU9VE_ENGINES_DIR": "/tmp/account-qa"]) == "/tmp/account-qa")
+        #expect(engines(isQA: false, ["NU9VE_AGENT_DIR": "/tmp/a"]) == nil, "with a QA agent, never the person's")
+        #expect(engines(isQA: false, ["NU9VE_AGENT_DIR": "/tmp/a", "NU9VE_ENGINES_DIR": "/tmp/e"]) == "/tmp/e")
         #expect(engines(isQA: false, [:]) == "/Users/someone/Library/Application Support/nu9ve/engines")
     }
 

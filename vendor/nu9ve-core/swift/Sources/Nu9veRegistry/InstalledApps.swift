@@ -16,11 +16,13 @@ public enum InstalledApps {
     public static let environmentKey = "NU9VE_INSTALLED_DIR"
     static let maxBytes = 16 * 1024
 
-    /// §10.1: the folder, or nil when there is none. A relative override disables it.
+    /// §10.1: the folder, or nil when there is none. A relative override disables it, and so does
+    /// `NU9VE_AGENT_DIR` without an override: a QA agent, and whatever runs with it, never sees the person's (§1).
     public static func directory(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
         if let override = environment[environmentKey] {
             return override.hasPrefix("/") ? URL(fileURLWithPath: override, isDirectory: true) : nil
         }
+        guard environment["NU9VE_AGENT_DIR"] == nil else { return nil }
         guard let home = environment["HOME"], home.hasPrefix("/") else { return nil }
         return URL(fileURLWithPath: home, isDirectory: true)
             .appendingPathComponent("Library/Application Support/nu9ve/installed", isDirectory: true)

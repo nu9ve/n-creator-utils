@@ -38,12 +38,14 @@ public sealed record EngineRegistryRecord(
     const ulong MaxSafe = (1UL << 53) - 1;
 
     /// <summary>
-    /// §1: the registry folder, or null when there is none. A relative <c>NU9VE_ENGINES_DIR</c> disables the registry.
+    /// §1: the registry folder, or null when there is none. A relative <c>NU9VE_ENGINES_DIR</c> disables the registry,
+    /// and so does <c>NU9VE_AGENT_DIR</c> without it: a QA agent, and whatever runs with it, never sees the person's.
     /// </summary>
     public static string? DefaultFolder()
     {
         var overridden = Environment.GetEnvironmentVariable(EnvironmentVariable);
         if (overridden is not null) return Path.IsPathFullyQualified(overridden) ? overridden : null;
+        if (Environment.GetEnvironmentVariable("NU9VE_AGENT_DIR") is not null) return null;
         if (!OperatingSystem.IsWindows()) return null;
         var local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
         return local is not null && Path.IsPathFullyQualified(local) ? Path.Combine(local, "nu9ve", "engines") : null;

@@ -1,6 +1,7 @@
 //! The registry folder and its records (contracts/nu9ve-registry-v1.md §1 to §6).
 
 use serde_json::{Map, Value, json};
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -14,29 +15,38 @@ pub const ENV_DIR: &str = "NU9VE_ENGINES_DIR";
 pub const MAX_RECORD_BYTES: usize = 16 * 1024;
 const MAX_SAFE: u64 = (1 << 53) - 1;
 
-/// §1: the folder, or `None` when there is none. A relative override disables the registry.
+/// nu9ve-agent-v1 §1: the folder of a QA agent. With it, the person's folders are never the default (§1).
+const ENV_AGENT_DIR: &str = "NU9VE_AGENT_DIR";
+
+/// §1: the folder, or `None` when there is none. A relative override disables the registry, and so does
+/// `NU9VE_AGENT_DIR` without an override: a QA agent, and whatever runs with it, never sees the person's.
 pub fn default_dir() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os(ENV_DIR) {
+    suite_dir(ENV_DIR, "engines", &|name| std::env::var_os(name))
+}
+
+/// The one rule of §1 and §10.1 for a folder of the suite: `over` when it is set, else `name` in the person's
+/// suite folder unless this is a QA agent's environment.
+pub(crate) fn suite_dir(
+    over: &str,
+    name: &str,
+    env: &dyn Fn(&str) -> Option<OsString>,
+) -> Option<PathBuf> {
+    if let Some(dir) = env(over) {
         let dir = PathBuf::from(dir);
         return dir.is_absolute().then_some(dir);
     }
-    #[cfg(target_os = "macos")]
-    {
-        let home = PathBuf::from(std::env::var_os("HOME")?);
-        home.is_absolute()
-            .then(|| home.join("Library/Application Support/nu9ve/engines"))
+    if env(ENV_AGENT_DIR).is_some() {
+        return None;
     }
-    #[cfg(windows)]
-    {
-        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-        local
-            .is_absolute()
-            .then(|| local.join("nu9ve").join("engines"))
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        None
-    }
+    let (base, suite) = if cfg!(target_os = "macos") {
+        ("HOME", "Library/Application Support/nu9ve")
+    } else if cfg!(windows) {
+        ("LOCALAPPDATA", "nu9ve")
+    } else {
+        return None;
+    };
+    let base = PathBuf::from(env(base)?);
+    base.is_absolute().then(|| base.join(suite).join(name))
 }
 
 /// nu9ve-profile-v1 §2: `^[a-z0-9][a-z0-9-]{0,31}$`.
@@ -513,4 +523,48 @@ pub(crate) fn create_private_dir(dir: &Path) -> io::Result<()> {
     #[cfg(not(unix))]
     builder.create(dir)?;
     folder_is_private(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The `folders` cases of this system, for the registry and, with the same rules, for `installed/`.
+    #[test]
+    fn the_folder_is_the_one_of_the_examples() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/registry-examples-v1.json");
+        let examples: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        let platform = if cfg!(windows) { "windows" } else { "macos" };
+        let mut seen = 0;
+        for case in examples["folders"].as_array().unwrap() {
+            if case["platform"] != platform || !cfg!(any(windows, target_os = "macos")) {
+                continue;
+            }
+            seen += 1;
+            let env = |name: &str| case["env"][name].as_str().map(OsString::from);
+            let want = case["dir"].as_str().map(PathBuf::from);
+            assert_eq!(suite_dir(ENV_DIR, "engines", &env), want, "{case}");
+            // installed/ (§10.1): the same case with its own variable.
+            let env = |name: &str| match name {
+                crate::installed::ENV_DIR => case["env"][ENV_DIR].as_str().map(OsString::from),
+                ENV_DIR => None,
+                other => case["env"][other].as_str().map(OsString::from),
+            };
+            let own = case["env"][ENV_DIR].is_string();
+            let want = want.map(|d| {
+                if own {
+                    d
+                } else {
+                    d.with_file_name("installed")
+                }
+            });
+            assert_eq!(
+                suite_dir(crate::installed::ENV_DIR, "installed", &env),
+                want,
+                "{case}"
+            );
+        }
+        assert!(seen > 0 || !cfg!(any(windows, target_os = "macos")));
+    }
 }

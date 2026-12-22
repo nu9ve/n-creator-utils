@@ -99,20 +99,22 @@ public struct SoundSettingsRows: View {
             note("Este skin todavía no tiene voz: con él, \(appName) calla.")
         }
         Group {
-            volume("Volumen general", bind(\.volume))
+            volume(Self.master, bind(\.volume))
             ForEach(channels) { channel in
                 volume(channel.title, Binding(get: { sounds.settings.level(of: channel.category) },
                                               set: { value in sounds.change { $0.mix[channel.category] = value } }))
             }
             if rows.contains(.whilePlaying) {
-                Picker("Al reproducir o grabar", selection: bind(\.quietWhilePlaying)) {
-                    Text("Seguir sonando").tag(false)
-                    Text("Callar").tag(true)
+                row(Self.whilePlaying) {
+                    Picker(Self.whilePlaying, selection: bind(\.quietWhilePlaying)) {
+                        Text("Seguir sonando").tag(false)
+                        Text("Callar").tag(true)
+                    }
+                    .labelsHidden().fixedSize()
                 }
-                .frame(maxWidth: 360)
             }
             if rows.contains(.whileRecording) {
-                SoundRecordingPicker(sounds: sounds).frame(maxWidth: 360)
+                row(Self.whileRecording) { SoundRecordingPicker(sounds: sounds).labelsHidden().fixedSize() }
                 note("Vale cuando graba cualquier app de la suite. Callar la interfaz deja sonar los resultados y los avisos.")
             }
         }
@@ -124,12 +126,37 @@ public struct SoundSettingsRows: View {
         Binding(get: { sounds.settings[keyPath: field] }, set: { value in sounds.change { $0[keyPath: field] = value } })
     }
 
+    /// Bounded: in a form of columns, a long line would push the labels out of the window.
     private func note(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.caption).foregroundStyle(colors.muted).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 360, alignment: .leading)
+    }
+
+    private static let master: LocalizedStringKey = "Volumen general"
+    private static let whilePlaying: LocalizedStringKey = "Al reproducir o grabar"
+    private static let whileRecording: LocalizedStringKey = "Mientras se graba"
+
+    /// Every label shown, in order.
+    private var labels: [LocalizedStringKey] {
+        [Self.master] + channels.map(\.title) + (rows.contains(.whilePlaying) ? [Self.whilePlaying] : [])
+            + (rows.contains(.whileRecording) ? [Self.whileRecording] : [])
+    }
+
+    /// A label and its control. The label is as wide as the widest one, so outside a `Form`, which would align them,
+    /// every control still starts at the same place.
+    private func row(_ title: LocalizedStringKey, @ViewBuilder control: () -> some View) -> some View {
+        LabeledContent {
+            control()
+        } label: {
+            ZStack(alignment: .leading) {
+                ForEach(Array(labels.enumerated()), id: \.offset) { Text($0.element).hidden() }
+                Text(title)
+            }
+        }
     }
 
     private func volume(_ title: LocalizedStringKey, _ value: Binding<Double>) -> some View {
-        LabeledContent(title) {
+        row(title) {
             HStack {
                 Slider(value: value, in: 0...1).frame(maxWidth: 220).accessibilityLabel(Text(title))
                 Text(verbatim: "\(Int((value.wrappedValue * 100).rounded())) %").monospacedDigit()

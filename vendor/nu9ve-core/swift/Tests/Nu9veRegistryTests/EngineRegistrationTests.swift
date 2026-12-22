@@ -173,6 +173,8 @@ import Testing
         #expect(EngineRegistration.directory(environment: ["NU9VE_ENGINES_DIR": "/tmp/e"], home: home, isQA: true)?.path
             == "/tmp/e")
         #expect(EngineRegistration.directory(environment: ["NU9VE_ENGINES_DIR": "rel"], home: home, isQA: false) == nil)
+        #expect(EngineRegistration.directory(environment: ["NU9VE_AGENT_DIR": "/tmp/a"], home: home, isQA: false) == nil,
+                "a QA agent's environment is QA")
     }
 
     private func frame(_ path: String, _ request: String) throws -> EngineValue {

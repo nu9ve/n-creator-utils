@@ -29,7 +29,7 @@ public final class AgentOffer {
     public static let answerKey = "nu9ve.agentOffer.answer"
 
     public private(set) var phase: Phase = .unknown
-    /// The sheet. `agentOfferSheet(_:)` presents it.
+    /// The sheet is wanted. `agentOfferSheet(_:when:)` presents it, as soon as it may.
     public var isPresented = false
     /// Set when `--auto` updated the agent in this launch: Settings says it once (§3.1) and sets it to nil.
     public var updatedVersion: String?
@@ -45,9 +45,11 @@ public final class AgentOffer {
     /// `--auto` said this copy may offer it.
     @ObservationIgnored private var mayInstall = false
 
-    /// `app` is the app's name in the suite (`^[a-z][a-z0-9-]{0,31}$`); `binary`, the `nu9ve` inside its bundle.
-    public convenience init(app: String, binary: URL, text: AgentOfferText, defaults: UserDefaults = .standard) {
-        self.init(app: app, runner: .process(binary), text: text, defaults: defaults) {
+    /// `app` is the app's name in the suite (`^[a-z][a-z0-9-]{0,31}$`); `binary`, the `nu9ve` inside its bundle;
+    /// `environment`, the one it runs with (nil: the app's own), as in `AgentRunner.process`.
+    public convenience init(app: String, binary: URL, text: AgentOfferText, defaults: UserDefaults = .standard,
+                            environment: [String: String]? = nil) {
+        self.init(app: app, runner: .process(binary, environment: environment), text: text, defaults: defaults) {
             await Task.detached { AgentEligibility.problem(binary: binary) }.value
         }
     }
@@ -73,7 +75,23 @@ public final class AgentOffer {
         if verdict.showsAtLaunch(answered: answer != nil), phase == .offered { isPresented = true }
     }
 
-    /// Whether there is an agent, asked again: for a view that needs it. `phase` says what to show.
+    /// Whether there is an agent, only looking (`agent state`): for a view that appears. It never updates an older one.
+    /// `phase` says what to show, and an answer already on screen stays.
+    public func look() async {
+        guard phase != .installing else { return }
+        switch await hasAgent() {
+        case true?: settle(.present)
+        case false?:
+            switch phase {
+            case .offered, .unavailable, .failed, .installing: return
+            // With no agent, `--auto` installs nothing: it says whether this copy may offer it.
+            case .unknown, .present, .activated: await refresh()
+            }
+        case nil: await refresh()
+        }
+    }
+
+    /// Asks `--auto` again, as at launch: it also updates an older agent. `phase` says what to show.
     public func refresh() async {
         guard phase != .installing else { return }
         do { _ = try await check() } catch { settle(.failed(Self.reason(error))) }
@@ -82,10 +100,32 @@ public final class AgentOffer {
     /// For an action that needs the agent: true when there is one. If not, it shows the sheet, also after
     /// «Ahora no», so the button never does nothing.
     public func requireAgent() async -> Bool {
-        await refresh()
+        await look()
         if phase == .present || phase == .activated { return true }
-        isPresented = true
+        // Installing: its result shows where it was asked.
+        if phase != .installing { isPresented = true }
         return false
+    }
+
+    /// Right before the sheet opens, maybe days after launch: whether there is still something to offer. Another app may
+    /// have installed the agent, and an installation under way shows no second sheet.
+    func maySheetOpen() async -> Bool {
+        guard isPresented, phase != .installing else { return false }
+        // The result of an «Activar» whose sheet went away.
+        if phase == .activated { return true }
+        if await hasAgent() == true {
+            settle(.present)
+            if phase == .present { isPresented = false }
+        }
+        return isPresented && phase != .installing
+    }
+
+    /// `agent state`, which changes nothing; nil without an answer.
+    private func hasAgent() async -> Bool? {
+        guard let output = try? await runner.run(["agent", "state"]), output.status == 0,
+              let object = try? JSONSerialization.jsonObject(with: output.stdout) as? [String: Any],
+              let state = object["state"] as? String else { return nil }
+        return state != "absent"
     }
 
     /// «Activar»: installs the agent the app carries.
@@ -133,9 +173,9 @@ public final class AgentOffer {
         return verdict
     }
 
-    /// An answer that arrives while installing is old.
+    /// An answer that arrives while installing is old, and the agent just activated here keeps its «Listo».
     private func settle(_ new: Phase) {
-        guard phase != .installing else { return }
+        guard phase != .installing, !(phase == .activated && new == .present) else { return }
         mayInstall = new == .offered
         phase = new
     }

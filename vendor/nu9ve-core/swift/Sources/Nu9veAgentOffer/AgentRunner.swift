@@ -22,10 +22,12 @@ public struct AgentRunner: Sendable {
         self.run = run
     }
 
-    /// The real one, with the app's environment (so `NU9VE_AGENT_DIR` reaches the agent). An installer waits up to
+    /// The real one. `environment` is the whole environment the agent sees; nil: the app's own when it runs. An app that
+    /// isolates its QA by other variables gives one with `NU9VE_AGENT_DIR`, or the person's agent would answer. An installer waits up to
     /// 60 s for another one (nu9ve-agent-v1 §4) and then stops the old agent, so `timeout` is longer. Past it the
     /// app stops waiting, and the installer is left to finish: stopping it halfway would be worse.
-    public static func process(_ binary: URL, timeout: Duration = .seconds(180)) -> AgentRunner {
+    public static func process(_ binary: URL, environment: [String: String]? = nil,
+                               timeout: Duration = .seconds(180)) -> AgentRunner {
         AgentRunner { arguments in
             try await withCheckedThrowingContinuation { continuation in
                 let once = Once(continuation)
@@ -33,16 +35,17 @@ public struct AgentRunner: Sendable {
                     once.resume(.failure(AgentCommandError.timedOut))
                 }
                 // A thread of its own: it blocks until the process ends.
-                Thread.detachNewThread { once.resume(Result { try launch(binary, arguments) }) }
+                Thread.detachNewThread { once.resume(Result { try launch(binary, arguments, environment) }) }
             }
         }
     }
 
-    private static func launch(_ binary: URL, _ arguments: [String]) throws -> Output {
+    private static func launch(_ binary: URL, _ arguments: [String], _ environment: [String: String]?) throws -> Output {
         let process = Process()
         let stdout = Pipe(), stderr = Pipe()
         process.executableURL = binary
         process.arguments = arguments
+        if let environment { process.environment = environment }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = stdout
         process.standardError = stderr

@@ -61,7 +61,7 @@ public final class EngineRegistration: Sendable {
 
     /// The folder of §1: `NU9VE_ENGINES_DIR` (absolute) or `<home>/Library/Application Support/nu9ve/engines/`. Nil
     /// when the variable is not absolute, and in QA without the variable: a QA run never registers in the person's
-    /// folder. The app says whether it runs in QA (its own QA root).
+    /// folder. The app says whether it runs in QA (its own QA root); `NU9VE_AGENT_DIR` is QA too, whatever it says.
     public static func directory(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -70,7 +70,7 @@ public final class EngineRegistration: Sendable {
         if let value = environment[environmentKey] {
             return value.hasPrefix("/") ? URL(fileURLWithPath: value, isDirectory: true) : nil
         }
-        guard !isQA else { return nil }
+        guard !isQA, environment["NU9VE_AGENT_DIR"] == nil else { return nil }
         return home.appendingPathComponent("Library/Application Support/nu9ve/engines", isDirectory: true)
     }
 

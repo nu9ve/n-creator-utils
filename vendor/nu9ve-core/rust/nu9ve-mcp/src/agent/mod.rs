@@ -260,18 +260,23 @@ impl Agent {
     }
 }
 
-/// The device and its key, created the first time.
-fn open(create: bool) -> io::Result<(Agent, Value)> {
-    let dir = agent_dir().ok_or_else(|| {
-        other("no agent folder: NU9VE_AGENT_DIR is not absolute, or there is no home")
-    })?;
-    let device_file = nu9ve_device::default_file()
-        .ok_or_else(|| other("no device file: NU9VE_DEVICE_FILE is not absolute"))?;
+/// The device file of this machine. In QA only an explicit one: the default is the person's.
+fn device_file() -> io::Result<PathBuf> {
     if qa() && std::env::var_os("NU9VE_DEVICE_FILE").is_none() {
         return Err(other(
             "in QA (NU9VE_AGENT_DIR) the device file is NU9VE_DEVICE_FILE too, never the person's",
         ));
     }
+    nu9ve_device::default_file()
+        .ok_or_else(|| other("no device file: NU9VE_DEVICE_FILE is not absolute"))
+}
+
+/// The device and its key, created the first time.
+fn open(create: bool) -> io::Result<(Agent, Value)> {
+    let dir = agent_dir().ok_or_else(|| {
+        other("no agent folder: NU9VE_AGENT_DIR is not absolute, or there is no home")
+    })?;
+    let device_file = device_file()?;
     let platform = nu9ve_device::platform_id();
     let (device, outcome) = if create {
         nu9ve_device::load_or_create(&device_file, platform.as_deref())?
@@ -989,8 +994,7 @@ pub fn run(args: &[&str]) -> io::Result<Value> {
             Ok(out)
         }
         ["name", name] => {
-            let file = nu9ve_device::default_file().ok_or_else(|| other("no device file"))?;
-            let device = nu9ve_device::rename(&file, name)?;
+            let device = nu9ve_device::rename(&device_file()?, name)?;
             Ok(json!({"device_id": device["device_id"], "name": device["name"]}))
         }
         ["exchange", folder] => set_exchange(&open(false)?.0, folder),

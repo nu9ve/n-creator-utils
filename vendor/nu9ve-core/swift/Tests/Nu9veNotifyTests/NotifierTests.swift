@@ -106,8 +106,9 @@ private func eventually(_ done: () async -> Bool) async -> Bool {
     await notifier.enqueue(plan("app.a"))
     #expect(await eventually { await notifier.queue.deliveries.first?.reason == "busy" })
     await notifier.enqueue(plan("app.b"))
-    #expect(await eventually { fake.shown.map(\.id) == ["app.b"] })
-    #expect(await notifier.queue.deliveries.map(\.status) == [.queued, .sent])
+    // The adapter shows a copy just before the queue writes it down as sent.
+    #expect(await eventually { await notifier.queue.deliveries.map(\.status) == [.queued, .sent] })
+    #expect(fake.shown.map(\.id) == ["app.b"])
 }
 
 @Test func turningTheChannelOffWithholdsWhatWaits() async {

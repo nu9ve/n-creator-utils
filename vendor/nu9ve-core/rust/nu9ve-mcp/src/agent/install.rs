@@ -223,7 +223,8 @@ fn installed(dir: &Path) -> Option<Value> {
         .then(|| serde_json::from_slice(&bytes).ok())?
 }
 
-/// The `suite` record is live in the engine registry (registry §6).
+/// The `suite` record of this agent is live in the engine registry (registry §6). In QA without its own
+/// `NU9VE_ENGINES_DIR` there is no registry (registry §1).
 fn registry_live() -> bool {
     nu9ve_ipc::default_dir()
         .and_then(|d| nu9ve_ipc::read_entry(&d, "suite").ok().flatten())

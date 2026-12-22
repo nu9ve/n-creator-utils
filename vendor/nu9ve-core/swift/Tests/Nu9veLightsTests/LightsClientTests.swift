@@ -42,6 +42,7 @@ func inventoryJSON() -> [String: Any] { [
     #expect(!LightsClient(engines: old.engines).isAvailable)
     #expect(LightsClient.enginesFolder(environment: ["NU9VE_ENGINES_DIR": "relative"]) == nil)
     #expect(LightsClient.enginesFolder(environment: ["NU9VE_ENGINES_DIR": "/x/engines"])?.path == "/x/engines")
+    #expect(LightsClient.enginesFolder(environment: ["NU9VE_AGENT_DIR": "/x/agent"]) == nil)
 }
 
 @Test func readsTheInventory() async throws {

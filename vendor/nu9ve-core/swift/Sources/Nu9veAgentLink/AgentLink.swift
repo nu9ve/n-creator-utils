@@ -15,12 +15,14 @@ public struct AgentLink: Sendable {
 
     public init(engines: URL) { self.engines = engines }
 
-    /// `NU9VE_ENGINES_DIR` (absolute) or `~/Library/Application Support/nu9ve/engines`.
+    /// `NU9VE_ENGINES_DIR` (absolute) or `~/Library/Application Support/nu9ve/engines`. Nil with `NU9VE_AGENT_DIR` and
+    /// no `NU9VE_ENGINES_DIR`: a QA agent, and whatever runs with it, never sees the person's (registry §1).
     public static func enginesFolder(environment: [String: String] = ProcessInfo.processInfo.environment,
                                      home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
         if let over = environment["NU9VE_ENGINES_DIR"] {
             return over.hasPrefix("/") ? URL(fileURLWithPath: over, isDirectory: true) : nil
         }
+        guard environment["NU9VE_AGENT_DIR"] == nil else { return nil }
         return home.appendingPathComponent("Library/Application Support/nu9ve/engines", isDirectory: true)
     }
 

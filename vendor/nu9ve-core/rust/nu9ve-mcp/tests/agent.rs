@@ -309,6 +309,52 @@ fn mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o777
 }
 
+/// Registry §1: QA always has its own registry. Without one, the live agent of the default folder is another agent.
+#[cfg(target_os = "macos")]
+#[test]
+fn state_in_qa_never_sees_the_agent_of_the_person() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let engines = home.join("Library/Application Support/nu9ve/engines");
+    std::fs::create_dir_all(&engines).unwrap();
+    // This process stands for the person's agent, alive in the default folder of a temporary HOME.
+    let record = nu9ve_ipc::Record::for_current_process(
+        "suite",
+        "0.1.0",
+        nu9ve_ipc::Transport::Unix {
+            path: tmp.path().join("suite.sock"),
+        },
+        nu9ve_ipc::EngineRef {
+            contract: "nu9ve-engine/1".into(),
+            protocol: "nu9ve-suite/1".into(),
+            engine: "rust".into(),
+            version: "0.1.0".into(),
+        },
+        Vec::new(),
+    )
+    .unwrap();
+    let _live = nu9ve_ipc::Registration::register(&engines, &record).unwrap();
+
+    let m = Machine::new(tmp.path(), "m1");
+    let state = |registry: Option<&Path>| {
+        let mut command = m.command(&["state"]);
+        command.env("HOME", &home).env_remove("NU9VE_ENGINES_DIR");
+        if let Some(dir) = registry {
+            command.env("NU9VE_ENGINES_DIR", dir);
+        }
+        let out = command.output().unwrap();
+        assert!(out.status.success());
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["state"].clone()
+    };
+    m.ok(&["install", "--by", "una-app"]);
+    assert_eq!(state(None), "installed");
+    assert_eq!(
+        state(Some(&engines)),
+        "running",
+        "the record is alive where it is asked for"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn install_update_and_uninstall_in_qa_never_touch_identity_or_startup() {

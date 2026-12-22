@@ -327,4 +327,31 @@ struct SoundViewsTests {
         app.sounds.showNotice = false
         #expect(ImageRenderer(content: SoundNoticeLine(sounds: app.sounds)).cgImage == nil, "nothing to draw")
     }
+
+    /// With `NU9VE_SOUND_SHOTS=<folder>`, writes the rows as PNG in a stack and in both kinds of form, to look at.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NU9VE_SOUND_SHOTS"] != nil))
+    func theRowsToLookAt() throws {
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["NU9VE_SOUND_SHOTS"] ?? "")
+        let app = App()
+        defer { app.end() }
+        let rows = SoundSettingsRows(sounds: app.sounds, appName: "Prueba", rows: [.whilePlaying, .whileRecording, .haptics])
+        let views: [(String, AnyView)] = [
+            ("stack", AnyView(VStack(alignment: .leading, spacing: 10) { rows }.padding())),
+            ("grouped", AnyView(Form { Section { rows } }.formStyle(.grouped))),
+            ("columns", AnyView(Form { rows }.formStyle(.columns).padding()))
+        ]
+        for (name, view) in views {
+            let host = NSHostingView(rootView: view)
+            host.frame = NSRect(x: 0, y: 0, width: 560, height: 460)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .aqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))
+        }
+    }
 }

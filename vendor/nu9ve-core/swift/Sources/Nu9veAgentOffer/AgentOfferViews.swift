@@ -8,18 +8,36 @@ extension View {
     /// Presents «Funciones de la suite» when `offer` asks for it. On the root of the main window, below the skin's
     /// environment (`skinControls`, `skinHeadingFont`). It starts nothing: the app calls `offer.start()` once, outside
     /// the views.
-    public func agentOfferSheet(_ offer: AgentOffer) -> some View {
-        modifier(AgentOfferSheetModifier(offer: offer))
+    ///
+    /// While `when` is false (the app records, or its window is not there yet) the sheet waits. If it was open it goes
+    /// away, which answers nothing, and it comes back when `when` is true again. Right before opening it looks again
+    /// for an agent.
+    public func agentOfferSheet(_ offer: AgentOffer, when allowed: Bool = true) -> some View {
+        modifier(AgentOfferSheetModifier(offer: offer, allowed: allowed))
     }
 }
 
 private struct AgentOfferSheetModifier: ViewModifier {
-    @Bindable var offer: AgentOffer
+    let offer: AgentOffer
+    let allowed: Bool
+    @State private var open = false
+
+    private struct Turn: Equatable { var wanted, installing: Bool }
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $offer.isPresented) {
-            AgentOfferSheet(offer: offer).interactiveDismissDisabled(offer.phase == .installing)
-        }
+        content
+            .sheet(isPresented: Binding(get: { open && allowed && offer.isPresented }, set: { shown in
+                // Only a dismissal of an open sheet: not the one `allowed` takes away.
+                if !shown, open, allowed { offer.close() }
+            })) {
+                AgentOfferSheet(offer: offer).interactiveDismissDisabled(offer.phase == .installing)
+            }
+            .task(id: Turn(wanted: allowed && offer.isPresented, installing: offer.phase == .installing)) {
+                guard allowed, offer.isPresented else { return open = false }
+                guard !open else { return }
+                let may = await offer.maySheetOpen()
+                if !Task.isCancelled { open = may }
+            }
     }
 }
 
@@ -99,7 +117,8 @@ public struct AgentOfferSheet: View {
 }
 
 /// The offer where something needs the agent (Settings › Account, the other machines, «Instalar el agente»): the
-/// short explanation and the same «Activar», also after «Ahora no». Draws nothing when there is an agent.
+/// short explanation and the same «Activar», also after «Ahora no». Draws nothing when there is an agent. Appearing
+/// only looks: it installs and updates nothing.
 public struct AgentOfferInline: View {
     let offer: AgentOffer
     @Environment(\.skinControls) private var colors
@@ -117,14 +136,18 @@ public struct AgentOfferInline: View {
             case .offered, .installing, .failed:
                 explanation
                 AgentOfferStatus(offer: offer)
-                Button(offer.text.activate) { Task { await offer.activate() } }
-                    .buttonStyle(Nu9veButtonStyle(prominent: true))
-                    .disabled(offer.phase == .installing)
+                Button(offer.text.activate) {
+                    // Answered here: a sheet that was waiting has nothing to say.
+                    offer.close()
+                    Task { await offer.activate() }
+                }
+                .buttonStyle(Nu9veButtonStyle(prominent: true))
+                .disabled(offer.phase == .installing)
             }
         }
         .font(colors.skin == .terminal ? .callout.monospaced() : .callout)
         .foregroundStyle(colors.ink)
-        .task { await offer.refresh() }
+        .task { await offer.look() }
     }
 
     private var explanation: some View {

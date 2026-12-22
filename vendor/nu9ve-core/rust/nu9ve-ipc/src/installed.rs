@@ -18,29 +18,9 @@ use crate::registry::{
 pub const CONTRACT: &str = "nu9ve-installed/1";
 pub const ENV_DIR: &str = "NU9VE_INSTALLED_DIR";
 
-/// §10.1: the folder, or `None` when there is none. A relative override disables it.
+/// §10.1: the folder, or `None` when there is none, with the rules of [`crate::registry::default_dir`].
 pub fn default_dir() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os(ENV_DIR) {
-        let dir = PathBuf::from(dir);
-        return dir.is_absolute().then_some(dir);
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let home = PathBuf::from(std::env::var_os("HOME")?);
-        home.is_absolute()
-            .then(|| home.join("Library/Application Support/nu9ve/installed"))
-    }
-    #[cfg(windows)]
-    {
-        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-        local
-            .is_absolute()
-            .then(|| local.join("nu9ve").join("installed"))
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        None
-    }
+    crate::registry::suite_dir(ENV_DIR, "installed", &|name| std::env::var_os(name))
 }
 
 /// How the engine talks on stdin and stdout when launched with `serve` (engine §1).

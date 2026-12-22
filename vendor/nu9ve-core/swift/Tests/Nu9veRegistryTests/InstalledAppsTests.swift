@@ -207,6 +207,9 @@ final class Sandbox {
     #expect(InstalledApps.directory(environment: ["HOME": "/Users/ana", "NU9VE_INSTALLED_DIR": "/tmp/qa/installed"])?.path
         == "/tmp/qa/installed")
     #expect(InstalledApps.directory(environment: ["HOME": "/Users/ana", "NU9VE_INSTALLED_DIR": "qa"]) == nil)
+    let qa = ["HOME": "/Users/ana", "NU9VE_AGENT_DIR": "/tmp/qa/agent"]
+    #expect(InstalledApps.directory(environment: qa) == nil, "never the person's folder with a QA agent")
+    #expect(InstalledApps.directory(environment: qa.merging(["NU9VE_INSTALLED_DIR": "/tmp/i"]) { $1 })?.path == "/tmp/i")
 }
 
 @Test func anAppColorIsWrittenReadAndAnUnknownOneIgnored() throws {

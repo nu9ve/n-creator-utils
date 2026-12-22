@@ -3,6 +3,7 @@ import Foundation
 @testable import Nu9veAgentOffer
 import Nu9vePeriod
 import Nu9veTheme
+import Observation
 import Synchronization
 import SwiftUI
 import Testing
@@ -10,23 +11,30 @@ import Testing
 /// Answers with what each call says, and keeps the arguments. Nothing runs.
 private final class FakeAgent: Sendable {
     typealias Answer = Result<AgentRunner.Output, AgentCommandError>
-    private let state: Mutex<(auto: Answer, install: Answer, calls: [[String]])>
+    /// `state` nil: `agent state` says `absent` until something is installed, and `running` after.
+    private let state: Mutex<(auto: Answer, install: Answer, state: String?, calls: [[String]])>
 
     init(auto: String, install: Answer = .success(FakeAgent.json(#"{"action":"install","version":"0.15.0","build":"public"}"#))) {
-        state = Mutex((.success(Self.json(auto)), install, []))
+        state = Mutex((.success(Self.json(auto)), install, nil, []))
     }
 
     static func json(_ text: String) -> AgentRunner.Output { .init(stdout: Data(text.utf8)) }
 
     var calls: [[String]] { state.withLock { $0.calls } }
     func answer(auto: String) { state.withLock { $0.auto = .success(Self.json(auto)) } }
+    func answer(state new: String?) { state.withLock { $0.state = new } }
     func answer(install: Answer) { state.withLock { $0.install = install } }
 
     var runner: AgentRunner {
         AgentRunner { arguments in
-            try self.state.withLock {
-                $0.calls.append(arguments)
-                return arguments.contains("--auto") ? $0.auto : $0.install
+            try self.state.withLock { (value) -> Answer in
+                value.calls.append(arguments)
+                if arguments == ["agent", "state"] {
+                    let auto = (try? value.auto.get()).map { String(decoding: $0.stdout, as: UTF8.self) } ?? ""
+                    let there = auto.contains(#""auto":"keep""#) || auto.contains(#""installed":{"#)
+                    return .success(Self.json(#"{"state":"\#(value.state ?? (there ? "running" : "absent"))"}"#))
+                }
+                return arguments.contains("--auto") ? value.auto : value.install
             }.get()
         }
     }
@@ -45,6 +53,8 @@ private final class Preferences {
     var defaults: UserDefaults { UserDefaults(suiteName: name)! }
     deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
 }
+
+@MainActor @Observable private final class Condition { var allowed = false }
 
 @MainActor @Suite struct AgentOfferTests {
     private let preferences = Preferences()
@@ -179,7 +189,118 @@ private final class Preferences {
         await offer.activate()
         #expect(offer.phase == .activated && offer.answer == .accepted)
         #expect(await offer.requireAgent())
-        #expect(offer.phase == .present)
+        #expect(offer.phase == .activated)
+    }
+
+    // MARK: Looking, and when the sheet may open
+
+    /// What a view does as it appears: an older agent stays as it is.
+    @Test func lookingNeverUpdates() async {
+        let agent = FakeAgent(auto: #"{"auto":"update","action":"update","version":"0.15.1","build":"public"}"#)
+        agent.answer(state: "outdated")
+        let offer = offer(agent)
+        await offer.look()
+        #expect(await offer.requireAgent())
+        #expect(offer.phase == .present && offer.updatedVersion == nil)
+        #expect(agent.calls == [["agent", "state"], ["agent", "state"]])
+    }
+
+    @Test func theResultStaysWhenTheViewAppearsAgain() async {
+        let agent = FakeAgent(auto: auto("ask_install"))
+        let offer = offer(agent)
+        await offer.look()
+        #expect(offer.phase == .offered)
+        agent.answer(install: .success(.init(status: 1, stderr: "nu9ve agent: disk full")))
+        await offer.activate()
+        await offer.look()
+        #expect(offer.phase == .failed(.refused("disk full")), "the reason stays too")
+        agent.answer(install: .success(FakeAgent.json(#"{"action":"install"}"#)))
+        await offer.activate()
+        agent.answer(state: "running")
+        agent.answer(auto: auto("keep", installed: "0.15.0"))
+        await offer.look()
+        await offer.refresh()
+        #expect(offer.phase == .activated)
+        agent.answer(state: "absent")
+        agent.answer(auto: auto("ask_install"))
+        await offer.look()
+        #expect(offer.phase == .offered, "removed since")
+    }
+
+    @Test func aStaleOfferDoesNotOpenTheSheet() async {
+        let agent = FakeAgent(auto: auto("ask_install"))
+        let offer = offer(agent)
+        await offer.start()
+        #expect(await offer.maySheetOpen())
+        agent.answer(state: "installed")
+        #expect(await !offer.maySheetOpen(), "another app installed it since")
+        #expect(offer.phase == .present && !offer.isPresented && offer.answer == nil)
+    }
+
+    @Test func noSheetOpensDuringAnInstallation() async throws {
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        let runner = AgentRunner { arguments in
+            if arguments == ["agent", "install", "--by", "notes"] {
+                for await _ in gate { break }
+                return FakeAgent.json(#"{"action":"install"}"#)
+            }
+            return FakeAgent.json(arguments == ["agent", "state"] ? #"{"state":"absent"}"# : auto("ask_install"))
+        }
+        let offer = AgentOffer(app: "notes", runner: runner, text: words, defaults: preferences.defaults) { nil }
+        await offer.start()
+        let installing = Task { await offer.activate() }
+        while offer.phase != .installing { await Task.yield() }
+        #expect(await !offer.maySheetOpen())
+        offer.close()
+        #expect(await !offer.requireAgent())
+        #expect(!offer.isPresented)
+        open.yield()
+        await installing.value
+        #expect(offer.phase == .activated)
+    }
+
+    /// The modifier on a real window, out of the screen: `when` holds the sheet, takes it away without an answer and
+    /// gives it back.
+    @Test func theSheetWaitsForItsCondition() async throws {
+        struct Root: View {
+            let offer: AgentOffer
+            let condition: Condition
+            var body: some View {
+                Color.clear.frame(width: 600, height: 400).agentOfferSheet(offer, when: condition.allowed)
+            }
+        }
+        let agent = FakeAgent(auto: auto("ask_install"))
+        let offer = offer(agent), condition = Condition()
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: -9000, y: -9000, width: 600, height: 400), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Root(offer: offer, condition: condition))
+        window.orderFrontRegardless()
+        defer { window.close() }
+        func settles(_ shown: Bool) async -> Bool {
+            for _ in 0..<500 {
+                if (window.attachedSheet != nil) == shown { return true }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return false
+        }
+        await offer.start()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(offer.isPresented && window.attachedSheet == nil, "wanted, but not yet")
+        condition.allowed = true
+        #expect(await settles(true))
+        condition.allowed = false
+        #expect(await settles(false))
+        #expect(offer.isPresented && offer.answer == nil, "taken away, not answered")
+        condition.allowed = true
+        #expect(await settles(true))
+        condition.allowed = false
+        #expect(await settles(false))
+        agent.answer(state: "running")
+        condition.allowed = true
+        for _ in 0..<500 where offer.isPresented { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!offer.isPresented && window.attachedSheet == nil && offer.phase == .present, "installed meanwhile")
     }
 
     // MARK: The keyboard and the drawing
@@ -297,6 +418,29 @@ private final class Preferences {
         }
     }
 
+    @Test func theRunnerTakesAnEnvironment() async throws {
+        let run = AgentRunner.process(URL(fileURLWithPath: "/bin/sh"), environment: ["NU9VE_AGENT_DIR": "/tmp/qa agent"]).run
+        let output = try await run(["-c", "echo \"$NU9VE_AGENT_DIR|$HOME\""])
+        #expect(output.stdout == Data("/tmp/qa agent|\n".utf8), "the whole environment, and nothing else")
+    }
+
+    @Test func theLanguageOfABundle() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("lang-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func bundle(_ languages: [String]) throws -> Bundle {
+            let url = root.appendingPathComponent("\(languages.joined())x.bundle")
+            let resources = url.appendingPathComponent("Contents/Resources")
+            try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+            for language in languages {
+                try FileManager.default.createDirectory(at: resources.appendingPathComponent(language + ".lproj"), withIntermediateDirectories: true)
+            }
+            return try #require(Bundle(url: url))
+        }
+        #expect(try AgentOfferText.Language.of(bundle([])) == .es, "a build that is not packaged")
+        #expect(try AgentOfferText.Language.of(bundle(["es"])) == .es)
+        #expect(try AgentOfferText.Language.of(bundle(["en"])) == .en)
+    }
+
     @Test func repliesThatAreNotOne() {
         #expect(throws: AgentCommandError.badReply) { try AgentReply(.init(stdout: Data("hola".utf8))) }
         #expect(throws: AgentCommandError.refused("busy")) { try AgentReply(.init(status: 1, stderr: "nu9ve agent: busy\n")) }
@@ -309,6 +453,7 @@ private final class Preferences {
         #expect(es.here == "En Notas: Ajustes › Cuenta y Otras máquinas." && en.here == "In Notes: Settings › Account.")
         #expect(es.common(carriesAccount: false).count == 4 && en.common(carriesAccount: true).count == 4)
         #expect(es.common(carriesAccount: false)[0].contains("aparte") && !es.common(carriesAccount: true)[0].contains("aparte"))
+        #expect(!es.installs.contains("cualquiera") && !en.installs.contains("in any of them"), "not every app can remove it")
         for path in [\AgentOfferText.title, \.enablesTitle, \.installsTitle, \.installs, \.permissionsTitle, \.permissions,
                      \.short, \.activate, \.notNow, \.close, \.installing, \.done] {
             #expect(!en[keyPath: path].isEmpty && es[keyPath: path] != en[keyPath: path])

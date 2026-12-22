@@ -185,7 +185,7 @@ Task { await offer.start() }
 
 // En la raíz de la ventana principal, dentro del entorno del skin.
 ContentView()
-    .agentOfferSheet(offer)
+    .agentOfferSheet(offer, when: !grabando)
     .environment(\.skinControls, SkinControlColors(skin: skin, roles: roles))
 
 // Donde algo necesita el agente: una sección de Ajustes…
@@ -197,10 +197,17 @@ guard await offer.requireAgent() else { return }
 - **`start()`** corre `nu9ve agent install --by <app> --auto` una vez por arranque: pone al día un agente viejo y, si no hay, muestra la hoja si la persona no ha respondido en esta app. Si falla, calla. `updatedVersion` queda puesto tras una actualización: Ajustes lo dice una vez con `text.updated(to:)` y lo pone en `nil`.
 - **`phase`:** `offered`, `unavailable` (esta copia no puede instalarlo, con el motivo de §3.1), `installing`, `activated`, `failed` y `present`. `present` es que hay agente, no que corra: eso lo dice `nu9ve agent state` (§5).
 - **La respuesta** (`answer`) va en `nu9ve.agentOffer.answer` de las preferencias de la app: `declined` con «Ahora no» o Escape, `accepted` al terminar de instalar. Sin respuesta, la hoja vuelve en el siguiente arranque. La oferta en contexto no la mira.
-- **`requireAgent()`** da `true` si hay agente; si no, abre la hoja. `AgentOfferInline` no dibuja nada cuando hay agente, y sirve también para «Instalar el agente» en Ajustes.
-- **QA:** con `NU9VE_AGENT_DIR`, la hoja no sale sola, y lo que se activa en contexto va a esa carpeta.
+- **`agentOfferSheet(_:when:)`:** mientras `when` es falso (al grabar, con la ventana cerrada), la hoja espera. Si estaba abierta se quita sin contar como respuesta, y vuelve cuando se cumple. Justo antes de abrirse pregunta `agent state`, por si otra app ya instaló el agente, y no se abre durante una instalación. Sin `when`, siempre puede salir.
+- **`requireAgent()`** da `true` si hay agente; si no, abre la hoja. `AgentOfferInline` no dibuja nada cuando hay agente, y sirve también para «Instalar el agente» en Ajustes. Los dos sólo miran (`look()`, con `agent state`): no actualizan un agente viejo, que es cosa de `start()`. El «Listo» de «Activar» se queda aunque la vista desaparezca y vuelva.
+- **QA:** con `NU9VE_AGENT_DIR`, la hoja no sale sola, y lo que se activa en contexto va a esa carpeta. Una app que aísla su QA con otras variables **debe** dar el entorno entero en `environment:` (de `AgentOffer` o de `AgentRunner.process`); si no, llega al agente de la persona. Con `NU9VE_AGENT_DIR` y sin `NU9VE_ENGINES_DIR` no hay registro ([registro §1](../contracts/nu9ve-registry-v1.md#1-dónde)): `AgentLink`, `LightsClient`, `SuiteAccountStore` y `EngineRegistration` no dan carpeta, y el estado nunca es `running`:
+
+  ```swift
+  let entorno = ProcessInfo.processInfo.environment.merging(
+      ["NU9VE_AGENT_DIR": raiz + "/agent", "NU9VE_ENGINES_DIR": raiz + "/engines"]) { $1 }
+  AgentOffer(app: "notes", binary: binario, text: texto, environment: esQA ? entorno : nil)
+  ```
 - **Un agente anterior a 0.15.0** no comprueba la app ni las firmas antes de `ask_install`: `AgentEligibility` lo hace aquí, con las mismas reglas.
-- **Idioma:** español, o inglés si la app se muestra en inglés (`AgentOfferText.Language.of(.main)`); `enables` llega ya traducida.
+- **Idioma:** español, o inglés si la app se muestra en inglés (`AgentOfferText.Language.of(.main)`). Una build sin empaquetar no declara idiomas y sale en español, como sus claves; `enables` llega ya traducida.
 - **Teclado y VoiceOver:** Return es «Activar» y Escape «Ahora no»; los títulos son encabezados, y el resultado o el fallo se anuncia.
 
 **Pruebas.** `Nu9veAgentOfferTests`: la decisión con un `AgentRunner` falso, `AgentEligibility` contra `data/agent-examples-v1.json`, Return y Escape sobre la hoja en una ventana y su dibujo en cada skin (`NU9VE_OFFER_SHOTS=<carpeta>` guarda las capturas). Con el binario real, sólo en una carpeta de QA vacía:
@@ -256,12 +263,12 @@ SoundSettingsRows(sounds: sounds, appName: "Mi app")
 - **El momento** se lee en cada sonido: la app al frente, los efectos de interfaz del sistema, VoiceOver, `PlaybackRegistry` y la señal de grabación. `recording = true` dice que graba la propia app, sin esperar al archivo de la señal. `play(_:adjusting:)` cambia el momento de un solo sonido, para un panel flotante que está al frente aunque la app no.
 - **Ajustes:** `settings` es observable y `change { $0.volume = 0.4 }` guarda al momento sobre lo que haya guardado ahora. `toggleMuted()` es el del menú y `mute()` el del aviso. `quietWhilePlaying` pasa solo a `PlaybackRegistry`, así que la háptica lo sigue aunque nadie llame a `attach()`.
 - **Primer aviso:** `showNotice` pasa a `true` una vez por instalación (`noticeKey`, en `defaults`); `onFirstSound` es para la app que lo muestra a su manera.
-- **`SoundSettingsRows`** son filas sin título ni contenedor: van en un `VStack` o en la `Section` de un formulario. `channels:` elige los canales y suma los de la app; `rows:` quita «Mientras se graba» si la app lo pone en otra página con `SoundRecordingPicker`, o suma la háptica. Los textos son claves en español que una app en otro idioma traduce en su catálogo, y los colores salen de `\.skinControls`.
+- **`SoundSettingsRows`** son filas sin título ni contenedor: van en un `VStack` o en la `Section` de un formulario. Las etiquetas miden lo que la más larga, así que los controles se alinean también fuera de un `Form`. `channels:` elige los canales y suma los de la app; `rows:` quita «Mientras se graba» si la app lo pone en otra página con `SoundRecordingPicker`, o suma la háptica. Los textos son claves en español que una app en otro idioma traduce en su catálogo, y los colores salen de `\.skinControls`.
 - **En las pruebas de una app:** `attach(output:context:)` toma un `SoundSink` que no toca y un momento fijo, sin leer nada del sistema. `onDecision` da cada señal con su decisión, para el informe de QA.
 
 ## `Nu9veAccount`: la pantalla «Cuenta»
 
-`SuiteAccountStore` es el modelo de esa pantalla sobre `AccountClient`; la vista es de cada app. Sin un agente que anuncie `cloud_v1`, `isAvailable` es falso y la app no muestra la página.
+`SuiteAccountStore` es el modelo de esa pantalla sobre `AccountClient`; la vista es de cada app. **Al fijar esta versión, una app con su propio `SuiteAccountStore` no compila** donde importa `Nu9veAccount` («ambiguous for type lookup»): reemplázalo por éste en el mismo commit que sube el core o, mientras tanto, califica el tipo con el módulo de la app. Sin un agente que anuncie `cloud_v1`, `isAvailable` es falso y la app no muestra la página.
 
 ```swift
 @State var cuenta = SuiteAccountStore(client: SuiteAccountStore.defaultClient(isQA: esQA))
@@ -648,7 +655,7 @@ Una app de Swift que sirve su motor mientras está abierta lo anuncia en `engine
 | --- | --- |
 | `EngineHost(app:server:socket:enginesDirectory:appVersion:)` | Sirve `server` en el socket (`EngineServer.listen`) y, ya aceptando conexiones, lo registra como `app` en `enginesDirectory`. Si el registro falla, para el listener y lanza el error. Con `enginesDirectory: nil` sirve sin registrarse. `stop()` borra el registro si sigue siendo suyo y para el listener, que borra su socket. `listener` y `registration` quedan a la vista |
 | `EngineRegistration(directory:app:appVersion:socket:info:)` | Escribe el registro de este proceso: `app` con la forma de §2, el `engine` y las `capabilities` del `EngineServer.Info`, `process_start_us` de `EngineProcess.info(getpid())`. Crea la carpeta `0700` (estrecha a `0700` una existente, que debe ser del usuario) y escribe un temporal hermano `0600` con `fsync` y `rename`. Un registro viejo o inválido se reemplaza; uno vivo de otro proceso, no (`alreadyLive(pid:)`). `unregister()`, y también soltarlo, lo borra sólo si sigue nombrando este pid y esta hora de inicio |
-| `EngineRegistration.directory(environment:home:isQA:)` | La carpeta de §1: `NU9VE_ENGINES_DIR` si es absoluta (una relativa da `nil`), si no `<home>/Library/Application Support/nu9ve/engines`. En QA sin la variable da `nil`: una corrida de QA nunca se registra en la carpeta de la persona. La app dice si corre en QA |
+| `EngineRegistration.directory(environment:home:isQA:)` | La carpeta de §1: `NU9VE_ENGINES_DIR` si es absoluta (una relativa da `nil`), si no `<home>/Library/Application Support/nu9ve/engines`. En QA sin la variable, o con `NU9VE_AGENT_DIR` y sin ella, da `nil`: una corrida de QA nunca se registra en la carpeta de la persona. La app dice si corre en QA |
 | `EngineRegistration.Failure` | `alreadyLive(pid:)`, `badApp`, `noStartTime`, `unsafeFolder`, `write(errno:)` |
 | `EngineProcess.info(_:)` | Dueño y hora de inicio de un proceso (§4): `proc_pidinfo(PROC_PIDTBSDINFO)`, en microsegundos |
 

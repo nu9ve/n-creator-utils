@@ -45,6 +45,39 @@
       "platform": "windows",
       "env": {},
       "dir": null
+    },
+    {
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana",
+        "NU9VE_AGENT_DIR": "/tmp/qa/agent"
+      },
+      "dir": null
+    },
+    {
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana",
+        "NU9VE_AGENT_DIR": "qa/agent"
+      },
+      "dir": null
+    },
+    {
+      "platform": "macos",
+      "env": {
+        "HOME": "/Users/ana",
+        "NU9VE_AGENT_DIR": "/tmp/qa/agent",
+        "NU9VE_ENGINES_DIR": "/tmp/qa/engines"
+      },
+      "dir": "/tmp/qa/engines"
+    },
+    {
+      "platform": "windows",
+      "env": {
+        "LOCALAPPDATA": "C:\\Users\\ana\\AppData\\Local",
+        "NU9VE_AGENT_DIR": "D:\\qa\\agent"
+      },
+      "dir": null
     }
   ],
   "names": [

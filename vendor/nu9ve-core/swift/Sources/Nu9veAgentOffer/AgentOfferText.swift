@@ -7,9 +7,11 @@ public struct AgentOfferText: Equatable, Sendable {
     public enum Language: String, CaseIterable, Sendable {
         case es, en
 
-        /// The language the app shows, from its own localizations; Spanish unless it is English.
+        /// The language the app shows, from its own localizations; Spanish unless it is English. A bundle that declares
+        /// none (a build that is not packaged) shows its Spanish keys, though the system calls it English.
         public static func of(_ bundle: Bundle) -> Language {
-            bundle.preferredLocalizations.first?.hasPrefix("en") == true ? .en : .es
+            guard !bundle.localizations.isEmpty else { return .es }
+            return bundle.preferredLocalizations.first?.hasPrefix("en") == true ? .en : .es
         }
     }
 
@@ -44,8 +46,8 @@ public struct AgentOfferText: Equatable, Sendable {
 
     public var installsTitle: String { pick("Qué instala", "What it installs") }
     public var installs: String {
-        pick("Un servicio pequeño que corre al iniciar sesión: uno por Mac, compartido por todas las apps de la suite. No sube nada a ningún lado sin que entres con tu cuenta. Se quita desde Ajustes de cualquiera de ellas.",
-             "A small service that runs when you log in: one per Mac, shared by every app of the suite. It uploads nothing anywhere unless you sign in to your account. You can remove it from Settings in any of them.")
+        pick("Un servicio pequeño que corre al iniciar sesión: uno por Mac, compartido por todas las apps de la suite. No sube nada a ningún lado sin que entres con tu cuenta. Se puede apagar en Ajustes del Sistema › General, en los elementos de inicio.",
+             "A small service that runs when you log in: one per Mac, shared by every app of the suite. It uploads nothing anywhere unless you sign in to your account. You can turn it off in System Settings › General, under login items.")
     }
 
     public var permissionsTitle: String { pick("Qué puede pedir el sistema", "What the system may ask") }
