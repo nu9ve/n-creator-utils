@@ -24,6 +24,13 @@ import NuunCore
         filter = TrayFilter(kind: kind)
     }
 
+    /// The order chosen for every list of notes, kept between launches; the latest first until one is chosen.
+    var order = Tray.Order(rawValue: UserDefaults.standard.string(forKey: "trayOrder") ?? "") ?? .recent {
+        didSet { UserDefaults.standard.set(order.rawValue, forKey: "trayOrder") }
+    }
+    /// What the lists show: the page in the chosen order, of the chosen app.
+    var shown: [TrayItem] { Tray.arranged(page.items, by: order, app: filter.app) }
+
     var selected: TrayItem? { page.items.first { $0.id == selectedID } }
 
     /// Reads the Bandeja for the current filter. Only the newest read lands, so a slow one never covers a later
@@ -223,6 +230,7 @@ struct TrayView: View {
         VStack(alignment: .leading, spacing: 10) {
             PageHeader(title: "Bandeja", subtitle: "Notas, enlaces, ideas y sonidos de todas las apps") {
                 if store.loading { ProgressView().controlSize(.small) }
+                TrayOrderMenu(store: store)
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.refreshNow() } }
                     .disabled(store.loading)
             }
@@ -250,6 +258,25 @@ struct TrayView: View {
             await store.load()
         }
         .task { await store.follow() }
+    }
+}
+
+/// How the notes are ordered and of which app, behind one icon: in Inicio's Notas rápidas and in the Bandeja.
+struct TrayOrderMenu: View {
+    @Bindable var store: TrayStore
+    var body: some View {
+        SquareIconMenu("Ordenar y filtrar las notas", systemImage: "arrow.up.arrow.down", active: store.filter.app != nil) {
+            Picker("Orden", selection: $store.order) {
+                Text("Recientes").tag(Tray.Order.recent)
+                Text("Últimos cambios").tag(Tray.Order.edited)
+                Text("Por app").tag(Tray.Order.source)
+                Text("Nombre").tag(Tray.Order.name)
+            }.pickerStyle(.inline)
+            Picker("Origen", selection: $store.filter.app) {
+                Text("Todas las apps").tag(String?.none)
+                ForEach(store.page.apps, id: \.self) { Text(verbatim: Tray.appName($0)).tag(Optional($0)) }
+            }.pickerStyle(.inline)
+        }
     }
 }
 
@@ -341,10 +368,11 @@ struct TrayList: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 2) {
-            if store.page.items.isEmpty && !store.loading {
+            let items = store.shown
+            if items.isEmpty && !store.loading {
                 Nu9veEmptyState(empty, systemImage: "tray").frame(maxWidth: .infinity, minHeight: 120)
             }
-            ForEach(store.page.items) { item in
+            ForEach(items) { item in
                 HStack(spacing: 6) {
                     if let selection {
                         Toggle(isOn: Binding(get: { selection.wrappedValue.contains(item.id) }, set: { value in
@@ -377,8 +405,8 @@ struct TrayRow: View {
                     .foregroundStyle(item.done ? palette.muted : palette.ink)
                 Text(verbatim: TrayText.origin(item))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                if !item.project.isEmpty || !item.tags.isEmpty {
-                    Text(verbatim: ([item.project] + item.tags.map { "#\($0)" }).filter { !$0.isEmpty }.joined(separator: "  "))
+                if !item.project.isEmpty || !item.shownTags.isEmpty {
+                    Text(verbatim: ([item.project] + item.shownTags.map { "#\($0)" }).filter { !$0.isEmpty }.joined(separator: "  "))
                         .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

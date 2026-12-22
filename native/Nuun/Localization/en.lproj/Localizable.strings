@@ -2264,7 +2264,11 @@
 "Esta Mac espera que otro equipo la apruebe." = "This Mac waits for another device to approve it.";
 "Esta Mac tiene la llave del espacio y puede aprobar equipos." = "This Mac holds the space key and can approve devices.";
 "La cuenta todavía no tiene llave del espacio." = "The account has no space key yet.";
-"No publica sus notas ni sus proyectos: eso llega después." = "It does not publish its notes or projects yet: that comes later.";
+"Publica las notas de %@ para tus otros equipos." = "Publishes the notes of %@ for your other devices.";
+"%@ está aprobado, pero no ha mandado notas. En Navi: actualiza la app y activa «Mis notas en mis Macs»." = "%@ is approved but has not sent any notes. In Navi: update the app and turn on “My notes on my Macs”.";
+"Ordenar y filtrar las notas" = "Sort and filter notes";
+"Por app" = "By app";
+"Todas las apps" = "All apps";
 "No trae notas de otros equipos." = "It brings no notes from other devices.";
 "Notas de %@: %@" = "Notes from %@: %@";
 "Sin datos" = "No data";

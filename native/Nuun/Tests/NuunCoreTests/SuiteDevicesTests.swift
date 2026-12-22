@@ -29,7 +29,8 @@ import Nu9veAccount
           {"device": {"device_id": "d-p", "name": "Phone", "platform": "ios", "key_thumbprint": "p", "active": true},
            "app": "navi", "state": "ok", "seq_applied": 4, "items": 4, "last_change_at": "\(iso(120))", "conflicts": 0},
           {"device": {"device_id": "d-w", "name": "PC", "platform": "windows", "key_thumbprint": "w", "active": true},
-           "app": "nuun", "state": "gap", "seq_applied": 1, "items": 1, "last_change_at": "\(iso(40_000))", "conflicts": 0}]}
+           "app": "nuun", "state": "gap", "seq_applied": 1, "items": 1, "last_change_at": "\(iso(40_000))", "conflicts": 0}],
+         "published": [{"app": "nuun", "published": true, "seq": 1}, {"app": "stalker", "published": false}, {"app": "navi", "published": false, "error": "gap"}]}
         """)
         let state = AccountState(loggedIn: true, principal: "u", device: devices[0])
         let summary = SuiteDevices.summary(available: true, state: state, devices: devices, space: space, sync: sync,
@@ -39,7 +40,7 @@ import Nu9veAccount
         #expect(summary.rows[0].holdsKey && summary.rows[3].holdsKey && !summary.rows[1].holdsKey)
         #expect(summary.rows[2].problem && !summary.rows[1].problem)
         #expect(summary.online == 2)
-        #expect(summary.access == [.holdsKey, .bringsNotes(devices: 2), .publishesNothing])
+        #expect(summary.access == [.holdsKey, .bringsNotes(devices: 2), .publishesNotes(apps: ["nüün", "Stalker"])])
         #expect(summary.agentVersion == "0.12.1" && !summary.agentOutdated)
     }
 
@@ -56,11 +57,27 @@ import Nu9veAccount
            "app": "navi", "state": "paused", "seq_applied": 2, "items": 2, "last_change_at": "\(iso(4 * 86_400))", "conflicts": 0,
            "message": "the writer is not an active device"}]}
         """)
-        let space = SpaceState(spaceId: "s", epoch: 2, here: .ready, holders: [SpaceHolder.fixture("m"), SpaceHolder.fixture("new")])
+        let space = SpaceState(spaceId: "s", epoch: 2, here: .ready, holders: [SpaceHolder.fixture("m"), SpaceHolder.fixture("new", name: "iPhone", platform: "ios")])
         let summary = SuiteDevices.summary(available: true, state: AccountState(loggedIn: true, principal: "u", device: devices[0]),
                                            devices: devices, space: space, sync: sync, agent: agent, now: now)
         #expect(summary.rows.map(\.id) == ["m", "new"])
-        #expect(summary.access == [.holdsKey, .bringsNothing, .keepsRetired(devices: 1, notes: 2), .publishesNothing])
+        #expect(summary.access == [.holdsKey, .bringsNothing, .keepsRetired(devices: 1, notes: 2), .waitsForNotes(device: "iPhone")])
+    }
+
+    /// A phone is silent only while it holds the key, this Mac brings notes and no feed of its present key exists.
+    @Test func aPhoneThatSendsOrIsNotApprovedIsNotSilent() throws {
+        let phone = SpaceHolder.fixture("p", name: "Phone", platform: "ios")
+        let empty = try decode(SyncState.self, #"{"enabled": true, "feeds": []}"#)
+        func silent(_ space: SpaceState?, _ sync: SyncState?) -> [String] { SuiteDevices.silentPhones(space: space, sync: sync) }
+        #expect(silent(SpaceState(spaceId: "s", epoch: 1, here: .ready, holders: [phone]), empty) == ["Phone"])
+        #expect(silent(SpaceState(spaceId: "s", epoch: 1, here: .ready, holders: [SpaceHolder.fixture("m")]), empty).isEmpty)
+        #expect(silent(SpaceState(spaceId: "s", epoch: 1, here: .needsApproval, holders: [phone]), empty).isEmpty)
+        #expect(silent(nil, empty).isEmpty && silent(SpaceState(spaceId: "s", epoch: 1, here: .ready, holders: [phone]), nil).isEmpty)
+        let sending = try decode(SyncState.self, """
+        {"enabled": true, "feeds": [{"device": {"device_id": "d", "name": "Phone", "platform": "ios", "key_thumbprint": "p", "active": true},
+          "app": "navi", "state": "ok", "seq_applied": 0, "items": 0, "conflicts": 0}]}
+        """)
+        #expect(silent(SpaceState(spaceId: "s", epoch: 1, here: .ready, holders: [phone]), sending).isEmpty)
     }
 
     @Test func withoutSessionOrAgentNothingIsShared() {
@@ -75,14 +92,14 @@ import Nu9veAccount
         let space = SpaceState(spaceId: "s", epoch: 1, here: .needsApproval, pending: [pending])
         let summary = SuiteDevices.summary(available: true, state: AccountState(loggedIn: true), devices: [], space: space,
                                            sync: nil, agent: agent, now: now)
-        #expect(summary.access == [.waitsForApproval, .pending(1), .bringsNothing, .publishesNothing])
+        #expect(summary.access == [.waitsForApproval, .pending(1), .bringsNothing])
         #expect(summary.pending == 1)
     }
 }
 
 extension SpaceHolder {
-    static func fixture(_ thumbprint: String) -> SpaceHolder {
-        let json = #"{"keyThumbprint": "\#(thumbprint)", "name": "x", "platform": "macos"}"#
+    static func fixture(_ thumbprint: String, name: String = "x", platform: String = "macos") -> SpaceHolder {
+        let json = #"{"keyThumbprint": "\#(thumbprint)", "name": "\#(name)", "platform": "\#(platform)"}"#
         return try! JSONDecoder().decode(SpaceHolder.self, from: Data(json.utf8))
     }
 }

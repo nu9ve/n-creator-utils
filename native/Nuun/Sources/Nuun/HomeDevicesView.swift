@@ -98,7 +98,8 @@ struct HomeDevicesSection: View {
         case .bringsNothing: ("tray", Text("No trae notas de otros equipos."))
         case .keepsRetired(let devices, let notes):
             ("clock.arrow.circlepath", Text("Guarda \(notes) notas de \(devices) equipos que ya no están en la cuenta. Se ven en la Bandeja; Ajustes › Cuenta las quita."))
-        case .publishesNothing: ("tray.and.arrow.up", Text("No publica sus notas ni sus proyectos: eso llega después."))
+        case .waitsForNotes(let device): ("exclamationmark.triangle", Self.silentPhone(device))
+        case .publishesNotes(let apps): ("tray.and.arrow.up", Text("Publica las notas de \(apps.formatted(.list(type: .and))) para tus otros equipos."))
         }
         return HStack(spacing: 6) {
             Label { text } icon: { Image(systemName: symbol) }.lineLimit(2)
@@ -109,6 +110,11 @@ struct HomeDevicesSection: View {
             }
         }
         .font(.caption).foregroundStyle(.secondary)
+    }
+
+    /// Said here and in Notas rápidas, where the missing notes are looked for.
+    static func silentPhone(_ device: String) -> Text {
+        Text("\(device) está aprobado, pero no ha mandado notas. En Navi: actualiza la app y activa «Mis notas en mis Macs».")
     }
 
     private func color(_ presence: SuiteDevices.Presence) -> Color {

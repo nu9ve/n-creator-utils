@@ -86,6 +86,32 @@ struct TrayTests {
         #expect(Tray.quickItems(page.items, limit: 0).isEmpty)
     }
 
+    private func item(_ app: String, _ id: String, _ text: String, created: String, updated: String? = nil,
+                      captured: String? = nil, pinned: Bool = false) throws -> TrayItem {
+        let body = captured.map { "{\"captured_at\": \"\($0)\"}" } ?? "{}"
+        return TrayItem(try JSONValue.parse(Data("""
+        {"app": "\(app)", "id": "\(id)", "kind": "note", "text": "\(text)", "pinned": \(pinned),
+         "created_at": "\(created)", "updated_at": "\(updated ?? created)", "body": \(body)}
+        """.utf8)))
+    }
+
+    /// 21 dic: the lists follow when a note was said, not when its file last changed, whatever app wrote it.
+    @Test func arrangesByTimeSourceAndNameWithPinnedFirst() throws {
+        let items = [
+            try item("stalker", "old", "beta", created: "2026-12-14T10:00:00Z", updated: "2026-12-20T10:00:00Z"),
+            try item("navi", "late", "alfa", created: "2026-12-19T09:00:00.500Z"),
+            try item("navi", "sent-later", "delta", created: "2026-12-20T09:00:00Z", captured: "2026-12-18T09:00:00Z"),
+            try item("stalker", "same-second", "gama", created: "2026-12-19T09:00:00Z"),
+            try item("nuun", "pin", "zeta", created: "2026-12-01T09:00:00Z", pinned: true),
+        ]
+        func ids(_ order: Tray.Order, app: String? = nil) -> [String] { Tray.arranged(items, by: order, app: app).map(\.itemID) }
+        #expect(ids(.recent) == ["pin", "late", "same-second", "sent-later", "old"])
+        #expect(ids(.edited) == ["pin", "old", "sent-later", "late", "same-second"])
+        #expect(ids(.source) == ["pin", "late", "sent-later", "same-second", "old"])
+        #expect(ids(.name) == ["pin", "late", "old", "sent-later", "same-second"])
+        #expect(ids(.recent, app: "navi") == ["late", "sent-later"])
+    }
+
     // MARK: Navi's mobile notes (inner-core «Notas móviles», 2026-12-16)
 
     /// The two versions Navi's receiver leaves for one recording: the audio first, then the same id with its text.
@@ -104,6 +130,7 @@ struct TrayTests {
 
     @Test func aPhonesNoteIsMobileAndShowsWhenItWasCaptured() throws {
         let note = try naviNote(text: nil)
+        #expect(note.shownTags.isEmpty)
         #expect(note.mobile && Tray.appName("navi") == "Navi")
         #expect(note.capturedAt == "2026-12-16T17:58:00Z" && note.shownAt == note.capturedAt)
         // Before its text arrives it still shows, by its audio, and never by its id.

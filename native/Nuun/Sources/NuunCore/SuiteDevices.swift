@@ -55,8 +55,10 @@ public enum SuiteDevices {
         /// Notes kept here from devices no longer in the account (revoked, or an iPhone signed in again with a new
         /// key): they stay in the Bandeja, but the device is not a row (21 dic).
         case keepsRetired(devices: Int, notes: Int)
-        /// Publishing this Mac's notes and projects (K5a) does not exist yet.
-        case publishesNothing
+        /// An approved phone (it holds the key) that has never sent a note with its present key (21 dic).
+        case waitsForNotes(device: String)
+        /// The apps whose notes this Mac publishes, as the agent's last pass says. Without a pass, no line.
+        case publishesNotes(apps: [String])
     }
 
     public struct Summary: Equatable, Sendable {
@@ -84,6 +86,15 @@ public enum SuiteDevices {
         if age <= onlineWindow { return .online }
         if age <= 86_400 { return .today }
         return .earlier
+    }
+
+    /// The names of the approved phones without a feed of their own: their notes never left them, so nothing on this
+    /// Mac can bring them. The feed of an older key of the same phone does not count.
+    public static func silentPhones(space: SpaceState?, sync: SyncState?) -> [String] {
+        guard let space, space.here == .ready, let sync, sync.enabled else { return [] }
+        let sending = Set(sync.feeds.filter(\.device.active).map(\.device.keyThumbprint))
+        return space.holders.filter { ["ios", "iphone", "ipados"].contains($0.platform.lowercased())
+            && !sending.contains($0.keyThumbprint) }.map(\.name)
     }
 
     /// The rows: this Mac first, then by how recently each was seen; devices that only appear through their notes
@@ -134,7 +145,9 @@ public enum SuiteDevices {
                 access.append(.keepsRetired(devices: Set(retired.map(\.device.keyThumbprint)).count,
                                             notes: retired.reduce(0) { $0 + $1.items }))
             }
-            access.append(.publishesNothing)
+            access += silentPhones(space: space, sync: sync).map { .waitsForNotes(device: $0) }
+            let published = (sync?.published ?? []).filter { $0.error == nil }.map { Tray.appName($0.app) }
+            if !published.isEmpty { access.append(.publishesNotes(apps: published)) }
         }
         return Summary(rows: rows, access: access, agentVersion: agent.installedVersion, agentOutdated: agent.offersUpdate)
     }

@@ -37,6 +37,8 @@ public struct TrayItem: Identifiable, Equatable, Sendable {
     public let annotatedBy: [String]
     /// A phone wrote it (the `source:mobile` tag, Navi's convention): the app's own receiver on this Mac keeps it.
     public var mobile: Bool { tags.contains(Tray.mobileTag) }
+    /// The tags a row shows: `source:mobile` is how a phone marks its notes, and the origin already says it.
+    public var shownTags: [String] { tags.filter { $0 != Tray.mobileTag } }
     /// It came from another device through the suite account (items §1.1): the agent keeps its replica under
     /// `_remote/`, and nüün only reads and annotates it, even a nüün note of another Mac. `remoteName` is the
     /// writer's device name as its replica says it (empty if unknown).
@@ -163,8 +165,12 @@ public struct TrayFilter: Equatable, Sendable {
     public var project: String?
     public var query = ""
     public var showDone = true
+    /// Only this app's elements. Applied here, not by the engine (`items_inbox` has no such filter).
+    public var app: String?
 
-    public init(kind: String? = nil, profile: String? = nil, project: String? = nil, query: String = "", showDone: Bool = true) {
+    public init(kind: String? = nil, profile: String? = nil, project: String? = nil, query: String = "", showDone: Bool = true,
+                app: String? = nil) {
+        self.app = app
         self.kind = kind; self.profile = profile; self.project = project; self.query = query; self.showDone = showDone
     }
 
@@ -182,6 +188,39 @@ public struct TrayFilter: Equatable, Sendable {
 }
 
 public enum Tray {
+    /// How a list of elements is ordered. What is pinned always leads.
+    public enum Order: String, CaseIterable, Sendable {
+        /// When it was written or said (on the phone, for a phone's note), newest first.
+        case recent
+        /// The last time it changed, newest first.
+        case edited
+        /// By app, and within each by `recent`.
+        case source
+        case name
+    }
+
+    /// `items` of `app` (`nil`: every app) in `order`. Times are compared as instants, never as text: the apps
+    /// write them with and without fractions of a second.
+    public static func arranged(_ items: [TrayItem], by order: Order, app: String? = nil) -> [TrayItem] {
+        let full = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        let plain = Date.ISO8601FormatStyle()
+        func date(_ text: String) -> Date { (try? full.parse(text)) ?? (try? plain.parse(text)) ?? .distantPast }
+        let rows = items.enumerated().filter { app == nil || $0.element.app == app }.map {
+            (index: $0.offset, item: $0.element, at: date(order == .edited ? $0.element.updatedAt : $0.element.shownAt))
+        }
+        return rows.sorted { a, b in
+            if a.item.pinned != b.item.pinned { return a.item.pinned }
+            if order == .source, a.item.app != b.item.app {
+                return appName(a.item.app).localizedStandardCompare(appName(b.item.app)) == .orderedAscending
+            }
+            if order == .name {
+                let names = a.item.label.localizedStandardCompare(b.item.label)
+                if names != .orderedSame { return names == .orderedAscending }
+            }
+            return a.at != b.at ? a.at > b.at : a.index < b.index
+        }.map(\.item)
+    }
+
     /// The kinds the Bandeja filters by, in the picker's order.
     public static let kinds = ["note", "link", "idea", "sound"]
 
@@ -297,8 +336,8 @@ public extension Tray {
         return true
     }
 
-    /// Inicio's Notas rápidas: what is not done, pinned first, then favorite links, then the most recent (the
-    /// engine's order), up to `limit`.
+    /// Inicio's Notas rápidas: what is not done, pinned first, then favorite links, then the rest in the
+    /// order given, up to `limit`.
     public static func quickItems(_ items: [TrayItem], limit: Int = 6) -> [TrayItem] {
         let open = items.filter { !$0.done }
         let rank = { (item: TrayItem) -> Int in item.pinned ? 0 : (item.kind == "link" && item.favorite ? 1 : 2) }

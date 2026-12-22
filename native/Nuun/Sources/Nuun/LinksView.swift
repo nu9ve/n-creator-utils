@@ -30,12 +30,17 @@ struct LinksView: View {
         _store = State(initialValue: TrayStore(model: model))
     }
 
-    private var items: [TrayItem] { store.page.items }
+    private var items: [TrayItem] { store.shown }
+    /// Approved phones that never sent a note: said here, where the missing notes are looked for.
+    private var silentPhones: [String] {
+        SuiteDevices.silentPhones(space: model.suiteAccount.space, sync: model.suiteAccount.sync)
+    }
     private var links: [TrayItem] { items.filter { $0.kind == "link" } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 12 : 8) {
             HomeSectionHeader(symbol: "note.text", title: "Notas rápidas", count: items.count) {
+                TrayOrderMenu(store: store)
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await store.refreshNow() } }
                     .disabled(store.loading)
                 if expanded {
@@ -56,6 +61,10 @@ struct LinksView: View {
                     SquareIconButton("Guardar", systemImage: "plus") { saveInput() }
                         .disabled(store.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+            }
+            ForEach(silentPhones, id: \.self) { device in
+                Label { HomeDevicesSection.silentPhone(device) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if expanded {
                 controls
@@ -94,6 +103,10 @@ struct LinksView: View {
             await store.load()
         }
         .task { await store.follow() }
+        .task {
+            model.suiteAccount.checkAvailability()
+            if model.suiteAccount.isAvailable { await model.suiteAccount.refreshSpace() }
+        }
         .onChange(of: expanded) { _, now in
             if !now { store.filter = TrayFilter(); store.selectedID = nil; reviewing = false }
         }
@@ -167,7 +180,7 @@ struct LinksView: View {
 
     /// The URLs inside notes and ideas of every app, each with the note it comes from.
     @ViewBuilder private var noteLinks: some View {
-        let found = store.page.noteLinks
+        let found = store.page.noteLinks.filter { store.filter.app == nil || $0.fromApp == store.filter.app }
         if !found.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Nu9veSectionHeader("En notas", count: found.count)

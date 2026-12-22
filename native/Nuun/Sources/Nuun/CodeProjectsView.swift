@@ -734,7 +734,7 @@ struct CodeQuickPanel: View {
     var limit: Int? = nil
     var showAll: Binding<Bool>? = nil
     var collapsed: Binding<Bool>? = nil
-    /// 21 dic: which repos lead the panel, as quick chips: the latest commits, what needs something, the most changes.
+    /// 21 dic: which repos lead the panel, behind one icon: the latest commits, what needs something, the most changes.
     @AppStorage("homeCodeOrder") private var orderKey = CodeProjects.Order.recent.rawValue
     private var order: CodeProjects.Order { CodeProjects.Order(rawValue: orderKey) ?? .recent }
     var body: some View {
@@ -743,12 +743,13 @@ struct CodeQuickPanel: View {
             HomeSectionHeader(symbol: "chevron.left.forwardslash.chevron.right", title: "Código", collapsed: collapsed,
                               count: rows.isEmpty ? nil : rows.count, empty: rows.isEmpty ? "Sin repos activos por subir o bajar" : nil) {
                 if !rows.isEmpty {
-                    Picker("Orden", selection: $orderKey) {
-                        Text("Recientes").tag(CodeProjects.Order.recent.rawValue)
-                        Text("Pendientes").tag(CodeProjects.Order.pending.rawValue)
-                        Text("Más cambios").tag(CodeProjects.Order.changes.rawValue)
+                    SquareIconMenu("Qué repos van primero", systemImage: "arrow.up.arrow.down") {
+                        Picker("Orden", selection: $orderKey) {
+                            Text("Recientes").tag(CodeProjects.Order.recent.rawValue)
+                            Text("Pendientes").tag(CodeProjects.Order.pending.rawValue)
+                            Text("Más cambios").tag(CodeProjects.Order.changes.rawValue)
+                        }.pickerStyle(.inline)
                     }
-                    .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize().help("Qué repos van primero")
                 }
                 Button("Ver repos") { model.openCode() }.controlSize(.small).fixedSize()
             }

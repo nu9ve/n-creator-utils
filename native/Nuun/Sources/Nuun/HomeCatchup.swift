@@ -368,6 +368,31 @@ struct SquareIconButton: View {
     }
 }
 
+/// A square button that opens a menu (order, filters), the size of `SquareIconButton`. `active` marks that
+/// something in it hides rows, so a short list is never a mystery.
+struct SquareIconMenu<Content: View>: View {
+    @Environment(\.creatorPalette) private var palette
+    let label: LocalizedStringKey
+    let symbol: String
+    let active: Bool
+    let content: Content
+    init(_ label: LocalizedStringKey, systemImage: String, active: Bool = false, @ViewBuilder content: () -> Content) {
+        self.label = label; self.symbol = systemImage; self.active = active; self.content = content()
+    }
+    var body: some View {
+        Menu { content } label: {
+            Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+                .foregroundStyle(active ? palette.accentText : palette.ink)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .background(active ? palette.accentSoft : palette.surface.opacity(0.75), in: palette.control)
+        .overlay(palette.control.stroke(palette.line, lineWidth: 1))
+        .help(Text(label)).accessibilityLabel(Text(label))
+    }
+}
+
 /// The head of Inicio's right column (2026-12-18, before: one row over the whole page): two rows of fixed height.
 /// The first, its state, the summary, «Elegir fuente…» as its secondary option and the batch button; the second, one
 /// chip per kind of row that would be caught up. Always in view; the column's panels scroll below it.
