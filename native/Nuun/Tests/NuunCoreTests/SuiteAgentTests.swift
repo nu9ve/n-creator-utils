@@ -14,6 +14,7 @@ private func qaEnvironment(_ root: URL) -> [String: String] {
     env["NU9VE_AGENT_DIR"] = root.appendingPathComponent("agent").path
     env["NU9VE_DEVICE_FILE"] = root.appendingPathComponent("device.json").path
     env["NU9VE_ENGINES_DIR"] = root.appendingPathComponent("engines").path
+    env["NU9VE_INSTALLED_DIR"] = root.appendingPathComponent("installed").path
     env["NU9VE_VOLUMES_DIR"] = root.appendingPathComponent("volumes").path
     env["HOME"] = root.appendingPathComponent("home").path
     return env
@@ -79,8 +80,12 @@ func theOfferInstallsOnlyWhenActivatedAndOnlyInItsFolders() async throws {
     #expect(offer.phase == .activated && offer.answer == .accepted)
     #expect(try json(String(contentsOfFile: record, encoding: .utf8))["installed_by"].string == "nuun")
     #expect(await SuiteAgent.state(binary: agentBinary, environment: env).state == "installed")
-    await offer.refresh()
-    #expect(offer.phase == .present)
+    // Coming back to the page keeps «Listo»; a later launch only finds the agent there.
+    await offer.look()
+    #expect(offer.phase == .activated)
+    let later = SuiteAgent.offer(binary: agentBinary, enables: "", environment: env, defaults: defaults)
+    #expect(await later.requireAgent())
+    #expect(later.phase == .present && !later.isPresented)
 }
 
 @MainActor @Test func aBuildWithoutTheBinaryOffersNothingAtLaunch() async throws {
@@ -90,14 +95,4 @@ func theOfferInstallsOnlyWhenActivatedAndOnlyInItsFolders() async throws {
     let offer = SuiteAgent.offer(binary: "", enables: "", defaults: defaults)
     await offer.start()
     #expect(offer.phase == .unknown && !offer.isPresented)
-}
-
-@Test func theRunnerAddsOnlyWhatThisProcessLacks() async throws {
-    let same = ["PATH": "/usr/bin", "HOME": "/Users/x"]
-    let run = SuiteAgent.runner(binary: "/bin/echo", environment: same.merging(["NU9VE_AGENT_DIR": "/tmp/a b"]) { $1 }, own: same)
-    let reply = try await run.run(["agent", "state"])
-    #expect(reply.status == 0 && String(decoding: reply.stdout, as: UTF8.self) == "agent state\n")
-    let env = SuiteAgent.runner(binary: "/usr/bin/env", environment: same.merging(["NU9VE_AGENT_DIR": "/tmp/a b"]) { $1 }, own: same)
-    let shown = String(decoding: try await env.run([]).stdout, as: UTF8.self).split(separator: "\n")
-    #expect(shown.contains("NU9VE_AGENT_DIR=/tmp/a b") && !shown.contains("HOME=/Users/x"))
 }

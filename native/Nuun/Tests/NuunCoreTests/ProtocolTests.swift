@@ -379,6 +379,15 @@ func replyDecodingTiming() throws {
     #expect(EngineEnvironment.values(for: ["HOME": "/Users/x"])["NU9VE_INSTALLED_DIR"] == nil)
 }
 
+/// nu9ve-agent-v1 §1: with `NU9VE_AGENT_DIR` the suite takes no folder of the person's by default, so the sandbox gives
+/// the registry, `installed/` and the device file next to it.
+@Test func theSandboxGivesTheAgentEveryFolderOfItsOwn() {
+    let root = "/tmp/qa-root", suite = root + "/home/Library/Application Support/nu9ve"
+    let env = EngineEnvironment.values(for: ["NU9VE_SANDBOX": root, "NU9VE_MEDIA_HOME": root + "/state", "HOME": "/Users/x"])
+    #expect(env["NU9VE_AGENT_DIR"] == suite + "/agent" && env["NU9VE_ENGINES_DIR"] == suite + "/engines")
+    #expect(env["NU9VE_INSTALLED_DIR"] == suite + "/installed" && env["NU9VE_DEVICE_FILE"] == suite + "/device.json")
+}
+
 @Test func aStoppedPlanResumesOrRetries() {
     #expect(ActionStop(BackendFailure(code: "cancelled", message: "x")) == .paused)
     #expect(ActionStop.next(.paused, state: "reviewed") == .resume)

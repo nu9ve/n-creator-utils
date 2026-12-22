@@ -67,25 +67,12 @@ public enum SuiteAgent {
     }
 
     /// The core's offer at first use (§3.2) with the bundled binary: `--auto` at launch, the sheet once and «Activar»,
-    /// here with nüün's name and what the agent enables in it.
+    /// here with nüün's name and what the agent enables in it. It runs with the engine's environment: in the sandbox
+    /// the QA folders are only there, and without them «Activar» would reach this Mac's agent.
     @MainActor public static func offer(binary: String, enables: String, environment: [String: String] = EngineEnvironment.values,
                                         defaults: UserDefaults = .standard) -> AgentOffer {
-        let url = URL(fileURLWithPath: binary)
-        return AgentOffer(app: "nuun", runner: runner(binary: binary, environment: environment),
-                          text: AgentOfferText(appName: "nüün", enables: enables), defaults: defaults,
-                          ownCheck: { await Task.detached { AgentEligibility.problem(binary: url) }.value })
-    }
-
-    /// `AgentRunner.process` gives the agent this process's environment, but in the sandbox the QA folders are only in
-    /// `EngineEnvironment`: without them, «Activar» there would reach this Mac's agent. `env` adds what differs.
-    static func runner(binary: String, environment: [String: String],
-                       own: [String: String] = ProcessInfo.processInfo.environment) -> AgentRunner {
-        guard FileManager.default.isExecutableFile(atPath: binary) else {
-            return AgentRunner { _ in throw AgentCommandError.notRunnable }
-        }
-        let added = environment.filter { own[$0.key] != $0.value }.map { "\($0.key)=\($0.value)" }.sorted()
-        let env = AgentRunner.process(URL(fileURLWithPath: "/usr/bin/env"))
-        return AgentRunner { arguments in try await env.run(added + [binary] + arguments) }
+        AgentOffer(app: "nuun", binary: URL(fileURLWithPath: binary), text: AgentOfferText(appName: "nüün", enables: enables),
+                   defaults: defaults, environment: environment)
     }
 
     /// One order of the binary: its JSON on stdout (at most 64 KiB), a bounded wait, stderr only for the message.

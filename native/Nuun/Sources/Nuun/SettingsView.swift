@@ -126,8 +126,7 @@ struct SettingsView: View {
             Text("Incluye proyectos, etiquetas, perfiles, decisiones y registro de operaciones. También se guarda después del ingreso y antes/después de liberar.").font(.caption).foregroundStyle(.secondary)
         }.task { await model.loadSuiteDevice(); deviceName = model.suiteDeviceName }
     }
-    /// This Mac has no agent, or it was just activated here and the result still shows (§3.2). Only then does the core's
-    /// offer appear: each time it does, it runs `--auto`, which with an agent could update it.
+    /// Cuenta also shows with no agent, to offer it, and with the one just activated here, to say so (§3.2).
     private var offersAgent: Bool { model.suiteAgent.offersInstall || model.agentOffer.phase == .activated }
 
     private var accountWithoutAgent: some View {
@@ -155,7 +154,7 @@ struct SettingsView: View {
                 default: Text("No se pudo consultar el agente")
                 }
             }
-            if offersAgent { AgentOfferInline(offer: model.agentOffer) }
+            AgentOfferInline(offer: model.agentOffer)
             HStack {
                 if agent.offersUpdate { Button("Actualizar") { model.installSuiteAgent() } }
                 // In QA (`NU9VE_AGENT_DIR`) there is no system startup to kick: the agent is started by hand.
