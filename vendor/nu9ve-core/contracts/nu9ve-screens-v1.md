@@ -59,7 +59,7 @@ Una clave desconocida es un error: el archivo se escribe a mano, y una mal escri
 `capture` escribe `plan.json` en una carpeta temporal y abre la app con **`--qa-screens <carpeta>`**, el mismo argumento en Mac y Windows. La app recorre el plan en orden, muestra cada pantalla por su id y se cierra sola. En la carpeta queda `result.json`.
 
 - `plan.json`: `{"contract": "nu9ve-screens-plan/1", "shots": [{"screen", "theme", "mode", "width"?, "height"?, "real_window", "clip"?}]}`.
-- `result.json`: `{"contract": "nu9ve-screens-result/1", "version", "registered": [ids], "shots": [{"screen", "theme", "mode", "file", "method", "clip"?, "clip_error"?, "error"?}]}`. `method` es `window` (compuesta por el sistema) o `view` (sólo la jerarquía de vistas). Se reescribe tras cada captura, así que un cierre inesperado conserva lo hecho.
+- `result.json`: `{"contract": "nu9ve-screens-result/1", "version", "registered": [ids], "shots": [{"screen", "theme", "mode", "file", "method", "method_error"?, "clip"?, "clip_error"?, "error"?}]}`. `method` es `window` (compuesta por el sistema) o `view` (sólo la jerarquía de vistas). Se reescribe tras cada captura, así que un cierre inesperado conserva lo hecho.
 - Un id que la app no registra es un error de esa captura, nunca una imagen de otra pantalla.
 - **El entorno** de quien captura no llega a la app: sólo lo básico para abrir (`PATH`, `HOME`, idioma, carpeta temporal y, en Windows, las del sistema) y lo de `qa.env`. Lo que la app necesite de más va ahí, también `TZ`.
 - **Conviene una ventana nueva por pantalla.** Una reutilizada conserva lo que dejó la anterior (paneles, desplazamiento, foco), y el resultado depende del orden y del tema. Mostrar una pantalla dos veces debe dar lo mismo.
@@ -84,7 +84,7 @@ En Windows no hay todavía esa comprobación de la imagen.
 | `screencapture -l <ventana>` desde otro proceso | Sí | Grabación de pantalla, para quien lo lanza | Sí |
 | `CGWindowListCreateImage` | Sí | Ninguno para las propias | Sí, pero el SDK de macOS 15 ya no la ofrece |
 
-Se usa la segunda. Si falla, una pantalla con `real_window` es un error, y las demás se capturan con `cacheDisplay` y `method: view`; el comando y el visor lo dicen. Lo que hace falta:
+Se usa la segunda. Si falla, se repite una vez. Si vuelve a fallar, una pantalla con `real_window` es un error, y las demás se capturan con `cacheDisplay` y `method: view`, con el motivo en `method_error`; el comando y el visor lo dicen. Lo que hace falta:
 
 - **Una sesión gráfica.** Por SSH o sin iniciar sesión no hay ventanas que componer.
 - **La ventana, abierta y con opacidad.** Con `alphaValue` 0 sale vacía.
@@ -119,7 +119,8 @@ Si los `files` de una pantalla cambiaron y `build` es el mismo, `capture` avisa:
 ## 5. Dónde viven
 
 - **Rama principal:** sólo las de referencia, de 6 a 10, en un tema (`reference` las copia a `docs/screens/<plataforma>/`).
-- **Rama `capturas`:** el catálogo completo de las dos plataformas, en **un solo commit que se reemplaza**. `branch` la prepara en local, sin tocar la copia de trabajo: pone las de aquí y conserva las de la otra plataforma. `bring` baja las de la otra.
+- **El catálogo completo se queda en la máquina**, en `.nu9ve-screens/`, fuera de git: son varios MB. Sólo está el último juego.
+- **Rama `capturas`, sólo si la persona la pide:** el catálogo completo de las dos plataformas, en **un solo commit que se reemplaza**. `branch` la prepara en local, sin tocar la copia de trabajo: pone las de aquí y conserva las de la otra plataforma. `bring` baja las de la otra. Se borra al terminar de comparar.
 - **Subirla** es un paso aparte que pide la persona. `branch` escribe la orden, con `--force-with-lease`: si la otra plataforma subió entretanto, git la rechaza; se corre `git fetch` y `branch` otra vez.
 - Un clon normal baja también esa rama. Donde estorbe: `git clone --single-branch`.
 

@@ -147,12 +147,13 @@ public enum ScreenRun {
         } catch {
             // Once more, from the start and with more time: a window caught while it was still changing.
             print("QA \(name): again, \((error as? ScreenFailure)?.reason ?? String(describing: error))")
-            taken = try await photograph(shot, stop, extra: .milliseconds(600))
+            taken = try await photograph(shot, stop, again: true)
         }
         let window = taken.window
         guard let data = taken.bitmap.representation(using: .png, properties: [:]) else { throw ShellSnapshot.Failure.encoding }
         try data.write(to: folder.appendingPathComponent(file), options: .atomic)
         done.method = taken.method
+        done.methodError = taken.methodError
         done.file = file
         done.scale = Double(window.backingScaleFactor)
         print(ShellSnapshot.reportLine("QA \(name)", window))
@@ -170,23 +171,27 @@ public enum ScreenRun {
         let window: NSWindow
         let bitmap: NSBitmapImageRep
         let method: String
+        /// Why it is not the real window.
+        let methodError: String?
     }
 
-    /// Shows the screen and captures it, or says what is wrong with the picture.
-    private static func photograph(_ shot: ScreenPlan.Shot, _ stop: Stop, extra: Duration = .zero) async throws -> Taken {
+    /// Shows the screen and captures it, or says what is wrong with the picture. The view hierarchy stands in for the
+    /// real window only the second time: the system sometimes fails to give a window once.
+    private static func photograph(_ shot: ScreenPlan.Shot, _ stop: Stop, again: Bool = false) async throws -> Taken {
         guard let window = try await stop.show() else { throw ScreenFailure("the screen gave no window") }
         place(window, width: shot.width, height: shot.height)
         let placed = window.frame.size
-        try await Task.sleep(for: stop.settle + extra)
+        try await Task.sleep(for: stop.settle + (again ? .milliseconds(600) : .zero))
         let bitmap: NSBitmapImageRep
-        var method = "window"
+        var method = "window", methodError: String?
         do {
             bitmap = try await ShellSnapshot.liveBitmap(of: window)
         } catch {
             // The view hierarchy alone would show glass, vibrancy and Metal empty: not a capture of such a screen.
-            if shot.realWindow { throw ScreenFailure("the real window was not captured: \(error)") }
+            if shot.realWindow || !again { throw ScreenFailure("the real window was not captured: \(error)") }
             bitmap = try ShellSnapshot.bitmap(of: window, compositeOnBackground: true)
             method = "view"
+            methodError = String(describing: error)
         }
         // Without a size in the plan, a window may still be fitting its content.
         var expected = window.frame.size
@@ -204,7 +209,7 @@ public enum ScreenRun {
                 throw ScreenFailure("the capture is a single color")
             }
         }
-        return Taken(window: window, bitmap: bitmap, method: method)
+        return Taken(window: window, bitmap: bitmap, method: method, methodError: methodError)
     }
 
     /// The app in the plan's mode, whatever the Mac is in: a new window and some AppKit controls take their color from it.
@@ -308,6 +313,7 @@ struct ScreenResult: Codable {
         var mode: String
         var file: String?
         var method: String?
+        var methodError: String?
         var scale: Double?
         var clip: String?
         var clipError: String?
@@ -316,6 +322,7 @@ struct ScreenResult: Codable {
         enum CodingKeys: String, CodingKey {
             case screen, theme, mode, file, method, scale, clip, error
             case clipError = "clip_error"
+            case methodError = "method_error"
         }
     }
     var contract = "nu9ve-screens-result/1"

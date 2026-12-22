@@ -168,7 +168,8 @@ private struct TravelCanvas: View {
         var ink = style.ink
         switch style.skin {
         case .classicMac:
-            context.fill(Path(rect), with: .color(.white))
+            // Not white: in dark the ink is light, and the icon would not show.
+            context.fill(Path(rect), with: .color(style.raised))
             context.stroke(Path(rect), with: .color(style.ink), lineWidth: 1)
         case .win9x:
             // The paper that flew between folders, with its bevel.

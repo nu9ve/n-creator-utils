@@ -75,7 +75,7 @@ public static class ActionTexts
     /// <summary>An amount in its unit: bytes as the suite writes them, files, items, media time or plain work.</summary>
     public static string Amount(long value, ActionUnit unit) => unit switch
     {
-        ActionUnit.Bytes => NumberText.Bytes(value),
+        ActionUnit.Bytes => NumberText.Bytes(value, CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator),
         ActionUnit.Files => $"{value} archivos",
         ActionUnit.Items => $"{value} elementos",
         ActionUnit.Seconds => Timecode.Format(value),

@@ -52,7 +52,7 @@ public struct ActionProgressBar: View {
     @ViewBuilder private var track: some View {
         switch style.skin {
         case .win9x: Color.white.overlay(Win9xBevel(isRaised: false))
-        case .classicMac: Color.white.overlay(Rectangle().strokeBorder(style.ink, lineWidth: 1))
+        case .classicMac: style.raised.overlay(Rectangle().strokeBorder(style.ink, lineWidth: 1))
         default: style.raised.overlay(style.controlShape.stroke(style.line, lineWidth: 1))
         }
     }
@@ -70,7 +70,8 @@ public struct ActionProgressBar: View {
                 }.padding(3)
             }
         case .classicMac:
-            style.ink.padding(2)
+            // The gap to the border goes when the bar is thin: with it, a 4 pt bar had no fill at all.
+            style.ink.padding((height ?? 10) < 8 ? 1 : 2)
         case .gothic:
             LinearGradient(colors: [style.accent.opacity(0.6), style.accent], startPoint: .leading, endPoint: .trailing)
         default:

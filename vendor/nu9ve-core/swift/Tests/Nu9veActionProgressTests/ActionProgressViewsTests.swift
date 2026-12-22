@@ -62,6 +62,33 @@ private func snapshots() throws -> [ActionSnapshot] {
     }
 }
 
+/// A bar a third full must not read as full or empty: its done part and the rest differ, whatever the skin, era, mode
+/// and height. In the tinted era a dark Macintosh has light ink, and a fixed white track hid it.
+@MainActor
+@Test func aBarShowsHowFarItIs() throws {
+    let base = try #require(ThemeColor(hex: "#FFBB5C"))
+    for skin in ThemeSkin.allCases where skin != .terminal {
+        for (era, dark) in [(ThemeEra.original, false), (.original, true), (.tinted, false), (.tinted, true)] {
+            let style = ActionProgressStyle(skin: skin, roles: ThemeRoles(skin: skin, dark: dark, base: base, era: era))
+            for height in [4.0, 6, 10, 18] {
+                let renderer = ImageRenderer(content: ActionProgressBar(fraction: 0.34, height: height)
+                    .environment(\.actionProgressStyle, style).frame(width: 200, height: height))
+                renderer.scale = 2
+                let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+                // The middle row over a stretch, not a point: Windows 9x leaves gaps between its blocks.
+                func light(_ columns: Range<Int>) throws -> Double {
+                    try columns.map { x in
+                        let color = try #require(bitmap.colorAt(x: x, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+                        return 0.2126 * color.redComponent + 0.7152 * color.greenComponent + 0.0722 * color.blueComponent
+                    }.reduce(0, +) / Double(columns.count)
+                }
+                let done = try light(20..<120), rest = try light(200..<380)
+                #expect(abs(done - rest) > 0.15, "\(skin) \(era) dark=\(dark) \(height) pt: \(done) and \(rest)")
+            }
+        }
+    }
+}
+
 @MainActor
 @Test func theMonitorStopsWhenTheActionEnds() async throws {
     let replies = Replies([record("running"), record("complete", extra: finished[0].1)])

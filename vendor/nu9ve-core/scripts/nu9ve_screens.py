@@ -586,6 +586,8 @@ def capture(args, catalog, repo, folder):
                              'width': width, 'height': height, 'bytes': out.stat().st_size, 'method': shot.get('method'),
                              'version': version, 'commit': commit, 'captured_at': now, 'build': build,
                              'sources': digest_of(sources[key[0]][0])}
+                    if shot.get('method_error'):
+                        entry['method_error'] = str(shot['method_error'])
                     before = kept.get(key, {})
                     # A clip not recorded again stays only while it shows the same code, or when its new one fails.
                     if before.get('clip') and ('clip' in asked or before.get('sources') == entry['sources']):
@@ -647,6 +649,8 @@ def capture(args, catalog, repo, folder):
     views = sorted({s['screen'] for s in shots if s.get('method') == 'view' and s['captured_at'] == now})
     if views:
         print('Sin la ventana real, sólo con su jerarquía de vistas (el vidrio y Metal no salen): %s' % ', '.join(views))
+        for why in sorted({s['method_error'] for s in shots if s.get('method_error') and s['captured_at'] == now}):
+            print('  Motivo: ' + why)
     if wrong:
         print('Fallaron %d; si había una captura anterior, sigue ahí y el visor la marca:' % len(wrong))
         for line in wrong:

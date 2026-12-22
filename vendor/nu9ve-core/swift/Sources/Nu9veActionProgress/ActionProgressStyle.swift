@@ -119,7 +119,7 @@ enum ActionText {
 
     static func amount(_ value: Int, _ unit: ActionUnit) -> String {
         switch unit {
-        case .bytes: return NumberText.bytes(Int64(value))
+        case .bytes: return NumberText.bytes(Int64(value), decimalSeparator: Locale.current.decimalSeparator ?? ",")
         case .files: return String(localized: "\(value) archivos")
         case .items: return String(localized: "\(value) elementos")
         case .seconds: return Timecode.format(Double(value))
