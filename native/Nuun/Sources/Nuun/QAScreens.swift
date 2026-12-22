@@ -54,7 +54,7 @@ import SwiftUI
             // The run's own preferences: `CFFIXED_USER_HOME` puts them under the root.
             NuunAppearance.update { $0.skin = look.theme; $0.mode = look.dark ? .dark : .light }
             delegate.applySkinChrome(force: true)
-            // Still needed with the core's retry: without it, 2 of 5 runs lost the real window in a shot and fell back to the view hierarchy.
+            // Time for the theme to settle. Not shown to be needed: runs with and without it lose the real window in a few dark Macintosh shots.
             try? await Task.sleep(for: .milliseconds(500))
         }
     }
