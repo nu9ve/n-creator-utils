@@ -741,6 +741,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     func workLabel(_ raw: String) -> String {
         ["pending": String(localized: "Copia para editar pendiente"), "ready": String(localized: "Copias para editar listas"), "skipped": String(localized: "Sólo respaldo · sin copias para editar")][raw] ?? raw
     }
+    /// `workLabel` where the place already says it is about the editing copy (a column's title).
+    func workState(_ raw: String) -> String {
+        ["pending": String(localized: "Pendiente"), "ready": String(localized: "Listas"), "skipped": String(localized: "Sólo respaldo")][raw] ?? raw
+    }
     func familyLabel(_ raw: String) -> String {
         ["sony": "Sony", "h6": "Zoom H6", "gopro": "GoPro", "dji": "DJI", "insta360": "Insta360", "canon": "Canon", "stalker": "Stalker"][raw] ?? String(localized: "Tarjeta")
     }

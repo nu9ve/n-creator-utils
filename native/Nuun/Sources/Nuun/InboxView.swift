@@ -47,7 +47,7 @@ struct InboxView: View {
             if model.homeLightsExpanded { model.homeLightsExpanded = false }
             else if model.homeLinksExpanded { model.homeLinksExpanded = false }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .actionFooter {
             if model.homeLightsExpanded { HomeLightPadStrip(model: model) }
             else if model.presentation == .compact { HomeFooter(model: model) }
         }
@@ -262,9 +262,14 @@ struct CaptureInboxRow: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Text(URL(fileURLWithPath: capture["path"].string).lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    Text(captureDetails).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    Spacer(minLength: 4)
+                    // The name comes whole first: Stalker writes the date in it, so the date beside it is what gives way.
+                    ViewThatFits(in: .horizontal) {
+                        heading(captureDate + " · " + captureLength).fixedSize()
+                        heading(captureLength).fixedSize()
+                        heading(captureLength)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(Text(verbatim: name + "\n" + captureDate + " · " + captureLength))
                     if let preview = model.capturePreviewURL(capture) {
                         SquareIconButton("Vista rápida", systemImage: "eye") { model.quickLookURL = preview }
                     }
@@ -336,11 +341,19 @@ struct CaptureInboxRow: View {
         guard canSave else { return }
         model.tagCaptures([capture], project: title, country: place)
     }
-    private var captureDetails: String {
+    private var name: String { URL(fileURLWithPath: capture["path"].string).lastPathComponent }
+    private func heading(_ details: String) -> some View {
+        HStack(spacing: 6) {
+            Text(verbatim: name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+    private var captureDate: String {
         let localDate = capture["created_at_local"].string
-        var parts = [Timestamps.label(localDate.isEmpty ? capture["created_at"].string : localDate)]
-        if let duration = durationLabel(capture["duration_seconds"].double) { parts.append(duration) }
-        parts.append("\(Int(capture["track_count"].double)) pistas")
-        return parts.joined(separator: " · ")
+        return Timestamps.label(localDate.isEmpty ? capture["created_at"].string : localDate)
+    }
+    private var captureLength: String {
+        [durationLabel(capture["duration_seconds"].double), String(localized: "\(Int(capture["track_count"].double)) pistas")]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 }

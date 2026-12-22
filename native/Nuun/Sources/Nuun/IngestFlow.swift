@@ -80,7 +80,7 @@ struct IngestFlow: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { IngestFooter(model: model) }
+        .actionFooter { IngestFooter(model: model) }
         .onChange(of: model.source) { _, path in if compact { inputOptionsExpanded = path.isEmpty } }
         .onChange(of: model.ingestInputRequest) { _, _ in
             if model.source.isEmpty { inputOptionsExpanded = true }

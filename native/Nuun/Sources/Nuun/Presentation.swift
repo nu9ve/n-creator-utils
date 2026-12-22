@@ -361,12 +361,23 @@ struct ActionFooter<Content: View>: View {
     let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
-        // A floating bar: content scrolls underneath it (glass on macOS 26, opaque before).
+        // Its own strip under the content (`actionFooter`): nothing shows behind, above or below it.
         HStack(spacing: 9) { content }
             .padding(.horizontal, 14).padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(GlassSurface(shape: palette.skin == .glass ? AnyShape(RoundedRectangle(cornerRadius: 16)) : palette.panel))
             .padding(.horizontal, 12).padding(.bottom, 10).padding(.top, 4)
+    }
+}
+
+extension View {
+    /// The page's bottom bar. The page ends where the bar starts: as an inset, its tables and lists went on under the
+    /// bar and came out below it (21 dic 2026, the screen catalog).
+    func actionFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
+        VStack(spacing: 0) {
+            frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
+            footer()
+        }
     }
 }
 
@@ -379,7 +390,9 @@ struct LibraryRow: Identifiable {
     let profileID: String
     let place: String
     let files: Int
+    /// The state in the column, which already says «Copia para editar»; `workDetail` is the whole of it.
     let work: String
+    let workDetail: String
     @MainActor init(_ asset: JSONValue, model: Model) {
         id = asset["id"].string
         project = asset["project"].string.isEmpty ? asset["projects"].array.first?["title"].string ?? "" : asset["project"].string
@@ -389,7 +402,8 @@ struct LibraryRow: Identifiable {
         camera = asset["camera"].string
         place = [asset["country"].string.uppercased(), asset["city"].string].filter { !$0.isEmpty }.joined(separator: " · ")
         files = asset["paths"].array.count
-        work = model.workLabel(asset["work_delivery_status"].string)
+        work = model.workState(asset["work_delivery_status"].string)
+        workDetail = model.workLabel(asset["work_delivery_status"].string)
     }
 }
 
@@ -426,13 +440,13 @@ struct LibraryView: View {
                                      note: "Cada archivo se copia desde MEDIA al disco de edición y se verifica contra su huella. Puedes pausar: lo verificado se conserva y se adopta al reintentar.")
             } else {
             Table(rows, selection: $model.selected, sortOrder: $order) {
-                TableColumn("Proyecto", value: \.project)
+                TableColumn("Proyecto", value: \.project) { row in Text(row.project).lineLimit(1).truncationMode(.middle).help(row.project) }
                 TableColumn("Perfil", value: \.profile).width(min: 60, ideal: 80)
                 TableColumn("Tipo", value: \.kind).width(min: 60, ideal: 80)
                 TableColumn("Cámara", value: \.camera).width(min: 60, ideal: 100)
                 TableColumn("Lugar", value: \.place).width(min: 60, ideal: 120)
                 TableColumn("Archivos", value: \.files) { Text("\($0.files)").monospacedDigit() }.width(min: 50, ideal: 60)
-                TableColumn("Copia para editar", value: \.work)
+                TableColumn("Copia para editar", value: \.work) { row in Text(row.work).lineLimit(1).help(row.workDetail) }
             }
             .modifier(CreatorListSurface())
             .overlay {
@@ -448,7 +462,7 @@ struct LibraryView: View {
             }
         }
         .padding(.horizontal, 20).padding(.top, 14)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .actionFooter {
             ActionFooter {
                 Picker("SSD", selection: $model.work) {
                     Text("Sin SSD").tag("")

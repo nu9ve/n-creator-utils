@@ -291,6 +291,11 @@ struct DiskRow: Identifiable {
     }
 }
 
+extension CreatorPalette {
+    /// A class as text or icon, readable on the skin's surfaces and on its own treemap tile. `diskClassColor` is for fills.
+    func diskClass(_ key: String) -> Color { Self.color(DiskClassInk.text(key, roles: roles)) }
+}
+
 /// How a folder divides, drawn to scale.
 struct ClassStrip: View {
     let parts: [(key: String, bytes: Double)]
@@ -359,7 +364,7 @@ struct DisksView: View {
             }
         }
         .padding(.horizontal, 20).padding(.top, 14)
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .actionFooter { footer }
         .task { await model.loadStorage() }
     }
     private func notIndexed(_ target: JSONValue) -> some View {
@@ -395,19 +400,19 @@ struct DisksView: View {
         Table(rows, selection: $model.storageSelection, sortOrder: $order) {
             TableColumn("Nombre", value: \.name) { row in
                 Label {
-                    Text(row.name).lineLimit(1).truncationMode(.middle)
+                    Text(row.name).lineLimit(1).truncationMode(.middle).help(row.name)
                 } icon: {
                     Image(systemName: row.isFolder ? (row.opaque ? "shippingbox" : "folder") : diskClassSymbol(row.contentKey))
                 }
-            }
+            }.width(min: 120, ideal: 200)
             TableColumn("Tamaño", value: \.allocated) { Text(bytesLabel($0.allocated)).monospacedDigit() }.width(min: 60, ideal: 76)
-            TableColumn("Archivos", value: \.files) { Text("\($0.files)").monospacedDigit() }.width(min: 44, ideal: 56)
+            TableColumn("Archivos", value: \.files) { Text("\($0.files)").monospacedDigit() }.width(min: 60, ideal: 64)
             TableColumn("Estado", value: \.stateTitle) { row in
                 HStack(spacing: 6) {
-                    Label(row.stateTitle, systemImage: diskClassSymbol(row.safetyKey)).foregroundStyle(row.safetyKey == "mixed" ? .secondary : diskClassColor(row.safetyKey)).font(.caption).lineLimit(1)
+                    Label(row.stateTitle, systemImage: diskClassSymbol(row.safetyKey)).foregroundStyle(palette.diskClass(row.safetyKey)).font(.caption).lineLimit(1).help(row.stateTitle)
                     if row.safetyKey == "mixed" { ClassStrip(parts: row.parts(.safety)).frame(width: 44, height: 5) }
                 }
-            }.width(min: 90, ideal: 150)
+            }.width(min: 90, ideal: 154)
         }
         .contextMenu(forSelectionType: String.self) { _ in
         } primaryAction: { ids in
@@ -518,7 +523,7 @@ struct DiskSummary: View {
             HStack(spacing: 12) {
                 ForEach(parts, id: \.key) { part in
                     Label { Text("\(diskClassTitle(part.key)) \(bytesLabel(part.bytes))") } icon: {
-                        Image(systemName: diskClassSymbol(part.key)).foregroundStyle(diskClassColor(part.key))
+                        Image(systemName: diskClassSymbol(part.key)).foregroundStyle(palette.diskClass(part.key))
                     }
                 }
                 if uncounted > 0 { Text("\(uncountedTitle) \(bytesLabel(uncounted))").foregroundStyle(.secondary) }
@@ -583,7 +588,7 @@ struct TreemapView: View {
             VStack(alignment: .leading, spacing: 1) {
                 if rect.width > 56 && rect.height > 32 {
                     HStack(spacing: 3) {
-                        Image(systemName: diskClassSymbol(key)).font(.caption2).foregroundStyle(key == "mixed" ? .secondary : diskClassColor(key))
+                        Image(systemName: diskClassSymbol(key)).font(.caption2).foregroundStyle(palette.diskClass(key))
                         Text(row.name).font(.caption2.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     }
                     Text(bytesLabel(row.allocated)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
