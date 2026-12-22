@@ -95,3 +95,11 @@ rust/nu9ve-link
 # La foto de los proyectos de una máquina (nu9ve-projects-v1, core 258458e, 2026-12-18): el motor arma
 # `code_projects_snapshot` con su `remote_key` y la valida con su validador antes de entregarla (P1b).
 rust/nu9ve-projects
+
+# El catálogo de pantallas (nu9ve-screens-v1, core aa4d33d, 2026-12-21): el comando, su visor y los guiones que capturan
+# en Windows (`nu9ve_screens.py` llama a scripts/windows/qa-skins.ps1 a su lado). El catálogo de nüün es screens.json.
+scripts/nu9ve_screens.py
+scripts/nu9ve_screens_viewer.html
+scripts/screens-examples.py
+scripts/windows/capture-window.ps1
+scripts/windows/qa-skins.ps1

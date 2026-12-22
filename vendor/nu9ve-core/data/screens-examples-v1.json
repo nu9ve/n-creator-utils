@@ -1,0 +1,779 @@
+{
+  "contract": "contracts/nu9ve-screens-v1.md",
+  "regenerate": "python3 -I scripts/screens-examples.py",
+  "note": "catalogs: every problem, in order (§1); comments: the first problem or null (§6)",
+  "catalogs": [
+    {
+      "name": "lo indispensable",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "completo",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "name": "Muestra",
+        "themes": [
+          {
+            "id": "glass",
+            "name": "Vidrio"
+          },
+          {
+            "id": "classicMac",
+            "name": "Macintosh",
+            "modes": [
+              "light"
+            ]
+          },
+          {
+            "id": "win9x",
+            "name": "Windows 9x",
+            "modes": [
+              "light"
+            ]
+          },
+          {
+            "id": "terminal",
+            "name": "Terminal",
+            "modes": [
+              "dark"
+            ]
+          },
+          {
+            "id": "gothic",
+            "name": "Gótico",
+            "modes": [
+              "dark"
+            ]
+          }
+        ],
+        "reference": {
+          "theme": "glass",
+          "mode": "light"
+        },
+        "update_after": 2,
+        "qa": {
+          "env": {
+            "SCREENS_FIXTURE_ROOT": "{root}"
+          }
+        },
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "importance": "main",
+            "size": [
+              1100,
+              700
+            ],
+            "files": {
+              "macos": [
+                "swift/Sources/NuMacShellFixture/FixtureViews.swift"
+              ]
+            },
+            "use": [
+              "reference",
+              "product"
+            ]
+          },
+          {
+            "id": "library.detail",
+            "name": "Detalle de una pieza",
+            "parent": "library",
+            "size": [
+              1100,
+              700
+            ],
+            "files": {
+              "macos": [
+                "swift/Sources/NuMacShellFixture/FixtureViews.swift"
+              ]
+            }
+          },
+          {
+            "id": "player",
+            "name": "Reproductor",
+            "parent": "library.detail",
+            "importance": "main",
+            "size": [
+              1100,
+              700
+            ],
+            "platforms": [
+              "macos"
+            ],
+            "real_window": true,
+            "clip": 3,
+            "files": {
+              "macos": [
+                "swift/Sources/NuMacShellFixture/**"
+              ]
+            },
+            "use": [
+              "reference",
+              "product"
+            ]
+          },
+          {
+            "id": "settings",
+            "name": "Ajustes",
+            "parent": "library",
+            "importance": "detail",
+            "files": {
+              "macos": [
+                "swift/Sources/NuMacShellFixture/FixtureApp.swift"
+              ]
+            }
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "no es un objeto",
+      "catalog": [],
+      "problems": [
+        "catalog: not_an_object"
+      ]
+    },
+    {
+      "name": "otro contrato",
+      "catalog": {
+        "contract": "nu9ve-screens/2",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "contract: bad_contract"
+      ]
+    },
+    {
+      "name": "app con mayúsculas",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "Muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "app: bad_id"
+      ]
+    },
+    {
+      "name": "sin temas",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "themes: missing"
+      ]
+    },
+    {
+      "name": "sin pantallas",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": []
+      },
+      "problems": [
+        "screens: missing"
+      ]
+    },
+    {
+      "name": "una clave mal escrita no se ignora",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "parnet": "x"
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].parnet: unknown_key"
+      ]
+    },
+    {
+      "name": "dos temas que en disco son el mismo",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          },
+          {
+            "id": "Glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "themes[1].id: repeated"
+      ]
+    },
+    {
+      "name": "modo que no existe",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass",
+            "modes": [
+              "sepia"
+            ]
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "themes[0].modes: bad_choice"
+      ]
+    },
+    {
+      "name": "referencia en un modo que el tema no tiene",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "terminal",
+            "modes": [
+              "dark"
+            ]
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ],
+        "reference": {
+          "theme": "terminal",
+          "mode": "light"
+        }
+      },
+      "problems": [
+        "reference: unknown_look"
+      ]
+    },
+    {
+      "name": "umbral cero",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ],
+        "update_after": 0
+      },
+      "problems": [
+        "update_after: bad_number"
+      ]
+    },
+    {
+      "name": "variable de QA que no es texto",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca"
+          }
+        ],
+        "qa": {
+          "env": {
+            "APP_QA_ROOT": 1
+          }
+        }
+      },
+      "problems": [
+        "qa.env: bad_env"
+      ]
+    },
+    {
+      "name": "id con espacios",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "mi pantalla",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].id: bad_id"
+      ]
+    },
+    {
+      "name": "id que saldría de la carpeta",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "../library",
+            "name": "Biblioteca"
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].id: bad_id"
+      ]
+    },
+    {
+      "name": "id repetido",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "x"
+          },
+          {
+            "id": "library",
+            "name": "x"
+          }
+        ]
+      },
+      "problems": [
+        "screens[1].id: repeated"
+      ]
+    },
+    {
+      "name": "padre que no existe",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "detail",
+            "name": "x",
+            "parent": "library"
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].parent: unknown_screen"
+      ]
+    },
+    {
+      "name": "padres en círculo",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "a",
+            "name": "x",
+            "parent": "b"
+          },
+          {
+            "id": "b",
+            "name": "x",
+            "parent": "a"
+          }
+        ]
+      },
+      "problems": [
+        "a: parent_cycle",
+        "b: parent_cycle"
+      ]
+    },
+    {
+      "name": "sin nombre",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": " "
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].name: bad_text"
+      ]
+    },
+    {
+      "name": "importancia desconocida",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "importance": "alta"
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].importance: bad_choice"
+      ]
+    },
+    {
+      "name": "plataforma desconocida",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "platforms": [
+              "linux"
+            ]
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].platforms: bad_choice"
+      ]
+    },
+    {
+      "name": "ruta absoluta",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "files": {
+              "macos": [
+                "/Users/demo/App.swift"
+              ]
+            }
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].files.macos: bad_glob"
+      ]
+    },
+    {
+      "name": "ruta que sale del repo",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "files": {
+              "windows": [
+                "src/../../x"
+              ]
+            }
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].files.windows: bad_glob"
+      ]
+    },
+    {
+      "name": "tamaño de una sola medida",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "size": [
+              900
+            ]
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].size: bad_size"
+      ]
+    },
+    {
+      "name": "clip demasiado largo",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "clip": 20
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].clip: bad_seconds"
+      ]
+    },
+    {
+      "name": "uso desconocido",
+      "catalog": {
+        "contract": "nu9ve-screens/1",
+        "app": "muestra",
+        "themes": [
+          {
+            "id": "glass"
+          }
+        ],
+        "screens": [
+          {
+            "id": "library",
+            "name": "Biblioteca",
+            "use": [
+              "readme"
+            ]
+          }
+        ]
+      },
+      "problems": [
+        "screens[0].use: bad_choice"
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "name": "de un tema",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "macos",
+        "screen": "library",
+        "theme": "glass",
+        "mode": "dark",
+        "text": "El margen se ve corto.",
+        "at": "2026-12-21T18:00:00Z"
+      },
+      "problem": null
+    },
+    {
+      "name": "de todos los temas",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "macos",
+        "screen": "library",
+        "text": "El margen se ve corto.",
+        "at": "2026-12-21T18:00:00Z"
+      },
+      "problem": null
+    },
+    {
+      "name": "tema sin modo",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "macos",
+        "screen": "library",
+        "theme": "glass",
+        "text": "El margen se ve corto.",
+        "at": "2026-12-21T18:00:00Z"
+      },
+      "problem": "bad_look"
+    },
+    {
+      "name": "sin texto",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "macos",
+        "screen": "library",
+        "theme": "glass",
+        "mode": "dark",
+        "text": "  ",
+        "at": "2026-12-21T18:00:00Z"
+      },
+      "problem": "bad_text"
+    },
+    {
+      "name": "plataforma desconocida",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "ios",
+        "screen": "library",
+        "theme": "glass",
+        "mode": "dark",
+        "text": "El margen se ve corto.",
+        "at": "2026-12-21T18:00:00Z"
+      },
+      "problem": "bad_platform"
+    },
+    {
+      "name": "hora local",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "macos",
+        "screen": "library",
+        "theme": "glass",
+        "mode": "dark",
+        "text": "El margen se ve corto.",
+        "at": "2026-12-21 18:00"
+      },
+      "problem": "bad_time"
+    },
+    {
+      "name": "clave desconocida",
+      "comment": {
+        "id": "6c868be2f1d01d38",
+        "app": "muestra",
+        "platform": "macos",
+        "screen": "library",
+        "theme": "glass",
+        "mode": "dark",
+        "text": "El margen se ve corto.",
+        "at": "2026-12-21T18:00:00Z",
+        "author": "x"
+      },
+      "problem": "bad_comment"
+    }
+  ]
+}

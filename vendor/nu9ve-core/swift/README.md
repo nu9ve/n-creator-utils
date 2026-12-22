@@ -71,6 +71,27 @@ Paquete de Swift (`Package.swift`, paquete `nu9ve-swift`), para las apps de Mac.
 - **`reportLine(_:_:)`:** una línea con el `windowNumber`, el marco, la escala y si está visible. **El límite:** Liquid Glass, la vibración (`NSVisualEffectView`) y Metal no se dibujan fuera de pantalla y salen vacíos o planos; para esos, la QA captura la ventana en pantalla con `screencapture -l <windowNumber> -o archivo.png`.
 - **`menuText(_:)`:** el menú (normalmente `NSApp.mainMenu`) como texto, un ítem por línea con dos espacios por nivel, su atajo escrito como `KeyShortcut` escribe las teclas del catálogo (`⇧⌘Z`, `⌘↩`, `⌃F5`, `⌘Espacio`; fn no se escribe) y `---` por separador; deja fuera los ocultos. Sirve para revisar atajos sin abrir la app.
 - **`runVariants(_:name:apply:settle:shots:to:)`:** por cada variante, `apply`, espera `settle` y captura cada `Shot` como `<variante>-<shot>.png`. Devuelve lo escrito y los shots sin ventana. Las variantes las da la app; `skinVariants(_:)` cruza los `ThemeSkin` con claro y oscuro (`classicMac-light`, `classicMac-dark`…). **El shell no guarda nada y `apply` tampoco debe:** cambia el skin y el modo en memoria, sin escribir las preferencias de la persona.
+- **`liveBitmap(of:)` y `recordLive(_:seconds:to:)`:** la ventana como la compone el sistema, con vidrio, vibrancia y Metal, y un clip en `.mp4`. Con ScreenCaptureKit sobre las ventanas del propio proceso: sin permiso de grabación y también detrás de otras ventanas.
+
+## `NuMacShell`: el catálogo de pantallas
+
+`ScreenRun` es el lado de la app de [pantallas v1](../contracts/nu9ve-screens-v1.md). La app dice cómo llegar a cada pantalla y cómo mostrar un tema en memoria; los argumentos, tamaños, esperas, nombres, capturas, clips y el cierre son suyos.
+
+```swift
+// Antes de la primera ventana. Sin --qa-screens no hace nada.
+ScreenRun.prepare()
+
+// Al terminar de abrir, con los datos de demostración cargados.
+ScreenRun.start([
+    .init("library", show: { model.page = .library; return mainWindow }),
+    .init("player", show: { model.page = .player; return mainWindow }, play: { model.play() }),
+    .init("settings", show: { showSettings(); return settingsWindow })
+], apply: { look in theme.preview(skin: look.theme, dark: look.dark) })
+```
+
+- **`prepare()`** deja la app sin Dock y sin poder activarse, y pone cada ventana detrás de todas antes de que aparezca. Bajarla después parpadearía. Para eso intercambia los métodos con que `NSWindow` se ordena, sólo en un proceso con `--qa-screens`.
+- **`show`** devuelve la ventana que se captura; `nil` o un error es una pantalla fallida. `settle` alarga la espera de una que carga despacio. **`play`** es lo que se ve en el clip.
+- La app de muestra es `NuMacShellFixture`. `python3 -I scripts/test-nu9ve-screens.py --app swift/.build/debug/NuMacShellFixture` la recorre de verdad.
 
 ## `NuMacShell`: la tarjeta de skin
 

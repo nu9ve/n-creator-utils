@@ -92,6 +92,7 @@ Solo para apps que editan archivos propios.
 
 - **Debe** tener un modo de QA aislado por variable de entorno: no lee ni escribe datos, preferencias ni recientes de producción.
 - **Conviene** un modo de depuración que recorra la ventana real a varios tamaños sin permiso de grabación de pantalla: geometría, hit tests de la barra y PNG por `cacheDisplay`.
+- **Conviene** un catálogo de pantallas y capturarlas con él en todos los temas ([pantallas v1](nu9ve-screens-v1.md)), en vez de un recorrido propio por cada feature.
 - **Debe** registrar lo no comprobado físicamente. Una prueba automática no cubre arrastrar, doble clic, trackpad ni Gatekeeper en un Mac limpio.
 
 ## Cambios

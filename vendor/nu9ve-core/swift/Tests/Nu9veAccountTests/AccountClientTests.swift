@@ -294,3 +294,22 @@ import Nu9veAgentLinkTesting
         """.utf8))
     #expect(sync.published[0].error == "no_device" && sync.publishError?.code == "no_device")
 }
+
+/// An agent stopped before its thread reached `accept()` must not take the connections of the next one, whose
+/// socket may have the same descriptor number.
+@Test func aStoppedAgentNeverTakesTheConnectionsOfAnother() async throws {
+    // Many at once: the threads start late and the descriptor numbers are reused.
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for _ in 0..<16 {
+            group.addTask {
+                for _ in 0..<50 {
+                    try FakeSuiteAgent { _, _ in ["data": [:]] }.stop()
+                    let next = try FakeSuiteAgent { _, _ in ["data": [:]] }
+                    defer { next.stop() }
+                    _ = try await AgentLink(engines: next.engines).call("ping", params: [:], capability: "devices_v1", timeout: .seconds(5))
+                }
+            }
+        }
+        try await group.waitForAll()
+    }
+}

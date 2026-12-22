@@ -45,14 +45,18 @@ public final class FakeAgent: @unchecked Sendable {
         return address
     }
 
+    /// The only one that closes `listener` and the client's descriptor: closed by `stop()`, their numbers could
+    /// already be another socket's when this thread uses them, and it would take that one's connections.
     private func accept() {
+        defer { close(listener) }
         while true {
             let fd = Darwin.accept(listener, nil, nil)
-            if fd < 0 || lock.withLock({ stopped }) {
-                if fd >= 0 { close(fd) }
-                return
+            guard fd >= 0 else { return }
+            let serving = lock.withLock { () -> Bool in
+                if !stopped { client = fd }
+                return !stopped
             }
-            lock.withLock { client = fd }
+            guard serving else { close(fd); return }
             var header = [UInt8](repeating: 0, count: 4)
             while recv(fd, &header, 4, MSG_WAITALL) == 4 {
                 let size = header.reduce(0) { $0 << 8 | Int($1) }
@@ -60,6 +64,7 @@ public final class FakeAgent: @unchecked Sendable {
                 guard recv(fd, &payload, size, MSG_WAITALL) == size else { break }
                 if let m = try? JSONSerialization.jsonObject(with: Data(payload)) as? [String: Any] { lock.withLock { frames.append(m) } }
             }
+            lock.withLock { client = -1; close(fd) }
         }
     }
 
@@ -68,8 +73,10 @@ public final class FakeAgent: @unchecked Sendable {
         guard let payload = try? JSONSerialization.data(withJSONObject: message) else { return }
         let n = payload.count
         let frame = [UInt8(n >> 24), UInt8(n >> 16 & 0xff), UInt8(n >> 8 & 0xff), UInt8(n & 0xff)] + [UInt8](payload)
-        let fd = lock.withLock { client }
-        _ = frame.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+        lock.withLock {
+            guard client >= 0 else { return }
+            _ = frame.withUnsafeBytes { write(client, $0.baseAddress, $0.count) }
+        }
     }
 
     /// Every frame received, in order.
@@ -79,20 +86,23 @@ public final class FakeAgent: @unchecked Sendable {
     /// The accepting thread has ended (after `stop`).
     public var finished: Bool { lock.withLock { ended } }
 
-    /// The agent goes away: its socket closes and its file is removed. On macOS closing a listening socket
+    /// The agent goes away: its file is removed and its socket closes. On macOS closing a listening socket
     /// does not wake a thread blocked in `accept()`, and a test process left that way never exits (it stayed
     /// in state U on the M1, 2026-11-30, and an app's installer took it for the app): a connection of its own
-    /// wakes it first, and the thread ends.
+    /// wakes it, and the thread ends and closes the socket.
     public func stop() {
-        let fd = lock.withLock { stopped = true; return client }
-        if fd >= 0 { shutdown(fd, SHUT_RDWR); close(fd) }
+        let first = lock.withLock { () -> Bool in
+            defer { stopped = true }
+            if !stopped, client >= 0 { shutdown(client, SHUT_RDWR) }
+            return !stopped
+        }
+        guard first else { return }
         let wake = socket(AF_UNIX, SOCK_STREAM, 0)
         var address = Self.address(path)
         _ = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(wake, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
         close(wake)
-        shutdown(listener, SHUT_RDWR); close(listener)
         unlink(path)
     }
 }

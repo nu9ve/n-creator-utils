@@ -156,7 +156,7 @@ El instalador nativo de MSIX (App Installer) no se puede personalizar. Para que 
 - **Debe:** QA de UI por **UI Automation**, que es el mismo árbol que usa Narrador (nove: `ui-invoke.ps1`, `capture-window.ps1`). Es el equivalente de `--qa-snapshots`/`--qa-skins` en Mac, y además prueba el teclado de verdad.
 - **Debe:** registrar lo no comprobado físicamente: escala 150 %, alto contraste, Narrador escuchado, inicio de sesión, suspensión, firma real.
 - **Conviene:** probar el paquete instalado lanzando su ejecutable por ruta con la variable de QA (conserva la identidad del paquete). `Invoke-CommandInDesktopPackage` no hereda el entorno.
-- **Conviene:** capturar cada skin × página con una raíz de QA temporal, que es el par de `--qa-skins` de Mac (nüün: `scripts/windows/qa-skins.ps1`).
+- **Conviene:** un catálogo de pantallas y capturarlas con él en todos los temas ([pantallas v1](nu9ve-screens-v1.md)): el mismo archivo y el mismo argumento que en Mac. Sin catálogo, `qa-skins.ps1` captura cada skin × página con una raíz de QA temporal.
 
 ## 11. Base compartida
 

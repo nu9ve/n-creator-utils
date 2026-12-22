@@ -180,6 +180,9 @@ let package = Package(
             dependencies: ["Nu9veEngine"],
             swiftSettings: strictSettings
         ),
+        // A sample app with four screens in every theme: the screens catalog is proven end to end with it
+        // (scripts/test-nu9ve-screens.py). Not a product.
+        .executableTarget(name: "NuMacShellFixture", dependencies: ["NuMacShell", "Nu9veTheme"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veThemeTests", dependencies: ["Nu9veTheme", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veFormatTests", dependencies: ["Nu9veFormat"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9vePeriodTests", dependencies: ["Nu9vePeriod"], swiftSettings: strictSettings),

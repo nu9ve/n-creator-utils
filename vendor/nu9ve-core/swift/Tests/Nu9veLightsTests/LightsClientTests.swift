@@ -247,3 +247,22 @@ func inventoryJSON() -> [String: Any] { [
     }
     #expect(LightsClient.recordingHold == "suite:recording")
 }
+
+/// An agent stopped before its thread reached `accept()` must not take the connections of the next one, whose
+/// socket may have the same descriptor number.
+@Test func aStoppedAgentNeverTakesTheConnectionsOfAnother() async throws {
+    // Many at once: the threads start late and the descriptor numbers are reused.
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for _ in 0..<16 {
+            group.addTask {
+                for _ in 0..<50 {
+                    try FakeAgent { _, _ in ["data": [:]] }.stop()
+                    let next = try FakeAgent { _, _ in ["data": inventoryJSON()] }
+                    defer { next.stop() }
+                    _ = try await LightsClient(engines: next.engines).inventory()
+                }
+            }
+        }
+        try await group.waitForAll()
+    }
+}

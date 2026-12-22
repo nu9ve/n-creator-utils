@@ -1,6 +1,6 @@
 # Copia fijada de nu9ve/core. No se edita: el cambio va a nu9ve/core y se vuelve a sincronizar.
 repo=nu9ve/core
-commit=5d42814c6a68c1fad34175d6bd551cc9ff7c0417
+commit=aa4d33d7922dde348cbd0011790624eb49489e11
 date=2026-12-21
 path=brand/fonts.json
 path=brand/scripts
@@ -37,10 +37,15 @@ path=scripts/bench-from-atlas.py
 path=scripts/check-boundary.sh
 path=scripts/nu9ve_bench.py
 path=scripts/nu9ve_profiles.py
+path=scripts/nu9ve_screens.py
+path=scripts/nu9ve_screens_viewer.html
 path=scripts/nu9ve_sign.py
 path=scripts/profile-examples.py
+path=scripts/screens-examples.py
 path=scripts/sync-core.sh
 path=scripts/test-nu9ve-sign.py
+path=scripts/windows/capture-window.ps1
+path=scripts/windows/qa-skins.ps1
 path=swift
 path=windows/Directory.Build.props
 path=windows/Nu9ve.Core

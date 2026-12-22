@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Pantallas</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f4f5f7, #15171a); --card: light-dark(#ffffff, #1f2226); --ink: light-dark(#16181c, #eceef1);
+  --muted: light-dark(#555b66, #a7aeb9); --line: light-dark(#c9ced6, #3a3f47); --strong: light-dark(#7a818d, #7d8591);
+  --accent: light-dark(#1f5fbf, #8ab8ff); --on-accent: light-dark(#ffffff, #0c1526); --alert: light-dark(#a3260f, #ffab98);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 16px; margin: 0; }
+h2 { font-size: 18px; margin: 28px 0 10px; }
+h3 { font-size: 14px; margin: 18px 0 8px; }
+header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+  padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+main { padding: 0 20px 60px; }
+button, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--strong);
+  border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; }
+button[aria-pressed="true"], button.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; }
+.push { margin-left: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.strip { display: flex; gap: 14px; overflow-x: auto; padding: 4px 4px 12px; }
+.strip > * { flex: 0 0 280px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.shot { display: flex; flex-direction: column; width: 100%; padding: 0; text-align: left; overflow: hidden;
+  border-color: var(--line); }
+.shot .frame, .none .frame { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; background: var(--paper); }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.label { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 7px 10px; border-top: 1px solid var(--line); width: 100%; }
+.label b { font-weight: 600; }
+.muted { color: var(--muted); }
+.mark { color: var(--accent); font-weight: 600; }
+.alert { color: var(--alert); font-weight: 600; }
+.none { border: 1px dashed var(--strong); border-radius: 6px; color: var(--muted); }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree > li { margin-bottom: 28px; }
+.tree li > .card { width: 280px; }
+.tree li > ul { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 0 24px; padding: 18px 0 0 24px; border-left: 2px solid var(--strong); }
+dialog { width: 96vw; height: 94vh; max-width: none; max-height: none; padding: 0; border: 1px solid var(--strong);
+  border-radius: 10px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+.big { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px; height: 100%; }
+.big .bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.stage { display: grid; place-items: center; min-height: 0; overflow: auto; padding: 14px; background: var(--paper); }
+.stage img, .stage video { max-width: 100%; max-height: 100%; }
+.stage:focus-visible { outline-offset: -3px; }
+.stage.real { place-items: start; }
+.stage.real img { max-width: none; max-height: none; }
+aside { overflow: auto; padding: 14px; border-left: 1px solid var(--line); }
+textarea { width: 100%; min-height: 90px; resize: vertical; }
+.note { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
+.note button { padding: 2px 8px; font-size: 12px; }
+#all { padding: 18px; width: min(720px, 94vw); height: auto; max-height: 90vh; }
+@media (max-width: 760px) {
+  .big { grid-template: auto minmax(0, 1fr) minmax(0, 1fr) / 1fr; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pantallas</h1>
+  <div class="group" id="views" role="group" aria-label="Vista"></div>
+  <label>App <select id="app"></select></label>
+  <label id="platform-label">Plataforma <select id="platform"></select></label>
+  <label id="look-label">Tema <select id="look"></select></label>
+  <label>Importancia <select id="weight"><option value="3">Todas</option><option value="2">Sin detalles</option><option value="1">Principales</option></select></label>
+  <button class="push" id="open-all" type="button"></button>
+</header>
+<main id="main"></main>
+<dialog id="big" aria-labelledby="big-title"><div class="big">
+  <div class="bar">
+    <b id="big-title"></b><span class="muted" id="big-meta"></span>
+    <span class="group push">
+      <button type="button" id="previous" aria-label="Pantalla anterior" title="←">←</button>
+      <button type="button" id="next" aria-label="Pantalla siguiente" title="→">→</button>
+      <button type="button" id="size" aria-pressed="false">Tamaño real</button>
+      <button type="button" id="clip" aria-pressed="false">Clip</button>
+      <button type="button" id="close">Cerrar</button>
+    </span>
+    <span class="group" id="big-looks" role="group" aria-label="Tema" style="flex-basis:100%"></span>
+  </div>
+  <div class="stage" id="stage" tabindex="0" aria-label="Captura"></div>
+  <aside>
+    <h3 style="margin-top:0">Comentarios</h3>
+    <div id="notes"></div>
+    <form id="form">
+      <p><label for="text">Comentario nuevo</label><textarea id="text" required maxlength="4000"></textarea></p>
+      <p><label><input type="checkbox" id="every"> Vale para todos los temas</label></p>
+      <button class="go" type="submit">Guardar</button>
+    </form>
+    <p class="muted" id="saved" role="status"></p>
+    <p class="muted">← → cambia de pantalla · ↑ ↓ de tema · Esc cierra</p>
+  </aside>
+</div></dialog>
+<dialog id="all" aria-labelledby="all-title">
+  <h2 id="all-title" style="margin-top:0">Comentarios</h2>
+  <p class="muted" id="where"></p>
+  <div class="group"><button type="button" id="copy">Copiar como Markdown</button><button type="button" id="download">Descargar comments.json</button><button type="button" id="all-close">Cerrar</button></div>
+  <p role="status" id="copied" class="muted"></p>
+  <div id="all-notes"></div>
+</dialog>
+<script id="code">
+'use strict';
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null && c !== ''));
+  return node;
+};
+const MODE = { light: 'claro', dark: 'oscuro' }, PLATFORM = { macos: 'Mac', windows: 'Windows' };
+const WEIGHT = { main: 1, secondary: 2, detail: 3 };
+const lookId = (theme, mode) => theme + '-' + mode;
+const modesOf = theme => theme.modes || ['light', 'dark'];
+
+// ---- data: one set per app and platform
+const sets = DATA.sets;
+for (const set of sets) {
+  set.looks = set.themes.flatMap(t => ['light', 'dark'].filter(m => modesOf(t).includes(m)).map(mode => ({ theme: t.id, mode, name: (t.name || t.id) + ' ' + MODE[mode] })));
+  set.byKey = new Map(set.shots.map(s => [s.screen + '|' + lookId(s.theme, s.mode), s]));
+  set.failedKeys = new Map(set.failed.map(f => [f.screen + '|' + lookId(f.theme, f.mode), f.reason]));
+}
+const apps = [...new Map(sets.map(s => [s.app, s.name])).entries()];
+const looks = [...new Map(sets.flatMap(s => s.looks).map(l => [lookId(l.theme, l.mode), l])).values()];
+
+// ---- comments: the command's server saves the file; a page opened as a file keeps them in the browser
+const STORE = 'nu9ve-screens-comments:' + apps.map(a => a[0]).join(',');
+let comments = DATA.comments;
+if (!DATA.token) try { comments = JSON.parse(localStorage.getItem(STORE)) || comments; } catch { /* no storage: only this session */ }
+const record = () => JSON.stringify({ contract: 'nu9ve-screens-comments/1', comments }, null, 1) + '\n';
+async function save(next) {
+  const before = comments;
+  comments = next;
+  try {
+    if (DATA.token) {
+      const answer = await fetch('/comments', { method: 'POST', headers: { 'X-Token': DATA.token }, body: record() });
+      if (!answer.ok) throw new Error('respuesta ' + answer.status);
+      $('saved').textContent = 'Guardado en comments.json.';
+    } else {
+      localStorage.setItem(STORE, JSON.stringify(comments));
+      $('saved').textContent = 'Guardado en este navegador. Para una sesión, cópialos o descárgalos en Comentarios.';
+    }
+    return true;
+  } catch (error) {
+    if (DATA.token) comments = before;
+    $('saved').textContent = DATA.token ? 'No se guardó (' + error.message + '). ¿Sigue abierto el comando?' : 'El navegador no los guarda: cópialos antes de cerrar.';
+    return !DATA.token;
+  } finally { refreshNotes(); }
+}
+const about = c => {
+  const set = sets.find(s => s.app === c.app && s.platform === c.platform);
+  const screen = set && set.screens.find(s => s.id === c.screen);
+  const look = c.theme ? (looks.find(l => l.theme === c.theme && l.mode === c.mode) || {}).name || lookId(c.theme, c.mode) : 'todos los temas';
+  return [apps.length > 1 ? c.app : '', screen ? screen.name : c.screen, look, PLATFORM[c.platform]].filter(Boolean).join(' · ');
+};
+const markdown = () => comments.map(c => `- **${c.app} / ${c.screen}** · ${c.theme ? lookId(c.theme, c.mode) : 'todos los temas'} · ${c.platform}: ${c.text.replace(/\n/g, '\n  ')}`).join('\n') + '\n';
+const countFor = (set, screen, look) => comments.filter(c => c.app === set.app && c.platform === set.platform && c.screen === screen.id && (!c.theme || !look || (c.theme === look.theme && c.mode === look.mode))).length;
+
+// ---- pieces
+const small = (set, screen) => WEIGHT[screen.importance || 'secondary'] <= state.weight;
+function card(set, screen, look, caption) {
+  const key = screen.id + '|' + lookId(look.theme, look.mode), shot = set.byKey.get(key), failed = set.failedKeys.get(key);
+  const notes = countFor(set, screen, look);
+  const label = el('span', { className: 'label' }, el('b', { textContent: caption || screen.name }),
+    failed ? el('span', { className: 'alert', textContent: shot ? 'anterior: falló la última' : 'falló', title: failed }) : null,
+    shot && shot.clip ? el('span', { className: 'muted', textContent: 'clip' }) : null,
+    notes ? el('span', { className: 'mark', textContent: notes === 1 ? '1 comentario' : notes + ' comentarios' }) : null);
+  if (!shot) return el('div', { className: 'none card' }, el('span', { className: 'frame', textContent: 'Sin captura' }), label);
+  const button = el('button', { type: 'button', className: 'shot card' }, el('span', { className: 'frame' },
+    el('img', { loading: 'lazy', decoding: 'async', src: set.base + shot.file, alt: '' })), label);
+  button.setAttribute('aria-label', `${screen.name}, ${look.name}, ${PLATFORM[set.platform]}`);
+  button.addEventListener('click', () => openBig(set, screen, look, button));
+  return button;
+}
+const chosen = () => sets.filter(s => (!state.app || s.app === state.app) && (!state.platform || state.view === 'pair' || s.platform === state.platform));
+const title = set => [apps.length > 1 || state.view === 'app' ? set.name : '', PLATFORM[set.platform]].filter(Boolean).join(' · ');
+const oneLook = set => set.looks.find(l => lookId(l.theme, l.mode) === state.look) || set.looks[0];
+
+// ---- views
+const VIEWS = {
+  theme: ['Por tema', () => looks.filter(l => !state.look || lookId(l.theme, l.mode) === state.look).map(look => {
+    const section = el('section', {}, el('h2', { textContent: look.name }));
+    for (const set of chosen().filter(s => s.looks.some(l => l.theme === look.theme && l.mode === look.mode))) {
+      if (sets.length > 1) section.append(el('h3', { textContent: title(set) }));
+      section.append(el('div', { className: 'grid' }, ...set.screens.filter(s => small(set, s)).map(s => card(set, s, look))));
+    }
+    return section;
+  })],
+  app: ['Por app', () => chosen().map(set => el('section', {}, el('h2', { textContent: title(set) }),
+    el('p', { className: 'muted', textContent: `${set.shots.length} capturas · ${set.captured_at.slice(0, 10)}` + (set.failed.length ? ` · ${set.failed.length} fallaron` : '') }),
+    ...set.screens.filter(s => small(set, s)).flatMap(screen => [el('h3', { textContent: screen.name }),
+      el('div', { className: 'strip' }, ...set.looks.filter(l => !state.look || lookId(l.theme, l.mode) === state.look).map(l => card(set, screen, l, l.name)))])))],
+  map: ['Mapa', () => chosen().map(set => {
+    const look = oneLook(set), shown = new Set(set.screens.map(s => s.id));
+    // A parent that this platform does not have leaves its children at the root.
+    const branch = parent => set.screens.filter(s => (shown.has(s.parent) ? s.parent : null) === parent && small(set, s)).map(screen => {
+      const children = branch(screen.id);
+      return el('li', {}, card(set, screen, look), children.length ? el('ul', {}, ...children) : null);
+    });
+    return el('section', {}, el('h2', { textContent: [title(set), look.name].join(' · ') }), el('ul', { className: 'tree' }, ...branch(null)));
+  })],
+  pair: ['Mac y Windows', () => apps.filter(a => !state.app || a[0] === state.app).map(([app, name]) => {
+    const pair = ['macos', 'windows'].map(p => sets.find(s => s.app === app && s.platform === p));
+    const some = pair.find(Boolean), section = el('section', {}, el('h2', { textContent: `${name} · ${oneLook(some).name}` }));
+    const screens = [...new Map(pair.filter(Boolean).flatMap(s => s.screens).map(s => [s.id, s])).values()];
+    for (const screen of screens.filter(s => small(some, s))) section.append(el('h3', { textContent: screen.name }), el('div', { className: 'pair' }, ...pair.map((set, i) => {
+      const own = set && set.screens.find(s => s.id === screen.id);
+      if (own) return card(set, own, oneLook(set), PLATFORM[set.platform]);
+      return el('div', { className: 'none' }, el('span', { className: 'frame', textContent: set ? 'No existe en ' + ['Mac', 'Windows'][i] : 'No hay capturas de ' + ['Mac', 'Windows'][i] }));
+    })));
+    return section;
+  })]
+};
+
+// ---- state, kept in the address so a reload stays
+const state = { view: 'theme', app: '', platform: '', look: '', weight: 3 };
+for (const [key, value] of new URLSearchParams(location.hash.slice(1))) if (key in state) state[key] = key === 'weight' ? Number(value) || 3 : value;
+if (!VIEWS[state.view]) state.view = 'theme';
+function draw() {
+  history.replaceState(null, '', '#' + new URLSearchParams(state));
+  for (const button of $('views').children) button.setAttribute('aria-pressed', button.value === state.view);
+  $('platform-label').hidden = state.view === 'pair' || new Set(sets.map(s => s.platform)).size < 2;
+  for (const key of ['app', 'platform', 'look', 'weight']) $(key).value = state[key];
+  $('main').replaceChildren(...VIEWS[state.view][1]());
+  countNotes();
+}
+const countNotes = () => { $('open-all').textContent = `Comentarios (${comments.length})`; };
+for (const [id, [name]] of Object.entries(VIEWS)) {
+  const button = el('button', { type: 'button', value: id, textContent: name });
+  button.addEventListener('click', () => { state.view = id; draw(); });
+  $('views').append(button);
+}
+const fill = (id, all, options) => $(id).append(el('option', { value: '', textContent: all }), ...options.map(([value, name]) => el('option', { value, textContent: name })));
+fill('app', 'Todas', apps);
+fill('platform', 'Las dos', Object.entries(PLATFORM));
+fill('look', 'Todos', looks.map(l => [lookId(l.theme, l.mode), l.name]));
+$('app').parentElement.hidden = apps.length < 2;
+for (const key of ['app', 'platform', 'look', 'weight']) $(key).addEventListener('change', e => { state[key] = key === 'weight' ? Number(e.target.value) : e.target.value; draw(); });
+
+// ---- one capture, large
+let at = null, from = null;
+function openBig(set, screen, look, button) {
+  from = button;
+  // The view may bring the look of the other platform's catalog: the arrows walk this one's.
+  at = { set, screen, look: set.looks.find(l => l.theme === look.theme && l.mode === look.mode), clip: false, real: false };
+  $('saved').textContent = '';
+  showBig(); $('big').showModal(); $('stage').focus();
+}
+function showBig() {
+  const { set, screen, look } = at, shot = set.byKey.get(screen.id + '|' + lookId(look.theme, look.mode));
+  const clip = shot && shot.clip && shot.clip.mp4;
+  $('big-title').textContent = screen.name;
+  $('big-meta').textContent = [set.name, PLATFORM[set.platform], look.name, shot && (shot.version ? 'v' + shot.version : ''), shot && shot.commit.slice(0, 7), shot && `${shot.width}×${shot.height}`, shot && Math.round(shot.bytes / 1000) + ' KB'].filter(Boolean).join(' · ');
+  $('clip').hidden = !clip; $('clip').setAttribute('aria-pressed', at.clip && !!clip);
+  $('size').setAttribute('aria-pressed', at.real);
+  $('stage').classList.toggle('real', at.real);
+  $('stage').replaceChildren(!shot ? el('p', { className: 'muted', textContent: 'Sin captura en este tema' })
+    : at.clip && clip ? el('video', { src: set.base + clip, controls: true, loop: true, muted: true, autoplay: !matchMedia('(prefers-reduced-motion: reduce)').matches })
+    : el('img', { src: set.base + shot.file, alt: `${screen.name}, ${look.name}` }));
+  $('big-looks').replaceChildren(...set.looks.map(l => {
+    const button = el('button', { type: 'button', textContent: l.name });
+    button.setAttribute('aria-pressed', l === at.look);
+    button.addEventListener('click', () => { at.look = l; showBig(); [...$('big-looks').children][set.looks.indexOf(l)].focus(); });
+    return button;
+  }));
+  refreshNotes();
+}
+const step = (list, item, by) => list[(list.indexOf(item) + by + list.length) % list.length];
+function move(by) { at.screen = step(at.set.screens, at.screen, by); at.clip = false; showBig(); }
+$('previous').addEventListener('click', () => move(-1));
+$('next').addEventListener('click', () => move(1));
+$('size').addEventListener('click', () => { at.real = !at.real; showBig(); });
+$('clip').addEventListener('click', () => { at.clip = !at.clip; showBig(); });
+$('close').addEventListener('click', () => $('big').close());
+$('big').addEventListener('close', () => { $('stage').replaceChildren(); draw(); const label = from && from.getAttribute('aria-label'); const again = [...document.querySelectorAll('.shot')].find(b => b.getAttribute('aria-label') === label); if (again) again.focus(); });
+$('big').addEventListener('keydown', e => {
+  if (e.target.closest('textarea, input, video') || e.metaKey || e.ctrlKey || e.altKey || (at.real && e.target === $('stage'))) return;
+  if (e.key === 'ArrowLeft') move(-1); else if (e.key === 'ArrowRight') move(1);
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { at.look = step(at.set.looks, at.look, e.key === 'ArrowUp' ? -1 : 1); showBig(); }
+  else return;
+  e.preventDefault();
+});
+
+// ---- notes
+function note(c, withPlace) {
+  const remove = el('button', { type: 'button', textContent: 'Borrar' });
+  remove.setAttribute('aria-label', 'Borrar el comentario: ' + c.text.slice(0, 60));
+  remove.addEventListener('click', () => save(comments.filter(o => o.id !== c.id)));
+  return el('div', { className: 'note' }, el('div', { className: 'muted', textContent: withPlace ? about(c) : c.theme ? 'Este tema' : 'Todos los temas' }), el('div', { textContent: c.text }), remove);
+}
+function refreshNotes() {
+  countNotes();
+  if (at) $('notes').replaceChildren(...comments.filter(c => c.app === at.set.app && c.platform === at.set.platform && c.screen === at.screen.id && (!c.theme || (c.theme === at.look.theme && c.mode === at.look.mode))).map(c => note(c, false)));
+  $('all-notes').replaceChildren(...comments.map(c => note(c, true)));
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  if (!text) return;
+  const id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const c = { id, app: at.set.app, platform: at.set.platform, screen: at.screen.id, text, at: new Date().toISOString() };
+  if (!$('every').checked) Object.assign(c, { theme: at.look.theme, mode: at.look.mode });
+  if (await save([...comments, c])) $('text').value = '';
+});
+$('where').textContent = DATA.token ? 'Se guardan solos en comments.json, junto a las capturas.' : 'Esta página se abrió como archivo: los comentarios quedan en este navegador. Cópialos o descárgalos para una sesión.';
+$('open-all').addEventListener('click', () => { $('copied').textContent = ''; refreshNotes(); $('all').showModal(); });
+$('all-close').addEventListener('click', () => $('all').close());
+$('all').addEventListener('close', draw);
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(markdown()); } catch {
+    // Not every browser gives a file:// page its clipboard.
+    const area = el('textarea', { value: markdown() });
+    $('all').append(area); area.select(); const ok = document.execCommand('copy'); area.remove();
+    if (!ok) { $('copied').textContent = 'El navegador no dejó copiar: descárgalos.'; return; }
+  }
+  $('copied').textContent = 'Copiados.';
+});
+$('download').addEventListener('click', () => {
+  const link = el('a', { href: URL.createObjectURL(new Blob([record()], { type: 'application/json' })), download: 'comments.json' });
+  link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+draw();
+</script>
+</body>
+</html>

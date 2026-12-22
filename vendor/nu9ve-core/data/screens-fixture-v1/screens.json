@@ -1,0 +1,26 @@
+{
+  "contract": "nu9ve-screens/1",
+  "app": "muestra",
+  "name": "Muestra",
+  "themes": [
+    { "id": "glass", "name": "Vidrio" },
+    { "id": "classicMac", "name": "Macintosh", "modes": ["light"] },
+    { "id": "win9x", "name": "Windows 9x", "modes": ["light"] },
+    { "id": "terminal", "name": "Terminal", "modes": ["dark"] },
+    { "id": "gothic", "name": "Gótico", "modes": ["dark"] }
+  ],
+  "reference": { "theme": "glass", "mode": "light" },
+  "update_after": 2,
+  "qa": { "env": { "SCREENS_FIXTURE_ROOT": "{root}" } },
+  "screens": [
+    { "id": "library", "name": "Biblioteca", "importance": "main", "size": [1100, 700],
+      "files": { "macos": ["swift/Sources/NuMacShellFixture/FixtureViews.swift"] }, "use": ["reference", "product"] },
+    { "id": "library.detail", "name": "Detalle de una pieza", "parent": "library", "size": [1100, 700],
+      "files": { "macos": ["swift/Sources/NuMacShellFixture/FixtureViews.swift"] } },
+    { "id": "player", "name": "Reproductor", "parent": "library.detail", "importance": "main", "size": [1100, 700],
+      "platforms": ["macos"], "real_window": true, "clip": 3,
+      "files": { "macos": ["swift/Sources/NuMacShellFixture/**"] }, "use": ["reference", "product"] },
+    { "id": "settings", "name": "Ajustes", "parent": "library", "importance": "detail",
+      "files": { "macos": ["swift/Sources/NuMacShellFixture/FixtureApp.swift"] } }
+  ]
+}

@@ -76,7 +76,10 @@ public final class FakeLightsAgent: @unchecked Sendable {
         return address
     }
 
+    /// The only one that closes `listener`: closed by `stop()`, its number could already be another socket's
+    /// when this thread reaches `accept()`, and it would take that one's connections.
     private func serve() {
+        defer { close(listener) }
         while true {
             let fd = accept(listener, nil, nil)
             if fd < 0 || lock.withLock({ stopped }) {
@@ -111,9 +114,9 @@ public final class FakeLightsAgent: @unchecked Sendable {
         received.filter { $0["method"] as? String == method }.map { $0["params"] as? [String: Any] ?? [:] }
     }
 
-    /// The agent goes away: its socket closes and its folder is removed. On macOS closing a listening socket
+    /// The agent goes away: its folder is removed and its socket closes. On macOS closing a listening socket
     /// does not wake a thread blocked in `accept()`, and a test process left that way never exits: a
-    /// connection of its own wakes it first, and the thread ends.
+    /// connection of its own wakes it, and the thread ends and closes the socket.
     public func stop() {
         let first = lock.withLock { () -> Bool in
             defer { stopped = true }
@@ -126,7 +129,6 @@ public final class FakeLightsAgent: @unchecked Sendable {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(wake, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
         close(wake)
-        shutdown(listener, SHUT_RDWR); close(listener)
         try? FileManager.default.removeItem(at: folder)
     }
 }
