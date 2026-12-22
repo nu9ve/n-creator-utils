@@ -330,9 +330,15 @@ public final class HomeLightsStore {
     /// own `NU9VE_ENGINES_DIR` shows no lights: its captures never show this Mac's lights.
     nonisolated public static func defaultClient(arguments: [String] = ProcessInfo.processInfo.arguments,
                                      environment: [String: String] = EngineEnvironment.values) -> LightsClient? {
+        if arguments.contains("--qa-screens") { return nil }
         if arguments.contains(where: { $0.hasPrefix("--qa-") }) && environment["NU9VE_ENGINES_DIR"] == nil { return nil }
         return LightsClient.enginesFolder(environment: environment).map { LightsClient(engines: $0) }
     }
+
+    #if DEBUG
+    /// Catalog capture: a fixed inventory and looks. Without a client nothing replaces them and no light is touched.
+    public func show(_ inventory: LightsInventory?, view: LightsView?) { self.inventory = inventory; self.view = view }
+    #endif
 
     /// The section appears only with an agent that serves lights and at least one fixture (contract §0).
     public var isVisible: Bool { inventory.map { !$0.fixtures.isEmpty } ?? false }

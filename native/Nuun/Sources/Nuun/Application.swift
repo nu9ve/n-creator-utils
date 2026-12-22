@@ -27,6 +27,10 @@ private extension NSToolbarItem.Identifier {
 
     /// nu9ve-icon-v1 §6: the chosen icon before any window shows, so the change is never seen.
     func applicationWillFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        // nu9ve-screens-v1 §3: before any window. No notices either: they would register the app with the system.
+        if QAScreens.isRunning { ScreenRun.prepare(); AppIcons.apply(); return }
+        #endif
         // nu9ve-theme-v1 §4: the first launch with the record builds it from the old keys, before any window reads it.
         _ = NuunAppearance.load()
         AppIcons.apply()
@@ -38,6 +42,12 @@ private extension NSToolbarItem.Identifier {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installMenus()
+        connectModel()
+        #if DEBUG
+        // No menu bar item, disk observers, sounds or controller: only the windows of the catalog.
+        if QAScreens.isRunning { QAScreens.start(self); return }
+        #endif
         NSApp.setActivationPolicy(.accessory)
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.image = AppIcons.menuBar
@@ -51,14 +61,6 @@ private extension NSToolbarItem.Identifier {
         menu.addItem(withTitle: String(localized: "Salir"), action: #selector(quit), keyEquivalent: "q")
         for item in menu.items { item.target = self }
         status.menu = menu
-        installMenus()
-        model.changeMode = { [weak self] mode in self?.present(mode) }
-        model.openWindow = { [weak self] in self?.show() }
-        model.openImporter = { [weak self] in self?.showImporter() }
-        model.openCompact = { [weak self] in self?.present(.compact) }
-        model.resizeProcessing = { [weak self] details in self?.resizeProcessing(details: details) }
-        model.dismissCompact = { [weak self] in self?.window?.performClose(nil) }
-        model.openSettings = { [weak self] section in self?.openSettings(section) }
         model.statusChanged = { [weak self] in
             guard let self else { return }
             let attention = self.model.assets.contains { $0["work_delivery_status"].string == "pending" } || !self.model.pendingCaptures.isEmpty || !self.model.cardSuggestions.isEmpty || !self.model.attentionJobs.isEmpty
@@ -92,6 +94,24 @@ private extension NSToolbarItem.Identifier {
         model.mountChanged()
         Task { await model.codeDailyPass() }
         // The quick importer defaults on; an explicit Settings opt-out stays respected. No idle timer.
+    }
+    /// What the model asks of the windows.
+    private func connectModel() {
+        model.changeMode = { [weak self] mode in self?.present(mode) }
+        model.openWindow = { [weak self] in self?.show() }
+        model.openImporter = { [weak self] in self?.showImporter() }
+        model.openCompact = { [weak self] in self?.present(.compact) }
+        model.resizeProcessing = { [weak self] details in self?.resizeProcessing(details: details) }
+        model.dismissCompact = { [weak self] in self?.window?.performClose(nil) }
+        model.openSettings = { [weak self] section in self?.openSettings(section) }
+    }
+    /// To the front, with a Dock icon while a window is open. A catalog capture stays behind everything.
+    private func comeForward() {
+        #if DEBUG
+        if QAScreens.isRunning { return }
+        #endif
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
     }
     /// nu9ve-registry-v1 §10.2: each launch from the installed bundle says where nüün and its engine are, so other
     /// apps (Clipper, Kyū, Stalker) launch `nuun-engine serve` without a checkout. A build folder, `swift run` and
@@ -259,8 +279,7 @@ private extension NSToolbarItem.Identifier {
         }
         // Surface §7.1: a window opens, so nüün takes the page back, before the activation's `focus()`.
         model.catchupSurface?.setHidden(false)
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
+        comeForward(); window.makeKeyAndOrderFront(nil)
     }
     /// «Detalles» in `processing`: the window grows down from its top edge, or back, with the same animation.
     func resizeProcessing(details: Bool) {
@@ -384,8 +403,7 @@ private extension NSToolbarItem.Identifier {
         }
         // Surface §7.1: a window opens, so nüün takes the page back, before the activation's `focus()`.
         model.catchupSurface?.setHidden(false)
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
@@ -411,8 +429,7 @@ private extension NSToolbarItem.Identifier {
         }
         // Surface §7.1: a window opens, so nüün takes the page back, before the activation's `focus()`.
         model.catchupSurface?.setHidden(false)
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         aboutWindow?.makeKeyAndOrderFront(nil)
     }
 

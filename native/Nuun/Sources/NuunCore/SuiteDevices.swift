@@ -139,3 +139,21 @@ public enum SuiteDevices {
         return Summary(rows: rows, access: access, agentVersion: agent.installedVersion, agentOutdated: agent.offersUpdate)
     }
 }
+
+#if DEBUG
+public extension SuiteDevices {
+    /// Catalog capture: an invented account with three devices.
+    static func demo(now: Date = Date()) -> Summary {
+        func row(_ id: String, _ name: String, _ platform: String, _ age: TimeInterval, key: Bool, current: Bool = false) -> Row {
+            let seen = now.addingTimeInterval(-age)
+            return Row(id: id, name: name, platform: platform, current: current, lastSeen: seen,
+                       presence: presence(seen, now: now), holdsKey: key,
+                       feeds: current ? [] : [Feed(app: "navi", lastChange: seen, state: "ok")])
+        }
+        return Summary(rows: [row("d1", "Mac del estudio", "macos", 20, key: true, current: true),
+                              row("d2", "Portátil", "macos", 5 * 3600, key: true),
+                              row("d3", "Teléfono", "ios", 120, key: false)],
+                       access: [.holdsKey, .bringsNotes(devices: 2)], agentVersion: "0.15.1", agentOutdated: false)
+    }
+}
+#endif

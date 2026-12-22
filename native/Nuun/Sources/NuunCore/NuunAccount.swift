@@ -13,6 +13,7 @@ public extension SuiteAccountStore {
     /// `NU9VE_ENGINES_DIR` has no account: its captures never show the person's.
     nonisolated static func nuunClient(arguments: [String] = ProcessInfo.processInfo.arguments,
                                        environment: [String: String] = EngineEnvironment.values) -> AccountClient? {
-        defaultClient(isQA: arguments.contains { $0.hasPrefix("--qa-") }, environment: environment)
+        // A catalog capture never has one, whatever the environment it was launched from says.
+        arguments.contains("--qa-screens") ? nil : defaultClient(isQA: arguments.contains { $0.hasPrefix("--qa-") }, environment: environment)
     }
 }

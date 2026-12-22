@@ -290,6 +290,9 @@ public final class PersistentReader: @unchecked Sendable {
     public var answeredBy: [String: String] { lock.withLock { answered } }
 
     public func call(_ method: String, _ params: [String: JSONValue] = [:]) async throws -> JSONValue {
+        #if DEBUG
+        if let answer = EngineDouble.answer { return try answer(method, params) }
+        #endif
         let started = ContinuousClock.now
         defer {
             let d = started.duration(to: .now).components
@@ -333,6 +336,15 @@ final class CollectedData: @unchecked Sendable {
 
 /// Every one-shot call, reads and writes, in its own `nuun-engine rpc` process. Since F5 (e) there is no Python:
 /// what the engine refuses is the answer.
+#if DEBUG
+/// The engine's place in a catalog capture (QAScreens.swift): with `answer` set, every call gets an invented answer and
+/// no engine process ever starts. Debug builds only.
+public enum EngineDouble {
+    public typealias Answer = @Sendable (_ method: String, _ params: [String: JSONValue]) throws -> JSONValue
+    nonisolated(unsafe) public static var answer: Answer?
+}
+#endif
+
 public final class BackendClient: @unchecked Sendable {
     public let configuration: BackendConfiguration
     private let lock = NSLock()
@@ -344,6 +356,9 @@ public final class BackendClient: @unchecked Sendable {
         for process in active where process.isRunning { process.interrupt() }
     }
     public func call(_ method: String, _ params: [String: JSONValue] = [:]) async throws -> JSONValue {
+        #if DEBUG
+        if let answer = EngineDouble.answer { return try answer(method, params) }
+        #endif
         let request = try JSONEncoder().encode(JSONValue.object(["method": .string(method), "params": .object(params)]))
         let epoch = currentEpoch()
         return try await withCheckedThrowingContinuation { continuation in

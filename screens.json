@@ -1,0 +1,316 @@
+{
+  "contract": "nu9ve-screens/1",
+  "app": "nuun",
+  "name": "nüün",
+  "themes": [
+    {
+      "id": "glass",
+      "name": "Cristal",
+      "modes": ["light", "dark"]
+    },
+    {
+      "id": "classicMac",
+      "name": "Mac clásica",
+      "modes": ["light", "dark"]
+    },
+    {
+      "id": "win9x",
+      "name": "Win 9x",
+      "modes": ["light", "dark"]
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal",
+      "modes": ["dark"]
+    },
+    {
+      "id": "gothic",
+      "name": "Gótico",
+      "modes": ["dark"]
+    }
+  ],
+  "reference": {
+    "theme": "glass",
+    "mode": "light"
+  },
+  "update_after": 4,
+  "qa": {
+    "env": {
+      "TZ": "America/Mexico_City",
+      "NUUN_QA_ROOT": "{root}",
+      "HOME": "{root}/home",
+      "CFFIXED_USER_HOME": "{root}/home",
+      "NU9VE_CONTROLLERS_DIR": "{root}/controllers",
+      "NU9VE_RECORDING_DIR": "{root}/recording",
+      "NU9VE_INSTALLED_DIR": "{root}/installed",
+      "NU9VE_DEVICE_FILE": "{root}/device.json",
+      "NU9VE_VOLUMES_DIR": "{root}/volumes"
+    },
+    "args": ["-AppleLanguages", "(es)", "-AppleLocale", "es_MX"]
+  },
+  "screens": [
+    {
+      "id": "home",
+      "name": "Inicio",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/HomeWorkspaceView.swift", "native/Nuun/Sources/Nuun/HomeCatchup.swift", "native/Nuun/Sources/Nuun/HomeQuick.swift", "native/Nuun/Sources/Nuun/LinksView.swift", "native/Nuun/Sources/Nuun/InboxView.swift", "native/Nuun/Sources/Nuun/HomeDevicesView.swift", "native/Nuun/Sources/Nuun/HomeLightsView.swift", "native/Nuun/Sources/Nuun/HomeLightPadStrip.swift", "native/Nuun/Sources/NuunCore/HomeWorkspace.swift", "native/Nuun/Sources/NuunCore/CatchupChips.swift", "native/Nuun/Sources/NuunCore/HomeLights.swift", "native/Nuun/Sources/NuunCore/SuiteDevices.swift"],
+        "windows": ["native/windows/Nuun/Pages/HomeView.cs", "native/windows/Nuun/Pages/Home/*.cs", "native/windows/Nuun.Core/CatchUp/CatchUpChips.cs", "native/windows/Nuun.Core/CatchUp/CatchUpItems.cs", "native/windows/Nuun.Core/CatchUp/HomeLayout.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference", "product"]
+    },
+    {
+      "id": "home.empty",
+      "name": "Inicio sin discos ni pendientes",
+      "parent": "home",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/HomeWorkspaceView.swift", "native/Nuun/Sources/Nuun/HomeCatchup.swift", "native/Nuun/Sources/Nuun/HomeQuick.swift", "native/Nuun/Sources/Nuun/LinksView.swift", "native/Nuun/Sources/Nuun/InboxView.swift", "native/Nuun/Sources/Nuun/HomeDevicesView.swift", "native/Nuun/Sources/Nuun/HomeLightsView.swift", "native/Nuun/Sources/Nuun/HomeLightPadStrip.swift", "native/Nuun/Sources/NuunCore/HomeWorkspace.swift", "native/Nuun/Sources/NuunCore/CatchupChips.swift", "native/Nuun/Sources/NuunCore/HomeLights.swift", "native/Nuun/Sources/NuunCore/SuiteDevices.swift"],
+        "windows": ["native/windows/Nuun/Pages/HomeView.cs", "native/windows/Nuun/Pages/Home/*.cs", "native/windows/Nuun.Core/CatchUp/CatchUpChips.cs", "native/windows/Nuun.Core/CatchUp/CatchUpItems.cs", "native/windows/Nuun.Core/CatchUp/HomeLayout.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "ingest",
+      "name": "Ingreso · Contenido",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/IngestFlow.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/Nuun/ImportViews.swift", "native/Nuun/Sources/Nuun/ProjectPicker.swift", "native/Nuun/Sources/Nuun/Missions.swift"],
+        "windows": ["native/windows/Nuun/Pages/IngestView.cs", "native/windows/Nuun/Pages/Ingest/IngestView.Source.cs", "native/windows/Nuun/Pages/Ingest/IngestView.Content.cs", "native/windows/Nuun/Pages/Ingest/ProjectPicker.cs", "native/windows/Nuun/Pages/Ingest/MissionViews.cs", "native/windows/Nuun.Core/Ingest/IngestDraft.cs", "native/windows/Nuun.Core/Ingest/IngestUnit.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference", "product"]
+    },
+    {
+      "id": "ingest.plan",
+      "name": "Ingreso · Plan revisado",
+      "parent": "ingest",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/IngestFlow.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/Nuun/PlanTable.swift", "native/Nuun/Sources/NuunCore/IngestPolicy.swift"],
+        "windows": ["native/windows/Nuun/Pages/IngestView.cs", "native/windows/Nuun/Pages/Ingest/IngestView.Flow.cs", "native/windows/Nuun.Core/Ingest/PlanRows.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference"]
+    },
+    {
+      "id": "ingest.progress",
+      "name": "Ingreso · Copiando",
+      "parent": "ingest",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/IngestFlow.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/Nuun/Actions.swift"],
+        "windows": ["native/windows/Nuun/Pages/Ingest/IngestView.Run.cs", "native/windows/Nuun.Core/CatchUp/ActionRecord.cs"]
+      },
+      "size": [1180, 860],
+      "real_window": true,
+      "clip": 5,
+      "use": ["product"]
+    },
+    {
+      "id": "ingest.result",
+      "name": "Ingreso · Terminado, falta la cámara",
+      "parent": "ingest",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/IngestFlow.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift"],
+        "windows": ["native/windows/Nuun/Pages/Ingest/IngestView.Run.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "ingest.error",
+      "name": "Ingreso · Detenido por un disco desconectado",
+      "parent": "ingest",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/IngestFlow.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/NuunCore/JobResume.swift"],
+        "windows": ["native/windows/Nuun/Pages/Ingest/IngestView.Run.cs", "native/windows/Nuun.Core/CatchUp/RunErrors.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "ingest.compact",
+      "name": "Ingreso · Ventana compacta",
+      "parent": "ingest",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ImportViews.swift", "native/Nuun/Sources/Nuun/IngestDraft.swift", "native/Nuun/Sources/NuunCore/WindowMode.swift"],
+        "windows": ["native/windows/Nuun/Pages/IngestView.cs", "native/windows/Nuun/Pages/Ingest/IngestView.Source.cs", "native/windows/Nuun.Core/Shell/WindowLayout.cs"]
+      },
+      "size": [440, 700]
+    },
+    {
+      "id": "flows",
+      "name": "Flujos",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/FlowsView.swift", "native/Nuun/Sources/NuunCore/FlowGeometry.swift"],
+        "windows": ["native/windows/Nuun/Pages/FlowsView.cs", "native/windows/Nuun/Pages/Flows/*.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference", "product"]
+    },
+    {
+      "id": "catchup",
+      "name": "Poner al día · Revisar",
+      "parent": "home",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/FlowRun.swift", "native/Nuun/Sources/Nuun/FlowRunSteps.swift", "native/Nuun/Sources/Nuun/SaveAllView.swift", "native/Nuun/Sources/NuunCore/FlowRunGate.swift"],
+        "windows": ["native/windows/Nuun/Pages/FlowRun/FlowRunView.cs", "native/windows/Nuun/Pages/FlowRun/CatchUpState.cs", "native/windows/Nuun.Core/CatchUp/FlowRunGate.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference"]
+    },
+    {
+      "id": "catchup.progress",
+      "name": "Poner al día · Ventana de proceso",
+      "parent": "catchup",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/FlowRun.swift", "native/Nuun/Sources/Nuun/Actions.swift", "native/Nuun/Sources/NuunCore/WindowMode.swift"],
+        "windows": ["native/windows/Nuun/Pages/FlowRun/RunProcessingView.cs"]
+      },
+      "size": [480, 360],
+      "use": ["product"]
+    },
+    {
+      "id": "library.projects",
+      "name": "Biblioteca · Proyectos",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ProjectsView.swift", "native/Nuun/Sources/NuunCore/ProjectFacets.swift"],
+        "windows": ["native/windows/Nuun/Pages/LibraryView.cs", "native/windows/Nuun/Pages/Library/ProjectsPage.cs", "native/windows/Nuun.Core/Library/ProjectIndex.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference", "product"]
+    },
+    {
+      "id": "library.files",
+      "name": "Biblioteca · Archivos",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ImportViews.swift"],
+        "windows": ["native/windows/Nuun/Pages/Library/FilesPage.cs", "native/windows/Nuun.Core/Library/Files.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "library.tray",
+      "name": "Biblioteca · Bandeja",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/TrayView.swift", "native/Nuun/Sources/NuunCore/Tray.swift"],
+        "windows": ["native/windows/Nuun/Pages/Library/TrayPage.cs", "native/windows/Nuun.Core/Library/Tray.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "library.disks",
+      "name": "Biblioteca · Discos",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/DisksView.swift", "native/Nuun/Sources/Nuun/StorageView.swift", "native/Nuun/Sources/NuunCore/Treemap.swift"],
+        "windows": ["native/windows/Nuun/Pages/Library/DisksPage.cs", "native/windows/Nuun/Pages/Disks/DiskViews.cs", "native/windows/Nuun/Pages/Disks/DisksModel.cs", "native/windows/Nuun.Core/Disks/DiskClasses.cs"]
+      },
+      "size": [1180, 860],
+      "use": ["reference", "product"]
+    },
+    {
+      "id": "library.controllers",
+      "name": "Biblioteca · Controladores",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ControllersView.swift", "native/Nuun/Sources/NuunCore/ControllerOverview.swift"],
+        "windows": ["native/windows/Nuun/Pages/Library/ControllersPage.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "library.activity",
+      "name": "Biblioteca · Actividad",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ImportViews.swift"],
+        "windows": ["native/windows/Nuun/Pages/Library/ActivityPage.cs", "native/windows/Nuun.Core/Library/Jobs.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "library.empty",
+      "name": "Biblioteca sin proyectos",
+      "parent": "library.projects",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ProjectsView.swift"],
+        "windows": ["native/windows/Nuun/Pages/Library/ProjectsPage.cs"]
+      },
+      "size": [1180, 860]
+    },
+    {
+      "id": "projects.closure",
+      "name": "Cierre de proyecto",
+      "parent": "library.projects",
+      "importance": "secondary",
+      "platforms": ["macos"],
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/ProjectClosureView.swift", "native/Nuun/Sources/NuunCore/ClosureDefaults.swift"]
+      },
+      "size": [1180, 860],
+      "real_window": true
+    },
+    {
+      "id": "disks.accumulated",
+      "name": "Acumulados",
+      "parent": "library.disks",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/AccumulationsView.swift", "native/Nuun/Sources/NuunCore/AccumulationPick.swift"],
+        "windows": ["native/windows/Nuun/Pages/Disks/AccumulationsView.cs", "native/windows/Nuun.Core/Disks/Accumulations.cs"]
+      },
+      "size": [1180, 860],
+      "real_window": true
+    },
+    {
+      "id": "settings.profiles",
+      "name": "Ajustes · Perfiles",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/SettingsView.swift"],
+        "windows": ["native/windows/Nuun/Settings/SettingsWindow.cs", "native/windows/Nuun/Settings/SettingsSections.cs"]
+      },
+      "size": [760, 600]
+    },
+    {
+      "id": "settings.disks",
+      "name": "Ajustes · Discos",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/SettingsView.swift"],
+        "windows": ["native/windows/Nuun/Settings/SettingsWindow.cs", "native/windows/Nuun/Settings/SettingsSections.cs"]
+      },
+      "size": [760, 600]
+    },
+    {
+      "id": "settings.suite",
+      "name": "Ajustes · Suite",
+      "importance": "secondary",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/SettingsView.swift", "native/Nuun/Sources/Nuun/SuitePageView.swift", "native/Nuun/Sources/NuunCore/SuitePage.swift"],
+        "windows": ["native/windows/Nuun/Settings/SettingsWindow.cs", "native/windows/Nuun/Settings/SettingsSections.cs"]
+      },
+      "size": [760, 600]
+    },
+    {
+      "id": "settings.appearance",
+      "name": "Ajustes · Apariencia",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/Appearance.swift", "native/Nuun/Sources/Nuun/ThemeLabels.swift", "native/Nuun/Sources/NuunCore/AppearanceStore.swift", "native/Nuun/Sources/NuunCore/ThemeIdentity.swift"],
+        "windows": ["native/windows/Nuun/Settings/AppearanceSettings.cs"]
+      },
+      "size": [760, 600],
+      "use": ["reference"]
+    },
+    {
+      "id": "about",
+      "name": "Acerca de",
+      "importance": "detail",
+      "files": {
+        "macos": ["native/Nuun/Sources/Nuun/AboutView.swift"],
+        "windows": ["native/windows/Nuun/Pages/AboutView.cs"]
+      },
+      "size": [360, 400]
+    }
+  ]
+}

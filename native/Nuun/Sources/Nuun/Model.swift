@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Nu9veAgentOffer
 import NuunCore
 import Nu9veAccount
 import Nu9veAction
@@ -405,9 +406,14 @@ enum OperationScope { case ingest, library, space, settings, source }
     let projectsPublisher = ProjectsPublisher(delivery: SuiteAccountStore.nuunClient().map(AgentProjectsDelivery.init))
     /// The core's offer of the agent (nu9ve-agent-v1 §3.2): `--auto` at launch, the sheet once and «Activar». Its
     /// `updatedVersion` is the one §3.1 updated to at launch; Settings says it once.
-    @ObservationIgnored private(set) lazy var agentOffer = SuiteAgent.offer(
-        binary: agentBinary,
-        enables: String(localized: "Ajustes › Cuenta, las notas de tus otros dispositivos en la Bandeja, y las luces y el controlador en Inicio."))
+    @ObservationIgnored private(set) lazy var agentOffer: AgentOffer = {
+        #if DEBUG
+        if QAScreens.isRunning { return QAScreens.agentOffer }
+        #endif
+        return SuiteAgent.offer(
+            binary: agentBinary,
+            enables: String(localized: "Ajustes › Cuenta, las notas de tus otros dispositivos en la Bandeja, y las luces y el controlador en Inicio."))
+    }()
     /// The nüün projects some machine works on, by project key (exchange §7.1), as the agent last said.
     var projectLeases: [String: JSONValue] = [:]
     /// `project_keys`, by local project id: `{key, chosen, suggested}`.
@@ -505,6 +511,10 @@ enum OperationScope { case ingest, library, space, settings, source }
         }
         if !FileManager.default.isExecutableFile(atPath: enginePath) { enginePath = Self.engine(resources: Bundle.main.resourceURL, script: script) }
         captureRoot = sandbox == nil ? prefs.string(forKey: "captureRoot") ?? "" : ""
+        #if DEBUG
+        // A catalog capture has no engine and no agent: invented answers only, before anything could ask.
+        if QAScreens.isRunning { QAScreens.install(self); return }
+        #endif
         configure()
         // nu9ve-agent-v1 §3.1 then §5: once at launch the bundled binary may update an older installed agent by itself
         // (only a signed suite app in ~/Applications or /Applications) or, with none, offer it once (§3.2); then the
@@ -986,6 +996,9 @@ enum OperationScope { case ingest, library, space, settings, source }
 
     /// `nu9ve agent state`, at launch and every time Settings opens (agent §5).
     func loadSuiteAgent() async {
+        #if DEBUG
+        if QAScreens.isRunning { return }  // QAScreens says what the agent is
+        #endif
         suiteAgent = await SuiteAgent.state(binary: agentBinary)
     }
 

@@ -12,9 +12,16 @@ struct HomeDevicesSection: View {
     var collapsed: Binding<Bool>?
     private var account: SuiteAccountStore { model.suiteAccount }
 
+    private var summary: SuiteDevices.Summary {
+        #if DEBUG
+        if QAScreens.isRunning { return SuiteDevices.demo() }
+        #endif
+        return SuiteDevices.summary(available: account.isAvailable, state: account.state, devices: account.devices,
+                                    space: account.space, sync: account.sync, agent: model.suiteAgent)
+    }
+
     var body: some View {
-        let summary = SuiteDevices.summary(available: account.isAvailable, state: account.state, devices: account.devices,
-                                           space: account.space, sync: account.sync, agent: model.suiteAgent)
+        let summary = summary
         VStack(alignment: .leading, spacing: 8) {
             HomeSectionHeader(symbol: "laptopcomputer.and.iphone", title: "Equipos", detail: detail(summary),
                               collapsed: collapsed, count: summary.rows.isEmpty ? nil : summary.rows.count,

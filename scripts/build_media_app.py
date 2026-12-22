@@ -19,6 +19,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vendor' / 'nu9ve-core' / 'scripts'))
 import nu9ve_sign  # noqa: E402
 
+VERSION = '0.2.0'
+
 # What the core's make-icons.py needs (its header): two Python modules in *this* interpreter, since it runs with
 # sys.executable, and two Homebrew tools. Checked before building so a missing piece fails in a second with a
 # clear message, not at the end of a release build. Several python3 live on a Mac (the repo's .venv, Xcode's
@@ -70,7 +72,10 @@ def main():
     parser.add_argument('--configuration', choices=['debug', 'release'], default='release')
     parser.add_argument('--skip-build', action='store_true')
     parser.add_argument('--identity', help='Signing identity (Apple Development or Developer ID, by name or SHA-1); ad-hoc if omitted')
+    parser.add_argument('--screens', action='store_true',
+                        help='The app of the screen catalog (docs/development.md): debug, no engine, no agent, its own bundle id')
     args = parser.parse_args()
+    if args.screens: args.configuration = 'debug'  # the demo data is compiled only in debug
     repo = Path(__file__).resolve().parents[1]
     output = Path(args.output).absolute()
     if output.exists() or output.is_symlink(): parser.error('Output exists; choose a new artifact path')
@@ -101,6 +106,16 @@ def main():
     # Spanish is the development language (keys); other languages ship as .lproj tables.
     for table in sorted((repo / 'native/Nuun/Localization').glob('*.lproj')):
         shutil.copytree(table, resources / table.name)
+    if args.screens:
+        # Never the installed app's identity, nor its `nuun://`: the system must not take this bundle for nüün.
+        info = {'CFBundleIdentifier': 'app.nu9ve.media.screens', 'CFBundleName': 'nüün', 'CFBundleExecutable': 'Nuun',
+                'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': VERSION, 'CFBundleVersion': '1',
+                'LSMinimumSystemVersion': '15.0', 'CFBundleDevelopmentRegion': 'es', 'CFBundleLocalizations': ['es', 'en'],
+                'LSUIElement': True, 'CFBundleIconFile': 'AppIcon.icns', 'NSHighResolutionCapable': True}
+        (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
+        nu9ve_sign.sign(output, nu9ve_sign.AD_HOC, inner=[], nested=[])
+        print(json.dumps({'app': str(output), 'screens_only': True, 'rust_engine': False, 'suite_agent': False}, indent=2))
+        return
     backend = resources / 'backend'; backend.mkdir()
     # The Rust engine answers every read and write (F5 e); the bundle carries no Python, media/ nor manager/ (F5 g).
     subprocess.run(['cargo', 'build', '--release', '--offline', '--manifest-path', str(repo / 'engine/Cargo.toml')], check=True)
@@ -132,7 +147,7 @@ def main():
         fingerprint.update(str(path.relative_to(repo)).encode()); fingerprint.update(b'\0'); fingerprint.update(path.read_bytes())
     build_id = fingerprint.hexdigest()[:12]
     info = {'CFBundleIdentifier': 'app.nu9ve.media', 'CFBundleName': 'nüün', 'CFBundleDisplayName': 'nüün',
-            'CFBundleExecutable': 'Nuun', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.2.0',
+            'CFBundleExecutable': 'Nuun', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': VERSION,
             'CFBundleVersion': '1', 'LSMinimumSystemVersion': '15.0', 'CFBundleDevelopmentRegion': 'es', 'CFBundleLocalizations': ['es', 'en'], 'LSUIElement': True,
             'CFBundleIconFile': 'AppIcon.icns', 'LSApplicationCategoryType': 'public.app-category.productivity',
             'NSHumanReadableCopyright': '© 2026 nu9ve',
