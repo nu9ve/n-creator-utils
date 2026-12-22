@@ -388,11 +388,17 @@ struct CatchupPanel: View {
                     .foregroundStyle(stateColor(summary))
                     .frame(width: 20)
                     .accessibilityHidden(true)
-                Text(summary.isEmpty ? String(localized: "Todo al día") : summaryText(summary))
-                    .font(.callout).fontWeight(summary.isEmpty ? .medium : .regular)
-                    .foregroundStyle(summary.isEmpty ? palette.ink : Color.secondary)
-                    .lineLimit(1).truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // The longest wording that fits, never a cut one; the whole of it is the tooltip.
+                let texts = summary.isEmpty ? [String(localized: "Todo al día")] : summaryTexts(summary)
+                ViewThatFits(in: .horizontal) {
+                    ForEach(texts, id: \.self) { Text(verbatim: $0).lineLimit(1) }
+                }
+                .font(.callout).fontWeight(summary.isEmpty ? .medium : .regular)
+                .foregroundStyle(summary.isEmpty ? palette.ink : Color.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(Text(verbatim: texts[0]))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: texts[0]))
                 if model.saveAllUpdating || model.finalsChecking { ProgressView().controlSize(.small) }
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { model.refreshCatchup() }
                     .disabled(model.busy)
@@ -415,7 +421,7 @@ struct CatchupPanel: View {
                     }
                     .padding(.vertical, 2)
                 }
-                .scrollIndicators(.never)
+                .scrollIndicators(.never).horizontalScrollHints()
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -445,12 +451,13 @@ struct CatchupPanel: View {
         return palette.success
     }
 
-    private func summaryText(_ summary: CatchupChips.Summary) -> String {
-        var parts: [String] = []
-        if summary.auto > 0 { parts.append(String(localized: "\(summary.auto) se preparan solos")) }
-        if summary.review > 0 { parts.append(String(localized: "\(summary.review) por revisar")) }
-        if summary.blocked > 0 { parts.append(String(localized: "\(summary.blocked) bloqueados")) }
-        return parts.joined(separator: " · ")
+    /// The summary from its full wording to only the most urgent count.
+    private func summaryTexts(_ summary: CatchupChips.Summary) -> [String] {
+        let review = summary.review > 0 ? String(localized: "\(summary.review) por revisar") : nil
+        let blocked = summary.blocked > 0 ? String(localized: "\(summary.blocked) bloqueados") : nil
+        func line(_ auto: String) -> String { [summary.auto > 0 ? auto : nil, review, blocked].compactMap { $0 }.joined(separator: " · ") }
+        let full = line(String(localized: "\(summary.auto) se preparan solos")), short = line(String(localized: "\(summary.auto) solos"))
+        return [full, short, blocked ?? review ?? short].reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 }
 
@@ -712,6 +719,7 @@ struct MusicBatchSheet: View {
 }
 
 struct MusicPlanSummary: View {
+    @Environment(\.creatorPalette) private var palette
     let plan: JSONValue
     let step: MusicStep
     var body: some View {
@@ -756,7 +764,7 @@ struct MusicPlanSummary: View {
                 }
                 if plan["unsupported_count"].double > 0 {
                     Text("\(Int(plan["unsupported_count"].double)) chocan con otro nombre al cambiar «:» por «_» y se quedan sólo en el SSD: \(plan["unsupported"].array.prefix(3).map(\.string).joined(separator: ", ")).")
-                        .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        .font(.caption).foregroundStyle(palette.warning).fixedSize(horizontal: false, vertical: true)
                 }
                 let gone = Int(plan["gone_count"].double)
                 if gone > 0 {

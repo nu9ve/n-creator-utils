@@ -454,7 +454,7 @@ struct AccumulationsSheet: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 720, idealWidth: 920, minHeight: 520, idealHeight: 680)
+        .frame(minWidth: 720, idealWidth: 1040, minHeight: 520, idealHeight: 680)
     }
     private func volumes(_ list: [JSONValue]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -517,7 +517,7 @@ struct AccumulationsSheet: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(selectionTitle(id)).fontWeight(selection == id ? .semibold : .regular)
+                            Text(selectionTitle(id)).fontWeight(selection == id ? .semibold : .regular).fixedSize(horizontal: false, vertical: true)
                             Spacer()
                             Text(bytesLabel(item["bytes"].double)).monospacedDigit()
                         }
@@ -608,11 +608,11 @@ struct AccumulationsSheet: View {
                     .help(row.markable ? String(localized: "Marcar para revisar") : String(localized: "Se libera desde su herramienta, no a la Papelera"))
             }.width(22)
             TableColumn("Ruta") { row in
-                Text(row.path).lineLimit(1).truncationMode(.head).help(row.path)
-            }
-            TableColumn("Tipo") { Text($0.label).lineLimit(1) }.width(min: 80, ideal: 110)
-            TableColumn("Tamaño") { Text(bytesLabel($0.bytes)).monospacedDigit() }.width(min: 60, ideal: 76)
-            TableColumn("Último uso") { Text(ago($0.lastUsed)) }.width(min: 70, ideal: 100)
+                Text((row.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.head).help(row.path)
+            }.width(min: 130, ideal: 190)
+            TableColumn("Tipo") { row in Text(row.label).lineLimit(1).help(row.label) }.width(min: 100, ideal: 124)
+            TableColumn("Tamaño") { Text(bytesLabel($0.bytes)).monospacedDigit() }.width(min: 56, ideal: 64)
+            TableColumn("Último uso") { Text(ago($0.lastUsed)).lineLimit(1) }.width(min: 92, ideal: 104)
             TableColumn("Actividad") { row in
                 Text(row.activity.isEmpty ? "—" : ago(row.activity)).foregroundStyle(.secondary)
                     .help("Último commit o checkout del repo, o la última conversación de agentes del proyecto")
@@ -648,7 +648,7 @@ struct AccumulationsSheet: View {
         let inUse = picked.filter { AccumulationPick.inUse($0, days: days) }.count
         let visible = shown.filter(AccumulationPick.markable).map { $0["id"].string }
         let request = AccumulationPick.request(marked: marked, group: selection, plan: plan)
-        return HStack(spacing: 8) {
+        let status = HStack(spacing: 8) {
             Text(marked.isEmpty ? String(localized: "Nada marcado") : String(localized: "\(picked.count) marcadas · \(bytesLabel(bytes))"))
                 .monospacedDigit()
             if inUse > 0 {
@@ -656,7 +656,8 @@ struct AccumulationsSheet: View {
                     .font(.caption).foregroundStyle(palette.warning)
                     .help("Las usó un build, su repo o los agentes del proyecto hace poco. Desmárcalas si las sigues usando.")
             }
-            Spacer()
+        }
+        let buttons = HStack(spacing: 8) {
             Button("Marcar las visibles") { marked.formUnion(visible) }.disabled(visible.allSatisfy(marked.contains))
             Button("Desmarcar todo") { marked = [] }.disabled(marked.isEmpty)
             Button("Revisar para la Papelera…", systemImage: "trash") {
@@ -665,6 +666,14 @@ struct AccumulationsSheet: View {
             .buttonStyle(Nu9veButtonStyle(prominent: true))
             .disabled(request == nil || model.busy || model.accumulationsRunning)
             .help("Vuelve a medir cada carpeta marcada y muestra el plan. Todavía no mueve nada.")
+        }
+        // Beside the buttons if everything fits in a line; otherwise above them, and no button breaks in two.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { status; Spacer(minLength: 8); buttons }.lineLimit(1)
+            VStack(alignment: .leading, spacing: 8) {
+                status
+                buttons.lineLimit(1).fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
     }
     private func libraries(_ list: [JSONValue]) -> some View {

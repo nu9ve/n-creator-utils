@@ -117,8 +117,12 @@ extension Model {
             let detail = !repeatsOnResume(job) ? nil : job["source_kind"].string == "delivery"
                 ? String(localized: "La carpeta cambió desde que se preparó; descártalo y Poner al día prepara los finales de nuevo")
                 : String(localized: "El origen cambió desde su plan; descártalo y prepara un plan nuevo")
-            items.append(SaveAllItem(id: "job:" + id, title: jobLabel(job),
-                                     detail: detail ?? stateLabel(job["state"].string), action: .job(id)))
+            // The title already is the state of most jobs: the line under it says which one.
+            let title = jobLabel(job), state = stateLabel(job["state"].string)
+            let kind = job["source_kind"].string == "stalker" ? "Stalker"
+                : job["source_kind"].string == "delivery" ? String(localized: "Entrega") : String(localized: "Tarjeta")
+            let which = [kind, Timestamps.label(job["updated_at"].string)].filter { !$0.isEmpty }.joined(separator: " · ")
+            items.append(SaveAllItem(id: "job:" + id, title: title, detail: detail ?? (title == state ? which : state), action: .job(id)))
         }
         return items
     }

@@ -347,11 +347,11 @@ struct CodeRepoBadges: View {
     var body: some View {
         HStack(spacing: 8) {
             switch repo["state"].string {
-            case "conflict": badge("Conflicto", "exclamationmark.triangle.fill", .orange)
-            case "error": badge("Git no respondió", "exclamationmark.triangle", .orange).help(Text(verbatim: repo["error"].string))
-            case "no_upstream": badge("Sin rama en el remoto", "arrow.up.circle", .orange)
+            case "conflict": badge("Conflicto", "exclamationmark.triangle.fill", palette.warning)
+            case "error": badge("Git no respondió", "exclamationmark.triangle", palette.warning).help(Text(verbatim: repo["error"].string))
+            case "no_upstream": badge("Sin rama en el remoto", "arrow.up.circle", palette.warning)
             case "no_remote": badge("Sin remoto", "icloud.slash", .secondary)
-            case "clean": badge("Al día", "checkmark.circle", .green)
+            case "clean": badge("Al día", "checkmark.circle", palette.success)
             default: EmptyView()
             }
             if CodeProjects.toPull(repo) > 0 { badge("↓\(CodeProjects.toPull(repo))", nil, palette.warning).help("Commits por bajar") }
@@ -508,12 +508,13 @@ struct CodeRepoActions: View {
 
 /// What git said the last time an action on this repo did not go through, in a line, with its words on hover.
 struct CodeRepoNote: View {
+    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let repo: JSONValue
     var body: some View {
         if let note = model.codeNotes[repo["path"].string] {
             HStack(spacing: 6) {
-                Label(Self.title(note["reason"].string), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(Self.title(note["reason"].string), systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)
                 Spacer(minLength: 4)
                 Button("Descartar") { model.codeNotes[repo["path"].string] = nil }.buttonStyle(.link)
             }
@@ -749,7 +750,7 @@ struct CodeQuickPanel: View {
                     }
                     .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize().help("Qué repos van primero")
                 }
-                Button("Ver repos") { model.openCode() }.controlSize(.small)
+                Button("Ver repos") { model.openCode() }.controlSize(.small).fixedSize()
             }
             if !(collapsed?.wrappedValue ?? false) {
                 HomeFlowRows(rows: rows, limit: limit, showAll: showAll)
@@ -775,6 +776,7 @@ struct CodeCommitTarget: Identifiable {
 /// the person's own git identity, hooks and signing, and commits only what is picked (other staged paths stay
 /// staged). What looks like a secret is never picked by default and needs an explicit «sí».
 struct CodeCommitSheet: View {
+    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let repo: JSONValue
     @Environment(\.dismiss) private var dismiss
@@ -809,7 +811,7 @@ struct CodeCommitSheet: View {
                                 Text(verbatim: Self.mark(file)).font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 18)
                                 Text(verbatim: path).lineLimit(1).truncationMode(.middle)
                                 if file["secret_like"].bool {
-                                    Label("Parece un secreto", systemImage: "key").font(.caption).foregroundStyle(.orange)
+                                    Label("Parece un secreto", systemImage: "key").font(.caption).foregroundStyle(palette.warning)
                                 }
                             }
                         }
@@ -820,13 +822,13 @@ struct CodeCommitSheet: View {
             .frame(minHeight: 180)
             if pickedSecrets {
                 Toggle("Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)", isOn: $allowSecrets)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
             }
             Nu9veSectionHeader("Mensaje")
             TextEditor(text: $message).font(.body).frame(height: 80)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
             if !failure.isEmpty {
-                Label(failure, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).lineLimit(4).textSelection(.enabled)
+                Label(failure, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning).lineLimit(4).textSelection(.enabled)
             }
             HStack {
                 Text("Con tu nombre de git y tus hooks. No se sube: eso es «Subir».").font(.caption).foregroundStyle(.secondary)

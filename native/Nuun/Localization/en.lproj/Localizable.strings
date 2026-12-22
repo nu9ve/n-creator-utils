@@ -603,7 +603,8 @@
 "Plan de cierre" = "Closeout plan";
 "Respaldando finales y liberando trabajo" = "Backing up finals and releasing work";
 "Sin coincidencias. Cambia la búsqueda para encontrar los finales." = "No matches. Change your search to find the finals.";
-"Thumbnail" = "Thumbnail";
+"Miniatura" = "Thumbnail";
+"Sólo respaldo" = "Backup only";
 "Usar estos requisitos como predeterminados del perfil" = "Use these requirements as the profile defaults";
 "Vertical" = "Vertical";
 "Avance global: %lld %%" = "Overall progress: %lld %%";
@@ -1409,6 +1410,7 @@
 "%lld bloqueados" = "%lld blocked";
 "%lld por revisar" = "%lld to review";
 "%lld se preparan solos" = "%lld prepare on their own";
+"%lld solos" = "%lld on their own";
 "%lld pistas → %@/%@" = "%1$lld tracks → %2$@/%3$@";
 "%lld sesiones · %lld con proyecto · %@" = "%1$lld sessions · %2$lld with a project · %3$@";
 "%lld sin proyecto" = "%lld without a project";

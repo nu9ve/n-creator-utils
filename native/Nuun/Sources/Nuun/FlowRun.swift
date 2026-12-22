@@ -739,7 +739,7 @@ struct FlowRunView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.title).lineLimit(1)
                                     Text(item.blocked ?? item.detail).font(.caption)
-                                        .foregroundStyle(item.blocked == nil ? Color.secondary : Color.orange).lineLimit(1)
+                                        .foregroundStyle(item.blocked == nil ? Color.secondary : palette.warning).lineLimit(1)
                                 }
                                 Spacer(minLength: 6)
                                 if item.blocked != nil { Button("Resolver") { model.openSaveAllFix(item) }.controlSize(.small) }
@@ -870,7 +870,7 @@ struct FlowRunStep: View {
                 }
             }
             if let blocked = item.blocked {
-                Text(blocked).font(.caption).foregroundStyle(.orange)
+                Text(blocked).font(.caption).foregroundStyle(palette.warning)
             } else if case .music(let step) = item.action, let plan = model.musicPlans[item.id], stage == .review {
                 MusicPlanSummary(plan: plan, step: step)
             } else if let plan = run.details[item.id], plan["schema"].string == "nu9ve-release/1", stage == .review {
@@ -886,7 +886,7 @@ struct FlowRunStep: View {
                 }
             }
             if let outcome = model.catchupOutcomes[item.id], !outcome.isEmpty {
-                Label(outcome, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                Label(outcome, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning)
             }
         }
         .modifier(Panel())

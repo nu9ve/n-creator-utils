@@ -134,7 +134,7 @@ struct ProjectClosureSheet: View {
     @State private var query = ""
     @State private var showOtherMatches = false
     @State private var showFinalActions = true
-    private let roles: [(String, LocalizedStringKey)] = [("horizontal", "Horizontal"), ("vertical", "Vertical"), ("thumbnail", "Thumbnail"), ("auxiliary", "Auxiliar")]
+    private let roles: [(String, LocalizedStringKey)] = [("horizontal", "Horizontal"), ("vertical", "Vertical"), ("thumbnail", "Miniatura"), ("auxiliary", "Auxiliar")]
     private var title: String {
         guard let item = model.closureProject else { return "" }
         return item["project"].string.isEmpty ? item["title"].string : item["project"].string
@@ -199,6 +199,7 @@ struct ProjectClosureSheet: View {
                             .disabled(!plan["consumers"]["blockers"].array.isEmpty && plan["clipper_retirements"].array.isEmpty)
                     }
                 } else {
+                    Group {
                     Button("Guardar") { save(review: false) }.disabled(required.isEmpty)
                     Button("Sólo respaldar…") { save(review: true, releaseWork: false, backupOnly: true) }
                         .disabled(picked.isEmpty || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
@@ -206,10 +207,12 @@ struct ProjectClosureSheet: View {
                         .disabled(required.isEmpty || !hasPublishedWork || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
                     Button("Preparar revisión…") { save(review: true) }
                         .buttonStyle(Nu9veButtonStyle(prominent: true)).disabled(!ready || retirementWaiting || model.closureDestination("archive").isEmpty || model.closureDestination("work").isEmpty)
+                    }
+                    .lineLimit(1).fixedSize()
                 }
             }
         }
-        .padding(20).frame(minWidth: 560, idealWidth: 820, maxWidth: 820, minHeight: 440, idealHeight: 680, maxHeight: 680)
+        .padding(20).frame(minWidth: 700, idealWidth: 820, maxWidth: 820, minHeight: 440, idealHeight: 680, maxHeight: 680)
         .interactiveDismissDisabled(model.busy)
         .onChange(of: model.closureSettings) { _, config in load(config) }
         .onAppear { load(model.closureSettings); query = title }

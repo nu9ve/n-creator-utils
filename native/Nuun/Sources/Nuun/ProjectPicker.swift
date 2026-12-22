@@ -212,18 +212,23 @@ struct ProjectPickerField: View {
         .overlay(palette.control.stroke(palette.line, lineWidth: 1))
     }
 
+    /// As many whole chips as fit, up to `chips`; the rest are in «Más».
     private var chipRow: some View {
-        HStack(spacing: 6) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(Array(shelf.projects.prefix(chips)), id: \.["key"].string) { item in
-                        chip(item)
-                    }
-                }
-            }.scrollIndicators(.hidden)
-            if shelf.projects.count > chips {
-                Menu("Más") { menuItems(Array(shelf.projects.dropFirst(chips))) }
-                    .fixedSize().controlSize(.small)
+        ViewThatFits(in: .horizontal) {
+            ForEach(Array(stride(from: min(chips, shelf.projects.count), through: 1, by: -1)), id: \.self) { count in
+                chipRow(count).fixedSize()
+            }
+            chipRow(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chipRow(_ count: Int) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Array(shelf.projects.prefix(count)), id: \.["key"].string) { chip($0) }
+            if shelf.projects.count > count {
+                Menu("Más") { menuItems(Array(shelf.projects.dropFirst(count))) }
+                    .fixedSize().controlSize(.small).padding(.leading, 2)
             }
         }
     }

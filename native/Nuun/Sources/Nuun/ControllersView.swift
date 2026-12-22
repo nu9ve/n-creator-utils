@@ -190,7 +190,7 @@ struct ControllersView: View {
                 Image(systemName: "pianokeys").foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.model ?? item.match).lineLimit(1).fontWeight(picked ? .semibold : .regular)
-                    Text(item.apps.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(item.apps.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(item.apps.joined(separator: ", "))
                 }
                 Spacer(minLength: 0)
                 if clashes > 0 { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(palette.warning).help("\(clashes) conflictos") }

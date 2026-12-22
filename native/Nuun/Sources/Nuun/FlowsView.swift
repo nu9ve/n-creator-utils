@@ -275,7 +275,8 @@ struct FlowsView: View {
                     }.padding(10)
                 }
             }
-            .frame(width: 210)
+            // As wide as its longest name: a monospaced skin or another language needs more than 210.
+            .frame(minWidth: 210).fixedSize(horizontal: true, vertical: false)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -304,7 +305,7 @@ struct FlowsView: View {
                         }
                         if let reason = model.recipeSummary?["flows_error"].string, !reason.isEmpty {
                             Label(String(localized: "La receta guardada no se puede dibujar: \(reason)"), systemImage: "exclamationmark.triangle")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(palette.warning)
                         }
                         FlowLegend()
                         FlowDisksAndNext(model: model, flow: selected)
@@ -344,6 +345,7 @@ struct FlowsView: View {
 
 /// What this flow has pending right now: the same rows «Poner al día» lists, with the same action.
 struct FlowNow: View {
+    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let items: [SaveAllItem]
     var body: some View {
@@ -357,7 +359,7 @@ struct FlowNow: View {
                     Image(systemName: item.action.symbol).foregroundStyle(.secondary).frame(width: 18)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title).lineLimit(1)
-                        Text(item.blocked ?? item.detail).font(.caption).foregroundStyle(item.blocked == nil ? Color.secondary : Color.orange).lineLimit(1)
+                        Text(item.blocked ?? item.detail).font(.caption).foregroundStyle(item.blocked == nil ? Color.secondary : palette.warning).lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     Button(item.blocked == nil ? item.action.label : "Resolver") {
@@ -441,6 +443,7 @@ extension Model {
 /// «En desarrollo» → «Lo que falta»: each flow with how far it is and what is still to build or to accept with real
 /// equipment. Only with the switch on.
 struct DevelopmentGaps: View {
+    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let flows: [ProductFlow]
     var body: some View {
@@ -461,7 +464,7 @@ struct DevelopmentGaps: View {
                     }
                     ForEach(flow.gaps, id: \.self) { gap in
                         Label { Text(verbatim: gap).font(.callout).fixedSize(horizontal: false, vertical: true) } icon: {
-                            Image(systemName: "clock.badge.questionmark").foregroundStyle(.orange)
+                            Image(systemName: "clock.badge.questionmark").foregroundStyle(palette.warning)
                         }
                     }
                 }
@@ -472,13 +475,14 @@ struct DevelopmentGaps: View {
 }
 
 struct DiskLine: View {
+    @Environment(\.creatorPalette) private var palette
     let disk: JSONValue?
     let use: String
     var body: some View {
         HStack(spacing: 8) {
             Circle().fill(disk?["online"].bool == true ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
             Text(disk?["name"].string ?? String(localized: "Sin elegir")).fontWeight(.medium).lineLimit(1)
-                .foregroundStyle(disk == nil ? Color.orange : Color.primary)
+                .foregroundStyle(disk == nil ? palette.warning : Color.primary)
             Text(verbatim: use).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 0)
             if let disk { Text(disk["online"].bool ? "Conectado" : "Desconectado").font(.caption).foregroundStyle(.secondary) }
@@ -497,7 +501,7 @@ struct DiskFlowMap: View {
                     HStack(spacing: 8) {
                         Circle().fill(row.disk?["online"].bool == true ? Color.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                         Text(row.disk?["name"].string ?? String(localized: "Sin elegir")).font(.headline)
-                            .foregroundStyle(row.disk == nil ? Color.orange : Color.primary)
+                            .foregroundStyle(row.disk == nil ? palette.warning : Color.primary)
                         if let disk = row.disk {
                             Text(roleLabel(disk["role"].string)).font(.caption).foregroundStyle(.secondary)
                             Spacer()
@@ -647,7 +651,7 @@ struct FlowBlockView: View {
                 Text(verbatim: block.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Label { Text(block.step.title).lineLimit(1) } icon: { Image(systemName: block.step.symbol) }
+            Label { Text(block.step.title).lineLimit(2).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: block.step.symbol) }
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .padding(10)
@@ -658,7 +662,8 @@ struct FlowBlockView: View {
                 .stroke(palette.ink.opacity(missing ? 0.25 : 0.1), style: StrokeStyle(lineWidth: 1, dash: missing ? [4, 3] : []))
         }
         .accessibilityElement(children: .combine)
-        .help(block.recognizes.isEmpty ? "" : String(localized: "Reconoce: \(block.recognizes.joined(separator: " · "))"))
+        .help([block.detail, block.recognizes.isEmpty ? "" : String(localized: "Reconoce: \(block.recognizes.joined(separator: " · "))")]
+            .filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 }
 

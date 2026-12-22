@@ -636,7 +636,7 @@ private struct ProjectMediaDetails: View {
         switch role {
         case "horizontal": return String(localized: "Horizontal")
         case "vertical": return String(localized: "Vertical")
-        case "thumbnail": return String(localized: "Thumbnail")
+        case "thumbnail": return String(localized: "Miniatura")
         case "auxiliary": return String(localized: "Auxiliar")
         default: return role
         }
@@ -723,7 +723,7 @@ struct ProjectStageBadge: View {
     }
     private var tint: Color { item["stage"].string == "finished" && Self.waiting(item) > 0 ? palette.info : palette.ink }
     var body: some View {
-        Text(label).font(.caption2.weight(.medium)).foregroundStyle(tint).padding(.horizontal, 6).padding(.vertical, 1)
+        Text(label).font(.caption2.weight(.medium)).lineLimit(1).fixedSize().foregroundStyle(tint).padding(.horizontal, 6).padding(.vertical, 1)
             .background(palette.raised.opacity(0.7), in: palette.pill)
     }
 }
@@ -753,6 +753,30 @@ struct ProjectCard: View {
             return total > 0 ? (symbol, total, projectKindLabel(key)) : nil
         }
     }
+    private func heading(stageBeside: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                if item["pinned"].bool { Image(systemName: "pin.fill").font(.caption).foregroundStyle(palette.accentText).accessibilityLabel("Fijado") }
+                Text(item["project"].string).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                if stageBeside { ProjectStageBadge(item: item) }
+            }
+            .frame(minHeight: 18)
+            HStack(spacing: 10) {
+                ForEach(badges, id: \.symbol) { badge in
+                    Label("\(badge.count)", systemImage: badge.symbol).help(Text(verbatim: badge.label))
+                }
+                if item["pending_sessions"].double > 0 {
+                    Label("\(Int(item["pending_sessions"].double))", systemImage: "tray.and.arrow.down").foregroundStyle(palette.warning)
+                        .help("Sesiones por respaldar")
+                }
+                Spacer(minLength: 0)
+                if !stageBeside { ProjectStageBadge(item: item) }
+            }
+            .font(.caption).foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+            .frame(minHeight: 18)
+        }
+    }
     var body: some View {
         Button { open = true } label: {
             VStack(alignment: .leading, spacing: 8) {
@@ -765,23 +789,11 @@ struct ProjectCard: View {
                     }
                 }
                 .frame(height: 110).frame(maxWidth: .infinity)
-                HStack(spacing: 6) {
-                    if item["pinned"].bool { Image(systemName: "pin.fill").font(.caption).foregroundStyle(palette.accentText).accessibilityLabel("Fijado") }
-                    Text(item["project"].string).fontWeight(.medium).lineLimit(1)
-                    Spacer(minLength: 4)
-                    ProjectStageBadge(item: item)
+                // A long name keeps its line and the stage goes to the next one; the card's height does not change.
+                ViewThatFits(in: .horizontal) {
+                    heading(stageBeside: true)
+                    heading(stageBeside: false)
                 }
-                HStack(spacing: 10) {
-                    ForEach(badges, id: \.symbol) { badge in
-                        Label("\(badge.count)", systemImage: badge.symbol).help(Text(verbatim: badge.label))
-                    }
-                    if item["pending_sessions"].double > 0 {
-                        Label("\(Int(item["pending_sessions"].double))", systemImage: "tray.and.arrow.down").foregroundStyle(palette.warning)
-                            .help("Sesiones por respaldar")
-                    }
-                    Spacer(minLength: 0)
-                }
-                .font(.caption).foregroundStyle(.secondary).labelStyle(.titleAndIcon)
                 HStack {
                     Text(item["profile"].string.isEmpty ? "" : model.profileName(item["profile"].string)).lineLimit(1)
                     Spacer(minLength: 4)
@@ -793,6 +805,7 @@ struct ProjectCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(Text(verbatim: item["project"].string))
         .popover(isPresented: $open, arrowEdge: .trailing) {
             ScrollView { ProjectRow(model: model, item: item, expanded: .constant(true)).padding(12) }
                 .frame(width: 560, height: 460)
