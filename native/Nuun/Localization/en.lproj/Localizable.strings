@@ -2265,7 +2265,7 @@
 "Esta Mac tiene la llave del espacio y puede aprobar equipos." = "This Mac holds the space key and can approve devices.";
 "La cuenta todavía no tiene llave del espacio." = "The account has no space key yet.";
 "Publica las notas de %@ para tus otros equipos." = "Publishes the notes of %@ for your other devices.";
-"%@ está aprobado, pero no ha mandado notas. En Navi: actualiza la app y activa «Mis notas en mis Macs»." = "%@ is approved but has not sent any notes. In Navi: update the app and turn on “My notes on my Macs”.";
+"%@ está aprobado, pero no ha mandado notas. En Navi, abre Ajustes › Cuenta Fractos y activa «Mis notas en mis Macs»." = "%@ is approved but has not sent any notes. In Navi, open Settings › Fractos account and turn on “My notes on my Macs”.";
 "Ordenar y filtrar las notas" = "Sort and filter notes";
 "Por app" = "By app";
 "Todas las apps" = "All apps";

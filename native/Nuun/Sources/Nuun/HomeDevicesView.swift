@@ -114,7 +114,7 @@ struct HomeDevicesSection: View {
 
     /// Said here and in Notas rápidas, where the missing notes are looked for.
     static func silentPhone(_ device: String) -> Text {
-        Text("\(device) está aprobado, pero no ha mandado notas. En Navi: actualiza la app y activa «Mis notas en mis Macs».")
+        Text("\(device) está aprobado, pero no ha mandado notas. En Navi, abre Ajustes › Cuenta Fractos y activa «Mis notas en mis Macs».")
     }
 
     private func color(_ presence: SuiteDevices.Presence) -> Color {
