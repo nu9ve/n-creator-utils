@@ -110,7 +110,7 @@ import SwiftUI
                 model.route = .ingest; model.ingestStep = .run; model.activeJobID = "job-32"
                 model.jobs.insert(QADemo.json(#"{"id": "job-32", "state": "interrupted", "updated_at": "2026-12-20T20:58:00Z", "cleanup_profile": "files", "source_kind": "card"}"#), at: 0)
                 model.volumes[0] = .object(model.volumes[0].object.merging(["online": .bool(false), "free": .null]) { $1 })
-                model.error = String(localized: "Se desconectó RESPALDO. Lo verificado se conserva; conéctalo y reanuda.")
+                model.error = "Se desconectó RESPALDO. Lo verificado se conserva; conéctalo y reanuda."
             },
             main("ingest.compact", .compact) { model.route = .ingest; model.ingestStep = .source },
             main("flows") { model.route = .flows; model.flowSelection = "camera" },
