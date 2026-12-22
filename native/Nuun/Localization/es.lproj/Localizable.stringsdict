@@ -98,5 +98,437 @@
 			<string>%lld sesiones pendientes</string>
 		</dict>
 	</dict>
+	<key>%lld conflictos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld conflicto</string>
+			<key>other</key>
+			<string>%lld conflictos</string>
+		</dict>
+	</dict>
+	<key>%lld conflictos en este aparato</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld conflicto en este aparato</string>
+			<key>other</key>
+			<string>%lld conflictos en este aparato</string>
+		</dict>
+	</dict>
+	<key>%lld controles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld control</string>
+			<key>other</key>
+			<string>%lld controles</string>
+		</dict>
+	</dict>
+	<key>%lld se preparan solos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld se prepara solo</string>
+			<key>other</key>
+			<string>%lld se preparan solos</string>
+		</dict>
+	</dict>
+	<key>%lld solos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld solo</string>
+			<key>other</key>
+			<string>%lld solos</string>
+		</dict>
+	</dict>
+	<key>%lld bloqueados</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld bloqueado</string>
+			<key>other</key>
+			<string>%lld bloqueados</string>
+		</dict>
+	</dict>
+	<key>%lld publicados</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld publicado</string>
+			<key>other</key>
+			<string>%lld publicados</string>
+		</dict>
+	</dict>
+	<key>%lld elegidos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld elegido</string>
+			<key>other</key>
+			<string>%lld elegidos</string>
+		</dict>
+	</dict>
+	<key>%lld seleccionados</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld seleccionado</string>
+			<key>other</key>
+			<string>%lld seleccionados</string>
+		</dict>
+	</dict>
+	<key>%lld pendientes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pendiente</string>
+			<key>other</key>
+			<string>%lld pendientes</string>
+		</dict>
+	</dict>
+	<key>%lld cambios</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cambio</string>
+			<key>other</key>
+			<string>%lld cambios</string>
+		</dict>
+	</dict>
+	<key>%lld cambios sin guardar</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cambio sin guardar</string>
+			<key>other</key>
+			<string>%lld cambios sin guardar</string>
+		</dict>
+	</dict>
+	<key>%lld acciones</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld acción</string>
+			<key>other</key>
+			<string>%lld acciones</string>
+		</dict>
+	</dict>
+	<key>%lld unidades</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld unidad</string>
+			<key>other</key>
+			<string>%lld unidades</string>
+		</dict>
+	</dict>
+	<key>%lld notas</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld nota</string>
+			<key>other</key>
+			<string>%lld notas</string>
+		</dict>
+	</dict>
+	<key>%lld encendidas</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld encendida</string>
+			<key>other</key>
+			<string>%lld encendidas</string>
+		</dict>
+	</dict>
+	<key>%lld verticales por publicar · Revisar respaldo y cierre</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld vertical por publicar · Revisar respaldo y cierre</string>
+			<key>other</key>
+			<string>%lld verticales por publicar · Revisar respaldo y cierre</string>
+		</dict>
+	</dict>
+	<key>Aplicar a %lld seleccionados</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Aplicar a %lld seleccionado</string>
+			<key>other</key>
+			<string>Aplicar a %lld seleccionados</string>
+		</dict>
+	</dict>
+	<key>Aplicar a los %lld visibles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Aplicar al visible</string>
+			<key>other</key>
+			<string>Aplicar a los %lld visibles</string>
+		</dict>
+	</dict>
+	<key>Faltan %lld pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Falta %lld paso por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×.</string>
+			<key>other</key>
+			<string>Faltan %lld pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×.</string>
+		</dict>
+	</dict>
+	<key>%lld repos sin commits en seis meses también tienen pendientes: están en Ver repos.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld repo sin commits en seis meses también tiene pendientes: está en Ver repos.</string>
+			<key>other</key>
+			<string>%lld repos sin commits en seis meses también tienen pendientes: están en Ver repos.</string>
+		</dict>
+	</dict>
+	<key>Usar «%@» en las %lld sin proyecto</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Usar «%1$@» en la que no tiene proyecto</string>
+			<key>other</key>
+			<string>Usar «%1$@» en las %2$lld sin proyecto</string>
+		</dict>
+	</dict>
+	<key>Usar «%@» en las %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Usar «%1$@» en la que se ve</string>
+			<key>other</key>
+			<string>Usar «%1$@» en las %2$lld</string>
+		</dict>
+	</dict>
+	<key>%lld marcadas · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld marcada · %2$@</string>
+			<key>other</key>
+			<string>%1$lld marcadas · %2$@</string>
+		</dict>
+	</dict>
+	<key>%@ en %lld hallazgos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@ en %2$lld hallazgo</string>
+			<key>other</key>
+			<string>%1$@ en %2$lld hallazgos</string>
+		</dict>
+	</dict>
+	<key>Plan revisable · %lld archivos · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Plan revisable · %1$lld archivo · %2$@</string>
+			<key>other</key>
+			<string>Plan revisable · %1$lld archivos · %2$@</string>
+		</dict>
+	</dict>
+	<key>Analizado %@ · %lld archivos</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Analizado %1$@ · %2$lld archivo</string>
+			<key>other</key>
+			<string>Analizado %1$@ · %2$lld archivos</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
