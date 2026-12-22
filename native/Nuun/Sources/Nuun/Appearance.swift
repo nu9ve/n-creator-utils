@@ -127,7 +127,7 @@ struct GlassSurface<S: Shape>: ViewModifier {
     /// Glass is composited by the window server; offscreen QA renders draw the fallback instead.
     static var offscreenQA: Bool {
         #if DEBUG
-        CommandLine.arguments.contains("--qa-snapshots") || CommandLine.arguments.contains("--qa-disks") || CommandLine.arguments.contains("--qa-finals") || CommandLine.arguments.contains("--qa-closeout") || CommandLine.arguments.contains("--qa-simple") || CommandLine.arguments.contains("--qa-skins")
+        ["--qa-finals", "--qa-closeout", "--qa-simple"].contains { CommandLine.arguments.contains($0) }
         #else
         false
         #endif

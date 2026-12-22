@@ -307,7 +307,7 @@ Cada fase cierra con su criterio. Ninguna toca media real: pruebas en raíces te
    Las páginas usan los tokens `Space*`, no números sueltos.
 5. **Ajustes como ventana** con barra lateral y las once secciones en su orden. Las secciones sin motor o sin agente muestran por qué. En Apariencia faltan época, ícono de la app, sonidos y «Restaurar claro».
 6. **Acerca de** con los hechos del paquete y sin «maqueta».
-7. **QA visual:** `qa-skins.ps1` captura cada skin × página. Se comparan a mano contra las de la Mac (`--qa-snapshots`), pantalla por pantalla.
+7. **QA visual:** `qa-skins.ps1` captura cada skin × página. Se comparan contra las de la Mac, pantalla por pantalla, con el [catálogo común](../development.md#catálogo-de-pantallas).
 
 **Criterio:** cada pestaña, subpestaña y sección de Ajustes existe con el nombre y el orden de Mac; las capturas de los cinco skins se revisan junto a las de Mac.
 

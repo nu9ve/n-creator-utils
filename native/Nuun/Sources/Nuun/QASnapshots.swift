@@ -7,8 +7,9 @@ import NuunCore
 import Nu9veSurface
 import Nu9veTheme
 
-/// Debug-only visual QA without screen-recording permission: `--qa-snapshots DIR` renders each
-/// route/step with fixture data to PNG; `--qa-fullscreen` logs whether the toolbar stays visible.
+/// Debug-only checks of behavior that need the running app: window levels, the title bar, full screen, the window's
+/// shape and size in every skin, and whole flows against a fixture-only engine. Each one prints its verdict and quits;
+/// they open real windows and take the focus. Pictures of the screens are the catalog's (QAScreens.swift).
 @MainActor enum QASnapshots {
     static func run(_ delegate: AppDelegate) -> Bool {
         let arguments = CommandLine.arguments
@@ -32,16 +33,8 @@ import Nu9veTheme
             Task { await projectCloseout(delegate, URL(fileURLWithPath: arguments[index + 1])) }
             return true
         }
-        if let index = arguments.firstIndex(of: "--qa-snapshots"), index + 1 < arguments.count {
-            Task { await snapshots(delegate, URL(fileURLWithPath: arguments[index + 1])) }
-            return true
-        }
         if let index = arguments.firstIndex(of: "--qa-ingest"), index + 1 < arguments.count {
             Task { await ingest(delegate, URL(fileURLWithPath: arguments[index + 1])) }
-            return true
-        }
-        if let index = arguments.firstIndex(of: "--qa-disks"), index + 1 < arguments.count {
-            Task { await disks(delegate, URL(fileURLWithPath: arguments[index + 1])) }
             return true
         }
         if let index = arguments.firstIndex(of: "--qa-skins"), index + 1 < arguments.count {
@@ -103,7 +96,7 @@ import Nu9veTheme
         model.copyChoice = "none"
         model.prepareSource(folder.appendingPathComponent("fixture-card").path, kind: "card")
         passed = passed && model.copyChoice == "all"
-        fixture(model, media: folder)
+        QADemo.show(model)
         model.sessionProjects = ["proyecto-de-esta-sesion"]
         // The engine's picks put this window's names right after the pinned ones.
         let picks = await model.projectPicks(query: "", prefer: model.contextProjectNames, limit: 10)
@@ -169,87 +162,6 @@ import Nu9veTheme
         await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("drone-export-found.png"))
         print("QA ingest choices \(passed ? "OK" : "FAILED")")
         NSApp.terminate(nil)
-    }
-
-    static func fixture(_ model: Model, media: URL) {
-        model.captureTask?.cancel()  // a slow first read must not replace the fixture
-        model.capturesFrozenForQA = true  // nor a watcher that fires later with the real library
-        model.volumes = [
-            .object(["id": .string("a"), "name": .string("MEDIA9"), "role": .string("archive"), "online": .bool(true), "free": .number(1.8e12), "root": .string("/Volumes/MEDIA9"), "prefix": .string("001_raw")]),
-            .object(["id": .string("w"), "name": .string("EDICION"), "role": .string("work"), "online": .bool(true), "free": .number(4.2e11), "root": .string("/Volumes/EDICION"), "prefix": .string("001_proyectos")]),
-            .object(["id": .string("s"), "name": .string("SONIDO"), "role": .string("work"), "online": .bool(false), "free": .null, "root": .string("/Volumes/SONIDO"), "prefix": .string("001_proyectos")])]
-        model.archive = "a"; model.work = "w"
-        model.sourceCards = [
-            .object(["path": .string(media.path), "name": .string("A7IV_64"), "hint": .object(["family": .string("sony"), "recommendation": .string("sony_format_in_camera"), "used_bytes": .number(38e9), "capacity_bytes": .number(64e9), "last_project": .string("mercado-norte")])]),
-            .object(["path": .string("/Volumes/DJI"), "name": .string("MINI4"), "hint": .object(["family": .string("dji"), "recommendation": .string("dji_choose_category"), "used_bytes": .number(12e9), "capacity_bytes": .number(128e9)])])]
-        model.cardSuggestions = model.sourceCards.map { $0["path"].string }
-        model.captureRoots = ["/Users/demo/Stalker"]
-        let stages = ["draft", "in_progress", "in_progress", "backed_up", "backed_up", "finished", "backed_up"]
-        model.projectIndex = ["mercado-norte", "taller-luz", "entrevista-ana", "clip-intro", "viaje-sonora", "podcast-07", "demo"].enumerated().map { index, title in
-            .object(["key": .string(index == 0 ? "draft:" + title : "p\(index)"), "project_id": .string(index == 0 ? "" : "p\(index)"), "project": .string(title), "profile": .string(index == 0 ? "" : "canal-a"),
-                     "stage": .string(stages[index]), "state": .string(index == 5 ? "finished" : "active"), "assets": .integer(index == 0 ? 0 : Int64(index * 7)), "pending_sessions": .integer(index < 2 ? 3 : 0),
-                     "work_pending": .integer(index == 2 ? 4 : 0), "work_ready": .integer(index > 0 ? 6 : 0), "work_skipped": .integer(index > 2 ? 12 : 0), "jobs": .integer(Int64(index)), "open_jobs": .integer(0),
-                     "kinds": .object(index == 0 ? [:] : ["stalker_session": .integer(2), "camera_bundle": .integer(Int64(index * 2)), "file": .integer(Int64(index * 5))]), "cameras": .array([.string("ILCE-6400")]), "places": .array([.string("mx/oaxaca")]),
-                     "aliases": .array(index == 3 ? [.string("clip-viejo")] : []), "preview": .object([:]), "updated_at": .string("2026-10-2\(9 - index)T18:00:00.000000Z"),
-                     // A closed project with verticals still waiting on the editing disk (closure.delivery_summary).
-                     "released": .bool(index == 5),
-                     "related": .array(index == 5 ? [.object(["id": .string("p6"), "title": .string("demo")])] : []),
-                     "link_suggestions": .array(index == 4 ? [.string("p5")] : []),
-                     "deliveries": index == 5 ? .object(["awaiting": .integer(6), "published": .integer(1), "missing": .integer(0), "offline": .bool(false),
-                         "awaiting_names": .array((1...6).map { .string("podcast-07_vertical_\($0).mov") })]) : .object([:])]) }
-        model.pendingCaptures = (0..<8).map { index in
-            .object(["path": .string("/Users/demo/Stalker/Stalker_2026-11-01_1\(index)-20-08.stalker"), "root": .string("/Users/demo/Stalker"), "session_id": .string("00000000-0000-4000-8000-00000000000\(index)"), "status": .string("completed"), "archived": .bool(false),
-                     "created_at_local": .string("2026-11-01T1\(index):20-07:00"), "duration_seconds": .number(125), "track_count": .integer(3), "preview_path": .string("screen.mov"),
-                     "tag": index == 0 ? .object(["name": .string("mercado-norte"), "country": .string("mx")]) : .object([:]), "project_hint": .object([:])]) }
-        model.lastTagged = "mercado-norte"
-        // Inicio with a real day's load (2026-12-01): a music batch in Downloads and the suite's suggestions.
-        model.downloadBatches = [.object(["name": .string("vergalia"), "tracks": .integer(45)])]
-        model.downloadBatchHistory = [.object(["id": .string("b1"), "batch": .string("set-octubre"), "state": .string("completed"), "archived": .bool(false), "tracks": .number(12)])]
-        model.suiteSuggestions = [
-            .object(["key": .string("conv"), "flow": .string("conversations_backup"), "archive": .object(["name": .string("MEDIA9")])]),
-            .object(["key": .string("wc"), "flow": .string("work_copy_changed"), "source": .object(["label": .string("EDICION"), "volume_id": .string("w")]), "destination": .object(["label": .string("SUBSSD"), "volume_id": .string("x")])])]
-        model.finals = .object(["archive": .string("MEDIA9"), "groups": .array([.object(["work": .string("EDICION"), "profile": .string("canal-a"), "folder": .string("/Volumes/EDICION/002_finales/canal-a"), "destination": .string("MEDIA9/002_finales/canal-a"), "published_folder": .string("03_subidos"), "subfolders": .array([.string("02_shorts"), .string("02_thumbnails"), .string("03_subidos")]), "total": .integer(74), "published_total": .integer(3), "pending": .integer(3), "pending_bytes": .number(2.4e9), "waiting": .integer(42), "waiting_bytes": .number(1.09e10), "in_archive": .integer(29), "in_archive_bytes": .number(8e9), "files": .array([.object(["path": .string("/Volumes/EDICION/002_finales/canal-a/02_shorts/corto_1.mov"), "name": .string("02_shorts/corto_1.mov"), "bytes": .number(8e8)])])])])])
-        model.finalsCheckedAt = Date()
-        model.profiles = [.object(["id": .string("canal-a"), "name": .string("estudio-a"), "clipper_profile": .string("estudio-a"), "raw_dir": .string("canal-a_raw")]), .object(["id": .string("blog"), "name": .string("blog"), "raw_dir": .string("blog_raw")])]
-        model.assets = (0..<14).map { index in .object(["id": .string("asset\(index)"), "project": .string(["mercado-norte", "taller-luz", "entrevista-ana"][index % 3]), "profile": .string("canal-a"), "kind": .string(index % 4 == 0 ? "camera_bundle" : "file"), "camera": .string(index % 2 == 0 ? "ILCE-6400" : "dji-drone"), "country": .string("mx"), "city": .string("oaxaca"), "paths": .array([.string("a"), .string("b")]), "work_delivery_status": .string(["pending", "ready", "skipped"][index % 3])]) }
-        model.jobs = [
-            .object(["id": .string("job-1"), "state": .string("copying"), "updated_at": .string("2026-10-29T10:12:00"), "cleanup_profile": .string("files")]),
-            .object(["id": .string("job-2"), "state": .string("camera_action_required"), "updated_at": .string("2026-10-28T18:40:00.123456Z"), "cleanup_profile": .string("sony_clips_then_format"), "source_kind": .string("card")]),
-            .object(["id": .string("job-3"), "state": .string("completed"), "updated_at": .string("2026-10-27T09:02:00"), "cleanup_profile": .string("files")])]
-        let files = (try? FileManager.default.contentsOfDirectory(atPath: media.path))?.sorted() ?? []
-        model.source = media.path
-        model.units = files.enumerated().map { index, name in
-            var unit = DraftUnit(id: name, paths: [name])
-            unit.category = name.lowercased().hasSuffix(".mov") || name.lowercased().hasSuffix(".mp4") ? "video" : "image"
-            unit.detectedCamera = index == 1 ? "dji" : "ILCE-6400"
-            unit.bytes = Double(120_000_000 + index * 9_000_000)
-            unit.copyForEditing = index % 2 == 0
-            if index == 2 { unit.project = "taller-luz" }
-            return unit
-        }
-        model.loadedSourceKey = model.sourceKey
-        model.gridSelection = Set(files.prefix(2))
-        model.project = "mercado-norte"
-    }
-
-    /// Invented folders and sizes, for the look only: the real reading goes through the engine.
-    static func diskFixture(_ model: Model) {
-        model.storageFixture = true
-        func folder(_ name: String, _ gb: Double, _ safety: [String: Double], kind: String = "", opaque: Bool = false) -> JSONValue {
-            .object(["path": .string(name), "name": .string(name), "files": .integer(Int64(gb * 40)), "allocated": .number(gb * 1e9), "bytes": .number(gb * 1e9), "kind": .string(kind), "opaque": .bool(opaque),
-                     "kinds": .object(["video": .number(gb * 0.8e9), "audio": .number(gb * 0.2e9)]), "safety": .object(safety.mapValues { .number($0 * 1e9) })])
-        }
-        model.storageTargets = [
-            .object(["id": .string("w"), "name": .string("EDICION"), "role": .string("work"), "root": .string("/Volumes/EDICION"), "online": .bool(true), "indexed": .bool(true), "observed": .bool(false), "indexed_at": .string("2026-10-30T10:00:00.000000Z"), "files": .integer(80061), "allocated": .number(445e9), "fs_total": .number(465e9), "fs_free": .number(20e9), "uncounted": .number(2e9), "unreadable": .integer(2), "samples": .array([.string(".Spotlight-V100")]),
-                     "safety": .object(["only_here": .number(130e9), "probable": .number(60e9), "unknown": .number(150e9), "verified": .number(85e9), "derived": .number(20e9)]),
-                     "kinds": .object(["video": .number(310e9), "image": .number(40e9), "audio": .number(35e9), "editable": .number(40e9), "other": .number(20e9)])]),
-            .object(["id": .string("a"), "name": .string("MEDIA9"), "role": .string("archive"), "root": .string("/Volumes/MEDIA9"), "online": .bool(false), "indexed": .bool(true), "observed": .bool(false), "fs_total": .number(5e12), "fs_free": .number(2.7e12)]),
-            .object(["id": .string("new"), "name": .string("Música"), "role": .string("observed"), "root": .string("/Users/demo/Music"), "online": .bool(true), "indexed": .bool(false), "observed": .bool(true), "fs_total": .number(1e12), "fs_free": .number(12e9)])]
-        model.storageTargetID = "w"; model.storagePath = ""; model.storageSelection = "acomodar"
-        model.storageTree = .object(["name": .string("EDICION"), "allocated": .number(445e9), "rest": .number(4e9), "safety": model.storageTargets[0]["safety"], "files": .array([
-            .object(["path": .string("entrevista.mov"), "name": .string("entrevista.mov"), "allocated": .number(12e9), "kind": .string("video"), "state": .string("verified"), "copy": .object(["volume": .string("MEDIA9"), "path": .string("001_raw/videos/entrevista.mov"), "origin": .string("computed")])])]),
-            "folders": .array([folder("proyectos", 230, ["only_here": 80, "verified": 85, "probable": 45, "derived": 20]), folder("acomodar", 140, ["unknown": 140]),
-                               folder("finales", 43, ["only_here": 28, "probable": 15]), folder("recuerdos", 14, ["only_here": 14]), folder("edicion.fcpbundle", 2, ["only_here": 2], kind: "editable", opaque: true)])])
     }
 
     static func render<V: View>(_ view: V, size: NSSize, to url: URL, visible: Bool = false) async {
@@ -449,369 +361,6 @@ import Nu9veTheme
         else { print("QA closeout FAILED unnecessary copy or release"); NSApp.terminate(nil); return }
         await render(ProjectClosureSheet(model: model), size: NSSize(width: 820, height: 680), to: folder.appendingPathComponent("closeout-already-empty.png"))
         print("QA closeout \(kept && removed && waitingKept ? "OK" : "FAILED") editableKept=\(kept) rendersRemoved=\(removed) unpublishedKept=\(waitingKept) noFilesToRemove=true")
-        NSApp.terminate(nil)
-    }
-
-    static func snapshots(_ delegate: AppDelegate, _ folder: URL) async {
-        let model = delegate.model
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? await Task.sleep(for: .seconds(2))  // let the isolated snapshot refresh settle first
-        if CommandLine.arguments.contains("--qa-accumulation-trash") {
-            await accumulationTrashSnapshots(model, folder: folder)
-            NSApp.terminate(nil)
-            return
-        }
-        if CommandLine.arguments.contains("--qa-suite-lights") {
-            await suiteLightsSnapshots(folder: folder)
-            NSApp.terminate(nil)
-            return
-        }
-        if CommandLine.arguments.contains("--qa-u6") {
-            await sharedComponentSnapshots(model, folder: folder)
-            NSApp.terminate(nil)
-            return
-        }
-        fixture(model, media: folder.appendingPathComponent("media"))
-        let full = NSSize(width: 1180, height: 860), selection = NSSize(width: 780, height: 820), compact = NSSize(width: 440, height: 700)
-        model.presentation = .full
-        model.route = .home
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("route-home.png"))
-        // Fase 4: a folder backup in the batch draft (the old sheet's «Respaldar carpeta…») is a step of the run.
-        model.saveAllCollections = [.object(["id": .string("mix"), "name": .string("mix"), "source": .string("/Volumes/SSD1/mix")])]
-        if let folder = try? ReviewedPlan(document: #"{"schema":"nuun-save-all-living/1","id":"qa","digest":"qa-mix","source":"/Volumes/SSD1/mix"}"#) {
-            model.saveAllPlans["living:mix"] = folder
-        }
-        // Phase 1 of the flow runner: «Poner al día» opens Ingreso at Revisar with each step's plan.
-        model.musicPlans["music:vergalia"] = .object(["destination": .string("/Volumes/EDICION/mix/vergalia"), "existing": .integer(45),
-            "files": .array((1...45).map { .object(["source": .string("Downloads/vergalia/\($0).mp3"), "target": .string("mix/vergalia/\($0).mp3")]) })])
-        model.startCatchupRun()
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-review.png"))
-        // Phase 3: Elegir, a step being prepared under the run's stages, with «Volver al recorrido».
-        if let first = model.flowRunItems.first {
-            model.flowRun?.preparing = true
-            model.flowRun?.preparingID = first.id
-            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-choose.png"))
-            model.flowRun?.preparing = false
-            model.flowRun?.preparingID = nil
-        }
-        // Phase 4b: a copy between work disks opened from the run is its page, not a sheet.
-        model.workCopyRequest = WorkCopyRequest(source: "", destination: "")
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-workcopy.png"))
-        model.workCopyRequest = nil
-        // Phase 2b: Aplicar replaces the review with the step in hand, its progress (invented here) and the order.
-        if let first = model.flowRunItems.first {
-            model.flowRun?.stage = .applying
-            model.beginFlowRunStep(first)
-            let count = max(2, model.flowRunItems.count)
-            model.flowRun?.count = count
-            await model.showQAAction(.action, action: "copy", stage: "copying", [
-                "overall_done": .integer(182_000_000), "overall_total": .integer(410_000_000),
-                "files_done": .integer(19), "files_total": .integer(45),
-                "log": .array((17...19).map { Model.qaLogLine("copied", "\($0).mp3", "EDICION") }),
-                "current": .object(["name": .string("20.mp3"), "from": .string("Downloads"), "to": .string("EDICION"), "action": .string("copy")])])
-            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flow-run-applying.png"))
-            // Phase 2c: the same step in the short horizontal window (the content under the title bar).
-            await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processing.height - 30),
-                         to: folder.appendingPathComponent("flow-run-processing.png"))
-            model.flowRun?.processingDetails = true
-            await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processingDetailsHeight - 30),
-                         to: folder.appendingPathComponent("flow-run-processing-details.png"))
-            model.flowRun?.processingDetails = false
-            // The whole window root in `processing`, as the skin draws it (its own bar on square skins).
-            model.presentation = .processing
-            await render(WindowRoot(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processing.height),
-                         to: folder.appendingPathComponent("flow-run-processing-window.png"))
-            model.presentation = .full
-            // Fase 4b: a copy between disks applying in its page uses the same `processing` window, without steps.
-            let saved = model.flowRun
-            var page = FlowRun(ids: [], title: "")
-            page.pageOnly = true; page.stage = .applying; page.current = FlowRun.pageStep
-            page.pageTitle = "Copiando a SUBSSD"; page.processingDetails = true
-            model.flowRun = page
-            await render(FlowRunProcessing(model: model), size: NSSize(width: WindowMode.processing.width, height: WindowMode.processingDetailsHeight - 30),
-                         to: folder.appendingPathComponent("flow-run-processing-workcopy.png"))
-            model.flowRun = saved
-            model.actionMonitors[.action] = nil
-        } else { print("QA flow-run-applying SKIPPED: no step in the fixture") }
-        model.flowRun = nil
-        model.musicPlans = [:]
-        model.route = .home
-        await render(InboxView(model: model), size: NSSize(width: 1180, height: 1500), to: folder.appendingPathComponent("route-home-full.png"))
-        await render(InboxView(model: model), size: NSSize(width: 820, height: 720), to: folder.appendingPathComponent("route-home-narrow.png"))
-        await render(VStack { ForEach(model.projectIndex.prefix(4), id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 500), to: folder.appendingPathComponent("project-details.png"))
-        await render(VStack { ForEach(model.projectIndex.filter { $0["stage"].string == "finished" || !$0["link_suggestions"].array.isEmpty }, id: \.["key"].string) { ProjectRow(model: model, item: $0, expanded: .constant(true)) } }.padding(20).frame(maxHeight: .infinity, alignment: .top), size: NSSize(width: 900, height: 480), to: folder.appendingPathComponent("projects-awaiting.png"))
-        model.route = .flows
-        // Flow blocks come from the engine's recipe; read it before drawing, as FlowsView does on appear.
-        if model.recipeSummary == nil { model.recipeSummary = try? await model.oneShot("recipe", [:]) }
-        for flow in model.productFlows {
-            model.flowSelection = flow.id
-            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flows-\(flow.id).png"))
-        }
-        model.flowSelection = "disks"
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("flows-disks.png"))
-        model.route = .library
-        for section in LibrarySection.allCases where section != .disks {
-            model.librarySection = section
-            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("library-\(section.rawValue).png"))
-        }
-        // Controladores with fixture maps (a temporary folder, never this Mac's controllers/), read only.
-        let controllers = ControllersState()
-        controllers.show(controllerFixture(), folder: URL(fileURLWithPath: "/Users/demo/Library/Application Support/nu9ve/controllers"))
-        await render(ControllersView(state: controllers, live: false), size: full, to: folder.appendingPathComponent("controllers-conflicts.png"))
-        await suiteLightsSnapshots(folder: folder)
-        // Acumulados (U2) with a fixture scan: groups to pick and the analysis menu; nothing on this Mac is read.
-        model.accumulations = try? JSONValue.parse(Data(#"""
-        {"state": "ok", "scanned_at": "2026-11-29T09:00:00Z", "kinds": null, "volumes": [{"mount": "/", "label": "Macintosh HD", "internal": true, "free_bytes": 19327352832, "total_bytes": 530428461056, "min_free_bytes": 21474836480, "almost_full": true, "accumulated": {"bytes": 56041773465}}], "summary": {"bytes": 56041773465, "findings": 7}, "history": [], "findings": [{"id": "r1", "path": "/Users/demo/code/editor/target", "rule": "rust-target", "kind": "rust", "label": "Rust target/", "bytes_on_disk": 38654705664, "last_used_at": "2026-09-02T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "Se recompila; horas en release", "repo": "/Users/demo/code/editor"}, {"id": "m1", "path": "/Users/demo/.cache/huggingface", "rule": "model-cache", "kind": "model-cache", "label": "Modelos y cachés de ML", "bytes_on_disk": 12884901888, "last_used_at": "2026-08-11T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "Se vuelven a descargar", "repo": null}, {"id": "n1", "path": "/Users/demo/code/site/node_modules", "rule": "node-modules", "kind": "node-modules", "label": "node_modules/", "bytes_on_disk": 1932735283, "last_used_at": "2026-11-27T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "npm install (red)", "repo": "/Users/demo/code/site"}, {"id": "n2", "path": "/Users/demo/code/old-web/node_modules", "rule": "node-modules", "kind": "node-modules", "label": "node_modules/", "bytes_on_disk": 1181116006, "last_used_at": "2026-07-01T10:00:00Z", "regenerates": "yes", "action": "trash", "confirmations": 1, "cost_note": "npm install (red)", "repo": "/Users/demo/code/old-web"}, {"id": "b1", "path": "/Users/demo/Library/Application Support/nove-update-backups/2026-11-01", "rule": "nove-update-backups", "kind": "app-backups", "label": "Respaldos de actualización de nove", "bytes_on_disk": 220200960, "last_used_at": "2026-11-01T10:00:00Z", "regenerates": "no", "action": "trash", "confirmations": 2, "cost_note": "No se regenera", "repo": null}, {"id": "b2", "path": "/Users/demo/Library/Application Support/nove-update-backups/2026-11-24", "rule": "nove-update-backups", "kind": "app-backups", "label": "Respaldos de actualización de nove", "bytes_on_disk": 224395264, "last_used_at": "2026-11-24T10:00:00Z", "regenerates": "no", "action": "trash", "confirmations": 2, "cost_note": "No se regenera", "repo": null}, {"id": "g1", "path": "/Users/demo/code/editor/.git", "rule": "git", "kind": "git", "label": "Objetos de git", "bytes_on_disk": 943718400, "last_used_at": "2026-11-28T10:00:00Z", "regenerates": "partial", "action": "manual", "confirmations": 2, "cost_note": "git gc", "repo": "/Users/demo/code/editor"}], "plan": {"groups": [{"rule": "rust-target", "kind": "rust", "label": "Rust target/", "regenerates": "yes", "cost_note": "Se recompila; horas en release", "action": "trash", "confirmations": 1, "bytes": 38654705664, "findings": 1, "ids": ["r1"]}, {"rule": "model-cache", "kind": "model-cache", "label": "Modelos y cachés de ML", "regenerates": "yes", "cost_note": "Se vuelven a descargar", "action": "trash", "confirmations": 1, "bytes": 12884901888, "findings": 1, "ids": ["m1"]}, {"rule": "node-modules", "kind": "node-modules", "label": "node_modules/", "regenerates": "yes", "cost_note": "npm install (red)", "action": "trash", "confirmations": 1, "bytes": 3113851289, "findings": 2, "ids": ["n1", "n2"]}, {"rule": "git", "kind": "git", "label": "Objetos de git", "regenerates": "partial", "cost_note": "git gc", "action": "manual", "confirmations": 2, "bytes": 943718400, "findings": 1, "ids": ["g1"]}, {"rule": "nove-update-backups", "kind": "app-backups", "label": "Respaldos de actualización de nove", "regenerates": "no", "cost_note": "No se regenera", "action": "trash", "confirmations": 2, "bytes": 444596224, "findings": 2, "ids": ["b1", "b2"]}], "in_use_days": 14, "selections": [{"id": "previous_builds", "ids": ["b1"], "findings": 1, "bytes": 220200960, "held_in_use": {"findings": 0, "bytes": 0}, "confirmations": 2}, {"id": "regenerable_caches", "ids": ["r1", "n2"], "findings": 2, "bytes": 39835821670, "held_in_use": {"findings": 1, "bytes": 1932735283}, "confirmations": 1}, {"id": "hidden_downloads", "ids": ["m1"], "findings": 1, "bytes": 12884901888, "held_in_use": {"findings": 0, "bytes": 0}, "confirmations": 1}, {"id": "everything", "ids": ["r1", "m1", "n1", "n2", "b1", "b2"], "findings": 6, "bytes": 55098055065, "held_in_use": {"findings": 0, "bytes": 0}, "confirmations": 2}]}, "settings": {"kinds": null}, "libraries": [], "analysis_kinds": [{"kind": "rust", "rules": []}, {"kind": "js-build", "rules": []}, {"kind": "node-modules", "rules": []}, {"kind": "python", "rules": []}, {"kind": "xcode", "rules": []}, {"kind": "packaging", "rules": []}, {"kind": "git", "rules": []}, {"kind": "model-cache", "rules": []}, {"kind": "caches", "rules": []}, {"kind": "docker", "rules": []}, {"kind": "app-backups", "rules": []}]}
-        """#.utf8))
-        await render(AccumulationsSheet(model: model), size: NSSize(width: 1100, height: 760), to: folder.appendingPathComponent("accumulations-groups.png"))
-        // Marked by hand: a cache and the node_modules still in use (the warning), not the manual git objects.
-        await render(AccumulationsSheet(model: model, marked: ["r1", "n1"]), size: NSSize(width: 1100, height: 760), to: folder.appendingPathComponent("accumulations-marked.png"))
-        // U3: a release that stopped midway («Reintentar») and the outcome of a conversations backup, fixture only.
-        model.releasePlan = try? JSONValue.parse(Data(#"{"id":"r1","state":"applying","project":"Baches con el dron","source_root":"/Volumes/EDICION","scope":"001_proyectos/baches","bytes":8140000000,"entries":[{"path":"a.mov","archive_path":"a.mov"},{"path":"b.mov","archive_path":"b.mov"}],"consumers":{"blockers":[],"relinks":[]}}"#.utf8))
-        model.releaseStop = .failed("MEDIA9 no está conectado")
-        await render(ReleaseSheet(model: model), size: NSSize(width: 640, height: 520), to: folder.appendingPathComponent("release-retry.png"))
-        model.releasePlan = nil; model.releaseStop = nil
-        let outcome = ConversationsOutcome(archive: "MEDIA9", failure: nil, receipts: [.init(title: "Claude Code", path: "004_datos/conversaciones/claude-code/m1/_nuun/receipts/x.json", copied: 42), .init(title: "Codex", path: "y.json", copied: 3)])
-        await render(ConversationsOutcomeView(model: model, outcome: outcome).padding(16), size: NSSize(width: 560, height: 130), to: folder.appendingPathComponent("conversations-outcome.png"))
-        model.librarySection = .disks
-        diskFixture(model)
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("library-disks.png"))
-        model.storageTargetID = "new"; model.storageTree = nil
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("library-disks-empty.png"))
-        model.route = .ingest
-        for step in IngestStep.allCases where step != .run {
-            model.ingestStep = step
-            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("ingest-\(step.rawValue)-\(step).png"))
-        }
-        model.ingestStep = .run; model.activeScope = .ingest; model.activeJobID = "job-1"
-        model.jobProgress = .object(["state": .string("copying"), "progress": .object(["phase": .string("copying"), "copied_bytes": .number(21e9), "bytes_total": .number(38e9), "bytes_per_second": .number(180e6), "files_done": .integer(120), "files_total": .integer(212),
-            "overall_done": .number(52e9), "overall_total": .number(152e9), "file_done": .number(1.6e9), "file_total": .number(4.2e9),
-            "current": .object(["name": .string("C0121.MP4"), "from": .string("A7IV_64"), "to": .string("EDICION + MEDIA9"), "action": .string("copy")]),
-            "log": .array((118...120).map { .object(["kind": .string("copied"), "name": .string("C0\($0).MP4"), "target": .string("EDICION + MEDIA9")]) }),
-            "destinations": .array([.object(["name": .string("MEDIA9"), "files_done": .integer(120), "files_total": .integer(212)]), .object(["name": .string("EDICION"), "files_done": .integer(96), "files_total": .integer(110)])])])])
-        await model.showQAAction(.ingest, action: "ingest", stage: "copying", [
-            "overall_done": .integer(52_000_000_000), "overall_total": .integer(152_000_000_000), "files_done": .integer(120), "files_total": .integer(212),
-            "current": .object(["name": .string("C0121.MP4"), "from": .string("A7IV_64"), "to": .string("EDICION + MEDIA9"), "action": .string("copy"),
-                                "file_done": .integer(1_600_000_000), "file_total": .integer(4_200_000_000)]),
-            "log": .array((118...120).map { Model.qaLogLine("copied", "C0\($0).MP4", "EDICION + MEDIA9") })])
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("ingest-4-run.png"))
-        model.activeScope = nil
-        model.presentation = .compact
-        for step in [IngestStep.source, .destinations] {
-            model.ingestStep = step
-            await render(WindowRoot(model: model), size: compact, to: folder.appendingPathComponent("compact-\(step).png"))
-        }
-        model.presentation = .selection; model.ingestStep = .content
-        await render(WindowRoot(model: model), size: selection, to: folder.appendingPathComponent("selection-content.png"))
-        model.presentation = .full
-        for width in [1400.0, 1180.0, 900.0, 700.0, 430.0] {
-            model.presentation = width < 600 ? .compact : .full
-            await render(WindowTopBar(model: model), size: NSSize(width: width, height: 30), to: folder.appendingPathComponent("topbar-\(Int(width)).png"))
-        }
-        await render(SettingsView(model: model), size: NSSize(width: 760, height: 600), to: folder.appendingPathComponent("settings.png"))
-        UserDefaults.standard.set("appearance", forKey: "settingsSection")
-        await render(SettingsView(model: model), size: NSSize(width: 760, height: 600), to: folder.appendingPathComponent("settings-appearance.png"))
-        UserDefaults.standard.removeObject(forKey: "settingsSection")
-        // Drone plan review at real scale (1,342 units): grouped destinations + virtualized table, fixture data only.
-        let drone = dronePlanFixture()
-        let clock = ContinuousClock(), started = clock.now
-        let built = PlanRows.make(drone)
-        print("QA plan rows: \(built.units.count) units, \(built.groups.count) groups in \(clock.now - started)")
-        model.plan = drone
-        await render(ScrollView { PlanReview(model: model).padding(16) }, size: full, to: folder.appendingPathComponent("plan-review-drone.png"))
-        model.plan = nil
-        // README image: compact window, fixture data only (no real libraries, sessions or paths).
-        model.captureRoots = ["/Users/demo/Stalker"]; model.pendingCaptures = []; model.captureSessions = []; model.finals = nil
-        if model.units.count > 1 { model.units[1].camera = "dji-drone" }
-        model.gridSelection = []; model.error = ""; model.route = .ingest; model.presentation = .compact; model.ingestStep = .source
-        await render(ReadmeFrame(model: model), size: NSSize(width: 440, height: 730), to: folder.appendingPathComponent("readme-compact.png"))
-        // Empty states: nothing connected, nothing backed up.
-        model.storageTargets = []; model.storageTargetID = ""; model.storageTree = nil; model.assets = []; model.jobs = []; model.projectIndex = []
-        model.sourceCards = []; model.cardSuggestions = []; model.pendingCaptures = []; model.captureRoots = []; model.source = ""; model.units = []
-        model.presentation = .full; model.route = .home
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("empty-home.png"))
-        model.route = .library
-        for section in LibrarySection.allCases {
-            model.librarySection = section
-            await render(MainView(model: model), size: full, to: folder.appendingPathComponent("empty-\(section.rawValue).png"))
-        }
-        model.route = .ingest; model.ingestStep = .content
-        await render(MainView(model: model), size: full, to: folder.appendingPathComponent("empty-content.png"))
-        print("QA snapshots written to \(folder.path)")
-        NSApp.terminate(nil)
-    }
-
-    /// Controladores › Luces de la suite (L2-nüün) with a fixture library and inventory: no agent, no lights of this Mac.
-    /// The draft has pending edits, so the footer and the review show them.
-    static func suiteLightsSnapshots(folder: URL) async {
-        let full = NSSize(width: 1180, height: 860)
-        func editor() -> SuiteLightsEditor {
-            let inventory = try! JSONDecoder().decode(LightsInventory.self, from: Data(#"""
-            {"revision": 1, "bridges": [], "groups": [], "scenes": [], "holds": {}, "protocols": [],
-             "fixtures": [
-              {"id": "hue:techo", "brand": "hue", "name": "Techo", "capabilities": ["on", "brightness", "temperature"], "reachable": true, "state": {"on": true, "brightness": 80, "mirek": 366}, "preview": "#ffc58f"},
-              {"id": "hue:pie", "brand": "hue", "name": "Lámpara de pie", "capabilities": ["on", "brightness", "color"], "reachable": true, "state": {"on": true, "brightness": 60, "xy": [0.6, 0.3]}, "preview": "#ff4030"},
-              {"id": "hue:escritorio", "brand": "hue", "name": "Escritorio", "capabilities": ["on", "brightness", "color"], "reachable": true, "state": {"on": false}, "preview": null},
-              {"id": "kasa:letrero", "brand": "kasa", "name": "Letrero EN EL AIRE", "capabilities": ["on", "switch"], "reachable": true, "state": {"on": false}, "preview": null}]}
-            """#.utf8))
-            let library = SuiteLightsLibrary(suite: [
-                "looks": [["id": "relax", "title": "Relax", "color": "#ff8800", "states": [["target": "hue:techo", "state": ["on": true]]]],
-                          ["id": "aire", "title": "En el aire", "color": "#ff2020", "transition": "fast",
-                           "states": [["target": "suite:group:estudio", "state": ["on": true]], ["target": "kasa:letrero", "state": ["on": true]]]],
-                          ["id": "leer", "title": "Leer", "scene": "hue:scene:leer"],
-                          ["id": "vela", "title": "Vela", "color": "#ffb060", "transition": "slow", "states": [["target": "hue:pie", "state": ["on": true, "brightness": 20]]]]],
-                "groups": [["id": "suite:group:estudio", "title": "Estudio", "members": ["hue:techo", "hue:escritorio", "kasa:letrero"]],
-                           ["id": "suite:group:sala", "title": "Sala", "members": ["hue:pie"]]],
-                "recording": ["look": "aire"]
-            ], app: ["looks": [["id": "tenue", "title": "Tenue", "scene": "hue:scene:tenue"]],
-                     "selection": ["show": ["relax"], "favorites": ["relax", "tenue"]]])
-            let transitions = try! JSONDecoder().decode([LightsTransitionInfo].self, from: Data(#"""
-            [{"id": "cut", "title": "Corte", "ms": 0}, {"id": "fast", "title": "Rápida", "ms": 300}, {"id": "slow", "title": "Lenta", "ms": 3000}]
-            """#.utf8))
-            let editor = SuiteLightsEditor(fixture: library, inventory: inventory, transitions: transitions)
-            editor.draft.rename(look: "relax", to: "Relax cálido")
-            editor.draft.addLook(title: "Noche", states: editor.capture(["hue:pie"]), color: "#3040ff")
-            editor.draft.moveLooks(from: [3], to: 0)
-            editor.draft.addGroup(title: "Escritorio y letrero", members: ["hue:escritorio", "kasa:letrero"])
-            editor.draft.setFavorite("vela", true)
-            return editor
-        }
-        let state = ControllersState()
-        state.show(controllerFixture(), folder: URL(fileURLWithPath: "/Users/demo/Library/Application Support/nu9ve/controllers"))
-        await render(ControllersView(state: state, live: false, showLights: true, lights: editor(), selectedLook: "look:relax"),
-                     size: full, to: folder.appendingPathComponent("controllers-lights-look.png"))
-        await render(ControllersView(state: state, live: false, showLights: true, lights: editor(), selectedLook: "group:suite:group:estudio"),
-                     size: full, to: folder.appendingPathComponent("controllers-lights-group.png"))
-        await render(ControllersView(state: state, live: false, showLights: true, lights: editor(), selectedLook: "look:aire"),
-                     size: full, to: folder.appendingPathComponent("controllers-lights-recording.png"))
-        await render(SuiteLightsView(editor: editor(), live: false).review, size: NSSize(width: 460, height: 520),
-                     to: folder.appendingPathComponent("controllers-lights-review.png"))
-        print("QA suite lights written to \(folder.path)")
-    }
-
-    private static func sharedComponentSnapshots(_ model: Model, folder: URL) async {
-        let size = NSSize(width: 980, height: 680)
-        model.presentation = .full
-        model.route = .library
-        model.librarySection = .projects
-        model.showNote = "Revisa el proyecto antes de continuar."
-        model.error = "No se encontró el disco del catálogo de prueba."
-        await render(WindowRoot(model: model), size: size, to: folder.appendingPathComponent("u6-projects.png"))
-
-        model.showAccumulations = true
-        model.accumulationPendingReceipt = [:]
-        await render(WindowRoot(model: model), size: size, to: folder.appendingPathComponent("u6-dialog.png"))
-
-        model.showAccumulations = false
-        model.accumulationPendingReceipt = nil
-        model.showNote = nil
-        model.error = ""
-        model.capturesFrozenForQA = true
-        model.captureError = ""
-        model.route = .home
-        await render(WindowRoot(model: model), size: size, to: folder.appendingPathComponent("u6-home.png"))
-    }
-
-    /// Render the same dialog host with a reviewed plan, a move in flight and a receipt. No Trash calls.
-    private static func accumulationTrashSnapshots(_ model: Model, folder: URL) async {
-        let entries: [JSONValue] = (1...6).map { index in
-            .object(["id": .string("folder-\(index)"), "path": .string("/qa/project-\(index)/target"),
-                     "label": .string("Rust target/"), "regenerates": .string("yes"),
-                     "stamp": .object(["bytes_on_disk": .integer(22_680_000_000)])])
-        }
-        let dialog = Color.clear.skinSheet(isPresented: .constant(true)) { AccumulationsSheet(model: model) }
-        let size = NSSize(width: 1180, height: 760)
-        model.accumulationRelease = .object(["entries": .array(entries), "selection": .string("everything"),
-                                              "bytes": .integer(136_080_000_000)])
-        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-review.png"))
-        model.accumulationTrashProgress = .moving(processed: 3, total: entries.count, folder: "project-4/target")
-        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-trash-progress.png"))
-        model.accumulationTrashProgress = nil
-        model.accumulationRelease = nil
-        model.accumulationReceipt = .object(["receipt": .object([
-            "moved": .array(entries), "moved_bytes": .integer(136_080_000_000), "kept": .array([]),
-        ])])
-        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-receipt.png"))
-        model.accumulationReceipt = .object(["receipt": .object([
-            "moved": .array(entries.dropLast()), "moved_bytes": .integer(125_000_000_000),
-            "kept": .array(Array(entries.suffix(1))),
-        ])])
-        await render(dialog, size: size, to: folder.appendingPathComponent("accumulations-partial-receipt.png"))
-    }
-
-    /// Three apps' maps on a Launchpad Pro: a zone two of them want, an action on the page control and a broken map.
-    static func controllerFixture() -> ControllerOverview {
-        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("nuun-qa-controllers-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        func write(_ text: String, _ path: String) {
-            let url = root.appendingPathComponent(path)
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? Data(text.utf8).write(to: url)
-        }
-        func map(_ device: String) -> String { #"{"schemaVersion":1,"enabled":true,"devices":[\#(device)]}"# }
-        write(map(#"{"match":"Launchpad Pro","profile":"novation-launchpad-pro","mappings":[{"control":"left-8","action":"recording.toggle"},{"control":"left-7","action":"marker.add"}],"zones":[{"when":"recording","controls":["left-8"]}]}"#), "_/stalker.json")
-        write(map(#"{"match":"Launchpad Pro","profile":"novation-launchpad-pro","mappings":[{"control":"top-5","action":"bank.next"},{"control":"pad-1-1","action":"pad.play","argument":"kick"},{"control":"pad-1-2","action":"pad.play","argument":"snare"},{"control":"pad-2-1","action":"pad.play","argument":"hat"}],"zones":[{"when":"always","controls":["left-8"]}]}"#), "_/soundbender.json")
-        write(map(#"{"match":"Launchpad Pro","profile":"novation-launchpad-pro","mappings":[{"control":"pad-8-8","action":"clip.cut"},{"control":"pad-8-7","action":"clip.mark"}]}"#), "_/clipper.json")
-        write("{", "_/kyu.json")
-        return ControllerOverview.build(SurfaceMaps.read(root))
-    }
-
-    /// A drone card plan shaped like the planner's: mission sessions, unregistered survey, already on SSD, a discard.
-    static func dronePlanFixture() -> JSONValue {
-        var units: [JSONValue] = [], preview: [JSONValue] = []
-        for index in 0..<1342 {
-            let stem = String(format: "DJI_%04d", index % 999 + 1), session = index / 54
-            let matched = index >= 64
-            let folder = matched ? "dron/misiones/2026/11/26NOV07-\(String(format: "%02d", session))0000_CALLESHUECOS-45M-1107" : "dron/fotos/2026/08"
-            let existing = index < 572
-            var unit: [String: JSONValue] = ["id": .string("u\(index)"), "project": .string(matched ? "subaereo" : "dron"), "kind": .string("camera_bundle"),
-                "paths": .array([.string("DCIM/10\(index / 999 + 1)MEDIA/\(stem).DNG"), .string("DCIM/10\(index / 999 + 1)MEDIA/\(stem).JPG")]),
-                "mission": .object(["state": .string(matched ? "matched" : "none"), "plan_name": .string("CallesHuecos-45m-1107"), "likely_mission": .bool(!matched)])]
-            if existing { unit["work_existing"] = .object(["x": .string("102MEDIA/\(stem).JPG")]) }
-            units.append(.object(unit))
-            for ext in ["DNG", "JPG"] {
-                let name = "26NOV07-1545\(String(format: "%02d", index % 60))_MAVICAIR2_MX-SUBAEREO[].\(ext)"
-                preview.append(.object(["source": .string("DCIM/10\(index / 999 + 1)MEDIA/\(stem).\(ext)"), "bytes": .number(ext == "DNG" ? 30.5e6 : 5.3e6),
-                    "archive_path": .string("/Volumes/MEDIA9/001_raw/\(folder)/\(name)"),
-                    "work_path": ext == "JPG" && !existing ? .string("/Volumes/EDICION/001_proyectos/atlas-subaereo/misiones/\(name)") : .null,
-                    "source_action": .string("release_verified")]))
-            }
-        }
-        units.append(.object(["id": .string("support"), "support": .bool(true), "kind": .string("file"), "project": .string("camera-support"), "paths": .array([.string("MISC/IDX/a.idx")])]))
-        preview.append(.object(["source": .string("MISC/IDX/a.idx"), "bytes": .number(4e6), "archive_path": .string("/Volumes/MEDIA9/001_raw/metadata/dji/support/2026/11/x/MISC/IDX/a.idx"), "work_path": .null, "source_action": .string("release_verified")]))
-        return .object(["id": .string("drone-plan"), "digest": .string("qa"), "archive_id": .string("media"), "work_id": .string("edicion"), "source_kind": .string("card"),
-            "cleanup": .bool(true), "cleanup_profile": .string("files"), "work_delivery_status": .string("ready"),
-            "destinations": .object(["media": .object(["root": .string("/Volumes/MEDIA9"), "prefix": .string("001_raw"), "role": .string("archive")])]),
-            "files": .array(preview.map { .object(["path": $0["source"], "stamp": .object(["size": $0["bytes"]])]) }),
-            "units": .array(units), "preview": .array(preview),
-            "discarded": .array([.object(["paths": .array([.string("DCIM/102MEDIA/DJI_0340.DNG"), .string("DCIM/102MEDIA/DJI_0340.JPG")]), "bytes": .number(35.8e6)])]),
-            "missions": .object(["subaereo": .object(["project": .string("subaereo"), "units": .object(["matched": .integer(1278), "none": .integer(64), "pending_export": .integer(0)]),
-                                                       "likely": .integer(0), "unregistered_likely": .integer(64), "work_existing": .integer(572)])])])
-    }
-
-    /// Real engine and real Model paths on whatever `NU9VE_MEDIA_HOME` registers: scans each online disk, read-only.
-    static func disks(_ delegate: AppDelegate, _ folder: URL) async {
-        let model = delegate.model
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let engine = ProcessInfo.processInfo.environment["NUUN_ENGINE"] { model.enginePath = engine }
-        model.configure()
-        await model.refresh()
-        model.route = .library; model.librarySection = .disks; model.presentation = .full
-        await model.loadStorage()
-        let size = NSSize(width: 1180, height: 860)
-        for target in model.storageTargets where target["online"].bool {
-            model.selectStorageTarget(target["id"].string, reload: false)
-            model.scanStorage()
-            for _ in 0..<1200 where model.storageRunning { try? await Task.sleep(for: .milliseconds(250)) }
-            print("QA disks \(target["name"].string) error=\(model.storageError) folders=\(model.storageTree?["folders"].array.count ?? -1)")
-            let slug = target["name"].string
-            await render(MainView(model: model), size: size, to: folder.appendingPathComponent("disks-\(slug)-safety.png"))
-            if let first = model.storageTree?["folders"].array.first {
-                model.openStorageFolder(first["path"].string)
-                try? await Task.sleep(for: .seconds(1))
-                await render(MainView(model: model), size: size, to: folder.appendingPathComponent("disks-\(slug)-folder.png"))
-            }
-        }
         NSApp.terminate(nil)
     }
 
@@ -1061,20 +610,6 @@ import Nu9veTheme
         NSApp.terminate(nil)
     }
 
-    struct ReadmeFrame: View {
-        let model: Model
-        @Environment(\.creatorPalette) private var palette
-        var body: some View {
-            VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0.opacity(0.85)).frame(width: 12, height: 12) }
-                    WindowTopBar(model: model).frame(height: 30)
-                }.padding(.horizontal, 12).frame(height: 34)
-                WindowRoot(model: model)
-            }
-        }
-    }
-
     static func fullscreen(_ delegate: AppDelegate) async {
         delegate.show()
         try? await Task.sleep(for: .seconds(1))
@@ -1130,14 +665,10 @@ import Nu9veTheme
         let previous = NuunAppearance.load().skin
         defer { NuunAppearance.update { $0.skin = previous } }
         delegate.show()
-        // Let the window's own first refresh settle, then replace whatever it read with invented data,
-        // as `snapshots` does: no personal capture or disk reaches these pictures.
+        // Let the window's own first refresh settle, then replace whatever it read with invented data.
         try? await Task.sleep(for: .seconds(2))
-        fixture(delegate.model, media: folder.appendingPathComponent("media"))
+        QADemo.show(delegate.model)
         try? await Task.sleep(for: .milliseconds(500))
-        func capture(_ window: NSWindow, _ name: String) {
-            try? ShellSnapshot.capture(window, to: folder.appendingPathComponent(name))
-        }
         func size(_ rect: NSRect) -> String { "\(Int(rect.width))x\(Int(rect.height))" }
         // stdout is lost when the app terminates under a pipe; the processing round trip also goes to a file.
         let logURL = folder.appendingPathComponent("qa-skins.log")
@@ -1156,24 +687,6 @@ import Nu9veTheme
             try? await Task.sleep(for: .milliseconds(900))
             guard let window = delegate.window else { break }
             let edge = window.contentView?.superview?.hitTest(NSPoint(x: 2, y: window.frame.height / 2)).map { String(describing: type(of: $0)) } ?? "nil"
-            capture(window, "window-\(skin.rawValue).png")
-            delegate.model.showClosure = true
-            try? await Task.sleep(for: .milliseconds(700))
-            capture(window, "dialog-\(skin.rawValue).png")
-            // The long-action view with invented progress, open in the closeout dialog.
-            let log: [JSONValue] = ["vertical_1.mov", "vertical_2.mov", "vertical_3.mov"].map { Model.qaLogLine("copied", "26-10-27-demo_" + $0, "MEDIA9") }
-                + [Model.qaLogLine("released", "demo.thumbnail-01.jpg", "EDICION")]
-            await delegate.model.showQAAction(.closure, action: "closeout", stage: "copying", [
-                "overall_done": .integer(3_200_000_000), "overall_total": .integer(5_160_000_000),
-                "files_done": .integer(4), "files_total": .integer(13), "log": .array(log),
-                "current": .object(["name": .string("26-10-27-demo_vertical_4.mov"), "from": .string("EDICION"), "to": .string("MEDIA9"), "action": .string("copy")])])
-            delegate.model.closureApplying = true
-            try? await Task.sleep(for: .milliseconds(900))
-            capture(window, "action-\(skin.rawValue).png")
-            delegate.model.closureApplying = false
-            delegate.model.actionMonitors[.closure] = nil
-            delegate.model.showClosure = false
-            try? await Task.sleep(for: .milliseconds(400))
             let start = window.frame
             window.performZoom(nil); try? await Task.sleep(for: .milliseconds(900))
             let zoomed = window.frame
@@ -1182,14 +695,12 @@ import Nu9veTheme
             delegate.openSettings("appearance")
             try? await Task.sleep(for: .milliseconds(900))
             if let settings = delegate.settingsWindow {
-                capture(settings, "settings-\(skin.rawValue).png")
                 print("QA skin \(skin.rawValue) settings titled=\(settings.styleMask.contains(.titled))")
                 settings.orderOut(nil)
             }
             delegate.showAbout()
             try? await Task.sleep(for: .milliseconds(700))
             if let about = delegate.aboutWindow {
-                capture(about, "about-\(skin.rawValue).png")
                 print("QA skin \(skin.rawValue) about titled=\(about.styleMask.contains(.titled)) resizable=\(about.styleMask.contains(.resizable)) size=\(size(about.frame))")
                 about.orderOut(nil)
             }
@@ -1214,11 +725,9 @@ import Nu9veTheme
             try? await Task.sleep(for: .milliseconds(900))
             note("QA skin \(skin.rawValue) settled presentation=\(model.presentation) route=\(model.route) run=\(model.flowRun != nil) frame=\(size(window.frame))")
             let processing = window.frame
-            capture(window, "processing-\(skin.rawValue).png")
             model.toggleProcessingDetails()
             try? await Task.sleep(for: .milliseconds(900))
             let grown = window.frame
-            capture(window, "processing-details-\(skin.rawValue).png")
             model.toggleProcessingDetails()
             try? await Task.sleep(for: .milliseconds(900))
             let shrunk = window.frame
@@ -1238,7 +747,6 @@ import Nu9veTheme
             window.toggleFullScreen(nil)
             try? await Task.sleep(for: .seconds(3))
             print("QA skin fullscreen entered=\(window.styleMask.contains(.fullScreen)) toolbar=\(window.toolbar != nil)")
-            capture(window, "fullscreen-win9x.png")
             window.toggleFullScreen(nil)
             try? await Task.sleep(for: .seconds(3))
             print("QA skin fullscreen exited=\(!window.styleMask.contains(.fullScreen)) titledAfterExit=\(window.styleMask.contains(.titled))")

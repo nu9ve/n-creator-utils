@@ -89,15 +89,48 @@ Para trabajo simultáneo, definir superficie y archivos antes de empezar. UI/das
 
 ## Mantener documentación viva
 
-### QA visual aislada
+### Catálogo de pantallas
 
-Los modos de depuración `--qa-snapshots DIR` (vistas offscreen) y `--qa-skins DIR` (ventana real en cada skin, zoom, Ajustes, el modo «procesando» con sus detalles y pantalla completa; `--qa-skins-only win9x,gothic` corre sólo esos skins y el recorrido queda en `DIR/qa-skins.log`) usan fixtures. El motor de Python, en cambio, busca Stalker en el `HOME` real (registro, `~/Movies/Stalker`, `~/Downloads`), aunque `NU9VE_MEDIA_HOME` esté aislado. Hay que correrlos siempre con los dos temporales y elegir el skin por argumento, sin tocar preferencias:
+[`screens.json`](../screens.json) dice qué pantallas tiene nüün y qué archivos dibujan cada una (contrato [`nu9ve-screens-v1`](../vendor/nu9ve-core/contracts/nu9ve-screens-v1.md)). Una corrida las captura todas, en cada tema y modo, con las ventanas detrás de todo y sin tomar el foco. No se capturan pantallas en cada cambio: una vez al mes, `status` dice cuántas cambiaron, y sólo se repite si son 4 o más.
 
 ```sh
-HOME=/tmp/nuun-qa/home NU9VE_MEDIA_HOME=/tmp/nuun-qa/home/media native/Nuun/.build/debug/Nuun --qa-snapshots /tmp/nuun-qa/out -appearance light -skin win9x
+python3 vendor/nu9ve-core/scripts/nu9ve_screens.py status
 ```
 
-Las builds de depuración congelan la lista de capturas una vez puesto el fixture (`capturesFrozenForQA`), así que un vigilante tardío no puede reemplazarla. Aun así, revisa las imágenes antes de compartirlas.
+La app que se captura se arma aparte: build de depuración, sin motor ni agente, con su propio identificador (`app.nu9ve.media.screens`). Usa un `python3` con Pillow y fonttools; la salida no puede existir ya.
+
+```sh
+python3 scripts/build_media_app.py --screens --output native/Nuun/.build/screens/nuun-screens.app
+python3 vendor/nu9ve-core/scripts/nu9ve_screens.py capture --app native/Nuun/.build/screens/nuun-screens.app
+python3 vendor/nu9ve-core/scripts/nu9ve_screens.py view --open
+```
+
+`--screens home,catchup` y `--themes glass` limitan la corrida. Las capturas quedan en `.nu9ve-screens/`, fuera de git.
+
+- **Cómo se llega a cada pantalla:** [`QAScreens.swift`](../native/Nuun/Sources/Nuun/QAScreens.swift). Los datos, todos inventados, en [`QADemo.swift`](../native/Nuun/Sources/Nuun/QADemo.swift): un estudio con los discos RESPALDO, EDICION y SONIDO. Una pantalla nueva lleva su entrada en `screens.json` y su parada en `QAScreens`.
+- **Aislamiento:** `qa.env` apunta el `HOME`, las preferencias y las carpetas de la suite a una raíz temporal; sin ellas la app se niega a correr. `EngineDouble` contesta en lugar del motor, y no hay cliente del agente, avisos, sonidos ni controlador. Si una pantalla pide al motor algo sin respuesta de ejemplo, el registro de la app lo dice (`no demo answer for…`).
+- **El repo es público:** revisa cada imagen antes de copiarla con `reference` a `docs/screens/`.
+
+### Comprobaciones con la app abierta
+
+Estos modos de depuración de [`QASnapshots.swift`](../native/Nuun/Sources/Nuun/QASnapshots.swift) comprueban conducta, no imágenes. Abren ventanas de verdad y toman el foco.
+
+| Argumento | Qué comprueba |
+| --- | --- |
+| `--qa-window-levels` | Compacta flotante, las demás normales; cerrar y reabrir |
+| `--qa-titlebar` | Barra de título y sus controles |
+| `--qa-fullscreen` | La barra sigue ahí en pantalla completa y al volver |
+| `--qa-skins DIR` | Forma y zoom de la ventana en cada skin, Ajustes, Acerca de, el modo «procesando» con sus detalles y pantalla completa. `--qa-skins-only win9x,gothic` corre sólo esos; el recorrido queda en `DIR/qa-skins.log` |
+| `--qa-ingest-choices DIR` | Valores por omisión y bloqueos del ingreso (Handycam, dron) |
+| `--qa-simple`, `--qa-ingest`, `--qa-finals`, `--qa-closeout`, `--qa-projects`, `--qa-mission-import` (`DIR`) | Flujos completos con el motor de fixture |
+
+Córrelos con `HOME` y `NU9VE_MEDIA_HOME` temporales. El skin se elige por argumento, sin tocar preferencias:
+
+```sh
+HOME=/tmp/nuun-qa/home NU9VE_MEDIA_HOME=/tmp/nuun-qa/home/media native/Nuun/.build/debug/Nuun --qa-skins /tmp/nuun-qa/out -appearance light -skin win9x
+```
+
+Las builds de depuración congelan la lista de capturas una vez puestos los datos de ejemplo (`capturesFrozenForQA`), así que un vigilante tardío no puede reemplazarla.
 
 ### Capturas del producto
 
