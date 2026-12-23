@@ -179,8 +179,8 @@ public sealed partial class PeriodWindowBar : Grid
     /// <summary>The app's name as the bar writes it (lowercase, theme §8); also the bar's name for Narrator.</summary>
     public string Title { get => name.Text; set { name.Text = value; AutomationProperties.SetName(this, value); } }
 
-    /// <summary>The app's mark (a <see cref="PathIcon"/>, <see cref="BitmapIcon"/> or <see cref="FontIcon"/>), 20 on the original
-    /// and as tall as the title on a period caption, white on Windows 9x and <c>accentText</c> on Macintosh and Terminal.</summary>
+    /// <summary>The app's mark (<see cref="NuMark"/> with the generated one, or another icon), 20 on the original and as tall as
+    /// the title on a period caption; the bar inks it <c>accentText</c>, white on Windows 9x's gradient (icon §6).</summary>
     public IconElement? Mark { get => markHolder.Content as IconElement; set { markHolder.Content = value; Rearrange(); } }
 
     /// <summary>
@@ -192,10 +192,13 @@ public sealed partial class PeriodWindowBar : Grid
 
     /// <summary>
     /// The brand's distance from the window's left edge where it is not on paper (Macintosh's paper always keeps
-    /// <see cref="PeriodInset"/>); null: flush. Given, it also keeps 8 between the brand and the navigation.
+    /// <see cref="PeriodInset"/>): 12 unless the app says otherwise.
     /// </summary>
-    public double? BrandInset { get => brandInset; set { brandInset = value; Rearrange(); } }
-    double? brandInset;
+    public double BrandInset { get => brandInset; set { brandInset = value; Rearrange(); } }
+    double brandInset = 12;
+
+    /// <summary>The least room between the brand and what follows it.</summary>
+    const double BrandGap = 8;
 
     /// <summary>
     /// Where the window is, after the name (the page, a step, «Aplicando»): 12 in the UI face, <c>muted</c>, white at
@@ -383,16 +386,16 @@ public sealed partial class PeriodWindowBar : Grid
         var white = !theme.HighContrast && roles.Skin == ThemeSkin.Win9x;
         name.Foreground = white ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("ink");
         var size = markSize ?? (period ? 14 : 20);
-        markHolder.Width = size;
+        // As tall as the size says and as wide as its drawing; another icon takes a square.
+        var width = Mark is NuMark drawing ? size * drawing.Aspect : size;
+        markHolder.Width = width;
         markHolder.Height = size;
         if (Mark is { } mark)
         {
-            mark.Width = size;
+            mark.Width = width;
             mark.Height = size;
             if (markSize is not null && mark is FontIcon glyph) glyph.FontSize = size;
-            if (white) mark.Foreground = new SolidColorBrush(Microsoft.UI.Colors.White);
-            else if (period) mark.Foreground = theme.Brush("accentText");
-            else mark.ClearValue(IconElement.ForegroundProperty);
+            mark.Foreground = white ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("accentText");
         }
         markHolder.Visibility = Mark is null ? Visibility.Collapsed : Visibility.Visible;
         subtitle.FontFamily = theme.UiFont;
@@ -402,8 +405,7 @@ public sealed partial class PeriodWindowBar : Grid
         brandPlate.Background = paper ? theme.Brush("surface") : null;
         // The paper reaches from 2 px under the caption's top to its bottom rule; the name stays centred on it.
         brandPlate.Padding = paper ? new Thickness(7, 0, 7, 0) : new Thickness(0);
-        brandPlate.Margin = paper ? new Thickness(PeriodInset, 2, brandInset is null ? 0 : 8, 1)
-            : brandInset is { } inset ? new Thickness(inset, 0, 8, 0) : new Thickness(0);
+        brandPlate.Margin = paper ? new Thickness(PeriodInset, 2, BrandGap, 1) : new Thickness(brandInset, 0, BrandGap, 0);
         brand.VerticalAlignment = VerticalAlignment.Center;
         brand.Spacing = period ? 4 : 6;
     }
