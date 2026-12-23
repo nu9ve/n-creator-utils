@@ -29,9 +29,14 @@ import NuunCore
         model.projectIndex = projects; model.pendingCaptures = captures; model.captureRoots = [sessions.path]; model.lastTagged = "taller-de-ceramica"
         model.remoteCaptureDevices = RemoteCaptures.devices((try? JSONValue.parse(Data(#"""
         {"devices": [{"device_id": "estudio", "name_untrusted": "Estudio", "online": true, "sessions": [
-          {"offer_id": "a", "title_untrusted": "Torno, segunda toma", "bytes": 4100000000, "duration_seconds": 1112, "created_at_local": "2026-12-18T21:10-07:00"},
-          {"offer_id": "b", "title_untrusted": "Prueba de cámara", "bytes": 2300000000, "duration_seconds": 545, "created_at_local": "2026-12-18T19:42-07:00"}]}]}
+          {"offer_id": "a", "session_id": "a", "preview_path": "a.stalker/screen.mov", "preview_bytes": 4000000000, "title_untrusted": "Torno, segunda toma", "bytes": 4100000000, "duration_seconds": 1112, "created_at_local": "2026-12-18T21:10-07:00"},
+          {"offer_id": "b", "session_id": "b", "preview_path": "b.stalker/screen.mov", "preview_bytes": 2200000000, "title_untrusted": "Prueba de cámara", "bytes": 2300000000, "duration_seconds": 545, "created_at_local": "2026-12-18T19:42-07:00"}]}]}
         """#.utf8))) ?? .null)
+        for (index, session) in ["a", "b"].enumerated() {
+            let file = LinkFile(device: "estudio", offerID: "p", path: session + ".jpg", bytes: 1)
+            model.remoteStrips["estudio/" + session] = file
+            model.remoteStripImages[file] = strip(index * 3 + 60)
+        }
         model.assets = assets; model.jobs = jobs
         model.finals = finals; model.finalsCheckedAt = Date()
         model.downloadBatches = [.object(["name": .string("set-de-diciembre"), "tracks": .integer(12)])]; model.downloadBatchHistory = []
@@ -183,6 +188,14 @@ import NuunCore
         for (index, capture) in captures.enumerated() {
             try write(.workshop, index + 40, to: URL(fileURLWithPath: capture["path"].string).appendingPathComponent("screen.jpg"))
         }
+    }
+
+    /// Three frames side by side, as `CapturePreviews` makes them.
+    private static func strip(_ index: Int) -> CGImage {
+        let context = CGContext(data: nil, width: 1440, height: 270, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        for place in 0..<3 { context.draw(picture(.workshop, index + place), in: CGRect(x: place * 480, y: 0, width: 480, height: 270)) }
+        return context.makeImage()!
     }
 
     private static func picture(_ scene: Scene, _ index: Int) -> CGImage {

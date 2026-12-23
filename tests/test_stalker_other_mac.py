@@ -140,6 +140,7 @@ class TwoMacsTest(unittest.TestCase):
         self.assertEqual(device['name_untrusted'], 'M4')
         [shown] = device['sessions']
         self.assertEqual((shown['title_untrusted'], shown['imported']), ('Clase en la M4', False))
+        self.assertEqual((shown['preview_path'], shown['preview_bytes']), ('clase.stalker/screen.mov', len(screen)))
 
         plan = self.m1.nuun.call('remote_capture_plan', {
             'device': self.m4.id, 'offer_id': shown['offer_id'], 'archive': 'MEDIA', 'work': 'EDICION',

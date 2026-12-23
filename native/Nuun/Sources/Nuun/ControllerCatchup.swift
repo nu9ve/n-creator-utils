@@ -26,7 +26,7 @@ extension Model {
         route == .home && presentation == .full && flowRun == nil && !busy && runningAction.isEmpty
             && !showActionPanel && !showRelease && !showClosure && !showAccumulations && workCopyRequest == nil
             && musicReview == nil && !showMusicDestinations && !homeLinksExpanded
-            && homeDiscardReview == nil && quickLookURL == nil
+            && homeDiscardReview == nil && quickLookURL == nil && remotePreview == nil
     }
 
     /// Files «Poner al día» would copy now: the units of the reviewed plans in the batch, plus one per selected item

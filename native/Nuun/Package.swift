@@ -59,6 +59,8 @@ let package = Package(
                                                           // The account and its fake agent (core b0128d3), for Ajustes › Cuenta.
                                                           .product(name: "Nu9veAccount", package: "swift"),
                                                           .product(name: "Nu9veAccountTesting", package: "swift"),
+                                                          .product(name: "Nu9veAgentLink", package: "swift"),
+                                                          .product(name: "Nu9veAgentLinkTesting", package: "swift"),
                                                           .product(name: "Nu9veAgentOffer", package: "swift"),
                                                           .product(name: "Nu9veCommands", package: "swift")],
                     exclude: ["Fixtures"])

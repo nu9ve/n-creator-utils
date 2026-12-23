@@ -9,7 +9,8 @@ struct RemoteCapturesTests {
       {"device_id": "m4", "name_untrusted": "M4", "online": true, "pending": 1, "sessions": [
         {"offer_id": "a", "bundle": "clase.stalker", "session_id": "s1", "title_untrusted": "Clase",
          "project_hint_untrusted": {"name": "intro"}, "created_at_local": "2026-12-17T10:00-07:00",
-         "duration_seconds": 60, "bytes": 3000000, "files": 3, "imported": false},
+         "duration_seconds": 60, "bytes": 3000000, "files": 3, "imported": false,
+         "preview_path": "clase.stalker/screen.mov", "preview_bytes": 2900000},
         {"offer_id": "b", "bundle": "vieja.stalker", "session_id": "s2", "title_untrusted": null,
          "project_hint_untrusted": {}, "created_at_local": "2026-12-01T10:00-07:00",
          "duration_seconds": 10, "bytes": 5, "files": 2, "imported": true}]},
@@ -30,6 +31,8 @@ struct RemoteCapturesTests {
         #expect(m4.sessions[0].projectHint == "intro")
         #expect(m4.sessions[1].shownTitle == "vieja")
         #expect(devices[1].summary.contains("sin dirección"))
+        #expect(m4.sessions[0].video(on: "m4") == LinkFile(device: "m4", offerID: "a", path: "clase.stalker/screen.mov", bytes: 2_900_000))
+        #expect(m4.sessions[1].video(on: "m4") == nil)
     }
 
     /// Stalker's button is only for a Mac that is here with something to bring; one that is away is said in Equipos.

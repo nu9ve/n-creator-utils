@@ -16,7 +16,16 @@ public struct RemoteCaptureSession: Identifiable, Sendable, Equatable {
     public let bytes: Double
     public let files: Int
     public let imported: Bool
+    /// The video to look at, as the offer names it, and its size; "" when the session has none.
+    public let previewPath: String
+    public let previewBytes: Int64
     public var id: String { offerID }
+
+    /// That video as a file of the other Mac, to play it without copying it.
+    public func video(on device: String) -> LinkFile? {
+        guard !previewPath.isEmpty, previewBytes > 0 else { return nil }
+        return LinkFile(device: device, offerID: offerID, path: previewPath, bytes: previewBytes)
+    }
 
     /// The name shown: the session's title from the other Mac, or its bundle without `.stalker`.
     public var shownTitle: String {
@@ -77,7 +86,8 @@ public enum RemoteCaptures {
             title: String(value["title_untrusted"].string.prefix(200)),
             projectHint: value["project_hint_untrusted"]["name"].string,
             createdAtLocal: value["created_at_local"].string, durationSeconds: value["duration_seconds"].double,
-            bytes: value["bytes"].double, files: Int(value["files"].double), imported: value["imported"].bool)
+            bytes: value["bytes"].double, files: Int(value["files"].double), imported: value["imported"].bool,
+            previewPath: value["preview_path"].string, previewBytes: Int64(value["preview_bytes"].double))
     }
 
     /// The Macs Stalker's panel offers to bring from: here now, with something to bring. One that is away is said in

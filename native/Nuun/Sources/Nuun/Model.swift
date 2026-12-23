@@ -326,6 +326,13 @@ enum OperationScope { case ingest, library, space, settings, source }
     var remoteCaptureDevices: [RemoteCaptureDevice] = []
     var remoteCaptureError = ""
     @ObservationIgnored var remoteCaptureTask: Task<Void, Never>?
+    /// Three frames of each recording of another Mac, by `<device>/<session>`, and those already here (RemotePreview.swift).
+    var remoteStrips: [String: LinkFile] = [:]
+    var remoteStripImages: [LinkFile: CGImage] = [:]
+    var remotePreview: RemotePreview?
+    @ObservationIgnored var capturePreviewTask: Task<Void, Never>?
+    /// The pending sessions were read at least once: before that, none pending says nothing.
+    @ObservationIgnored var capturesRead = false
     /// Macs that offered something once: with one, a missing agent is an error to say; without any, nothing to say.
     @ObservationIgnored var remoteCaptureSeen = Set(UserDefaults.standard.stringArray(forKey: "remoteCaptureDevices") ?? [])
     var shownRemoteCaptures: [RemoteCaptureDevice] { RemoteCaptures.shown(remoteCaptureDevices) }
@@ -662,6 +669,7 @@ enum OperationScope { case ingest, library, space, settings, source }
                 let data = try await reader.call("capture_overview", ["override": .string(captureRoot)])
                 guard !Task.isCancelled else { return }
                 pendingCaptures = data["pending"].array; captureSessions = data["sessions"].array
+                capturesRead = true
                 projectIndex = data["projects"].array
                 captureRoots = data["roots"].array.map(\.string)
                 captureError = data["errors"].array.map(\.string).joined(separator: "\n")
@@ -696,6 +704,7 @@ enum OperationScope { case ingest, library, space, settings, source }
             do {
                 _ = try await client.call("capture_offers_publish", ["override": .string(captureRoot)])
                 guard !Task.isCancelled else { return }
+                publishCapturePreviews()
                 let devices = RemoteCaptures.devices(try await reader.call("remote_captures"))
                 guard !Task.isCancelled else { return }
                 remoteCaptureDevices = devices
@@ -706,6 +715,7 @@ enum OperationScope { case ingest, library, space, settings, source }
                     UserDefaults.standard.set(remoteCaptureSeen.sorted(), forKey: "remoteCaptureDevices")
                 }
                 statusChanged?()
+                await readRemoteStrips(devices)
             } catch {
                 guard !Task.isCancelled else { return }
                 let code = (error as? BackendFailure)?.code ?? ""

@@ -2336,3 +2336,6 @@
 "Verlas en Stalker para traerlas" = "See them in Stalker to get them";
 "Visto: %@" = "Seen: %@";
 "¿Desconectar %@?" = "Disconnect %@?";
+"No se pudo ver la grabación. Revisa que %@ siga encendida y en la misma red." = "Could not play the recording. Check that %@ is still on and on the same network.";
+"Se ve directo desde %@; no se copia nada." = "Playing directly from %@; nothing is copied.";
+"En esta Mac" = "On this Mac";

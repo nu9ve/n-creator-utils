@@ -147,3 +147,20 @@ Aprobar una Mac en la cuenta basta: el agente 0.17.0 conecta entre sí las Macs 
 | Nombre | Equipos y Ajustes | Un solo nombre por equipo en la cuenta y en su Mac; el agente los iguala |
 
 **Falta:** traer una grabación real entre las dos Macs (ya se conectan y leen lo que ofrece la otra), «Mover» que libere el original (E3) y elegir en Ingreso grabaciones de las dos Macs en un mismo lote.
+
+## 10. Ver qué es cada grabación antes de traerla (23 dic)
+
+El usuario no podía saber a qué proyecto mandar una grabación de la M4: todas se llaman parecido. Decidió tres imágenes por grabación y una vista previa, en filas parecidas a las de Stalker y sin tres miniaturas fijas. Las de la otra Mac siguen aparte de las de aquí, sin intercalarlas por fecha.
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Preparar (M4) | [`CapturePreviews.swift`](../../native/Nuun/Sources/NuunCore/CapturePreviews.swift) | Al ofrecer sus sesiones, saca un cuadro al 10, 50 y 90 % del video y los junta en **un** JPEG por sesión, en `capture-previews/` del estado de nüün. Uno solo porque cada archivo cuesta una conexión de cerca de 1 s. Rehace el de un video que cambió y borra los de sesiones que ya no están pendientes |
+| Ofrecerlas | app `nuun-preview` del [canal §4](../../vendor/nu9ve-core/contracts/nu9ve-link-v1.md#4-ofertas) | Oferta aparte de las sesiones: un nüün anterior no la ve y sigue igual. Dura 3 días y se renueva como las demás |
+| Verlas (M1) | [`RemotePreview.swift`](../../native/Nuun/Sources/Nuun/RemotePreview.swift) | Cada grabación en una fila como las de aquí: **una** miniatura a la izquierda (la mitad) y, al pasar el cursor, el inicio y el final. Sólo un rótulo pequeño separa las de cada Mac. Si la otra no prepara las imágenes todavía, sale un icono y el ojo sigue sirviendo |
+| Vista previa (M1) | [`LinkVideo.swift`](../../native/Nuun/Sources/NuunCore/LinkVideo.swift), [`LinkFile.swift`](../../native/Nuun/Sources/NuunCore/LinkFile.swift) | Espacio, doble clic o el ojo. Reproduce por rangos desde el socket local del agente, **sin temporal**: pide a la vez el inicio y el final (ahí suele estar el índice) y lo demás donde el reproductor va. `remote_captures` da `preview_path` y `preview_bytes` |
+
+**Por qué sin temporal:** llenaría el disco de la M1 con videos que quizá no se traigan, y habría que copiarlos y verificarlos otra vez. Lo que entra al archivo sigue pasando sólo por el motor.
+
+**Límite conocido:** pedir el final de un archivo hace que la otra Mac lo lea entero para su SHA-256 (canal §5). Se pide una sola vez por vista previa; con 214 MB no se nota, y con grabaciones de muchos GB el arranque puede tardar más.
+
+**Medido el 23 dic, de la M4 a la M1 por Wi-Fi**, con sus 4 grabaciones (2 a 214 MB, 4K) y sólo lectura: lista en 1.5–2.9 s, primer segundo reproducido a los 3.6–5.1 s, y 1.2–2.4 s para reproducir tras un salto. **Falta** instalarlo en las dos Macs y ver las miniaturas reales.

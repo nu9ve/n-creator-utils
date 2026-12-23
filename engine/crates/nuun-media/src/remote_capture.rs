@@ -398,6 +398,12 @@ fn describe(found: &Offered, done: &BTreeSet<(String, String)>) -> Value {
         .unwrap_or_default();
     let (created_local, seconds) = crate::captures::stalker_facts(manifest, oldest);
     let tracks = manifest["tracks"].as_array().map_or(0, Vec::len);
+    // The video a person looks at to know what this is: the one a local session shows (`preview_path`), as the
+    // offer names it, with its size. The app plays it from the other Mac without copying it.
+    let video = crate::captures::preview_track_path(manifest);
+    let video = files
+        .iter()
+        .find(|f| !video.is_empty() && text(f, "path") == format!("{}/{video}", found.bundle));
     json!({
         "offer_id": found.offer["offer_id"], "bundle": found.bundle, "session_id": session,
         "manifest_digest": manifest_digest, "manifest_sha256": found.manifest_sha256,
@@ -405,6 +411,8 @@ fn describe(found: &Offered, done: &BTreeSet<(String, String)>) -> Value {
         "project_hint_untrusted": crate::captures::project_hint(manifest),
         "created_at": manifest.get("createdAt").cloned().unwrap_or(Value::Null),
         "created_at_local": created_local, "duration_seconds": seconds, "track_count": tracks,
+        "preview_path": video.map_or("", |f| text(f, "path")),
+        "preview_bytes": video.and_then(|f| f["bytes"].as_u64()).unwrap_or(0),
         "files": files.len(), "bytes": bytes, "expires_at": found.offer["expires_at"],
         "imported": done.contains(&(session, manifest_digest)),
     })
@@ -1065,6 +1073,8 @@ mod tests {
         assert_eq!(shown["title_untrusted"], "Clase de prueba");
         assert_eq!(shown["project_hint_untrusted"]["name"], "intro");
         assert_eq!(shown["imported"], false);
+        assert_eq!(shown["preview_path"], "fixture.stalker/screen.mov");
+        assert_eq!(shown["preview_bytes"], 300_000);
         assert_eq!(
             shown["bytes"],
             json!(

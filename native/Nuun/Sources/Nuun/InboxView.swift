@@ -65,6 +65,7 @@ struct InboxView: View {
             model.homeLinksExpanded = false
             model.homeLightsExpanded = false
             model.homeDiscardReview = nil
+            model.remotePreview = nil
             Task { await model.homeWorkspace.flush() }
         }
         // «Commit…» from the Código panel (18 dic) opens the same sheet as the view.
@@ -169,11 +170,17 @@ struct StalkerSection: View {
                     }.buttonStyle(.link).font(.callout)
                 }
                 if !model.openRemoteCaptures.isEmpty || !model.remoteCaptureError.isEmpty { RemoteCaptureSection(model: model) }
-                if !model.pendingCaptures.isEmpty { list }
+                if !model.pendingCaptures.isEmpty {
+                    if model.shownRemoteCaptures.contains(where: { model.openRemoteCaptures.contains($0.deviceID) }) {
+                        Text("En esta Mac").font(.caption).foregroundStyle(.secondary)
+                    }
+                    list
+                }
             }
         }
         .modifier(Panel())
         .quickLookPreview($model.quickLookURL, in: previews)
+        .skinSheet(item: $model.remotePreview) { RemotePreviewSheet(preview: $0) }
         .skinSheet(item: $model.homeDiscardReview) { review in
             DiscardCaptureSheet(model: model, review: review.value).windowNotices(model, visible: noticeSurface == .discard)
         }
