@@ -163,4 +163,4 @@ El usuario no podía saber a qué proyecto mandar una grabación de la M4: todas
 
 **Límite conocido:** pedir el final de un archivo hace que la otra Mac lo lea entero para su SHA-256 (canal §5). Se pide una sola vez por vista previa; con 214 MB no se nota, y con grabaciones de muchos GB el arranque puede tardar más.
 
-**Medido el 23 dic, de la M4 a la M1 por Wi-Fi**, con sus 4 grabaciones (2 a 214 MB, 4K) y sólo lectura: lista en 1.5–2.9 s, primer segundo reproducido a los 3.6–5.1 s, y 1.2–2.4 s para reproducir tras un salto. Instalado en la M4 el mismo día: preparó y ofrece las 4 miniaturas. **Falta** instalarlo en la M1 y ver las miniaturas reales.
+**Medido el 23 dic, de la M4 a la M1 por Wi-Fi**, con sus 4 grabaciones (2 a 214 MB, 4K) y sólo lectura: lista en 1.5–2.9 s, primer segundo reproducido a los 3.6–5.1 s, y 1.2–2.4 s para reproducir tras un salto. Instalado en la M4 el mismo día: preparó y ofrece las 4 miniaturas. Instalado en las dos Macs: la M1 ya lee las 4 miniaturas de la M4, cerca de 1 s cada una. **Falta** verlo en ventana.
