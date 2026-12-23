@@ -35,9 +35,9 @@
   </ItemGroup>
   <!-- nu9ve-icon-v1 §6: the two icons (Bender and Original) the window, Ajustes and the notification area use, as
        Assets\icons\<variant>\app.ico (+ app.png for the preview in Apariencia). The core's generator makes them and
-       nothing generated lives in git: `python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun` with `out` set to build/icons`
-       (on a Mac) leaves build\icons\nuun\<variant>\, and NuunIcons points elsewhere if they were copied. Without them
-       the window keeps the executable's icon (MainWindow.IconPath). -->
+       nothing generated lives in git: package-msix.ps1 leaves them in build\icons\nuun\<variant>\ (native/windows/README.md
+       has the command), and NuunIcons points elsewhere if they were copied. Without them the window keeps the
+       executable's icon (MainWindow.IconPath). bender\mark.png is the title bar's mark. -->
   <PropertyGroup>
     <NuunIcons Condition="'$(NuunIcons)' == ''">$(MSBuildThisFileDirectory)..\..\..\build\icons\nuun</NuunIcons>
   </PropertyGroup>
@@ -46,6 +46,8 @@
              CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\bender\app.ico')" />
     <Content Include="$(NuunIcons)\bender\icon-1024.png" Link="Assets\icons\bender\app.png" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\bender\icon-1024.png')" />
+    <Content Include="$(NuunIcons)\bender\mark-20@3x.png" Link="Assets\icons\bender\mark.png" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\bender\mark-20@3x.png')" />
     <Content Include="$(NuunIcons)\original\app.ico" Link="Assets\icons\original\app.ico" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\original\app.ico')" />
     <Content Include="$(NuunIcons)\original\icon-1024.png" Link="Assets\icons\original\app.png" CopyToOutputDirectory="PreserveNewest"

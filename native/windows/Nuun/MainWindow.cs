@@ -34,7 +34,7 @@ public sealed partial class MainWindow : Window
     public AppState State { get; }
     readonly Grid root = new();
     // The suite's bar, one row for the main window (theme §8): brand, tabs centred on the window, actions.
-    readonly PeriodWindowBar bar = new() { SingleRow = true, BrandInset = 12 };
+    readonly PeriodWindowBar bar = new() { SingleRow = true };
     readonly StackPanel navigation = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     // The skin's navigation capsule, as AppNavigation's GlassSurface(shape: pill) on the Mac (theme §8).
     readonly NuSurface navGroup = new() { Kind = SurfaceKind.Navigation, Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center };
@@ -44,7 +44,6 @@ public sealed partial class MainWindow : Window
     readonly StackPanel banners = new() { Spacing = 6 };
     readonly Border body = new();
     readonly Scanlines scanlines = new() { Visibility = Visibility.Collapsed };
-    readonly FontIcon mark = new() { Glyph = Glyphs.Ingest, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     readonly List<TextBlock> navLabels = [];
     readonly List<TextBlock> diskFree = [];
     string page = "home";
@@ -93,13 +92,13 @@ public sealed partial class MainWindow : Window
         root.Children.Add(scanlines);
 
         navGroup.Child = navigation;
-        mark.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
         bar.Title = "nüün";
-        bar.Mark = mark;
+        // nüün's own mark, from the core's generator (nu9ve-icon-v1 §6); the bar sizes and inks it. Without generated
+        // icons, the ingest glyph.
+        bar.Mark = NuMark.FromFile(Path.Combine(AppContext.BaseDirectory, "Assets", "icons", "bender", "mark.png"))
+            ?? (IconElement)new FontIcon { Glyph = Glyphs.Ingest, FontSize = 14, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") };
         bar.Navigation = navGroup;
         bar.Actions = actions;
-        // nüün's mark is its glyph at the name's size, in accentText (white on Windows 9x), on every skin.
-        bar.Arranged += (_, _) => StyleMark();
         bar.Fitting += (_, width) => Fit(width);
         AutomationProperties.SetName(navigation, Loc.T("Secciones"));
         // One tab stop for the tabs, arrows between them (a segmented control); then the bar's actions, then the page.
@@ -193,8 +192,6 @@ public sealed partial class MainWindow : Window
         var roles = theme.Roles;
         scanlines.Visibility = roles.Skin == ThemeSkin.Terminal && !theme.HighContrast ? Visibility.Visible : Visibility.Collapsed;
         // Terminal writes its name as a prompt, as on Mac; Narrador still reads «nüün».
-        // The mark at the name's size: 12 on a period caption and Terminal, else 14 (before the bar rearranges).
-        bar.MarkSize = !theme.HighContrast && roles.Skin is ThemeSkin.ClassicMac or ThemeSkin.Win9x or ThemeSkin.Terminal ? 12 : 14;
         bar.Title = roles.Skin == ThemeSkin.Terminal && !theme.HighContrast ? "~$ nüün" : "nüün";
         AutomationProperties.SetName(bar, "nüün");
         // «Efectos de animación» (UISettings.AnimationsEnabled) also arrives here: the transfer animations on screen
@@ -207,14 +204,6 @@ public sealed partial class MainWindow : Window
             ShowBanners();
             Rebuild();
         }
-    }
-
-    /// <summary>The mark in accentText on every skin (white on Windows 9x), after the bar styled it.</summary>
-    void StyleMark()
-    {
-        var theme = ThemeService.Current;
-        var skin = theme.Roles.Skin;
-        mark.Foreground = !theme.HighContrast && skin == ThemeSkin.Win9x ? new SolidColorBrush(Microsoft.UI.Colors.White) : theme.Brush("accentText");
     }
 
     void BuildBar()

@@ -6,9 +6,10 @@
 #      en dist\windows\last-revision.txt y un -Revision menor o igual se rechaza (Windows no instala encima un
 #      paquete con la misma versión o una menor).
 #   2. Motor (engine\nuun-engine.exe, cargo --release) y cliente (dotnet publish) en dist\windows\stage.
-#   3. Íconos por variante (nu9ve-icon-v1 §6): Assets\icons\bender|original\app.ico. Los genera el core en una Mac
-#      (`python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons`); se copian a build\icons\nuun
-#      del PC o se pasa la carpeta con -Icons. Sin ellos el paquete sale igual, con el ícono del ejecutable, y lo avisa.
+#   3. Íconos por variante y la marca de la barra (nu9ve-icon-v1 §6): Assets\icons\bender|original\app.ico y
+#      bender\mark.png. Los genera aquí el core (`py -3 -I vendor\nu9ve-core\brand\scripts\make-icons.py`, con Pillow,
+#      fontTools y resvg-py) en build\icons\nuun; -Icons toma en su lugar los de otra carpeta. Sin ellos el paquete
+#      sale igual, con el ícono del ejecutable, y lo avisa.
 #   4. Manifiesto (Package\AppxManifest.template.xml): identidad, protocolo nuun://, avisos con activación COM.
 #   5. makeappx; con -Sign, firma con el certificado de desarrollo `CN=nu9ve dev (local)` (lo crea en CurrentUser\My
 #      si no existe y exporta su parte pública a dist\windows\nu9ve-dev.cer).
@@ -47,8 +48,13 @@ $version = "$base.$Revision"
 Write-Output "nüün $version"
 
 # 2-3. Engine, client and the icons of each variant.
-if ($Icons -eq '') { $Icons = Join-Path $repo 'build\icons\nuun' }
+$generate = $Icons -eq ''
+if ($generate) { $Icons = Join-Path $repo 'build\icons\nuun' }
 if (-not $SkipBuild) {
+    if ($generate -and (Get-Command py -ErrorAction SilentlyContinue)) {
+        py -3 -I (Join-Path $repo 'vendor\nu9ve-core\brand\scripts\make-icons.py') nuun --out (Join-Path $repo 'build\icons')
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'El generador de íconos falló: el paquete lleva los que haya en build\icons\nuun.' }
+    }
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
     # Rust engine first, so the publish bundles engine\nuun-engine.exe. Without cargo the package is the maqueta.
     if (Get-Command cargo -ErrorAction SilentlyContinue) {
@@ -66,8 +72,8 @@ if (-not (Test-Path (Join-Path $stage 'engine\nuun-engine.exe'))) { Write-Warnin
 foreach ($variant in 'bender', 'original') {
     if (-not (Test-Path (Join-Path $stage "Assets\icons\$variant\app.ico"))) {
         Write-Warning ("Falta Assets\icons\$variant\app.ico: la ventana y el área de notificación usan el ícono del ejecutable. " +
-            'Genéralos en una Mac (python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons), ' +
-            'copia build\icons\nuun a este PC y vuelve a empaquetar, o pasa la carpeta con -Icons.')
+            'Instala Python 3 con Pillow, fontTools y resvg-py (py -3 -m pip install Pillow fontTools resvg-py) y vuelve a ' +
+            'empaquetar, o pasa con -Icons la carpeta de otra máquina.')
     }
 }
 

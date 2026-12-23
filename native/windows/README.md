@@ -166,20 +166,20 @@ El Setup:
 
 Instala tú, desde el Explorador o tu terminal: una app agente empaquetada como MSIX virtualiza lo que sus procesos hijos escriben en `AppData` (lección de curado).
 
-**Íconos por variante** (nu9ve-icon-v1 §6). La ventana, Ajustes y el área de notificación usan `Assets\icons\bender\app.ico` y `Assets\icons\original\app.ico`. Los genera el core en una Mac, porque usa `rsvg-convert`, ImageMagick e `iconutil`:
+**Íconos por variante** (nu9ve-icon-v1 §6). La ventana, Ajustes y el área de notificación usan `Assets\icons\bender\app.ico` y `Assets\icons\original\app.ico`. La barra de título lleva la marca de nüün, `Assets\icons\bender\mark.png`. Los genera `package-msix.ps1` en este PC con el core, y necesita Python 3 con `py -3 -m pip install Pillow fontTools resvg-py`. Para verlos también en Debug, este comando y compilar otra vez:
 
 ```sh
-python3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons
+py -3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons
 ```
 
-Después, `build/icons/nuun` se copia al PC en `build\icons\nuun`, o la carpeta se pasa con `-Icons`. Sin ellos, el paquete sale igual con el ícono del ejecutable y el script lo avisa. Los mosaicos de Inicio (`Assets\Square*.png`, `StoreLogo.png`, `nuun.ico`) salen de `scripts\windows\make-icons.ps1`, sin dependencias.
+Con `-Icons` se toma la carpeta de otra máquina. Sin ellos, el paquete sale igual con el ícono del ejecutable y el script lo avisa. Los mosaicos de Inicio (`Assets\Square*.png`, `StoreLogo.png`, `nuun.ico`) salen de `scripts\windows\make-icons.ps1`, sin dependencias.
 
 ## Límites
 
-- **Nada de los lotes 1 a 5 se abrió en ventana ni se probó**, ni con pruebas ni con equipo real. Compilar no es aceptar.
+- **Casi nada de los lotes 1 a 5 se ha visto en ventana.** El 23 dic se abrió la app en QA: la barra con la marca se ve bien en Original, Macintosh, Windows 9x y Terminal, e **Inicio sale vacío** con el aviso «No installed components were detected.» (`HomeView.Arrange` mete en una columna un panel que todavía tiene padre). Las demás pantallas siguen sin verse, y nada se ha probado con equipo real.
 - El ingreso sólo se probó, el 16 nov, con carpetas locales en NTFS. Faltan la SD y el disco USB reales, y nunca se liberó una tarjeta desde Windows.
 - No hay firma ni instalación probadas en una máquina limpia.
-- Faltan el paquete de sonidos y los íconos por variante.
+- Falta el paquete de sonidos.
 - El agente de la suite no corre en Windows, así que no hay Suite, Cuenta, Luces, Controladores ni Launchpad.
 - Faltan las fuentes OFL de los skins (decisión abierta del plan de paridad §8.5).
 - Lo que el motor no porta a Windows está en el [plan de paridad](../../docs/features/windows-parity.md#0-estado-por-fase-lotes-1-a-3).
