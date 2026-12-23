@@ -391,19 +391,23 @@ pub fn review(home: &Path, backend: &dyn Backend, params: &Value) -> Result<Valu
         check_reviewed(&catalog, &plan)?;
         crate::missions::check_plan(&catalog, &plan)?;
         let source = PathBuf::from(text(&plan, "source"));
-        let current = backend.describe(
-            &source,
-            plan["cleanup"] == true && plan["source_kind"] == "card",
-        )?;
-        require(
-            plan["source_identity"].as_object().is_some_and(|fields| {
-                fields
-                    .iter()
-                    .all(|(key, value)| current.get(key) == Some(value))
-            }),
-            "source_replaced",
-            format!("Source identity changed: {}", source.display()),
-        )?;
+        // A session another Mac offers has no local source to describe: its offer, files and manifest are checked
+        // with that Mac right before copying (transfer.rs `validate_remote`).
+        if plan.get("origin").is_none() {
+            let current = backend.describe(
+                &source,
+                plan["cleanup"] == true && plan["source_kind"] == "card",
+            )?;
+            require(
+                plan["source_identity"].as_object().is_some_and(|fields| {
+                    fields
+                        .iter()
+                        .all(|(key, value)| current.get(key) == Some(value))
+                }),
+                "source_replaced",
+                format!("Source identity changed: {}", source.display()),
+            )?;
+        }
         require(
             !sources
                 .iter()

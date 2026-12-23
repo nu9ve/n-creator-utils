@@ -2331,6 +2331,10 @@
 "No se pudo cambiar la conexión con esa Mac: %@" = "Could not change the connection with that Mac: %@";
 "No tiene la llave del espacio" = "Does not have the space key";
 "Todavía no se conecta: apruébala en Ajustes › Cuenta o actualiza nüün en esa Mac." = "Not connected yet: approve it in Settings › Account or update nüün on that Mac.";
+"Traer de %@" = "Get from %@";
+"Mover %lld" = "Move %lld";
+"Prepara juntas las que ya tienen proyecto; las revisas y aplicas una sola vez" = "Prepares the ones that already have a project together; you review and apply them once";
+"Se copia y se verifica en tus discos. Por ahora la otra Mac conserva su original." = "Copied and verified on your disks. For now the other Mac keeps its original.";
 "Traer %lld de %@" = "Get %1$lld from %2$@";
 "Traer grabaciones…" = "Get recordings…";
 "Verlas en Stalker para traerlas" = "See them in Stalker to get them";

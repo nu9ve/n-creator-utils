@@ -966,6 +966,7 @@ struct PlanReview: View {
         }
     }
     func cleanupText(_ plan: JSONValue) -> String {
+        if plan["origin"]["kind"].string == "remote_capture" { return String(localized: "Se copia y se verifica en tus discos. Por ahora la otra Mac conserva su original.") }
         if plan["source_kind"].string == "stalker" {
             return plan["release_stalker_source"].bool
                 ? String(localized: "Después de verificar se revisa Clipper y se libera el original Stalker; si algo falla, se conserva.")

@@ -330,6 +330,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     var remoteStrips: [String: LinkFile] = [:]
     var remoteStripImages: [LinkFile: CGImage] = [:]
     var remotePreview: RemotePreview?
+    /// The project chosen for each recording of another Mac, by `<device>/<session>`; and those being brought together
+    /// in a run, by their plan's key (RemoteMove.swift).
+    var remoteProjects: [String: String] = [:]
+    @ObservationIgnored var remoteMoves: [String: RemoteMove] = [:]
     @ObservationIgnored var capturePreviewTask: Task<Void, Never>?
     /// The pending sessions were read at least once: before that, none pending says nothing.
     @ObservationIgnored var capturesRead = false
@@ -784,12 +788,8 @@ enum OperationScope { case ingest, library, space, settings, source }
         cleanup = false
         loadedSourceKey = sourceKey
         route = .ingest
-        let onlineWork = volumes.contains { $0["id"].string == work && $0["online"].bool }
-        let archiveOnly = noWork || !onlineWork
         operation(String(localized: "Preparando plan desde \(device.name.isEmpty ? String(localized: "otra Mac") : device.name)")) {
-            let params = RemoteCaptures.planParameters(device: device.deviceID, session: session, move: move, project: project,
-                profile: self.profile, country: self.country, city: self.city, archive: self.archive,
-                policy: IngestPolicy.parameters(archiveOnly: archiveOnly, skipWork: self.noWork, deferWork: self.deferWork, work: self.work))
+            let params = self.remotePlanParameters(device, session, move: move, project: project)
             do {
                 let document = try await self.client!.call("remote_capture_plan_document", params).string
                 let reviewed = try ReviewedPlan(document: document)

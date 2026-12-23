@@ -140,16 +140,22 @@ struct StalkerSection: View {
         guard !unassigned.isEmpty else { return nil }
         return Text("\(unassigned.count) sin proyecto").foregroundColor(palette.warning)
     }
+    /// With another Mac's recordings open, each group has its own line with its label and its button.
+    private var grouped: Bool { model.shownRemoteCaptures.contains { model.openRemoteCaptures.contains($0.deviceID) } }
+    private var batchButtons: some View {
+        ForEach(roots, id: \.self) { root in
+            Button(roots.count > 1 ? "Preparar lote · \(URL(fileURLWithPath: root).lastPathComponent) · \(model.pendingSessions(in: root))" : "Preparar lote · \(model.pendingSessions(in: root))") { model.prepareCaptureBatch(root) }
+                .controlSize(.small)
+        }
+    }
     var body: some View {
         let isCollapsed = collapsed?.wrappedValue ?? false
+        let split = grouped && !isCollapsed
         VStack(alignment: .leading, spacing: 8) {
-            HomeSectionHeader(symbol: "record.circle", title: "Stalker", detail: summary, collapsed: collapsed,
+            HomeSectionHeader(symbol: "record.circle", title: "Stalker", detail: split ? nil : summary, collapsed: collapsed,
                               count: model.pendingCaptures.isEmpty ? nil : model.pendingCaptures.count,
                               empty: model.pendingCaptures.isEmpty && model.captureError.isEmpty && model.shownRemoteCaptures.isEmpty ? "Sin sesiones pendientes" : nil) {
-                ForEach(roots, id: \.self) { root in
-                    Button(roots.count > 1 ? "Preparar lote · \(URL(fileURLWithPath: root).lastPathComponent) · \(model.pendingSessions(in: root))" : "Preparar lote · \(model.pendingSessions(in: root))") { model.prepareCaptureBatch(root) }
-                        .controlSize(.small)
-                }
+                if !split { batchButtons }
                 // Only while another Mac is here with something finished: next to the batch, never instead of it.
                 ForEach(model.shownRemoteCaptures) { device in
                     let open = model.openRemoteCaptures.contains(device.deviceID) && !isCollapsed
@@ -164,18 +170,16 @@ struct StalkerSection: View {
                 if !model.captureError.isEmpty {
                     Nu9veBanner(.warning, message: model.captureError, action: Nu9veInlineAction("Reintentar") { model.captureChanged([]) })
                 }
+                if !model.openRemoteCaptures.isEmpty || !model.remoteCaptureError.isEmpty { RemoteCaptureSection(model: model) }
+                if split && !model.pendingCaptures.isEmpty {
+                    CaptureGroupHeader(title: Text("En esta Mac"), unassigned: unassigned.count) { batchButtons }
+                }
                 if !model.lastTagged.isEmpty && !unassigned.isEmpty {
                     Button("Usar «\(model.lastTagged)» en las \(unassigned.count) sin proyecto") {
                         model.tagCaptures(unassigned, project: model.lastTagged, country: model.country)
                     }.buttonStyle(.link).font(.callout)
                 }
-                if !model.openRemoteCaptures.isEmpty || !model.remoteCaptureError.isEmpty { RemoteCaptureSection(model: model) }
-                if !model.pendingCaptures.isEmpty {
-                    if model.shownRemoteCaptures.contains(where: { model.openRemoteCaptures.contains($0.deviceID) }) {
-                        Text("En esta Mac").font(.caption).foregroundStyle(.secondary)
-                    }
-                    list
-                }
+                if !model.pendingCaptures.isEmpty { list }
             }
         }
         .modifier(Panel())

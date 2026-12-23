@@ -32,6 +32,7 @@ import NuunCore
           {"offer_id": "a", "session_id": "a", "preview_path": "a.stalker/screen.mov", "preview_bytes": 4000000000, "title_untrusted": "Torno, segunda toma", "bytes": 4100000000, "duration_seconds": 1112, "created_at_local": "2026-12-18T21:10-07:00"},
           {"offer_id": "b", "session_id": "b", "preview_path": "b.stalker/screen.mov", "preview_bytes": 2200000000, "title_untrusted": "Prueba de cámara", "bytes": 2300000000, "duration_seconds": 545, "created_at_local": "2026-12-18T19:42-07:00"}]}]}
         """#.utf8))) ?? .null)
+        model.remoteProjects = ["estudio/a": "taller-de-ceramica"]
         for (index, session) in ["a", "b"].enumerated() {
             let file = LinkFile(device: "estudio", offerID: "p", path: session + ".jpg", bytes: 1)
             model.remoteStrips["estudio/" + session] = file

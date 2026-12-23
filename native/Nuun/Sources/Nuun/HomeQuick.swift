@@ -243,7 +243,7 @@ extension Model {
             let status: CatchupChips.Status? = !captureError.isEmpty ? .blocked
                 : pendingCaptures.isEmpty ? (offered.isEmpty ? nil : .review) : unassigned ? .review : .auto
             let extra = (captureError.isEmpty ? 0 : 52) + (!lastTagged.isEmpty && unassigned ? 26 : 0)
-                + remote.count * 28 + (remoteCaptureError.isEmpty ? 0 : 52)
+                + (remote.isEmpty ? 0 : (remote.count + (pendingCaptures.isEmpty ? 0 : 1)) * 32) + (remoteCaptureError.isEmpty ? 0 : 52)
             return demand(status, rows: pendingCaptures.count + remoteRows, extra: Double(extra), rowHeight: 76, spacing: 8)
         case .finals:
             let items = homeFinalsItems

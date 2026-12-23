@@ -91,6 +91,8 @@ struct FlowRun {
 extension Model {
     /// The catch-up of what is checked, or one row on its own: both start at Revisar.
     func startFlowRun(_ items: [SaveAllItem], title: String) {
+        // Another run opened over «Mover N» leaves its plans behind.
+        forgetRemoteMoves(except: Set(items.map(\.id)))
         flowRun = FlowRun(ids: items.map(\.id), title: title)
         changeMode?(.full)
         route = .ingest
@@ -121,6 +123,7 @@ extension Model {
             }
         })
         return saveAllPlans.sorted { $0.key < $1.key }.compactMap { key, plan in
+            if let step = remoteMoves[key] { return step.item }
             let display = plan.display
             guard !ids.contains(key), !sources.contains(display["source"].string) else { return nil }
             let name = URL(fileURLWithPath: display["source"].string).lastPathComponent
@@ -231,6 +234,7 @@ extension Model {
 
     func endFlowRun() {
         flowRun = nil
+        forgetRemoteMoves()
         saveAllProject = nil
         route = .home
     }
@@ -248,7 +252,8 @@ extension Model {
     /// Pending rows this run does not include yet.
     var flowRunOthers: [SaveAllItem] {
         let ids = Set(flowRun?.ids ?? [])
-        return saveAllItems(project: saveAllProject).filter { !ids.contains($0.id) }
+        // «Mover N» is only about those recordings: one taken out can come back, and nothing else is offered.
+        return saveAllItems(project: saveAllProject).filter { !ids.contains($0.id) && (remoteMoves.isEmpty || remoteMoves[$0.id] != nil) }
     }
 
     /// Each step as the gate sees it (FlowRunGate, 2026-12-06): a checked step is meant to run, so one without a plan
@@ -544,6 +549,7 @@ extension Model {
     /// «Preparar plan» when nothing is left to choose (every Stalker session tagged); otherwise the row's own label.
     func flowRunPrepareLabel(_ item: SaveAllItem) -> LocalizedStringKey {
         if case .stalker(let root) = item.action, stalkerSessionsTagged(root) { return "Preparar plan" }
+        if remoteMoves[item.id] != nil { return "Reintentar" }
         return item.action.label
     }
 
@@ -637,6 +643,8 @@ extension Model {
             Task { await prepareWorkStep(item, ids: ids) }
         case .missions:
             incorporateMissions(inBatch: true)
+        case .plan(let key) where remoteMoves[key] != nil:
+            Task { await prepareRemoteMove(key) }
         case .stalker(let root) where stalkerSessionsTagged(root):
             planTaggedStalkerStep(item)
         case .card, .stalker, .finals:
@@ -710,7 +718,7 @@ struct FlowRunView: View {
                               : String(localized: "Faltan \(pending) pasos por revisar. «Aplicar» llega cuando todo lo elegido esté listo; lo que no quieras, quítalo con ×."),
                               systemImage: "list.bullet.clipboard").font(.callout).foregroundStyle(.secondary)
                     }
-                    if run.stage == .review {
+                    if run.stage == .review && model.remoteMoves.isEmpty {
                         // Fase 4: what the old sheet's «Más opciones…» had is here; a folder backup becomes a step.
                         HStack(spacing: 12) {
                             Button("Histórico Handycam…", systemImage: "film.stack") { model.chooseHandycamHistory(fromSaveAll: true) }

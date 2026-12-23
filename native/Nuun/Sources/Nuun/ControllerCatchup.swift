@@ -248,6 +248,7 @@ extension Model {
         }
         finals = nil
         finalsCheckedAt = nil
+        if snapshot.contains(where: { $0.value.display["origin"]["kind"].string == "remote_capture" }) { refreshRemoteCaptures() }
     }
 
     func ingestResultAction(_ action: CatchupCycle.ResultAction) {

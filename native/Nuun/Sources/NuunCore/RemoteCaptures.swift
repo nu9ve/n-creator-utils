@@ -51,6 +51,10 @@ public struct RemoteCaptureDevice: Identifiable, Sendable, Equatable {
     public var pendingSince: String? { pending.map(\.createdAtLocal).filter { !$0.isEmpty }.min() }
     /// The name the other Mac gave itself.
     public var shownName: String { name.isEmpty ? String(localized: "otra Mac") : name }
+    /// The pending sessions that already have a project: what «Mover N» brings together.
+    public func assigned(_ chosen: [String: String]) -> [RemoteCaptureSession] {
+        pending.filter { !RemoteCaptures.project(of: $0, on: deviceID, chosen: chosen).isEmpty }
+    }
     /// The heading: «Capturas en la M4».
     public var heading: String { String(localized: "Capturas en \(shownName)") }
 
@@ -94,6 +98,14 @@ public enum RemoteCaptures {
     /// Equipos, not here.
     public static func shown(_ devices: [RemoteCaptureDevice]) -> [RemoteCaptureDevice] {
         devices.filter { $0.online && !$0.pending.isEmpty }
+    }
+
+    /// Where a choice is kept: by session, so it stays when that Mac offers the recording again.
+    public static func key(_ device: String, _ session: RemoteCaptureSession) -> String { device + "/" + session.sessionID.lowercased() }
+
+    /// The project of a session: what was chosen here (cleared counts as none), or what the other Mac suggests.
+    public static func project(of session: RemoteCaptureSession, on device: String, chosen: [String: String]) -> String {
+        (chosen[key(device, session)] ?? session.projectHint).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The parameters of `remote_capture_plan_document` for one offered session.

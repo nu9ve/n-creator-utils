@@ -1186,6 +1186,82 @@ mod tests {
         assert_eq!(channel.fetches.borrow().len(), fetched);
     }
 
+    /// «Mover 2»: one plan per offered session, reviewed together and applied with one confirmation.
+    #[test]
+    fn several_offered_sessions_are_reviewed_and_copied_in_one_batch() {
+        let (m4, bundle) = m4(200_000);
+        // Another recording a minute later, with the same title and project.
+        let second = m4.card.join("second.stalker");
+        std::fs::create_dir(&second).unwrap();
+        for name in ["manifest.json", "screen.mov", "events.json"] {
+            std::fs::copy(bundle.join(name), second.join(name)).unwrap();
+        }
+        let manifest = std::fs::read_to_string(second.join("manifest.json"))
+            .unwrap()
+            .replace(SESSION, "123E4567-E89B-12D3-A456-426614174000")
+            .replace("17:00:00Z", "17:01:00Z");
+        std::fs::write(second.join("manifest.json"), manifest).unwrap();
+        let channel = Rc::new(Channel::new());
+        offer(&m4, &channel);
+        let offers: Vec<String> = channel
+            .offers
+            .borrow()
+            .iter()
+            .map(|o| text(o, "offer_id").to_owned())
+            .collect();
+        assert_eq!(offers.len(), 2);
+
+        let m1 = setup();
+        let documents: Vec<String> = offers
+            .iter()
+            .map(|id| {
+                let params = json!({"device": channel.device_id, "offer_id": id,
+                    "archive": "MEDIA", "work": "EDICION", "project": "intro"});
+                let plan =
+                    link::with_agent(channel.clone(), || plan(&m1.home, &m1.backend, &params));
+                String::from_utf8(nu9ve_json::canonical(&plan.unwrap())).unwrap()
+            })
+            .collect();
+        let mut request = json!({"plans": documents});
+        let reviewed = crate::save_all::review(&m1.home, &m1.backend, &request).unwrap();
+        assert_eq!(reviewed["plans"].as_array().unwrap().len(), 2);
+        assert!(
+            files_under(&m1.archive)
+                .iter()
+                .all(|f| !f.ends_with(".mov"))
+        );
+        // The same session twice is still refused.
+        let twice = json!({"plans": [documents[0], documents[0]]});
+        assert_eq!(
+            crate::save_all::review(&m1.home, &m1.backend, &twice)
+                .unwrap_err()
+                .code,
+            "overlapping_sources"
+        );
+
+        request["digest"] = reviewed["digest"].clone();
+        let done = link::with_agent(channel.clone(), || {
+            crate::save_all::apply(&m1.home, &m1.backend, &request)
+        })
+        .unwrap();
+        let states: Vec<&str> = done["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| text(r, "state"))
+            .collect();
+        assert_eq!(states, ["source_retained", "source_retained"], "{done}");
+        let videos = |root: &Path| {
+            files_under(root)
+                .iter()
+                .filter(|f| f.ends_with(".mov"))
+                .count()
+        };
+        assert_eq!((videos(&m1.archive), videos(&m1.work)), (2, 2));
+        // That Mac keeps both originals.
+        assert!(bundle.join("screen.mov").exists() && second.join("screen.mov").exists());
+    }
+
     #[test]
     fn a_cut_resumes_by_range_in_the_run_and_after_the_m4_comes_back() {
         let size = 5 * 1024 * 1024 + 17;

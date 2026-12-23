@@ -40,6 +40,18 @@ struct RemoteCapturesTests {
         #expect(RemoteCaptures.shown(RemoteCaptures.devices(Self.answer)).map(\.deviceID) == ["m4"])
     }
 
+    /// «Mover N» takes the pending ones with a project: suggested by that Mac or chosen here; cleared is none.
+    @Test func theGroupMovesOnlyWhatHasAProject() {
+        let m4 = RemoteCaptures.devices(Self.answer)[0]
+        #expect(m4.assigned([:]).map(\.offerID) == ["a"])
+        #expect(m4.assigned(["m4/s1": "  "]).isEmpty)
+        // One already here never counts, even with a project.
+        #expect(m4.assigned(["m4/s1": "otro", "m4/s2": "otro"]).map(\.offerID) == ["a"])
+        #expect(RemoteCaptures.project(of: m4.sessions[0], on: "m4", chosen: ["m4/s1": " otro "]) == "otro")
+        // Another Mac's choice for the same session is not this one's.
+        #expect(RemoteCaptures.project(of: m4.sessions[0], on: "m4", chosen: ["pc/s1": "otro"]) == "intro")
+    }
+
     @Test func moveIsTheDefaultAndCopyIsAsked() {
         let session = RemoteCaptures.devices(Self.answer)[0].sessions[0]
         let move = RemoteCaptures.planParameters(device: "m4", session: session, move: true, project: "intro",

@@ -163,4 +163,15 @@ El usuario no podía saber a qué proyecto mandar una grabación de la M4: todas
 
 **Límite conocido:** pedir el final de un archivo hace que la otra Mac lo lea entero para su SHA-256 (canal §5). Se pide una sola vez por vista previa; con 214 MB no se nota, y con grabaciones de muchos GB el arranque puede tardar más.
 
-**Medido el 23 dic, de la M4 a la M1 por Wi-Fi**, con sus 4 grabaciones (2 a 214 MB, 4K) y sólo lectura: lista en 1.5–2.9 s, primer segundo reproducido a los 3.6–5.1 s, y 1.2–2.4 s para reproducir tras un salto. Instalado en la M4 el mismo día: preparó y ofrece las 4 miniaturas. Instalado en las dos Macs: la M1 ya lee las 4 miniaturas de la M4, cerca de 1 s cada una. **Falta** verlo en ventana.
+**Medido el 23 dic, de la M4 a la M1 por Wi-Fi**, con sus 4 grabaciones (2 a 214 MB, 4K) y sólo lectura: lista en 1.5–2.9 s, primer segundo reproducido a los 3.6–5.1 s, y 1.2–2.4 s para reproducir tras un salto. Instalado en la M4 el mismo día: preparó y ofrece las 4 miniaturas. Instalado en las dos Macs: la M1 ya lee las 4 miniaturas de la M4, cerca de 1 s cada una. El usuario lo vio en ventana el mismo día: miniaturas y vista previa funcionan.
+
+## 11. Traer varias de una vez (23 dic)
+
+Con el mismo proyecto puesto en las 4 grabaciones, «Mover» seguía llevando sólo una a Ingreso. Ahora cada grupo del panel tiene su línea, con su aviso y su botón: «Capturas en M4 · N sin proyecto · **Mover N**» y «En esta Mac · N sin proyecto · **Preparar lote · N**». «Traer N de M4» queda arriba y sólo abre y cierra el grupo; cerrado, el aviso y el botón de esta Mac vuelven al encabezado.
+
+- **«Mover N» toma las que ya tienen proyecto** (elegido aquí o sugerido por Stalker) y deja las demás en la lista. Su menú tiene «Copiar y dejar el original». «Mover» en una fila sigue trayendo sólo esa.
+- **Un plan por grabación, una revisión y un «Aplicar»** ([`RemoteMove.swift`](../../native/Nuun/Sources/Nuun/RemoteMove.swift)): usa el [recorrido](flow-runner.md) de «Poner al día», sin sus otros pendientes. Una que falla al prepararse lo dice en su fila, con «Reintentar», y se puede quitar con ×. Al cerrar el recorrido se olvidan sus planes.
+- **Motor:** `save_all_review` no busca en un disco local el origen de un plan con `origin`; la oferta, los archivos y el manifiesto se comprueban con la otra Mac justo antes de copiar, como en una sola. Dos planes que escribirían el mismo archivo se siguen rechazando.
+- **El campo de proyecto ya no se llena solo** con el último proyecto usado: contaría como elegido en «Mover N». Lo elegido se conserva al cerrar y abrir el grupo, pero no al cerrar nüün.
+
+**Falta** traer grabaciones reales con «Mover N».
