@@ -159,8 +159,9 @@ public enum SuiteDevices {
 
         var access: [Access] = []
         if !available { access.append(.noAgent) }
-        else if state?.loggedIn != true { access.append(.signedOut) }
-        else {
+        else if let state, !state.loggedIn { access.append(.signedOut) }
+        // Not read yet: nothing is known, so nothing is said.
+        else if state != nil {
             switch space?.here {
             case .ready?: access.append(.holdsKey)
             case .needsApproval?: access.append(.waitsForApproval)

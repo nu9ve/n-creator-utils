@@ -21,7 +21,7 @@ struct HomeDevicesSection: View {
         #if DEBUG
         if QAScreens.isRunning { return SuiteDevices.demo() }
         #endif
-        return SuiteDevices.summary(available: account.isAvailable, state: account.state, devices: account.devices,
+        return SuiteDevices.summary(available: account.isAvailable || model.suiteDevicesReader.searching, state: account.state, devices: account.devices,
                                     space: account.space, sync: account.sync, agent: model.suiteAgent,
                                     links: model.suiteLinks, captures: model.remoteCaptureDevices)
     }
@@ -31,12 +31,15 @@ struct HomeDevicesSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HomeSectionHeader(symbol: "laptopcomputer.and.iphone", title: "Equipos", detail: detail(summary),
                               collapsed: collapsed, count: summary.rows.isEmpty ? nil : summary.rows.count,
-                              loading: account.busy) {
+                              loading: account.busy || model.suiteDevicesReader.searching) {
                 SquareIconButton("Actualizar", systemImage: "arrow.clockwise") { Task { await refresh(asking: true) } }
                 SquareIconButton("Ajustes › Cuenta", systemImage: "person.crop.circle") { model.openSettings?("account") }
             }
             if collapsed?.wrappedValue != true {
                 ForEach(summary.rows) { row in deviceRow(row, summary) }
+                if summary.rows.isEmpty, summary.access.allSatisfy({ !$0.asksSomething }) {
+                    Text("Buscando tus equipos…").font(.caption).foregroundStyle(.secondary)
+                }
                 if summary.agentOutdated { agentLine(summary) }
                 ForEach(Array(summary.access.filter(\.asksSomething).enumerated()), id: \.offset) { _, item in accessLine(item) }
             }
@@ -62,12 +65,13 @@ struct HomeDevicesSection: View {
     }
 
     private func refresh(asking: Bool = false) async {
-        account.checkAvailability()
         // The person asks: a pass of the cloud too, which connects a Mac just approved.
-        if asking { await account.syncNowQuietly(); model.refreshRemoteCaptures() }
-        await account.refresh()
-        await model.loadSuiteAgent()
-        await model.loadSuiteLinks()
+        if asking {
+            model.suiteDevicesReader.start()
+            await account.syncNowQuietly()
+            model.refreshRemoteCaptures()
+        }
+        await model.readSuiteDevices()
     }
 
     /// In the account, and here in this Mac's own file at once; another Mac takes it on its next pass.

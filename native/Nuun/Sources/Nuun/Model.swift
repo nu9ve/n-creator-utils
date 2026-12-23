@@ -407,6 +407,10 @@ enum OperationScope { case ingest, library, space, settings, source }
     var suiteAgent = SuiteAgentStatus.unavailable
     /// Inicio › Equipos reads the account through the agent (18 dic); Ajustes keeps its own store.
     let suiteAccount = SuiteAccountStore.nuun()
+    /// Reads it for Inicio › Equipos, again by itself while the agent or the network does not answer.
+    @ObservationIgnored private(set) lazy var suiteDevicesReader = SuiteDevicesReader(store: suiteAccount) { [weak self] in
+        SuiteAccountStore.nuunClient() == nil || self?.suiteAgent.state == "absent"
+    }
     /// «Publicar mis proyectos» (P1b): off until the person turns it on in Ajustes › Cuenta, on this Mac.
     let projectsPublisher = ProjectsPublisher(delivery: SuiteAccountStore.nuunClient().map(AgentProjectsDelivery.init))
     /// The core's offer of the agent (nu9ve-agent-v1 §3.2): `--auto` at launch, the sheet once and «Activar». Its
@@ -527,6 +531,9 @@ enum OperationScope { case ingest, library, space, settings, source }
         Task {
             await self.agentOffer.start()
             await self.loadSuiteAgent()
+            // The agent may have just been replaced: what was asked of the old one is asked of the new one.
+            await self.readSuiteDevices()
+            self.refreshRemoteCaptures()
         }
     }
 
@@ -718,8 +725,22 @@ enum OperationScope { case ingest, library, space, settings, source }
                 guard !Task.isCancelled, let self else { return }
                 await self.loadSuiteLinks()
                 self.refreshRemoteCaptures()
+                // A Mac just approved is a peer before it is a row; and the network may have come back.
+                let known = Set(self.suiteAccount.devices.map(\.keyThumbprint))
+                if !self.suiteDevicesReader.settled || self.suiteLinks?.peers.contains(where: { !known.contains($0.keyThumbprint) }) == true {
+                    self.suiteDevicesReader.start()
+                }
             }
         }
+    }
+
+    /// Inicio › Equipos: the devices of the account, then the agent and the connections, which need it running.
+    func readSuiteDevices() async {
+        suiteDevicesReader.start()
+        await loadSuiteAgent()
+        await suiteDevicesReader.finished()
+        await loadSuiteAgent()
+        await loadSuiteLinks()
     }
 
     func loadSuiteLinks() async { suiteLinks = await SuiteLinks.read(SuiteLinks.nuunLink()) }

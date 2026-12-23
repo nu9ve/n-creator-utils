@@ -585,6 +585,7 @@
 "Ya en el respaldo con igual nombre y tamaño; se quedan en la carpeta: %lld" = "Already in the backup with the same name and size; they stay in the folder: %lld";
 "%lld elegidos" = "%lld selected";
 "Auxiliar" = "Auxiliary";
+"Buscando tus equipos…" = "Looking for your devices…";
 "Buscando finales del proyecto" = "Finding project finals";
 "Buscar" = "Search";
 "Buscar finales por nombre" = "Search finals by name";
