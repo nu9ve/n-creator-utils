@@ -146,7 +146,7 @@ Aprobar una Mac en la cuenta basta: el agente 0.17.0 conecta entre sí las Macs 
 | Stalker | [`InboxView.swift`](../../native/Nuun/Sources/Nuun/InboxView.swift) | «Traer N de M4» junto a «Preparar lote», sólo si esa Mac está en la red y tiene algo. Abre ahí mismo la lista de §8; cada sesión se trae con su propio plan |
 | Nombre | Equipos y Ajustes | Un solo nombre por equipo en la cuenta y en su Mac; el agente los iguala |
 
-**Falta:** traer una grabación real entre las dos Macs (ya se conectan y leen lo que ofrece la otra), «Mover» que libere el original (E3) y elegir en Ingreso grabaciones de las dos Macs en un mismo lote.
+**Falta:** «Mover» que libere el original (E3) y elegir en Ingreso grabaciones de las dos Macs en un mismo lote.
 
 ## 10. Ver qué es cada grabación antes de traerla (23 dic)
 
@@ -174,4 +174,6 @@ Con el mismo proyecto puesto en las 4 grabaciones, «Mover» seguía llevando s�
 - **Motor:** `save_all_review` no busca en un disco local el origen de un plan con `origin`; la oferta, los archivos y el manifiesto se comprueban con la otra Mac justo antes de copiar, como en una sola. Dos planes que escribirían el mismo archivo se siguen rechazando.
 - **El campo de proyecto ya no se llena solo** con el último proyecto usado: contaría como elegido en «Mover N». Lo elegido se conserva al cerrar y abrir el grupo, pero no al cerrar nüün.
 
-**Falta** traer grabaciones reales con «Mover N».
+**Usado con grabaciones reales el 23 dic, de la M4 a la M1:** 4 sesiones del 15 dic (5 s a 9 min; 24 archivos, unos 865 MB), con un solo «Aplicar», entre las 3:24 y las 3:28. Los 4 trabajos quedaron en `source_retained`, sin errores, con copia verificada en MEDIA502 y ESSD y su recibo con `origin`. Ocho horas después se releyeron los 24 archivos de MEDIA502 y su SHA-256 coincide con el catálogo; ESSD no estaba conectado y no se releyó. No se midió por separado la velocidad de la red.
+
+**Falta** liberar los originales en la M4 (E3).
