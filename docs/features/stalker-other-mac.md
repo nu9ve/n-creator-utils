@@ -146,4 +146,4 @@ Aprobar una Mac en la cuenta basta: el agente 0.17.0 conecta entre sí las Macs 
 | Stalker | [`InboxView.swift`](../../native/Nuun/Sources/Nuun/InboxView.swift) | «Traer N de M4» junto a «Preparar lote», sólo si esa Mac está en la red y tiene algo. Abre ahí mismo la lista de §8; cada sesión se trae con su propio plan |
 | Nombre | Equipos y Ajustes | Un solo nombre por equipo en la cuenta y en su Mac; el agente los iguala |
 
-**Falta:** la prueba entre las dos Macs, «Mover» que libere el original (E3) y elegir en Ingreso grabaciones de las dos Macs en un mismo lote.
+**Falta:** traer una grabación real entre las dos Macs (ya se conectan y leen lo que ofrece la otra), «Mover» que libere el original (E3) y elegir en Ingreso grabaciones de las dos Macs en un mismo lote.
