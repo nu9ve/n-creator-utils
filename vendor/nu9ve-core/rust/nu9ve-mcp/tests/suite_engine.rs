@@ -1,7 +1,7 @@
 //! The agent as the `suite` engine, seen through `nu9ve mcp`: two QA machines share an exchange folder,
 //! the M2 has a fake engine with a catalog, the M1 serves its agent, and an MCP client asks the M1.
 //! The fake app takes its name and catalog from data/data-examples-v1.json, so this file names none.
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
 mod common;
 

@@ -1,5 +1,5 @@
-//! The agent as the `suite` engine (nu9ve-agent-v1 §5): a private socket that serves nu9ve-engine-v1
-//! frames, registered in the engine registry with `devices_v1`, `exchange_v1` and `mcp_tools_v1`, and
+//! The agent as the `suite` engine (nu9ve-agent-v1 §5): a private socket, or a named pipe on Windows, that
+//! serves nu9ve-engine-v1 frames, registered in the engine registry with `devices_v1`, `exchange_v1` and `mcp_tools_v1`, and
 //! `lights_v1` when it serves lights (nu9ve-lights-v1 §8). Each connection is served on its own thread, so
 //! a `lights_events` that waits does not hold the others.
 //! `nu9ve mcp` shows its tools as `suite_*`; an app calls the same methods by their names.
@@ -440,7 +440,9 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
         }
     } else if super::cloud::owns(method) {
         match super::cloud::Service::find(&a.dir, a.device_id()) {
-            Some(cloud) => cloud.method(method, args),
+            Some(cloud) => cloud
+                .with_link(super::link::Link::of(a))
+                .method(method, args),
             None => Err(RpcError::new(
                 "unknown_method",
                 "This agent has no cloud module.",
@@ -481,6 +483,13 @@ fn dispatch(
             ));
         };
         let out = super::link::method(link, request.method, request.params)?;
+        // Connected again: the next pass takes its key from the account.
+        if request.method == "link_account"
+            && request.params.contains_key("enabled")
+            && let Some(cloud) = cloud
+        {
+            cloud.ask();
+        }
         if request.method == "link_sync" {
             let a = agent
                 .lock()
@@ -570,17 +579,29 @@ fn dispatch(
     }
 }
 
-/// The engine while it serves: unregistered and its socket removed when dropped.
+/// The engine while it serves. Dropped, it leaves the registry first and then stops listening.
 pub(super) struct Engine {
     _registration: nu9ve_ipc::Registration,
-    socket: PathBuf,
+    _listening: Listening,
 }
 
-impl Drop for Engine {
+/// The engine's socket, removed when dropped.
+#[cfg(unix)]
+struct Listening(PathBuf);
+
+#[cfg(unix)]
+impl Drop for Listening {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.socket);
+        let _ = fs::remove_file(&self.0);
     }
 }
+
+/// The engine's named pipe; dropping it stops accepting.
+#[cfg(windows)]
+struct Listening(#[allow(dead_code)] nu9ve_ipc::pipe::Server);
+
+#[cfg(not(any(unix, windows)))]
+struct Listening;
 
 fn native(lights: bool, cloud: bool, link: bool) -> Vec<&'static str> {
     let mut all = vec!["engine_shutdown", "mcp_tools", "mcp_call"];
@@ -600,7 +621,8 @@ fn native(lights: bool, cloud: bool, link: bool) -> Vec<&'static str> {
     all
 }
 
-/// At most this many connections are served at once; more wait in the listener's queue.
+/// At most this many connections are served at once; on Unix more wait in the listener's queue, on Windows
+/// the pipe closes them.
 const MAX_CONNECTIONS: usize = 32;
 
 /// A socket path must fit in `sun_path` (104 bytes on macOS). The agent folder's socket when it fits;
@@ -638,8 +660,118 @@ pub(super) fn socket_named(dir: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(short.join(name))
 }
 
-/// §5: serves the socket and registers as `suite`. Without a registry folder it serves nothing.
+/// What a connection needs to answer, the same on every system.
+struct Served {
+    agent: Arc<Mutex<Agent>>,
+    stopper: Stopper,
+    lights: Option<Arc<super::lights::Service>>,
+    models: Option<Arc<super::models::Service>>,
+    cloud: Option<Arc<super::cloud::Service>>,
+    link: Option<Arc<super::link::Link>>,
+    methods: Vec<&'static str>,
+    capabilities: Vec<&'static str>,
+    extra: Map<String, Value>,
+}
+
+impl Served {
+    fn info(&self) -> nu9ve_engine::EngineInfo<'_> {
+        nu9ve_engine::EngineInfo {
+            protocol: PROTOCOL,
+            version: install::VERSION,
+            capabilities: &self.capabilities,
+            ported: &[],
+            native: &self.methods,
+            extra: self.extra.clone(),
+        }
+    }
+
+    fn dispatch(&self, request: Request<'_>) -> Result<Reply, RpcError> {
+        dispatch(
+            &self.agent,
+            self.lights.as_deref(),
+            self.models.as_deref(),
+            self.cloud.as_deref(),
+            self.link.as_deref(),
+            self.stopper,
+            request,
+        )
+    }
+}
+
+/// Serves `suite.sock` of the agent folder, each connection on its own thread.
 #[cfg(unix)]
+fn listen(dir: &Path, served: Arc<Served>) -> io::Result<(nu9ve_ipc::Transport, Listening)> {
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let socket = socket_path(dir)?;
+    // The serve lock is held: a socket left here is from an agent that did not stop in order.
+    let _ = fs::remove_file(&socket);
+    let listener = UnixListener::bind(&socket)
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", socket.display())))?;
+    let listening = Listening(socket.clone());
+    fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
+    std::thread::spawn(move || {
+        let active = Arc::new(AtomicUsize::new(0));
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { continue };
+            let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(10)));
+            let Ok(reader) = stream.try_clone() else {
+                continue;
+            };
+            let served = served.clone();
+            let serve = move || {
+                let _ = nu9ve_engine::serve_frames(
+                    io::BufReader::new(reader),
+                    &stream,
+                    served.info(),
+                    |r| served.dispatch(r),
+                );
+            };
+            if active.fetch_add(1, Ordering::SeqCst) < MAX_CONNECTIONS {
+                let done = active.clone();
+                let spawned = std::thread::Builder::new()
+                    .name("nu9ve suite connection".into())
+                    .spawn(move || {
+                        serve();
+                        done.fetch_sub(1, Ordering::SeqCst);
+                    });
+                if spawned.is_err() {
+                    active.fetch_sub(1, Ordering::SeqCst);
+                }
+            } else {
+                active.fetch_sub(1, Ordering::SeqCst);
+                serve();
+            }
+        }
+    });
+    Ok((nu9ve_ipc::Transport::Unix { path: socket }, listening))
+}
+
+/// Serves a named pipe with a new name on every start (engine §9), which only the registry record gives.
+/// Stopping waits a moment for the replies going out, `engine_shutdown`'s among them, and not for a call
+/// to a model or a wait for events: those end with the process, as on Unix.
+#[cfg(windows)]
+fn listen(_: &Path, served: Arc<Served>) -> io::Result<(nu9ve_ipc::Transport, Listening)> {
+    let options = nu9ve_ipc::pipe::Options {
+        max_clients: MAX_CONNECTIONS,
+        stop_wait: Some(std::time::Duration::from_secs(2)),
+    };
+    let server =
+        nu9ve_ipc::pipe::Server::start_with("nu9ve-suite", options, move |frame: &[u8]| {
+            nu9ve_engine::respond(frame, served.info(), |r| served.dispatch(r))
+        })
+        .map_err(|e| io::Error::other(e.to_string()))?;
+    let name = server.name().to_owned();
+    Ok((nu9ve_ipc::Transport::Pipe { name }, Listening(server)))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn listen(_: &Path, _: Arc<Served>) -> io::Result<(nu9ve_ipc::Transport, Listening)> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// §5: serves the engine and registers as `suite`. Without a registry folder it serves nothing.
 pub(super) fn start(
     agent: Arc<Mutex<Agent>>,
     stopper: Stopper,
@@ -649,8 +781,6 @@ pub(super) fn start(
     cloud: Option<Arc<super::cloud::Service>>,
     link: Option<(Arc<super::link::Link>, Option<PathBuf>, u16)>,
 ) -> io::Result<Option<Engine>> {
-    use std::os::unix::fs::PermissionsExt;
-    use std::os::unix::net::UnixListener;
     let Some(registry) = nu9ve_ipc::default_dir() else {
         log("no engine registry folder: the suite engine is not served");
         return Ok(None);
@@ -660,21 +790,6 @@ pub(super) fn start(
         .map_err(|_| io::Error::other("agent lock"))?
         .dir
         .clone();
-    let socket = socket_path(&dir)?;
-    // The serve lock is held: a socket left here is from an agent that did not stop in order.
-    let _ = fs::remove_file(&socket);
-    let listener = match UnixListener::bind(&socket) {
-        Ok(listener) => listener,
-        Err(e) => {
-            // Without its engine the agent still publishes and reads; apps see it as not running.
-            log(&format!(
-                "cannot serve {}: {e}; the suite engine is not served",
-                socket.display()
-            ));
-            return Ok(None);
-        }
-    };
-    fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
     let mut capabilities: Vec<&'static str> = CAPABILITIES.to_vec();
     let mut extra = Map::new();
     if let Some(socket) = &surface {
@@ -701,105 +816,44 @@ pub(super) fn start(
             serde_json::json!({"socket": socket.as_ref().map(|s| s.to_string_lossy()), "port": port}),
         );
     }
-    let link = link.map(|(l, _, _)| l);
+    let announced = capabilities.iter().map(|c| (*c).to_owned()).collect();
+    let served = Arc::new(Served {
+        methods: native(lights.is_some(), cloud.is_some(), link.is_some()),
+        agent,
+        stopper,
+        lights,
+        models,
+        cloud,
+        link: link.map(|(l, _, _)| l),
+        capabilities,
+        extra,
+    });
+    let (transport, listening) = match listen(&dir, served) {
+        Ok(listening) => listening,
+        Err(e) => {
+            // Without its engine the agent still publishes and reads; apps see it as not running.
+            log(&format!("cannot serve the suite engine: {e}"));
+            return Ok(None);
+        }
+    };
     let record = nu9ve_ipc::Record::for_current_process(
         APP,
         install::VERSION,
-        nu9ve_ipc::Transport::Unix {
-            path: socket.clone(),
-        },
+        transport,
         nu9ve_ipc::EngineRef {
             contract: nu9ve_engine::CONTRACT.into(),
             protocol: PROTOCOL.into(),
             engine: "rust".into(),
             version: install::VERSION.into(),
         },
-        capabilities.iter().map(|c| (*c).to_owned()).collect(),
+        announced,
     )?;
-    let shared = agent.clone();
-    let capabilities: Arc<Vec<&'static str>> = Arc::new(capabilities);
-    std::thread::spawn(move || {
-        let methods: Arc<Vec<&'static str>> =
-            Arc::new(native(lights.is_some(), cloud.is_some(), link.is_some()));
-        let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(10)));
-            let Ok(reader) = stream.try_clone() else {
-                continue;
-            };
-            let (agent, lights, models, cloud, link, methods, capabilities, extra, active) = (
-                shared.clone(),
-                lights.clone(),
-                models.clone(),
-                cloud.clone(),
-                link.clone(),
-                methods.clone(),
-                capabilities.clone(),
-                extra.clone(),
-                active.clone(),
-            );
-            let serve = move || {
-                let info = nu9ve_engine::EngineInfo {
-                    protocol: PROTOCOL,
-                    version: install::VERSION,
-                    capabilities: &capabilities,
-                    ported: &[],
-                    native: &methods,
-                    extra,
-                };
-                let _ =
-                    nu9ve_engine::serve_frames(io::BufReader::new(reader), &stream, info, |r| {
-                        dispatch(
-                            &agent,
-                            lights.as_deref(),
-                            models.as_deref(),
-                            cloud.as_deref(),
-                            link.as_deref(),
-                            stopper,
-                            r,
-                        )
-                    });
-            };
-            use std::sync::atomic::Ordering;
-            if active.fetch_add(1, Ordering::SeqCst) < MAX_CONNECTIONS {
-                let done = active.clone();
-                let spawned = std::thread::Builder::new()
-                    .name("nu9ve suite connection".into())
-                    .spawn(move || {
-                        serve();
-                        done.fetch_sub(1, Ordering::SeqCst);
-                    });
-                if spawned.is_err() {
-                    active.fetch_sub(1, Ordering::SeqCst);
-                }
-            } else {
-                active.fetch_sub(1, Ordering::SeqCst);
-                serve();
-            }
-        }
-    });
     // Registered only once it accepts connections (registry §5).
     let registration = nu9ve_ipc::Registration::register(&registry, &record)?;
     Ok(Some(Engine {
         _registration: registration,
-        socket,
+        _listening: listening,
     }))
-}
-
-/// Not verified: Windows needs a named pipe server, which this binary does not have yet.
-#[cfg(not(unix))]
-pub(super) fn start(
-    _: Arc<Mutex<Agent>>,
-    _: Stopper,
-    _: Option<PathBuf>,
-    _: Option<Arc<super::lights::Service>>,
-    _: Option<Arc<super::models::Service>>,
-    _: Option<Arc<super::cloud::Service>>,
-    _: Option<(Arc<super::link::Link>, Option<PathBuf>, u16)>,
-) -> io::Result<Option<Engine>> {
-    log("the suite engine has no named pipe on this system yet");
-    Ok(None)
 }
 
 /// §4: asks the agent serving from `dir` to stop by its engine, if it is registered and answers.
@@ -814,9 +868,11 @@ pub(super) fn ask_to_stop(dir: &Path) -> bool {
     else {
         return false;
     };
-    // Only the agent of this folder: its socket is in it.
-    let ours =
-        matches!(&record.transport, nu9ve_ipc::Transport::Unix { path } if path.starts_with(dir));
+    // Only the agent of this folder: its socket is in it, or it holds its serve lock.
+    let ours = match &record.transport {
+        nu9ve_ipc::Transport::Unix { path } => path.starts_with(dir),
+        nu9ve_ipc::Transport::Pipe { .. } => super::serve::running_pid(dir) == Some(record.pid),
+    };
     ours && nu9ve_ipc::request(
         &record,
         "engine_shutdown",

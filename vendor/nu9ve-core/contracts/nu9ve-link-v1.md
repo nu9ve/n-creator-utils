@@ -10,7 +10,7 @@ Estado: **borrador** (2026-12-18). El canal propio entre los agentes de dos máq
 - **No** es un sistema de archivos remoto. Sólo se sirven los archivos de una oferta vigente (§4), nunca «cualquier ruta».
 - **No** escribe, borra ni ejecuta nada en la otra máquina. Pedir trabajo a otra máquina es otro contrato.
 - **No** guarda los bytes. El agente del receptor se los pasa a la app que los pidió (§6); la app escribe, relee y verifica, con sus reglas.
-- **No** empareja. Emparejar sigue siendo lo de [intercambio §4](nu9ve-exchange-v1.md#4-claves-y-confianza); el canal sólo habla con quien ya está emparejado.
+- **No** empareja a un desconocido. El canal sólo habla con quien ya es par: por la cuenta de la suite (§2.1) o emparejado a mano ([intercambio §4](nu9ve-exchange-v1.md#4-claves-y-confianza)).
 - **No** sale de la red local en v1. Otra dirección (Tailscale, una escrita a mano) se usa igual; un relé es otro contrato.
 
 ## 1. Encontrarse
@@ -29,6 +29,21 @@ Estado: **borrador** (2026-12-18). El canal propio entre los agentes de dos máq
 - **Debe:** la lista de emparejados se lee en cada saludo. Quitar a un par corta las conexiones nuevas desde ese momento.
 - La llave de la cuenta de la suite es otra y no entra en el canal.
 
+### 2.1 Pares por la cuenta
+
+Versión menor del 2026-12-22 (agente 0.17.0). Aprobar una máquina en la cuenta de la suite basta para que sea par: la persona no empareja aparte. Cada agente publica su clave del canal como un documento de su máquina ([agente §5.4](nu9ve-agent-v1.md#54-lo-que-publica-esta-máquina-cloud_v1-013)), cerrado con la llave del espacio, así que sólo lo escriben y lo leen los dispositivos aprobados:
+
+```json
+{"contract":"nu9ve-link-key/1","device_id":"…","name":"M4","public_key":"<Ed25519, base64>"}
+```
+
+- **Debe:** el agente lo publica y lee el de las demás máquinas después de cada pasada de la nube ([agente §5.3](nu9ve-agent-v1.md#53-el-espacio-y-las-fuentes-cloud_v1-012)). Sale sin que la persona lo active: es la excepción a «nada se publica por omisión», y se apaga con `link_account`.
+- **Debe:** se acepta un documento sólo si su `device_id` es el de quien lo publicó, su clave es válida y no es ni la de esta máquina ni la de otro par.
+- **Debe:** lo emparejado a mano no se toca, aunque la cuenta diga otra clave.
+- **Debe:** una máquina que ya no está en la cuenta, o que retiró su documento, deja de ser par, y se olvida lo que se aceptó de ella. Salir de la cuenta aquí quita todos los pares por la cuenta. Sin red, sin la llave del espacio o con un documento de un dispositivo activo que no se pudo leer, no cambia nada.
+- **Debe:** una máquina que la persona desconectó aquí (`link_account`, o `unpair`) sigue desconectada aunque siga en la cuenta, hasta que la vuelva a conectar.
+- **Un nombre.** En la misma pasada, el nombre de `device.json` y el de esta máquina en la cuenta quedan iguales: vale el que cambió desde la última vez que coincidieron. La primera vez vale el de aquí, salvo que sea el que la máquina se puso sola ([dispositivo](nu9ve-device-v1.md)); entonces, el de la cuenta.
+
 ## 3. Pedidos (lista cerrada)
 
 Por la conexión TLS viajan **marcos**: 4 bytes de largo big-endian sin signo y el JSON en UTF-8, como los de [motor §1](nu9ve-engine-v1.md#1-transporte). Un pedido es un marco de hasta **1 MiB**; una respuesta, de hasta **17 MiB** (un registro del intercambio puede tener 16 MiB). Un largo de 0 o mayor cierra la conexión. Los pedidos van uno tras otro por la misma conexión.
@@ -45,9 +60,11 @@ Respuesta: `{"ok":true,"data":{…}}` o `{"ok":false,"error":{"code":"…","mess
 | `exchange` | `since`: entero ≥ 0 | Los registros de la carpeta de intercambio **de esa máquina** con `seq` mayor que `since`, en orden de `seq`: `{"device_id","last_seq","items":[{"path","seq","text"}],"more"}` |
 | `offers` | `app` (opcional) | Las ofertas vigentes: `{"offers":[{"app","offer_id","files":[{"path","bytes","modified","sha256"?}],"created_at","expires_at"}]}` |
 | `fetch` | `offer_id`, `path`, `offset` (≥ 0), `length` (opcional, ≥ 0) | Ver §5 |
+| `changed` | — | `{}`. Desde el agente 0.17.0; uno anterior responde `unknown_method` |
 
 - **`exchange`.** `path` es la ruta dentro de `devices/<device_id>/` ([intercambio §1](nu9ve-exchange-v1.md#1-dónde-y-cómo-se-organiza)) y `text`, el registro tal cual (una línea en un `.ndjson`). Una página lleva hasta 8 MiB de `text`, y al menos un registro; `more: true` pide otra con `since` igual al último `seq` recibido. El receptor escribe esos registros en **su** copia de la carpeta (`devices/<emisor>/…`, con temporal y rename), sólo si su `seq` es mayor que el que tiene, y los lee con las reglas de siempre ([intercambio §5](nu9ve-exchange-v1.md#5-escribir-y-leer)). El canal no cambia la confianza: un registro que no verifica es `untrusted` igual que si hubiera llegado por otra vía.
 - **`offers`** nunca lleva la raíz local de una oferta: sólo rutas relativas.
+- **`changed`** dice que las ofertas del que llama cambiaron, y nada más: ni cuáles ni cuántas. El agente lo manda a sus pares alcanzables un segundo después de publicar o retirar ofertas, y varias juntas son un solo aviso. El que lo recibe publica el aviso local de §6; la app decide si vuelve a leer. Nadie pregunta cada cierto tiempo.
 - **Debe:** un `method` que no está en la tabla es `unknown_method`; un parámetro que falta o sobra, `invalid_params`.
 
 ## 4. Ofertas
@@ -96,10 +113,13 @@ Viaja por el socket del motor `suite` del agente ([agente §5](nu9ve-agent-v1.md
 | `link_offer` | `app`, `root`, `files: [{"path","sha256"?}]`, `expires_in` (segundos, opcional) | Publica una oferta (§4). Devuelve la oferta con `bytes` y `modified` de cada archivo. Todo o nada: un archivo que no vale rechaza la oferta y dice cuál |
 | `link_withdraw` | `offer_id` | Retira una oferta |
 | `link_offers` | `app` (opcional) | Las ofertas vigentes de esta máquina, con su raíz |
-| `link_peers` | — | Los dispositivos emparejados, con la dirección por la que se los alcanza (`bonjour`, `manual`) o `null` |
+| `link_peers` | — | Los pares, con la dirección por la que se los alcanza (`bonjour`, `manual`) o `null`, `paired_by` (`account` o `person`) y, si es por la cuenta, su `key_thumbprint` y su `name_untrusted` |
+| `link_account` | `enabled`, `device` (opcionales) | Sin nada, cómo está: `{enabled, peers, off}`. `{enabled}` enciende o apaga los pares por la cuenta en esta máquina; `{device, enabled}` conecta o desconecta una. Encender pide una pasada de la nube |
 | `link_address` | `device`, `address` (`host:puerto`, o `null` para olvidarla) | Recuerda una dirección escrita a mano |
 | `link_remote` | `device`, `app` (opcional) | `hello` y `offers` de ese par, en un solo paso |
 | `link_sync` | `device` (opcional) | Trae ahora el `exchange` de ese par, o de todos los alcanzables, y lo lee |
+
+**Aviso local:** `app.nu9ve.link.changed`, por `DistributedNotificationCenter`, sin objeto ni datos: lo que ofrecen los pares, o cuáles están aquí, pudo cambiar. Sale al recibir `changed`, al aparecer o irse un par en Bonjour, al cambiar los pares por la cuenta, al despertar y al cambiar de red. Puede repetirse o perderse: la app relee también al abrir. En QA no se publica.
 
 Los bytes no caben en un marco del motor (1 MiB), así que **la entrega va por un socket local del canal**, que el `engine_info` del motor `suite` da en `link.socket`, junto al puerto en `link.port`. Es Unix, `0600`, y el agente atiende sólo a procesos del mismo usuario (`getpeereid`). Por él:
 
@@ -133,7 +153,7 @@ Los bytes no caben en un marco del motor (1 MiB), así que **la entrega va por u
 ## 9. Sistemas
 
 - **macOS:** Bonjour con `DNSServiceRegister` y `DNSServiceBrowse` del sistema. Al anunciar y conectar, macOS pide una vez el permiso de **Red local**; al aceptar conexiones entrantes, el cortafuegos puede preguntar una vez si el agente está firmado.
-- **Windows:** el mismo canal y el mismo puerto; Bonjour con `DnsServiceRegister` y `DnsServiceBrowse` de Windows 10 o más nuevo, y el cortafuegos de Windows pide permiso para el puerto la primera vez. El socket local del §6 es un named pipe. **Sin probar:** espera a tener el PC.
+- **Windows:** el mismo canal y el mismo puerto; Bonjour con `DnsServiceRegister` y `DnsServiceBrowse` de Windows 10 o más nuevo, y el cortafuegos de Windows pide permiso para el puerto la primera vez. El socket local del §6 es un named pipe. **Sin implementar:** el named pipe y `DnsService`.
 
 ## 10. Ejemplos
 
@@ -141,5 +161,5 @@ Los bytes no caben en un marco del motor (1 MiB), así que **la entrega va por u
 
 ## 11. Decisiones abiertas
 
-1. **Emparejar por el canal.** Hoy se empareja leyendo `device.json` del otro en la carpeta de intercambio. Sin carpeta compartida hace falta otra vía (escribir la huella y aceptar la primera conexión que la presente, o la cuenta de la suite).
-2. **Windows** (§9): por probar.
+1. **Emparejar por el canal, sin cuenta.** Sin la cuenta (§2.1) se empareja leyendo `device.json` del otro en la carpeta de intercambio. Sin carpeta compartida haría falta escribir la huella y aceptar la primera conexión que la presente.
+2. **Windows** (§9): el agente escucha y ofrece por el motor `suite`; faltan el named pipe del §6 (`engine_info.link.socket` es `null`), `DnsService` y probarlo entre máquinas.

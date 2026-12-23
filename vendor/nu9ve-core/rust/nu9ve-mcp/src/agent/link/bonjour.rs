@@ -155,6 +155,9 @@ fn txt_get(txt: &[u8], key: &str) -> Option<String> {
     None
 }
 
+/// An announced service: its name (the `device_id`), the interface and the domain.
+type Announced = (String, u32, String);
+
 /// The registration (kept while the agent serves) and the browsing thread (stops with `stop`).
 pub(super) struct Bonjour {
     _registered: Ref,
@@ -170,18 +173,19 @@ unsafe extern "C" fn on_browse(
     domain: *const c_char,
     context: *mut c_void,
 ) {
-    if error != NO_ERROR || flags & FLAGS_ADD == 0 || name.is_null() || domain.is_null() {
+    if error != NO_ERROR || name.is_null() || domain.is_null() {
         return;
     }
     // SAFETY: the context is the Vec the browsing thread passed, alive during DNSServiceProcessResult;
     // the strings are valid C strings for the call.
     unsafe {
-        let found = &mut *context.cast::<Vec<(String, u32, String)>>();
-        found.push((
+        let found = &mut *context.cast::<Vec<(bool, Announced)>>();
+        let service = (
             CStr::from_ptr(name).to_string_lossy().into_owned(),
             interface,
             CStr::from_ptr(domain).to_string_lossy().into_owned(),
-        ));
+        );
+        found.push((flags & FLAGS_ADD != 0, service));
     }
 }
 
@@ -247,21 +251,21 @@ fn resolve(name: &str, interface: u32, domain: &str) -> Option<(String, u16, Vec
     got
 }
 
-/// A device found: kept if it is paired and announces the fingerprint paired for it.
-fn found(link: &Link, name: &str, interface: u32, domain: &str) {
+/// A device found: kept if it is paired and announces the fingerprint paired for it. Whether it is that device.
+fn found(link: &Link, name: &str, interface: u32, domain: &str) -> bool {
     if name == link.device_id || !super::device_like(name) {
-        return;
+        return false;
     }
     let Some(key) = tls::paired(&link.dir).get(name).copied() else {
-        return;
+        return false;
     };
     let Some((host, port, txt)) = resolve(name, interface, domain) else {
-        return;
+        return false;
     };
     if txt_get(&txt, "id").as_deref() != Some(name)
         || txt_get(&txt, "fp") != Some(nu9ve_exchange::fingerprint(&key))
     {
-        return;
+        return false;
     }
     let address = format!("{host}:{port}");
     let path = link.file("seen.json");
@@ -276,6 +280,7 @@ fn found(link: &Link, name: &str, interface: u32, domain: &str) {
     if let Ok(true) = saved {
         log(&format!("link: {name} is at {address}"));
     }
+    true
 }
 
 impl Bonjour {
@@ -321,11 +326,21 @@ impl Bonjour {
     }
 }
 
+/// When the list of pairs was last written.
+fn pairs_at(link: &Link) -> Option<std::time::SystemTime> {
+    std::fs::metadata(link.dir.join("paired.json"))
+        .and_then(|m| m.modified())
+        .ok()
+}
+
 fn browse(link: &Link, stop: &AtomicBool) {
     let Ok(kind) = CString::new(nu9ve_link::SERVICE) else {
         return;
     };
-    let mut batch: Box<Vec<(String, u32, String)>> = Box::default();
+    let mut batch: Box<Vec<(bool, Announced)>> = Box::default();
+    // The services announced now: one seen before its device was paired is looked at again when the pairs change.
+    let mut here: Vec<Announced> = Vec::new();
+    let mut pairs = pairs_at(link);
     let mut sd: ServiceRef = std::ptr::null_mut();
     // SAFETY: a valid C string, an out pointer, and a boxed context that outlives the reference.
     let error = unsafe {
@@ -336,7 +351,7 @@ fn browse(link: &Link, stop: &AtomicBool) {
             kind.as_ptr(),
             std::ptr::null(),
             on_browse,
-            (&mut *batch as *mut Vec<(String, u32, String)>).cast(),
+            (&mut *batch as *mut Vec<(bool, Announced)>).cast(),
         )
     };
     if error != NO_ERROR {
@@ -345,11 +360,34 @@ fn browse(link: &Link, stop: &AtomicBool) {
     }
     let sd = Ref(sd);
     while !stop.load(Ordering::SeqCst) {
-        if !sd.process(1000) {
-            continue;
+        let some = sd.process(1000);
+        let now = pairs_at(link);
+        let mut look = Vec::new();
+        if now != pairs {
+            pairs = now;
+            look.clone_from(&here);
         }
-        for (name, interface, domain) in std::mem::take(&mut *batch) {
-            found(link, &name, interface, &domain);
+        let mut tell = false;
+        if some {
+            for (added, service) in std::mem::take(&mut *batch) {
+                here.retain(|s| *s != service);
+                if added {
+                    here.push(service.clone());
+                    if !look.contains(&service) {
+                        look.push(service);
+                    }
+                } else {
+                    // A peer went away (its last interface): the apps read it as not here.
+                    tell |= !here.iter().any(|s| s.0 == service.0)
+                        && tls::paired(&link.dir).contains_key(&service.0);
+                }
+            }
+        }
+        for (name, interface, domain) in look {
+            tell |= found(link, &name, interface, &domain);
+        }
+        if tell {
+            link.notice();
         }
     }
     drop(sd);

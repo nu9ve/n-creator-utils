@@ -1,7 +1,7 @@
 //! nu9ve-lights-v1 in the agent, with the fake protocol of QA (`NU9VE_QA_LIGHTS`): the suite engine
 //! announces `lights_v1`, serves the inventory and its events, the library, and the same through
 //! `nu9ve mcp` with each tool's level.
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
 use nu9ve_ipc::Record;
 use serde_json::{Value, json};

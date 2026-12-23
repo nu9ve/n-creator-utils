@@ -4,7 +4,7 @@
 #
 #   1. Swift under swift/Sources imports only Apple's frameworks and the package's own
 #      targets. An app's module (FractosCore, NuunKit…) is rejected without naming it here.
-#   2. No code file under rust/, swift/, windows/ (NSIS scripts included) or python/ names an app
+#   2. No code file under rust/, swift/, windows/ (NSIS scripts included), python/, kotlin/ or ts/ names an app
 #      of the suite, not even in a comment. Apps pass their names as parameters (ShellWindowHost(frameAutosavePrefix:),
 #      Storage.Configure).
 #
@@ -22,7 +22,7 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # Bash 3.2 (macOS) with set -u rejects an empty array, so the arguments are counted, never the array.
 if [[ $# -eq 0 ]]; then
     cd -- "${root}"
-    folders=(rust swift windows python)
+    folders=(rust swift windows python kotlin ts)
 else
     folders=("$@")
 fi
@@ -59,7 +59,7 @@ apps='fractos|nuun|nüün|n-creator-utils|nove|curado|kyu|soundbender|soundshop|
 code_files=()
 while IFS= read -r f; do
     code_files+=("${f}")
-done < <(find "${folders[@]}" -type f \( -name '*.swift' -o -name '*.rs' -o -name '*.py' -o -name '*.cs' -o -name '*.xaml' -o -name '*.csproj' -o -name 'Cargo.toml' -o -name '*.nsh' -o -name '*.nsi' \) -not -path '*/.build/*' -not -path '*/target/*' -not -path '*/bin/*' -not -path '*/obj/*' 2>/dev/null)
+done < <(find "${folders[@]}" -type f \( -name '*.swift' -o -name '*.rs' -o -name '*.py' -o -name '*.cs' -o -name '*.xaml' -o -name '*.csproj' -o -name 'Cargo.toml' -o -name '*.nsh' -o -name '*.nsi' -o -name '*.kt' -o -name '*.kts' -o -name '*.ts' \) -not -path '*/.build/*' -not -path '*/target/*' -not -path '*/bin/*' -not -path '*/obj/*' -not -path '*/node_modules/*' 2>/dev/null)
 if [[ ${#code_files[@]} -gt 0 ]]; then
     if grep -nHiE "(^|[^[:alnum:]_])(${apps})([^[:alnum:]_]|\$)" "${code_files[@]}" >&2; then
         fail "the lines above name an app. Take the name as a parameter instead."

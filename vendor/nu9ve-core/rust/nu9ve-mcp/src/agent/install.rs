@@ -277,7 +277,7 @@ fn stop_running(dir: &Path) -> io::Result<bool> {
     };
     // The suite engine's `engine_shutdown` first, if it answers; a signal otherwise.
     if !super::suite::ask_to_stop(dir) {
-        signal_stop(pid)?;
+        signal_stop(dir, pid)?;
     }
     let deadline = Instant::now() + STOP_WAIT;
     while serve::running_pid(dir).is_some() {
@@ -292,7 +292,7 @@ fn stop_running(dir: &Path) -> io::Result<bool> {
 }
 
 #[cfg(unix)]
-fn signal_stop(pid: u32) -> io::Result<()> {
+fn signal_stop(_: &Path, pid: u32) -> io::Result<()> {
     let pid = i32::try_from(pid).map_err(|_| other("pid out of range"))?;
     // SAFETY: kill with a pid read from the lock its holder wrote; no memory is involved.
     if unsafe { libc::kill(pid, libc::SIGTERM) } != 0 {
@@ -301,16 +301,70 @@ fn signal_stop(pid: u32) -> io::Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
-fn signal_stop(pid: u32) -> io::Result<()> {
-    // Not verified: Windows has no SIGTERM; the task is ended, then the process.
-    let _ = std::process::Command::new("schtasks")
-        .args(["/End", "/TN", TASK])
-        .status();
-    let _ = std::process::Command::new("taskkill")
-        .args(["/PID", &pid.to_string()])
-        .status();
+/// Windows has no SIGTERM: an agent that does not answer its engine is ended. Ending its task is not enough,
+/// because that closes only the console host. The pid comes from the holder of the serve lock, and it is
+/// ended only if it runs the binary installed in `dir`: one started from elsewhere is left alone, and the
+/// install says it did not stop.
+#[cfg(windows)]
+fn signal_stop(dir: &Path, pid: u32) -> io::Result<()> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        QueryFullProcessImageNameW, TerminateProcess,
+    };
+    // SAFETY: a plain open by pid; the result is checked below.
+    let process = unsafe {
+        OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+            0,
+            pid,
+        )
+    };
+    if process.is_null() {
+        // It may have ended meanwhile: the caller waits for the lock and says if it did not.
+        return Ok(());
+    }
+    let mut name = vec![0_u16; 32 * 1024];
+    let mut size = name.len() as u32;
+    // SAFETY: an open process and a buffer of `size` UTF-16 units.
+    let named =
+        unsafe { QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut size) } != 0;
+    let image = String::from_utf16_lossy(&name[..if named { size as usize } else { 0 }]);
+    let same = named
+        && matches!(
+            (fs::canonicalize(&image), fs::canonicalize(dir.join(binary_name()))),
+            (Ok(a), Ok(b)) if a == b
+        );
+    // SAFETY: the same open process.
+    let ended = !same || unsafe { TerminateProcess(process, 1) } != 0;
+    let failed = io::Error::last_os_error();
+    // SAFETY: opened above, closed once.
+    unsafe { CloseHandle(process) };
+    if ended { Ok(()) } else { Err(failed) }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn signal_stop(_: &Path, _: u32) -> io::Result<()> {
     Ok(())
+}
+
+/// Windows keeps the binary of a process that is ending for a moment after it lets the serve lock go: a
+/// change to that file is tried again for a while.
+fn when_free<T>(mut change: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let deadline = Instant::now() + STOP_WAIT;
+    loop {
+        match change() {
+            Err(e)
+                if cfg!(windows)
+                    && (e.kind() == io::ErrorKind::PermissionDenied
+                        || e.raw_os_error() == Some(32)) // ERROR_SHARING_VIOLATION
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
 }
 
 /// §1: the system startup of the agent. Never touched in QA.
@@ -361,6 +415,82 @@ mod startup {
         )
     }
 
+    /// The scheduled task: at this user's login, with no administrator, no time limit and also on battery
+    /// (`schtasks /Create /SC ONLOGON` stops it after 72 hours and does not start it on battery). A console
+    /// program would open a window at login, so it runs under a console host without one; its log goes to
+    /// `agent.log` (`--log`). Priority 5, as an app: the default 7 is background CPU and I/O.
+    pub fn task_xml(console_host: &str, binary: &Path, user_sid: &str) -> String {
+        let escape = |text: &str| {
+            text.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+        };
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>nu9ve agent</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>{user}</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{user}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{host}</Command>
+      <Arguments>--headless "{binary}" agent serve --log</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"#,
+            user = escape(user_sid),
+            host = escape(console_host),
+            binary = escape(&binary.to_string_lossy()),
+        )
+    }
+
+    /// Runs `schtasks` in silence: `nu9ve agent` prints only its JSON. Whether it succeeded.
+    #[cfg(windows)]
+    fn schtasks(args: &[&str]) -> io::Result<bool> {
+        Ok(std::process::Command::new(system32("schtasks.exe"))
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()?
+            .success())
+    }
+
+    /// A program of the system by its full path, never one found first elsewhere.
+    #[cfg(windows)]
+    fn system32(name: &str) -> std::path::PathBuf {
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+        Path::new(&root).join("System32").join(name)
+    }
+
     #[cfg(target_os = "macos")]
     fn plist_path() -> io::Result<std::path::PathBuf> {
         let home = std::env::var("HOME").map_err(|_| other("no HOME"))?;
@@ -406,16 +536,13 @@ mod startup {
                 }
             }
         }
+        // The task starts the agent only at login, so an update leaves it: `stop_running` asks the agent.
         #[cfg(windows)]
+        if unregister
+            && !schtasks(&["/Delete", "/TN", TASK, "/F"])?
+            && schtasks(&["/Query", "/TN", TASK])?
         {
-            let _ = std::process::Command::new("schtasks")
-                .args(["/End", "/TN", TASK])
-                .status();
-            if unregister {
-                let _ = std::process::Command::new("schtasks")
-                    .args(["/Delete", "/TN", TASK, "/F"])
-                    .status();
-            }
+            return Err(other("schtasks could not delete the task"));
         }
         #[cfg(not(any(target_os = "macos", windows)))]
         let _ = unregister;
@@ -460,20 +587,35 @@ mod startup {
         }
         #[cfg(windows)]
         {
-            let _ = dir;
-            let run = format!("\"{}\" agent serve", binary.display());
-            let created = std::process::Command::new("schtasks")
-                .args([
-                    "/Create", "/TN", TASK, "/SC", "ONLOGON", "/RL", "LIMITED", "/F", "/TR", &run,
-                ])
-                .status()?
-                .success();
-            if !created {
-                return Err(other("schtasks could not create the task"));
+            let sid = nu9ve_ipc::pipe::current_user_sid()?;
+            let host = system32("conhost.exe");
+            let xml = task_xml(&host.to_string_lossy(), binary, &sid);
+            // schtasks reads UTF-16 with its mark.
+            let bytes: Vec<u8> = std::iter::once(0xFEFF)
+                .chain(xml.encode_utf16())
+                .flat_map(u16::to_le_bytes)
+                .collect();
+            let file = dir.join("task.xml");
+            fs::write(&file, bytes)?;
+            let created = schtasks(&[
+                "/Create",
+                "/TN",
+                TASK,
+                "/XML",
+                &file.to_string_lossy(),
+                "/F",
+            ]);
+            let _ = fs::remove_file(&file);
+            if !created? {
+                return Err(other(
+                    "schtasks could not create the task; the agent is installed but not running",
+                ));
             }
-            let _ = std::process::Command::new("schtasks")
-                .args(["/Run", "/TN", TASK])
-                .status();
+            if !schtasks(&["/Run", "/TN", TASK])? {
+                return Err(other(
+                    "schtasks could not run the task; the agent is installed and starts at the next login",
+                ));
+            }
             Ok("task")
         }
         #[cfg(not(any(target_os = "macos", windows)))]
@@ -484,7 +626,7 @@ mod startup {
     }
 }
 
-pub use startup::plist;
+pub use startup::{plist, task_xml};
 
 /// The first line `<binary> --version` prints.
 fn reported_version(binary: &Path) -> Option<String> {
@@ -762,7 +904,7 @@ pub fn install(installed_by: &str) -> io::Result<Value> {
             return Err(e);
         }
     };
-    if let Err(e) = fs::rename(&temp, &target) {
+    if let Err(e) = when_free(|| fs::rename(&temp, &target)) {
         let _ = fs::remove_file(&temp);
         return Err(e);
     }
@@ -818,7 +960,7 @@ pub fn uninstall() -> io::Result<Value> {
     let stopped = stop_running(&dir)?;
     let mut removed = Vec::new();
     for name in [binary_name(), "agent.json"] {
-        match fs::remove_file(dir.join(name)) {
+        match when_free(|| fs::remove_file(dir.join(name))) {
             Ok(()) => removed.push(name),
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(e),
@@ -889,6 +1031,30 @@ mod tests {
                 pair(&case["bundled"]),
             );
             assert_eq!(got.id(), case["state"], "{}", case["name"]);
+        }
+    }
+
+    #[test]
+    fn the_task_starts_for_this_user_only_with_no_window_and_no_limit() {
+        let xml = task_xml(
+            r"C:\Windows\System32\conhost.exe",
+            Path::new(r"C:\Users\A & B\AppData\Local\nu9ve\agent\nu9ve.exe"),
+            "S-1-5-21-1-2-3-1001",
+        );
+        assert_eq!(
+            xml.matches("<UserId>S-1-5-21-1-2-3-1001</UserId>").count(),
+            2
+        );
+        assert!(xml.contains(
+            r#"<Arguments>--headless "C:\Users\A &amp; B\AppData\Local\nu9ve\agent\nu9ve.exe" agent serve --log</Arguments>"#
+        ));
+        for set in [
+            "<RunLevel>LeastPrivilege</RunLevel>",
+            "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>",
+            "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>",
+            "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>",
+        ] {
+            assert!(xml.contains(set), "{set}");
         }
     }
 

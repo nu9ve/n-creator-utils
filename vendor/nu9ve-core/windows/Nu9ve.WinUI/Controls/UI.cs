@@ -143,9 +143,17 @@ public static class UI
         return bar;
     }
 
-    /// <summary>A badge (project, state). Text in ink on accentSoft keeps 7:1 (theme §2).</summary>
-    public static NuSurface Badge(string text, SurfaceKind kind = SurfaceKind.PillSelected) =>
-        new() { Kind = kind, Padding = new Thickness(8, 2, 8, 2), Child = Text(text, TextRole.Label, 12), HorizontalAlignment = HorizontalAlignment.Left };
+    /// <summary>
+    /// A badge (project, state). A selected one takes its text color from its surface, as a button does: in Terminal,
+    /// Gothic and Macintosh it is filled, and <c>muted</c> does not read on it.
+    /// </summary>
+    public static NuSurface Badge(string text, SurfaceKind kind = SurfaceKind.PillSelected)
+    {
+        var label = Text(text, TextRole.Label, 12);
+        if (kind == SurfaceKind.PillSelected && !Theme.HighContrast)
+            label.Foreground = ThemeService.NewBrush(SurfaceChrome.For(Theme.Roles, kind).Foreground);
+        return new() { Kind = kind, Padding = new Thickness(8, 2, 8, 2), Child = label, HorizontalAlignment = HorizontalAlignment.Left };
+    }
 
     public static Grid Columns(params (UIElement Element, GridLength Width)[] cells)
     {

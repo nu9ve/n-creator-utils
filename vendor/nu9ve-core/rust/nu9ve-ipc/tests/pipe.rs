@@ -1,8 +1,8 @@
 //! The Windows named pipe: one frame per connection, the server pid checked by the client.
 #![cfg(windows)]
 
-use nu9ve_ipc::pipe::{self, Server};
-use std::time::Duration;
+use nu9ve_ipc::pipe::{self, Options, Server};
+use std::time::{Duration, Instant};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -90,4 +90,34 @@ fn bad_names_and_requests_are_refused_before_connecting() {
     let error = pipe::call(r"\\.\pipe\nu9ve-ipc-test-missing", me, b"{}", TIMEOUT).unwrap_err();
     assert_eq!(error.code, "engine_unavailable");
     assert!(Server::start("bad name", |_: &[u8]| Vec::new()).is_err());
+}
+
+#[test]
+fn a_bounded_stop_does_not_wait_for_a_long_request() {
+    let options = Options {
+        max_clients: 1,
+        stop_wait: Some(Duration::from_millis(200)),
+    };
+    let (started, running) = std::sync::mpsc::channel();
+    let server = Server::start_with("nu9ve-ipc-test", options, move |request: &[u8]| {
+        let _ = started.send(());
+        std::thread::sleep(Duration::from_secs(4));
+        request.to_vec()
+    })
+    .expect("server");
+    let name = server.name().to_owned();
+    let me = std::process::id();
+    let slow = {
+        let name = name.clone();
+        std::thread::spawn(move || pipe::call(&name, me, b"{}", Duration::from_secs(10)))
+    };
+    running.recv_timeout(TIMEOUT).expect("the first request");
+    // One client at a time: the second is closed at once.
+    let error = pipe::call(&name, me, b"{}", TIMEOUT).unwrap_err();
+    assert_eq!(error.code, "connection_lost");
+    let asked = Instant::now();
+    server.stop();
+    assert!(asked.elapsed() < Duration::from_secs(2));
+    // The request in flight still answers while the process lives.
+    assert_eq!(slow.join().expect("client").expect("reply"), b"{}");
 }

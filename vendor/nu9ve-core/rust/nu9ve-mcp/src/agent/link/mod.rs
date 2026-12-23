@@ -6,8 +6,10 @@
 //!
 //! Files in the agent folder, under `link/`: `offers.json` (this machine's offers, with their roots),
 //! `addresses.json` (addresses the person wrote), `seen.json` (addresses Bonjour found), `since.json` (the
-//! last exchange `seq` taken from each peer) and `listen.json` (the port served now).
+//! last exchange `seq` taken from each peer), `account.json` (the peers by the account, [`account`]) and
+//! `listen.json` (the port served now).
 
+pub(super) mod account;
 #[cfg(target_os = "macos")]
 mod bonjour;
 mod tls;
@@ -24,11 +26,11 @@ use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 pub(super) const CAPABILITY: &str = "link_v1";
-pub(super) const METHODS: [&str; 7] = [
+pub(super) const METHODS: [&str; 8] = [
     "link_offer",
     "link_withdraw",
     "link_offers",
@@ -36,9 +38,14 @@ pub(super) const METHODS: [&str; 7] = [
     "link_address",
     "link_remote",
     "link_sync",
+    "link_account",
 ];
 
 const CONNECT: Duration = Duration::from_secs(4);
+/// The offers of an app come one after another: the peers hear of them once, when they settle.
+const SETTLE: Duration = Duration::from_secs(1);
+/// The local notice of §6: what the paired machines offer, or which of them are here, may have changed. No data.
+const NOTICE: &str = "app.nu9ve.link.changed";
 /// Pages of one `exchange` pull, at most: 64 × 8 MiB.
 const MAX_PAGES: usize = 64;
 
@@ -65,6 +72,38 @@ pub(super) struct Link {
     device_file: PathBuf,
     secret: [u8; 32],
     public: [u8; 32],
+    changed: Changed,
+}
+
+/// Raised when this machine's offers change; the serving agent's thread tells the peers (§3 `changed`).
+#[derive(Default)]
+struct Changed {
+    raised: Mutex<bool>,
+    wake: Condvar,
+}
+
+impl Changed {
+    fn raise(&self) {
+        if let Ok(mut raised) = self.raised.lock() {
+            *raised = true;
+        }
+        self.wake.notify_all();
+    }
+
+    /// Waits for a change and lowers it. `false` when the service stopped.
+    fn wait(&self, stop: &AtomicBool) -> bool {
+        let Ok(raised) = self.raised.lock() else {
+            return false;
+        };
+        let Ok(mut raised) = self
+            .wake
+            .wait_while(raised, |r| !*r && !stop.load(Ordering::SeqCst))
+        else {
+            return false;
+        };
+        *raised = false;
+        !stop.load(Ordering::SeqCst)
+    }
 }
 
 impl Link {
@@ -75,6 +114,38 @@ impl Link {
             device_file: agent.device_file.clone(),
             secret: agent.key.secret(),
             public: agent.key.public(),
+            changed: Changed::default(),
+        }
+    }
+
+    /// Tells the apps of this machine to read the peers again. In QA it is counted in a file instead: the notice
+    /// would reach the person's own apps.
+    pub(super) fn notice(&self) {
+        if super::qa() {
+            let path = self.file("notices.qa.json");
+            let n = read_json(&path).ok().flatten().and_then(|v| v.as_u64());
+            let _ = write_json(&path, &json!(n.unwrap_or(0) + 1));
+            return;
+        }
+        super::sync::post(NOTICE);
+    }
+
+    /// §3 `changed` to every paired machine with an address. One that is away hears nothing: its agent gives the
+    /// notice itself when it wakes or comes back to the network.
+    fn tell_peers(&self) {
+        for id in tls::paired(&self.dir).into_keys() {
+            if self.address_of(&id).is_none() {
+                continue;
+            }
+            let told = self
+                .connect(&id)
+                .and_then(|mut s| Self::ask(&mut s, &json!({"v": 1, "method": "changed"})));
+            // `unknown_method` is an agent from before; the others, a machine that is not here now.
+            if let Err(e) = told
+                && !matches!(e.code, "unreachable" | "unknown_method")
+            {
+                log(&format!("link: notice to {id}: {e}"));
+            }
         }
     }
 
@@ -190,6 +261,7 @@ impl Link {
             write_json(&self.file("offers.json"), &json!({"offers": all}))
         })
         .map_err(failed)?;
+        self.changed.raise();
         Ok(offer)
     }
 
@@ -206,6 +278,9 @@ impl Link {
             Ok(before != all.len())
         })
         .map_err(failed)?;
+        if removed {
+            self.changed.raise();
+        }
         Ok(json!({"offer_id": id, "withdrawn": removed}))
     }
 
@@ -276,13 +351,18 @@ impl Link {
     fn peers(&self) -> Value {
         let mut ids: Vec<String> = tls::paired(&self.dir).into_keys().collect();
         ids.sort();
+        let account = account::known(&self.dir);
         let list: Vec<Value> = ids
             .iter()
             .map(|id| {
                 let (address, source) = self
                     .address_of(id)
                     .map_or((Value::Null, Value::Null), |(a, s)| (json!(a), json!(s)));
-                json!({"device_id": id, "address": address, "source": source})
+                let by = account.get(id);
+                json!({"device_id": id, "address": address, "source": source,
+                    "paired_by": if by.is_some() { "account" } else { "person" },
+                    "key_thumbprint": by.map_or(Value::Null, |v| v["key_thumbprint"].clone()),
+                    "name_untrusted": by.map_or(Value::Null, |v| v["name"].clone())})
             })
             .collect();
         json!({"peers": list})
@@ -536,6 +616,10 @@ impl Link {
             }
             match request["method"].as_str().unwrap_or_default() {
                 "hello" => write_frame(stream, &frame_ok(self.hello()))?,
+                "changed" => {
+                    self.notice();
+                    write_frame(stream, &frame_ok(json!({})))?;
+                }
                 "offers" => write_frame(
                     stream,
                     &frame_ok(self.offers_shown(request["app"].as_str())),
@@ -720,6 +804,7 @@ pub(super) fn method(
             }
             None => Ok(json!({"pulled": link.pull_all()})),
         },
+        "link_account" => account::method(link, args),
         _ => Err(RpcError::new("unknown_method", "No hay ese método.")),
     }
 }
@@ -740,6 +825,7 @@ pub(super) struct Service {
 impl Drop for Service {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.link.changed.wake.notify_all();
         if let Some(s) = &self.socket {
             let _ = fs::remove_file(s);
         }
@@ -999,6 +1085,21 @@ pub(super) fn start(agent: &Agent) -> Option<Service> {
     };
     #[cfg(not(unix))]
     let socket = None;
+    {
+        let (link, stop) = (link.clone(), stop.clone());
+        let _ = std::thread::Builder::new()
+            .name("nu9ve link notice".into())
+            .spawn(move || {
+                while link.changed.wait(&stop) {
+                    std::thread::sleep(SETTLE);
+                    // What came meanwhile goes in this notice.
+                    if let Ok(mut raised) = link.changed.raised.lock() {
+                        *raised = false;
+                    }
+                    link.tell_peers();
+                }
+            });
+    }
     let _ = write_json(&link.file("listen.json"), &json!({"port": port}));
     log(&format!("link: listening on port {port}"));
     #[cfg(target_os = "macos")]

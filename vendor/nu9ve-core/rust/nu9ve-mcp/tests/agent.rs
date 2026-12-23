@@ -1,9 +1,6 @@
 //! `nu9ve agent` end to end: two QA agents (two machines) share one exchange folder in a temporary
 //! directory. Nothing touches the person's device, keychain, engines or folders.
-// Los casos que arrancan el agente son de Unix (socket); en Windows sólo compilan los ayudantes.
-#![cfg_attr(not(unix), allow(unused_imports, dead_code))]
 
-#[cfg(unix)]
 mod common;
 
 use serde_json::Value;
@@ -48,12 +45,26 @@ fn mount(machine: &Machine, label: &str) {
     std::fs::rename(staged, machine.volumes().join(label)).unwrap();
 }
 
-fn stop(child: &mut Child) -> std::process::ExitStatus {
-    let status = Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
-        .status()
-        .unwrap();
-    assert!(status.success());
+/// Stops it in order: SIGTERM, or `engine_shutdown` on Windows, which has no signals.
+fn stop(machine: &Machine, child: &mut Child) -> std::process::ExitStatus {
+    if cfg!(windows) {
+        let Ok(Some(nu9ve_ipc::Entry {
+            state: nu9ve_ipc::State::Live(record),
+            ..
+        })) = nu9ve_ipc::read_entry(&machine.engines, "suite")
+        else {
+            panic!("the agent is not registered");
+        };
+        assert_eq!(record.pid, child.id());
+        let wait = nu9ve_ipc::DEFAULT_TIMEOUT;
+        nu9ve_ipc::request(&record, "engine_shutdown", None, None, wait).unwrap();
+    } else {
+        let status = Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         if let Some(status) = child.try_wait().unwrap() {
@@ -262,7 +273,6 @@ fn qa_never_uses_the_persons_device_file() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("NU9VE_DEVICE_FILE"));
 }
 
-#[cfg(unix)]
 #[test]
 fn serve_publishes_on_change_one_agent_per_machine_and_stops_in_order() {
     let tmp = tempfile::tempdir().unwrap();
@@ -299,7 +309,7 @@ fn serve_publishes_on_change_one_agent_per_machine_and_stops_in_order() {
     }));
 
     // SIGTERM stops it in order: exit 0, and the lock is free again.
-    assert!(stop(&mut serve).success());
+    assert!(stop(&m2, &mut serve).success());
     assert!(m2.ok(&["status"])["serving_pid"].is_null());
 }
 
@@ -355,7 +365,6 @@ fn state_in_qa_never_sees_the_agent_of_the_person() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn install_update_and_uninstall_in_qa_never_touch_identity_or_startup() {
     let tmp = tempfile::tempdir().unwrap();
@@ -395,7 +404,8 @@ fn install_update_and_uninstall_in_qa_never_touch_identity_or_startup() {
     let installed = run(&["install", "--by", "una-app"]);
     assert_eq!(installed["action"], "install");
     assert_eq!(installed["startup"], "none");
-    let binary = m.agent.join("nu9ve");
+    let binary = m.agent.join(nu9ve_mcp::agent::install::binary_name());
+    #[cfg(unix)]
     assert_eq!(
         (mode(&m.agent), mode(&binary), mode(&agent_json)),
         (0o700, 0o700, 0o600)
@@ -827,12 +837,11 @@ fn a_long_agent_folder_still_serves_the_suite_engine() {
         .to_owned();
     assert!(path.len() < 104, "{path}");
     assert!(!path.starts_with(m.agent.to_str().unwrap()));
-    assert!(stop(&mut serve).success());
+    assert!(stop(&m, &mut serve).success());
     assert!(!record.exists() && !Path::new(&path).exists());
 }
 
 /// The catalog of the export examples (data/export-examples-v1.json): its app's name, and the catalog.
-#[cfg(unix)]
 fn export_catalog() -> (String, Value) {
     let examples: Value = serde_json::from_str(
         &std::fs::read_to_string(
@@ -845,7 +854,6 @@ fn export_catalog() -> (String, Value) {
     (catalog["app"].as_str().unwrap().to_owned(), catalog)
 }
 
-#[cfg(unix)]
 #[test]
 fn two_machines_pull_datasets_their_app_exports() {
     use common::{Exports, fake_engine, ready};
@@ -1048,4 +1056,46 @@ fn two_machines_pull_datasets_their_app_exports() {
             .unwrap()
             .is_empty()
     );
+}
+
+/// An agent that is not in the registry cannot be asked to stop by its engine: it is stopped by its pid.
+/// On Windows only if it runs the installed binary.
+#[test]
+fn an_agent_that_does_not_answer_is_stopped_by_its_pid() {
+    let tmp = tempfile::tempdir().unwrap();
+    let m = Machine::new(tmp.path(), "m1");
+    m.ok(&["init"]);
+    m.ok(&["install"]);
+    let binary = m.agent.join(nu9ve_mcp::agent::install::binary_name());
+    let record = m.engines.join("suite.json");
+    let serve = |program: &Path| {
+        let mut command = Command::new(program);
+        command
+            .args(["agent", "serve"])
+            .env("NU9VE_AGENT_DIR", &m.agent)
+            .env("NU9VE_DEVICE_FILE", &m.device)
+            .env("NU9VE_ENGINES_DIR", &m.engines)
+            .env("NU9VE_VOLUMES_DIR", m.volumes())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let child = command.spawn().unwrap();
+        assert!(eventually(10, || record.exists()));
+        std::fs::remove_file(&record).unwrap();
+        child
+    };
+    if cfg!(windows) {
+        // Another binary holds the lock: it is not ended, and nothing is removed.
+        let mut other = serve(Path::new(env!("CARGO_BIN_EXE_nu9ve")));
+        let refused = m.run(&["uninstall"]).unwrap_err();
+        assert!(refused.contains("did not stop"), "{refused}");
+        assert!(other.try_wait().unwrap().is_none());
+        assert!(binary.exists());
+        other.kill().unwrap();
+        other.wait().unwrap();
+    }
+    let mut ours = serve(&binary);
+    let gone = m.ok(&["uninstall"]);
+    assert_eq!(gone["stopped_running"], true);
+    assert!(eventually(5, || ours.try_wait().unwrap().is_some()));
+    assert!(!binary.exists());
 }

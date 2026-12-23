@@ -567,6 +567,7 @@ fn drive(mut p: Box<dyn Protocol>, key: String, shared: Arc<Shared>, signal: Arc
 }
 
 /// A look's id and its pad color (nu9ve-surface-v1 §12).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // La superficie, que sólo existe en macOS.
 pub type LookColor = (String, Option<String>);
 
 pub struct Service {
@@ -619,7 +620,11 @@ pub fn recording_dir(agent_dir: &Path) -> Option<PathBuf> {
 
 /// While something records, the signal is read again this often too: a producer that dies leaves its
 /// file in `recording`, and no write says so (nu9ve-recording-v1 §4).
+#[cfg(target_os = "macos")]
 const RECORDING_RECHECK: Duration = Duration::from_secs(5);
+/// Where no folder change wakes the thread, how often it reads the signal: how late the light can be.
+#[cfg(not(target_os = "macos"))]
+const RECORDING_POLL: Duration = Duration::from_secs(1);
 
 /// §5: `NU9VE_LIGHTS_DIR` (absolute), or `lights/` beside the agent folder.
 pub fn library_dir(agent_dir: &Path) -> PathBuf {
@@ -709,7 +714,7 @@ impl Service {
 
     /// §6.1: follows the recording signal in `dir` and tells `recording_changed` each time capturing
     /// starts or stops. By kqueue on macOS (nothing polls while nothing records); elsewhere it reads the
-    /// folder every few seconds.
+    /// folder every second.
     fn follow_recording(self: &Arc<Self>, dir: PathBuf) {
         let weak = Arc::downgrade(self);
         let stop = self.stop.clone();
@@ -735,15 +740,24 @@ impl Service {
                         let Some(s) = weak.upgrade() else { return };
                         s.recording_changed(now);
                     }
-                    let limit = capturing.then_some(RECORDING_RECHECK);
+                    #[cfg(target_os = "macos")]
+                    let poll = if capturing {
+                        RECORDING_RECHECK
+                    } else {
+                        Duration::from_secs(2)
+                    };
+                    #[cfg(not(target_os = "macos"))]
+                    let poll = RECORDING_POLL;
                     #[cfg(target_os = "macos")]
                     if let Some(w) = watcher.as_mut() {
-                        if w.wait_for(limit) == super::watch::Wait::Stopped {
+                        if w.wait_for(capturing.then_some(RECORDING_RECHECK))
+                            == super::watch::Wait::Stopped
+                        {
                             return;
                         }
                         continue;
                     }
-                    let until = Instant::now() + limit.unwrap_or(Duration::from_secs(2));
+                    let until = Instant::now() + poll;
                     while Instant::now() < until {
                         if stop.load(Ordering::SeqCst) {
                             return;
@@ -1183,6 +1197,7 @@ impl Service {
 
     /// nu9ve-surface-v1 §12: an app's favorite looks, in order, and every look it can use with its pad
     /// color. `None` for an app name that is not valid.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn look_view(&self, app: &str) -> Option<(Vec<String>, Vec<LookColor>)> {
         let mut args = Map::new();
         args.insert("app".into(), json!(app));

@@ -21,7 +21,7 @@ let package = Package(
     name: "nu9ve-swift",
     platforms: [
         .macOS(.v15),
-        // Only Nu9veBench, Nu9veCommands, Nu9veSealed, Nu9veWords and Nu9veProjects are meant for iOS today; the rest is macOS code compiled empty elsewhere, or untried there.
+        // Only Nu9veBench, Nu9veCommands, Nu9veDrawList, Nu9veSealed, Nu9veWords and Nu9veProjects are meant for iOS today; the rest is macOS code compiled empty elsewhere, or untried there.
         .iOS(.v18)
     ],
     products: [
@@ -36,6 +36,7 @@ let package = Package(
         .library(name: "Nu9veAction", targets: ["Nu9veAction"]),
         .library(name: "Nu9veActionProgress", targets: ["Nu9veActionProgress"]),
         .library(name: "Nu9veMIDI", targets: ["Nu9veMIDI"]),
+        .library(name: "Nu9veDrawList", targets: ["Nu9veDrawList"]),
         .library(name: "Nu9veRecording", targets: ["Nu9veRecording"]),
         .library(name: "Nu9veItems", targets: ["Nu9veItems"]),
         .library(name: "Nu9veSealed", targets: ["Nu9veSealed"]),
@@ -98,6 +99,8 @@ let package = Package(
         // nu9ve-midi in Swift (messages, profiles, detection) plus lights, maps, live reading and CoreMIDI.
         // The profiles of data/midi/ are embedded (scripts/embed-midi-profiles.py), like the crate's include_str!.
         .target(name: "Nu9veMIDI", swiftSettings: strictSettings),
+        // nu9ve-draw-list-v1: a checked list and its two players, CoreGraphics and Metal. macOS and iOS.
+        .target(name: "Nu9veDrawList", swiftSettings: strictSettings),
         // nu9ve-recording-v1: the reader, the producer and a watcher of the recording signal. Foundation, Darwin, os.
         .target(name: "Nu9veRecording", swiftSettings: strictSettings),
         // nu9ve-items-v1: validation, the writer of an app folder, reading folders and the views with annotations.
@@ -199,6 +202,7 @@ let package = Package(
             swiftSettings: strictSettings
         ),
         .testTarget(name: "Nu9veMIDITests", dependencies: ["Nu9veMIDI"], swiftSettings: strictSettings),
+        .testTarget(name: "Nu9veDrawListTests", dependencies: ["Nu9veDrawList", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veRecordingTests", dependencies: ["Nu9veRecording"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veItemsTests", dependencies: ["Nu9veItems", "Nu9veJSON"], swiftSettings: strictSettings),
         .testTarget(name: "Nu9veSealedTests", dependencies: ["Nu9veSealed", "Nu9veJSON"], swiftSettings: strictSettings),

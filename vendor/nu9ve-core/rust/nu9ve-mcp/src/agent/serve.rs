@@ -9,7 +9,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// How often the paired machines are read when nothing wakes the agent before.
@@ -37,12 +37,31 @@ fn every() -> Duration {
         .map_or(EVERY, |s| Duration::from_secs(s.max(1)))
 }
 
+/// `agent.log` of the agent folder, when the startup cannot send stderr there.
+static LOG_FILE: OnceLock<fs::File> = OnceLock::new();
+/// A log this big starts again when the agent does.
+const MAX_LOG: u64 = 1024 * 1024;
+
+/// Sends [`log`] to `agent.log`, for the scheduled task of Windows; on macOS launchd does it.
+pub(super) fn log_to_file() {
+    let Some(dir) = super::agent_dir() else {
+        return;
+    };
+    let path = dir.join("agent.log");
+    if fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG) {
+        let _ = fs::remove_file(&path);
+    }
+    if let Ok(file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = LOG_FILE.set(file);
+    }
+}
+
 pub(super) fn log(message: &str) {
-    let _ = writeln!(
-        io::stderr(),
-        "{} nu9ve agent: {message}",
-        nu9ve_device::now_utc()
-    );
+    let line = format!("{} nu9ve agent: {message}\n", nu9ve_device::now_utc());
+    let _ = match LOG_FILE.get() {
+        Some(mut file) => file.write_all(line.as_bytes()),
+        None => io::stderr().write_all(line.as_bytes()),
+    };
 }
 
 /// Whether launchd started this agent (its LaunchAgent): launchd then starts it again when it fails.
@@ -73,15 +92,27 @@ pub(super) fn restart(reason: &str) -> ! {
 /// The lock that makes this the only agent serving from its folder. Its text says who holds it.
 pub(super) struct ServeLock {
     file: fs::File,
+    #[cfg(windows)]
+    pid: PathBuf,
 }
 
 pub(super) fn lock_path(dir: &Path) -> PathBuf {
     dir.join("serve.lock")
 }
 
+/// Who holds the serve lock. Windows lets nobody else read a locked file, so there the pid goes beside it.
+fn pid_path(dir: &Path) -> PathBuf {
+    if cfg!(windows) {
+        dir.join("serve.pid")
+    } else {
+        lock_path(dir)
+    }
+}
+
 impl ServeLock {
     pub(super) fn take(dir: &Path) -> io::Result<Self> {
         fs::create_dir_all(dir)?;
+        #[cfg_attr(windows, allow(unused_mut))]
         let mut file = fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -91,7 +122,7 @@ impl ServeLock {
         match file.try_lock() {
             Ok(()) => {}
             Err(fs::TryLockError::WouldBlock) => {
-                let holder = fs::read_to_string(lock_path(dir)).unwrap_or_default();
+                let holder = fs::read_to_string(pid_path(dir)).unwrap_or_default();
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
                     format!(
@@ -102,14 +133,26 @@ impl ServeLock {
             }
             Err(fs::TryLockError::Error(e)) => return Err(e),
         }
-        file.set_len(0)?;
-        writeln!(file, "{}", std::process::id())?;
-        Ok(Self { file })
+        #[cfg(windows)]
+        fs::write(pid_path(dir), format!("{}\n", std::process::id()))?;
+        #[cfg(not(windows))]
+        {
+            file.set_len(0)?;
+            writeln!(file, "{}", std::process::id())?;
+        }
+        Ok(Self {
+            file,
+            #[cfg(windows)]
+            pid: pid_path(dir),
+        })
     }
 }
 
 impl Drop for ServeLock {
     fn drop(&mut self) {
+        #[cfg(windows)]
+        let _ = fs::remove_file(&self.pid);
+        #[cfg(not(windows))]
         let _ = self.file.set_len(0);
         let _ = self.file.unlock();
     }
@@ -127,7 +170,7 @@ pub(super) fn running_pid(dir: &Path) -> Option<u32> {
             let _ = file.unlock();
             None
         }
-        Err(_) => fs::read_to_string(lock_path(dir))
+        Err(_) => fs::read_to_string(pid_path(dir))
             .ok()?
             .split_whitespace()
             .next()?
@@ -348,16 +391,19 @@ mod watch {
     }
 }
 
-/// Other systems compare a listing of the folders every two seconds. Not verified on Windows.
+/// Other systems compare a listing of the folders every two seconds; [`Stopper::stop`] wakes them at once.
 #[cfg(not(target_os = "macos"))]
 mod watch {
     use super::{STOP, Wake};
     use std::io;
     use std::path::PathBuf;
     use std::sync::atomic::Ordering;
+    use std::sync::{Condvar, Mutex, PoisonError};
     use std::time::{Duration, Instant, SystemTime};
 
     const POLL: Duration = Duration::from_secs(2);
+    static ASLEEP: Mutex<()> = Mutex::new(());
+    static BELL: Condvar = Condvar::new();
 
     pub struct Watcher {
         paths: Vec<PathBuf>,
@@ -368,9 +414,10 @@ mod watch {
     pub struct Stopper;
 
     impl Stopper {
-        #[cfg_attr(not(unix), allow(dead_code))]
         pub fn stop(self) {
+            let _asleep = ASLEEP.lock().unwrap_or_else(PoisonError::into_inner);
             STOP.store(true, Ordering::SeqCst);
+            BELL.notify_all();
         }
     }
 
@@ -422,7 +469,15 @@ mod watch {
                 if now >= deadline {
                     return Wake::Timeout;
                 }
-                std::thread::sleep(POLL.min(deadline - now));
+                {
+                    let asleep = ASLEEP.lock().unwrap_or_else(PoisonError::into_inner);
+                    if !STOP.load(Ordering::SeqCst) {
+                        let _ = BELL.wait_timeout(asleep, POLL.min(deadline - now));
+                    }
+                }
+                if STOP.load(Ordering::SeqCst) {
+                    return Wake::Stop;
+                }
                 let listing = self.listing();
                 if listing != self.last {
                     self.last = listing;
@@ -590,6 +645,8 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
         std::process::id(),
         if under_launchd() {
             "started by launchd"
+        } else if LOG_FILE.get().is_some() {
+            "started by the scheduled task"
         } else {
             "started by hand"
         }
@@ -607,7 +664,8 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     // nu9ve-usage-v1: model calls and their usage entries, served without the agent's lock.
     let models = super::models::Service::new(&agent.dir, agent.device_id()).map(Arc::new);
     // nu9ve-agent-v1 §5.2: the account, only when the cloud module is beside this binary and trusted.
-    let cloud = super::cloud::Service::find(&agent.dir, agent.device_id()).map(Arc::new);
+    let cloud = super::cloud::Service::find(&agent.dir, agent.device_id())
+        .map(|c| Arc::new(c.with_link(super::link::Link::of(&agent))));
     // §5.3: the passes over the sources of other devices, at start, on wake, when the network comes back, every
     // 15 minutes of use and when an app asks. Stops when dropped, on every way out.
     let _sync = cloud.as_ref().map(super::cloud::Service::start_sync);

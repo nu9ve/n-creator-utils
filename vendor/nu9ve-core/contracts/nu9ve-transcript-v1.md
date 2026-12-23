@@ -1,6 +1,6 @@
 # Transcripción v1
 
-Estado: **borrador** (2026-12-13). Define cómo se guarda lo que dijo una grabación: el texto, las palabras con sus tiempos, los segmentos y los eventos de audio, en un archivo que cualquier app de la suite lee igual, venga de un motor local, de uno en la nube o del sistema. Define también la **forma normal**, que convierte la salida de cualquier motor en algo ordenado y dentro del audio, y las líneas de subtítulos en vivo. La referencia es [`scripts/transcript-examples.py`](../scripts/transcript-examples.py); en Swift, `Nu9veTranscript`. Ejemplos y vectores: [`data/transcript-examples-v1.json`](../data/transcript-examples-v1.json).
+Estado: **borrador** (2026-12-13). Define cómo se guarda lo que dijo una grabación: el texto, las palabras con sus tiempos, los segmentos y los eventos de audio, en un archivo que cualquier app de la suite lee igual, venga de un motor local, de uno en la nube o del sistema. Define también la **forma normal**, que convierte la salida de cualquier motor en algo ordenado y dentro del audio, y las líneas de subtítulos en vivo. La referencia es [`scripts/transcript-examples.py`](../scripts/transcript-examples.py); en Swift, `Nu9veTranscript`; en Kotlin, [`nu9ve-transcript`](../kotlin/README.md). Ejemplos y vectores: [`data/transcript-examples-v1.json`](../data/transcript-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Escritor» es quien guarda una transcripción; «lector», quien la usa.
 

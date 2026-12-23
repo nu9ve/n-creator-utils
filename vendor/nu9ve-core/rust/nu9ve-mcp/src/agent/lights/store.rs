@@ -139,7 +139,12 @@ pub fn secret(dir: &Path, bridge: &str) -> io::Result<Option<Value>> {
             Err(e) => Err(io::Error::other(format!("keychain: {e}"))),
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        let found = super::super::wincred::get(SERVICE, bridge)?;
+        Ok(found.and_then(|bytes| serde_json::from_slice(&bytes).ok()))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (dir, bridge, SERVICE);
         Ok(None)
@@ -169,7 +174,11 @@ pub fn store_secret(dir: &Path, bridge: &str, value: &Value) -> io::Result<()> {
         )
         .map_err(|e| io::Error::other(format!("keychain: {e}")))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        super::super::wincred::set(SERVICE, bridge, value.to_string().as_bytes())
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (dir, bridge, value);
         Err(io::Error::new(

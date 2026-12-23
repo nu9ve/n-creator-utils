@@ -424,6 +424,23 @@
       }
     },
     {
+      "name": "changed",
+      "problem": null,
+      "request": {
+        "method": "changed",
+        "v": 1
+      }
+    },
+    {
+      "name": "changed says nothing else",
+      "problem": "invalid_params",
+      "request": {
+        "app": "media",
+        "method": "changed",
+        "v": 1
+      }
+    },
+    {
       "name": "offers",
       "problem": null,
       "request": {

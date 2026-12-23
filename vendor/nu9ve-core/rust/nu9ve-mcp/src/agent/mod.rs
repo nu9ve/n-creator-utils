@@ -4,16 +4,12 @@
 
 pub mod install;
 // nu9ve-agent-v1 §5.2: the suite account, through the separate module `nu9ve-cloud` when it is installed.
-#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod cloud;
 // nu9ve-link-v1: the channel between the agents of paired machines.
-#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod link;
 // nu9ve-lights-v1: the suite's lights, served by the suite engine.
-#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod lights;
 // nu9ve-usage-v1: calls to language models with the person's own key, and their usage entries.
-#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod models;
 // cloud_v1 0.13 (nu9ve-agent-v1 §5.4): the turn of each document this machine publishes.
 mod publish;
@@ -24,15 +20,18 @@ mod serve;
 // nu9ve-surface-v1: the controller of the whole suite. CoreMIDI, so macOS only for now (§10.4).
 #[cfg(target_os = "macos")]
 pub mod surface;
-// The suite engine serves a Unix socket; Windows has no named pipe server yet (not verified).
-#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
+// The suite engine: a Unix socket, or a named pipe on Windows.
 mod suite;
 mod sync;
-#[cfg_attr(not(unix), allow(dead_code, unused_imports))]
 mod trade;
 // Folder changes by kqueue, for the surface and the lights' recording trigger.
 #[cfg(target_os = "macos")]
 mod watch;
+// The keychain's pair on Windows.
+#[cfg(windows)]
+mod wincred;
+#[cfg(windows)]
+mod winsys;
 
 use nu9ve_exchange::{Key, State};
 use serde_json::{Map, Value, json};
@@ -120,13 +119,14 @@ fn locked<T>(dir: &Path, work: impl FnOnce() -> io::Result<T>) -> io::Result<T> 
     out
 }
 
-/// The key of this device: in QA a file in the agent folder, otherwise the system keychain (§4).
+/// The key of this device: in QA a file in the agent folder, otherwise the system keychain (§4), which on
+/// Windows is the Credential Manager.
 mod keystore {
     use super::*;
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
 
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // El llavero sólo existe en macOS.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     const SERVICE: &str = "xyz.nu9ve.agent";
 
     fn decode(text: &str) -> io::Result<[u8; 32]> {
@@ -159,7 +159,16 @@ mod keystore {
                 Err(e) => Err(other(format!("keychain: {e}"))),
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            match super::wincred::get(SERVICE, device_id)? {
+                Some(bytes) => Ok(Some(Key::from_secret(&decode(&String::from_utf8_lossy(
+                    &bytes,
+                ))?))),
+                None => Ok(None),
+            }
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = device_id;
             Err(other(
@@ -182,7 +191,11 @@ mod keystore {
             security_framework::passwords::set_generic_password(SERVICE, device_id, text.as_bytes())
                 .map_err(|e| other(format!("keychain: {e}")))
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            super::wincred::set(SERVICE, device_id, text.as_bytes())
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = device_id;
             Err(other(
@@ -190,6 +203,10 @@ mod keystore {
             ))
         }
     }
+}
+
+fn state_in(dir: &Path) -> io::Result<Value> {
+    Ok(read_json(&dir.join("state.json"))?.unwrap_or_else(|| json!({"seq": 0, "accepted": {}})))
 }
 
 struct Agent {
@@ -229,8 +246,7 @@ impl Agent {
     }
 
     fn state(&self) -> io::Result<Value> {
-        Ok(read_json(&self.dir.join("state.json"))?
-            .unwrap_or_else(|| json!({"seq": 0, "accepted": {}})))
+        state_in(&self.dir)
     }
 
     fn paired(&self) -> io::Result<HashMap<String, [u8; 32]>> {
@@ -869,10 +885,13 @@ fn pair(agent: &Agent, device_id: &str, given: &str) -> io::Result<Value> {
             "its device.json is not signed by the key it publishes",
         ));
     }
-    let path = agent.dir.join("paired.json");
-    let mut paired = read_json(&path)?.unwrap_or_else(|| json!({}));
-    paired[device_id] = json!(nu9ve_exchange::encode(&public));
-    write_json(&path, &paired)?;
+    locked(&agent.dir, || {
+        link::account::paired_by_hand(&agent.dir, device_id)?;
+        let path = agent.dir.join("paired.json");
+        let mut paired = read_json(&path)?.unwrap_or_else(|| json!({}));
+        paired[device_id] = json!(nu9ve_exchange::encode(&public));
+        write_json(&path, &paired)
+    })?;
     forget(agent, device_id)?;
     Ok(
         json!({"paired": device_id, "name": record["body"]["name"], "fingerprint": nu9ve_exchange::shown(&fingerprint)}),
@@ -881,16 +900,20 @@ fn pair(agent: &Agent, device_id: &str, given: &str) -> io::Result<Value> {
 
 /// What was accepted from a device, forgotten when it is paired again or unpaired: a new key starts over.
 fn forget(agent: &Agent, device_id: &str) -> io::Result<()> {
+    forget_in(&agent.dir, device_id)
+}
+
+fn forget_in(dir: &Path, device_id: &str) -> io::Result<()> {
     if !device_like(device_id) {
         return Ok(());
     }
-    locked(&agent.dir, || {
-        let mut state = agent.state()?;
+    locked(dir, || {
+        let mut state = state_in(dir)?;
         if let Some(accepted) = state["accepted"].as_object_mut() {
             accepted.retain(|k, _| !k.starts_with(&format!("{device_id}/")));
         }
-        write_json(&agent.dir.join("state.json"), &state)?;
-        match fs::remove_dir_all(agent.dir.join("seen").join(device_id)) {
+        write_json(&dir.join("state.json"), &state)?;
+        match fs::remove_dir_all(dir.join("seen").join(device_id)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         }
@@ -898,13 +921,17 @@ fn forget(agent: &Agent, device_id: &str) -> io::Result<()> {
 }
 
 fn unpair(agent: &Agent, device_id: &str) -> io::Result<Value> {
-    let path = agent.dir.join("paired.json");
-    let mut paired = read_json(&path)?.unwrap_or_else(|| json!({}));
-    let removed = paired
-        .as_object_mut()
-        .and_then(|m| m.remove(device_id))
-        .is_some();
-    write_json(&path, &paired)?;
+    let removed = locked(&agent.dir, || {
+        let path = agent.dir.join("paired.json");
+        let mut paired = read_json(&path)?.unwrap_or_else(|| json!({}));
+        let removed = paired
+            .as_object_mut()
+            .and_then(|m| m.remove(device_id))
+            .is_some();
+        write_json(&path, &paired)?;
+        link::account::unpaired(&agent.dir, device_id)?;
+        Ok(removed)
+    })?;
     forget(agent, device_id)?;
     trade::forget_device(agent, device_id)?;
     Ok(json!({"unpaired": device_id, "was_paired": removed}))
@@ -1006,6 +1033,13 @@ pub fn run(args: &[&str]) -> io::Result<Value> {
         ["unshare", id] => set_shared(&open(false)?.0, id, false),
         ["status"] => status(&open(false)?.0),
         ["serve"] => serve::serve(open(true)?.0),
+        // The scheduled task of Windows, which has nowhere to send stderr.
+        ["serve", "--log"] => {
+            serve::log_to_file();
+            open(true)
+                .and_then(|(agent, ..)| serve::serve(agent))
+                .inspect_err(|e| serve::log(&format!("stopped: {e}")))
+        }
         ["sync"] => sync(&open(false)?.0),
         ["call", method] => call(&open(false)?.0, method, "{}"),
         ["call", method, arguments] => call(&open(false)?.0, method, arguments),

@@ -11,7 +11,7 @@ Primer corte (2026-11-22). Cada orden imprime su resultado en JSON.
 
 | Orden | Qué hace |
 | --- | --- |
-| `init` | Crea `device.json` si no está ([`nu9ve-device`](../nu9ve-device/)) y la clave Ed25519 del dispositivo si no la hay. En macOS, la guarda en el llavero (servicio `xyz.nu9ve.agent`, cuenta `device_id`). Muestra la huella para emparejar |
+| `init` | Crea `device.json` si no está ([`nu9ve-device`](../nu9ve-device/)) y la clave Ed25519 del dispositivo si no la hay. La guarda en el llavero (servicio `xyz.nu9ve.agent`, cuenta `device_id`); en Windows, en el Administrador de credenciales (`xyz.nu9ve.agent/<device_id>`), como las demás claves del agente. Muestra la huella para emparejar |
 | `name <NOMBRE>` | Cambia el nombre del dispositivo |
 | `exchange <CARPETA>` | Elige la raíz de la carpeta de intercambio. Rechaza iCloud Drive, Dropbox, Google Drive, OneDrive y `~/Library/CloudStorage`, porque v1 no cifra |
 | `publish` | Escribe la carpeta de esta máquina: `device.json`, `volumes.json` (los discos con marcador montados en `/Volumes`, con su serial de `diskutil`) y `catalog/<app>.json` de cada motor vivo con `data_catalog_v1`. Lo personal va sólo con su forma, salvo lo compartido. Sólo reescribe lo que cambió, y la «última vez» de un disco cuenta como cambio una vez por hora |
@@ -29,7 +29,7 @@ Primer corte (2026-11-22). Cada orden imprime su resultado en JSON.
 | `start` | «Arrancar» de §5: arranca el agente instalado que no corre, con el arranque del sistema (lo vuelve a escribir si falta), nunca una copia de la app. Responde `started` o el motivo (`absent`, `running`, `qa`) |
 | `uninstall` | Quita el arranque, el binario y `agent.json`. Nunca `device.json`, la clave, la carpeta de intercambio ni el estado del agente |
 | `state` | Lo que ve una app (§5): `absent`, `installed`, `running` u `outdated`, con la acción de §3 si la app trae este binario. En QA sin `NU9VE_ENGINES_DIR` nunca dice `running`. En Rust, `nu9ve_mcp::agent::install::state_of` |
-| `serve` | El servicio de fondo (§4 y §5 del contrato). Publica cuando cambia el registro de motores o un disco se monta, y lee las emparejadas cada 3 minutos. Un solo `serve` por carpeta del agente (candado `serve.lock`). Para con `SIGTERM` o `SIGINT`. En macOS espera en kqueue y no gasta en reposo |
+| `serve` | El servicio de fondo (§4 y §5 del contrato). Publica cuando cambia el registro de motores o un disco se monta, y lee las emparejadas cada 3 minutos. Un solo `serve` por carpeta del agente (candado `serve.lock`). Para con `SIGTERM` o `SIGINT`, o con `engine_shutdown`, la única parada en orden en Windows. `--log` escribe `agent.log` en la carpeta del agente: lo usa la tarea de Windows. En macOS espera en kqueue y no gasta en reposo |
 
 ### Llevar el agente en una app
 
@@ -39,7 +39,7 @@ Los archivos del agente (`config.json`, `state.json` con el último `seq` y lo a
 
 ### El motor `suite`
 
-`serve` sirve `suite.sock` en la carpeta del agente y se registra como el motor `suite` (protocolo `nu9ve-suite/1`, capacidades `devices_v1`, `exchange_v1`, `mcp_tools_v1`, desde 0.6.0 `models_v1` y desde 0.13.0 `link_v1`). En `nu9ve mcp` aparecen:
+`serve` sirve `suite.sock` en la carpeta del agente (en Windows, un named pipe con un nombre nuevo en cada arranque, que sólo da el registro) y se registra como el motor `suite` (protocolo `nu9ve-suite/1`, capacidades `devices_v1`, `exchange_v1`, `mcp_tools_v1`, desde 0.6.0 `models_v1` y desde 0.13.0 `link_v1`). En `nu9ve mcp` aparecen:
 
 | Herramienta | Nivel | Qué da |
 | --- | --- | --- |
@@ -60,6 +60,8 @@ Una app llama los mismos métodos por su nombre (`devices`, `where`…), sin `gr
 Desde 0.6.0 ([agente §5.1](../../contracts/nu9ve-agent-v1.md#51-modelos-models_v1)): `model_call`, `model_call_status`, `model_usage`, `model_catalog`, `model_key_set` y `model_key_state`, sólo para apps (sin herramientas MCP), con [`nu9ve-models`](../nu9ve-models/). La clave de OpenRouter va al llavero (`xyz.nu9ve.models.openrouter`, cuenta `api_key`); en QA, a `models-secrets.json` (`0600`) de la carpeta del agente. Cada llamada que sale deja su asiento en `usage/<device_id>/<AAAA-MM>.jsonl`, junto a la carpeta del agente (`NU9VE_USAGE_DIR` la cambia; en QA, sin ella, `<agente>/usage`). Las llamadas se atienden sin el candado del agente. En QA, `NU9VE_MODELS_OPENROUTER_URL` manda las llamadas a un proveedor falso; fuera de QA se ignora. `tests/models.rs` llama por el motor con un OpenRouter falso en 127.0.0.1: la clave, lo que se niega antes de llamar, la llamada con su costo, `call_id_used`, un 402, `model_call_status`, `model_usage` y el archivo `0600` sin contenido.
 
 ### El canal entre agentes (`link_v1`)
+
+Desde 0.17.0, las máquinas aprobadas en la cuenta son pares sin emparejarlas ([link §2.1](../../contracts/nu9ve-link-v1.md#21-pares-por-la-cuenta), `link/account.rs`), y un cambio de ofertas avisa a los pares (`changed`).
 
 Desde 0.13.0 ([canal entre agentes](../../contracts/nu9ve-link-v1.md)), en `src/agent/link/`. Mientras sirve, el agente escucha en el puerto 47100 (otro libre si está ocupado), anuncia `_nu9ve-link._tcp` por Bonjour en macOS y busca a sus pares emparejados, y sirve el socket local `link.sock` junto a `suite.sock`; `engine_info.link` da los dos. TLS 1.3 con la clave del dispositivo como clave cruda (`tls.rs`, rustls con ring), aceptando sólo pares de `paired.json`. Métodos sólo para apps, sin herramientas MCP y sin el candado del agente: `link_offer`, `link_withdraw`, `link_offers`, `link_peers`, `link_address`, `link_remote` y `link_sync`. Antes de cada lectura del intercambio trae por el canal los registros de los pares alcanzables. Sus archivos van en `<agente>/link/` (`offers.json`, `addresses.json`, `seen.json`, `since.json`, `listen.json`). En QA escucha sólo en `127.0.0.1` en un puerto libre y sin Bonjour; `NU9VE_LINK_BIND` y `NU9VE_LINK_BONJOUR` lo cambian. `tests/link.rs` lo prueba con tres agentes en carpetas temporales: emparejados y no, una dirección que responde con otra clave, rutas fuera de la oferta y de la raíz, archivos cambiados, corte y reanudación por rango, el SHA-256 del cierre, el intercambio por el canal y quitar el emparejado. Bonjour no tiene prueba automática.
 
@@ -90,5 +92,5 @@ Desde 0.3.0, en macOS, `serve` también es el único dueño del controlador ([`n
 **QA:** `NU9VE_AGENT_DIR` cambia la carpeta del agente y obliga a dar también `NU9VE_DEVICE_FILE`. Con eso, la clave va en un archivo de la carpeta y no en el llavero. `NU9VE_ENGINES_DIR`, `NU9VE_INSTALLED_DIR` y `NU9VE_VOLUMES_DIR` cambian el registro, las apps instaladas y la carpeta de montajes. Sin las dos primeras no hay registro ni apps instaladas: ninguna orden usa los de la persona (desde 0.15.1; la regla está en `nu9ve_ipc::default_dir`, y `tests/qa_folders.rs` la prueba orden por orden). `tests/agent.rs` corre dos máquinas así, con una carpeta compartida.
 
 **Falta** para cerrar F1:
-- la clave en Windows;
+- en Windows: la superficie, `link.sock` como named pipe, `DnsService`, los discos con marcador fuera de QA y el aviso local de réplicas (`app.nu9ve.items.changed`);
 - el canal propio entre agentes.

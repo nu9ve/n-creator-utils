@@ -110,7 +110,12 @@ mod keys {
                 Err(e) => Err(io::Error::other(format!("keychain: {e}"))),
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            let found = super::super::wincred::get(&service(provider), KEY_ACCOUNT)?;
+            Ok(found.and_then(|bytes| String::from_utf8(bytes).ok()))
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = (dir, service(provider), KEY_ACCOUNT);
             Ok(None)
@@ -139,7 +144,15 @@ mod keys {
             }
             .map_err(|e| io::Error::other(format!("keychain: {e}")))
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            let service = service(provider);
+            match key {
+                Some(k) => super::super::wincred::set(&service, KEY_ACCOUNT, k.as_bytes()),
+                None => super::super::wincred::delete(&service, KEY_ACCOUNT),
+            }
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = (dir, provider, key);
             Err(io::Error::new(

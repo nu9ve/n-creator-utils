@@ -58,7 +58,7 @@ use crate::client::MAX_FRAME_BYTES;
 
 /// Where every pipe name starts.
 pub const PIPE_ROOT: &str = r"\\.\pipe\";
-/// Connections served at the same time; one more is closed at once.
+/// Connections served at the same time by [`Server::start`]; one more is closed at once.
 pub const MAX_CLIENTS: usize = 8;
 /// How long one connection may take to send its frame, and to read the reply (engine §9).
 pub const IO_DEADLINE: Duration = Duration::from_secs(2);
@@ -68,6 +68,25 @@ const NAME_HEX: usize = 32;
 /// What the server does with one request frame. The reply is one frame; an empty reply closes
 /// the connection without answering.
 pub type Handler = dyn Fn(&[u8]) -> Vec<u8> + Send + Sync;
+
+/// How a [`Server`] admits and stops, for [`Server::start_with`].
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// Connections served at the same time; one more is closed at once.
+    pub max_clients: usize,
+    /// How long stopping waits for the connections in flight; `None` waits for all of them. A server
+    /// whose requests can wait for minutes sets it, and its process ends with those threads.
+    pub stop_wait: Option<Duration>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            max_clients: MAX_CLIENTS,
+            stop_wait: None,
+        }
+    }
+}
 
 fn wide(text: &str) -> Vec<u16> {
     OsStr::new(text).encode_wide().chain(Some(0)).collect()
@@ -179,6 +198,11 @@ pub fn process_is_current_user(pid: u32) -> bool {
         return false;
     }
     process_sid(process.0).is_ok_and(|sid| sid == user.bytes)
+}
+
+/// The SID of the current user as text, `S-1-5-21-…`.
+pub fn current_user_sid() -> io::Result<String> {
+    Ok(current_user()?.sddl.clone())
 }
 
 /// The pipe's security: owner and only allowed user is the current user, nothing inherited.
@@ -537,6 +561,14 @@ impl Server {
     where
         H: Fn(&[u8]) -> Vec<u8> + Send + Sync + 'static,
     {
+        Self::start_with(prefix, Options::default(), handler)
+    }
+
+    /// [`Server::start`] with its own limits.
+    pub fn start_with<H>(prefix: &str, options: Options, handler: H) -> Result<Self, Error>
+    where
+        H: Fn(&[u8]) -> Vec<u8> + Send + Sync + 'static,
+    {
         let name = fresh_name(prefix)?;
         let system = |e: io::Error| Error::new("engine_unavailable", e.to_string());
         let descriptor = Descriptor::from_sddl(&pipe_sddl().map_err(system)?).map_err(system)?;
@@ -552,7 +584,16 @@ impl Server {
         let accepting = stop.clone();
         let acceptor = thread::Builder::new()
             .name("nu9ve-ipc-pipe".into())
-            .spawn(move || accept(first, &wide_name, &descriptor, &accepting, &handler))
+            .spawn(move || {
+                accept(
+                    first,
+                    &wide_name,
+                    &descriptor,
+                    &accepting,
+                    &handler,
+                    options,
+                )
+            })
             .map_err(system)?;
         Ok(Self {
             name,
@@ -567,7 +608,7 @@ impl Server {
     }
 
     /// Stop accepting and wait for the connections in flight (at most one I/O deadline each,
-    /// plus whatever the handler takes).
+    /// plus whatever the handler takes), or only [`Options::stop_wait`] when it is set.
     pub fn stop(mut self) {
         self.shut();
     }
@@ -592,6 +633,7 @@ fn accept(
     descriptor: &Descriptor,
     stop: &AtomicBool,
     handler: &Arc<Handler>,
+    options: Options,
 ) {
     let clients = Arc::new(AtomicUsize::new(0));
     let mut listening = first;
@@ -619,7 +661,7 @@ fn accept(
         };
         let connected = mem::replace(&mut listening, next);
         let peer_ok = connected.client_pid().is_ok_and(process_is_current_user);
-        if !peer_ok || clients.load(Ordering::SeqCst) >= MAX_CLIENTS {
+        if !peer_ok || clients.load(Ordering::SeqCst) >= options.max_clients {
             continue; // Dropping closes the rejected instance.
         }
         clients.fetch_add(1, Ordering::SeqCst);
@@ -636,8 +678,14 @@ fn accept(
         }
         workers.retain(|worker| !worker.is_finished());
     }
+    let until = options.stop_wait.map(|wait| Instant::now() + wait);
     for worker in workers {
-        let _ = worker.join();
+        while until.is_some_and(|until| Instant::now() < until) && !worker.is_finished() {
+            thread::sleep(Duration::from_millis(10));
+        }
+        if until.is_none() || worker.is_finished() {
+            let _ = worker.join();
+        }
     }
 }
 

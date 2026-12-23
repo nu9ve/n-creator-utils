@@ -1,7 +1,7 @@
 //! models_v1 end to end: a QA agent serves the suite engine, a fake OpenRouter on 127.0.0.1 answers, and a
 //! task calls through the agent as an app does (nu9ve-engine-v1 frames). No network, no real key. The call's
 //! usage entry shows in model_usage with the cost the provider reported (nu9ve-usage-v1).
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
 use nu9ve_ipc::Record;
 use serde_json::{Value, json};
@@ -280,16 +280,12 @@ fn a_task_calls_through_the_agent_and_its_usage_shows() {
     for line in text.lines() {
         assert_eq!(nu9ve_models::usage::problem(line), None, "{line}");
     }
-    use std::os::unix::fs::PermissionsExt;
-    assert_eq!(
-        std::fs::metadata(&files[0]).unwrap().permissions().mode() & 0o777,
-        0o600
-    );
-    let secrets = root.join("agent/models-secrets.json");
-    assert_eq!(
-        std::fs::metadata(&secrets).unwrap().permissions().mode() & 0o777,
-        0o600
-    );
+    #[cfg(unix)]
+    for private in [&files[0], &root.join("agent/models-secrets.json")] {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(private).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "{}", private.display());
+    }
 
     // The key can be removed.
     ask(&record, "model_key_set", json!({"key": null})).unwrap();

@@ -1,6 +1,6 @@
 # Elementos v1
 
-Estado: **propuesta** (2026-12-13), versión **1.1** (2026-12-16: réplicas de otra máquina, §1.1, §3.2, §5.1 y §10). Define un solo formato para lo pequeño que una persona captura o guarda: una nota, un enlace, un sonido o una idea. Cada app escribe sólo su carpeta y quien lee junta las de todas. Para decir algo de un elemento ajeno (etiquetas, «hecho», a qué proyecto va), una app escribe una **anotación** suya; nunca edita lo de otra. La referencia es [`scripts/items-examples.py`](../scripts/items-examples.py); en Rust, [`nu9ve-items`](../rust/nu9ve-items/); en Swift, `Nu9veItems`. Ejemplos y vectores: [`data/items-examples-v1.json`](../data/items-examples-v1.json).
+Estado: **propuesta** (2026-12-13), versión **1.1** (2026-12-16: réplicas de otra máquina, §1.1, §3.2, §5.1 y §10). Define un solo formato para lo pequeño que una persona captura o guarda: una nota, un enlace, un sonido o una idea. Cada app escribe sólo su carpeta y quien lee junta las de todas. Para decir algo de un elemento ajeno (etiquetas, «hecho», a qué proyecto va), una app escribe una **anotación** suya; nunca edita lo de otra. La referencia es [`scripts/items-examples.py`](../scripts/items-examples.py); en Rust, [`nu9ve-items`](../rust/nu9ve-items/); en Swift, `Nu9veItems`; en Kotlin, [`nu9ve-items`](../kotlin/README.md). Ejemplos y vectores: [`data/items-examples-v1.json`](../data/items-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Escritor» es la app dueña de una carpeta; «lector», cualquier app que la lee. «Versión» es una línea del registro: un elemento tiene una o más.
 
@@ -19,6 +19,9 @@ Estado: **propuesta** (2026-12-13), versión **1.1** (2026-12-16: réplicas de o
 | --- | --- |
 | macOS | `~/Library/Application Support/nu9ve/items/` |
 | Windows | `%LOCALAPPDATA%\nu9ve\items\` |
+| Android | `nu9ve/items/` en la carpeta privada de la app (`Context.filesDir`) |
+
+En Android esa carpeta sólo la ve su app: ahí no se juntan las de otras apps del mismo teléfono, sólo las réplicas de §1.1.
 
 ```text
 items/<app>/
@@ -28,9 +31,9 @@ items/<app>/
 ```
 
 - **Debe:** `<app>` cumple `^[a-z][a-z0-9-]{0,31}$`; los meses, `^\d{4}-(0[1-9]|1[0-2])\.ndjson$`. Lo demás se ignora.
-- **Debe:** `NU9VE_ITEMS_DIR` (ruta absoluta) reemplaza la raíz, para escritor y lector. Si no es absoluta, no se escribe ni se lee nada.
+- **Debe:** `NU9VE_ITEMS_DIR` (ruta absoluta) reemplaza la raíz, para escritor y lector. Si no es absoluta, no se escribe ni se lee nada. En Android no hay esa variable: en QA la app pasa otra raíz.
 - **Debe:** una app en su modo QA no toca la carpeta de la persona. Sin `NU9VE_ITEMS_DIR`, la raíz cuelga de su raíz de QA en la misma ruta relativa, como la [señal de grabación §1](nu9ve-recording-v1.md#1-dónde).
-- **Debe:** carpetas `0700` y archivos `0600` en macOS, sin seguir enlaces; en Windows, la DACL del perfil. Como el [registro §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar).
+- **Debe:** carpetas `0700` y archivos `0600` en macOS y Android, sin seguir enlaces; en Windows, la DACL del perfil. Como el [registro §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar).
 
 ### 1.1 Réplicas (1.1)
 
@@ -112,7 +115,7 @@ Con `deleted: true`, la versión **debe** llevar `title: null`, `text: null` y `
 `{"role", "path", "sha256", "bytes"}`:
 
 - `role`: `^[a-z][a-z0-9_]{0,31}$` (`audio`, `transcript`, `image`).
-- `path`: ruta **absoluta** de hasta 4096 bytes (`/…` en macOS, `X:\…` en Windows), sin segmentos `.` ni `..`. El archivo vive donde lo guarda su app; si lo mueve, escribe otra versión.
+- `path`: ruta **absoluta** de hasta 4096 bytes (`/…` en macOS y Android, `X:\…` en Windows), sin segmentos `.` ni `..`. El archivo vive donde lo guarda su app; si lo mueve, escribe otra versión.
 - `sha256`: 64 caracteres hexadecimales en minúsculas, o `null` mientras no se calcula.
 - `bytes`: entero ≥ 0, o `null`.
 

@@ -1,73 +1,46 @@
-//! cloud_v1 end to end: a QA agent finds a cloud module (here a fake script that answers as the real one does:
+//! cloud_v1 end to end: a QA agent finds a cloud module (here a fake one that answers as the real one does:
 //! `--json <command>`, the URL as a JSON line on stderr) and serves the account methods to an app over the suite
 //! engine. A login waits for the "browser" (a file the test writes). No network, no keychain.
-#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use nu9ve_ipc::Record;
 use serde_json::{Value, json};
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 const THUMBPRINT: &str = "3XFzUY_0ICYvULks6h-FpKw2Mlmc67CTmi3zcR6ri-8";
 
-/// Answers like `nu9ve-cloud --json`, with its state in `$FAKE_CLOUD`: `in` when logged in, `browser` when the
-/// person came back (with `deny` inside if they refused).
-const FAKE: &str = r#"#!/bin/sh
-s="$FAKE_CLOUD"
-[ "$1" = "--json" ] || exit 2
-shift
-printf '%s\n' "$NU9VE_CLOUD_DIR" > "$s/cloud-dir"
-device() { printf '{"name":"%s","platform":"macos","key_thumbprint":"THUMB","created_at":"2026-12-14T11:04:22Z","last_seen_at":"2026-12-14T11:04:22Z","current":true}' "$1"; }
-out() { printf '{"ok":false,"error":{"code":"not_logged_in","message":"not logged in on this machine"}}\n'; exit 3; }
-case "$1" in
-  status) [ -f "$s/in" ] || out
-    printf '{"ok":true,"data":{"principal":"0b5c3f9e-6a1d-4c2e-9f3a-7d8e1b2c4a5f","client_id":"nu9ve-agent","scopes":["devices:manage"],"device":%s}}\n' "$(device Mac)" ;;
-  login) shift; printf '%s\n' "$*" > "$s/login-args"
-    printf '{"login_url":"https://auth.example/auth?client_id=nu9ve-agent"}\n' >&2
-    while [ ! -f "$s/browser" ]; do sleep 0.05; done
-    if grep -q deny "$s/browser"; then
-      printf '{"ok":false,"error":{"code":"auth","message":"authorization server: access_denied"}}\n'; exit 1
-    fi
-    touch "$s/in"
-    printf '{"ok":true,"data":{"me":{},"device":%s,"created":true}}\n' "$(device Mac)" ;;
-  devices) [ -f "$s/in" ] || out; printf '{"ok":true,"data":{"devices":[%s]}}\n' "$(device Mac)" ;;
-  rename) [ -f "$s/in" ] || out; shift; for last; do :; done; printf '{"ok":true,"data":%s}\n' "$(device "$last")" ;;
-  revoke) [ -f "$s/in" ] || out; printf '{"ok":true,"data":{"key_thumbprint":"%s","revoked_at":"2026-12-14T12:00:00Z"}}\n' "$2" ;;
-  logout) rm -f "$s/in"; printf '{"ok":true,"data":{}}\n' ;;
-  space-state) [ -f "$s/in" ] || out
-    printf '{"ok":true,"data":{"space_id":"k7q2m9x4b8c1d5f6g0h3j7n2p4","epoch":1,"here":"ready","rotate":false,"pending":[{"key_thumbprint":"THUMB","name":"iPhone","platform":"ios","created_at":"2026-12-16T18:02:00Z","words":["uno","dos","tres","cuatro","cinco","seis"]}],"holders":[]}}\n' ;;
-  device-approve) printf '%s\n' "$*" > "$s/approve-args"; cat > "$s/approve-input"
-    if grep -q '"uno","dos","tres","cuatro","cinco","seis"' "$s/approve-input"; then
-      printf '{"ok":true,"data":{"epoch":1}}\n'
-    else printf '{"ok":false,"error":{"code":"words_mismatch","message":"not the words of that key"}}\n'; exit 1; fi ;;
-  device-reject) printf '{"ok":true,"data":{"key_thumbprint":"%s","state":"rejected"}}\n' "$2" ;;
-  space-recover) printf '%s\n' "$*" > "$s/recover-args"; cat > "$s/recover-input"; printf '{"ok":true,"data":{"epoch":2}}\n' ;;
-  sync-state) printf '{"ok":true,"data":{"enabled":true,"feeds":[]}}\n' ;;
-  sync-set) printf '{"ok":true,"data":{"enabled":%s}}\n' "$([ "$2" = on ] && echo true || echo false)" ;;
-  sync-now) printf '%s\n' "$*" >> "$s/sync-calls"
-    printf '{"ok":true,"data":{"changed":0,"feeds":[],"published":[{"app":"example-app","published":true,"seq":3,"compacted":false}]}}\n' ;;
-  publish-state) docs=""
-    for f in "$s"/doc-on-*; do [ -f "$f" ] || continue; d=$(cat "$f")
-      v=$(wc -l < "$s/doc-published" 2>/dev/null || echo 0); v=$((v + 0))
-      docs="${docs:+$docs,}{\"doc\":\"$d\",\"version\":$v,\"published_at\":null}"; done
-    printf '{"ok":true,"data":{"apps":[],"docs":[%s]}}\n' "$docs" ;;
-  publish-set) printf '%s\n' "$*" > "$s/publish-set-args"
-    printf '{"ok":true,"data":{"app":"%s","enabled":%s}}\n' "$2" "$([ "$3" = on ] && echo true || echo false)" ;;
-  doc-set) n=$(printf '%s' "$2" | tr / _)
-    if [ "$3" = on ]; then printf '%s' "$2" > "$s/doc-on-$n"; else rm -f "$s/doc-on-$n"; fi
-    printf '{"ok":true,"data":{"doc":"%s","enabled":%s}}\n' "$2" "$([ "$3" = on ] && echo true || echo false)" ;;
-  doc-publish) n=$(printf '%s' "$2" | tr / _)
-    if [ ! -f "$s/doc-on-$n" ]; then
-      printf '{"ok":false,"error":{"code":"not_enabled","message":"this machine does not publish that document"}}\n'; exit 1; fi
-    cat >> "$s/doc-published"; printf '\n' >> "$s/doc-published"; v=$(wc -l < "$s/doc-published")
-    printf '{"ok":true,"data":{"doc":"%s","published":true,"version":%d}}\n' "$2" "$v" ;;
-  doc-read) printf '{"ok":true,"data":{"doc":"%s","docs":[],"refused":0}}\n' "$2" ;;
-  sync-forget) printf '%s\n' "$*" > "$s/forget-args"; printf '{"ok":true,"data":{"removed":true}}\n' ;;
-  *) exit 2 ;;
-esac
-"#;
+/// The fake module (`common/fake_cloud.rs`), compiled once for this run.
+fn fake_module() -> &'static PathBuf {
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+            "fake-cloud-{}{}",
+            std::process::id(),
+            std::env::consts::EXE_SUFFIX
+        ));
+        let built = Command::new(std::env::var_os("RUSTC").unwrap_or("rustc".into()))
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .args(["--edition", "2024", "tests/common/fake_cloud.rs", "-o"])
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert!(
+            built.status.success(),
+            "{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+        out
+    })
+}
+
+/// Only this user can change the module, or anyone.
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    Ours,
+    Everyone,
+}
 
 fn eventually(secs: u64, mut check: impl FnMut() -> bool) -> bool {
     let deadline = Instant::now() + Duration::from_secs(secs);
@@ -87,7 +60,7 @@ struct Setup {
     module: PathBuf,
 }
 
-fn setup(mode: u32) -> Setup {
+fn setup(access: Access) -> Setup {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().to_owned();
     std::fs::create_dir_all(root.join("volumes")).unwrap();
@@ -95,10 +68,26 @@ fn setup(mode: u32) -> Setup {
     std::fs::create_dir_all(&state).unwrap();
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let module = bin.join("nu9ve-cloud");
-    std::fs::write(&module, FAKE.replace("THUMB", THUMBPRINT)).unwrap();
-    std::fs::set_permissions(&module, std::fs::Permissions::from_mode(mode)).unwrap();
+    let module = bin.join(format!("nu9ve-cloud{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(fake_module(), &module).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &PathBuf, m| {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+        };
+        mode(&bin, 0o700);
+        mode(&module, if access == Access::Ours { 0o755 } else { 0o777 });
+    }
+    #[cfg(windows)]
+    if access == Access::Everyone {
+        let out = Command::new("icacls")
+            .arg(&module)
+            .args(["/grant", "*S-1-1-0:(M)"])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    }
     Setup {
         _tmp: tmp,
         root,
@@ -156,7 +145,7 @@ fn browser(s: &Setup, answer: &str) {
 
 #[test]
 fn an_app_logs_in_and_manages_devices_through_the_agent() {
-    let s = setup(0o755);
+    let s = setup(Access::Ours);
     let (mut agent, record) = serve(&s);
     assert!(record.has_capability("cloud_v1"));
 
@@ -287,7 +276,7 @@ fn an_app_logs_in_and_manages_devices_through_the_agent() {
 
 #[test]
 fn a_module_others_can_change_is_not_used() {
-    let s = setup(0o777);
+    let s = setup(Access::Everyone);
     let (mut agent, record) = serve(&s);
     assert!(!record.has_capability("cloud_v1"));
     assert_eq!(
@@ -300,7 +289,7 @@ fn a_module_others_can_change_is_not_used() {
 
 #[test]
 fn no_module_no_cloud() {
-    let s = setup(0o755);
+    let s = setup(Access::Ours);
     std::fs::remove_file(&s.module).unwrap();
     let (mut agent, record) = serve(&s);
     assert!(!record.has_capability("cloud_v1"));
@@ -314,7 +303,7 @@ fn read(s: &Setup, name: &str) -> String {
 
 #[test]
 fn the_agent_asks_for_passes_and_serves_the_space_and_the_sources() {
-    let s = setup(0o755);
+    let s = setup(Access::Ours);
     let (mut agent, record) = serve(&s);
     // A pass when the agent starts (it starts at login).
     assert!(eventually(10, || read(&s, "sync-calls").contains("--reason start")));
@@ -434,7 +423,7 @@ fn lines(s: &Setup, name: &str) -> Vec<String> {
 
 #[test]
 fn the_agent_publishes_what_the_person_turned_on() {
-    let s = setup(0o755);
+    let s = setup(Access::Ours);
     let (mut agent, record) = serve(&s);
     std::fs::write(s.state.join("in"), "").unwrap();
     let device: Value =

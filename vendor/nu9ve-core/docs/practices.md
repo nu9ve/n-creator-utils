@@ -150,7 +150,7 @@ Decisión del usuario del 2026-11-16 (CI sólo a mano): **el CI no corre en cada
 | Stalker | `scripts/check.sh` | Sí |
 | curado | `bun run check` (TypeScript y pruebas), `bun run check:rust` y `bun run core:check` | Sí, como comando propio |
 | nüün | Su gate de motor y app, con dorados de Python y Rust | Sí |
-| core | `scripts/check-swift.sh`, `scripts/test-sync-core.sh`, el workspace de Rust y los `--check` de los ejemplos | — |
+| core | `scripts/check-swift.sh`, `scripts/check-ts.sh`, `scripts/test-sync-core.sh`, el workspace de Rust y los `--check` de los ejemplos | — |
 
 Lo que comparten:
 - **Un comando por repo** que corre todo lo que el repo prueba.

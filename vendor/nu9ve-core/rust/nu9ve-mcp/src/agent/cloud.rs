@@ -130,8 +130,18 @@ fn trusted(module: &Path) -> Result<(), String> {
             }
         }
     }
-    #[cfg(not(any(unix, target_os = "macos")))]
-    let _ = module;
+    #[cfg(windows)]
+    {
+        let folder = module.parent().unwrap_or(module);
+        for (path, what) in [(module, "the module"), (folder, "the module's folder")] {
+            if !super::winsys::only_this_user(path).map_err(|e| format!("{what}: {e}"))? {
+                return Err(format!("{what} is not this user's only"));
+            }
+        }
+        if !module.is_file() {
+            return Err("the module is not an executable file".into());
+        }
+    }
     Ok(())
 }
 
@@ -164,6 +174,8 @@ pub struct Service {
     docs: Mutex<super::publish::Docs>,
     /// What the last pass published, for `cloud_sync_state`.
     last_publish: Mutex<Value>,
+    /// The channel of this machine, whose peers a pass keeps.
+    link: Option<super::link::Link>,
 }
 
 /// The module's error codes, as the agent gives them (§5.2).
@@ -318,7 +330,38 @@ impl Service {
             writing: Mutex::new(()),
             docs: Mutex::new(super::publish::Docs::new(doc_every(qa))),
             last_publish: Mutex::new(json!({"published": [], "publish_error": null})),
+            link: None,
         })
+    }
+
+    /// With the channel of this machine, a pass also keeps its peers by the account (nu9ve-link-v1 §2.1).
+    pub fn with_link(mut self, link: super::link::Link) -> Self {
+        self.link = Some(link);
+        self
+    }
+
+    /// The machines of the account as peers, and this one's name. The caller holds `writing`.
+    fn peers(&self, why: super::sync::Reason) {
+        let Some(link) = &self.link else { return };
+        let changed = super::link::account::pass(link, &|args, input| {
+            self.run_for(args, input, REQUEST_TIMEOUT)
+        });
+        // After a sleep or on another network, what the peers offer may have changed without a notice.
+        if changed
+            || matches!(
+                why,
+                super::sync::Reason::Wake | super::sync::Reason::Network
+            )
+        {
+            link.notice();
+        }
+    }
+
+    /// Asks for a pass soon, when the agent serves.
+    pub fn ask(&self) {
+        if let Some(shared) = lock(&self.sync).clone() {
+            shared.ask();
+        }
     }
 
     /// Starts the loop that asks the module for a pass (§5.3), for the agent that serves. Dropping it stops it.
@@ -345,7 +388,9 @@ impl Service {
     /// network); the reason goes to the log.
     fn pass(&self, why: super::sync::Reason) -> Option<u64> {
         let _writing = lock(&self.writing);
-        match self.run_for(&["sync-now", "--reason", why.as_str()], None, SYNC_TIMEOUT) {
+        let synced = self.run_for(&["sync-now", "--reason", why.as_str()], None, SYNC_TIMEOUT);
+        self.peers(why);
+        match synced {
             Ok(data) => {
                 *lock(&self.last_publish) = json!({
                     "published": data.get("published").cloned().unwrap_or_else(|| json!([])),
@@ -468,6 +513,12 @@ impl Service {
     fn command(&self, args: &[&str]) -> Command {
         let mut c = Command::new(&self.module);
         c.arg("--json").args(args).stdin(Stdio::null());
+        // An agent without a console would open one for each request.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(
+            &mut c,
+            windows_sys::Win32::System::Threading::CREATE_NO_WINDOW,
+        );
         if let Some(dir) = &self.qa_dir
             && std::env::var_os("NU9VE_CLOUD_DIR").is_none()
         {
@@ -552,7 +603,13 @@ impl Service {
             "cloud_login_cancel" => Ok(json!({"cancelled": self.cancel()})),
             "cloud_logout" => {
                 self.cancel();
-                self.run(&["logout"]).map(|_| json!({"logged_in": false}))
+                let answer = self.run(&["logout"]).map(|_| json!({"logged_in": false}))?;
+                if let Some(link) = &self.link
+                    && super::link::account::signed_out(link)
+                {
+                    link.notice();
+                }
+                Ok(answer)
             }
             "cloud_devices" => self.run(&["devices"]),
             "cloud_device_rename" => {
@@ -564,7 +621,9 @@ impl Service {
             }
             "cloud_device_revoke" => {
                 let t = thumbprint(args)?.ok_or_else(|| invalid("Falta key_thumbprint."))?;
-                self.run(&["revoke", t])
+                let answer = self.run(&["revoke", t])?;
+                self.ask();
+                Ok(answer)
             }
             "cloud_space_state" => self.run(&["space-state"]),
             "cloud_space_create" => self.run(&["space-create"]),
@@ -587,7 +646,9 @@ impl Service {
             "cloud_device_approve" => {
                 let t = thumbprint(args)?.ok_or_else(|| invalid("Falta key_thumbprint."))?;
                 let words = six_words(args)?;
-                self.run_with(&["device-approve", t], &json!({"words": words}))
+                let answer = self.run_with(&["device-approve", t], &json!({"words": words}))?;
+                self.ask();
+                Ok(answer)
             }
             "cloud_device_reject" => {
                 let t = thumbprint(args)?.ok_or_else(|| invalid("Falta key_thumbprint."))?;

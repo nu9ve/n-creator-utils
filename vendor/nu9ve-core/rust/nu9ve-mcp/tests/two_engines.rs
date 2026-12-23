@@ -1,14 +1,14 @@
 //! `nu9ve mcp` end to end: the real binary, two fake engines serving nu9ve-engine-v1 frames
 //! on private sockets, and the registry in a temporary NU9VE_ENGINES_DIR.
 //! The fake apps take their names from data/data-examples-v1.json, so this file names none.
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
-use nu9ve_engine::{EngineInfo, Reply, Request, RpcError, serve_frames};
-use nu9ve_ipc::{EngineRef, Record, Registration, Transport};
-use serde_json::{Map, Value, json};
+mod common;
+
+use nu9ve_engine::{Reply, RpcError};
+use nu9ve_ipc::{EngineRef, Record, Registration};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
@@ -68,49 +68,35 @@ fn page(catalog: &Value, cursor: Option<&str>) -> Value {
     page
 }
 
+const CAPABILITIES: [&str; 2] = ["data_catalog_v1", "mcp_tools_v1"];
+
 fn start_engine(dir: &Path, sockets: &Path, app: &str, catalog: Value) -> FakeEngine {
-    let socket = sockets.join(format!("{app}.sock"));
-    let listener = UnixListener::bind(&socket).unwrap();
-    std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600)).unwrap();
     let log: Log = Arc::default();
     let (thread_log, thread_app) = (log.clone(), app.to_owned());
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { return };
-            let reader = BufReader::new(stream.try_clone().unwrap());
-            let info = EngineInfo {
-                protocol: "test/1",
-                version: "0.1.0",
-                capabilities: &["data_catalog_v1", "mcp_tools_v1"],
-                ported: &[],
-                native: &["data_catalog", "mcp_tools", "mcp_call"],
-                extra: Map::new(),
-            };
-            let _ = serve_frames(reader, &stream, info, |request: Request<'_>| {
-                let params = Value::Object(request.params.clone());
-                match request.method {
-                    "mcp_tools" => Ok(Reply::Data(tools(&thread_app))),
-                    "data_catalog" => Ok(Reply::Data(page(&catalog, params["cursor"].as_str()))),
-                    "mcp_call" => {
-                        let mut entry = params.clone();
-                        entry["idempotency_key"] = json!(request.idempotency_key);
-                        thread_log.lock().unwrap().push(entry);
-                        Ok(Reply::Data(match params["tool"].as_str() {
-                            Some("status") => {
-                                json!({"version": "0.1.0", "note_untrusted": "hola\u{202e} mundo\n"})
-                            }
-                            _ => json!({"done": params["tool"]}),
-                        }))
+    let native = &["data_catalog", "mcp_tools", "mcp_call"];
+    let transport = common::serve_fake(sockets, app, &CAPABILITIES, native, move |request| {
+        let params = Value::Object(request.params.clone());
+        match request.method {
+            "mcp_tools" => Ok(Reply::Data(tools(&thread_app))),
+            "data_catalog" => Ok(Reply::Data(page(&catalog, params["cursor"].as_str()))),
+            "mcp_call" => {
+                let mut entry = params.clone();
+                entry["idempotency_key"] = json!(request.idempotency_key);
+                thread_log.lock().unwrap().push(entry);
+                Ok(Reply::Data(match params["tool"].as_str() {
+                    Some("status") => {
+                        json!({"version": "0.1.0", "note_untrusted": "hola\u{202e} mundo\n"})
                     }
-                    _ => Err(RpcError::new("unknown_method", "No such method.")),
-                }
-            });
+                    _ => json!({"done": params["tool"]}),
+                }))
+            }
+            _ => Err(RpcError::new("unknown_method", "No such method.")),
         }
     });
     let record = Record::for_current_process(
         app,
         "1.0.0",
-        Transport::Unix { path: socket },
+        transport,
         EngineRef {
             contract: "nu9ve-engine/1".into(),
             protocol: "test/1".into(),
@@ -136,8 +122,6 @@ fn suite() -> Suite {
     let root = tempfile::tempdir().unwrap();
     let dir = root.path().join("engines");
     let sockets = root.path().join("sockets");
-    std::fs::create_dir(&sockets).unwrap();
-    std::fs::set_permissions(&sockets, std::fs::Permissions::from_mode(0o700)).unwrap();
     let engines = catalogs()
         .into_iter()
         .map(|(app, catalog)| {
@@ -146,13 +130,22 @@ fn suite() -> Suite {
         })
         .collect();
     // A third app whose pid was reused: same pid, another start. Never live.
+    let nowhere = if cfg!(windows) {
+        json!({"kind": "pipe", "name": r"\\.\pipe\nowhere"})
+    } else {
+        json!({"kind": "unix", "path": "/nowhere"})
+    };
     let stale = json!({"contract": "nu9ve-registry/1", "app": "zeta", "app_version": "1.0.0",
-        "pid": std::process::id(), "process_start_us": 1, "transport": {"kind": "unix", "path": "/nowhere"},
+        "pid": std::process::id(), "process_start_us": 1, "transport": nowhere,
         "engine": {"contract": "nu9ve-engine/1", "protocol": "test/1", "engine": "rust", "version": "0.1.0"},
         "capabilities": ["mcp_tools_v1"], "written_at": "2026-11-19T00:00:00Z"});
     let path = dir.join("zeta.json");
     std::fs::write(&path, stale.to_string()).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
     Suite {
         _root: root,
         dir,

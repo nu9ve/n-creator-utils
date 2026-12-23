@@ -221,7 +221,7 @@ pub fn request_problem(request: &Value) -> Option<&'static str> {
         return Some("invalid_params");
     };
     let (required, optional): (&[&str], &[&str]) = match method {
-        "hello" => (&[], &[]),
+        "hello" | "changed" => (&[], &[]),
         "exchange" => (&["since"], &[]),
         "offers" => (&[], &["app"]),
         "fetch" => (&["offer_id", "path", "offset"], &["length"]),
