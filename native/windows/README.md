@@ -176,7 +176,7 @@ Con `-Icons` se toma la carpeta de otra máquina. Sin ellos, el paquete sale igu
 
 ## Límites
 
-- **Casi nada de los lotes 1 a 5 se ha visto en ventana.** El 23 dic se abrió la app en QA: la barra con la marca se ve bien en Original, Macintosh, Windows 9x y Terminal, e **Inicio sale vacío** con el aviso «No installed components were detected.» (`HomeView.Arrange` mete en una columna un panel que todavía tiene padre). Las demás pantallas siguen sin verse, y nada se ha probado con equipo real.
+- **Casi nada de los lotes 1 a 5 se ha visto en ventana.** El 23 dic se abrió la app en QA: la barra con la marca se ve bien en Original, Macintosh, Windows 9x y Terminal, y en maqueta también **Inicio** (Original y Windows 9x, a 1280 y 760 de ancho, ocultar un panel y restablecer) y el primer paso de Ingreso. Inicio no se ha visto con el motor ni con pendientes en sus paneles. Las demás pantallas siguen sin verse, y nada se ha probado con equipo real.
 - El ingreso sólo se probó, el 16 nov, con carpetas locales en NTFS. Faltan la SD y el disco USB reales, y nunca se liberó una tarjeta desde Windows.
 - No hay firma ni instalación probadas en una máquina limpia.
 - Falta el paquete de sonidos.

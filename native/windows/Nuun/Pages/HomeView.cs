@@ -48,12 +48,19 @@ public static class HomeView
         var codeActive = CodeProjects.QuickRows(CodeProjectsList.Repos).Count > 0;
         UIElement? code = null;
 
-        ScrollViewer Scroll(UIElement content) => new()
+        ScrollViewer Scroll() => new()
         {
-            Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
-        var flowsScroll = Scroll(flowsHost);
-        var controlsScroll = Scroll(UI.Column(Space.S12, catchUpHost, notesHost));
+        // The hosts move between these on a width change. Each is let go by its holder, never by its `Parent`: WinUI
+        // answers null there until the tree hangs from the window, and placing it again would throw.
+        var flowsScroll = Scroll();
+        var controlsScroll = Scroll();
+        var narrowScroll = Scroll();
+        var narrowColumn = UI.Column(Space.S12);
+        var controlsColumn = UI.Column(Space.S12);
+        controlsScroll.Content = controlsColumn;
+        narrowScroll.Content = narrowColumn;
 
         UIElement Code() => code ??= CodeQuickPanel.Build(state, shell);
 
@@ -63,7 +70,8 @@ public static class HomeView
 
         void DrawFlows()
         {
-            Detach(code);
+            // The code panel is kept between draws: the column that holds it lets it go first.
+            (flowsHost.Child as Panel)?.Children.Clear();
             var height = narrow == true ? double.PositiveInfinity : Math.Max(flowsScroll.ActualHeight, 320);
             flowsHost.Child = Flows(state, shell, height, Code, DrawFlows);
         }
@@ -73,17 +81,21 @@ public static class HomeView
             var isNarrow = width < HomeLayout.NarrowWidth;
             if (narrow == isNarrow) { if (!isNarrow) Columns(body, width); return; }
             narrow = isNarrow;
-            Detach(catchUpHost); Detach(flowsHost); Detach(notesHost); Detach(flowsScroll); Detach(controlsScroll);
             body.Children.Clear();
+            flowsScroll.Content = null;
+            controlsColumn.Children.Clear();
+            narrowColumn.Children.Clear();
             body.ColumnDefinitions.Clear();
             if (isNarrow)
             {
-                body.Children.Add(Scroll(UI.Column(Space.S12, catchUpHost, flowsHost, notesHost)));
+                foreach (var host in new[] { catchUpHost, flowsHost, notesHost }) narrowColumn.Children.Add(host);
+                body.Children.Add(narrowScroll);
             }
             else
             {
                 flowsScroll.Content = flowsHost;
-                controlsScroll.Content = UI.Column(Space.S12, catchUpHost, notesHost);
+                controlsColumn.Children.Add(catchUpHost);
+                controlsColumn.Children.Add(notesHost);
                 body.Children.Add(flowsScroll);
                 var divider = Divider(body, () => SaveLayout());
                 Grid.SetColumn(divider, 1);
@@ -314,18 +326,6 @@ public static class HomeView
         var flyout = new Flyout();
         flyout.Opening += (_, _) => flyout.Content = new ScrollViewer { Content = build(), Width = 420, MaxHeight = 520 };
         return flyout;
-    }
-
-    /// <summary>Takes an element out of its parent so it can be placed again.</summary>
-    static void Detach(UIElement? element)
-    {
-        switch ((element as FrameworkElement)?.Parent)
-        {
-            case Panel panel when element is not null: panel.Children.Remove(element); break;
-            case Border border: border.Child = null; break;
-            case ScrollViewer scroll: scroll.Content = null; break;
-            case ContentControl content: content.Content = null; break;
-        }
     }
 
     /// <summary>A registered disk (Biblioteca → Discos lists them this way).</summary>
