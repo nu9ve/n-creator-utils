@@ -313,3 +313,23 @@ import Nu9veAgentLinkTesting
         try await group.waitForAll()
     }
 }
+
+@Test func theLicensesOfTheAccountComeAsTheCloudGaveThem() async throws {
+    let account = try FakeAccount()
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+    await #expect(throws: AccountError.self) { try await client.licenses(product: "studio") }
+    account.finishLogin()
+    #expect(try await client.licenses(product: "studio").isEmpty)
+    account.setLicense(id: "a", product: "studio", updatesUntil: "2027-12-14", file: "{}\n")
+    account.setLicense(id: "b", product: "other", updatesUntil: "2027-12-14", file: "{}\n")
+    #expect(try await client.licenses(product: "studio")
+        == [AccountLicense(id: "a", product: "studio", updatesUntil: "2027-12-14", file: "{}\n")])
+    #expect(try await client.licenses().count == 2)
+    #expect(account.agent.params(of: "cloud_licenses").last?["product"] == nil)
+    account.setLicense(id: "a", product: "studio", updatesUntil: "2027-12-14", revoked: true, file: nil)
+    let revoked = try await client.licenses(product: "studio")
+    #expect(revoked.first?.revoked == true && revoked.first?.file == nil)
+    account.fail("cloud_licenses", code: "unknown_method")
+    await #expect(throws: AccountError(code: "unknown_method", message: "")) { try await client.licenses() }
+}

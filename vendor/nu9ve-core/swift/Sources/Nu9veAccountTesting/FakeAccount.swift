@@ -46,6 +46,7 @@ public final class FakeAccount: @unchecked Sendable {
     private var waitTurns = false
     private var foreignDocs: [String: [[String: Any]]] = [:]
     private var lastPublished: [[String: Any]] = []
+    private var licenses: [[String: Any]] = []
     let principal = "00000000-0000-4000-8000-000000000001"
 
     public static let space = "k7q2m9x4b8c1d5f6g0h3j7n2p4"
@@ -157,6 +158,21 @@ public final class FakeAccount: @unchecked Sendable {
         }
     }
 
+    /// The account has this license; one with the same `id` is replaced (revoked meanwhile, for example).
+    public func setLicense(id: String, product: String, updatesUntil: String, revoked: Bool = false, file: String?) {
+        lock.withLock {
+            licenses.removeAll { $0["id"] as? String == id }
+            licenses.append(["id": id, "product": product, "edition": "full", "kind": "purchase", "licensee": "Eva",
+                             "issued_at": "2026-12-14T18:30:00Z", "updates_until": updatesUntil,
+                             "state": revoked ? "revoked" : "active",
+                             "revoked_at": revoked ? "2026-12-20T10:00:00Z" : NSNull() as Any,
+                             "source": "purchase", "order": NSNull(), "file": file ?? NSNull() as Any])
+        }
+    }
+
+    /// The account no longer has any license.
+    public func removeLicenses() { lock.withLock { licenses = [] } }
+
     /// How many passes apps asked for (`cloud_sync_now`).
     public var syncNowCalls: Int { lock.withLock { syncCalls } }
 
@@ -200,6 +216,10 @@ public final class FakeAccount: @unchecked Sendable {
                 return ["data": ["logged_in": false]]
             case "cloud_devices":
                 return loggedIn ? ["data": ["devices": current]] : needLogin
+            case "cloud_licenses":
+                guard loggedIn else { return needLogin }
+                let product = params["product"] as? String
+                return ["data": ["licenses": licenses.filter { product == nil || $0["product"] as? String == product }]]
             case "cloud_device_rename":
                 guard loggedIn else { return needLogin }
                 let target = params["key_thumbprint"] as? String ?? Self.thisMachine

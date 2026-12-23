@@ -412,16 +412,28 @@ impl<'a> Transfer<'a> {
             .collect();
         if stalker {
             for (key, bundle) in plan["bundles"].as_object().into_iter().flatten() {
-                require(
-                    bundles.get(key) == Some(bundle),
-                    "source_changed",
-                    "Stalker manifest changed since planning",
-                )?;
                 let prefix = if key == "." {
                     String::new()
                 } else {
                     format!("{key}/")
                 };
+                // A plan from an earlier engine can hold another digest of the same manifest (stalker_manifest.rs
+                // `Archived`): then the file's stamp says it is the one planned, as for every other member.
+                let manifest = format!("{prefix}manifest.json");
+                let same = |found: &Value| {
+                    found["session_id"] == bundle["session_id"]
+                        && match (expected.get(&manifest), actual.get(&manifest)) {
+                            (Some(planned), Some(now)) => planned["stamp"] == now["stamp"],
+                            _ => false,
+                        }
+                };
+                require(
+                    bundles
+                        .get(key)
+                        .is_some_and(|found| found == bundle || same(found)),
+                    "source_changed",
+                    "Stalker manifest changed since planning",
+                )?;
                 require(
                     actual
                         .keys()

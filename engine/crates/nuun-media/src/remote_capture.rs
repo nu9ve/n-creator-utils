@@ -18,6 +18,7 @@
 use crate::catalog::Catalog;
 use crate::link::{self, APP, Agent};
 use crate::rules::relative;
+use crate::stalker_manifest::Archived;
 use nu9ve_json::{Error, Result, digest, require};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -354,23 +355,6 @@ pub fn read_offer(agent: &dyn Agent, device: &str, name: &str, offer: &Value) ->
     })
 }
 
-/// Sessions already in this Mac's catalog (`sessions`: verified and indexed), by session and manifest.
-fn archived(catalog: &Catalog) -> Result<BTreeSet<(String, String)>> {
-    let mut done = BTreeSet::new();
-    if let Some(db) = catalog.db() {
-        let mut statement = db
-            .prepare("SELECT session_id,manifest_digest FROM sessions")
-            .map_err(|e| Error::new("catalog_unavailable", e.to_string()))?;
-        let rows = statement
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
-            .map_err(|e| Error::new("catalog_unavailable", e.to_string()))?;
-        for row in rows.flatten() {
-            done.insert((row.0.to_lowercase(), row.1));
-        }
-    }
-    Ok(done)
-}
-
 /// A name another Mac gave itself: one line, at most 64 characters.
 fn shown_name(value: &Value) -> String {
     value
@@ -382,7 +366,8 @@ fn shown_name(value: &Value) -> String {
         .collect()
 }
 
-fn describe(found: &Offered, done: &BTreeSet<(String, String)>) -> Value {
+/// `done`: what this Mac's catalog has archived (`sessions`: verified and indexed).
+fn describe(found: &Offered, done: &Archived) -> Result<Value> {
     let manifest = &found.manifest;
     let session = manifest["sessionID"]
         .as_str()
@@ -404,7 +389,10 @@ fn describe(found: &Offered, done: &BTreeSet<(String, String)>) -> Value {
     let video = files
         .iter()
         .find(|f| !video.is_empty() && text(f, "path") == format!("{}/{video}", found.bundle));
-    json!({
+    let imported = done.has(&session, &manifest_digest, || {
+        Some(found.manifest_sha256.clone())
+    })?;
+    Ok(json!({
         "offer_id": found.offer["offer_id"], "bundle": found.bundle, "session_id": session,
         "manifest_digest": manifest_digest, "manifest_sha256": found.manifest_sha256,
         "title_untrusted": manifest["title"].as_str().map(|t| t.chars().take(200).collect::<String>()),
@@ -414,17 +402,17 @@ fn describe(found: &Offered, done: &BTreeSet<(String, String)>) -> Value {
         "preview_path": video.map_or("", |f| text(f, "path")),
         "preview_bytes": video.and_then(|f| f["bytes"].as_u64()).unwrap_or(0),
         "files": files.len(), "bytes": bytes, "expires_at": found.offer["expires_at"],
-        "imported": done.contains(&(session, manifest_digest)),
-    })
+        "imported": imported,
+    }))
 }
 
 /// The `remote_captures` method: what each paired Mac offers to nüün, and whether it is online.
 pub fn remote_captures(catalog: &Catalog) -> Result<Value> {
-    let done = archived(catalog)?;
+    let done = Archived::load(catalog)?;
     link::agent(|agent| remote_captures_with(agent, &done))
 }
 
-fn remote_captures_with(agent: &dyn Agent, done: &BTreeSet<(String, String)>) -> Result<Value> {
+fn remote_captures_with(agent: &dyn Agent, done: &Archived) -> Result<Value> {
     let peers = agent.call("link_peers", json!({}))?;
     let mut devices = Vec::new();
     for peer in peers["peers"].as_array().into_iter().flatten() {
@@ -446,7 +434,7 @@ fn remote_captures_with(agent: &dyn Agent, done: &BTreeSet<(String, String)>) ->
                 let mut problems = Vec::new();
                 for offer in &offers {
                     match read_offer(agent, &device, &name, offer) {
-                        Ok(found) => sessions.push(describe(&found, done)),
+                        Ok(found) => sessions.push(describe(&found, done)?),
                         Err(e) => problems.push(
                             json!({"offer_id": offer["offer_id"], "code": e.code, "message": e.message}),
                         ),
@@ -477,6 +465,8 @@ pub struct RemoteSource {
     pub files: Vec<Value>,
     pub bundles: Map<String, Value>,
     pub manifests: Map<String, Value>,
+    /// SHA-256 of each bundle's `manifest.json` as offered.
+    pub manifest_shas: BTreeMap<String, String>,
 }
 
 /// The scan of an offered session: the offer's files with their bytes and dates, in one Stalker bundle.
@@ -515,6 +505,7 @@ pub fn remote_source(found: &Offered, mode: &str) -> Result<RemoteSource> {
         files,
         bundles,
         manifests,
+        manifest_shas: BTreeMap::from([(found.bundle.clone(), found.manifest_sha256.clone())]),
     })
 }
 
@@ -1055,7 +1046,7 @@ mod tests {
         let m1 = setup();
         let seen = remote_captures_with(
             channel.as_ref(),
-            &archived(&Catalog::open(&m1.home).unwrap()).unwrap(),
+            &Archived::load(&Catalog::open(&m1.home).unwrap()).unwrap(),
         )
         .unwrap();
         let device = &seen["devices"][0];
@@ -1168,7 +1159,7 @@ mod tests {
         // Seen again: already here. The M4 keeps its original (freeing it is E3).
         let again = remote_captures_with(
             channel.as_ref(),
-            &archived(&Catalog::open(&m1.home).unwrap()).unwrap(),
+            &Archived::load(&Catalog::open(&m1.home).unwrap()).unwrap(),
         )
         .unwrap();
         assert_eq!(again["devices"][0]["sessions"][0]["imported"], true);
@@ -1184,6 +1175,34 @@ mod tests {
             "source_retained"
         );
         assert_eq!(channel.fetches.borrow().len(), fetched);
+    }
+
+    /// Archived by an engine that gave the same manifest another digest (stalker_manifest.rs `Archived`): the
+    /// receipt's bytes say it is already here, and another manifest of the session is not.
+    #[test]
+    fn an_offered_session_archived_under_an_earlier_digest_is_already_here() {
+        let (m4, _) = m4(1_000);
+        let channel = Rc::new(Channel::new());
+        offer(&m4, &channel);
+        let m1 = setup();
+        let plan = plan_remote(&m1, &channel, json!({})).unwrap();
+        apply(&m1, &channel, &plan).unwrap();
+        WritableCatalog::open(&m1.home)
+            .unwrap()
+            .db()
+            .execute("UPDATE sessions SET manifest_digest='earlier'", [])
+            .unwrap();
+        let catalog = Catalog::open(&m1.home).unwrap();
+        let done = Archived::load(&catalog).unwrap();
+        let seen = remote_captures_with(channel.as_ref(), &done).unwrap();
+        assert_eq!(seen["devices"][0]["sessions"][0]["imported"], true);
+        assert_eq!(seen["devices"][0]["pending"], 0);
+        let session = SESSION.to_lowercase();
+        assert!(
+            !done
+                .has(&session, "other", || Some("0".repeat(64)))
+                .unwrap()
+        );
     }
 
     /// «Mover 2»: one plan per offered session, reviewed together and applied with one confirmation.
@@ -1393,7 +1412,11 @@ mod tests {
         assert_eq!(error.code, "source_changed");
         // The M4 is off: seen as offline, and nothing is planned.
         channel.online.set(false);
-        let seen = remote_captures_with(channel.as_ref(), &BTreeSet::new()).unwrap();
+        let seen = remote_captures_with(
+            channel.as_ref(),
+            &Archived::load(&Catalog::empty()).unwrap(),
+        )
+        .unwrap();
         assert_eq!(seen["devices"][0]["online"], false);
         assert_eq!(seen["devices"][0]["reason"], "unreachable");
     }

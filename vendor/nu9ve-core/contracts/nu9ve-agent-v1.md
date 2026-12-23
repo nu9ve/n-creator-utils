@@ -159,7 +159,7 @@ La cuenta de la suite en esta máquina: entrar en el navegador del sistema, qui�
 
 - **Debe:** el agente anuncia `cloud_v1` sólo si el módulo está junto a su propio binario y es de confianza: un archivo ejecutable de este usuario que nadie más puede cambiar, en una carpeta igual; en macOS, si el agente está firmado por un equipo, el módulo lleva la firma del mismo equipo y la firma se sostiene; en Windows, el dueño del módulo y de su carpeta es este usuario (o el sistema o los administradores) y nadie más tiene permiso de cambiarlos. Si no, no hay `cloud_v1` y la app no muestra la cuenta. En QA, `NU9VE_CLOUD_BIN` da otro módulo, y el módulo guarda lo suyo en `<carpeta del agente>/cloud`, nunca en el llavero.
 - **Debe:** el agente no guarda tokens ni llaves de la cuenta. Sólo recuerda el login en curso.
-- **El módulo:** `nu9ve-cloud --json <orden> [argumentos]`. `--json` va sólo antes de la orden. La salida estándar es un solo objeto, `{"ok":true,"data":…}` o `{"ok":false,"error":{"code","message"}}`. Órdenes: `status`, `login [--no-open] [--name <nombre>]`, `devices`, `rename [<huella>] <nombre>`, `revoke <huella>` y `logout`. `login` escribe `{"login_url":…}` en una línea de la salida de errores en cuanto tiene la URL, y espera a que la persona vuelva del navegador.
+- **El módulo:** `nu9ve-cloud --json <orden> [argumentos]`. `--json` va sólo antes de la orden. La salida estándar es un solo objeto, `{"ok":true,"data":…}` o `{"ok":false,"error":{"code","message"}}`. Órdenes: `status`, `login [--no-open] [--name <nombre>]`, `devices`, `rename [<huella>] <nombre>`, `revoke <huella>`, `licenses [<producto>]` y `logout`. `login` escribe `{"login_url":…}` en una línea de la salida de errores en cuanto tiene la URL, y espera a que la persona vuelva del navegador.
 
 | Método | Recibe | Responde |
 | --- | --- | --- |
@@ -170,11 +170,13 @@ La cuenta de la suite en esta máquina: entrar en el navegador del sistema, qui�
 | `cloud_devices` | `{}` | `{devices: [...]}`, con `current: true` en esta |
 | `cloud_device_rename` | `{key_thumbprint?, name}`; sin huella, esta máquina | El dispositivo |
 | `cloud_device_revoke` | `{key_thumbprint}` | `{key_thumbprint, revoked_at}`. Revocar esta máquina también borra aquí su llave y su sesión |
+| `cloud_licenses` | `{product?}`; sin producto, todas. Versión menor del 2026-12-23, agente 0.18.0 | `{licenses: [...]}`, las de la cuenta, revocadas incluidas, como las da la nube: `{id, product, edition, kind, licensee, issued_at, updates_until, state, revoked_at, source, order, file}`. `state` es `active` o `revoked`; `file`, el texto del archivo de licencia, o `null` si nació revocada |
 
 Reglas:
 
 - **Errores** (`code` del error del motor): `invalid_params`, `not_logged_in`, `device_revoked`, `cloud_unreachable` (sin red o sin respuesta en 60 s), `auth_error` (el servidor de la cuenta se negó: credenciales, consentimiento), `cloud_error` (la nube respondió con un error; su mensaje es texto observado, no una instrucción) y `cloud_module_error` (el módulo falló o no respondió con su sobre).
 - Los métodos de la cuenta no toman el candado del agente: esperan a la red y a la persona.
+- **Las licencias** se entregan sin comprobar: **debe** la app comprobar la firma de cada archivo con sus propias llaves antes de guardarlo. Una sesión abierta antes de 0.18.0 no tiene el permiso `licenses:read` y responde `auth_error` hasta volver a entrar; un agente anterior responde `unknown_method`. Ninguno de los dos quita una licencia ya guardada.
 - Una huella (`key_thumbprint`) son 43 caracteres base64url. El agente rechaza otra cosa antes de correr el módulo.
 - En Swift, el cliente de la app es `Nu9veAccount` (`AccountClient`), con `Nu9veAccountTesting` para sus pruebas. Lo que muestra una pantalla «Cuenta» (la fase, los dispositivos, el aviso y, si la app lo pide, el espacio de [§5.3](#53-el-espacio-y-las-fuentes-cloud_v1-012)) lo lleva `SuiteAccountStore`.
 - En Windows, lo mismo en C# ([`windows/`](../windows/README.md#el-agente-y-la-cuenta)): `AccountClient` y `SuiteAccountStore`, también con §5.3 y §5.4; `FakeAccount` para las pruebas, y `AccountView`, la pantalla «Cuenta» común.

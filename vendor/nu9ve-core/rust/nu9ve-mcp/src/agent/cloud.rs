@@ -6,6 +6,7 @@
 //! - `cloud_state`: logged in or not, who, and this device; and the login in progress or the last one failed.
 //! - `cloud_login`: starts a login in the system's browser and answers with its URL; `cloud_login_cancel` ends it.
 //! - `cloud_logout`, `cloud_devices`, `cloud_device_rename`, `cloud_device_revoke`.
+//! - 0.18: `cloud_licenses`, the licenses of the account, for the app that asks for its own.
 //! - 0.12 (§5.3): the space's key (`cloud_space_*`), approving and rejecting a device with its six words, and the
 //!   sources of other devices (`cloud_sync_*`). The module does the work; the agent asks it for a pass at the moments
 //!   of [`super::sync`] and posts `app.nu9ve.items.changed` after a pass that wrote a replica.
@@ -22,7 +23,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 pub const CAPABILITY: &str = "cloud_v1";
-pub const METHODS: [&str; 22] = [
+pub const METHODS: [&str; 23] = [
     "cloud_state",
     "cloud_login",
     "cloud_login_cancel",
@@ -30,6 +31,7 @@ pub const METHODS: [&str; 22] = [
     "cloud_devices",
     "cloud_device_rename",
     "cloud_device_revoke",
+    "cloud_licenses",
     "cloud_space_state",
     "cloud_space_create",
     "cloud_space_create_confirm",
@@ -625,6 +627,11 @@ impl Service {
                 self.ask();
                 Ok(answer)
             }
+            "cloud_licenses" => match text(args, "product")? {
+                Some(p) if is_app(p) => self.run(&["licenses", p]),
+                Some(_) => Err(invalid("product es el nombre de una app.")),
+                None => self.run(&["licenses"]),
+            },
             "cloud_space_state" => self.run(&["space-state"]),
             "cloud_space_create" => self.run(&["space-create"]),
             "cloud_space_create_confirm" => {

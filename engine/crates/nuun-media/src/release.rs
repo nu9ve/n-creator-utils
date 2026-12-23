@@ -99,6 +99,11 @@ fn bundle_root(path: &str) -> Option<&str> {
 }
 
 fn manifest(bundle: &Path) -> Result<Value> {
+    Ok(manifest_bytes(bundle)?.0)
+}
+
+/// A bundle's manifest and the SHA-256 of its bytes.
+fn manifest_bytes(bundle: &Path) -> Result<(Value, String)> {
     let data = crate::tree::read_bytes(bundle, "manifest.json", 1024 * 1024)
         .map_err(|error| {
             if error.code == "file_too_large" {
@@ -108,7 +113,9 @@ fn manifest(bundle: &Path) -> Result<Value> {
             }
         })?
         .ok_or_else(|| Error::new("internal_error", "Manifest not found"))?;
-    serde_json::from_slice(&data).map_err(|_| Error::new("invalid_json", "Invalid JSON document"))
+    let value = serde_json::from_slice(&data)
+        .map_err(|_| Error::new("invalid_json", "Invalid JSON document"))?;
+    Ok((value, nu9ve_json::sha256_hex(&data)))
 }
 
 pub(crate) fn checked_hash(tree: &Root, path: &str) -> Result<Option<(String, Value)>> {
@@ -397,7 +404,7 @@ fn build_review(
             "invalid_release",
             "Local release only supports one completed Stalker bundle",
         )?;
-        let manifest = manifest(&root)?;
+        let (manifest, raw_sha) = manifest_bytes(&root)?;
         require(
             manifest["status"] == "completed" && manifest["producer"] == "stalker",
             "active_capture",
@@ -411,13 +418,21 @@ fn build_review(
             "SELECT assets.payload FROM assets JOIN sessions ON sessions.asset_id=assets.id WHERE lower(sessions.session_id)=? AND sessions.manifest_digest=?",
             [&id, &sha],
         )?;
+        if assets.is_empty() {
+            assets = crate::stalker_manifest::archived_with_bytes(&catalog, &id, &raw_sha)?;
+        }
         require(
             !assets.is_empty(),
             "missing_receipt",
             "Back up this exact Stalker revision before releasing it",
         )?;
         session = json!(id);
-        manifest_digest = json!(sha);
+        // The release that follows an ingest is found again by the digest its unit has, which an earlier engine may
+        // have computed (stalker_manifest.rs `Archived`).
+        manifest_digest = assets
+            .iter()
+            .find(|asset| asset["job_id"] == params["auto_ingest_job_id"])
+            .map_or(json!(sha), |asset| asset["capture_manifest_digest"].clone());
         (
             root.parent().unwrap_or(&root).to_path_buf(),
             root.file_name()

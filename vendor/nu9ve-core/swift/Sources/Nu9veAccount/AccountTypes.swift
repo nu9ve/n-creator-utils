@@ -110,3 +110,31 @@ public struct AccountRevocation: Decodable, Sendable, Equatable {
     /// UTC, ISO 8601.
     public let revokedAt: String
 }
+
+/// A license of the account (`cloud_licenses`).
+public struct AccountLicense: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let product: String
+    /// `YYYY-MM-DD`: the last build date it covers.
+    public let updatesUntil: String
+    /// Refunded or withdrawn: the app lets go of it.
+    public let revoked: Bool
+    /// The license file as text, not checked; nil when it was born revoked.
+    public let file: String?
+
+    public init(id: String, product: String, updatesUntil: String, revoked: Bool = false, file: String?) {
+        self.id = id; self.product = product; self.updatesUntil = updatesUntil; self.revoked = revoked; self.file = file
+    }
+
+    enum CodingKeys: String, CodingKey { case id, product, updatesUntil, state, file }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        product = try c.decode(String.self, forKey: .product)
+        updatesUntil = try c.decode(String.self, forKey: .updatesUntil)
+        // A state this client does not know is not a revocation: it must not take a license away.
+        revoked = try c.decode(String.self, forKey: .state) == "revoked"
+        file = try c.decodeIfPresent(String.self, forKey: .file)
+    }
+}

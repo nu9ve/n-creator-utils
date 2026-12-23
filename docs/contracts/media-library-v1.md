@@ -275,6 +275,11 @@ preserva exactamente el orden explícito de selección de IDs, desde cero.
 - `capture_manifest_digest` interno / `captures.manifest_digest` siguen siendo
   SHA-256 del JSON canónico parseado del manifest; pueden diferir de
   `manifest_sha256`. No intercambiarlos en CAS ni ACK de Clipper.
+  Hasta el core `c7e4f92`, el motor en Rust leía cambiado el último dígito de
+  algunos decimales, así que una sesión archivada antes puede guardar otro
+  digest del mismo manifest. No se reescribe: si el digest difiere, decide el
+  SHA-256 crudo del manifest en los recibos de esa sesión
+  ([`Archived`](../../engine/crates/nuun-media/src/stalker_manifest.rs)).
 - `save_profile` RPC acepta `clipper_profile: string|null`: referencia opaca
   explícita; no importa schema ni configura un perfil de Clipper. Se publica en
   `projects`, sources (nivel proyecto y asset) y handoff. Ausente/null significa

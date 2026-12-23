@@ -1,7 +1,9 @@
 //! nüün uses its pinned nu9ve-json as nu9ve/core tests it: the canonical bytes, digests and content ids of
 //! `vendor/nu9ve-core/data/json-vectors-v1.json` (contracts/nu9ve-json-v1.md), built with this workspace's
-//! own feature set. A serde_json feature turned on here (`float_roundtrip`, `arbitrary_precision`) would change
-//! digests of reviewed plans; this test is where that shows.
+//! own feature set. Since core c7e4f92 nu9ve-json turns on serde_json's `float_roundtrip` for the whole binary, so
+//! decimals read as CPython reads them. That changed the digest of some Stalker manifests already in the catalog:
+//! nuun-media's stalker_manifest.rs (`Archived`) recognizes them by the bytes in their receipts. Another feature
+//! turned on here (`arbitrary_precision`) would change digests again; this test is where that shows.
 
 use serde_json::Value;
 use std::path::PathBuf;

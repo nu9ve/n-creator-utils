@@ -19,7 +19,7 @@ use crate::rules::relative;
 use nu9ve_json::{Error, Result, digest, require};
 use nu9ve_volumes::{EntryKind, stamp};
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 /// manager/inventory.py `IGNORED_DIRS` and `IGNORED_FILES`.
@@ -108,6 +108,11 @@ pub fn finder_only_residue(folder: &Path) -> bool {
 }
 
 pub(crate) fn read_manifest(root: &crate::tree::Root, rel: &str) -> Result<Value> {
+    Ok(read_manifest_bytes(root, rel)?.0)
+}
+
+/// The manifest and the SHA-256 of its bytes.
+fn read_manifest_bytes(root: &crate::tree::Root, rel: &str) -> Result<(Value, String)> {
     const LIMIT: u64 = 1024 * 1024;
     let stamp = root
         .stat(rel)?
@@ -130,7 +135,9 @@ pub(crate) fn read_manifest(root: &crate::tree::Root, rel: &str) -> Result<Value
         "document_too_large",
         "JSON input exceeds size limit",
     )?;
-    serde_json::from_slice(&raw).map_err(|_| Error::new("invalid_json", "Invalid JSON document"))
+    let value = serde_json::from_slice(&raw)
+        .map_err(|_| Error::new("invalid_json", "Invalid JSON document"))?;
+    Ok((value, nu9ve_json::sha256_hex(&raw)))
 }
 
 /// Manufacturer and modelName of a Sony `Device` element (either may be absent).
@@ -230,6 +237,8 @@ pub struct Scan {
     pub bundles: Map<String, Value>,
     pub skipped: Vec<String>,
     manifests: Map<String, Value>,
+    /// SHA-256 of each bundle's `manifest.json` as it is on disk.
+    pub(crate) manifest_shas: BTreeMap<String, String>,
 }
 
 struct Walker<'a> {
@@ -269,7 +278,8 @@ impl Walker<'_> {
             if self.skip_active && !manifest_path.exists() && finder_only_residue(folder) {
                 return Ok(()); // Finder metadata left by a release is not a capture.
             }
-            let manifest = read_manifest(self.root, &join(prefix, "manifest.json"))?;
+            let (manifest, manifest_sha) =
+                read_manifest_bytes(self.root, &join(prefix, "manifest.json"))?;
             require(
                 manifest.is_object(),
                 "invalid_bundle",
@@ -335,6 +345,7 @@ impl Walker<'_> {
                 id.clone(),
                 json!({"session_id": manifest["sessionID"], "manifest_digest": digest(&manifest)}),
             );
+            self.scan.manifest_shas.insert(id.clone(), manifest_sha);
             if self.keep_manifests {
                 self.scan.manifests.insert(id.clone(), manifest);
             }
@@ -432,12 +443,17 @@ impl Walker<'_> {
 
 impl Scan {
     /// The files and bundle of a session another Mac offers (remote_capture.rs), in place of a walk.
-    pub(crate) fn offered(files: Vec<Value>, bundles: Map<String, Value>) -> Self {
+    pub(crate) fn offered(
+        files: Vec<Value>,
+        bundles: Map<String, Value>,
+        manifest_shas: BTreeMap<String, String>,
+    ) -> Self {
         Scan {
             files,
             bundles,
             skipped: Vec::new(),
             manifests: Map::new(),
+            manifest_shas,
         }
     }
 }
@@ -466,6 +482,7 @@ fn scan_source(
         bundles: Map::new(),
         skipped: Vec::new(),
         manifests: Map::new(),
+        manifest_shas: BTreeMap::new(),
     };
     Walker {
         skip_active,
@@ -639,6 +656,7 @@ pub fn discover(
             &record,
             &mut found.files,
             &mut found.bundles,
+            &found.manifest_shas,
         )?;
     }
     let mut units = Vec::new();

@@ -36,7 +36,7 @@ Un entero se escribe en decimal, sin signo `+`, sin ceros a la izquierda y sin e
 
 Un número con `.` o exponente es un double IEEE 754 y se escribe como el `repr` de CPython (`float_repr_style == 'short'`):
 
-1. Los **dígitos más cortos** que, leídos de nuevo, dan el mismo double.
+1. Los **dígitos más cortos** que, leídos de nuevo, dan el mismo double. Si hay varios textos de ese largo, el más cercano al double; si dos quedan a la misma distancia, el de último dígito par (`0.59140777587890625` → `0.5914077758789062`).
 2. Sea `p` la posición del punto decimal (`1.5` → `p = 1`; `0.001` → `p = −2`). Si `p ≤ −4` o `p > 16`, **notación científica**: `d.ddde±XX`, con el signo del exponente siempre y al menos dos dígitos (`1e-07`, `1e+16`, `1.5e+300`, `5e-324`). Sin `.` cuando la mantisa tiene un solo dígito.
 3. Si no, **notación fija**, y un valor entero lleva `.0` (`1.0`, `100.0`, `1234567890123456.0`).
 4. `-0.0` conserva su signo.
@@ -49,7 +49,10 @@ Un número con `.` o exponente es un double IEEE 754 y se escribe como el `repr`
 | `1e16` | `1e+16` |
 | `2E-3` | `0.002` |
 | `0.1000000000000000055511151231257827` | `0.1` |
+| `9007199254740993.0` | `9007199254740992.0` |
 | `1.7976931348623157e308` | `1.7976931348623157e+308` |
+
+Al leer, un decimal del texto es el double **más cercano**, y a la misma distancia de dos, el par. Un lector que no redondea así cambia el último dígito, y con él el digest: `serde_json` sin `float_roundtrip` lee mal cerca de uno de cada diez decimales de 16 o 17 cifras, como `10.478027277614267`. Por eso `nu9ve-json` activa esa feature.
 
 `serde_json` solo escribe `1e-7` y `1e16`: `nu9ve-json` tiene su propio escritor de decimales (`python_float_repr`).
 
@@ -105,11 +108,12 @@ Entradas en las que hoy las implementaciones **no** coinciden. Ningún productor
 | --- | --- | --- | --- | --- |
 | `-0` (entero) | `0` | `-0.0` | `0`, como Python | `serde_json` lee `-0` como double |
 | Enteros fuera de `i64`/`u64` (`18446744073709551616`) | el entero exacto | un double (`1.8446744073709552e+19`) | el entero exacto, como Python, hasta sus 4300 dígitos | `serde_json` sin `arbitrary_precision` |
-| Un decimal que cae justo entre dos doubles con más de 17 dígitos (`9007199254740993.0`, `12345678901234567.0`) | redondea al par | a veces al otro | redondea al par, como Python | `serde_json` sin `float_roundtrip` no siempre redondea bien |
+
+**Las features de `serde_json` valen para todo el binario.** `nu9ve-json` activa `float_roundtrip`, así que una app que lo enlaza lee con ella todos sus decimales, también los que no pasan por `canonical`. Una app **no debe** leer con otra copia de `serde_json` sin esa feature los valores que luego entran a un digest.
 
 **Con `arbitrary_precision`.** Cargo une las features de `serde_json` en todo el binario, así que una app que las activa (Clipper: `arbitrary_precision` y `preserve_order`) compila `nu9ve-json` con ellas. Medido el 2026-11-16: todos los vectores `accepted` siguen dando los mismos bytes y digests que Python. Cambian dos cosas del lector: el entero `-0` se escribe `0`, como en Python, y `1e400` se lee en vez de rechazarse. Esa app **no debe** pasar a `canonical` ni a `digest` valores leídos de afuera sin rechazar antes los números que no caben en un double.
 
-Lo que sí está garantizado: todo texto que escribe esta regla se relee igual. Los dígitos más cortos de §3.2 nunca caen en un empate, y las pruebas lo comprueban leyendo de vuelta cada salida canónica.
+Lo que sí está garantizado: todo texto que escribe esta regla se relee igual. Pide un lector que redondee al double más cercano (§3.2); las pruebas lo comprueban leyendo de vuelta cada salida canónica y, en Rust, los decimales de un generador fijo.
 
 ## 9. Sobre de errores
 

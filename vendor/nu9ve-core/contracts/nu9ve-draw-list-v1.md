@@ -144,3 +144,5 @@ El ejemplo que necesita otra tolerancia la lleva en su `tolerance`.
 | --- | --- |
 | [`ts/nu9ve-draw-list`](../ts/nu9ve-draw-list) | La grabadora: un contexto 2D de canvas que, en vez de pintar, emite la lista |
 | `Nu9veDrawList` ([`swift/`](../swift/README.md)) | El lector, y los reproductores de CoreGraphics y de Metal; macOS e iOS |
+| `Nu9ve.Drawing` ([`windows/`](../windows/README.md#dibujos)) | El lector (`DrawList`, en `Nu9ve.Core.Portable`) y el reproductor de Direct2D (`DrawListCanvas`), con tarjeta de video o sin ella; Windows |
+| `nu9ve-draw-list` y `nu9ve-draw-list-canvas` ([`kotlin/`](../kotlin/README.md#los-dibujos-en-un-android)) | El lector, en Kotlin puro, y el reproductor de `Canvas`; Android 12 o posterior |

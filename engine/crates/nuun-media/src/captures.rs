@@ -8,6 +8,7 @@
 
 use crate::catalog::Catalog;
 use crate::rules::relative;
+use crate::stalker_manifest::{Archived, manifest_sha256};
 use crate::tree;
 use nu9ve_json::{Error, Result, digest, require};
 use nu9ve_volumes::{EntryKind, stamp};
@@ -312,27 +313,18 @@ pub fn captures_changed(
         let entry = index_entry(raw, folder, &stamp_value, current.mtime_ns).unwrap_or(review);
         index.insert(raw.clone(), entry);
     }
-    // Plans keep the manifest's spelling of sessionID (Stalker writes uppercase); compare as UUIDs.
-    let mut archived = BTreeSet::new();
-    if let Some(db) = catalog.db() {
-        let mut statement = db
-            .prepare("SELECT session_id,manifest_digest FROM sessions")
-            .map_err(|e| Error::new("catalog_unavailable", e.to_string()))?;
-        let rows = statement
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
-            .map_err(|e| Error::new("catalog_unavailable", e.to_string()))?;
-        for row in rows.flatten() {
-            archived.insert((row.0.to_lowercase(), row.1));
-        }
-    }
+    let archived = Archived::load(catalog)?;
     let mut sessions = Vec::new();
     for mut value in index.into_values() {
-        let key = (
-            value["session_id"].as_str().map(str::to_owned),
-            value["manifest_digest"].as_str().map(str::to_owned),
-        );
-        let is_archived =
-            matches!(&key, (Some(s), Some(d)) if archived.contains(&(s.clone(), d.clone())));
+        let is_archived = match (
+            value["session_id"].as_str(),
+            value["manifest_digest"].as_str(),
+        ) {
+            (Some(session), Some(digest)) => archived.has(session, digest, || {
+                manifest_sha256(Path::new(value["path"].as_str()?))
+            })?,
+            _ => false,
+        };
         let session = value["session_id"].as_str().unwrap_or_default().to_owned();
         let tag = catalog
             .get(&format!("capture-tag:{session}"))?

@@ -93,6 +93,13 @@ public final class AccountClient: Sendable {
         return try await call("cloud_device_revoke", ["key_thumbprint": thumbprint], as: AccountRevocation.self)
     }
 
+    /// The licenses of the account for `product`, or all of them, revoked ones included (`cloud_licenses`, agent
+    /// 0.18). The files come as the cloud gave them: the app checks each signature with its own keys before keeping
+    /// one. An older agent answers `unknown_method`; a session from before it, `auth_error` until the next login.
+    public func licenses(product: String? = nil) async throws -> [AccountLicense] {
+        try await call("cloud_licenses", product.map { ["product": $0] } ?? [:], as: Licenses.self).licenses
+    }
+
     /// A device's key thumbprint: 43 base64url characters (§5.2).
     public static func isThumbprint(_ s: String) -> Bool {
         s.utf8.count == 43 && s.utf8.allSatisfy { c in
@@ -110,6 +117,7 @@ public final class AccountClient: Sendable {
 
     struct Cancelled: Decodable, Sendable { let cancelled: Bool }
     struct Devices: Decodable, Sendable { let devices: [AccountDevice] }
+    struct Licenses: Decodable, Sendable { let licenses: [AccountLicense] }
 
     func call<T: Decodable & Sendable>(_ method: String, _ params: [String: Any], as type: T.Type) async throws -> T {
         let bytes = try await data(method, params)

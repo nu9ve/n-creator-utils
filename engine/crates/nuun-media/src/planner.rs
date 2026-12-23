@@ -874,7 +874,9 @@ fn build_with_stamps(
         )?;
     }
     let found = match remote {
-        Some(r) => crate::scan::Scan::offered(r.files.clone(), r.bundles.clone()),
+        Some(r) => {
+            crate::scan::Scan::offered(r.files.clone(), r.bundles.clone(), r.manifest_shas.clone())
+        }
         None => scan(&source, stalker, stalker, true)?,
     };
     let handycam = if history == true {
@@ -906,7 +908,13 @@ fn build_with_stamps(
     }
     let mut bundles = found.bundles;
     if stalker {
-        pending_stalker_files(catalog, &archive_record, &mut files, &mut bundles)?;
+        pending_stalker_files(
+            catalog,
+            &archive_record,
+            &mut files,
+            &mut bundles,
+            &found.manifest_shas,
+        )?;
     }
     if let Some(stamps) = stamps {
         for file in files.iter_mut() {
@@ -1746,18 +1754,29 @@ fn mission_counts(summary: &mut Value, units: &[Value], flow_id: &str) {
     summary["work_existing"] = json!(mine.iter().filter(|u| truthy(&u["work_existing"])).count());
 }
 
+/// Drops the sessions this archive already has. `manifest_shas`: SHA-256 of each bundle's manifest as it is on disk.
 pub(crate) fn pending_stalker_files(
     catalog: &Catalog,
     archive: &Value,
     files: &mut Vec<Value>,
     bundles: &mut Map<String, Value>,
+    manifest_shas: &BTreeMap<String, String>,
 ) -> Result<()> {
     let mut present = BTreeSet::new();
     for (bundle, session) in bundles.iter() {
-        let assets = catalog.json_rows(
+        let mut assets = catalog.json_rows(
             "SELECT assets.payload FROM assets JOIN sessions ON sessions.asset_id=assets.id WHERE sessions.session_id=? AND sessions.manifest_digest=?",
             [text(session, "session_id"), text(session, "manifest_digest")],
         )?;
+        if assets.is_empty()
+            && let Some(sha) = manifest_shas.get(bundle)
+        {
+            assets = crate::stalker_manifest::archived_with_bytes(
+                catalog,
+                &text(session, "session_id").to_lowercase(),
+                sha,
+            )?;
+        }
         for asset in assets {
             let paths: BTreeSet<_> = asset["paths"]
                 .as_array()
@@ -1808,6 +1827,44 @@ pub(crate) fn pending_stalker_files(
     Ok(())
 }
 
+/// Whether a unit plans the manifest a retitle published although their digests differ: the engine that recorded the
+/// result read decimals another way (stalker_manifest.rs `Archived`). The manifest's own bytes decide, on disk or
+/// as this same job already copied them.
+fn same_retitled_manifest(
+    catalog: &Catalog,
+    plan: &Value,
+    unit: &Value,
+    latest: &Value,
+) -> Result<bool> {
+    let Some(published) = latest["manifest_sha256"].as_str() else {
+        return Ok(false);
+    };
+    let (source, bundle) = (Path::new(text(plan, "source")), text(unit, "bundle"));
+    let (folder, member) = if bundle == "." {
+        (source.to_path_buf(), "manifest.json".to_owned())
+    } else {
+        (source.join(bundle), format!("{bundle}/manifest.json"))
+    };
+    let copied = match catalog.db() {
+        Some(db) => db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM members WHERE job_id=? AND relative_path=? AND sha256=?)",
+                [text(plan, "id"), &member, published],
+                |row| row.get::<_, bool>(0),
+            )
+            .map_err(crate::catalog::sql)?,
+        None => false,
+    };
+    if copied || !source.is_absolute() {
+        return Ok(copied);
+    }
+    Ok(
+        crate::stalker_manifest::manifest_at(&folder).is_ok_and(|(manifest, sha)| {
+            sha == published && unit["capture_manifest_digest"] == json!(digest(&manifest))
+        }),
+    )
+}
+
 pub(crate) fn check_retitle(catalog: &Catalog, plan: &Value) -> Result<Vec<String>> {
     let mut sessions = Vec::new();
     let mut operations = None;
@@ -1831,10 +1888,15 @@ pub(crate) fn check_retitle(catalog: &Catalog, plan: &Value) -> Result<Vec<Strin
             "retitle_pending",
             "Recover the pending Stalker retitle before planning/applying",
         )?;
-        let latest = catalog.get(&format!("retitle-result:{id}"))?;
+        let current = match catalog.get(&format!("retitle-result:{id}"))? {
+            Some(latest) => {
+                latest["manifest_digest"] == unit["capture_manifest_digest"]
+                    || same_retitled_manifest(catalog, plan, unit, &latest)?
+            }
+            None => true,
+        };
         require(
-            latest
-                .is_none_or(|latest| latest["manifest_digest"] == unit["capture_manifest_digest"]),
+            current,
             "plan_changed",
             "Stalker metadata changed; discard the old plan and review again",
         )?;

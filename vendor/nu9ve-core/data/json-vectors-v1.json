@@ -220,6 +220,42 @@
       "digest": "8d938122d3904436fd32a463678148c7b7595bf667f263a65ab79059e5833a21"
     },
     {
+      "name": "float_reads_nearest",
+      "input": "10.478027277614267",
+      "canonical": "10.478027277614267",
+      "digest": "6f6a213491eeb1dfd280046b1b3f7a4234a84ee4d9e61e4fcf95010755272cd2"
+    },
+    {
+      "name": "float_reads_nearest_list",
+      "input": "[14.613973572684927, 1789812859.1615043, 9037.137137137137, -7.609666419769839e-160]",
+      "canonical": "[14.613973572684927,1789812859.1615043,9037.137137137137,-7.609666419769839e-160]",
+      "digest": "f23bca43dcea8ff2431c40e456bf6f53238a1f23badfa2baa6154fd93162cf4b"
+    },
+    {
+      "name": "float_tie_more_digits",
+      "input": "9007199254740993.0",
+      "canonical": "9007199254740992.0",
+      "digest": "0ad10bbdda8db20784fb3edc08722b255b8da67f2a12bb58ec32994ba4a3596e"
+    },
+    {
+      "name": "float_tie_sci",
+      "input": "12345678901234567.0",
+      "canonical": "1.2345678901234568e+16",
+      "digest": "a7db90fc19a7e4c2a683f3424886e3ab88bb93460fb6f9dc0b9c0206392e05d6"
+    },
+    {
+      "name": "float_shortest_tie",
+      "input": "0.59140777587890625",
+      "canonical": "0.5914077758789062",
+      "digest": "787be670e54f4ae719ca685b450d08878b42fa0224b9197d096ccfab79510e00"
+    },
+    {
+      "name": "float_shortest_tie_list",
+      "input": "[-1737136758.31640625, 800238925.69140625, 1272089542691403.25, 5.6843418860808015e-14]",
+      "canonical": "[-1737136758.3164062,800238925.6914062,1272089542691403.2,5.684341886080802e-14]",
+      "digest": "dbbf9bb44b35dcc08ab8b4a7f07289bc0539ac3c6e5fa8ccda92c48f1507fbc0"
+    },
+    {
       "name": "string_escapes",
       "input": "\"a\\\"b\\\\c\\n\\r\\t\\b\\f\"",
       "canonical": "\"a\\\"b\\\\c\\n\\r\\t\\b\\f\"",
@@ -338,20 +374,6 @@
       "canonical": "18446744073709551616",
       "digest": "8b292fc2d32f1fd491784610c61b90dc4632a6e4add19261eca4c3979e4ea6d2",
       "why": "serde_json lo lee como float y escribe 1.8446744073709552e+19"
-    },
-    {
-      "name": "float_tie_more_digits",
-      "input": "9007199254740993.0",
-      "canonical": "9007199254740992.0",
-      "digest": "0ad10bbdda8db20784fb3edc08722b255b8da67f2a12bb58ec32994ba4a3596e",
-      "why": "Empate exacto entre dos doubles: Python redondea al par; serde_json sin float_roundtrip no siempre"
-    },
-    {
-      "name": "float_tie_sci",
-      "input": "12345678901234567.0",
-      "canonical": "1.2345678901234568e+16",
-      "digest": "a7db90fc19a7e4c2a683f3424886e3ab88bb93460fb6f9dc0b9c0206392e05d6",
-      "why": "Empate exacto entre dos doubles: Python redondea al par; serde_json sin float_roundtrip no siempre"
     },
     {
       "name": "int_below_i64",

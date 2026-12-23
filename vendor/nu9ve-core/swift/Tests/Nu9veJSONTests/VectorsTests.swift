@@ -30,9 +30,9 @@ extension JSONValue {
 
 @Test func vectorsAreTheContractsOwn() {
     #expect(Vectors.root.text("contract") == "nu9ve-json-v1")
-    #expect(Vectors.cases("accepted").count == 48)
+    #expect(Vectors.cases("accepted").count == 54)
     #expect(Vectors.cases("rejected").count == 6)
-    #expect(Vectors.cases("limits").count == 5)
+    #expect(Vectors.cases("limits").count == 3)
     #expect(Vectors.cases("uuid5").count == 5)
 }
 

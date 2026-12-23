@@ -20,6 +20,7 @@ Las apps nativas de la suite en Windows usan **lo mismo que nove**, para que una
 | --- | --- | --- |
 | .NET | 10 (`net10.0-windows10.0.22000.0`) | `TreatWarningsAsErrors`, `Nullable` |
 | Windows App SDK | 1.8.260921001 | `TitleBar`, `AppWindow`, `InputNonClientPointerSource` |
+| Win2D | `Microsoft.Graphics.Win2D` 1.3.2 | Direct2D desde C#. Sólo en `Nu9ve.Drawing`, que referencia quien pinta una [lista de dibujo](../../contracts/nu9ve-draw-list-v1.md): las demás apps no lo cargan |
 | Pruebas | xUnit 2.9.3, Test SDK 17.14.1 | sin UI; contrato contra el motor real donde corre |
 | Mínimo | Windows 11 (22000) | Windows 10 no se promete |
 | Apps web | Tauri 2 + WebView2 (curado) | mismo tema por variables CSS |
@@ -56,6 +57,7 @@ flowchart TB
 | `Nu9ve.Core.Portable` (`net10.0`) | `ThemeColor`, `ThemeRoles` (port literal de Swift), `ThemeSkin` con medidas, `ThemePreferences` (formato común, validación por campo), `SurfaceChrome` (cómo dibuja cada skin un panel, botón, píldora, tarjeta, la cápsula de la navegación y un aviso), `ShortcutRules`, `Layout` (canaleta, encaje en monitor), `Treemap`, `InstallerArguments`, `WindowShapes`, `Format`; del motor, el sobre v1, los errores, el marco de 4 bytes sobre un `Stream` (`EngineFrame`) y el registro; las reglas del catálogo de comandos (`CommandCatalogRules`) | APIs de Windows, WinUI, los métodos del motor de ninguna app |
 | `Nu9ve.Core` (Windows) | Lo que sólo existe en Windows: el cliente del named pipe (`EnginePipeClient`, `EnginePipeEndpoint`) y el trabajador de una vez con Job Object (`OneShotWorker`). Referencia la parte portable, así que quien lo referencia ve todo como antes de partirlo | WinUI |
 | `Nu9ve.WinUI` | `ThemeService` (roles → pinceles compartidos, alto contraste del sistema, Mica), controles con skin, avisos (`NuBanner`), secciones (`NuSectionHeader`, `NuEmptyState`), navegación en cápsula (`NuNavigationTabs`), barra de ventana con la época (`PeriodWindowBar`), franja de título de época, `WindowChrome` (esquinas DWM, botones del sistema teñidos), `Storage` configurable por app, constructores `UI.*`, animación de transferencia | Catálogos o rutas de una app |
+| `Nu9ve.Drawing` | El reproductor de [nu9ve-draw-list-v1](../../contracts/nu9ve-draw-list-v1.md) con Direct2D (Win2D), aparte para que sólo cargue Win2D quien lo usa; el lector está en `Nu9ve.Core.Portable` | Controles: la app decide en qué superficie pinta y cuándo |
 | `App.Core` | Lo propio: los métodos de su motor, DTOs tolerantes, maqueta, catálogo de atajos, textos de los códigos | UI |
 
 - Las vistas **eligen un rol** (`SurfaceKind.Panel`, `TextRole.Heading`); el skin decide cómo se ve. Ningún `switch` de skin vive en una página ([tema §1](../../contracts/nu9ve-theme-v1.md#1-tres-capas)).

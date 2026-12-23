@@ -207,6 +207,19 @@ fn an_app_logs_in_and_manages_devices_through_the_agent() {
         ask(&record, "cloud_devices", json!({})).unwrap()["devices"][0]["current"],
         true
     );
+    // The licenses of the account, for one app or all of them; a product that is not one never reaches the module.
+    let licenses = ask(&record, "cloud_licenses", json!({"product": "studio"})).unwrap();
+    assert_eq!(licenses["licenses"][0]["state"], "active");
+    let asked = || std::fs::read_to_string(s.state.join("licenses-args")).unwrap();
+    assert_eq!(asked(), "studio");
+    ask(&record, "cloud_licenses", json!({})).unwrap();
+    assert_eq!(asked(), "");
+    for bad in [json!("--all"), json!("Studio"), json!(3)] {
+        assert_eq!(
+            ask(&record, "cloud_licenses", json!({"product": bad})).unwrap_err(),
+            "invalid_params"
+        );
+    }
     // A name that looks like an option is still a name.
     assert_eq!(
         ask(&record, "cloud_device_rename", json!({"name": "--json"})).unwrap()["name"],

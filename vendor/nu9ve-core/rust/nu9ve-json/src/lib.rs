@@ -6,8 +6,8 @@
 //! keys sorted by code point, no spaces, non-ASCII kept as UTF-8, Python's escapes, and Python's `repr`
 //! for floats (`1e-07`, `1e+16`, `1.0`). serde_json alone writes `1e-7` and `1e16`.
 //!
-//! Limits (contract §8): integers must fit in i64/u64, the integer `-0` reads as a float, and serde_json's
-//! reader may misround a decimal with more than 17 digits that falls exactly between two doubles.
+//! Limits (contract §8): integers must fit in i64/u64, and the integer `-0` reads as a float. Decimals read as
+//! CPython reads them because this crate turns on serde_json's `float_roundtrip`, for the whole binary.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -148,8 +148,8 @@ fn write_string(out: &mut String, s: &str) {
     out.push('"');
 }
 
-/// CPython's `float.__repr__` (`float_repr_style == 'short'`): the shortest digits that round-trip, written
-/// in fixed notation unless the decimal point position is ≤ -4 or > 16, with a signed exponent of at least two
+/// CPython's `float.__repr__` (`float_repr_style == 'short'`): the shortest digits that round-trip, the closest
+/// ones if there are several and the even last digit if two are equally close (contract §3.2), written in fixed notation unless the decimal point position is ≤ -4 or > 16, with a signed exponent of at least two
 /// digits (`1e-07`, `1.5e+300`) and `.0` on integral values in fixed notation.
 pub fn python_float_repr(x: f64) -> String {
     if x.is_nan() {
@@ -162,8 +162,7 @@ pub fn python_float_repr(x: f64) -> String {
             "-Infinity".into()
         };
     }
-    // Rust's `{:e}` gives the shortest round-trip digits: "1.2345e-7", "-0e0", "1e16".
-    let sci = format!("{x:e}");
+    let sci = shortest_scientific(x);
     let (sign, sci) = match sci.strip_prefix('-') {
         Some(rest) => ("-", rest),
         None => ("", sci.as_str()),
@@ -192,6 +191,21 @@ pub fn python_float_repr(x: f64) -> String {
     } else {
         let (int, frac) = digits.split_at(decpt as usize);
         format!("{sign}{int}.{frac}")
+    }
+}
+
+/// The shortest round-trip digits of a finite double in Rust's notation: "1.2345e-7", "-0e0", "1e16".
+fn shortest_scientific(x: f64) -> String {
+    let shortest = format!("{x:e}");
+    let mantissa = shortest.split('e').next().unwrap_or_default();
+    let digits = mantissa.bytes().filter(u8::is_ascii_digit).count();
+    // `{:e}` finds how many digits are enough, but between two texts of that length at the same distance it may take
+    // the odd one (0.59140777587890625 as …063). A fixed number of digits rounds the exact value, ties to even. Next
+    // to a power of two that rounding may read back as another double: there `{:e}` is right.
+    let nearest = format!("{x:.*e}", digits.saturating_sub(1));
+    match nearest.parse::<f64>() {
+        Ok(back) if back.to_bits() == x.to_bits() => nearest,
+        _ => shortest,
     }
 }
 
@@ -232,6 +246,11 @@ mod tests {
             (123.456, "123.456"),
             (100.0, "100.0"),
             (1e22, "1e+22"),
+            // Two shortest texts at the same distance: the even digit.
+            (0.591_407_775_878_906_2, "0.5914077758789062"),
+            (-1737136758.3164062, "-1737136758.3164062"),
+            (1272089542691403.2, "1272089542691403.2"),
+            (2f64.powi(-44), "5.684341886080802e-14"),
         ];
         for (value, expected) in cases {
             assert_eq!(python_float_repr(value), expected, "{value:e}");
