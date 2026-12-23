@@ -16,6 +16,8 @@ let package = Package(
                                                  .product(name: "Nu9veWorkspace", package: "swift"),
                                                  // Nu9veAccount (nu9ve/core): the suite account through the agent (cloud_v1), for Ajustes.
                                                  .product(name: "Nu9veAccount", package: "swift"),
+                                                 // Nu9veAgentLink (nu9ve/core): the paired Macs through the agent (link_v1), for Inicio › Equipos.
+                                                 .product(name: "Nu9veAgentLink", package: "swift"),
                                                  // Nu9veAgentOffer (nu9ve/core): offering the suite agent at first use.
                                                  .product(name: "Nu9veAgentOffer", package: "swift"),
                                                  .product(name: "Nu9veJSON", package: "swift"),

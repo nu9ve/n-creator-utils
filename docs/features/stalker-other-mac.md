@@ -1,6 +1,6 @@
 # Stalker de otra Mac
 
-Estado: **E2 hecho en código, sin prueba física** (18 dic 2026): la M4 ofrece, la M1 ve «Capturas en la M4», planea, trae por el canal con relectura y SHA-256, y deja el recibo con el origen. Liberar el original en la M4 (E3) falta. Lo que toca a la suite (el canal entre agentes y la regla de mover) está en [Mover entre máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md). Aquí va lo de nüün. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#siguiente-en-orden-2026-12-17). Lo que quedó en el código está en [§8](#8-lo-que-quedó-en-e2-18-dic).
+Estado: **E2 hecho en código, sin prueba física** (18 dic 2026; el 22 dic, las Macs se conectan por la cuenta, [§9](#9-conectar-las-macs-y-verlas-en-inicio-22-dic)): la M4 ofrece, la M1 ve «Capturas en la M4», planea, trae por el canal con relectura y SHA-256, y deja el recibo con el origen. Liberar el original en la M4 (E3) falta. Lo que toca a la suite (el canal entre agentes y la regla de mover) está en [Mover entre máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md). Aquí va lo de nüün. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#siguiente-en-orden-2026-12-17). Lo que quedó en el código está en [§8](#8-lo-que-quedó-en-e2-18-dic).
 
 ## 1. Lo que pidió y decidió el usuario
 
@@ -126,10 +126,24 @@ Core fijado en `477964a` (`nu9ve-link` y el agente 0.13.0 con `link_v1`).
 | Planear (M1) | `remote_capture_plan(_document)` → [`planner.rs`](../../engine/crates/nuun-media/src/planner.rs) | El mismo planificador y el mismo `layout` que una sesión local, con la fuente `nu9ve-link://<device>/<offer>`. El plan lleva `origin` (`kind: remote_capture`, dispositivo, oferta, sesión, bundle, `manifest_sha256`, `mode`) dentro de su digest. Sin limpieza ni liberación de la fuente |
 | Traer (M1) | [`transfer.rs`](../../engine/crates/nuun-media/src/transfer.rs) | Antes de copiar relee la oferta y el manifiesto. Escribe `.ncpartial` en todos los destinos a la vez, compara con el SHA-256 que sirvió la M4, relee del disco y renombra sin reemplazar. Un corte reintenta tres veces y deja el parcial; `resume` sigue desde el byte donde quedó. Un archivo cambiado en la M4 no llega |
 | Recibo | `.ncreator/receipts/<job>.json` en cada destino, catálogo e intercambio | El recibo de siempre lleva `origin`. Además, `nuun-link-receipt/1` (origen, job, digest, volúmenes requeridos y por archivo el SHA-256 verificado en cada uno) va **firmado** a `apps/nuun/link-receipt-<job>.json` del intercambio y al catálogo (`link-receipt:<job>`) |
-| Inicio (M1) | [`RemoteCaptureSection.swift`](../../native/Nuun/Sources/Nuun/RemoteCaptureSection.swift), [`RemoteCaptures.swift`](../../native/Nuun/Sources/NuunCore/RemoteCaptures.swift) | Dentro del panel Stalker: «Capturas en <Mac>» con sesiones, peso y desde cuándo, o «no está en línea». Cada sesión con su proyecto (sugerido del manifiesto) y **Mover**, con «Copiar y dejar el original» en el menú. Abre el plan para revisar, como cualquier ingreso |
+| Inicio (M1) | [`RemoteCaptureSection.swift`](../../native/Nuun/Sources/Nuun/RemoteCaptureSection.swift), [`RemoteCaptures.swift`](../../native/Nuun/Sources/NuunCore/RemoteCaptures.swift) | Dentro del panel Stalker: «Capturas en <Mac>» con sesiones, peso y desde cuándo, al abrirla con «Traer N de <Mac>» ([§9](#9-conectar-las-macs-y-verlas-en-inicio-22-dic)). Cada sesión con su proyecto (sugerido del manifiesto) y **Mover**, con «Copiar y dejar el original» en el menú. Abre el plan para revisar, como cualquier ingreso |
 
 **Distinto de §4.4:** el recibo en disco sigue en `.ncreator/receipts/` (con `origin`), no en `.nu9ve/apps/nuun/`. Moverlo es una decisión aparte.
 
 **Pruebas:** `cargo test -p nuun-media remote_capture` (canal falso: ofertas, ver, planear, copiar con el mismo árbol que una sesión local, corte reanudado en la corrida y después con la M4 fuera, original cambiado, origen inválido) y `python3 -m unittest tests.test_stalker_other_mac` (dos agentes reales en `127.0.0.1`, emparejados, raíces en `tempdir`: de la oferta al recibo firmado que la M4 lee; la M4 fuera no planea). Nada con las Macs, los discos ni las sesiones reales.
 
 **Falta para E3:** que la M4 lea `link-receipt-<job>.json` (`link_sync` + `app_read`), compruebe todos los volúmenes requeridos y los SHA-256 que sirvió, vuelva a hashear el original, revise Clipper de la M4, libere con el diario y la marque archivada; con `mode: copy`, sólo marcarla respaldada. También: quién publica las ofertas con la app cerrada (el agente lanzando `serve`) y Windows (el `fetch` por tubería con nombre no está portado: responde `not_ported`).
+
+## 9. Conectar las Macs y verlas en Inicio (22 dic)
+
+Aprobar una Mac en la cuenta basta: el agente 0.17.0 conecta entre sí las Macs de la cuenta que tienen la llave ([canal §2.1](../../vendor/nu9ve-core/contracts/nu9ve-link-v1.md)). Nadie las empareja a mano.
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Conexión | [`SuiteLinks.swift`](../../native/Nuun/Sources/NuunCore/SuiteLinks.swift) | Lee y cambia `link_account` del agente. Con un agente anterior no se muestra nada de la conexión |
+| Aviso | `Model.followSuiteLinks` | Escucha `app.nu9ve.link.changed` y entonces relee las otras Macs. Nada pregunta cada cierto tiempo. Si hay una operación en curso, espera a que termine |
+| Equipos | [`HomeDevicesView.swift`](../../native/Nuun/Sources/Nuun/HomeDevicesView.swift) | Una fila por equipo con «N grabaciones» o cuándo se vio. Su menú: traer grabaciones, cambiar nombre, detalles y desconectar o conectar. Bajo las filas sólo queda lo que pide algo a la persona; la versión del agente, la llave y las notas están en Detalles |
+| Stalker | [`InboxView.swift`](../../native/Nuun/Sources/Nuun/InboxView.swift) | «Traer N de M4» junto a «Preparar lote», sólo si esa Mac está en la red y tiene algo. Abre ahí mismo la lista de §8; cada sesión se trae con su propio plan |
+| Nombre | Equipos y Ajustes | Un solo nombre por equipo en la cuenta y en su Mac; el agente los iguala |
+
+**Falta:** la prueba entre las dos Macs, «Mover» que libere el original (E3) y elegir en Ingreso grabaciones de las dos Macs en un mismo lote.

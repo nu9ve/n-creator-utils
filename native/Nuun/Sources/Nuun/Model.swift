@@ -326,9 +326,14 @@ enum OperationScope { case ingest, library, space, settings, source }
     var remoteCaptureDevices: [RemoteCaptureDevice] = []
     var remoteCaptureError = ""
     @ObservationIgnored var remoteCaptureTask: Task<Void, Never>?
-    /// Macs that offered something once: Inicio keeps saying when they are away instead of forgetting them.
+    /// Macs that offered something once: with one, a missing agent is an error to say; without any, nothing to say.
     @ObservationIgnored var remoteCaptureSeen = Set(UserDefaults.standard.stringArray(forKey: "remoteCaptureDevices") ?? [])
-    var shownRemoteCaptures: [RemoteCaptureDevice] { RemoteCaptures.shown(remoteCaptureDevices, seenBefore: remoteCaptureSeen) }
+    var shownRemoteCaptures: [RemoteCaptureDevice] { RemoteCaptures.shown(remoteCaptureDevices) }
+    /// The Macs whose recordings Stalker's panel lists: opened with «Traer N de M4», there or in Equipos.
+    var openRemoteCaptures: Set<String> = []
+    /// Which Macs of the account are connected with this one (`link_account`); nil with an agent that does not say.
+    var suiteLinks: SuiteLinks?
+    @ObservationIgnored var suiteLinksTask: Task<Void, Never>?
     @ObservationIgnored var captureWatchers: [CaptureWatcher] = []
     /// Flight-app exports waiting in the inbox, compared with the archive's mission registry (read only).
     var missionInbox: JSONValue?
@@ -585,6 +590,7 @@ enum OperationScope { case ingest, library, space, settings, source }
             if archive.isEmpty { archive = volumes.first(where: { $0["role"].string == "archive" })?["id"].string ?? "" }
             if work.isEmpty { work = volumes.first(where: { $0["role"].string == "work" })?["id"].string ?? "" }
             captureChanged([])
+            followSuiteLinks()
             missionsChanged()
             // Inicio asks for finals when it appears, often before the first snapshot knows which disks are online;
             // asking again here keeps «finales por respaldar» from waiting for a tab change (15-minute throttle kept).
@@ -677,7 +683,9 @@ enum OperationScope { case ingest, library, space, settings, source }
         remoteCaptureTask?.cancel()
         remoteCaptureTask = Task {
             try? await Task.sleep(for: .milliseconds(800))
-            guard !Task.isCancelled, !busy, let client, client.configuration.usable, let reader else { return }
+            // A notice of another Mac that comes during an operation waits for its end instead of being lost.
+            while busy && !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
+            guard !Task.isCancelled, let client, client.configuration.usable, let reader else { return }
             do {
                 _ = try await client.call("capture_offers_publish", ["override": .string(captureRoot)])
                 guard !Task.isCancelled else { return }
@@ -698,6 +706,38 @@ enum OperationScope { case ingest, library, space, settings, source }
                 remoteCaptureError = RemoteCaptures.problem(code) ?? error.localizedDescription
             }
         }
+    }
+
+    /// Reads the other Macs again when the agent says they changed: nothing asks them every so often.
+    func followSuiteLinks() {
+        guard suiteLinksTask == nil, SuiteLinks.nuunLink() != nil else { return }
+        suiteLinksTask = Task { [weak self] in
+            let signal = TrayChangeSignal([(DistributedNotificationCenter.default(), SuiteLinks.changed)])
+            defer { signal.stop() }
+            for await _ in signal.changes {
+                guard !Task.isCancelled, let self else { return }
+                await self.loadSuiteLinks()
+                self.refreshRemoteCaptures()
+            }
+        }
+    }
+
+    func loadSuiteLinks() async { suiteLinks = await SuiteLinks.read(SuiteLinks.nuunLink()) }
+
+    /// «Desconectar» and «Conectar» of another Mac. Disconnected, neither sees what the other offers.
+    func connectSuiteDevice(_ device: String, _ connected: Bool) async {
+        do {
+            suiteLinks = try await SuiteLinks.set(SuiteLinks.nuunLink(), device: device, connected: connected)
+            if !connected { openRemoteCaptures.remove(device) }
+            refreshRemoteCaptures()
+        } catch { self.error = String(localized: "No se pudo cambiar la conexión con esa Mac: \(error.localizedDescription)") }
+    }
+
+    /// The recordings of another Mac, listed in Stalker's panel: from its button there or from Equipos.
+    func showRemoteCaptures(_ device: String) {
+        openRemoteCaptures.insert(device)
+        homeWorkspace.change { $0 = HomeWorkspace.settingCollapsed($0, HomeWorkspace.Kind.stalker.rawValue, false) }
+        homeWorkspace.setHidden(HomeWorkspace.Kind.stalker.rawValue, false)
     }
 
     /// A reviewed plan that brings one offered session from another Mac to this Mac's archive (and work disk by

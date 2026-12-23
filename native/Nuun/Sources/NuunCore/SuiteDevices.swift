@@ -27,6 +27,18 @@ public enum SuiteDevices {
         public var state: String
     }
 
+    /// Another Mac as a peer of this one, on the local network.
+    public enum Connection: Equatable, Sendable {
+        /// It answers now, with this many recordings to bring.
+        case here(pending: Int)
+        /// It is a peer, but it is off or on another network: it connects by itself when it comes back.
+        case away
+        /// The person disconnected it here.
+        case off
+        /// In the account, but its agent has not given its key yet: not approved, or an older nüün there.
+        case notYet
+    }
+
     public struct Row: Equatable, Sendable, Identifiable {
         public var id: String
         public var name: String
@@ -38,6 +50,11 @@ public enum SuiteDevices {
         public var holdsKey: Bool
         /// Its apps whose notes this Mac brings.
         public var feeds: [Feed]
+        /// Only for another Mac, and with an agent that connects them by the account; and its `device_id` as a peer.
+        public var connection: Connection? = nil
+        public var deviceID: String? = nil
+        /// The recordings waiting there; 0 when it is not here.
+        public var recordings: Int { if case .here(let n)? = connection { n } else { 0 } }
         /// Something to look at: a gap, a conflict or an error in one of its feeds.
         public var problem: Bool { feeds.contains { $0.state != "ok" } }
     }
@@ -59,6 +76,14 @@ public enum SuiteDevices {
         case waitsForNotes(device: String)
         /// The apps whose notes this Mac publishes, as the agent's last pass says. Without a pass, no line.
         case publishesNotes(apps: [String])
+
+        /// Whether the panel says it: only what asks something of the person. The rest is in this Mac's details.
+        public var asksSomething: Bool {
+            switch self {
+            case .signedOut, .noAgent, .waitsForApproval, .noSpace, .pending, .waitsForNotes: true
+            case .holdsKey, .bringsNotes, .bringsNothing, .keepsRetired, .publishesNotes: false
+            }
+        }
     }
 
     public struct Summary: Equatable, Sendable {
@@ -102,7 +127,8 @@ public enum SuiteDevices {
     /// (`active: false`, its feed paused) is not a row: re-linking an iPhone gives it a new key, and the old one
     /// would otherwise stay forever as a second «iPhone» (21 dic). Its notes are said in one access line.
     public static func summary(available: Bool, state: AccountState?, devices: [AccountDevice], space: SpaceState?,
-                               sync: SyncState?, agent: SuiteAgentStatus, now: Date = Date()) -> Summary {
+                               sync: SyncState?, agent: SuiteAgentStatus, links: SuiteLinks? = nil,
+                               captures: [RemoteCaptureDevice] = [], now: Date = Date()) -> Summary {
         let holders = Set(space?.holders.map(\.keyThumbprint) ?? [])
         let feeds = sync?.feeds ?? []
         var rows: [Row] = devices.map { device in
@@ -122,6 +148,9 @@ public enum SuiteDevices {
             rows.append(Row(id: thumbprint, name: first.device.name, platform: first.device.platform, current: false,
                             lastSeen: seen, presence: presence(seen, now: now), holdsKey: holders.contains(thumbprint),
                             feeds: group.map { Feed(app: $0.app, lastChange: date($0.lastChangeAt), state: $0.state.rawValue) }))
+        }
+        for i in rows.indices where !rows[i].current && rows[i].platform.lowercased() == "macos" {
+            (rows[i].connection, rows[i].deviceID) = connection(of: rows[i].id, links: links, captures: captures)
         }
         rows.sort { a, b in
             if a.current != b.current { return a.current }
@@ -153,6 +182,16 @@ public enum SuiteDevices {
     }
 }
 
+extension SuiteDevices {
+    static func connection(of thumbprint: String, links: SuiteLinks?, captures: [RemoteCaptureDevice]) -> (Connection?, String?) {
+        guard let links, links.enabled else { return (nil, nil) }
+        if let off = links.off.first(where: { $0.keyThumbprint == thumbprint }) { return (.off, off.deviceID) }
+        guard let peer = links.peers.first(where: { $0.keyThumbprint == thumbprint }) else { return (.notYet, nil) }
+        guard let there = captures.first(where: { $0.deviceID == peer.deviceID }), there.online else { return (.away, peer.deviceID) }
+        return (.here(pending: there.pending.count), peer.deviceID)
+    }
+}
+
 #if DEBUG
 public extension SuiteDevices {
     /// Catalog capture: an invented account with three devices.
@@ -163,8 +202,10 @@ public extension SuiteDevices {
                        presence: presence(seen, now: now), holdsKey: key,
                        feeds: current ? [] : [Feed(app: "navi", lastChange: seen, state: "ok")])
         }
-        return Summary(rows: [row("d1", "Mac del estudio", "macos", 20, key: true, current: true),
-                              row("d2", "Portátil", "macos", 5 * 3600, key: true),
+        var studio = row("d2", "Estudio", "macos", 40, key: true)
+        studio.connection = .here(pending: 2)
+        studio.deviceID = "estudio"
+        return Summary(rows: [row("d1", "Portátil", "macos", 20, key: true, current: true), studio,
                               row("d3", "Teléfono", "ios", 120, key: false)],
                        access: [.holdsKey, .bringsNotes(devices: 2)], agentVersion: "0.15.1", agentOutdated: false)
     }

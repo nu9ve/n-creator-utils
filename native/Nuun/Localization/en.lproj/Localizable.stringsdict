@@ -530,5 +530,37 @@
 			<string>Analyzed %1$@ · %2$lld files</string>
 		</dict>
 	</dict>
+	<key>%lld grabaciones</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld recording</string>
+			<key>other</key>
+			<string>%lld recordings</string>
+		</dict>
+	</dict>
+	<key>Conectada con esta Mac. %lld grabaciones por traer.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Connected to this Mac. %lld recording to get.</string>
+			<key>other</key>
+			<string>Connected to this Mac. %lld recordings to get.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

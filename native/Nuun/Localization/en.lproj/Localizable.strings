@@ -2253,7 +2253,6 @@
 "en uso" = "in use";
 
 /* Inicio › Equipos, 2026-12-18 */
-"%lld en línea" = "%lld online";
 "%lld equipos esperan aprobación en Ajustes › Cuenta." = "%lld devices wait for approval in Settings › Account.";
 "%lld por aprobar" = "%lld to approve";
 "Agente %@ al día" = "Agent %@ up to date";
@@ -2288,7 +2287,7 @@
 "1 sesión · %@" = "1 session · %@";
 "Actualiza el agente de la suite (0.13.0 o más nuevo) para ver lo de otra Mac" = "Update the suite agent (0.13.0 or newer) to see what another Mac offers";
 "Capturas en %@" = "Captures on %@";
-"Copia y verifica en tus discos; la otra Mac libera su original cuando lee el recibo" = "Copies and verifies on your disks; the other Mac frees its original when it reads the receipt";
+"Copia y verifica en tus discos. Por ahora la otra Mac conserva su original" = "Copies and verifies on your disks. For now the other Mac keeps its original";
 "Copiar y dejar el original en %@" = "Copy and keep the original on %@";
 "El agente de la suite no corre en esta Mac: hace falta para ver lo de otra Mac" = "The suite agent is not running on this Mac: it is needed to see what another Mac offers";
 "Elige el disco de archivo antes de traer sesiones de otra Mac" = "Choose the archive disk before bringing sessions from another Mac";
@@ -2309,3 +2308,30 @@
 "Hace falta que esta Mac tenga la llave de tus archivos." = "This Mac needs the key to your files.";
 "Publicados %@." = "Published %@.";
 "Se publican %@." = "Publishing %@.";
+
+/* Macs conectadas por la cuenta, 2026-12-22 */
+"%lld grabaciones" = "%lld recordings";
+"Acciones de %@" = "Actions for %@";
+"Acciones de este equipo" = "Actions for this device";
+"Cambiar nombre" = "Rename";
+"Cambiar nombre…" = "Rename…";
+"Conectada" = "Connected";
+"Conectada con esta Mac. %lld grabaciones por traer." = "Connected to this Mac. %lld recordings to get.";
+"Conectada con esta Mac. No hay grabaciones por traer." = "Connected to this Mac. No recordings to get.";
+"Conectar" = "Connect";
+"Desconectar" = "Disconnect";
+"Desconectar…" = "Disconnect…";
+"Es el nombre de este equipo en toda la suite." = "This is the device’s name across the suite.";
+"Esta Mac deja de ver sus grabaciones y de ofrecerle las suyas. Sigue en tu cuenta y puedes conectarla otra vez." = "This Mac stops seeing its recordings and offering it its own. It stays in your account and you can connect it again.";
+"Hay un problema con sus notas: míralo en Detalles" = "There is a problem with its notes: see Details";
+"La desconectaste de esta Mac." = "You disconnected it from this Mac.";
+"No está en esta red. Se conecta sola cuando vuelva." = "Not on this network. It connects by itself when it is back.";
+"No se pudo cambiar el nombre. Revisa la conexión e inténtalo otra vez." = "Could not rename it. Check the connection and try again.";
+"No se pudo cambiar la conexión con esa Mac: %@" = "Could not change the connection with that Mac: %@";
+"No tiene la llave del espacio" = "Does not have the space key";
+"Todavía no se conecta: apruébala en Ajustes › Cuenta o actualiza nüün en esa Mac." = "Not connected yet: approve it in Settings › Account or update nüün on that Mac.";
+"Traer %lld de %@" = "Get %1$lld from %2$@";
+"Traer grabaciones…" = "Get recordings…";
+"Verlas en Stalker para traerlas" = "See them in Stalker to get them";
+"Visto: %@" = "Seen: %@";
+"¿Desconectar %@?" = "Disconnect %@?";

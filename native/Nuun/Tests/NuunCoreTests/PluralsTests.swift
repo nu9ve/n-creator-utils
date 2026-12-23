@@ -15,6 +15,8 @@ private func text(_ language: String, _ key: String, _ arguments: CVarArg...) th
     #expect(try text("es", "%lld conflictos en este aparato", 2) == "2 conflictos en este aparato")
     #expect(try text("en", "%lld conflictos en este aparato", 1) == "1 conflict on this device")
     #expect(try text("es", "%lld se preparan solos", 1) == "1 se prepara solo")
+    #expect(try text("en", "%lld grabaciones", 1) == "1 recording" && text("en", "%lld grabaciones", 2) == "2 recordings")
+    #expect(try text("en", "Traer %lld de %@", 2, "M4") == "Get 2 from M4")
 }
 
 /// The counted argument is not always the first one, and the singular may leave it out.

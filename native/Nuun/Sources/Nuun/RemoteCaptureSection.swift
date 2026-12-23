@@ -2,12 +2,11 @@ import NuMacShell
 import SwiftUI
 import NuunCore
 
-/// «Capturas en la M4» inside Inicio's Stalker panel (docs/features/stalker-other-mac.md, E2): per paired Mac, the
+/// «Capturas en la M4» inside Inicio's Stalker panel, opened with «Traer N de M4» (stalker-other-mac.md, E2): the
 /// finished sessions it offers, each with a project and «Mover» (default) or «Copiar». Names and titles come from
 /// the other Mac and are shown as its data. Moving here only copies and verifies; that Mac frees its original later
 /// with this Mac's receipt (E3).
 struct RemoteCaptureSection: View {
-    @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -15,21 +14,18 @@ struct RemoteCaptureSection: View {
                 Nu9veBanner(.warning, message: model.remoteCaptureError,
                             action: Nu9veInlineAction("Reintentar") { model.refreshRemoteCaptures() })
             }
-            ForEach(model.shownRemoteCaptures) { device in
+            ForEach(model.shownRemoteCaptures.filter { model.openRemoteCaptures.contains($0.deviceID) }) { device in
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
-                        Image(systemName: device.online ? "desktopcomputer" : "desktopcomputer.trianglebadge.exclamationmark")
-                            .foregroundStyle(device.online ? Color.secondary : palette.warning)
+                        Image(systemName: "desktopcomputer").foregroundStyle(.secondary)
                         Text(verbatim: device.heading).fontWeight(.medium).lineLimit(1)
                         Text(device.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 4)
                     }
                     .padding(.vertical, 4)
-                    if device.online {
-                        ForEach(device.pending) { session in
-                            RemoteCaptureRow(model: model, device: device, session: session).padding(.vertical, 5)
-                            Divider()
-                        }
+                    ForEach(device.pending) { session in
+                        RemoteCaptureRow(model: model, device: device, session: session).padding(.vertical, 5)
+                        Divider()
                     }
                 }
             }
@@ -75,7 +71,7 @@ struct RemoteCaptureRow: View {
                 }
                 .menuStyle(.borderedButton).fixedSize().controlSize(.small)
                 .disabled(title.isEmpty || model.busy)
-                .help("Copia y verifica en tus discos; la otra Mac libera su original cuando lee el recibo")
+                .help("Copia y verifica en tus discos. Por ahora la otra Mac conserva su original")
             }
         }
         .onAppear { if project.isEmpty { project = session.projectHint.isEmpty ? model.project : session.projectHint } }

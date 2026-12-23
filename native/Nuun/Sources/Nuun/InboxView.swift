@@ -149,6 +149,15 @@ struct StalkerSection: View {
                     Button(roots.count > 1 ? "Preparar lote · \(URL(fileURLWithPath: root).lastPathComponent) · \(model.pendingSessions(in: root))" : "Preparar lote · \(model.pendingSessions(in: root))") { model.prepareCaptureBatch(root) }
                         .controlSize(.small)
                 }
+                // Only while another Mac is here with something finished: next to the batch, never instead of it.
+                ForEach(model.shownRemoteCaptures) { device in
+                    let open = model.openRemoteCaptures.contains(device.deviceID) && !isCollapsed
+                    Button { if open { model.openRemoteCaptures.remove(device.deviceID) } else { model.showRemoteCaptures(device.deviceID) } } label: {
+                        Label("Traer \(device.pending.count) de \(device.shownName)", systemImage: open ? "chevron.up" : "square.and.arrow.down")
+                    }
+                    .controlSize(.small)
+                    .help(Text(verbatim: device.summary))
+                }
             }
             if !isCollapsed {
                 if !model.captureError.isEmpty {
@@ -159,8 +168,8 @@ struct StalkerSection: View {
                         model.tagCaptures(unassigned, project: model.lastTagged, country: model.country)
                     }.buttonStyle(.link).font(.callout)
                 }
+                if !model.openRemoteCaptures.isEmpty || !model.remoteCaptureError.isEmpty { RemoteCaptureSection(model: model) }
                 if !model.pendingCaptures.isEmpty { list }
-                if !model.shownRemoteCaptures.isEmpty || !model.remoteCaptureError.isEmpty { RemoteCaptureSection(model: model) }
             }
         }
         .modifier(Panel())

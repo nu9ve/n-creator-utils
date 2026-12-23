@@ -44,6 +44,40 @@ import Nu9veAccount
         #expect(summary.agentVersion == "0.12.1" && !summary.agentOutdated)
     }
 
+    /// 22 dic: another Mac's row says whether it is here and what waits there; a phone and this Mac have no connection.
+    @Test func anotherMacSaysItsConnectionAndItsRecordings() throws {
+        func device(_ key: String, _ platform: String = "macos", current: Bool = false) -> AccountDevice {
+            AccountDevice(name: key, platform: platform, keyThumbprint: key, createdAt: iso(9e6), lastSeenAt: iso(60), current: current)
+        }
+        let devices = [device("me", current: true), device("here"), device("away"), device("off"), device("new"), device("phone", "ios")]
+        let peer = { (key: String) in SuiteLinks.Peer(deviceID: "id-" + key, keyThumbprint: key) }
+        let links = SuiteLinks(enabled: true, peers: [peer("here"), peer("away")], off: [peer("off")])
+        let captures = RemoteCaptures.devices(try JSONValue.parse(Data("""
+        {"devices": [{"device_id": "id-here", "online": true, "sessions": [{"offer_id": "a", "imported": false}, {"offer_id": "b", "imported": true}]},
+                     {"device_id": "id-away", "online": false, "reason": "unreachable", "sessions": []}]}
+        """.utf8)))
+        func rows(_ links: SuiteLinks?) -> [String: SuiteDevices.Row] {
+            let summary = SuiteDevices.summary(available: true, state: AccountState(loggedIn: true, principal: "u", device: devices[0]),
+                                               devices: devices, space: nil, sync: nil, agent: agent, links: links, captures: captures, now: now)
+            return Dictionary(uniqueKeysWithValues: summary.rows.map { ($0.id, $0) })
+        }
+        let shown = rows(links)
+        #expect(shown["here"]?.connection == .here(pending: 1) && shown["here"]?.recordings == 1 && shown["here"]?.deviceID == "id-here")
+        #expect(shown["away"]?.connection == .away && shown["away"]?.recordings == 0)
+        #expect(shown["off"]?.connection == .off && shown["off"]?.deviceID == "id-off")
+        #expect(shown["new"]?.connection == .notYet && shown["new"]?.deviceID == nil)
+        #expect(shown["me"]?.connection == nil && shown["phone"]?.connection == nil)
+        // An agent before 0.17.0 says nothing of it, and neither does the row.
+        #expect(rows(nil).values.allSatisfy { $0.connection == nil })
+    }
+
+    /// The panel keeps only the lines that ask something; the others are in this Mac's details.
+    @Test func thePanelSaysOnlyWhatAsksSomething() {
+        let all: [SuiteDevices.Access] = [.holdsKey, .bringsNotes(devices: 2), .keepsRetired(devices: 1, notes: 2), .publishesNotes(apps: ["Navi"]),
+                                          .pending(1), .waitsForNotes(device: "Phone"), .signedOut, .noAgent]
+        #expect(all.filter(\.asksSomething) == [.pending(1), .waitsForNotes(device: "Phone"), .signedOut, .noAgent])
+    }
+
     /// 21 dic: the iPhone signed in again with a new key. The old key's feed stays paused with its notes; it is not
     /// a second «iPhone» row, and its notes are said once.
     @Test func aReLinkedPhoneIsOneRowAndTheOldKeysNotesAreALine() throws {

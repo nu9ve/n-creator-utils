@@ -32,10 +32,9 @@ struct RemoteCapturesTests {
         #expect(devices[1].summary.contains("sin dirección"))
     }
 
-    @Test func inicioListsWhatWaitsAndAMacSeenBeforeThatIsOff() {
-        let devices = RemoteCaptures.devices(Self.answer)
-        #expect(RemoteCaptures.shown(devices, seenBefore: []).map(\.deviceID) == ["m4"])
-        #expect(RemoteCaptures.shown(devices, seenBefore: ["pc", "m2"]).map(\.deviceID) == ["m4", "pc"])
+    /// Stalker's button is only for a Mac that is here with something to bring; one that is away is said in Equipos.
+    @Test func stalkerOffersOnlyAMacThatIsHereWithSomething() {
+        #expect(RemoteCaptures.shown(RemoteCaptures.devices(Self.answer)).map(\.deviceID) == ["m4"])
     }
 
     @Test func moveIsTheDefaultAndCopyIsAsked() {

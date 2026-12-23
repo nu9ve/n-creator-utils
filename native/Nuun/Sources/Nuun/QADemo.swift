@@ -27,6 +27,11 @@ import NuunCore
         model.profiles = profiles; model.profile = "estudio"; model.country = "mx"; model.city = "oaxaca"
         model.sourceCards = cards(card.path); model.cardSuggestions = model.sourceCards.map { $0["path"].string }
         model.projectIndex = projects; model.pendingCaptures = captures; model.captureRoots = [sessions.path]; model.lastTagged = "taller-de-ceramica"
+        model.remoteCaptureDevices = RemoteCaptures.devices((try? JSONValue.parse(Data(#"""
+        {"devices": [{"device_id": "estudio", "name_untrusted": "Estudio", "online": true, "sessions": [
+          {"offer_id": "a", "title_untrusted": "Torno, segunda toma", "bytes": 4100000000, "duration_seconds": 1112, "created_at_local": "2026-12-18T21:10-07:00"},
+          {"offer_id": "b", "title_untrusted": "Prueba de cámara", "bytes": 2300000000, "duration_seconds": 545, "created_at_local": "2026-12-18T19:42-07:00"}]}]}
+        """#.utf8))) ?? .null)
         model.assets = assets; model.jobs = jobs
         model.finals = finals; model.finalsCheckedAt = Date()
         model.downloadBatches = [.object(["name": .string("set-de-diciembre"), "tracks": .integer(12)])]; model.downloadBatchHistory = []

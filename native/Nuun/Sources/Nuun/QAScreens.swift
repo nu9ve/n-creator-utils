@@ -164,7 +164,7 @@ import SwiftUI
 
     private static func empty(_ model: Model) {
         model.volumes = []; model.archive = ""; model.work = ""; model.sourceCards = []; model.cardSuggestions = []; model.projectIndex = []
-        model.pendingCaptures = []; model.captureRoots = []; model.assets = []; model.jobs = []; model.finals = nil; model.downloadBatches = []
+        model.pendingCaptures = []; model.captureRoots = []; model.remoteCaptureDevices = []; model.assets = []; model.jobs = []; model.finals = nil; model.downloadBatches = []
         model.suiteSuggestions = []; model.musicPlans = [:]; model.codeInventory = .null; model.source = ""; model.units = []; model.project = ""
         model.homeLights.show(nil, view: nil)
     }

@@ -40,10 +40,10 @@ public struct RemoteCaptureDevice: Identifiable, Sendable, Equatable {
     public var pendingBytes: Double { pending.reduce(0) { $0 + $1.bytes } }
     /// The oldest of the pending sessions (its local time, `YYYY-MM-DDTHH:MM±HH:MM`).
     public var pendingSince: String? { pending.map(\.createdAtLocal).filter { !$0.isEmpty }.min() }
-    /// The heading: «Capturas en la M4», with the name the other Mac gave itself.
-    public var heading: String {
-        String(localized: "Capturas en \(name.isEmpty ? String(localized: "otra Mac") : name)")
-    }
+    /// The name the other Mac gave itself.
+    public var shownName: String { name.isEmpty ? String(localized: "otra Mac") : name }
+    /// The heading: «Capturas en la M4».
+    public var heading: String { String(localized: "Capturas en \(shownName)") }
 
     /// What the row says next to the heading.
     public var summary: String {
@@ -80,9 +80,10 @@ public enum RemoteCaptures {
             bytes: value["bytes"].double, files: Int(value["files"].double), imported: value["imported"].bool)
     }
 
-    /// The devices Inicio lists: one with sessions to bring, or one that has offered before and is offline now.
-    public static func shown(_ devices: [RemoteCaptureDevice], seenBefore: Set<String>) -> [RemoteCaptureDevice] {
-        devices.filter { !$0.pending.isEmpty || (!$0.online && seenBefore.contains($0.deviceID)) }
+    /// The Macs Stalker's panel offers to bring from: here now, with something to bring. One that is away is said in
+    /// Equipos, not here.
+    public static func shown(_ devices: [RemoteCaptureDevice]) -> [RemoteCaptureDevice] {
+        devices.filter { $0.online && !$0.pending.isEmpty }
     }
 
     /// The parameters of `remote_capture_plan_document` for one offered session.
