@@ -1,6 +1,6 @@
 # Editor de flujos
 
-**F1 y F2 instaladas en la M1 desde el 26 dic 2026; F3, en código el mismo día, sin instalar.** F4 sigue como propuesta. Falta probarlo en ventana con una tarjeta real. El usuario pidió entender todos los flujos y editarlos como grafos: nativo, fluido, «casi como un Figma de grafos», con un panel derecho al picar un nodo. Lo que nüün hace hoy queda como preset de cada caso. Esto sustituye la recomendación anterior de no usar un lienzo libre ([flujos de producto](product-flows.md#flujos)); las reglas de seguridad de ahí siguen.
+**F1, F2 y F3 instaladas en la M1 desde el 26 dic 2026.** F4 sigue como propuesta. Falta probarlo en ventana con una tarjeta real. El usuario pidió entender todos los flujos y editarlos como grafos: nativo, fluido, «casi como un Figma de grafos», con un panel derecho al picar un nodo. Lo que nüün hace hoy queda como preset de cada caso. Esto sustituye la recomendación anterior de no usar un lienzo libre ([flujos de producto](product-flows.md#flujos)); las reglas de seguridad de ahí siguen.
 
 ## 1. Lo que hay hoy
 
@@ -86,9 +86,9 @@ Diez flujos en la [receta](../../engine/crates/nuun-recipe/template.json), dibuj
 
 | Fase | Entrega | Cómo se comprueba |
 | --- | --- | --- |
-| F1 · El dibujo manda · **en código** | Ingreso planea por `flow_plan`; validar, guardar y activar | Prueba: el mismo plan que antes en cámara, fotos, audio y dron, con las cuatro combinaciones de copia y limpieza; en Stalker, los mismos parámetros |
-| F2 · Lienzo · **en código** | Mover, acercar, seleccionar, panel derecho; editar opciones de cámara, fotos, audio y dron; variantes | Prueba: una variante sin copia de edición cambia el plan real |
-| F3 · Conectar · **en código** | Agregar, quitar y conectar nodos; filtro por tipo; probar | Prueba: un grafo inválido no se guarda ni se prueba; el plan revisado no cambia al cambiar su flujo; el filtro nunca toca el respaldo |
+| F1 · El dibujo manda · **instalada** | Ingreso planea por `flow_plan`; validar, guardar y activar | Prueba: el mismo plan que antes en cámara, fotos, audio y dron, con las cuatro combinaciones de copia y limpieza; en Stalker, los mismos parámetros |
+| F2 · Lienzo · **instalada** | Mover, acercar, seleccionar, panel derecho; editar opciones de cámara, fotos, audio y dron; variantes | Prueba: una variante sin copia de edición cambia el plan real |
+| F3 · Conectar · **instalada** | Agregar, quitar y conectar nodos; filtro por tipo; probar | Prueba: un grafo inválido no se guarda ni se prueba; el plan revisado no cambia al cambiar su flujo; el filtro nunca toca el respaldo |
 | F4 · Los demás | Finales, música, conversaciones y copias entre discos; más de una copia de trabajo | Cada uno, contra su plan actual |
 
 Automatizar copias al conectar queda después, con pruebas en discos reales.
