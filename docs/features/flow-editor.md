@@ -1,6 +1,6 @@
 # Editor de flujos
 
-**F1 y F2 en código desde el 26 dic 2026**; F3 y F4 siguen como propuesta. Falta probarlo en ventana con una tarjeta real. El usuario pidió entender todos los flujos y editarlos como grafos: nativo, fluido, «casi como un Figma de grafos», con un panel derecho al picar un nodo. Lo que nüün hace hoy queda como preset de cada caso. Esto sustituye la recomendación anterior de no usar un lienzo libre ([flujos de producto](product-flows.md#flujos)); las reglas de seguridad de ahí siguen.
+**F1 y F2 instaladas en la M1 desde el 26 dic 2026**; F3 y F4 siguen como propuesta. Falta probarlo en ventana con una tarjeta real. El usuario pidió entender todos los flujos y editarlos como grafos: nativo, fluido, «casi como un Figma de grafos», con un panel derecho al picar un nodo. Lo que nüün hace hoy queda como preset de cada caso. Esto sustituye la recomendación anterior de no usar un lienzo libre ([flujos de producto](product-flows.md#flujos)); las reglas de seguridad de ahí siguen.
 
 ## 1. Lo que hay hoy
 
