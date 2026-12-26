@@ -306,6 +306,8 @@ Tres niveles sobre un mismo dato. Cada uno es opcional y no se necesita el sigui
 | Acción local | Registrar entrega, ofrecer expulsar, abrir app |
 | Salida | Limpiar origen, liberar copias |
 
+**Desde el 26 dic el usuario pidió un grafo editable:** el diseño vigente está en [editor de flujos](flow-editor.md). Lo que sigue es la recomendación anterior.
+
 Se recomienda bloques y no un grafo libre porque casi todos estos flujos son lineales con una bifurcación. Se dibujan con SwiftUI, sin dependencias. El lienzo libre sólo se justifica si aparecen flujos reales que no quepan.
 
 **Reglas que no se pueden configurar:**
