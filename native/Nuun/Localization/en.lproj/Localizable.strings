@@ -85,6 +85,7 @@
 "Eliminar flujo" = "Delete flow";
 "Eliminar flujo…" = "Delete flow…";
 "Empieza sin copiar" = "Starts without copying";
+"En silencio" = "Silent";
 "Es la copia obligatoria: sin su disco, el flujo no empieza." = "This copy is required: without its disk, the flow does not start.";
 "Espera el disco" = "Waits for the disk";
 "Espera su disco, pero empieza sin copiar nada: cambia una de las dos" = "It waits for its disk but starts by copying nothing: change one of the two";
@@ -106,6 +107,7 @@
 "Guardado" = "Saved";
 "Guardar como mío" = "Save as mine";
 "Hacer esta copia" = "Make this copy";
+"Inactivo" = "Inactive";
 "Ingreso empezará con este flujo en vez del actual" = "Ingest will start with this flow instead of the current one";
 "Ingreso empieza con este flujo" = "Ingest starts with this flow";
 "Ingreso vuelve a usar el preset. Los respaldos hechos con este flujo no cambian." = "Ingest goes back to the preset. Backups made with this flow do not change.";
@@ -121,6 +123,7 @@
 "Motor en Rust: " = "Rust engine: ";
 "Nada va antes de la fuente" = "Nothing goes before the source";
 "Necesita su disco conectado." = "It needs its disk connected.";
+"Nivel" = "Level";
 "No deja pasar nada: elige al menos un tipo" = "It lets nothing through: pick at least one type";
 "No está conectado: nada llega a este paso" = "Not connected: nothing reaches this step";
 "No hay nada que respaldar en esta fuente." = "There is nothing to back up in this source.";
