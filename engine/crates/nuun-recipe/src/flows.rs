@@ -18,7 +18,7 @@ fn invalid(message: String) -> Error {
     Error::new("invalid_recipe", message)
 }
 
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
 
@@ -136,7 +136,44 @@ fn check_order(stages: &[Vec<Value>], place: &str) -> Result<()> {
     Ok(())
 }
 
-/// The recipe's flows with their blocks generated and validated, for Flujos (`recipe` read, `flows`).
+/// One declared flow with its blocks generated and its order checked.
+pub(crate) fn generate(recipe: &Value, flow: &Value) -> Result<Value> {
+    let place = format!("flows.{}", text(flow, "id"));
+    let mut blocks = BTreeSet::new();
+    let mut stages = Vec::new();
+    for stage in flow["stages"].as_array().into_iter().flatten() {
+        let items = stage
+            .as_array()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| invalid(format!("{place}: a stage is a non-empty list of blocks")))?;
+        let mut row = Vec::new();
+        for item in items {
+            let generated = block(recipe, item, &place)?;
+            require(
+                blocks.insert(text(&generated, "id").to_owned()),
+                "invalid_recipe",
+                format!("{place}: block {} is declared twice", generated["id"]),
+            )?;
+            row.push(generated);
+        }
+        stages.push(row);
+    }
+    require(
+        !stages.is_empty(),
+        "invalid_recipe",
+        format!("{place}: a flow needs stages"),
+    )?;
+    check_order(&stages, &place)?;
+    let mut generated = Map::new();
+    for key in ["id", "symbol", "title", "summary"] {
+        generated.insert(key.to_owned(), json!(text(flow, key)));
+    }
+    generated.insert("stages".to_owned(), json!(stages));
+    Ok(Value::Object(generated))
+}
+
+/// The recipe's flows with their blocks generated and validated, for Flujos (`recipe` read, `flows`). Each block says
+/// what a variant may change in it (`variants`).
 pub fn flows(recipe: &Value) -> Result<Value> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -148,37 +185,7 @@ pub fn flows(recipe: &Value) -> Result<Value> {
             "invalid_recipe",
             format!("Flow {id} is declared twice"),
         )?;
-        let place = format!("flows.{id}");
-        let mut blocks = BTreeSet::new();
-        let mut stages = Vec::new();
-        for stage in flow["stages"].as_array().into_iter().flatten() {
-            let items = stage.as_array().filter(|s| !s.is_empty()).ok_or_else(|| {
-                invalid(format!("{place}: a stage is a non-empty list of blocks"))
-            })?;
-            let mut row = Vec::new();
-            for item in items {
-                let generated = block(recipe, item, &place)?;
-                require(
-                    blocks.insert(text(&generated, "id").to_owned()),
-                    "invalid_recipe",
-                    format!("{place}: block {} is declared twice", generated["id"]),
-                )?;
-                row.push(generated);
-            }
-            stages.push(row);
-        }
-        require(
-            !stages.is_empty(),
-            "invalid_recipe",
-            format!("{place}: a flow needs stages"),
-        )?;
-        check_order(&stages, &place)?;
-        let mut generated = Map::new();
-        for key in ["id", "symbol", "title", "summary"] {
-            generated.insert(key.to_owned(), json!(text(flow, key)));
-        }
-        generated.insert("stages".to_owned(), json!(stages));
-        out.push(Value::Object(generated));
+        out.push(crate::variants::preset(generate(recipe, flow)?));
     }
     Ok(Value::Array(out))
 }

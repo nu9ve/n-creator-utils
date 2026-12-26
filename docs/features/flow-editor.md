@@ -1,6 +1,6 @@
 # Editor de flujos
 
-**Propuesta del 26 dic 2026, sin código.** El usuario pidió entender todos los flujos y editarlos como grafos: nativo, fluido, «casi como un Figma de grafos», con un panel derecho al picar un nodo. Lo que nüün hace hoy queda como preset de cada caso. Esto sustituye la recomendación anterior de no usar un lienzo libre ([flujos de producto](product-flows.md#flujos)); las reglas de seguridad de ahí siguen.
+**F1 y F2 en código desde el 26 dic 2026**; F3 y F4 siguen como propuesta. Falta probarlo en ventana con una tarjeta real. El usuario pidió entender todos los flujos y editarlos como grafos: nativo, fluido, «casi como un Figma de grafos», con un panel derecho al picar un nodo. Lo que nüün hace hoy queda como preset de cada caso. Esto sustituye la recomendación anterior de no usar un lienzo libre ([flujos de producto](product-flows.md#flujos)); las reglas de seguridad de ahí siguen.
 
 ## 1. Lo que hay hoy
 
@@ -19,7 +19,15 @@ Diez flujos en la [receta](../../engine/crates/nuun-recipe/template.json), dibuj
 | Dron | Tarjeta → dispositivo → ¿misión? → respaldo + JPG a edición → limpiar → Atlas | Ingreso |
 | Carpetas vivas | Carpeta → sólo lo nuevo → respaldo | CLI; `mix` desde la app |
 
-**El dibujo todavía no manda.** Ingreso arma su plan con sus propios controles. El motor ya sabe planear desde un flujo ([`flow_plan`](../../engine/crates/nuun-media/src/flow_plan.rs)), sólo para los que empiezan en tarjeta o Stalker, y la app no lo llama. Un editor hecho hoy cambiaría el dibujo y no lo que pasa, así que conectar las dos cosas va en la primera fase.
+**El dibujo manda en los que empiezan en tarjeta o Stalker.** Ingreso y «Poner al día» planean por el flujo ([`flow_plan`](../../engine/crates/nuun-media/src/flow_plan.rs)); con un preset, el plan es el mismo de antes. Los demás se ven y se acomodan, pero todavía no se editan. Las sesiones traídas de otra Mac siguen con su propio plan.
+
+### Lo que ya se puede hacer
+
+- **Lienzo:** arrastrar nodos con guías, desplazarse con dos dedos o arrastrando el fondo, pellizcar o ⌘ + rueda, ⌘+ ⌘− ⌘0, «Ordenar los nodos». Teclado: flechas, Tab, ⇧ + flechas para mover, Suprimir para apagar un paso, Esc, ⌘Z, ⇧⌘Z, ⌘D y ⌘S.
+- **Panel derecho:** opciones del nodo, cómo se comporta y su error. Sin nodo elegido, el flujo entero: proyecto, perfil y lugar que llegan escritos, versiones guardadas y eliminar. En ventanas angostas baja debajo del lienzo.
+- **Variantes:** cambiar un preset empieza una propia con nombre; el preset no se toca. «Usar en Ingreso» la deja como la inicial para lo que se conecte; en Ingreso también se elige una sola vez, en «Flujo».
+- **Opciones de hoy:** disco de respaldo y de edición; hacer o no la copia para editar, cómo empieza (todo, elegir, ninguna) y si espera al disco; ofrecer o no la limpieza y si llega marcada. Una variante puede quitar la limpieza, nunca encenderla ni confirmarla.
+- **«Ahora»,** junto a «Flujo», conserva lo pendiente, los discos y las carpetas de finales.
 
 ## 2. La vista
 
@@ -57,17 +65,20 @@ Diez flujos en la [receta](../../engine/crates/nuun-recipe/template.json), dibuj
 
 ## 4. Datos
 
+**Hoy (F1 y F2).** Una variante guarda sólo lo que cambia de su preset ([`variants.rs`](../../engine/crates/nuun-recipe/src/variants.rs)): si el preset mejora, ella también. Vive en el catálogo de esta Mac, en `flow-variants`, aparte de la receta: guardar la receta completa congelaría qué cámaras reconoce ([`flow_variants.rs`](../../engine/crates/nuun-media/src/flow_variants.rs)). `recipe` devuelve presets y variantes con lo que admite cada bloque (`editable`, `options`). Los métodos son `flow_check`, `flow_save` (rechaza una revisión vieja y conserva las 10 anteriores), `flow_restore`, `flow_activate`, `flow_delete` y `flow_layout`, que sólo guarda posiciones. Los discos se guardan por su identificador; si esta Mac no lo tiene, usa el habitual.
+
+**Para F3 y F4:**
+
 - La receta gana `flows/2`: `nodes` y `edges` en vez de `stages`. El motor lee ambas; los presets se convierten sin cambiar su plan.
-- La posición de los nodos se guarda aparte: mover uno no cambia el digest de la receta.
-- El motor valida (`recipe_check`), guarda y activa (`recipe_save`), con las últimas revisiones para regresar. La app no decide si un grafo es válido.
+- El motor sigue validando: la app no decide si un grafo es válido.
 - Los discos se guardan por función («respaldo», «edición») y cada Mac los asocia a los suyos.
 
 ## 5. Fases
 
 | Fase | Entrega | Cómo se comprueba |
 | --- | --- | --- |
-| F1 · El dibujo manda | Ingreso planea por `flow_plan`; `recipe_check` y `recipe_save` | El mismo plan, byte a byte, que hoy en cámara, fotos, audio, dron y Stalker |
-| F2 · Lienzo | Mover, acercar, seleccionar, panel derecho; editar opciones de cámara, fotos, audio y dron; variantes | Una variante sin copia de edición cambia el plan real |
+| F1 · El dibujo manda · **en código** | Ingreso planea por `flow_plan`; validar, guardar y activar | Prueba: el mismo plan que antes en cámara, fotos, audio y dron, con las cuatro combinaciones de copia y limpieza; en Stalker, los mismos parámetros |
+| F2 · Lienzo · **en código** | Mover, acercar, seleccionar, panel derecho; editar opciones de cámara, fotos, audio y dron; variantes | Prueba: una variante sin copia de edición cambia el plan real |
 | F3 · Conectar | Agregar, quitar y conectar nodos; `flows/2`; filtros por tipo; probar | Un grafo inválido no se guarda; el plan revisado no cambia |
 | F4 · Los demás | Finales, música, conversaciones y copias entre discos; más de una copia de trabajo | Cada uno, contra su plan actual |
 
@@ -75,5 +86,5 @@ F1 y F2 dan ya un editor útil. Automatizar copias al conectar queda después, c
 
 ## 6. Por decidir
 
-- **Dónde nace el lienzo.** El rumbo de la suite dice que `Nu9veNodeCanvas` [nace en nove](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md#34-editor-de-nodos-nu9venodecanvas), pero el 26 dic no hay código suyo en ese repo. Recomendación: que nazca aquí, genérico y sin tipos de nüün, y suba al core cuando nove lo use.
-- **Windows** no lo recibe en estas fases; muestra las variantes en sólo lectura.
+- **Dónde nace el lienzo.** El rumbo de la suite dice que `Nu9veNodeCanvas` [nace en nove](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md#34-editor-de-nodos-nu9venodecanvas), pero el 26 dic no hay código suyo en ese repo. Nació aquí, genérico y sin tipos de nüün ([`NodeCanvas.swift`](../../native/Nuun/Sources/Nuun/NodeCanvas.swift)); sube al core cuando nove lo use.
+- **Windows** no lo recibe en estas fases.

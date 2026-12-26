@@ -141,7 +141,7 @@
       "id": "flows",
       "name": "Flujos",
       "files": {
-        "macos": ["native/Nuun/Sources/Nuun/FlowsView.swift", "native/Nuun/Sources/NuunCore/FlowGeometry.swift"],
+        "macos": ["native/Nuun/Sources/Nuun/FlowsView.swift", "native/Nuun/Sources/Nuun/FlowEditor.swift", "native/Nuun/Sources/Nuun/NodeCanvas.swift", "native/Nuun/Sources/NuunCore/FlowEditing.swift", "native/Nuun/Sources/NuunCore/NodeCanvas.swift"],
         "windows": ["native/windows/Nuun/Pages/FlowsView.cs", "native/windows/Nuun/Pages/Flows/*.cs"]
       },
       "size": [1180, 860],

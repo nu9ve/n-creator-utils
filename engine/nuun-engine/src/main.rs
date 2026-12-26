@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 77] = [
+const NATIVE: [&str; 83] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -196,6 +196,13 @@ const NATIVE: [&str; 77] = [
     "code_project_commit",
     // C5: one line in the repo's own .gitignore, for something git does not track yet.
     "code_project_ignore",
+    // The person's versions of the flows (docs/features/flow-editor.md); only the catalog.
+    "flow_check",
+    "flow_save",
+    "flow_restore",
+    "flow_activate",
+    "flow_delete",
+    "flow_layout",
     // P1b: this machine's repos as nu9ve-projects-snapshot/1 for the agent; read only over the repos, and only the
     // catalog is written (each repo's opaque id).
     "code_projects_snapshot",
@@ -388,6 +395,11 @@ fn writes_for(
         "code_project_groups",
         "code_project_commit",
         "code_project_ignore",
+        "flow_save",
+        "flow_restore",
+        "flow_activate",
+        "flow_delete",
+        "flow_layout",
         // P1b: only the catalog, to keep each repo's opaque snapshot id.
         "code_projects_snapshot",
     ]);
@@ -552,7 +564,7 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 36] = [
+const ONCE_READS: [&str; 37] = [
     // What the paired Macs offer, through the suite agent (nu9ve-link-v1); nothing here is written.
     "remote_captures",
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
@@ -566,6 +578,7 @@ const ONCE_READS: [&str; 36] = [
     "project_keys",
     "suite_profiles",
     "storage_accumulations",
+    "flow_check",
     "internal_space",
     "code_projects",
     "code_projects_accumulations",
@@ -750,6 +763,12 @@ impl Engine {
             "code_project_changes" => nuun_media::code_projects::changes(params),
             "code_project_commit" => nuun_media::code_projects::commit(params),
             "code_project_ignore" => nuun_media::code_projects::ignore(params),
+            "flow_check" => nuun_media::flow_variants::check(&self.home(), params),
+            "flow_save" => nuun_media::flow_variants::save(&self.home(), params),
+            "flow_restore" => nuun_media::flow_variants::restore(&self.home(), params),
+            "flow_activate" => nuun_media::flow_variants::activate(&self.home(), params),
+            "flow_delete" => nuun_media::flow_variants::delete(&self.home(), params),
+            "flow_layout" => nuun_media::flow_variants::layout(&self.home(), params),
             "code_projects_snapshot" => nuun_media::code_projects::snapshot(
                 &self.home(),
                 &user_home()?,
@@ -873,8 +892,13 @@ impl Engine {
                 let mut data = nuun_recipe::summary(&recipe, confirmed);
                 // Flujos draws each flow's blocks from here (native: Python never answered `flows`). A saved
                 // recipe whose flows break a rule still shows what it recognizes, with the reason.
-                match nuun_recipe::flows(&recipe) {
-                    Ok(flows) => data["flows"] = flows,
+                match nuun_media::flow_variants::flows(&catalog, &recipe) {
+                    Ok((flows, broken)) => {
+                        data["flows"] = flows;
+                        if broken.as_array().is_some_and(|b| !b.is_empty()) {
+                            data["flows_broken"] = broken;
+                        }
+                    }
                     Err(e) => {
                         data["flows"] = json!([]);
                         data["flows_error"] = json!(e.message);

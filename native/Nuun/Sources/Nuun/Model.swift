@@ -306,6 +306,16 @@ enum OperationScope { case ingest, library, space, settings, source }
     var flowSelection = "camera"
     /// The effective recipe (`recipe` RPC): what the engine recognizes, so Flujos never describes rules by hand.
     var recipeSummary: JSONValue?
+    /// The flow the person chose in Ingreso for this source; nil follows the one in use for its kind (`IngestFlowChoice`).
+    var ingestFlowOverride: String?
+    /// Which flow the controls of Ingreso were prepared with, and how they were before a variant changed them.
+    @ObservationIgnored var ingestFlowApplied = ""
+    @ObservationIgnored var ingestBeforeFlow: IngestBeforeFlow?
+    /// Flows being edited in Flujos, by the flow they were opened from: leaving the view loses nothing.
+    var flowEdits: [String: FlowEditing] = [:]
+    var flowSaving = false
+    var flowError = ""
+    @ObservationIgnored var flowPlacesTask: Task<Void, Never>?
     /// Reviewing again must rebuild the finals route: a plain delivery plan would nest whole folders elsewhere.
     @ObservationIgnored var finalsGroup: JSONValue?
     /// Moving is the default: publishing and backing up is how the editing disk gets its space back.
@@ -457,7 +467,7 @@ enum OperationScope { case ingest, library, space, settings, source }
     var enginePath = ""
     var archiveExceptionConfirmed = false { didSet { if archiveExceptionConfirmed != oldValue { invalidatePlan() } } }
     var deferWork = true { didSet { if deferWork != oldValue { invalidatePlan() } } }
-    private var copyChoiceOverride: String?
+    var copyChoiceOverride: String?
     var copyChoice: String {
         get { copyChoiceOverride ?? (units.contains(where: \.isInsta360) ? "none" : "all") }
         set {
@@ -1382,6 +1392,8 @@ enum OperationScope { case ingest, library, space, settings, source }
             }
             gridSelection = gridSelection.intersection(units.map(\.id))
             loadedSourceKey = key; plan = nil
+            syncIngestFlow()
+            defer { if !contentLoaded { discover() } }
             if focusProjectAfterInspection == path {
                 focusProjectAfterInspection = ""
                 if !projectIsReady { ingestInputRequest += 1 }
@@ -1394,14 +1406,19 @@ enum OperationScope { case ingest, library, space, settings, source }
     func discoverAndWait() async {
         if contentLoaded { return }
         if !discoveryLoading { discover() }
-        await sourceReadTask?.value
+        let first = sourceReadTask
+        await first?.value
+        // What was found chose a flow with another backup disk: it is read once more against that one.
+        if !contentLoaded, let again = sourceReadTask, again != first { await again.value }
     }
     func prepareSource(_ path: String, kind: String) {
-        if source != path || sourceKind != kind { parkIngestDraft(); copyChoiceOverride = nil; ingestFromSaveAll = false }
+        if source != path || sourceKind != kind { parkIngestDraft(); leaveIngestFlow(); copyChoiceOverride = nil; ingestFromSaveAll = false }
+        else { leaveIngestFlow(keepingChoice: true) }
         sourceKind = kind; cleanup = kind == "card" && card(path) != nil; source = path; route = .ingest; ingestStep = .source; plan = nil; lastResult = nil
         if kind == "stalker" { project = "" }
         // Already on the work disk: it is its own editing copy, so only the backup applies.
         if sourceWorkVolume != nil { copyChoice = "none" }
+        syncIngestFlow()
     }
     /// The registered work disk that already holds the chosen source folder, if any.
     var sourceWorkVolume: JSONValue? {
@@ -1428,12 +1445,14 @@ enum OperationScope { case ingest, library, space, settings, source }
     }
     func useCard(_ path: String, inspectAutomatically: Bool = true) {
         if source != path || sourceKind != "card" { parkIngestDraft(); ingestFromSaveAll = false }
+        leaveIngestFlow()
         ingestDrafts.removeValue(forKey: path)
         sourceReadTask?.cancel(); pendingReadID = nil; discoveryLoading = false; loadedSourceKey = ""
         sourceKind = "card"; source = path; units = []; plan = nil; project = ""
         resetIngestOutcome()
         cleanup = !isHandycamArchiveOnly
         copyChoiceOverride = isHandycamArchiveOnly ? "none" : nil
+        syncIngestFlow()
         route = .ingest; ingestStep = .source
         if inspectAutomatically && UserDefaults.standard.bool(forKey: "autoInspect") { discover() }
     }
@@ -1499,6 +1518,7 @@ enum OperationScope { case ingest, library, space, settings, source }
     func newIngest() {
         leaveIngestRun()
         ingestFromSaveAll = false
+        leaveIngestFlow()
         copyChoiceOverride = nil
         source = ""; project = ""
         resetIngestOutcome()
@@ -1560,7 +1580,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         return !units.isEmpty && media.allSatisfy { !$0.project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
     var flowReviewKey: String {
-        [sourceKey, loadedSourceKey, project, profile, country, city, work, copyChoice,
+        [sourceKey, loadedSourceKey, ingestFlowID, project, profile, country, city, work, copyChoice,
          String(cleanup), String(deferWork), String(archiveExceptionConfirmed),
          units.map { [$0.id, $0.project, $0.profile, $0.country, $0.camera, String($0.copyForEditing), String($0.includeOther), String($0.workRaw)].joined(separator: "|") }.joined(separator: ";")].joined(separator: "\n")
     }
@@ -1604,6 +1624,7 @@ enum OperationScope { case ingest, library, space, settings, source }
         if copyChoice == "some" && !units.contains(where: \.copyForEditing) && contentLoaded { reasons.append(String(localized: "Marca qué copiar al SSD o elige «Ninguno»")) }
         if units.contains(where: \.needsCameraReview) { reasons.append(String(localized: "Clasifica los archivos DJI")) }
         if waitsForMissionExport { reasons.append(String(localized: "Hay fotos que esperan el export de misión")) }
+        if let reason = ingestFlowBlocker { reasons.append(reason) }
         return reasons
     }
     func goToStep(_ step: IngestStep) {
@@ -1714,10 +1735,12 @@ enum OperationScope { case ingest, library, space, settings, source }
             }
             var params: [String: JSONValue] = ["source": .string(self.source), "archive": .string(self.archive),
                 "project": .string(self.project), "profile": .string(self.profile), "country": .string(self.country), "city": .string(self.city),
-                "source_kind": .string(self.sourceKind), "cleanup": .bool(self.cleanup && self.sourceKind == "card" && !self.isHandycamArchiveOnly),
                 "assignments": .object(assignments)]
             if self.handycamHistorySources.contains(self.source) { params["handycam_history"] = .bool(true) }
-            params.merge(IngestPolicy.parameters(archiveOnly: archiveOnly, skipWork: self.noWork, deferWork: self.deferWork, work: self.work)) { _, new in new }
+            // The flow says what kind of source it is and what it may do; the engine refuses what the flow does not have.
+            let clean = self.sourceKind == "card" ? self.cleanup && !self.isHandycamArchiveOnly && self.ingestRules?.cleansCard != false : nil
+            params.merge(FlowRules.request(flow: self.ingestFlowID, archiveOnly: archiveOnly, skipWork: self.noWork,
+                                           deferWork: self.deferWork, work: self.work, clean: clean)) { _, new in new }
             let document = try await self.client!.call("plan_document", params).string
             let reviewed = try ReviewedPlan(document: document)
             self.plan = reviewed.display
@@ -1758,7 +1781,7 @@ enum OperationScope { case ingest, library, space, settings, source }
             }
             if !result["metadata_backup_error"].string.isEmpty { self.error = String(localized: "Respaldo de media terminado; falta respaldar catálogo: ") + result["metadata_backup_error"].string }
             _ = try await self.client!.call("defaults", ["project": .string(self.project), "profile": .string(self.profile),
-                "country": .string(self.country), "city": .string(self.city), "archive": .string(self.archive), "work": .string(self.work)])
+                "country": .string(self.country), "city": .string(self.city)].merging(self.usualDisks) { $1 })
             self.lastProject = self.project; self.plan = nil; self.loadedSourceKey = ""
         }
     }

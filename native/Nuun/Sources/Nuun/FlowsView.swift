@@ -90,6 +90,8 @@ struct ProductFlow: Identifiable {
     /// What is still to build or to accept with real equipment (2026-12-01, asked by the user): it stays listed until
     /// it is done, so flows are not made editable or configurable before they work.
     var gaps: [String] = []
+    /// The preset a person's variant comes from.
+    var base: String?
 }
 
 extension Model {
@@ -151,9 +153,10 @@ extension Model {
             "music.batch": FlowBlockLive(detail: String(localized: "Por detectar: \(downloadBatches.count)")),
             "music.music_archive": owed.tracks > 0 ? FlowBlockLive(detail: String(localized: "Sólo en el SSD: \(owed.tracks) pistas")) : FlowBlockLive(),
         ]
-        let recipeFlows = recipeSummary?["flows"].array ?? []
         func stages(_ flow: String) -> [[FlowBlock]] {
             guard let declared = recipeFlows.first(where: { $0["id"].string == flow }) else { return [] }
+            // A variant has the same live data as its preset.
+            let flow = declared["base"].string.isEmpty ? flow : declared["base"].string
             return declared["stages"].array.map { stage in
                 stage.array.map { block in
                     let change = live["\(flow).\(block["id"].string)"] ?? FlowBlockLive()
@@ -206,7 +209,15 @@ extension Model {
         // A flow the recipe adds is data too: it shows with its blocks, as not built yet here.
         let ids = Set(known.map(\.id))
         let added = recipeFlows.filter { !ids.contains($0["id"].string) && !$0["id"].string.isEmpty }.map { flow in
-            ProductFlow(id: flow["id"].string, symbol: flow["symbol"].string.isEmpty ? "square.stack.3d.up" : flow["symbol"].string,
+            // A person's variant: its preset's, with its own name and the disks it fixes.
+            if let preset = known.first(where: { $0.id == flow["base"].string }) {
+                let rules = FlowRules(flow)
+                let own = [(rules.archive, String(localized: "Respaldo")), (rules.work, String(localized: "Edición"))]
+                    .compactMap { disk, use in disk.map { FlowDisk(id: $0, use: use) } }
+                return ProductFlow(id: rules.id, symbol: preset.symbol, title: LocalizedStringKey(stringLiteral: rules.title), summary: preset.summary,
+                                   maturity: preset.maturity, stages: stages(rules.id), disks: own.isEmpty ? preset.disks : own, base: preset.id)
+            }
+            return ProductFlow(id: flow["id"].string, symbol: flow["symbol"].string.isEmpty ? "square.stack.3d.up" : flow["symbol"].string,
                         title: LocalizedStringKey(flow["title"].string), summary: LocalizedStringKey(flow["summary"].string),
                         maturity: .planned, stages: stages(flow["id"].string))
         }
@@ -245,9 +256,12 @@ struct FlowsView: View {
     private var flows: [ProductFlow] { model.productFlows }
     /// What a person sees: the flows that work, and Stalker only with a Stalker library on this Mac.
     private var userFlows: [ProductFlow] {
-        flows.filter { $0.maturity != .planned && ($0.id != "stalker" || !model.captureRoots.isEmpty || !model.pendingCaptures.isEmpty) }
+        flows.filter { $0.base == nil && $0.maturity != .planned && ($0.id != "stalker" || !model.captureRoots.isEmpty || !model.pendingCaptures.isEmpty) }
     }
     private var selected: ProductFlow { flows.first { $0.id == model.flowSelection } ?? userFlows.first ?? flows[0] }
+    /// The graph, or what the flow has now: pending work, disks, folders.
+    private enum Part: Hashable { case graph, now }
+    @State private var part = Part.graph
     private var showsDisks: Bool { model.flowSelection == "disks" }
     private var showsDevelopment: Bool { showDevelopment && model.flowSelection == "development" }
     var body: some View {
@@ -262,7 +276,17 @@ struct FlowsView: View {
                             let count = items.filter { model.flowID($0) == flow.id }.count
                             entry(id: flow.id, symbol: flow.symbol, title: flow.title, trailing: AnyView(Group {
                                 if count > 0 { Text("\(count)").font(.caption2.monospacedDigit().weight(.semibold)).foregroundStyle(palette.accentText) }
+                                unsaved(flow.id)
                             }))
+                            ForEach(flows.filter { $0.base == flow.id }) { own in
+                                entry(id: own.id, symbol: nil, title: own.title, trailing: AnyView(HStack(spacing: 6) {
+                                    unsaved(own.id)
+                                    if model.recipeFlow(own.id)?["active"].bool == true {
+                                        Image(systemName: "checkmark").font(.caption2.weight(.semibold)).foregroundStyle(palette.accentText)
+                                            .help("En uso").accessibilityLabel(Text("En uso"))
+                                    }
+                                }))
+                            }
                         }
                     }.padding(10)
                 }
@@ -278,58 +302,81 @@ struct FlowsView: View {
             // As wide as its longest name: a monospaced skin or another language needs more than 210.
             .frame(minWidth: 210).fixedSize(horizontal: true, vertical: false)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if showsDevelopment {
-                        PageHeader(title: "Lo que falta", subtitle: "Lo que falta construir o probar con equipo real, por flujo. Se apaga en Ajustes → Diagnóstico.") { EmptyView() }
-                        DevelopmentGaps(model: model, flows: flows)
-                    } else if showsDisks {
-                        PageHeader(title: "Discos y flujos", subtitle: "Qué flujo usa cada disco y para qué. Se elige en Ajustes, en Destinos de música y en Conversaciones.") { EmptyView() }
-                        DiskFlowMap(model: model)
-                    } else {
-                        PageHeader(title: selected.title, subtitle: selected.summary) { EmptyView() }
-                        FlowNow(model: model, items: items.filter { model.flowID($0) == selected.id })
-                        if selected.id == "finals" {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(alignment: .top, spacing: 12) {
-                                    FlowPipeline(flow: selected).frame(minWidth: 430)
-                                    FinalsRetirementSettings(clipperAvailable: model.clipperAvailable).frame(width: 244)
-                                }
-                                VStack(alignment: .leading, spacing: 10) {
-                                    FlowPipeline(flow: selected)
-                                    FinalsRetirementSettings(clipperAvailable: model.clipperAvailable)
-                                }
-                            }
-                        } else {
-                            FlowPipeline(flow: selected)
-                        }
-                        if let reason = model.recipeSummary?["flows_error"].string, !reason.isEmpty {
-                            Label(String(localized: "La receta guardada no se puede dibujar: \(reason)"), systemImage: "exclamationmark.triangle")
-                                .font(.caption).foregroundStyle(palette.warning)
-                        }
-                        FlowLegend()
-                        FlowDisksAndNext(model: model, flow: selected)
-                        if selected.id == "finals" { FinalsFolders(model: model) }
-                        if selected.id == "drone" { ArchivedMissionReview(model: model) }
-                        if selected.id == "camera" || selected.id == "drone" || selected.id == "photos",
-                           let recipe = model.recipeSummary { RecipeRecognition(recipe: recipe) }
-                    }
-                    Text("Muestra lo que hace nüün hoy, con tus discos. Todavía no se edita aquí; nada se mueve sin un plan revisado.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 14)
-            }
+            if showsDevelopment || showsDisks { page { overview } } else { detail(items) }
         }
         // Names and sizes only, and at most every 15 minutes; the same check Inicio makes.
         .onAppear { model.checkFinals(); model.loadRecipe() }
     }
 
-    private func entry(id: String, symbol: String, title: LocalizedStringKey, trailing: AnyView) -> some View {
+    private func page(@ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 14)
+        }
+    }
+    @ViewBuilder private var overview: some View {
+        if showsDevelopment {
+            PageHeader(title: "Lo que falta", subtitle: "Lo que falta construir o probar con equipo real, por flujo. Se apaga en Ajustes → Diagnóstico.") { EmptyView() }
+            DevelopmentGaps(model: model, flows: flows.filter { $0.base == nil })
+        } else {
+            PageHeader(title: "Discos y flujos", subtitle: "Qué flujo usa cada disco y para qué. Se elige en Ajustes, en Destinos de música y en Conversaciones.") { EmptyView() }
+            DiskFlowMap(model: model)
+        }
+    }
+    private func detail(_ items: [SaveAllItem]) -> some View {
+        let flow = selected, preset = flow.base ?? flow.id
+        let pending = items.filter { model.flowID($0) == preset }
+        return VStack(spacing: 0) {
+            HStack {
+                SkinTabs("Vista del flujo", selection: $part, tabs: [
+                    SkinTab(.graph, "Flujo", symbol: "point.3.connected.trianglepath.dotted"),
+                    SkinTab(.now, "Ahora", symbol: "clock", badge: pending.count),
+                ])
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            Divider()
+            if part == .graph {
+                if let recipe = model.recipeFlow(flow.id) {
+                    FlowEditor(model: model, flow: recipe, product: flow)
+                } else {
+                    page {
+                        if let reason = model.recipeSummary?["flows_error"].string, !reason.isEmpty {
+                            Label(String(localized: "La receta guardada no se puede dibujar: \(reason)"), systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(palette.warning)
+                        } else { ProgressView().controlSize(.small) }
+                    }
+                }
+            } else {
+                page {
+                    PageHeader(title: flow.title, subtitle: flow.summary) { EmptyView() }
+                    FlowNow(model: model, items: pending)
+                    FlowDisksAndNext(model: model, flow: flow)
+                    if preset == "finals" {
+                        FinalsFolders(model: model)
+                        FinalsRetirementSettings(clipperAvailable: model.clipperAvailable)
+                    }
+                    if preset == "drone" { ArchivedMissionReview(model: model) }
+                    if ["camera", "drone", "photos"].contains(preset), let recipe = model.recipeSummary { RecipeRecognition(recipe: recipe) }
+                }
+            }
+        }
+        // «Poner al día» opens finals to choose their folders, not to see the graph.
+        .onAppear { if model.flowSelection == "finals" { part = .now } }
+    }
+
+    @ViewBuilder private func unsaved(_ id: String) -> some View {
+        if model.flowEdits[id]?.isDirty == true {
+            Circle().fill(palette.warning).frame(width: 6, height: 6).help("Cambios sin guardar").accessibilityLabel(Text("Cambios sin guardar"))
+        }
+    }
+
+    private func entry(id: String, symbol: String?, title: LocalizedStringKey, trailing: AnyView) -> some View {
         let isSelected = id == (showsDisks ? "disks" : selected.id)
         return Button { model.flowSelection = id } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol).frame(width: 18)
-                Text(title).lineLimit(1)
+                if let symbol { Image(systemName: symbol).frame(width: 18) } else { Color.clear.frame(width: 18, height: 1) }
+                Text(title).lineLimit(1).frame(maxWidth: symbol == nil ? 150 : nil, alignment: .leading)
                 Spacer(minLength: 4)
                 trailing
             }
@@ -541,10 +588,14 @@ struct DiskFlowMap: View {
 extension Model {
     func loadRecipe() {
         guard recipeSummary == nil else { return }
-        Task {
-            do { recipeSummary = try await oneShot("recipe", [:]) }
-            catch { recipeSummary = nil }
-        }
+        Task { await reloadRecipe() }
+    }
+    /// Again after saving a flow. A failed read keeps what was there.
+    func reloadRecipe() async {
+        guard let recipe = try? await oneShot("recipe", [:]) else { return }
+        recipeSummary = recipe
+        // A plan already on screen was reviewed with the flow as it was: it stays.
+        if plan == nil && !ingestLocked { syncIngestFlow() }
     }
 }
 
@@ -577,103 +628,6 @@ struct RecipeRecognition: View {
             Label(title, systemImage: symbol).font(.callout.weight(.medium)).frame(width: 130, alignment: .leading)
             Text(items.filter { !$0.isEmpty }.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
         }
-    }
-}
-
-/// A line of stages with branches, not a free canvas: these flows are linear with one fork.
-struct FlowPipeline: View {
-    let flow: ProductFlow
-    private let blockHeight: CGFloat = 112, spacing: CGFloat = 14, connector: CGFloat = 34
-    private var height: CGFloat {
-        let most = CGFloat(flow.stages.map(\.count).max() ?? 1)
-        return most * blockHeight + (most - 1) * spacing
-    }
-    var body: some View {
-        GeometryReader { geometry in
-            let width = FlowGeometry.blockWidth(available: geometry.size.width, stages: flow.stages.count, connector: connector, range: 128...210)
-            ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(Array(flow.stages.enumerated()), id: \.offset) { index, stage in
-                        if index > 0 {
-                            FlowConnector(from: flow.stages[index - 1], to: stage, blockHeight: blockHeight, spacing: spacing, height: height)
-                                .frame(width: connector, height: height)
-                        }
-                        VStack(spacing: spacing) {
-                            ForEach(stage) { block in FlowBlockView(block: block).frame(width: width, height: blockHeight) }
-                        }.frame(height: height)
-                    }
-                }
-            }.scrollIndicators(.automatic)
-        }.frame(height: height + 6)
-    }
-}
-
-struct FlowConnector: View {
-    let from: [FlowBlock], to: [FlowBlock]
-    let blockHeight: CGFloat, spacing: CGFloat, height: CGFloat
-    @Environment(\.creatorPalette) private var palette
-    var body: some View {
-        Canvas { context, size in
-            let starts = FlowGeometry.centers(count: from.count, blockHeight: blockHeight, spacing: spacing, height: height)
-            let ends = FlowGeometry.centers(count: to.count, blockHeight: blockHeight, spacing: spacing, height: height)
-            for (start, source) in zip(starts, from) {
-                for (end, target) in zip(ends, to) {
-                    var line = Path()
-                    line.move(to: CGPoint(x: 0, y: start))
-                    line.addCurve(to: CGPoint(x: size.width - 4, y: end),
-                                  control1: CGPoint(x: size.width * 0.55, y: start),
-                                  control2: CGPoint(x: size.width * 0.45, y: end))
-                    let pending = source.step == .missing || target.step == .missing
-                    context.stroke(line, with: .color(palette.ink.opacity(pending ? 0.25 : 0.45)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: pending ? [3, 4] : []))
-                    var tip = Path()
-                    tip.move(to: CGPoint(x: size.width - 8, y: end - 3.5))
-                    tip.addLine(to: CGPoint(x: size.width - 2, y: end))
-                    tip.addLine(to: CGPoint(x: size.width - 8, y: end + 3.5))
-                    context.stroke(tip, with: .color(palette.ink.opacity(pending ? 0.25 : 0.45)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-struct FlowBlockView: View {
-    let block: FlowBlock
-    @Environment(\.creatorPalette) private var palette
-    private var missing: Bool { block.step == .missing }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: block.symbol).foregroundStyle(missing ? Color.secondary : palette.accentText).frame(width: 16)
-                Text(verbatim: block.title).font(.callout.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-            if !block.detail.isEmpty {
-                Text(verbatim: block.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Label { Text(block.step.title).lineLimit(2).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: block.step.symbol) }
-                .font(.caption2).foregroundStyle(.secondary)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(missing ? Color.clear : palette.raised.opacity(0.45), in: palette.panel)
-        .overlay {
-            palette.panel
-                .stroke(palette.ink.opacity(missing ? 0.25 : 0.1), style: StrokeStyle(lineWidth: 1, dash: missing ? [4, 3] : []))
-        }
-        .accessibilityElement(children: .combine)
-        .help([block.detail, block.recognizes.isEmpty ? "" : String(localized: "Reconoce: \(block.recognizes.joined(separator: " · "))")]
-            .filter { !$0.isEmpty }.joined(separator: "\n"))
-    }
-}
-
-struct FlowLegend: View {
-    var body: some View {
-        HStack(spacing: 14) {
-            ForEach([FlowStep.automatic, .confirmed, .manual, .missing], id: \.symbol) { step in
-                Label { Text(step.title) } icon: { Image(systemName: step.symbol) }
-            }
-        }.font(.caption2).foregroundStyle(.secondary)
     }
 }
 

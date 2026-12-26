@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 mod flows;
+pub mod variants;
 pub use flows::{KINDS, STEPS, flows};
 
 const TEMPLATE: &str = include_str!("../template.json");

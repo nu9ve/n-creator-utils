@@ -811,6 +811,7 @@ struct DestinationsStep: View {
                     ProjectNamePreview(model: model, name: model.project)
                 }
             }
+            IngestFlowRow(model: model)
             Nu9veSectionHeader("Respaldo")
             VolumeChoices(model: model, role: "archive", selection: $model.archive, allowNone: false)
             if model.isHandycamArchiveOnly {
@@ -822,15 +823,22 @@ struct DestinationsStep: View {
                 Nu9veSectionHeader("Copia para editar")
                 Label("Esta carpeta ya está en \(volume["name"].string): es su propia copia para editar, así que sólo se respalda.", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
+            } else if model.ingestRules?.copiesForEditing == false {
+                Nu9veSectionHeader("Copia para editar")
+                Label("Este flujo no hace copia para editar.", systemImage: "info.circle").font(.callout).foregroundStyle(.secondary)
             } else {
                 Nu9veSectionHeader("Copia para editar")
                 EditingChoice(model: model, compact: compact)
             }
             if model.isHandycamArchiveOnly ? !model.noWork : model.copyChoice != "none" {
                 VolumeChoices(model: model, role: "work", selection: $model.work, allowNone: true)
-                Toggle("Si el SSD no está conectado, dejar la copia para editar pendiente", isOn: $model.deferWork)
+                if model.ingestRules?.waitsForWork == true {
+                    Label("Este flujo espera a que el disco de edición esté conectado.", systemImage: "hourglass").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Toggle("Si el SSD no está conectado, dejar la copia para editar pendiente", isOn: $model.deferWork)
+                }
             }
-            if !model.noWork && !model.volumes.contains(where: { $0["id"].string == model.work && $0["online"].bool }) {
+            if model.ingestRules?.waitsForWork != true && !model.noWork && !model.volumes.contains(where: { $0["id"].string == model.work && $0["online"].bool }) {
                 Toggle("Esta vez, continuar sin el SSD y respaldar primero", isOn: $model.archiveExceptionConfirmed).toggleStyle(.checkbox)
             }
             Nu9veSectionHeader("Después de verificar")
@@ -843,6 +851,8 @@ struct DestinationsStep: View {
             } else if model.isHandycamArchiveOnly {
                 Text(model.isHandycamHDD ? "Para borrar grabaciones, usa el menú de la Handycam." : "Los MP4 de la carpeta de origen se conservan.")
                     .font(.caption).foregroundStyle(.secondary)
+            } else if model.ingestRules?.cleansCard == false {
+                Label("Este flujo conserva la tarjeta como está.", systemImage: "lock").font(.callout).foregroundStyle(.secondary)
             } else {
                 Toggle("Limpiar la SD después de verificar todos los destinos", isOn: $model.cleanup).disabled(model.selectedCard == nil)
                 if model.selectedCard?["hint"]["recommendation"].string == "sony_format_in_camera" {
@@ -852,7 +862,9 @@ struct DestinationsStep: View {
             }
             ForEach(model.spaceWarnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning) }
             Button("Registrar otro disco…") { model.openSettings?("disks") }.buttonStyle(.link)
-        }.disabled(model.ingestLocked)
+        }
+        .disabled(model.ingestLocked)
+        .onAppear { model.loadRecipe() }
     }
 
     private var sourceTitle: String {

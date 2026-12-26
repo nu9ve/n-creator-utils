@@ -376,8 +376,35 @@ import NuunCore
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../..").standardizedFileURL
         let file = root.appendingPathComponent("engine/crates/nuun-recipe/template.json")
         guard let data = try? Data(contentsOf: file), let value = try? JSONValue.parse(data) else { fatalError("QA demo: no recipe in \(file.path)") }
-        return value
+        return .object(value.object.merging(["flows": .array(flows(value["flows"].array))]) { $1 })
     }()
+    /// What `nuun_recipe::variants` adds to each block, only for the demo, and one person's variant of the first flow.
+    private static func flows(_ declared: [JSONValue]) -> [JSONValue] {
+        func dressed(_ flow: JSONValue, _ own: [String: [String: JSONValue]], _ extra: [String: JSONValue]) -> JSONValue {
+            let source = FlowRules.blocks(flow).first?["id"].string ?? ""
+            let plannable = ["card", "stalker"].contains(source)
+            let stages = flow["stages"].array.map { stage in
+                JSONValue.array(stage.array.map { block in
+                    var options: [String: JSONValue] = [:]
+                    if plannable && block["kind"].string == "copy" {
+                        options["volume"] = .null
+                        if block["disk"].string != "archive" { options.merge(["off": .bool(false), "start": .string("all"), "absent": .string("defer")]) { $1 } }
+                    } else if plannable && block["id"].string == "clean_card" { options = ["off": .bool(false), "start": .bool(true)] }
+                    let editable = options.keys.sorted().map(JSONValue.string)
+                    options.merge(own[block["id"].string] ?? [:]) { $1 }
+                    return .object(block.object.merging(["options": .object(options), "editable": .array(editable), "off": options["off"] ?? .bool(false)]) { $1 })
+                })
+            }
+            return .object(flow.object.merging(["stages": .array(stages), "plannable": .bool(plannable), "layout": .object([:])]) { $1 }.merging(extra) { $1 })
+        }
+        let own: [String: [String: JSONValue]] = ["work": ["start": .string("some"), "absent": .string("wait")], "clean_card": ["off": .bool(true)]]
+        let wedding = dressed(declared[0], own, [
+            "id": .string("v-demo"), "base": .string("camera"), "title": .string("Bodas"), "revision": .integer(2), "active": .bool(false),
+            "blocks": .object(own.mapValues(JSONValue.object)), "defaults": .object(["profile": .string("nu9ve")]),
+            "history": .array([.object(["revision": .integer(1), "title": .string("Bodas")])]),
+        ])
+        return declared.map { dressed($0, [:], ["active": .bool(true)]) } + [wedding]
+    }
 
     /// Reads get the demo; anything else is refused and named in the log, so a screen that asks for more is seen.
     static func answers() -> EngineDouble.Answer {
@@ -391,6 +418,8 @@ import NuunCore
         ]
         return { method, params in
             if let answer = known[method] { return answer }
+            if method == "flow_check" { return .object(["problems": .array([])]) }
+            if method == "flow_layout" { return .object(["id": params["id"] ?? .null]) }
             if method == "project_preview" { return .object(["name": params["name"] ?? .null]) }
             print("QA screens: no demo answer for \(method)")
             throw CancellationError()

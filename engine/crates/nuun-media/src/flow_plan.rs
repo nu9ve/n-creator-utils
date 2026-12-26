@@ -9,7 +9,7 @@ use nu9ve_json::{Error, Result, require};
 use serde_json::{Map, Value, json};
 
 /// What a flow request may carry besides `flow`: the choices of the manual route, named for the flow's blocks.
-const REQUEST: [&str; 10] = [
+const REQUEST: [&str; 12] = [
     "source",
     "archive",
     "work",
@@ -20,10 +20,13 @@ const REQUEST: [&str; 10] = [
     "clean",
     "confirm_archive_only",
     "assignments",
+    // The working copy stays pending: back up now, copy when its disk is back.
+    "work_decision",
+    "handycam_history",
 ];
 
 /// Choices the manual route takes as they are.
-const PASSED: [&str; 7] = [
+const PASSED: [&str; 8] = [
     "source",
     "archive",
     "project",
@@ -31,6 +34,7 @@ const PASSED: [&str; 7] = [
     "country",
     "city",
     "assignments",
+    "handycam_history",
 ];
 
 fn blocks(flow: &Value) -> impl Iterator<Item = &Value> {
@@ -41,9 +45,15 @@ fn blocks(flow: &Value) -> impl Iterator<Item = &Value> {
         .flat_map(|stage| stage.as_array().into_iter().flatten())
 }
 
-/// The `plan` parameters for `request` (`{"flow": id, ...choices}`) under the effective `recipe`.
-pub fn params(recipe: &Value, request: &Value) -> Result<Value> {
-    let request = request.as_object().cloned().unwrap_or_default();
+/// The options a person chose for a block (`nuun_recipe::variants`).
+fn option<'a>(block: &'a Value, key: &str) -> &'a Value {
+    &block["options"][key]
+}
+
+/// The `plan` parameters for `request` (`{"flow": id, ...choices}`) under `flows` (the presets and the person's variants).
+/// What the request leaves out comes from the variant: its disks and its project, never a cleanup.
+pub fn params(flows: &Value, request: &Value) -> Result<Value> {
+    let mut request = request.as_object().cloned().unwrap_or_default();
     if let Some(unexpected) = request
         .keys()
         .find(|k| *k != "flow" && !REQUEST.contains(&k.as_str()))
@@ -53,8 +63,11 @@ pub fn params(recipe: &Value, request: &Value) -> Result<Value> {
             format!("A flow plan does not take '{unexpected}'"),
         ));
     }
-    let id = request.get("flow").and_then(Value::as_str).unwrap_or("");
-    let flows = nuun_recipe::flows(recipe)?;
+    let id = request
+        .get("flow")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
     let flow = flows
         .as_array()
         .into_iter()
@@ -72,14 +85,34 @@ pub fn params(recipe: &Value, request: &Value) -> Result<Value> {
             ));
         }
     };
-    let copies: Vec<&Value> = blocks(flow).filter(|b| b["kind"] == "copy").collect();
-    require(
-        copies.iter().any(|b| b["disk"] == "archive"),
-        "flow_not_plannable",
-        format!("Flow {id} has no archive copy"),
-    )?;
-    let has_work = copies.iter().any(|b| b["disk"] != "archive");
-    let cleans = blocks(flow).any(|b| b["kind"] == "exit");
+    let live = || blocks(flow).filter(|b| b["off"] != true);
+    let archive = live()
+        .find(|b| b["kind"] == "copy" && b["disk"] == "archive")
+        .ok_or_else(|| {
+            Error::new(
+                "flow_not_plannable",
+                format!("Flow {id} has no archive copy"),
+            )
+        })?;
+    let working = live().find(|b| b["kind"] == "copy" && b["disk"] != "archive");
+    let cleans = live().any(|b| b["kind"] == "exit");
+
+    for (key, value) in flow["defaults"].as_object().into_iter().flatten() {
+        if !value.as_str().unwrap_or_default().is_empty() {
+            request.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+    }
+    if !option(archive, "volume").is_null() {
+        request
+            .entry("archive")
+            .or_insert_with(|| option(archive, "volume").clone());
+    }
+    if let Some(volume) = working
+        .map(|w| option(w, "volume"))
+        .filter(|v| !v.is_null())
+    {
+        request.entry("work").or_insert_with(|| volume.clone());
+    }
 
     let mut params = Map::new();
     for key in PASSED {
@@ -88,28 +121,44 @@ pub fn params(recipe: &Value, request: &Value) -> Result<Value> {
         }
     }
     params.insert("source_kind".to_owned(), json!(source_kind));
-    match request.get("work").filter(|w| !w.is_null()) {
-        Some(work) => {
-            require(
-                has_work,
-                "invalid_policy",
-                format!("Flow {id} has no working copy"),
-            )?;
-            params.insert("work".to_owned(), work.clone());
-        }
-        // No working copy is the archive-only exception: the planner still asks for its confirmation.
-        None => {
+    let work = request.get("work").filter(|w| !w.is_null());
+    let pending = request.get("work_decision") == Some(&json!("pending"));
+    require(
+        request.get("work_decision").is_none_or(|d| d == "pending"),
+        "invalid_policy",
+        "work_decision only leaves the working copy pending",
+    )?;
+    if let Some(work) = work {
+        require(
+            working.is_some(),
+            "invalid_policy",
+            format!("Flow {id} has no working copy"),
+        )?;
+        params.insert("work".to_owned(), work.clone());
+    }
+    // The person's own rule: this flow does not start without its working copy.
+    require(
+        (work.is_some() && !pending) || working.is_none_or(|w| option(w, "absent") != "wait"),
+        "work_required",
+        format!("Flow {id} waits for its working disk"),
+    )?;
+    if work.is_none() || pending {
+        // No working copy now is the archive-only exception: the planner still asks for its confirmation.
+        if work.is_none() {
             params.insert("work".to_owned(), Value::Null);
-            params.insert("archive_only".to_owned(), json!(true));
-            params.insert(
-                "confirm_archive_only".to_owned(),
-                request
-                    .get("confirm_archive_only")
-                    .cloned()
-                    .unwrap_or(json!(false)),
-            );
-            params.insert("work_decision".to_owned(), json!("skipped"));
         }
+        params.insert("archive_only".to_owned(), json!(true));
+        params.insert(
+            "confirm_archive_only".to_owned(),
+            request
+                .get("confirm_archive_only")
+                .cloned()
+                .unwrap_or(json!(false)),
+        );
+        params.insert(
+            "work_decision".to_owned(),
+            json!(if pending { "pending" } else { "skipped" }),
+        );
     }
     let clean = request.get("clean").cloned().unwrap_or(json!(false));
     require(
@@ -172,9 +221,9 @@ mod tests {
 
     /// The flow's plan and the manual route's plan, with the same choices.
     fn both(s: &Setup, flow: Value, manual: Value) -> (Result<Value>, Result<Value>) {
-        let recipe = nuun_recipe::template();
+        let flows = nuun_recipe::flows(&nuun_recipe::template()).unwrap();
         let request = with(with(base(s), json!({"flow": "camera"})), flow);
-        let from_flow = params(&recipe, &request).and_then(|p| built(s, &p));
+        let from_flow = params(&flows, &request).and_then(|p| built(s, &p));
         (from_flow, built(s, &with(base(s), manual)))
     }
 
@@ -245,7 +294,8 @@ mod tests {
     #[test]
     fn a_flow_offers_only_its_own_choices() {
         let recipe = nuun_recipe::template();
-        let code = |request: Value| params(&recipe, &request).unwrap_err().code;
+        let flows = nuun_recipe::flows(&recipe).unwrap();
+        let code = |request: Value| params(&flows, &request).unwrap_err().code;
         assert_eq!(code(json!({"flow": "music"})), "flow_not_plannable");
         assert_eq!(code(json!({"flow": "nope"})), "unknown_flow");
         assert_eq!(
@@ -261,6 +311,7 @@ mod tests {
         let camera = &mut lean["flows"][0]["stages"];
         camera[2].as_array_mut().unwrap().truncate(1);
         camera.as_array_mut().unwrap().remove(3);
+        let lean = nuun_recipe::flows(&lean).unwrap();
         let code = |request: Value| params(&lean, &request).unwrap_err().code;
         assert_eq!(
             code(json!({"flow": "camera", "work": "EDICION"})),
@@ -270,8 +321,116 @@ mod tests {
             code(json!({"flow": "camera", "work": null, "clean": true})),
             "invalid_policy"
         );
-        let stalker = params(&recipe, &json!({"flow": "stalker", "work": "EDICION"})).unwrap();
-        assert_eq!(stalker["source_kind"], "stalker");
-        assert!(stalker.get("cleanup").is_none());
+        let stalker = params(&flows, &json!({"flow": "stalker", "work": "EDICION"})).unwrap();
+        // Nothing else reaches the planner: its cleanup and the rest stay as they were by default.
+        assert_eq!(
+            stalker,
+            json!({"source_kind": "stalker", "work": "EDICION"})
+        );
+    }
+
+    /// F1: what the app sends now goes through a flow. The same choices, sent as before, give the same plan.
+    #[test]
+    fn every_card_flow_plans_what_the_app_planned_before() {
+        let s = card();
+        let app = |work: Value, archive_only: bool, decision: &str, cleanup: bool| {
+            json!({"work": work, "archive_only": archive_only, "confirm_archive_only": archive_only,
+                "work_decision": decision, "cleanup": cleanup, "source_kind": "card", "assignments": {}})
+        };
+        for flow in ["camera", "photos", "audio", "drone"] {
+            for (name, choices, manual) in [
+                (
+                    "both",
+                    json!({"work": "EDICION", "clean": false}),
+                    app(json!("EDICION"), false, "ready", false),
+                ),
+                (
+                    "cleanup",
+                    json!({"work": "EDICION", "clean": true}),
+                    app(json!("EDICION"), false, "ready", true),
+                ),
+                (
+                    "archive only",
+                    json!({"confirm_archive_only": true, "clean": false}),
+                    app(Value::Null, true, "skipped", false),
+                ),
+                (
+                    "pending",
+                    json!({"work": "EDICION", "work_decision": "pending", "confirm_archive_only": true, "clean": true}),
+                    app(json!("EDICION"), true, "pending", true),
+                ),
+            ] {
+                let choices = with(choices, json!({"flow": flow, "assignments": {}}));
+                let (from_flow, manual) = both(&s, choices, manual);
+                assert_eq!(from_flow.unwrap(), manual.unwrap(), "{flow}: {name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_variant_changes_the_real_plan() {
+        let s = card();
+        let plan = |blocks: Value, defaults: Value, request: Value| {
+            let own =
+                json!({"base": "camera", "title": "Bodas", "blocks": blocks, "defaults": defaults});
+            let id =
+                crate::flow_variants::save(&s.home, &json!({"flow": own})).unwrap()["id"].clone();
+            let request = with(
+                json!({"source": s.card.display().to_string(), "flow": id}),
+                request,
+            );
+            crate::planner::build_plan(&s.home, &s.backend, &request)
+        };
+        // Its disks and its project, with nothing else said.
+        let made = plan(
+            json!({"archive": {"volume": "MEDIA"}, "work": {"volume": "EDICION"}}),
+            json!({"project": "boda"}),
+            json!({}),
+        )
+        .unwrap();
+        assert_eq!(made["units"][0]["project"], "boda");
+        assert!(made["work_id"].is_string());
+        assert_eq!(made["cleanup"], false);
+        // Without a working copy, none can be asked for; neither can a cleanup it does not have.
+        let lean = json!({"work": {"off": true}, "clean_card": {"off": true}});
+        let base = json!({"archive": "MEDIA", "project": "x"});
+        let code = |r: Result<Value>| r.unwrap_err().code;
+        assert_eq!(
+            code(plan(
+                lean.clone(),
+                json!({}),
+                with(base.clone(), json!({"work": "EDICION"}))
+            )),
+            "invalid_policy"
+        );
+        assert_eq!(
+            code(plan(
+                lean.clone(),
+                json!({}),
+                with(
+                    base.clone(),
+                    json!({"clean": true, "confirm_archive_only": true})
+                )
+            )),
+            "invalid_policy"
+        );
+        let only = plan(
+            lean,
+            json!({}),
+            with(base.clone(), json!({"confirm_archive_only": true})),
+        )
+        .unwrap();
+        assert!(only["work_id"].is_null());
+        // One that waits for its disk neither skips the copy nor leaves it pending.
+        let waits = json!({"work": {"absent": "wait"}});
+        for request in [
+            json!({"confirm_archive_only": true}),
+            json!({"work": "EDICION", "work_decision": "pending", "confirm_archive_only": true}),
+        ] {
+            assert_eq!(
+                code(plan(waits.clone(), json!({}), with(base.clone(), request))),
+                "work_required"
+            );
+        }
     }
 }

@@ -1916,7 +1916,8 @@ pub fn build_plan(home: &Path, backend: &dyn Backend, params: &Value) -> Result<
     let translated;
     let params = match &flow {
         Some(_) => {
-            translated = crate::flow_plan::params(&recipe, params)?;
+            let (flows, _) = crate::flow_variants::flows(&catalog, &recipe)?;
+            translated = crate::flow_plan::params(&flows, params)?;
             &translated
         }
         None => params,
