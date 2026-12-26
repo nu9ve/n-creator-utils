@@ -6,9 +6,27 @@ import NuunCore
 // so it can go up to the core when another app uses it (docs/features/flow-editor.md §6).
 
 struct NodeCanvasEdge: Hashable {
-    let from: String, to: String
+    let link: NodeLink
     /// What does not run: drawn dashed and quieter.
     var quiet = false
+}
+
+/// A node that fits somewhere.
+struct NodeOffer: Identifiable {
+    let id: String
+    let title: String
+    let symbol: String
+}
+
+/// How the graph can change. Who uses the canvas says what fits; the canvas only offers it.
+struct NodeWiring {
+    let targets: [String: Set<String>]
+    /// Without ends, anywhere; with both, in the middle of a connection; with the first alone, after that node.
+    let offers: (_ from: String?, _ to: String?) -> [NodeOffer]
+    let connect: (NodeLink) -> Void
+    let cut: (NodeLink) -> Void
+    /// The point is in the canvas; nil when the person did not choose one.
+    let add: (_ node: String, _ from: String?, _ to: String?, _ at: CGPoint?) -> Void
 }
 
 struct NodeCanvas<Node: View>: View {
@@ -20,6 +38,12 @@ struct NodeCanvas<Node: View>: View {
     let size: CGSize
     let places: [String: CGPoint]
     @Binding var selection: String?
+    /// The picked connection; never at the same time as a node.
+    @Binding var picked: NodeLink?
+    /// Nil for a graph that can only be moved around.
+    var wiring: NodeWiring?
+    /// A way through the graph to point out: the rest goes quiet.
+    var lit: (nodes: Set<String>, links: Set<NodeLink>)?
     /// Another graph: the view fits to it again.
     let graph: String
     let label: Text
@@ -33,6 +57,11 @@ struct NodeCanvas<Node: View>: View {
     @State private var viewport = NodeViewport()
     @State private var held: (id: String, point: CGPoint)?
     @State private var guides: [NodeGuide] = []
+    /// A connection being pulled from a node, up to the pointer.
+    @State private var pulled: (from: String, to: CGPoint)?
+    /// Where a node is being added: the ends, and the point of the canvas for its list.
+    @State private var asking: (from: String?, to: String?, at: CGPoint, dropped: Bool)?
+    @State private var hovered: NodeLink?
     @State private var panFrom: NodeViewport?
     @State private var pinchFrom: NodeViewport?
     @State private var room = CGSize.zero
@@ -54,10 +83,17 @@ struct NodeCanvas<Node: View>: View {
                         .onTapGesture { pick(id) }
                         .gesture(drag(id))
                         .scaleEffect(viewport.scale)
+                        .opacity(isQuiet(id) ? 0.35 : 1)
+                        .overlay { if takes(id) { landing(id) } }
                         .position(viewport.inView(place(id)))
                         .zIndex(held?.id == id ? 2 : selection == id ? 1 : 0)
                         .accessibilityAddTraits(selection == id ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { pick(id) }
+                }
+                if let wiring, held == nil {
+                    ForEach(order.filter { opens($0, wiring) }, id: \.self) { port($0).zIndex(3) }
+                    if let link = picked ?? hovered, pulled == nil, asking == nil, !wiring.offers(link.from, link.to).isEmpty { insert(link).zIndex(3) }
+                    if let asking { offers(asking, wiring).zIndex(4) }
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -71,11 +107,20 @@ struct NodeCanvas<Node: View>: View {
                 }
                 .onEnded { _ in pinchFrom = nil })
             .overlay(alignment: .bottomTrailing) { controls.padding(8) }
+            .overlay(alignment: .bottomLeading) {
+                if let wiring, !wiring.offers(nil, nil).isEmpty {
+                    SquareIconButton("Agregar un paso", systemImage: "plus") {
+                        asking = asking == nil ? (nil, nil, viewport.inCanvas(CGPoint(x: 100, y: room.height - 48)), false) : nil
+                    }
+                    .padding(8)
+                }
+            }
             .onAppear { room = geometry.size; fit() }
             .onChange(of: geometry.size) { _, next in room = next; if untouched { fit() } }
         }
         .coordinateSpace(.named("nodes"))
-        .onChange(of: graph) { _, _ in untouched = true; fit() }
+        .onChange(of: graph) { _, _ in untouched = true; asking = nil; pulled = nil; hovered = nil; fit() }
+        .onChange(of: edges) { _, _ in asking = nil; hovered = nil }
         .onChange(of: places) { _, _ in if untouched { fit(animated: true) } }
         .focusable().focused($focused).focusEffectDisabled()
         .onKeyPress(phases: [.down, .repeat], action: key)
@@ -99,7 +144,16 @@ struct NodeCanvas<Node: View>: View {
             context.fill(dots, with: .color(palette.ink.opacity(0.16)))
         }
         .contentShape(Rectangle())
-        .onTapGesture { focused = true; selection = nil }
+        .onTapGesture(coordinateSpace: .named("nodes")) { point in
+            focused = true; selection = nil
+            // The first click outside the list only closes it.
+            if asking != nil { asking = nil } else { picked = link(near: point) }
+        }
+        .onContinuousHover(coordinateSpace: .named("nodes")) { phase in
+            guard wiring != nil else { return }
+            // It stays while the pointer goes to the «+» in its middle.
+            if case .active(let point) = phase { hovered = link(near: point, within: 14) }
+        }
         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("nodes"))
             .onChanged { value in
                 let from = panFrom ?? viewport
@@ -120,24 +174,115 @@ struct NodeCanvas<Node: View>: View {
                 context.stroke(line, with: .color(palette.accentText.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
             for edge in edges {
-                let from = place(edge.from), to = place(edge.to)
-                let start = viewport.inView(CGPoint(x: from.x + size.width / 2, y: from.y))
-                let end = viewport.inView(CGPoint(x: to.x - size.width / 2, y: to.y))
-                let picked = selection == edge.from || selection == edge.to
-                let color = picked ? palette.accentText : palette.ink.opacity(edge.quiet ? 0.25 : 0.45)
-                let reach = max(18 * viewport.scale, abs(end.x - start.x) * 0.5)
-                var line = Path()
-                line.move(to: start)
-                line.addCurve(to: end, control1: CGPoint(x: start.x + reach, y: start.y), control2: CGPoint(x: end.x - reach, y: end.y))
-                context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: picked ? 2 : 1.4, lineCap: .round, dash: edge.quiet ? [3, 4] : []))
-                let tip = 5 * max(0.7, viewport.scale)
-                var arrow = Path()
-                arrow.move(to: CGPoint(x: end.x - tip, y: end.y - tip * 0.8))
-                arrow.addLine(to: end)
-                arrow.addLine(to: CGPoint(x: end.x - tip, y: end.y + tip * 0.8))
-                context.stroke(arrow, with: .color(color), style: StrokeStyle(lineWidth: picked ? 2 : 1.4, lineCap: .round, lineJoin: .round))
+                let near = picked == edge.link || selection == edge.link.from || selection == edge.link.to || lit?.links.contains(edge.link) == true
+                let quiet = edge.quiet || lit.map { !$0.links.contains(edge.link) } == true
+                let color = near ? palette.accentText : palette.ink.opacity(quiet ? 0.25 : hovered == edge.link ? 0.7 : 0.45)
+                draw(curve(edge.link), color: color, width: picked == edge.link ? 3 : near ? 2 : 1.4, dashed: edge.quiet, in: &context)
+            }
+            if let pulled {
+                let target = node(at: pulled.to).flatMap { takes($0) ? $0 : nil }
+                let end = target.map { viewport.inView(CGPoint(x: place($0).x - size.width / 2, y: place($0).y)) } ?? pulled.to
+                draw(NodeCurve(from: viewport.inView(CGPoint(x: place(pulled.from).x + size.width / 2, y: place(pulled.from).y)), to: end, scale: viewport.scale),
+                     color: palette.accentText, width: 2, dashed: target == nil, in: &context)
             }
         }
+    }
+    private func draw(_ curve: NodeCurve, color: Color, width: CGFloat, dashed: Bool, in context: inout GraphicsContext) {
+        var line = Path()
+        line.move(to: curve.start)
+        line.addCurve(to: curve.end, control1: CGPoint(x: curve.start.x + curve.reach, y: curve.start.y), control2: CGPoint(x: curve.end.x - curve.reach, y: curve.end.y))
+        context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: dashed ? [3, 4] : []))
+        let tip = 5 * max(0.7, viewport.scale), end = curve.end
+        var arrow = Path()
+        arrow.move(to: CGPoint(x: end.x - tip, y: end.y - tip * 0.8))
+        arrow.addLine(to: end)
+        arrow.addLine(to: CGPoint(x: end.x - tip, y: end.y + tip * 0.8))
+        context.stroke(arrow, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+
+    // MARK: Connecting
+
+    private func curve(_ link: NodeLink) -> NodeCurve {
+        let from = place(link.from), to = place(link.to)
+        return NodeCurve(from: viewport.inView(CGPoint(x: from.x + size.width / 2, y: from.y)),
+                         to: viewport.inView(CGPoint(x: to.x - size.width / 2, y: to.y)), scale: viewport.scale)
+    }
+    private func link(near point: CGPoint, within reach: CGFloat = 8) -> NodeLink? {
+        edges.map { ($0.link, curve($0.link).distance(to: point)) }.filter { $0.1 <= reach }.min { $0.1 < $1.1 }?.0
+    }
+    private func node(at point: CGPoint) -> String? {
+        let at = viewport.inCanvas(point)
+        return order.last { abs(place($0).x - at.x) <= size.width / 2 && abs(place($0).y - at.y) <= size.height / 2 }
+    }
+    private func opens(_ id: String, _ wiring: NodeWiring) -> Bool {
+        wiring.targets[id]?.isEmpty == false || !wiring.offers(id, nil).isEmpty
+    }
+    /// Lights up only where the connection being pulled can be left.
+    private func takes(_ id: String) -> Bool { pulled.map { wiring?.targets[$0.from]?.contains(id) == true } ?? false }
+    private func isQuiet(_ id: String) -> Bool {
+        if let pulled { return pulled.from != id && !takes(id) }
+        return lit.map { !$0.nodes.contains(id) } ?? false
+    }
+    private func landing(_ id: String) -> some View {
+        palette.panel.stroke(palette.accentText, lineWidth: pulled.flatMap { node(at: $0.to) } == id ? 3 : 1.5)
+            .frame(width: size.width * viewport.scale + 8, height: size.height * viewport.scale + 8)
+            .allowsHitTesting(false)
+    }
+
+    /// At the right of a node: pull from it to connect, click it for what can go next.
+    private func port(_ id: String) -> some View {
+        let center = place(id), side = max(9, 11 * viewport.scale)
+        return Circle().fill(pulled?.from == id ? palette.accentText : palette.surface)
+            .overlay { Circle().stroke(palette.accentText, lineWidth: 1.5) }
+            .frame(width: side, height: side).frame(width: 24, height: 24).contentShape(Rectangle())
+            .onTapGesture { ask(from: id, to: nil, at: CGPoint(x: center.x + size.width / 2 + 16, y: center.y)) }
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("nodes"))
+                .onChanged { value in asking = nil; pulled = (id, value.location) }
+                .onEnded { value in
+                    pulled = nil; focused = true
+                    if let target = node(at: value.location) {
+                        if wiring?.targets[id]?.contains(target) == true { wiring?.connect(NodeLink(id, target)) }
+                    } else { ask(from: id, to: nil, at: viewport.inCanvas(value.location), dropped: true) }
+                })
+            .position(viewport.inView(CGPoint(x: center.x + size.width / 2, y: center.y)))
+            .help("Jala para conectar con otro paso").accessibilityHidden(true)
+    }
+    /// In the middle of a connection, to put a node there. It picks the connection too: between two close nodes the
+    /// button covers the line, and Suprimir or the panel take it away.
+    private func insert(_ link: NodeLink) -> some View {
+        let middle = curve(link).point(at: 0.5)
+        return SquareIconButton("Agregar un paso aquí", systemImage: "plus") {
+            selection = nil; picked = link
+            ask(from: link.from, to: link.to, at: viewport.inCanvas(middle))
+        }
+            .scaleEffect(0.8).position(middle)
+    }
+    private func ask(from: String?, to: String?, at point: CGPoint, dropped: Bool = false) {
+        focused = true
+        guard wiring?.offers(from, to).isEmpty == false else { return }
+        asking = (from, to, point, dropped)
+    }
+    private func offers(_ ask: (from: String?, to: String?, at: CGPoint, dropped: Bool), _ wiring: NodeWiring) -> some View {
+        let all = wiring.offers(ask.from, ask.to), box = CGSize(width: 190, height: CGFloat(all.count) * 28 + 34)
+        let at = viewport.inView(ask.at)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Agregar").font(.caption.weight(.semibold)).foregroundStyle(palette.muted).padding(.horizontal, 10).frame(height: 24)
+            ForEach(all) { offer in
+                Button {
+                    asking = nil
+                    wiring.add(offer.id, ask.from, ask.to, ask.dropped ? ask.at : nil)
+                } label: {
+                    Label(offer.title, systemImage: offer.symbol).font(.callout).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 5).frame(width: box.width)
+        .background(palette.surface, in: palette.panel).background(palette.raised, in: palette.panel)
+        .overlay { palette.panel.stroke(palette.ink.opacity(0.3), lineWidth: 1) }
+        .position(x: min(max(at.x + box.width / 2, box.width / 2 + 6), max(box.width / 2 + 6, room.width - box.width / 2 - 6)),
+                  y: min(max(at.y, box.height / 2 + 6), max(box.height / 2 + 6, room.height - box.height / 2 - 6)))
     }
 
     private var controls: some View {
@@ -168,7 +313,7 @@ struct NodeCanvas<Node: View>: View {
         untouched = false
         withAnimation(motion) { viewport = viewport.zoomed(to: scale, at: CGPoint(x: room.width / 2, y: room.height / 2)) }
     }
-    private func pick(_ id: String) { focused = true; selection = id }
+    private func pick(_ id: String) { focused = true; asking = nil; picked = nil; selection = id }
 
     private func drag(_ id: String) -> some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named("nodes"))
@@ -216,6 +361,7 @@ struct NodeCanvas<Node: View>: View {
         let ways: [KeyEquivalent: (NodeDirection, CGFloat, CGFloat)] =
             [.leftArrow: (.left, -8, 0), .rightArrow: (.right, 8, 0), .upArrow: (.up, 0, -8), .downArrow: (.down, 0, 8)]
         if let (way, dx, dy) = ways[press.key] {
+            picked = nil
             guard let id = selection, let from = places[id] else { selection = order.first; return .handled }
             if press.modifiers.contains(.shift) { untouched = false; leave(id, at: CGPoint(x: from.x + dx, y: from.y + dy)) }
             else if let next = NodeLayout.neighbor(of: id, way, in: places) { selection = next; reveal(next) }
@@ -227,14 +373,16 @@ struct NodeCanvas<Node: View>: View {
             let next = press.modifiers.contains(.shift) ? (at ?? order.count) - 1 : (at ?? -1) + 1
             // Past the last one, Tab goes on to the next control as anywhere.
             guard order.indices.contains(next) else { return .ignored }
-            selection = order[next]; reveal(order[next])
+            picked = nil; selection = order[next]; reveal(order[next])
             return .handled
         case .escape:
-            guard selection != nil else { return .ignored }
-            selection = nil
+            if asking != nil { asking = nil; return .handled }
+            guard selection != nil || picked != nil else { return .ignored }
+            selection = nil; picked = nil
             return .handled
         // The key sends DEL (7F); `.delete` is only the backspace character (08).
         case .delete, .deleteForward, "\u{7F}":
+            if let link = picked, let wiring { picked = nil; wiring.cut(link); return .handled }
             guard let id = selection else { return .ignored }
             remove(id)
             return .handled

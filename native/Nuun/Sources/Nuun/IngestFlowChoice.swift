@@ -35,9 +35,31 @@ extension Model {
     var ingestRules: FlowRules? { ingestRules(among: ingestFlowChoices) }
     var ingestFlowID: String { ingestRules?.id ?? ingestPreset }
 
-    /// Why the flow does not start, in words: only the person's own rule of waiting for the editing disk.
+    /// The filter by type of the flow in use, while the whole batch goes to the copy for editing: a mark by hand wins.
+    var ingestFilter: FlowFilter? { copyChoice == "all" && !noWork && sourceWorkVolume == nil ? ingestRules?.filter : nil }
+    /// How many units the filter lets through, of the ones that could be copied for editing.
+    var filteredUnits: (passing: Int, all: Int) {
+        let all = units.filter(\.canCopyForEditing)
+        return (ingestFilter.map { filter in all.filter { filter.passes($0.paths) }.count } ?? all.count, all.count)
+    }
+    /// «Video · Fotos RAW»: what the filter lets through.
+    static func filterLabel(_ filter: FlowFilter) -> String {
+        var words: [String] = []
+        if filter.kinds.contains("video") { words.append(String(localized: "Video")) }
+        if filter.kinds.contains("photo") {
+            words.append(filter.photos == "jpg" ? String(localized: "Fotos JPG") : filter.photos == "raw" ? String(localized: "Fotos RAW") : String(localized: "Fotos"))
+        }
+        if filter.kinds.contains("audio") { words.append(String(localized: "Audio")) }
+        return words.joined(separator: " · ")
+    }
+
+    /// Why the flow does not start, in words: the person's own rules, waiting for the editing disk or a filter nothing here passes.
     var ingestFlowBlocker: String? {
-        guard let rules = ingestRules, rules.waitsForWork else { return nil }
+        guard let rules = ingestRules else { return nil }
+        if ingestFilter != nil, contentLoaded, filteredUnits.passing == 0 {
+            return String(localized: "El filtro de «\(rules.title)» no deja pasar nada de esta fuente: cambia de flujo o elige archivos a mano")
+        }
+        guard rules.waitsForWork else { return nil }
         if noWork { return String(localized: "«\(rules.title)» siempre copia para editar: elige qué copiar o cambia de flujo") }
         let disk = volumes.first { $0["id"].string == work }
         if disk?["online"].bool == true { return nil }

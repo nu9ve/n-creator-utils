@@ -505,10 +505,12 @@ extension Model {
     }
     /// Shown before planning; the planner still checks real space and reservations.
     var spaceWarnings: [String] {
-        let needed = cardBytes
-        guard needed > 0 else { return [] }
+        let all = cardBytes
+        guard all > 0 else { return [] }
+        // What the flow's filter leaves out takes no room on the editing disk.
+        let filtered = ingestFilter.map { filter in units.filter { !filter.passes($0.paths) }.reduce(0) { $0 + $1.bytes } } ?? 0
         var result: [String] = []
-        for id in [archive, noWork ? "" : work] where !id.isEmpty {
+        for (id, needed) in [(archive, all), (noWork ? "" : work, max(0, all - filtered))] where !id.isEmpty {
             guard let target = volume(id), target["online"].bool, target["free"] != .null else { continue }
             if target["free"].double < needed {
                 result.append(String(localized: "\(target["name"].string) tiene \(bytesLabel(target["free"].double)) libres; el lote ocupa \(bytesLabel(needed))"))
@@ -534,7 +536,7 @@ struct DestinationSummary: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Label("Respaldo: \(name(model.archive))", systemImage: "externaldrive.fill")
-                Label(model.copyChoice == "none" ? String(localized: "Sin copia para editar") : String(localized: "Editar en \(name(model.work)) · \(model.copyChoice == "all" ? String(localized: "todo el lote") : String(localized: "elegidos"))"), systemImage: "externaldrive")
+                Label(model.copyChoice == "none" ? String(localized: "Sin copia para editar") : String(localized: "Editar en \(name(model.work)) · \(model.ingestFilter.map(Model.filterLabel) ?? (model.copyChoice == "all" ? String(localized: "todo el lote") : String(localized: "elegidos")))"), systemImage: "externaldrive")
                 if model.selectedCard != nil {
                     Label(model.cleanup ? String(localized: "Limpiar la SD después de verificar") : String(localized: "Conservar la SD"), systemImage: model.cleanup ? "sparkles" : "lock")
                 }
@@ -750,7 +752,7 @@ struct AssignPanel: View {
         } else if compact {
             Button("Elegir qué copiar al SSD") { model.copyChoice = "some" }.buttonStyle(.link).font(.caption)
         } else if model.copyChoice == "all" && !model.isHandycamArchiveOnly {
-            Text("Todo el lote se copia al SSD para editar.").font(.caption).foregroundStyle(.secondary)
+            Text(model.ingestFilter.map { String(localized: "Al SSD para editar: \(Model.filterLabel($0))") } ?? String(localized: "Todo el lote se copia al SSD para editar.")).font(.caption).foregroundStyle(.secondary)
             Button("Elegir qué copiar al SSD") { model.copyChoice = "some" }.buttonStyle(.link).font(.caption)
         } else {
             Text(model.proposesBackupOnly ? "Sólo respaldo, como propone esta fuente. Pasa el puntero sobre un clip y toca «+ Edición» para copiarlo también al SSD."

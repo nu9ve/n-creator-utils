@@ -92,6 +92,8 @@ struct ProductFlow: Identifiable {
     var gaps: [String] = []
     /// The preset a person's variant comes from.
     var base: String?
+    /// Every block this flow has or can have, by its id.
+    var blocks: [String: FlowBlock] = [:]
 }
 
 extension Model {
@@ -157,16 +159,15 @@ extension Model {
             guard let declared = recipeFlows.first(where: { $0["id"].string == flow }) else { return [] }
             // A variant has the same live data as its preset.
             let flow = declared["base"].string.isEmpty ? flow : declared["base"].string
-            return declared["stages"].array.map { stage in
-                stage.array.map { block in
-                    let change = live["\(flow).\(block["id"].string)"] ?? FlowBlockLive()
-                    return FlowBlock(symbol: block["symbol"].string,
-                                     title: change.title ?? diskNames[block["disk"].string] ?? Self.recipeText(block["title"].string),
-                                     detail: change.detail ?? Self.recipeText(block["detail"].string),
-                                     step: change.step ?? FlowStep(recipe: block["step"].string),
-                                     recognizes: block["recognizes"].array.map(\.string))
-                }
-            }
+            return declared["stages"].array.map { $0.array.map { shown($0, in: flow) } }
+        }
+        func shown(_ block: JSONValue, in flow: String) -> FlowBlock {
+            let change = live["\(flow).\(block["id"].string)"] ?? FlowBlockLive()
+            return FlowBlock(symbol: block["symbol"].string,
+                             title: change.title ?? diskNames[block["disk"].string] ?? Self.recipeText(block["title"].string),
+                             detail: change.detail ?? Self.recipeText(block["detail"].string),
+                             step: change.step ?? FlowStep(recipe: block["step"].string),
+                             recognizes: block["recognizes"].array.map(\.string))
         }
         let known = [
             ProductFlow(id: "camera", symbol: "video", title: "Video de cámara", summary: "Del SD al respaldo y al disco de edición. La tarjeta queda libre sólo cuando las copias requeridas están verificadas.", maturity: .inUse, stages: stages("camera"),
@@ -221,7 +222,12 @@ extension Model {
                         title: LocalizedStringKey(flow["title"].string), summary: LocalizedStringKey(flow["summary"].string),
                         maturity: .planned, stages: stages(flow["id"].string))
         }
-        return known + added
+        return (known + added).map { product in
+            var product = product
+            let base = product.base ?? product.id
+            product.blocks = Dictionary((recipeFlow(product.id).map(flowLibrary) ?? []).map { ($0["id"].string, shown($0, in: base)) }) { first, _ in first }
+            return product
+        }
     }
 
     /// Recipe text in this app's language: the template's Spanish is the key, as `String(localized:)` would use.

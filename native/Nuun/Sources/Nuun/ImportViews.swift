@@ -176,7 +176,10 @@ struct EditingChoice: View {
                     }
                 }
             }
-            Text(model.copyChoice == "none" ? "Todo se respalda. No se crean copias para editar ni pendientes." : model.copyChoice == "all" ? "Todo se respalda y los archivos editables se copian también al SSD." : "Todo se respalda. Sólo los marcados en Contenido se copian al SSD para editar.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let filter = model.ingestFilter {
+                Label("El flujo sólo copia para editar: \(Model.filterLabel(filter))", systemImage: "line.3.horizontal.decrease.circle").font(.callout)
+            }
+            Text(model.copyChoice == "none" ? "Todo se respalda. No se crean copias para editar ni pendientes." : model.ingestFilter != nil ? "Todo se respalda. Al SSD van \(model.filteredUnits.passing) de \(model.filteredUnits.all), los que deja pasar el flujo." : model.copyChoice == "all" ? "Todo se respalda y los archivos editables se copian también al SSD." : "Todo se respalda. Sólo los marcados en Contenido se copian al SSD para editar.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func select(_ key: String) {

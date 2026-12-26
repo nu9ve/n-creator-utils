@@ -3,9 +3,11 @@
 //! says it per block, so the app draws the choices and never decides them. A variant keeps no copy of the preset:
 //! when the preset improves, the variant does too.
 //!
-//! `{id, base, title, defaults: {project, profile, country, city}, blocks: {<block>: {<option>: value}}}`
+//! `{id, base, title, defaults: {project, profile, country, city}, blocks: {<block>: {<option>: value}},
+//! graph?: {nodes: [id], edges: [[from, to]]}}`. Without `graph` it goes on connected as its preset (`graph.rs`).
 
 use crate::flows::{generate, text};
+use crate::graph::{Graph, Rules, TYPE};
 use nu9ve_json::{Error, Result};
 use serde_json::{Map, Value, json};
 
@@ -28,10 +30,50 @@ fn blocks(flow: &Value) -> impl Iterator<Item = &Value> {
         .flat_map(|stage| stage.as_array().into_iter().flatten())
 }
 
+/// Every block a flow made from this preset can have: its own, the filter by type and the steps other cards have.
+/// A Stalker session always goes whole, so nothing filters it.
+pub fn library(recipe: &Value, base: &Value) -> Vec<Value> {
+    let mut all: Vec<Value> = blocks(base).cloned().collect();
+    if !plannable(base) {
+        return all;
+    }
+    let card = base["stages"][0][0]["id"] == "card";
+    if card {
+        all.push(json!({"id": TYPE, "kind": "filter", "symbol": "line.3.horizontal.decrease.circle",
+            "title": "Filtro por tipo", "detail": "Qué llega a la copia para editar", "step": "automatic",
+            "required": false, "disk": null, "recognizes": []}));
+    }
+    for (flow, step) in [("camera", "edit"), ("photos", "kyu")] {
+        if (step == "kyu" && !card) || all.iter().any(|b| b["id"] == step) {
+            continue;
+        }
+        let from = recipe["flows"].as_array().into_iter().flatten();
+        let made = from
+            .filter(|f| f["id"] == flow)
+            .find_map(|f| generate(recipe, f).ok());
+        all.extend(
+            made.iter()
+                .flat_map(blocks)
+                .filter(|b| b["id"] == step)
+                .cloned(),
+        );
+    }
+    all
+}
+
 /// The options of a block, with the value the preset has.
 fn options(flow: &Value, block: &Value) -> Map<String, Value> {
     let mut found = Map::new();
     if !plannable(flow) {
+        return found;
+    }
+    if block["id"] == TYPE {
+        for kind in ["video", "photo", "audio"] {
+            found.insert(kind.into(), json!(true));
+        }
+        // A drone's DNG stays in the backup unless it is asked for.
+        let photos = if flow["id"] == "drone" { "jpg" } else { "both" };
+        found.insert("photos".into(), json!(photos));
         return found;
     }
     if block["kind"] == "copy" {
@@ -57,7 +99,8 @@ fn allowed(option: &str, preset: &Value, value: &Value) -> bool {
                     .as_str()
                     .is_some_and(|v| !v.is_empty() && v.len() <= MAX_TEXT)
         }
-        "off" => value.is_boolean(),
+        "off" | "video" | "photo" | "audio" => value.is_boolean(),
+        "photos" => matches!(value.as_str(), Some("both" | "jpg" | "raw")),
         // How the working copy starts in Ingreso; for the cleanup, whether it is offered already checked.
         "start" if preset.is_boolean() => value.is_boolean(),
         "start" => matches!(value.as_str(), Some("all" | "some" | "none")),
@@ -70,7 +113,8 @@ fn allowed(option: &str, preset: &Value, value: &Value) -> bool {
 /// The preset's flow with `off`, `options` and `editable` on every block, and `plannable` on the flow.
 fn dress(mut flow: Value, chosen: &Value) -> Value {
     let whole = flow.clone();
-    flow["plannable"] = json!(plannable(&whole));
+    let flow_plans = plannable(&whole);
+    flow["plannable"] = json!(flow_plans);
     for stage in flow["stages"].as_array_mut().into_iter().flatten() {
         for block in stage.as_array_mut().into_iter().flatten() {
             let mut own = options(&whole, block);
@@ -87,14 +131,24 @@ fn dress(mut flow: Value, chosen: &Value) -> Value {
             block["off"] = json!(off);
             block["editable"] = json!(editable);
             block["options"] = Value::Object(own);
+            block["removable"] = json!(flow_plans && Rules::removable(block));
         }
     }
     flow
 }
 
-/// A preset as Flujos draws it.
-pub(crate) fn preset(flow: Value) -> Value {
-    dress(flow, &Value::Null)
+/// A preset as Flujos draws it: its connections, and in `library` every block a version of it can have.
+pub(crate) fn preset(recipe: &Value, flow: Value) -> Value {
+    let graph = Graph::of(&flow).json();
+    let mut all = flow.clone();
+    // The source goes first, which is what says that a flow plans.
+    all["stages"] = json!([library(recipe, &flow)]);
+    let mut made = dress(flow, &Value::Null);
+    made["graph"] = graph;
+    if made["plannable"] == true {
+        made["library"] = dress(all, &Value::Null)["stages"][0].clone();
+    }
+    made
 }
 
 fn problem(block: &str, code: &str) -> Value {
@@ -136,6 +190,13 @@ pub fn problems(recipe: &Value, variant: &Value) -> Vec<Value> {
             found.push(problem("", "invalid_defaults"));
         }
     }
+    let library = library(recipe, &base);
+    if let Some(own) = variant.get("graph").filter(|g| !g.is_null()) {
+        let Some(graph) = Graph::parse(own) else {
+            return vec![problem("", "invalid_graph")];
+        };
+        found.extend(Rules::new(&base, &library).problems(&graph));
+    }
     let empty = Map::new();
     let chosen = match variant.get("blocks") {
         None | Some(Value::Null) => &empty,
@@ -143,7 +204,7 @@ pub fn problems(recipe: &Value, variant: &Value) -> Vec<Value> {
         Some(_) => return vec![problem("", "invalid_blocks")],
     };
     for (id, values) in chosen {
-        let Some(block) = blocks(&base).find(|b| b["id"] == *id) else {
+        let Some(block) = library.iter().find(|b| b["id"] == *id) else {
             found.push(problem(id, "unknown_block"));
             continue;
         };
@@ -161,6 +222,12 @@ pub fn problems(recipe: &Value, variant: &Value) -> Vec<Value> {
                 Some(_) => {}
             }
         }
+        if ["video", "photo", "audio"]
+            .iter()
+            .all(|kind| values.get(*kind) == Some(&json!(false)))
+        {
+            found.push(problem(id, "passes_nothing"));
+        }
         // Not to start without the working disk, and to start without a working copy, cannot both be.
         if values.get("absent") == Some(&json!("wait"))
             && values.get("start") == Some(&json!("none"))
@@ -170,6 +237,31 @@ pub fn problems(recipe: &Value, variant: &Value) -> Vec<Value> {
         }
     }
     found
+}
+
+/// What the canvas can offer for a draft: `{targets, additions, removals}` (`graph.rs`). Empty while its graph has a
+/// step nobody knows or goes around.
+pub fn choices(recipe: &Value, variant: &Value) -> Value {
+    let offered = || {
+        let base = generate(recipe, base_of(recipe, variant)?).ok()?;
+        let graph = match variant.get("graph").filter(|g| !g.is_null()) {
+            Some(own) => Graph::parse(own)?,
+            None => Graph::of(&base),
+        };
+        let library = library(recipe, &base);
+        let rules = Rules::new(&base, &library);
+        let lost = ["unknown_block", "missing_step", "goes_around"];
+        let fine = plannable(&base)
+            && rules
+                .problems(&graph)
+                .iter()
+                .all(|p| !lost.contains(&text(p, "code")));
+        fine.then(|| {
+            json!({"targets": rules.targets(&graph), "additions": rules.additions(&graph),
+                "removals": rules.removals(&graph)})
+        })
+    };
+    offered().unwrap_or(json!({"targets": {}, "additions": [], "removals": {}}))
 }
 
 /// The variant as a flow with its blocks, for Flujos and for the plan.
@@ -186,7 +278,20 @@ pub fn variant(recipe: &Value, variant: &Value) -> Result<Value> {
         ));
     }
     let raw = base_of(recipe, variant).expect("checked");
-    let mut flow = dress(generate(recipe, raw)?, &variant["blocks"]);
+    let mut flow = generate(recipe, raw)?;
+    let mut graph = Graph::of(&flow);
+    if let Some(own) = variant.get("graph").filter(|g| !g.is_null()) {
+        graph = crate::graph::parsed(own)?;
+        let library = library(recipe, &flow);
+        let block = |id: &String| library.iter().find(|b| b["id"] == *id).cloned();
+        flow["stages"] = graph
+            .columns()
+            .iter()
+            .map(|column| column.iter().filter_map(block).collect::<Value>())
+            .collect();
+    }
+    let mut flow = dress(flow, &variant["blocks"]);
+    flow["graph"] = graph.json();
     flow["base"] = variant["base"].clone();
     flow["id"] = variant["id"].clone();
     flow["title"] = json!(text(variant, "title").trim());
@@ -230,6 +335,52 @@ mod tests {
             .unwrap();
         assert_eq!(music["plannable"], false);
         assert!(blocks(music).all(|b| b["editable"] == json!([])));
+    }
+
+    #[test]
+    fn a_variant_with_its_own_connections_is_drawn_and_filters() {
+        let recipe = template();
+        let nodes = json!(["card", "assign", "archive", "type", "work", "kyu"]);
+        let edges = json!([
+            ["card", "assign"],
+            ["assign", "archive"],
+            ["assign", "type"],
+            ["type", "work"],
+            ["work", "kyu"]
+        ]);
+        let mut own = wedding(json!({"type": {"photo": false}}));
+        own["graph"] = json!({"nodes": nodes, "edges": edges});
+        let made = variant(&recipe, &own).unwrap();
+        assert_eq!(made["stages"][0][0]["id"], "card");
+        assert_eq!(made["stages"][3][0]["id"], "work");
+        assert_eq!(made["graph"]["edges"], edges);
+        assert_eq!(
+            crate::graph::filter(&made).unwrap(),
+            json!({"kinds": ["video", "audio"], "photos": "both"})
+        );
+        assert!(blocks(&made).all(|b| b["id"] != "clean_card"));
+        // Turned off, there is nothing to filter; and one that lets nothing through is refused.
+        own["blocks"]["work"] = json!({"off": true});
+        assert!(crate::graph::filter(&variant(&recipe, &own).unwrap()).is_none());
+        own["blocks"]["type"] = json!({"photo": false, "video": false, "audio": false});
+        assert_eq!(problems(&recipe, &own)[0]["code"], "passes_nothing");
+        own["graph"] = json!({"nodes": ["card"], "edges": [["card", "x"]]});
+        assert_eq!(problems(&recipe, &own)[0]["code"], "invalid_graph");
+        // The presets say what they could have, without having it.
+        let all = flows(&recipe).unwrap();
+        let ids = |of: &Value| -> Vec<String> {
+            of["library"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|b| text(b, "id").to_owned())
+                .collect()
+        };
+        assert!(
+            ids(&all[0]).contains(&TYPE.to_owned()) && ids(&all[0]).contains(&"kyu".to_owned())
+        );
+        assert!(!ids(&all[1]).contains(&TYPE.to_owned()));
+        assert!(all[2].get("library").is_none());
     }
 
     #[test]

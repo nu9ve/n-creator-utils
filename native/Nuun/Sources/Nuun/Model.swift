@@ -1730,7 +1730,7 @@ enum OperationScope { case ingest, library, space, settings, source }
                 if unit.discard { values["discard"] = .bool(true) }
                 if unit.workRaw && unit.hasRawPair { values["work_raw"] = .bool(true) }
                 if self.copyChoice == "some" { values["work"] = .bool(unit.copyForEditing) }
-                if self.copyChoice == "all" && unit.isInsta360 { values["work"] = .bool(true) }
+                if self.copyChoice == "all" && unit.isInsta360 && self.ingestFilter?.passes(unit.paths) != false { values["work"] = .bool(true) }
                 if !values.isEmpty { for path in unit.paths { assignments[path] = .object(values) } }
             }
             var params: [String: JSONValue] = ["source": .string(self.source), "archive": .string(self.archive),

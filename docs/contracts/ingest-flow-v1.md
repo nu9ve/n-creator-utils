@@ -24,6 +24,11 @@ proyecto mantiene la revisión explícita del descarte sin réplica.
   identificador estable de la unidad de ingreso, en vez de exigir un proyecto.
   No se renombran ni reorganizan copias históricas. Bundles Stalker conservan
   todos sus miembros/rutas originales y la propiedad de su manifest.
+- `work_filter` (opcional: `video`, `photo`, `audio` y `photos`: `both`, `jpg` o
+  `raw`) viene del [flujo](../features/flow-editor.md) y sólo decide qué recibe la
+  copia de trabajo; el archivo recibe siempre todo. Una asignación con `work: true`
+  gana al filtro. Queda en el plan, bajo su digest, sólo si se usó. Si nada pasa,
+  el plan se rechaza con `work_filter_empty`.
 - `preview[].source_action` añade `retain`, `release_verified`,
   `release_clipper` o `camera_format` al documento firmado por digest. La UI
   muestra la decisión del planner; no replica reglas de limpieza por extensión.

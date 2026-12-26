@@ -24,6 +24,8 @@ public struct FlowRules: Equatable, Sendable {
     /// Whether the cleanup arrives checked, only when the variant says so.
     public let cleanStart: Bool?
     public let defaults: [String: String]
+    /// What reaches the copy for editing, when the flow filters it.
+    public let filter: FlowFilter?
 
     public init(_ flow: JSONValue) {
         id = flow["id"].string
@@ -46,6 +48,8 @@ public struct FlowRules: Equatable, Sendable {
         editingStart = editing.flatMap { Self.text(chosen[$0["id"].string]?["start"]) }
         waitsForWork = editing?["options"]["absent"].string == "wait"
         cleansCard = clean != nil
+        let type = live.first { $0["id"].string == "type" }.map { FlowFilter(options: $0["options"]) }
+        filter = editing == nil || type?.passesAll == true ? nil : type
         cleanStart = clean.flatMap { chosen[$0["id"].string]?.object["start"]?.bool }
         defaults = flow["defaults"].object.mapValues(\.string).filter { !$0.value.isEmpty }
     }

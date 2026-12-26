@@ -96,6 +96,7 @@ pub fn params(flows: &Value, request: &Value) -> Result<Value> {
         })?;
     let working = live().find(|b| b["kind"] == "copy" && b["disk"] != "archive");
     let cleans = live().any(|b| b["kind"] == "exit");
+    let filter = nuun_recipe::graph::filter(flow);
 
     for (key, value) in flow["defaults"].as_object().into_iter().flatten() {
         if !value.as_str().unwrap_or_default().is_empty() {
@@ -135,6 +136,9 @@ pub fn params(flows: &Value, request: &Value) -> Result<Value> {
             format!("Flow {id} has no working copy"),
         )?;
         params.insert("work".to_owned(), work.clone());
+        if let Some(filter) = filter {
+            params.insert("work_filter".to_owned(), filter);
+        }
     }
     // The person's own rule: this flow does not start without its working copy.
     require(

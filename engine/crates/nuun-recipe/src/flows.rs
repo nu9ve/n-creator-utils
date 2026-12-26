@@ -185,7 +185,7 @@ pub fn flows(recipe: &Value) -> Result<Value> {
             "invalid_recipe",
             format!("Flow {id} is declared twice"),
         )?;
-        out.push(crate::variants::preset(generate(recipe, flow)?));
+        out.push(crate::variants::preset(recipe, generate(recipe, flow)?));
     }
     Ok(Value::Array(out))
 }

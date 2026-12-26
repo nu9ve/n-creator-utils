@@ -92,6 +92,23 @@ private let clean = camera["stages"].array[3].array[0]
         edit.undo(); edit.setDefault("project", "x")
         #expect(!edit.canRedo && edit.draft.defaults == ["project": "x"])
     }
+    @Test func connectingIsOneChangeAndKeepsOnlyWhatDiffers() {
+        let preset = FlowGraph(stages: [["card"], ["assign"], ["archive", "work"], ["clean_card"]])
+        var edit = session()
+        edit.set("off", .bool(true), preset: work)
+        let lean = FlowGraph(nodes: ["card", "assign", "archive", "clean_card"],
+                             links: [NodeLink("card", "assign"), NodeLink("assign", "archive"), NodeLink("archive", "clean_card")])
+        edit.connect(lean, preset: preset, places: ["card": .zero, "work": .zero])
+        // The node that went took its options and its place.
+        #expect(edit.draft.graph == lean && edit.draft.blocks.isEmpty && edit.state.places == ["card": .zero])
+        #expect(edit.draft.request["flow"]?["graph"]["edges"].array.count == 3)
+        edit.undo()
+        #expect(edit.draft.graph == nil && edit.draft.isOff(work))
+        edit.redo()
+        // Connected as the preset again, in any order: nothing to keep.
+        edit.connect(FlowGraph(nodes: preset.nodes.reversed(), links: preset.links.reversed()), preset: preset, places: [:])
+        #expect(edit.draft.graph == nil && !edit.isDirty && edit.draft.request["flow"]?["graph"] == .null)
+    }
     @Test func movingANodeIsNotAnUnsavedChange() {
         var edit = session()
         edit.place(["card": .zero])
@@ -102,8 +119,59 @@ private let clean = camera["stages"].array[3].array[0]
     }
 }
 
+@Suite struct FlowGraphTests {
+    @Test func theAnswerOfTheEngineSaysWhatTheCanvasOffers() {
+        let graph = FlowGraph(stages: [["card"], ["archive"]])
+        let check = FlowCheck(json(#"""
+        {"problems": [{"block": "clean_card", "code": "cleans_early", "other": "work", "fix": {"nodes": ["card"], "edges": []}},
+                      {"block": "", "code": "no_title"}],
+         "targets": {"card": ["archive"], "archive": []},
+         "additions": [{"node": "type", "from": null, "to": null, "graph": {"nodes": ["card", "type"], "edges": [["card", "type"]]}},
+                       {"node": "type", "from": "card", "to": "archive", "graph": {"nodes": ["card", "type"], "edges": []}}],
+         "removals": {"work": {"nodes": ["card"], "edges": []}}}
+        """#), of: graph)
+        #expect(check.problems[0].other == "work" && check.problems[0].fix?.nodes == ["card"] && check.problems[1].fix == nil)
+        #expect(check.targets["card"] == ["archive"] && check.removals["work"] != nil)
+        #expect(check.addition("type", from: nil, to: nil)?.graph.links == [NodeLink("card", "type")])
+        #expect(check.addition("type", from: "card", to: "archive") != nil && check.addition("type", from: "card", to: nil) == nil)
+        #expect(FlowGraph(.null) == nil && graph.json["edges"].array.count == 1)
+    }
+    @Test func theFilterReadsOnlyALiveCopyForEditing() {
+        func rules(_ type: String, off: Bool = false) -> FlowRules {
+            FlowRules(json(#"{"id": "v", "base": "camera", "stages": [[{"id": "card", "kind": "source"}], [{"id": "archive", "kind": "copy", "disk": "archive"}, {"id": "type", "kind": "filter", "options": \#(type)}], [{"id": "work", "kind": "copy", "disk": "work", "off": \#(off)}]]}"#))
+        }
+        let video = #"{"video": true, "photo": false, "audio": false, "photos": "both"}"#
+        #expect(rules(video).filter?.kinds == ["video"] && rules(video, off: true).filter == nil)
+        #expect(rules(#"{"video": true, "photo": true, "audio": true, "photos": "both"}"#).filter == nil)
+        #expect(FlowRules(camera).filter == nil)
+        let raw = FlowFilter(kinds: ["photo"], photos: "raw")
+        #expect(raw.passes(["A/1.JPG", "A/1.CR3"]) && !raw.passes(["A/1.JPG"]) && !raw.passes(["A/1.MP4"]))
+        #expect(FlowFilter(kinds: ["photo"], photos: "jpg").passes(["1.jpg"]) && FlowFilter(kinds: ["audio"], photos: "both").passes(["1.WAV"]))
+    }
+}
+
 @Suite struct NodeCanvasTests {
     private let node = CGSize(width: 100, height: 50)
+
+    @Test func columnsFollowTheConnections() {
+        let links = [NodeLink("a", "b"), NodeLink("a", "c"), NodeLink("c", "d"), NodeLink("b", "e"), NodeLink("d", "e")]
+        #expect(NodeLayout.stages(["a", "b", "e", "c", "d"], links) == [["a"], ["b", "c"], ["d"], ["e"]])
+        #expect(NodeLayout.stages(["a", "b"], [NodeLink("a", "b"), NodeLink("b", "a")]) == [["a", "b"]])
+    }
+    @Test func aNewNodeCoversNothing() {
+        let gap = CGSize(width: 20, height: 10)
+        let places = ["a": CGPoint.zero, "b": CGPoint(x: 120, y: 0), "c": CGPoint(x: 240, y: 0)]
+        let made = NodeLayout.inserting("n", at: CGPoint(x: 120, y: 0), in: places, node: node, gap: gap)
+        #expect(made["n"] == CGPoint(x: 120, y: 0) && made["a"] == .zero)
+        #expect(made["b"] == CGPoint(x: 240, y: 0) && made["c"] == CGPoint(x: 360, y: 0))
+        // In an empty place nothing moves.
+        #expect(NodeLayout.inserting("n", at: CGPoint(x: 60, y: 200), in: places, node: node, gap: gap).filter { $0.key != "n" } == places)
+    }
+    @Test func aClickNearALineFindsIt() {
+        let curve = NodeCurve(from: .zero, to: CGPoint(x: 100, y: 60))
+        #expect(curve.point(at: 0) == .zero && curve.point(at: 1) == CGPoint(x: 100, y: 60) && curve.point(at: 0.5) == CGPoint(x: 50, y: 30))
+        #expect(curve.distance(to: CGPoint(x: 50, y: 33)) < 4 && curve.distance(to: CGPoint(x: 50, y: 80)) > 20)
+    }
 
     @Test func zoomKeepsThePointUnderTheFingers() {
         let view = NodeViewport(scale: 1, offset: CGPoint(x: 30, y: 10))

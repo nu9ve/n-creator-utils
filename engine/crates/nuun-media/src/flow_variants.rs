@@ -2,7 +2,7 @@
 //! saved recipe would freeze which cameras are recognized, and moving a node must not change any digest.
 //! What a variant may say is `nuun_recipe::variants`; the plan reads it through `flow_plan`.
 //!
-//! `{variants: [{id, base, title, defaults, blocks, revision, updated_at, history}], active: {base: id},
+//! `{variants: [{id, base, title, defaults, blocks, graph?, revision, updated_at, history}], active: {base: id},
 //! layout: {flow: {block: [x, y]}}}`
 
 use crate::catalog::{Catalog, WritableCatalog, writer_lock};
@@ -14,7 +14,7 @@ const KEY: &str = "flow-variants";
 const MAX_VARIANTS: usize = 60;
 /// Earlier revisions kept per variant.
 const HISTORY: usize = 10;
-const FIELDS: [&str; 4] = ["base", "title", "defaults", "blocks"];
+const FIELDS: [&str; 5] = ["base", "title", "defaults", "blocks", "graph"];
 
 fn saved(catalog: &Catalog) -> Result<Value> {
     let kept = catalog.get(KEY)?.unwrap_or(Value::Null);
@@ -47,6 +47,8 @@ pub fn flows(catalog: &Catalog, recipe: &Value) -> Result<(Value, Value)> {
             Ok(mut flow) => {
                 flow["revision"] = own["revision"].clone();
                 flow["blocks"] = own.get("blocks").cloned().unwrap_or(json!({}));
+                // Its own connections; without them it follows its preset's.
+                flow["own_graph"] = own["graph"].clone();
                 flow["history"] = own["history"]
                     .as_array()
                     .into_iter()
@@ -73,10 +75,12 @@ pub fn flows(catalog: &Catalog, recipe: &Value) -> Result<(Value, Value)> {
     Ok((Value::Array(all), Value::Array(broken)))
 }
 
-/// `flow_check {flow}`: what is wrong with a draft, without saving it.
+/// `flow_check {flow}`: what is wrong with a draft and what its canvas can offer, without saving it.
 pub fn check(home: &Path, params: &Value) -> Result<Value> {
     let recipe = nuun_recipe::effective(Catalog::open(home)?.get("recipe")?.as_ref());
-    Ok(json!({"problems": nuun_recipe::variants::problems(&recipe, &params["flow"])}))
+    let mut answer = nuun_recipe::variants::choices(&recipe, &params["flow"]);
+    answer["problems"] = json!(nuun_recipe::variants::problems(&recipe, &params["flow"]));
+    Ok(answer)
 }
 
 fn change(home: &Path, edit: impl FnOnce(&Value, &mut Value) -> Result<Value>) -> Result<Value> {

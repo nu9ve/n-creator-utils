@@ -10,6 +10,8 @@ public struct FlowDraft: Equatable, Sendable {
     public var revision: Int
     public var defaults: [String: String]
     public var blocks: [String: [String: JSONValue]]
+    /// Its own connections; nil goes on connected as the preset.
+    public var graph: FlowGraph?
 
     /// The draft a saved variant opens with, or the one that editing a preset starts.
     public init(_ flow: JSONValue, newTitle: String) {
@@ -20,6 +22,7 @@ public struct FlowDraft: Equatable, Sendable {
         revision = rules.revision
         defaults = rules.defaults
         blocks = flow["blocks"].object.mapValues(\.object)
+        graph = FlowGraph(flow["own_graph"])
     }
     public var request: [String: JSONValue] {
         var flow: [String: JSONValue] = [
@@ -30,6 +33,7 @@ public struct FlowDraft: Equatable, Sendable {
             }),
             "blocks": .object(blocks.mapValues { .object($0) }),
         ]
+        if let graph { flow["graph"] = graph.json }
         guard let id else { return ["flow": .object(flow)] }
         flow["id"] = .string(id)
         return ["flow": .object(flow), "revision": .integer(Int64(revision))]
@@ -86,6 +90,15 @@ public struct FlowEditing: Equatable, Sendable {
             var own = state.draft.blocks[block] ?? [:]
             own[option] = value == preset["options"][option] ? nil : value
             state.draft.blocks[block] = own.isEmpty ? nil : own
+        }
+    }
+    /// The flow connected another way, with its nodes' places. `preset` keeps nothing when it ends as it was; a node that
+    /// goes takes its options with it.
+    public mutating func connect(_ graph: FlowGraph, preset: FlowGraph, places: [String: CGPoint]) {
+        change { state in
+            state.draft.graph = graph == preset ? nil : graph
+            state.draft.blocks = state.draft.blocks.filter { graph.nodes.contains($0.key) }
+            state.places = places.filter { graph.nodes.contains($0.key) }
         }
     }
     public mutating func restore(block: String) { change { $0.draft.blocks[block] = nil } }

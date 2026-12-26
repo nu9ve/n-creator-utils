@@ -3,8 +3,9 @@ import NuMacShell
 import SwiftUI
 import NuunCore
 
-// Flujos as a canvas (docs/features/flow-editor.md, F2). Presets never change: the first option changed starts a
-// variant, which the engine checks and keeps. What each block admits comes from the recipe (`editable`), never from here.
+// Flujos as a canvas (docs/features/flow-editor.md, F2 and F3). Presets never change: the first option changed starts a
+// variant, which the engine checks and keeps. What each block admits comes from the recipe (`editable`), and what can be
+// connected, added or removed, from `flow_check`; never from here.
 
 extension Model {
     func recipeFlow(_ id: String) -> JSONValue? { recipeFlows.first { $0["id"].string == id } }
@@ -14,12 +15,24 @@ extension Model {
         return base.isEmpty ? flow : recipeFlow(base) ?? flow
     }
     static let flowNode = CGSize(width: 158, height: 100)
-    static func arranged(_ flow: JSONValue) -> [String: CGPoint] {
-        NodeLayout.columns(flow["stages"].array.map { $0.array.map { $0["id"].string } }, node: flowNode, gap: CGSize(width: 32, height: 20))
+    static let flowGap = CGSize(width: 44, height: 20)
+    static func arranged(_ graph: FlowGraph) -> [String: CGPoint] {
+        NodeLayout.columns(graph.columns, node: flowNode, gap: flowGap)
     }
+    /// Every block a flow can have, as its preset has it: its own and the ones that can be added.
+    func flowLibrary(_ flow: JSONValue) -> [JSONValue] {
+        let preset = presetFlow(of: flow), all = preset["library"].array
+        return all.isEmpty ? FlowRules.blocks(preset) : all
+    }
+    func presetGraph(of flow: JSONValue) -> FlowGraph {
+        FlowGraph(stages: presetFlow(of: flow)["stages"].array.map { $0.array.map { $0["id"].string } })
+    }
+    /// How a draft is connected: its own way, or the preset's.
+    func flowGraph(_ flow: JSONValue, _ draft: FlowDraft) -> FlowGraph { draft.graph ?? presetGraph(of: flow) }
+
     /// The flow as it opens: its places over the automatic ones, so a block the preset gains has where to go.
     func newFlowEdit(_ flow: JSONValue) -> FlowEditing {
-        var places = Self.arranged(flow)
+        var places = Self.arranged(FlowGraph(flow["own_graph"]) ?? presetGraph(of: flow))
         for (id, spot) in flow["layout"].object where places[id] != nil && spot.array.count == 2 {
             places[id] = CGPoint(x: spot.array[0].double, y: spot.array[1].double)
         }
@@ -35,6 +48,25 @@ extension Model {
         change(&edit)
         flowEdits[id] = edit
         if edit.state.places != before { saveFlowPlaces(id, edit.state.places) }
+    }
+    /// The flow connected as the engine says. While it is as «Ordenar» leaves it, it stays that way; otherwise only
+    /// what a new node covers moves.
+    func connectFlow(_ flow: JSONValue, _ graph: FlowGraph, at point: CGPoint? = nil) {
+        let edit = flowEdit(flow), old = flowGraph(flow, edit.draft)
+        var places = edit.state.places
+        if point == nil, places == Self.arranged(old) {
+            places = Self.arranged(graph)
+        } else {
+            for id in graph.nodes where places[id] == nil {
+                let before = graph.links.filter { $0.to == id }.compactMap { places[$0.from] }
+                let after = graph.links.filter { $0.from == id }.compactMap { places[$0.to] }
+                let level = after.isEmpty ? before : after
+                let place = point ?? CGPoint(x: (before.map(\.x).max() ?? 0) + Self.flowNode.width + Self.flowGap.width,
+                                             y: level.isEmpty ? 0 : level.map(\.y).reduce(0, +) / CGFloat(level.count))
+                places = NodeLayout.inserting(id, at: place, in: places, node: Self.flowNode, gap: Self.flowGap)
+            }
+        }
+        editFlow(flow) { $0.connect(graph, preset: presetGraph(of: flow), places: places) }
     }
     /// Where the nodes were left is only a drawing: it is kept at once, and a failure (another operation is writing)
     /// is not worth a warning, since the places stay while the app is open.
@@ -95,13 +127,61 @@ extension Model {
         } catch { flowError = error.localizedDescription }
         flowSaving = false
     }
-    /// What is wrong with a draft, by block («» for the flow itself), as the engine sees it.
-    func flowProblems(_ draft: FlowDraft) async -> [String: String] {
-        guard let answer = try? await oneShot("flow_check", draft.request) else { return [:] }
-        return Dictionary(answer["problems"].array.map { ($0["block"].string, Self.flowProblem($0["code"].string)) }) { first, _ in first }
+    /// What is wrong with a draft and what its canvas can offer, as the engine sees it.
+    func flowCheck(_ draft: FlowDraft, _ graph: FlowGraph) async -> FlowCheck? {
+        guard let answer = try? await oneShot("flow_check", draft.request) else { return nil }
+        return FlowCheck(answer, of: graph)
     }
-    static func flowProblem(_ code: String) -> String {
+
+    /// What is connected now that this flow could start from.
+    func flowTrialSources(_ flow: JSONValue) -> [(path: String, name: String)] {
+        let kind = FlowRules(flow).source
+        var found = kind == "stalker" ? captureRoots.map { (path: $0, name: URL(fileURLWithPath: $0).lastPathComponent) }
+            : sourceCards.map { (path: $0["path"].string, name: $0["name"].string) }
+        if !source.isEmpty, sourceKind == kind, !found.contains(where: { $0.path == source }) {
+            found.insert((path: source, name: URL(fileURLWithPath: source).lastPathComponent), at: 0)
+        }
+        return found
+    }
+    /// The plan this draft gives with a source, without keeping it: nothing is copied nor deleted.
+    func tryFlow(_ draft: FlowDraft, source: (path: String, name: String)) async throws -> FlowTrial {
+        var params: [String: JSONValue] = ["flow": draft.request["flow"] ?? .null, "source": .string(source.path),
+                                           "archive": .string(archive), "work": .string(work)]
+        // What the person already said of these files in Ingreso, so a DJI card does not ask again.
+        if source.path == self.source {
+            var said: [String: JSONValue] = [:]
+            for unit in units where unit.camera != "auto" && !unit.isSupport && !unit.isOther {
+                for path in unit.paths { said[path] = .object(["camera": .string(unit.camera)]) }
+            }
+            params["assignments"] = .object(said)
+        }
+        return FlowTrial(try await oneShot("flow_try", params), source: source.name)
+    }
+    static func flowTrialFailure(_ failure: Error) -> String {
+        switch (failure as? BackendFailure)?.code {
+        case "work_filter_empty": String(localized: "El filtro no deja pasar nada de esta fuente a la copia para editar.")
+        case "camera_review_required": String(localized: "Tiene archivos DJI por clasificar: ábrela en Ingreso, clasifícalos y vuelve a probar.")
+        case "empty_source": String(localized: "No hay nada que respaldar en esta fuente.")
+        case "work_required": String(localized: "Este flujo espera a que el disco de edición esté conectado.")
+        case "volume_offline", "volume_replaced", "unknown_volume": String(localized: "Conecta el disco de respaldo para probar.")
+        default: failure.localizedDescription
+        }
+    }
+
+    /// `other` is the name of the other step of the problem.
+    static func flowProblem(_ code: String, other: String = "") -> String {
         switch code {
+        case "loose": String(localized: "No está conectado: nada llega a este paso")
+        case "before_source": String(localized: "Nada va antes de la fuente")
+        case "out_of_order": String(localized: "Va después de «\(other)»")
+        case "backup_filtered": String(localized: "El respaldo guarda todo: no puede ir después del filtro")
+        case "filters_nothing": String(localized: "El filtro no lleva a la copia para editar")
+        case "filter_skipped": String(localized: "También le llega todo por otra línea, sin pasar por el filtro")
+        case "passes_nothing": String(localized: "No deja pasar nada: elige al menos un tipo")
+        case "cleans_early": String(localized: "Limpiar va después de «\(other)»: primero se verifica toda copia")
+        case "after_exit": String(localized: "Una copia no puede ir después de «\(other)»")
+        case "goes_around": String(localized: "Las conexiones dan la vuelta: quita una")
+        case "missing_step": String(localized: "Falta un paso que siempre ocurre")
         case "no_title": String(localized: "Ponle nombre a este flujo")
         case "long_title": String(localized: "El nombre es demasiado largo")
         case "waits_for_nothing": String(localized: "Espera su disco, pero empieza sin copiar nada: cambia una de las dos")
@@ -117,12 +197,24 @@ struct FlowEditor: View {
     let flow: JSONValue
     let product: ProductFlow
     @State private var selection: String?
-    @State private var problems: [String: String] = [:]
+    @State private var picked: NodeLink?
+    @State private var check: FlowCheck?
     @State private var confirmsDelete = false
+    @State private var trial: FlowTrial?
+    @State private var trialGroup = ""
+    @State private var trialError = ""
+    @State private var trying = false
 
     private var edit: FlowEditing { model.flowEdit(flow) }
-    private var blocks: [JSONValue] { FlowRules.blocks(flow) }
     private var editable: Bool { flow["plannable"].bool }
+    private var library: [String: JSONValue] { Dictionary(model.flowLibrary(flow).map { ($0["id"].string, $0) }) { first, _ in first } }
+    private var graph: FlowGraph { model.flowGraph(flow, edit.draft) }
+    /// What the engine offers, only while it is about what is on the canvas.
+    private var offered: FlowCheck? { check?.graph == graph ? check : nil }
+    /// A preset as it is has nothing to correct.
+    private var problems: [FlowCheck.Problem] { edit.isDirty ? check?.problems ?? [] : [] }
+    private func title(_ id: String) -> String { product.blocks[id]?.title ?? id }
+    private func words(_ problem: FlowCheck.Problem) -> String { Model.flowProblem(problem.code, other: title(problem.other)) }
 
     var body: some View {
         let edit = edit
@@ -146,13 +238,18 @@ struct FlowEditor: View {
                 }
             }
         }
-        .onChange(of: flow["id"].string) { _, _ in selection = nil; problems = [:]; model.flowError = "" }
+        .onChange(of: flow["id"].string) { _, _ in selection = nil; picked = nil; check = nil; model.flowError = ""; endTrial() }
+        .onChange(of: edit.draft) { _, _ in endTrial() }
+        .onChange(of: selection) { _, next in if next != nil { picked = nil; endTrial() } }
+        .onChange(of: picked) { _, next in if next != nil { endTrial() } }
         .task(id: edit.draft) {
-            guard edit.isDirty else { problems = [:]; return }
-            try? await Task.sleep(for: .milliseconds(250))
+            guard editable else { return }
+            let draft = edit.draft, graph = graph
+            // Typing waits; a new connection is asked at once, so the next one can be pulled.
+            if check?.graph == graph { try? await Task.sleep(for: .milliseconds(250)) }
             guard !Task.isCancelled else { return }
-            let found = await model.flowProblems(edit.draft)
-            if !Task.isCancelled { problems = found }
+            let found = await model.flowCheck(draft, graph)
+            if !Task.isCancelled { check = found }
         }
     }
 
@@ -183,6 +280,7 @@ struct FlowEditor: View {
             SquareIconButton("Rehacer", systemImage: "arrow.uturn.forward") { model.editFlow(flow) { $0.redo() } }
                 .disabled(!edit.canRedo)
             if editable {
+                trialButton(edit)
                 SquareIconButton("Duplicar como otro flujo", systemImage: "plus.square.on.square") { Task { await model.duplicateFlow(flow) } }
                     .keyboardShortcut("d", modifiers: .command)
                 if edit.isDirty {
@@ -210,39 +308,65 @@ struct FlowEditor: View {
     // MARK: Canvas
 
     private func canvas(_ edit: FlowEditing) -> some View {
-        let drawn = Dictionary(uniqueKeysWithValues: zip(blocks.map { $0["id"].string }, product.stages.flatMap { $0 }))
-        return NodeCanvas(order: blocks.map { $0["id"].string }, edges: edges(edit.draft, drawn), size: Model.flowNode,
-                          places: edit.state.places, selection: $selection, graph: flow["id"].string, label: Text(product.title),
+        let graph = graph, library = library, problems = problems
+        let edges = graph.links.map { link in
+            NodeCanvasEdge(link: link, quiet: [link.from, link.to].contains { id in
+                library[id].map(edit.draft.isOff) == true || product.blocks[id]?.step == .missing
+            })
+        }
+        return NodeCanvas(order: graph.columns.flatMap { $0 }, edges: edges, size: Model.flowNode,
+                          places: edit.state.places, selection: $selection, picked: $picked, wiring: wiring(edit),
+                          lit: trial?.groups.first { $0.id == trialGroup }.map { ($0.nodes, $0.links) },
+                          graph: flow["id"].string, label: Text(product.title),
                           moved: { places in model.editFlow(flow) { $0.place(places) } },
-                          arrange: { model.editFlow(flow) { $0.place(Model.arranged(flow)) } },
-                          remove: turnOff) { id, picked in
-            if let block = blocks.first(where: { $0["id"].string == id }), let shown = drawn[id] {
-                FlowNode(block: shown, note: note(block, edit.draft), off: edit.draft.isOff(block), picked: picked, problem: problems[id])
+                          arrange: { model.editFlow(flow) { $0.place(Model.arranged(graph)) } },
+                          remove: remove) { id, isPicked in
+            if let block = library[id], let shown = product.blocks[id] {
+                FlowNode(block: shown, note: note(block, edit.draft), off: edit.draft.isOff(block), picked: isPicked,
+                         problem: problems.first { $0.block == id }.map(words))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    private func edges(_ draft: FlowDraft, _ drawn: [String: FlowBlock]) -> [NodeCanvasEdge] {
-        let stages = flow["stages"].array.map(\.array)
-        return zip(stages, stages.dropFirst()).flatMap { from, to in
-            from.flatMap { a in to.map { b in
-                let quiet = [a, b].contains { draft.isOff($0) || drawn[$0["id"].string]?.step == .missing }
-                return NodeCanvasEdge(from: a["id"].string, to: b["id"].string, quiet: quiet)
-            } }
+    /// What can change on the canvas, as the engine answered for this same graph.
+    private func wiring(_ edit: FlowEditing) -> NodeWiring? {
+        guard editable, !model.flowSaving else { return nil }
+        let offered = offered
+        return NodeWiring(targets: offered?.targets ?? [:],
+                          offers: { from, to in offers(from, to) },
+                          connect: { model.connectFlow(flow, graph.with($0)) },
+                          cut: cut,
+                          add: { add($0, from: $1, to: $2, at: $3) })
+    }
+    private func offers(_ from: String?, _ to: String?) -> [NodeOffer] {
+        (offered?.additions ?? []).filter { $0.from == from && $0.to == to }.compactMap { item in
+            product.blocks[item.node].map { NodeOffer(id: item.node, title: $0.title, symbol: $0.symbol) }
         }
     }
-    /// Suprimir turns off the steps that admit it; the others stay, and the panel says why.
-    private func turnOff(_ id: String) {
-        guard let block = blocks.first(where: { $0["id"].string == id }), block["editable"].array.contains(.string("off")) else { return }
-        let next = !edit.draft.isOff(block)
-        model.editFlow(flow) { $0.set("off", .bool(next), preset: preset(block)) }
+    private func add(_ node: String, from: String?, to: String?, at point: CGPoint? = nil) {
+        guard let place = offered?.addition(node, from: from, to: to) else { return }
+        model.connectFlow(flow, place.graph, at: point)
+        picked = nil; selection = node
     }
-    private func preset(_ block: JSONValue) -> JSONValue {
-        FlowRules.blocks(model.presetFlow(of: flow)).first { $0["id"].string == block["id"].string } ?? block
+    private func cut(_ link: NodeLink) { picked = nil; model.connectFlow(flow, graph.without(link)) }
+    /// Suprimir takes away the steps that admit it; the others stay, and the panel says why.
+    private func remove(_ id: String) {
+        guard editable, let left = offered?.removals[id] else { return }
+        selection = nil
+        model.connectFlow(flow, left)
     }
     /// What this flow changes in a node, in a few words.
     private func note(_ block: JSONValue, _ draft: FlowDraft) -> String {
         if draft.isOff(block) { return String(localized: "Apagado") }
+        if block["id"].string == "type" {
+            let photos = switch draft.value("photos", of: block).string {
+            case "jpg": String(localized: "Fotos JPG")
+            case "raw": String(localized: "Fotos RAW")
+            default: String(localized: "Fotos")
+            }
+            return [("video", String(localized: "Video")), ("photo", photos), ("audio", String(localized: "Audio"))]
+                .filter { draft.value($0.0, of: block).bool }.map(\.1).joined(separator: " · ")
+        }
         guard let own = draft.blocks[block["id"].string] else { return "" }
         var words: [String] = []
         if let disk = own["volume"]?.string, !disk.isEmpty { words.append(model.volume(disk)?["name"].string ?? String(localized: "Otro disco")) }
@@ -261,12 +385,15 @@ struct FlowEditor: View {
                 if !model.flowError.isEmpty {
                     Label(model.flowError, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning)
                 }
-                if let id = selection, let at = blocks.firstIndex(where: { $0["id"].string == id }) {
-                    let shown = product.stages.flatMap { $0 }
-                    FlowBlockPanel(model: model, block: preset(blocks[at]), shown: shown.indices.contains(at) ? shown[at] : nil,
-                                   draft: edit.draft, plannable: editable, problem: problems[id],
-                                   set: { option, value in model.editFlow(flow) { $0.set(option, value, preset: preset(blocks[at])) } },
-                                   restore: { model.editFlow(flow) { $0.restore(block: id) } })
+                if trial != nil || trying || !trialError.isEmpty {
+                    trialPanel
+                } else if let id = selection, let block = library[id], graph.nodes.contains(id) {
+                    FlowBlockPanel(model: model, block: block, shown: product.blocks[id], draft: edit.draft, plannable: editable,
+                                   set: { option, value in model.editFlow(flow) { $0.set(option, value, preset: block) } },
+                                   restore: { model.editFlow(flow) { $0.restore(block: id) } }) { solve(id) }
+                    if editable { connections(id, removable: block["removable"].bool) }
+                } else if let link = picked, graph.links.contains(link) {
+                    connection(link)
                 } else {
                     whole(edit)
                 }
@@ -283,10 +410,22 @@ struct FlowEditor: View {
             }
             Text(product.summary).font(.callout).fixedSize(horizontal: false, vertical: true)
         }
-        if let problem = problems[""] {
-            Label(problem, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
+        solve("")
+        // What is wrong in the nodes is said here too: with one click, the canvas goes to it.
+        ForEach(Array(Set(problems.map(\.block))).filter { !$0.isEmpty }.sorted(), id: \.self) { id in
+            Button { selection = id } label: { Label(title(id), systemImage: "exclamationmark.triangle") }
+                .buttonStyle(.link).foregroundStyle(palette.warning)
         }
         if editable {
+            let fits = offers(nil, nil)
+            if !fits.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Nu9veSectionHeader("Agregar")
+                    ForEach(fits) { offer in
+                        Button { add(offer.id, from: nil, to: nil) } label: { Label(offer.title, systemImage: offer.symbol) }.buttonStyle(.link)
+                    }
+                }
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Nu9veSectionHeader("Llegan escritos")
                 field("Proyecto", "project", edit)
@@ -310,11 +449,187 @@ struct FlowEditor: View {
             Text("Este flujo todavía no se edita: aquí puedes ver qué hace cada paso y acomodar sus nodos.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        // Versions this preset no longer admits: kept, but not used.
+        let broken = (model.recipeSummary?["flows_broken"].array ?? []).filter { $0["base"] == flow["id"] }
+        if !broken.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Nu9veSectionHeader("Ya no se pueden usar")
+                ForEach(broken, id: \.["id"].string) { own in
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(own["title"].string).font(.callout).lineLimit(1)
+                            Text(Model.flowProblem(own["problems"].array.first?["code"].string ?? "", other: title(own["problems"].array.first?["other"].string ?? "")))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        Button("Eliminar") { Task { await model.flowAction("flow_delete", ["id": own["id"]]) } }.controlSize(.small)
+                    }
+                }
+            }
+        }
         if let reason = model.recipeSummary?["flows_error"].string, !reason.isEmpty {
             Label(String(localized: "La receta guardada no se puede dibujar: \(reason)"), systemImage: "exclamationmark.triangle")
                 .font(.caption).foregroundStyle(palette.warning)
         }
     }
+    /// What is wrong in a step, with its way out when there is one.
+    private func solve(_ id: String) -> some View {
+        ForEach(Array(problems.filter { $0.block == id }.enumerated()), id: \.offset) { _, problem in
+            VStack(alignment: .leading, spacing: 4) {
+                Label(words(problem), systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let fix = problem.fix, offered != nil {
+                    Button("Arreglar") { model.connectFlow(flow, fix) }.controlSize(.small)
+                }
+            }
+        }
+    }
+    /// The connections of a node, for who does not pull them with the pointer.
+    private func connections(_ id: String, removable: Bool) -> some View {
+        let links = graph.links.filter { $0.from == id || $0.to == id }
+        let targets = (offered?.targets[id] ?? []).sorted()
+        return VStack(alignment: .leading, spacing: 6) {
+            Nu9veSectionHeader("Conexiones")
+            ForEach(links, id: \.self) { link in
+                HStack(spacing: 6) {
+                    Image(systemName: link.from == id ? "arrow.right" : "arrow.left").font(.caption).foregroundStyle(palette.muted)
+                        .accessibilityLabel(Text(link.from == id ? "Sigue a" : "Viene de"))
+                    Text(verbatim: title(link.from == id ? link.to : link.from)).font(.callout).lineLimit(1)
+                    Spacer(minLength: 4)
+                    SquareIconButton("Quitar conexión", systemImage: "minus") { cut(link) }.scaleEffect(0.85)
+                }
+            }
+            if !targets.isEmpty {
+                Menu("Conectar con…") {
+                    ForEach(targets, id: \.self) { target in
+                        Button(title(target)) { model.connectFlow(flow, graph.with(NodeLink(id, target))) }
+                    }
+                }
+                .controlSize(.small).fixedSize()
+            }
+            if removable {
+                Button("Quitar este paso", role: .destructive) { remove(id) }.controlSize(.small).disabled(offered?.removals[id] == nil)
+            } else {
+                Text("Este paso siempre ocurre: no se puede quitar.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .disabled(model.flowSaving)
+    }
+    @ViewBuilder private func connection(_ link: NodeLink) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Nu9veSectionHeader("Conexión")
+            Text("De «\(title(link.from))» a «\(title(link.to))»").font(.callout).fixedSize(horizontal: false, vertical: true)
+            Button("Quitar conexión", role: .destructive) { cut(link) }.controlSize(.small)
+        }
+        let fits = offers(link.from, link.to)
+        if !fits.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Nu9veSectionHeader("Agregar en medio")
+                ForEach(fits) { offer in
+                    Button { add(offer.id, from: link.from, to: link.to) } label: { Label(offer.title, systemImage: offer.symbol) }.buttonStyle(.link)
+                }
+            }
+        }
+    }
+
+    // MARK: Trial
+
+    @ViewBuilder private func trialButton(_ edit: FlowEditing) -> some View {
+        let sources = model.flowTrialSources(flow)
+        Group {
+            if sources.count > 1 {
+                Menu("Probar") { ForEach(sources, id: \.path) { source in Button(source.name) { run(source) } } }.fixedSize()
+            } else {
+                Button("Probar") { if let source = sources.first { run(source) } }.fixedSize()
+            }
+        }
+        .controlSize(.small).disabled(sources.isEmpty || trying || !problems.isEmpty)
+        .help(sources.isEmpty ? "Conecta una fuente para probar este flujo" : "Arma el plan con lo conectado, sin copiar ni borrar nada")
+    }
+    private func run(_ source: (path: String, name: String)) {
+        let draft = edit.draft
+        selection = nil; picked = nil; trial = nil; trialError = ""; trying = true
+        Task {
+            do {
+                let found = try await model.tryFlow(draft, source: source)
+                // Changed or closed meanwhile: it is about another flow.
+                guard trying, draft == edit.draft else { return }
+                trial = found; trialGroup = found.groups.first?.id ?? ""
+            } catch { if trying { trialError = Model.flowTrialFailure(error) } }
+            trying = false
+        }
+    }
+    private func endTrial() { trial = nil; trialError = ""; trying = false }
+
+    @ViewBuilder private var trialPanel: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Nu9veSectionHeader("Prueba")
+                Spacer(minLength: 4)
+                SquareIconButton("Cerrar la prueba", systemImage: "xmark") { endTrial() }
+            }
+            if trying { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Armando el plan…").font(.callout) } }
+            if !trialError.isEmpty {
+                Label(trialError, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning).fixedSize(horizontal: false, vertical: true)
+            }
+            if let trial {
+                Text(verbatim: "\(trial.source) · \(bytesLabel(trial.bytes))").font(.callout.weight(.semibold)).lineLimit(2)
+                Text("Sólo es el plan: no se copió ni se borró nada.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if let trial {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(trial.groups) { group in trialRow(group) }
+            }
+            if let group = trial.groups.first(where: { $0.id == trialGroup }) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Nu9veSectionHeader("Por ejemplo")
+                    path("Respaldo", group.example["archive"].string)
+                    if group.work { path("Edición", group.example["work"].string) }
+                }
+            }
+            if trial.pending {
+                Label("El disco de edición no está conectado: esa copia quedaría pendiente.", systemImage: "hourglass").font(.caption)
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if trial.retained > 0 {
+                Label("Sin clasificar, se quedan en la fuente: \(trial.retained)", systemImage: "questionmark.folder").font(.caption)
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    private func path(_ label: LocalizedStringKey, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: value).font(.caption.monospaced()).lineLimit(3).truncationMode(.middle).textSelection(.enabled)
+        }
+    }
+    private func trialRow(_ group: FlowTrial.Group) -> some View {
+        let (name, symbol): (LocalizedStringKey, String) = switch group.kind {
+        case "session": ("Sesiones de Stalker", "record.circle")
+        case "video": ("Video", "video")
+        case "image": ("Fotos JPG", "photo")
+        case "raw_image": ("Fotos RAW", "camera.aperture")
+        case "audio": ("Audio", "waveform")
+        default: ("Índices y miniaturas", "doc")
+        }
+        return Button { trialGroup = group.id } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: symbol).frame(width: 16).foregroundStyle(palette.accentText)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.callout.weight(.semibold))
+                    Text("Archivos: \(group.files) · \(bytesLabel(group.bytes))").font(.caption).foregroundStyle(palette.muted)
+                    Text(group.work ? "Respaldo y edición" : group.stopped ? "Sólo respaldo: lo detiene el filtro" : "Sólo respaldo")
+                        .font(.caption).foregroundStyle(palette.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8).contentShape(Rectangle())
+            .background(trialGroup == group.id ? palette.accentSoft : .clear, in: palette.control)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(trialGroup == group.id ? .isSelected : [])
+    }
+
     private func field(_ title: LocalizedStringKey, _ key: String, _ edit: FlowEditing) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption).foregroundStyle(.secondary)
@@ -392,16 +707,16 @@ struct FlowNode: View {
 }
 
 /// The panel of a picked node: what it does, what can change, what it needs and what happens without it.
-struct FlowBlockPanel: View {
+struct FlowBlockPanel<Problems: View>: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let block: JSONValue
     let shown: FlowBlock?
     let draft: FlowDraft
     let plannable: Bool
-    let problem: String?
     let set: (String, JSONValue) -> Void
     let restore: () -> Void
+    @ViewBuilder let problems: () -> Problems
 
     private var options: [String] { block["editable"].array.map(\.string) }
     private var id: String { block["id"].string }
@@ -419,14 +734,20 @@ struct FlowBlockPanel: View {
             }
             Text(verbatim: Model.recipeText(block["detail"].string)).font(.callout).fixedSize(horizontal: false, vertical: true)
         }
-        if let problem {
-            Label(problem, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(palette.warning)
-        }
+        problems()
         if !options.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Nu9veSectionHeader("Opciones")
                 if options.contains("off") {
                     Toggle(block["kind"].string == "copy" ? "Hacer esta copia" : "Ofrecer la limpieza", isOn: Binding { !off } set: { set("off", .bool(!$0)) })
+                }
+                if options.contains("video") {
+                    Toggle("Video", isOn: passes("video"))
+                    Toggle("Fotos", isOn: passes("photo"))
+                    if draft.value("photo", of: block).bool {
+                        choice("De las fotos", "photos", [("both", String(localized: "RAW y JPG")), ("jpg", String(localized: "Sólo JPG")), ("raw", String(localized: "Sólo RAW"))])
+                    }
+                    Toggle("Audio", isOn: passes("audio"))
                 }
                 Group {
                     if options.contains("volume") {
@@ -461,6 +782,9 @@ struct FlowBlockPanel: View {
         }
     }
 
+    private func passes(_ kind: String) -> Binding<Bool> {
+        Binding { draft.value(kind, of: block).bool } set: { set(kind, .bool($0)) }
+    }
     private var disks: [(String, String)] {
         let role = isBackup ? "archive" : "work"
         var found = [("", String(localized: "El elegido en Ingreso"))]
@@ -482,6 +806,9 @@ struct FlowBlockPanel: View {
         var facts: [String] = []
         switch block["kind"].string {
         case "source": facts.append(String(localized: "Aquí empieza el flujo. Sólo se lee: nada cambia en el origen hasta el final."))
+        case "filter" where id == "type":
+            facts.append(String(localized: "Decide qué llega a la copia para editar. El respaldo siempre recibe todo."))
+            facts.append(String(localized: "Lo que marcas a mano en Ingreso se copia aunque el filtro no lo deje pasar."))
         case "filter": facts.append(String(localized: "Separa lo que sigue de lo que no, sin mover nada."))
         case "copy":
             facts.append(isBackup && plannable ? String(localized: "Es la copia obligatoria: sin su disco, el flujo no empieza.")

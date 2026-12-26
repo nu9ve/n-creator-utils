@@ -37,9 +37,64 @@ public struct NodeGuide: Equatable, Sendable {
     public init(vertical: Bool, at: CGFloat) { self.vertical = vertical; self.at = at }
 }
 
+/// A connection, by the ids of its two nodes.
+public struct NodeLink: Hashable, Sendable {
+    public let from: String, to: String
+    public init(_ from: String, _ to: String) { self.from = from; self.to = to }
+}
+
+/// The curve a connection is drawn with, from the right of a node to the left of another.
+public struct NodeCurve: Equatable, Sendable {
+    public let start: CGPoint, end: CGPoint
+    public let reach: CGFloat
+    public init(from start: CGPoint, to end: CGPoint, scale: CGFloat = 1) {
+        self.start = start; self.end = end
+        reach = max(18 * scale, abs(end.x - start.x) * 0.5)
+    }
+    public func point(at t: CGFloat) -> CGPoint {
+        let a = CGPoint(x: start.x + reach, y: start.y), b = CGPoint(x: end.x - reach, y: end.y), u = 1 - t
+        func mix(_ p: CGFloat, _ q: CGFloat, _ r: CGFloat, _ s: CGFloat) -> CGFloat {
+            u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * s
+        }
+        return CGPoint(x: mix(start.x, a.x, b.x, end.x), y: mix(start.y, a.y, b.y, end.y))
+    }
+    public func distance(to point: CGPoint) -> CGFloat {
+        (0...24).map { step in
+            let on = self.point(at: CGFloat(step) / 24)
+            return hypot(on.x - point.x, on.y - point.y)
+        }.min() ?? .infinity
+    }
+}
+
 public enum NodeDirection: Sendable { case left, right, up, down }
 
 public enum NodeLayout {
+    /// Which column each node goes in: after the last of those it comes from. What goes around ends together at the end.
+    public static func stages(_ nodes: [String], _ links: [NodeLink]) -> [[String]] {
+        var left = nodes, columns: [[String]] = []
+        while !left.isEmpty {
+            let waiting = Set(left)
+            let now = left.filter { node in !links.contains { $0.to == node && waiting.contains($0.from) } }
+            guard !now.isEmpty else { columns.append(left); break }
+            columns.append(now)
+            left.removeAll { now.contains($0) }
+        }
+        return columns
+    }
+    /// A new node at a point. If it falls on another, what is there and to its right moves aside, so nothing is covered.
+    public static func inserting(_ id: String, at point: CGPoint, in places: [String: CGPoint], node: CGSize, gap: CGSize) -> [String: CGPoint] {
+        var next = places
+        let covered = places.values.contains { abs($0.x - point.x) < node.width + gap.width / 2 && abs($0.y - point.y) < node.height + gap.height / 2 }
+        if covered {
+            let step = node.width + gap.width
+            let first = places.values.map(\.x).filter { $0 > point.x - node.width / 2 }.min() ?? point.x
+            // As far as it takes for the nearest one to clear the new node.
+            let push = max(0, point.x + step - first)
+            for (other, place) in places where place.x > point.x - node.width / 2 { next[other] = CGPoint(x: place.x + push, y: place.y) }
+        }
+        next[id] = point
+        return next
+    }
     /// Columns from left to right, each one centered: what «Ordenar» does.
     public static func columns(_ stages: [[String]], node: CGSize, gap: CGSize) -> [String: CGPoint] {
         var places: [String: CGPoint] = [:]

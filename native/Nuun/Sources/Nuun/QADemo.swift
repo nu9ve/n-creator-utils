@@ -378,12 +378,14 @@ import NuunCore
         guard let data = try? Data(contentsOf: file), let value = try? JSONValue.parse(data) else { fatalError("QA demo: no recipe in \(file.path)") }
         return .object(value.object.merging(["flows": .array(flows(value["flows"].array))]) { $1 })
     }()
+    private static let filteredGraph = json(#"{"nodes": ["card", "assign", "archive", "type", "work", "clean_card", "edit"], "edges": [["card", "assign"], ["assign", "archive"], ["assign", "type"], ["type", "work"], ["archive", "clean_card"], ["work", "clean_card"], ["clean_card", "edit"]]}"#)
     /// What `nuun_recipe::variants` adds to each block, only for the demo, and one person's variant of the first flow.
     private static func flows(_ declared: [JSONValue]) -> [JSONValue] {
+        let type = json(#"{"id": "type", "kind": "filter", "symbol": "line.3.horizontal.decrease.circle", "title": "Filtro por tipo", "detail": "Qué llega a la copia para editar", "step": "automatic", "off": false, "removable": true, "editable": ["audio", "photo", "photos", "video"], "options": {"video": true, "photo": true, "audio": true, "photos": "both"}}"#)
         func dressed(_ flow: JSONValue, _ own: [String: [String: JSONValue]], _ extra: [String: JSONValue]) -> JSONValue {
             let source = FlowRules.blocks(flow).first?["id"].string ?? ""
             let plannable = ["card", "stalker"].contains(source)
-            let stages = flow["stages"].array.map { stage in
+            var stages = flow["stages"].array.map { stage in
                 JSONValue.array(stage.array.map { block in
                     var options: [String: JSONValue] = [:]
                     if plannable && block["kind"].string == "copy" {
@@ -395,12 +397,18 @@ import NuunCore
                     return .object(block.object.merging(["options": .object(options), "editable": .array(editable), "off": options["off"] ?? .bool(false)]) { $1 })
                 })
             }
-            return .object(flow.object.merging(["stages": .array(stages), "plannable": .bool(plannable), "layout": .object([:])]) { $1 }.merging(extra) { $1 })
+            // The engine writes the stages of a flow connected its own way from its graph.
+            if extra["own_graph"] != nil {
+                stages.insert(.array([.object(type.object.merging(["options": .object(type["options"].object.merging(own["type"] ?? [:]) { $1 })]) { $1 })]), at: 2)
+            }
+            var made: [String: JSONValue] = ["stages": .array(stages), "plannable": .bool(plannable), "layout": .object([:])]
+            if source == "card" && extra["base"] == nil { made["library"] = .array(stages.flatMap(\.array) + [type]) }
+            return .object(flow.object.merging(made) { $1 }.merging(extra) { $1 })
         }
-        let own: [String: [String: JSONValue]] = ["work": ["start": .string("some"), "absent": .string("wait")], "clean_card": ["off": .bool(true)]]
+        let own: [String: [String: JSONValue]] = ["work": ["absent": .string("wait")], "clean_card": ["off": .bool(true)], "type": ["photo": .bool(false), "audio": .bool(false)]]
         let wedding = dressed(declared[0], own, [
             "id": .string("v-demo"), "base": .string("camera"), "title": .string("Bodas"), "revision": .integer(2), "active": .bool(false),
-            "blocks": .object(own.mapValues(JSONValue.object)), "defaults": .object(["profile": .string("nu9ve")]),
+            "blocks": .object(own.mapValues(JSONValue.object)), "own_graph": filteredGraph, "defaults": .object(["profile": .string("nu9ve")]),
             "history": .array([.object(["revision": .integer(1), "title": .string("Bodas")])]),
         ])
         return declared.map { dressed($0, [:], ["active": .bool(true)]) } + [wedding]
@@ -416,9 +424,15 @@ import NuunCore
             "suite_profiles": .object([:]), "save_all_review": .object([:]),
             "internal_space": json(#"{"internal": true, "total_bytes": 494000000000, "free_bytes": 182000000000, "min_free_bytes": 21474836480, "almost_full": false, "index_fits": true}"#),
         ]
+        let more = JSONValue.object(["node": .string("type"), "from": .null, "to": .null, "graph": filteredGraph])
+        let targets = json(#"{"card": ["archive", "clean_card", "edit"], "assign": ["clean_card", "edit"], "archive": ["edit"]}"#)
         return { method, params in
             if let answer = known[method] { return answer }
-            if method == "flow_check" { return .object(["problems": .array([])]) }
+            if method == "flow_check" {
+                // The filter fits in a flow that does not have it; the engine's own answer has every place.
+                let bare = params["flow"]?["graph"] == .null
+                return .object(["problems": .array([]), "additions": .array(bare ? [more] : []), "targets": targets])
+            }
             if method == "flow_layout" { return .object(["id": params["id"] ?? .null]) }
             if method == "project_preview" { return .object(["name": params["name"] ?? .null]) }
             print("QA screens: no demo answer for \(method)")

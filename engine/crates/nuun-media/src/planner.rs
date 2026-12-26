@@ -23,7 +23,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-const PARAMS: [&str; 18] = [
+const PARAMS: [&str; 19] = [
     "source",
     "archive",
     "work",
@@ -42,7 +42,94 @@ const PARAMS: [&str; 18] = [
     "delivery_paths",
     "finals_role",
     "handycam_history",
+    // What reaches the copy for editing, by type; only a flow with that filter sends it (flow_plan.rs).
+    "work_filter",
 ];
+
+/// `work_filter`: `{"kinds": ["video", "photo", "audio"], "photos": "both" | "jpg" | "raw"}`. The backup never has one.
+struct WorkFilter {
+    given: Value,
+    raw: bool,
+}
+
+impl WorkFilter {
+    fn read(value: &Value) -> Result<Option<WorkFilter>> {
+        if value.is_null() {
+            return Ok(None);
+        }
+        let kinds = value["kinds"].as_array().filter(|k| {
+            !k.is_empty()
+                && k.iter()
+                    .all(|k| matches!(k.as_str(), Some("video" | "photo" | "audio")))
+        });
+        let photos = value["photos"].as_str();
+        require(
+            kinds.is_some() && matches!(photos, Some("both" | "jpg" | "raw")),
+            "invalid_policy",
+            "Invalid filter by type",
+        )?;
+        Ok(Some(WorkFilter {
+            given: json!({"kinds": value["kinds"], "photos": value["photos"]}),
+            raw: photos != Some("jpg"),
+        }))
+    }
+    fn takes(&self, name: &str) -> bool {
+        self.given["kinds"]
+            .as_array()
+            .is_some_and(|k| k.iter().any(|v| v == name))
+    }
+    /// `None`: not media, it goes with the file it belongs to.
+    fn passes(&self, path: &str) -> Option<bool> {
+        match kind_of(path)? {
+            "video" => Some(self.takes("video")),
+            "audio" => Some(self.takes("audio")),
+            "image" => Some(self.takes("photo") && self.given["photos"] != "raw"),
+            "raw_image" => Some(self.takes("photo") && self.raw),
+            _ => None,
+        }
+    }
+    /// Leaves without a working copy what does not pass, except what the person picked by hand.
+    fn apply(
+        &self,
+        layout: &mut Map<String, Value>,
+        units: &mut [Value],
+        picked: &BTreeSet<String>,
+    ) -> Result<()> {
+        let mut any = false;
+        for unit in units.iter_mut() {
+            if unit["work_selected"] == false {
+                continue;
+            }
+            let paths: Vec<String> = unit["paths"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p.as_str().map(str::to_owned))
+                .collect();
+            let passing = paths.iter().any(|p| self.passes(p) == Some(true));
+            let mut kept = unit["work_existing"]
+                .as_object()
+                .is_some_and(|w| !w.is_empty());
+            let had = kept || paths.iter().any(|p| layout[p]["work"].is_string());
+            for path in &paths {
+                let own = picked.contains(text(unit, "id")) || self.passes(path).unwrap_or(passing);
+                if !own {
+                    layout[path]["work"] = Value::Null;
+                }
+                kept |= layout[path]["work"].is_string();
+            }
+            if had && !kept {
+                unit["work_selected"] = json!(false);
+            }
+            any |= kept;
+        }
+        require(
+            any,
+            "work_filter_empty",
+            "The filter lets nothing here through to the editing copy",
+        )
+    }
+}
 
 fn disjoint_target(source: &Path, root: &Path, prefix: &str, history: bool) -> bool {
     if history && is_parent(root, source) {
@@ -696,6 +783,12 @@ fn build_with_stamps(
     let finals_role = get("finals_role", Value::Null);
     let delivery_paths = get("delivery_paths", Value::Null);
     let history = get("handycam_history", json!(false));
+    let work_filter = WorkFilter::read(&get("work_filter", Value::Null))?;
+    require(
+        work_filter.is_none() || source_kind == "card",
+        "invalid_policy",
+        "Only a card has a filter by type",
+    )?;
     // The Handycam history is never cleaned; its clips go to the archive and, only when the person marks a clip,
     // also to the editing copy (docs/features/ingest-work-choice.md).
     require(
@@ -1010,6 +1103,7 @@ fn build_with_stamps(
     let registry = catalog.get("device-registry")?;
     let mut mission_indexes: BTreeMap<String, MissionIndex> = BTreeMap::new();
     let mut units: Vec<Value> = Vec::new();
+    let mut picked = BTreeSet::new();
     let mut discarded: Vec<Value> = Vec::new();
     let mut retained = Map::new();
     let mut unit_of: BTreeMap<String, String> = BTreeMap::new();
@@ -1242,9 +1336,19 @@ fn build_with_stamps(
         }
         if let Some(work) = assignment.get("work") {
             unit["work_selected"] = work.clone();
+            if work == &json!(true) {
+                picked.insert(unit_id.clone());
+            }
         }
         // U1.6: its RAW in the editing copy too; only written when asked, so earlier plans keep their digest.
-        if assignment.get("work_raw") == Some(&json!(true)) {
+        let raw_by_flow = work_filter.as_ref().is_some_and(|f| {
+            f.raw
+                && f.takes("photo")
+                && members
+                    .iter()
+                    .any(|m| kind_of(text(m, "path")) == Some("raw_image"))
+        });
+        if assignment.get("work_raw") == Some(&json!(true)) || raw_by_flow {
             unit["work_raw"] = json!(true);
         }
         if let Some(country) = assignment.get("country") {
@@ -1332,6 +1436,9 @@ fn build_with_stamps(
     }
     if let Some(r) = remote {
         plan["origin"] = r.origin.clone();
+    }
+    if let Some(filter) = &work_filter {
+        plan["work_filter"] = filter.given.clone();
     }
     if !discarded.is_empty() {
         discarded.sort_by(|a, b| a["paths"][0].as_str().cmp(&b["paths"][0].as_str()));
@@ -1518,6 +1625,13 @@ fn build_with_stamps(
             &files,
             remote.map(|r| &r.manifests),
         )?);
+        // A plan without a copy for editing has nothing to filter.
+        if let Some(filter) = &work_filter
+            && !expected_work.is_null()
+        {
+            let layout = plan["layout"].as_object_mut().expect("layout");
+            filter.apply(layout, &mut plan_units, &picked)?;
+        }
     } else if let Some((layout, archived)) = finals {
         plan["layout"] = Value::Object(layout);
         plan["already_archived"] = json!(archived);
