@@ -126,6 +126,12 @@ En la app, Proyectos ofrece «Medios / Código» cuando hay repos. Código tiene
   - **Lo demás, sólo nombrado:** el resto del escaneo por tipo (`node_modules`, `target/`, `.git`…, con «en uso» si se movió en los últimos 14 días), las ramas que sólo están en esta Mac (sin upstream o con el upstream borrado, sin contar la actual: `local_branches` en `code_projects`) y los worktrees aparte (`worktrees.extra`, y `prunable` los que ya no tienen carpeta). Nada de esto se borra desde aquí.
   - La lista dice de cuándo es el escaneo y lleva a Acumulados para repetirlo. Sin escaneo, las tarjetas no muestran acumulados.
 
+**C5, tras usar la build (26 dic, en código).**
+
+- **Hoja de commit:** «Commit» deja el commit en esta Mac; «Commit y subir» (⌘⇧⏎) además lo sube, o publica la rama si no tiene upstream. Si el commit queda hecho y la subida falla, la hoja lo dice y ofrece «Volver a subir». Con commits por bajar, subir se apaga y dice por qué.
+- **`.gitignore`:** en lo que git no rastrea, un botón al final de la fila (o clic derecho) agrega el archivo, cualquiera de sus carpetas o su extensión. `code_project_ignore {path, kind, target}` añade una línea al final, no repite, respeta los finales de línea y rechaza lo ya rastreado, porque ignorarlo no haría nada.
+- **Barra de Código:** filtros con el skin de la app; ordenar, nuevo grupo, actualizar todo y carpetas son íconos cuadrados que no se aplastan.
+
 ## 7. Lo que decidió el usuario
 
 El 17 dic, sobre las preguntas de la [revisión §6](ux-review-2026-12-17.md#6-lo-que-decidió-el-usuario):

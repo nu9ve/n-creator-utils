@@ -38,7 +38,7 @@ extension Model {
             await loadStorageTree()
             // U2: the last Acumulados scan, to mark where on this disk there is something to review.
             if accumulations == nil { await loadAccumulations() }
-        } catch { storageError = error.localizedDescription }
+        } catch { storageError = storageMessage(error) }
     }
     func loadStorageTree() async {
         guard !storageFixture, let reader, let target = storageTarget, target["indexed"].bool else { storageTree = nil; return }
@@ -48,7 +48,7 @@ extension Model {
             // The folder left the index after a newer scan.
             storagePath = ""; storageSelection = nil
             await loadStorageTree()
-        } catch { storageError = error.localizedDescription }
+        } catch { storageError = storageMessage(error) }
     }
     func selectStorageTarget(_ id: String, reload: Bool = true) {
         storageTargetID = id; storagePath = ""; storageSelection = nil; storageTree = nil
@@ -94,7 +94,7 @@ extension Model {
                 if kind == "compare", result["skipped"].double > 0 {
                     storageError = String(localized: "\(Int(result["skipped"].double)) archivos cambiaron desde el último análisis y no se compararon. Analiza y vuelve a comprobar.")
                 }
-            } catch { storageError = error.localizedDescription; succeeded = false }
+            } catch { storageError = storageMessage(error); succeeded = false }
             storageClient = nil; storageMonitor?.cancel(); storageMonitor = nil
             await loadStorage()
             storageRun = nil
@@ -139,7 +139,7 @@ extension Model {
                     let added = try await self.client!.call("storage_add_folder", ["root": .string(url.path)])
                     await self.loadStorage()
                     self.selectStorageTarget(added["id"].string)
-                } catch { self.storageError = error.localizedDescription }
+                } catch { self.storageError = storageMessage(error) }
             }
         }
     }
@@ -149,7 +149,7 @@ extension Model {
                 _ = try await client!.call("storage_remove_folder", ["target": .string(id)])
                 if storageTargetID == id { storageTargetID = ""; storageTree = nil }
                 await loadStorage()
-            } catch { storageError = error.localizedDescription }
+            } catch { storageError = storageMessage(error) }
         }
     }
     func revealStoragePath(_ path: String) {
@@ -189,6 +189,13 @@ enum DiskLens: String, CaseIterable, Identifiable {
     case safety, content
     var id: String { rawValue }
     var title: LocalizedStringKey { self == .safety ? "Seguridad" : "Contenido" }
+}
+
+/// The engine's words, but for the one a person can do something about.
+func storageMessage(_ error: Error) -> String {
+    (error as? BackendFailure)?.code == "low_space"
+        ? String(localized: "Quedan menos de 512 MB libres en esta Mac: el análisis no se guarda para no llenarla. Libera espacio en Acumulados y vuelve a analizar.")
+        : error.localizedDescription
 }
 
 private let safetyOrder = ["only_here", "probable", "unknown", "verified", "derived", "backup"]
@@ -392,8 +399,7 @@ struct DisksView: View {
                     .buttonStyle(.link).font(.callout).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Picker("Ver por", selection: $lens) { ForEach(DiskLens.allCases) { Text($0.title).tag($0) } }
-                .pickerStyle(.segmented).fixedSize().labelsHidden()
+            SkinTabs("Ver por", selection: $lens, tabs: DiskLens.allCases.map { SkinTab($0, $0.title) })
         }
     }
     private var list: some View {

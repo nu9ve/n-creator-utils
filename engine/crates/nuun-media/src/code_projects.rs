@@ -924,6 +924,137 @@ pub fn commit(params: &Value) -> Result<Value> {
     Ok(outcome(&path, done))
 }
 
+// ------------------------------------------------------------------ C5: .gitignore
+
+/// `text` as a literal in a `.gitignore` line. Every pattern nüün writes for a file or folder starts with `/`, so a
+/// leading `#` or `!` needs nothing.
+fn ignore_literal(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if matches!(c, '\\' | '*' | '?' | '[' | ']') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    // git drops unescaped spaces at the end of a line.
+    let kept = out.trim_end_matches(' ').len();
+    let spaces = out.len() - kept;
+    out.truncate(kept);
+    out.push_str(&"\\ ".repeat(spaces));
+    out
+}
+
+/// The line for what the person picked among the untracked paths: `file` (that one), `folder` (one that holds it)
+/// or `extension` (every file ending like it). Nothing outside the changes can be named.
+fn ignore_pattern(kind: &str, target: &str, untracked: &[&str]) -> Result<String> {
+    require(
+        !target.is_empty() && !target.contains(['\n', '\r', '\0']),
+        "invalid_params",
+        "That name cannot go in .gitignore",
+    )?;
+    let missing = || {
+        Error::new(
+            "invalid_params",
+            format!("{target} is not among the untracked changes"),
+        )
+    };
+    match kind {
+        "file" => untracked
+            .contains(&target)
+            .then(|| format!("/{}", ignore_literal(target)))
+            .ok_or_else(missing),
+        "folder" => {
+            let inside = format!("{}/", target.trim_end_matches('/'));
+            untracked
+                .iter()
+                .any(|p| p.starts_with(&inside))
+                .then(|| format!("/{}/", ignore_literal(inside.trim_end_matches('/'))))
+                .ok_or_else(missing)
+        }
+        "extension" => untracked
+            .iter()
+            .any(|p| Path::new(p).extension().and_then(|e| e.to_str()) == Some(target))
+            .then(|| format!("*.{}", ignore_literal(target)))
+            .ok_or_else(missing),
+        _ => Err(Error::new(
+            "invalid_params",
+            "kind is file, folder or extension",
+        )),
+    }
+}
+
+/// `code_project_ignore {path, kind, target}`: adds one line at the end of the repo's own `.gitignore`, which stays
+/// as one more change to commit. Only for what git does not track yet: ignoring a tracked file does nothing. The
+/// rest of the file is never rewritten. `{pattern, added, still_listed, files, repo}`.
+pub fn ignore(params: &Value) -> Result<Value> {
+    use std::io::Write as _;
+    let io = |e: std::io::Error| Error::new("io", format!(".gitignore: {e}"));
+    let path = known_repo(params)?;
+    let before = changes_of(&path)?;
+    let untracked: Vec<&str> = before
+        .iter()
+        .filter(|f| f["untracked"] == true)
+        .filter_map(|f| f["path"].as_str())
+        .collect();
+    let target = params["target"].as_str().unwrap_or_default();
+    let pattern = ignore_pattern(
+        params["kind"].as_str().unwrap_or_default(),
+        target,
+        &untracked,
+    )?;
+    let file = path.join(".gitignore");
+    let current = match fs::symlink_metadata(&file) {
+        Ok(meta) => {
+            require(
+                meta.is_file(),
+                "invalid_params",
+                ".gitignore is not a regular file",
+            )?;
+            fs::read(&file).map_err(io)?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(io(e)),
+    };
+    let present = current
+        .split(|b| *b == b'\n')
+        .any(|l| l.strip_suffix(b"\r").unwrap_or(l) == pattern.as_bytes());
+    if !present {
+        let newline = if current.windows(2).any(|w| w == b"\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        let lead = if current.is_empty() || current.ends_with(b"\n") {
+            ""
+        } else {
+            newline
+        };
+        fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(&file)
+            .map_err(io)?
+            .write_all(format!("{lead}{pattern}{newline}").as_bytes())
+            .map_err(io)?;
+    }
+    let files = changes_of(&path)?;
+    let inside = format!("{}/", target.trim_end_matches('/'));
+    // A later rule (`!…`) or a nested .gitignore can bring it back: say so instead of promising it is gone.
+    let still_listed = files.iter().any(|f| {
+        let p = f["path"].as_str().unwrap_or_default();
+        f["untracked"] == true
+            && match params["kind"].as_str() {
+                Some("file") => p == target,
+                Some("folder") => p.starts_with(&inside),
+                _ => Path::new(p).extension().and_then(|e| e.to_str()) == Some(target),
+            }
+    });
+    Ok(json!({
+        "pattern": pattern, "added": !present, "still_listed": still_listed,
+        "files": files.into_iter().take(MAX_FILES).collect::<Vec<_>>(), "repo": repo(&path),
+    }))
+}
+
 // ------------------------------------------------------------------ P1b: the snapshot for other devices
 
 /// Where each repo's opaque snapshot id is kept, by its folder on this machine (nu9ve-projects-v1 §2: random and
@@ -1527,6 +1658,60 @@ mod tests {
             .map(|f| f["path"].as_str().unwrap())
             .collect();
         assert_eq!(paths, [".env", ".gitignore", "loose.txt"]);
+    }
+
+    #[test]
+    fn ignoring_adds_one_line_and_only_for_what_git_does_not_track() {
+        let (_dir, _home, user) = fixture();
+        let web = user.join("code/apps/web");
+        // No newline at the end, as many editors leave it.
+        fs::write(web.join(".gitignore"), "node_modules/").unwrap();
+        fs::create_dir_all(web.join(".tool/deep")).unwrap();
+        fs::write(web.join(".tool/deep/state.json"), "{}").unwrap();
+        fs::write(web.join("we[i]rd *.txt"), "x").unwrap();
+        fs::write(web.join("weird x.txt"), "x").unwrap();
+        fs::write(web.join("a.log"), "x").unwrap();
+        fs::write(web.join("one"), "changed").unwrap();
+        let add = |kind: &str, target: &str| {
+            ignore(&json!({"path": web, "kind": kind, "target": target}))
+        };
+        let listed = |reply: &Value, name: &str| {
+            reply["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["path"] == name)
+        };
+        let folder = add("folder", ".tool").unwrap();
+        assert_eq!(
+            (
+                &folder["pattern"],
+                &folder["added"],
+                &folder["still_listed"]
+            ),
+            (&json!("/.tool/"), &json!(true), &json!(false))
+        );
+        assert!(!listed(&folder, ".tool/deep/state.json") && listed(&folder, ".gitignore"));
+        // A name with pattern characters ignores that file and no other.
+        let file = add("file", "we[i]rd *.txt").unwrap();
+        assert_eq!(file["still_listed"], false);
+        assert!(!listed(&file, "we[i]rd *.txt") && listed(&file, "weird x.txt"));
+        assert_eq!(add("extension", "log").unwrap()["pattern"], "*.log");
+        assert_eq!(
+            fs::read_to_string(web.join(".gitignore")).unwrap(),
+            "node_modules/\n/.tool/\n/we\\[i\\]rd \\*.txt\n*.log\n"
+        );
+        // Tracked, unknown, or a kind that does not exist: nothing is written.
+        for (kind, target) in [("file", "one"), ("folder", "nope"), ("all", "weird x.txt")] {
+            assert!(add(kind, target).is_err(), "{kind} {target}");
+        }
+        // A rule further down brings it back: it is said, and the line is not repeated.
+        fs::write(web.join(".gitignore"), "*.txt\n!weird x.txt\n").unwrap();
+        let back = add("extension", "txt").unwrap();
+        assert_eq!(
+            (&back["added"], &back["still_listed"]),
+            (&json!(false), &json!(true))
+        );
     }
 
     #[test]

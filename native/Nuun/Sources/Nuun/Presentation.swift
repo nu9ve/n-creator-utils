@@ -49,7 +49,7 @@ struct WindowRoot: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 3).background(Color.yellow)
                         .help(sandbox)
                 }
-                SoundNoticeLine(sounds: .nuun) { model.openSettings?("appearance") }
+                SoundNoticeLine(sounds: .nuun) { model.openSettings?("appearance.sounds") }
                 if noticeSurface == .main { WindowNotices(model: model) }
                 Group {
                     switch model.presentation {
@@ -97,36 +97,14 @@ struct WindowRoot: View {
 struct AppNavigation: View {
     @Bindable var model: Model
     var compact = false
-    @Environment(\.creatorPalette) private var palette
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Route.allCases) { route in
-                Button {
-                    // Inicio again while Luces or Notas rápidas is expanded acts as «back» to the Home overview.
-                    if route == .home && model.route == .home { model.homeLightsExpanded = false; model.homeLinksExpanded = false }
-                    model.route = route
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: route.symbol)
-                        if !compact { Text(route.title) }
-                        if route == .home && attention > 0 {
-                            Text("\(attention)").font(.caption2.monospacedDigit()).padding(.horizontal, 5)
-                                .background(palette.accent, in: palette.pill).foregroundStyle(palette.onAccent)
-                        }
-                    }
-                    .font(.callout.weight(model.route == route ? .semibold : .regular))
-                    .padding(.horizontal, compact ? 8 : 10).padding(.vertical, 4)
-                    .background(model.route == route ? palette.accentSoft : .clear, in: palette.pill)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(Text(route.title))
-                .accessibilityLabel(Text(route.title))
-                .accessibilityAddTraits(model.route == route ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .modifier(GlassSurface(shape: palette.pill))
+        SkinTabs("Secciones de nüün", selection: Binding(get: { model.route }, set: { route in
+            // Inicio again while Luces or Notas rápidas is expanded acts as «back» to the Home overview.
+            if route == .home && model.route == .home { model.homeLightsExpanded = false; model.homeLinksExpanded = false }
+            model.route = route
+        }), iconsOnly: compact, tabs: Route.allCases.map {
+            SkinTab($0, $0.title, symbol: $0.symbol, badge: $0 == .home ? attention : 0)
+        })
     }
     private var attention: Int { model.cardSuggestions.count + (model.pendingCaptures.isEmpty ? 0 : 1) + model.attentionJobs.count + model.projectClosures.filter { $0["needs_release"].bool }.count }
 }
@@ -240,8 +218,14 @@ struct TitleBarDisks: View {
     }
 }
 
+extension View {
+    /// A view that takes another's place fades in; the one that leaves goes at once, so two are never drawn together.
+    func arrives() -> some View { transition(.asymmetric(insertion: .opacity, removal: .identity)) }
+}
+
 struct MainView: View {
     @Bindable var model: Model
+    @Environment(\.skinMotion) private var motion
     var body: some View {
         Group {
             switch model.route {
@@ -257,13 +241,14 @@ struct MainView: View {
                         }
                     } else if run.preparing { FlowRunChoose(model: model) } else { FlowRunView(model: model) }
                 }
-                else { IngestFlow(model: model) }
-            case .flows: FlowsView(model: model)
-            case .library: LibraryShell(model: model)
-            case .home: InboxView(model: model)
+                else { IngestFlow(model: model).arrives() }
+            case .flows: FlowsView(model: model).arrives()
+            case .library: LibraryShell(model: model).arrives()
+            case .home: InboxView(model: model).arrives()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(motion, value: model.route)
     }
 }
 
@@ -316,19 +301,17 @@ struct LibraryShell: View {
     @Bindable var model: Model
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Sección", selection: $model.librarySection) {
-                ForEach(LibrarySection.allCases) { section in Label(section.title, systemImage: section.symbol).tag(section) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .padding(.top, 8)
+            SkinTabs("Sección", selection: $model.librarySection,
+                     tabs: LibrarySection.allCases.map { SkinTab($0, $0.title, symbol: $0.symbol) })
+                .padding(.top, 8).padding(.horizontal, 12)
             Group {
                 switch model.librarySection {
-                case .projects: ProjectsView(model: model)
-                case .files: LibraryView(model: model)
-                case .items: TrayView(model: model)
-                case .disks: DisksView(model: model)
-                case .controllers: ControllersView(catchup: model.catchupSurface)
-                case .activity: ActivityView(model: model)
+                case .projects: ProjectsView(model: model).arrives()
+                case .files: LibraryView(model: model).arrives()
+                case .items: TrayView(model: model).arrives()
+                case .disks: DisksView(model: model).arrives()
+                case .controllers: ControllersView(catchup: model.catchupSurface).arrives()
+                case .activity: ActivityView(model: model).arrives()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -427,12 +410,10 @@ struct LibraryView: View {
             }
             HStack {
                 TextField("Buscar proyecto, perfil, cámara o lugar", text: $model.libraryQuery).frame(maxWidth: 360)
-                Picker("Copias para editar", selection: $workFilter) {
-                    Text("Todas").tag("")
-                    Text("Pendientes").tag("pending")
-                    Text("Listas").tag("ready")
-                    Text("Omitidas").tag("skipped")
-                }.pickerStyle(.segmented).fixedSize()
+                Text("Copias para editar").foregroundStyle(.secondary).lineLimit(1)
+                SkinTabs("Copias para editar", selection: $workFilter,
+                         tabs: [SkinTab("", "Todas"), SkinTab("pending", "Pendientes"), SkinTab("ready", "Listas"), SkinTab("skipped", "Omitidas")])
+                    .layoutPriority(1)
                 Spacer()
             }
             if model.runningAction == "deliver" {

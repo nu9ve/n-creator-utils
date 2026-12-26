@@ -47,7 +47,7 @@ Una fila por feature: qué hace, en qué estado está, dónde vive su código y 
 | --- | --- | --- | --- | --- | --- |
 | Bandeja y Notas rápidas | Las notas y enlaces de todas las apps (`nu9ve-items-v1`), con las de otros dispositivos | Instalado | `items.rs`, `links.rs`; `TrayView.swift`, `LinksView.swift`, `InboxView.swift` | [items v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-items-v1.md), [Bandeja](product-flows.md#bandeja) | Stalker, Navi, agente |
 | Cuenta y llave del espacio | Entrar a la cuenta, la llave cifrada, aprobar dispositivos y traer sus notas (K4, N2) | Instalado; falta volver a entrar. Si se retira Navi Notas de la Mac (pregunta 139 de inner-core), aquí se crea la llave y se aprueba el teléfono | `AccountSettings.swift`, `AccountSpaceSettings.swift`, `NuunCore/NuunAccount.swift` (el modelo, `SuiteAccountStore`, es del core) | [notas entre dispositivos (suite)](https://github.com/nu9ve/inner-core/blob/main/docs/notas-entre-dispositivos-next.md) | Agente, nube, Navi |
-| Proyectos de código | Repos con su estado, traer, bajar, subir, grupos, panel en Inicio y commit | Instalado (C1 a C4) | `code_projects.rs`; `CodeProjectsView.swift` | [proyectos de código](code-projects.md) | — |
+| Proyectos de código | Repos con su estado, traer, bajar, subir, grupos, panel en Inicio y commit | Instalado (C1 a C4); C5 en código (26 dic): commit y subir por separado, `.gitignore` | `code_projects.rs`; `CodeProjectsView.swift` | [proyectos de código](code-projects.md) | — |
 | Proyectos en Navi | Ver desde el celular los repos de cada Mac y, después, pedir traer, bajar o subir | P1b en código (18 dic): la foto `code_projects_snapshot` y «Publicar mis proyectos» en Ajustes › Cuenta, apagado por omisión. Entrega por `Nu9veAccount` (agente 0.14, core `dc90120`). Falta instalar, probar entre la M1 y la M4 y la vista de Navi | `code_projects.rs` (`snapshot`); `ProjectsPublishing.swift`, `AccountSettings.swift` | [§8 de proyectos de código](code-projects.md#8-hacia-navi-y-las-otras-máquinas), [diseño de la suite](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md), [contrato](../../vendor/nu9ve-core/contracts/nu9ve-projects-v1.md) | Agente (`cloud_v1` 0.13), nube, Navi (Equipos) |
 | Servidor MCP | Un asistente lee el catálogo y lleva la app a un lugar | En código | `engine/nuun-engine` (`serve`) | [MCP](../mcp.md), [MCP v1 (core)](../../vendor/nu9ve-core/contracts/nu9ve-mcp-v1.md) | — |
 
@@ -63,6 +63,8 @@ Una fila por feature: qué hace, en qué estado está, dónde vive su código y 
 
 ## Propuestas y revisiones
 
+- [Editor de flujos](flow-editor.md): grafo editable con panel derecho, por fases (propuesta del 26 dic).
+- [Jornadas y buscar por lo dicho](day-and-search.md): también notas en «Poner al día», ofertas con nüün cerrada y pedidos desde Navi (propuesta del 26 dic).
 - [Flujos de producto](product-flows.md): navegación, ciclo de vida del proyecto y recetas (propuesta del 30 oct; lo hecho está marcado).
 - [Dashboard y launcher](dashboard-launcher.md): backlog de ideas. Conviene reconciliarlo con el PLAN antes de tomar una fila.
 - [Revisión de UX del 17 dic](ux-review-2026-12-17.md): lo que el usuario pidió en su recorrido y lo que decidió.

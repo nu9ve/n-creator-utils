@@ -163,6 +163,7 @@ struct CreatorListSurface: ViewModifier {
 
 struct CreatorAppearance: ViewModifier {
     @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // nu9ve-theme-v1 §4: the whole Apariencia in one record (`NuunAppearance`, 2026-12-08).
     @AppStorage(NuunAppearance.key) private var saved = Data()
     func body(content: Content) -> some View {
@@ -185,6 +186,7 @@ struct CreatorAppearance: ViewModifier {
             .background(WindowTheme(palette: palette, followsSystem: followsSystem))
             .toolbarBackground(palette.canvas, for: .windowToolbar)
             .environment(\.creatorPalette, palette)
+            .environment(\.skinMotion, reduceMotion || PeriodEra(skin) != nil ? nil : .easeInOut(duration: 0.18))
             // nu9ve-theme-v1 §8: the core's buttons, fields and skin cards read these two.
             .environment(\.skinControls, SkinControlColors(skin: skin, roles: palette.roles))
             .environment(\.skinSurface, SkinSurface(skin: skin, roles: palette.roles))
@@ -222,76 +224,87 @@ struct AppearanceSettings: View {
         hue = hsv.hue; saturation = hsv.saturation; brightness = max(0.15, hsv.value)
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Apariencia", systemImage: "paintpalette").font(palette.heading(.title3))
-            iconPicker
-            Divider()
-            Picker("Tema", selection: field(\.mode)) { Text("Claro").tag(AppearanceMode.light); Text("Oscuro").tag(AppearanceMode.dark); Text("Sistema").tag(AppearanceMode.system) }
-                .pickerStyle(.segmented).fixedSize()
-                .disabled(palette.skin.forcedDark(era: era) != nil)
-            if let forced = palette.skin.forcedDark(era: era) {
-                Text(forced ? "\(palette.skin.name) siempre es oscuro; tu tema vuelve al elegir otro skin." : "\(palette.skin.name) siempre es claro; tu tema vuelve al elegir otro skin.")
-                    .font(.caption).foregroundStyle(palette.muted)
-            }
-            Divider()
-            Text("El color base coordina fondo, superficies, controles y barra de título.").font(.caption).foregroundStyle(palette.muted)
-            HStack(spacing: 8) {
-                ForEach(NuunTheme.presets) { preset in
-                    let selected = palette.roles.seed.hex == preset.hex
-                    Button { apply(preset) } label: {
-                        HStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 4).fill(Color(.sRGB, red: preset.color.red, green: preset.color.green, blue: preset.color.blue))
-                                .frame(width: 16, height: 16)
-                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(palette.line, lineWidth: 1))
-                            Text(verbatim: preset.name)
-                        }
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(selected ? palette.accentSoft : .clear, in: palette.control)
-                        .contentShape(palette.control)
-                    }
-                    .buttonStyle(.plain)
-                    .help(Text(verbatim: preset.hex))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            HStack { Text("Matiz (H)").frame(width: 105, alignment: .leading); Slider(value: slider(.hue), in: 0...1) }
-            HStack { Text("Saturación (S)").frame(width: 105, alignment: .leading); Slider(value: slider(.saturation), in: 0...1) }
-            HStack { Text("Brillo (V)").frame(width: 105, alignment: .leading); Slider(value: slider(.brightness), in: 0.15...1) }
-            HStack {
-                palette.control.fill(palette.accent).frame(width: 32, height: 24)
-                Button("Restaurar claro · #FFBB5C") {
-                    change { $0.mode = .light; $0.skin = ThemeSkin.glass.rawValue; $0.base = NuunAppearance.defaults.base }
-                    readColor()
-                }
-            }
-            Divider()
-            SkinPicker(skinID: field(\.skin), base: record.base, dark: palette.dark, era: era)
-            if palette.skin.hasEra {
-                // nu9ve-theme-v1 §4 «Época»: only Macintosh and Windows 9x; the skin's measures never change.
-                Picker("Época", selection: field(\.era)) {
-                    Text("Original").tag(ThemeEra.original)
-                    Text("Con tu color").tag(ThemeEra.tinted)
-                }
-                .pickerStyle(.segmented).fixedSize()
-                Text(era == .tinted ? "El papel, las reglas y la tinta salen de tu color, y sigue tu tema claro u oscuro."
-                                    : "La paleta de la época, siempre clara; tu color queda en el acento.")
-                    .font(.caption).foregroundStyle(palette.muted)
-            }
-            Divider()
+        SettingsPage("Apariencia", symbol: "paintpalette", id: "appearance",
+                     parts: [SkinTab("skin", "Skin"), SkinTab("color", "Color"), SkinTab("icon", "Ícono"), SkinTab("sounds", "Sonidos")]) { part in
+            switch part {
+            case "color": colorPart
+            case "icon": iconPicker
             // nu9ve-sound-v1 §7, by the core. nüün has no haptic responses, so «Háptica» is not offered.
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Sonidos").font(palette.heading(.headline))
-                SoundSettingsRows(sounds: .nuun, appName: "nüün")
+            case "sounds": SoundSettingsRows(sounds: .nuun, appName: "nüün")
+            default: skinPart
             }
         }
         .onAppear(perform: readColor)
+    }
+
+    @ViewBuilder private var skinPart: some View {
+        SkinPicker(skinID: field(\.skin), base: record.base, dark: palette.dark, era: era)
+        if palette.skin.hasEra {
+            // nu9ve-theme-v1 §4 «Época»: only Macintosh and Windows 9x; the skin's measures never change.
+            HStack(spacing: 8) {
+                Text("Época").foregroundStyle(.secondary)
+                SkinTabs("Época", selection: field(\.era), tabs: [SkinTab(ThemeEra.original, "Original"), SkinTab(ThemeEra.tinted, "Con tu color")]).fixedSize()
+            }
+            Text(era == .tinted ? "El papel, las reglas y la tinta salen de tu color, y sigue tu tema claro u oscuro."
+                                : "La paleta de la época, siempre clara; tu color queda en el acento.")
+                .font(.caption).foregroundStyle(palette.muted)
+        }
+    }
+
+    @ViewBuilder private var colorPart: some View {
+        HStack(spacing: 8) {
+            Text("Tema").foregroundStyle(.secondary)
+            SkinTabs("Tema", selection: field(\.mode), tabs: [SkinTab(AppearanceMode.light, "Claro", symbol: "sun.max"),
+                                                              SkinTab(AppearanceMode.dark, "Oscuro", symbol: "moon"),
+                                                              SkinTab(AppearanceMode.system, "Sistema", symbol: "circle.lefthalf.filled")])
+                .fixedSize().disabled(palette.skin.forcedDark(era: era) != nil)
+        }
+        if let forced = palette.skin.forcedDark(era: era) {
+            Text(forced ? "\(palette.skin.name) siempre es oscuro; tu tema vuelve al elegir otro skin." : "\(palette.skin.name) siempre es claro; tu tema vuelve al elegir otro skin.")
+                .font(.caption).foregroundStyle(palette.muted)
+        }
+        Divider()
+        HStack(spacing: 6) {
+            Text("Color base").font(palette.heading(.headline))
+            SettingsInfo("El color base coordina fondo, superficies, controles y barra de título.")
+            Spacer()
+            palette.control.fill(palette.accent).frame(width: 32, height: 22).accessibilityHidden(true)
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 6)], alignment: .leading, spacing: 6) {
+            ForEach(NuunTheme.presets) { preset in
+                let selected = palette.roles.seed.hex == preset.hex
+                Button { apply(preset) } label: {
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 4).fill(Color(.sRGB, red: preset.color.red, green: preset.color.green, blue: preset.color.blue))
+                            .frame(width: 16, height: 16)
+                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(palette.line, lineWidth: 1))
+                        Text(verbatim: preset.name).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(selected ? palette.accentSoft : .clear, in: palette.control)
+                    .contentShape(palette.control)
+                }
+                .buttonStyle(.plain)
+                .help(Text(verbatim: preset.hex))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+            SettingsRow("Matiz (H)") { Slider(value: slider(.hue), in: 0...1) }
+            SettingsRow("Saturación (S)") { Slider(value: slider(.saturation), in: 0...1) }
+            SettingsRow("Brillo (V)") { Slider(value: slider(.brightness), in: 0.15...1) }
+        }
+        Button("Restaurar claro · #FFBB5C") {
+            change { $0.mode = .light; $0.skin = ThemeSkin.glass.rawValue; $0.base = NuunAppearance.defaults.base }
+            readColor()
+        }
     }
     /// Ícono: the two icons side by side, applied at once (§5). A build from source has neither image and
     /// shows the names only.
     private var iconPicker: some View {
         let chosen = record.icon
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Ícono").font(palette.heading(.headline))
             HStack(spacing: 12) {
                 ForEach(AppIconStyle.allCases, id: \.self) { style in
                     let image = style == .original ? AppIcons.original : AppIcons.bender
@@ -333,7 +346,6 @@ private struct SkinPicker: View {
     var era: ThemeEra = .original
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Skin").font(palette.heading(.headline))
             Text("Cristal es el de todos los días. Los demás cambian la ventana completa: barra, controles, botones y letra de títulos.")
                 .font(.caption).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
@@ -362,7 +374,7 @@ struct SkinSelect: View {
     private var current: String { options.first { $0.id == selection }?.label ?? selection }
     var body: some View {
         HStack(spacing: 8) {
-            Text(title)
+            if title != "" { Text(title) }
             Button { open.toggle() } label: {
                 HStack(spacing: 6) {
                     Text(verbatim: current).lineLimit(1).truncationMode(.middle)

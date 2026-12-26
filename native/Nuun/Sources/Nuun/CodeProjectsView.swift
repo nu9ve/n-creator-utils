@@ -125,28 +125,31 @@ struct CodeProjectsList: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Picker("Estado", selection: $filterKey) {
-                    ForEach(CodeProjects.offered(model.codeRepos, chosen: filter), id: \.0) { item, count in
-                        Text(Self.title(item)) + Text(" \(count)").foregroundStyle(.secondary)
-                    }
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                Picker("Orden", selection: $orderKey) {
-                    Text("Últimos cambios").tag(CodeProjects.Order.recent.rawValue)
-                    Text("Pendientes primero").tag(CodeProjects.Order.pending.rawValue)
-                    Text("Más cambios").tag(CodeProjects.Order.changes.rawValue)
-                    Text("Nombre").tag(CodeProjects.Order.name.rawValue)
-                }.labelsHidden().fixedSize().help("Ordenar los repos")
-                Spacer()
+            // One icon each (26 dic): with their names they were squeezed until every letter had its own line.
+            HStack(spacing: 6) {
+                SkinTabs("Estado", selection: $filterKey, tabs: CodeProjects.offered(model.codeRepos, chosen: filter).map { item, count in
+                    SkinTab(item.rawValue, Self.title(item), count: count)
+                }).layoutPriority(1)
+                Spacer(minLength: 6)
                 if let progress = model.codeFetchProgress {
                     ProgressView().controlSize(.small)
-                    Text("Trayendo \(progress.done) de \(progress.total)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(verbatim: "\(progress.done)/\(progress.total)").font(.caption).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                        .help(Text("Trayendo \(progress.done) de \(progress.total)"))
+                        .accessibilityLabel(Text("Trayendo \(progress.done) de \(progress.total)"))
                 } else if model.codeLoading { ProgressView().controlSize(.small) }
-                Button { model.codeNewGroup = NewCodeGroup() } label: { Label("Nuevo grupo…", systemImage: "folder.badge.plus") }
+                SquareIconMenu("Ordenar los repos", systemImage: "arrow.up.arrow.down") {
+                    Picker("Orden", selection: $orderKey) {
+                        Text("Últimos cambios").tag(CodeProjects.Order.recent.rawValue)
+                        Text("Pendientes primero").tag(CodeProjects.Order.pending.rawValue)
+                        Text("Más cambios").tag(CodeProjects.Order.changes.rawValue)
+                        Text("Nombre").tag(CodeProjects.Order.name.rawValue)
+                    }.pickerStyle(.inline)
+                }
+                SquareIconButton("Nuevo grupo…", systemImage: "folder.badge.plus") { model.codeNewGroup = NewCodeGroup() }
                     .disabled(model.codeRepos.isEmpty)
-                Button { Task { await model.fetchCode(staleOnly: false, dormantToo: true) } } label: { Label("Actualizar todo", systemImage: "arrow.triangle.2.circlepath") }
+                SquareIconButton("Actualizar todo: pregunta a cada remoto qué hay de nuevo (fetch), también a los dormidos. No baja ni sube nada.",
+                                 systemImage: "arrow.triangle.2.circlepath") { Task { await model.fetchCode(staleOnly: false, dormantToo: true) } }
                     .disabled(model.codeLoading || model.codeFetchProgress != nil)
-                    .help("Pregunta a cada remoto qué hay de nuevo (fetch), también a los dormidos. No baja ni sube nada.")
                 CodeFoldersMenu(model: model)
             }
             Text("Con la vista abierta, cada 15 minutos se pregunta a los remotos de los repos activos (con commits en los últimos seis meses); los dormidos, con «Actualizar todo». Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en la terminal o el editor.")
@@ -187,7 +190,7 @@ struct CodeProjectsList: View {
             }
         }
         .sheet(item: $model.codeNewGroup) { draft in NewCodeGroupSheet(model: model, draft: draft) }
-        .sheet(item: $model.codeCommit) { target in CodeCommitSheet(model: model, repo: target.repo) }
+        .skinSheet(item: $model.codeCommit) { target in CodeCommitSheet(model: model, repo: target.repo) }
         .alert("Renombrar grupo", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nombre", text: $newName)
             Button("Renombrar") {
@@ -266,7 +269,7 @@ struct CodeFoldersMenu: View {
     @Bindable var model: Model
     var body: some View {
         let inventory = model.codeInventory
-        Menu {
+        SquareIconMenu("Carpetas", systemImage: "folder") {
             Section(inventory["chosen_roots"].bool ? "Carpetas elegidas" : "Carpetas de siempre") {
                 ForEach(inventory["roots"].array.map(\.string), id: \.self) { Text(verbatim: $0) }
             }
@@ -287,8 +290,7 @@ struct CodeFoldersMenu: View {
             Divider()
             Button(String(localized: "Editor: \(CodeTools.name(CodeTools.editor) ?? String(localized: "sin elegir"))…")) { CodeTools.chooseEditor() }
             Button(String(localized: "Terminal: \(CodeTools.name(CodeTools.terminal) ?? "Terminal")…")) { CodeTools.chooseTerminal() }
-        } label: { Label("Carpetas", systemImage: "folder") }
-        .menuStyle(.borderlessButton).fixedSize()
+        }
     }
 
     /// The roots are replaced by what the person picks (several at once).
@@ -780,7 +782,7 @@ struct CodeCommitSheet: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
     let repo: JSONValue
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeSheet) private var closeSheet
     @State private var files: [JSONValue] = []
     @State private var picked: Set<String> = []
     @State private var message = ""
@@ -788,6 +790,16 @@ struct CodeCommitSheet: View {
     @State private var loading = true
     @State private var working = false
     @State private var failure = ""
+    /// What .gitignore got, or that it changed nothing.
+    @State private var ignored = ""
+    /// The commit is made and only the push is left (it failed): the sheet stays to try again.
+    @State private var committed = false
+    /// `Commit y subir`: a remote to push to and, as far as the last fetch knows, nothing to pull first.
+    private var publishes: Bool { repo["state"].string == "no_upstream" }
+    private var canPush: Bool { repo["remote"] != .null && CodeProjects.toPull(repo) == 0 && !repo["branch"].string.isEmpty }
+    private var ready: Bool {
+        !working && !picked.isEmpty && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (!pickedSecrets || allowSecrets)
+    }
     private var pickedSecrets: Bool { files.contains { picked.contains($0["path"].string) && $0["secret_like"].bool } }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -807,20 +819,35 @@ struct CodeCommitSheet: View {
                     if loading { ProgressView().controlSize(.small) }
                     ForEach(files, id: \.["path"].string) { file in
                         let path = file["path"].string
-                        Toggle(isOn: Binding(get: { picked.contains(path) }, set: { if $0 { picked.insert(path) } else { picked.remove(path) } })) {
-                            HStack(spacing: 6) {
-                                Text(verbatim: Self.mark(file)).font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 18)
-                                Text(verbatim: path).lineLimit(1).truncationMode(.middle)
-                                if file["secret_like"].bool {
-                                    Label("Parece un secreto", systemImage: "key").font(.caption).foregroundStyle(palette.warning)
+                        HStack(spacing: 6) {
+                            Toggle(isOn: Binding(get: { picked.contains(path) }, set: { if $0 { picked.insert(path) } else { picked.remove(path) } })) {
+                                HStack(spacing: 6) {
+                                    Text(verbatim: Self.mark(file)).font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 18)
+                                    Text(verbatim: path).lineLimit(1).truncationMode(.middle).help(Text(verbatim: path))
+                                    if file["secret_like"].bool {
+                                        Label("Parece un secreto", systemImage: "key").font(.caption).foregroundStyle(palette.warning)
+                                    }
                                 }
                             }
+                            Spacer(minLength: 4)
+                            // Only what git does not track: ignoring a tracked file does nothing.
+                            if file["untracked"].bool {
+                                Menu { ignoreMenu(path) } label: { Image(systemName: "eye.slash") }
+                                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                                    .help("Agregar a .gitignore").accessibilityLabel(Text("Agregar a .gitignore"))
+                            }
                         }
+                        .contentShape(Rectangle())
+                        .contextMenu { if file["untracked"].bool { ignoreMenu(path) } }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minHeight: 180)
+            .disabled(working || committed)
+            if !ignored.isEmpty {
+                Label(ignored, systemImage: "eye.slash").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
             if pickedSecrets {
                 Toggle("Sí, incluir lo que parece un secreto (un secreto va en la bóveda, no en git)", isOn: $allowSecrets)
                     .foregroundStyle(palette.warning)
@@ -832,16 +859,29 @@ struct CodeCommitSheet: View {
                 Label(failure, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning).lineLimit(4).textSelection(.enabled)
             }
             HStack {
-                Text("Con tu nombre de git y tus hooks. No se sube: eso es «Subir».").font(.caption).foregroundStyle(.secondary)
+                if committed {
+                    Text("El commit ya está en esta Mac; falta subirlo.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Con tu nombre de git y tus hooks.").font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if working { ProgressView().controlSize(.small) }
-                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Hacer commit") { Task { await commit() } }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(working || picked.isEmpty || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (pickedSecrets && !allowSecrets))
+                if committed {
+                    Button("Cerrar", role: .cancel) { closeSheet() }.keyboardShortcut(.cancelAction).disabled(working)
+                    Button("Volver a subir") { Task { await push() } }.keyboardShortcut(.defaultAction).disabled(working)
+                } else {
+                    Button("Cancelar", role: .cancel) { closeSheet() }.keyboardShortcut(.cancelAction).disabled(working)
+                    // Two different things (26 dic): the commit stays here; the other also pushes it.
+                    Button("Commit") { Task { await commit(pushing: false) } }
+                        .keyboardShortcut(.defaultAction).disabled(!ready)
+                        .help("Se queda en esta Mac hasta que lo subas")
+                    Button(publishes ? "Commit y publicar la rama" : "Commit y subir") { Task { await commit(pushing: true) } }
+                        .keyboardShortcut(.return, modifiers: [.command, .shift]).disabled(!ready || !canPush)
+                        .help(pushHelp)
+                }
             }
         }
-        .padding(20).frame(width: 560, height: 560)
+        .padding(20).frame(width: 600, height: 560)
         .task { await load() }
     }
 
@@ -864,7 +904,59 @@ struct CodeCommitSheet: View {
         } catch { failure = error.localizedDescription }
     }
 
-    private func commit() async {
+    private var pushHelp: LocalizedStringKey {
+        if repo["remote"] == .null { return "Este repo no tiene remoto a donde subir" }
+        if CodeProjects.toPull(repo) > 0 { return "El remoto tiene commits que faltan aquí: baja primero" }
+        return publishes ? "La rama se crea en el remoto; nunca fuerza" : "Sube también los commits que ya tenías pendientes; nunca fuerza"
+    }
+
+    /// The file, each folder that holds it (the outermost first) and its extension.
+    @ViewBuilder private func ignoreMenu(_ path: String) -> some View {
+        Section("Agregar a .gitignore") {
+            Button { Task { await ignore("file", path) } } label: { Text("Este archivo") }
+            ForEach(CodeProjects.folders(of: path), id: \.self) { folder in
+                Button { Task { await ignore("folder", folder) } } label: { Text("Toda la carpeta \(folder)/") }
+            }
+            if let ending = CodeProjects.ending(of: path) {
+                Button { Task { await ignore("extension", ending) } } label: { Text("Todos los .\(ending)") }
+            }
+        }
+    }
+
+    private func ignore(_ kind: String, _ target: String) async {
+        working = true
+        defer { working = false }
+        failure = ""
+        do {
+            let reply = try await model.oneShot("code_project_ignore", ["path": repo["path"], "kind": .string(kind), "target": .string(target)])
+            let known = Set(files.map(\.["path"].string))
+            files = reply["files"].array
+            let present = Set(files.map(\.["path"].string))
+            picked.formIntersection(present)
+            // .gitignore is now one more change: picked if it was not in the list, to go in this commit.
+            if present.contains(".gitignore"), !known.contains(".gitignore") { picked.insert(".gitignore") }
+            if reply["repo"] != .null { model.replaceCodeRepo(reply["repo"]) }
+            let pattern = reply["pattern"].string
+            ignored = reply["still_listed"].bool ? String(localized: "«\(pattern)» está en .gitignore, pero otra regla lo sigue mostrando.")
+                : String(localized: "Se agregó «\(pattern)» a .gitignore; va en el commit si lo dejas marcado.")
+        } catch { failure = error.localizedDescription }
+    }
+
+    private func push() async {
+        working = true
+        defer { working = false }
+        failure = ""
+        var params: [String: JSONValue] = ["path": repo["path"]]
+        if publishes { params["publish"] = .bool(true) }
+        do {
+            let reply = try await model.oneShot("code_project_push", params)
+            if reply["repo"] != .null { model.replaceCodeRepo(reply["repo"]) }
+            model.codeNotes[repo["path"].string] = reply["ok"].bool ? nil : reply
+            if reply["ok"].bool { closeSheet() } else { failure = reply["message"].string }
+        } catch { failure = error.localizedDescription }
+    }
+
+    private func commit(pushing: Bool) async {
         working = true
         defer { working = false }
         failure = ""
@@ -874,7 +966,10 @@ struct CodeCommitSheet: View {
         do {
             let reply = try await model.oneShot("code_project_commit", params)
             if reply["repo"] != .null { model.replaceCodeRepo(reply["repo"]) }
-            if reply["ok"].bool { dismiss() } else { failure = reply["message"].string }
-        } catch { failure = error.localizedDescription }
+            guard reply["ok"].bool else { failure = reply["message"].string; return }
+            guard pushing else { closeSheet(); return }
+            committed = true
+        } catch { failure = error.localizedDescription; return }
+        await push()
     }
 }

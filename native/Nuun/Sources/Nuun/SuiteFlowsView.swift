@@ -538,16 +538,15 @@ struct ConversationsSettings: View {
     @State private var exportDisk: URL?
     var body: some View {
         let status = model.conversations, settings = status?["settings"] ?? .null
-        VStack(alignment: .leading, spacing: 12) {
+        SettingsPage("Conversaciones", symbol: "bubble.left.and.text.bubble.right", id: "conversations",
+                     info: "Respalda el historial de tus agentes (Claude Code, Codex, Claude) en un disco de respaldo, en una carpeta por dispositivo. Nunca credenciales, ajustes ni cachés. Nada sale de esta Mac sin que lo decidas aquí.",
+                     parts: model.conversationsRunning ? [] : [SkinTab("backup", "Respaldo"), SkinTab("working", "Copia de trabajo"), SkinTab("export", "Exportar")]) { part in
           if model.conversationsRunning {
             // While it copies, the action replaces the pane (nu9ve-interaction-v1 §7): stage, files and bytes.
             ActionProgressScreen(model.actionSnapshot(.conversations), title: "Respaldando conversaciones",
                                  note: "Puedes seguir usando nüün. Mantén conectado \(settings["archive"].string) hasta que aparezca el resultado.")
                 .frame(height: 460)
-          } else {
-            Label("Conversaciones", systemImage: "bubble.left.and.text.bubble.right").font(palette.heading(.title3))
-            Text("Respalda el historial de tus agentes (Claude Code, Codex, Claude) en un disco de respaldo, en una carpeta por dispositivo. Nunca credenciales, ajustes ni cachés. Nada sale de esta Mac sin que lo decidas aquí.")
-                .foregroundStyle(.secondary)
+          } else if part == "backup" {
             SkinSelect(title: "Disco de respaldo", selection: Binding(get: { settings["archive"].string }, set: { name in
                 model.conversationSettings(["archive": name.isEmpty ? .null : .string(name), "confirm_personal": .bool(true)])
             }), options: [("", String(localized: "Sin elegir"))] + model.volumes.filter { $0["role"].string == "archive" }.map { ($0["name"].string, $0["name"].string) })
@@ -565,8 +564,16 @@ struct ConversationsSettings: View {
             }
             Text("Con el disco de respaldo conectado, Sugerir avisa en Inicio cuando toca. Automático ejecuta el respaldo.")
                 .font(.caption).foregroundStyle(.secondary)
-            Divider()
-            Text("Copia de trabajo").font(.headline)
+            HStack {
+                Spacer()
+                if model.conversationsRunning { ProgressView().controlSize(.small) }
+                Button(model.conversationsOutcome?.failure != nil ? "Reintentar" : "Respaldar ahora") { model.startConversationsBackupRun() }
+                    .buttonStyle(Nu9veButtonStyle(prominent: true))
+                    .disabled(model.conversationsRunning || settings["archive"].string.isEmpty
+                              || !(status?["collections"].array.contains { !$0["decided_at"].string.isEmpty } ?? false))
+            }
+            if let outcome = model.conversationsOutcome { ConversationsOutcomeView(model: model, outcome: outcome) }
+          } else if part == "working" {
             let working = status?["working"] ?? .null
             if working["decided_at"].string.isEmpty {
                 Text("Opcional: después de cada respaldo, una copia verificada con la misma forma en un disco de trabajo o una carpeta de análisis, para que nove la lea en sitio.")
@@ -598,17 +605,7 @@ struct ConversationsSettings: View {
             }.disabled(checkingWorking)
             if !workingError.isEmpty { Text(workingError).font(.caption).foregroundStyle(palette.warning) }
             if let preview = workingPreview { workingReview(preview) }
-            HStack {
-                Spacer()
-                if model.conversationsRunning { ProgressView().controlSize(.small) }
-                Button(model.conversationsOutcome?.failure != nil ? "Reintentar" : "Respaldar ahora") { model.startConversationsBackupRun() }
-                    .buttonStyle(Nu9veButtonStyle(prominent: true))
-                    .disabled(model.conversationsRunning || settings["archive"].string.isEmpty
-                              || !(status?["collections"].array.contains { !$0["decided_at"].string.isEmpty } ?? false))
-            }
-            if let outcome = model.conversationsOutcome { ConversationsOutcomeView(model: model, outcome: outcome) }
-            Divider()
-            DisclosureGroup("Exportar historial a un SSD de trabajo") {
+          } else {
                 Text("Crea una copia verificable para consultar en otra Mac. Vuelve a exportar cuando quieras actualizarla.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach((status?["collections"].array ?? []).filter { $0["present"].bool }, id: \.["id"].string) { collection in
@@ -621,7 +618,6 @@ struct ConversationsSettings: View {
                     pickURL(message: String(localized: "Elige la raíz de un SSD de trabajo"), directory: URL(fileURLWithPath: "/Volumes")) { exportDisk = $0 }
                 }.disabled(exportCollections.isEmpty || model.conversationsRunning)
                 Text("La copia se hace en la ventana principal, como un paso del recorrido.").font(.caption).foregroundStyle(.secondary)
-            }
           }
         }
         .task { await model.loadConversations() }

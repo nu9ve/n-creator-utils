@@ -402,12 +402,13 @@ struct UnitPreview: View {
             ProjectNamePreview(model: model, name: unit.project)
             if unit.project.isEmpty && !unit.suggestedProject.isEmpty {
                 Button("Sugerido: \(unit.suggestedProject)") { unit.project = unit.suggestedProject; unit.country = unit.suggestedCountry; editingProject = false }
-                    .buttonStyle(.link).font(.caption2).lineLimit(1)
+                    .buttonStyle(.link).font(.caption2).lineLimit(1).help(Text(verbatim: unit.suggestedNote))
             }
         } else {
             HStack(spacing: 4) {
                 if effectiveProject.isEmpty {
                     Text(unit.suggestedProject.isEmpty ? "Sin proyecto" : "Sugerido: \(unit.suggestedProject)").font(.caption2).foregroundStyle(palette.warning).lineLimit(1)
+                        .help(Text(verbatim: unit.suggestedNote))
                 } else {
                     Text(effectiveProject).font(.caption2.weight(.medium)).lineLimit(1).help(effectiveProject)
                     if unit.project.isEmpty { Text("lote").font(.system(size: 9)).foregroundStyle(.secondary) }

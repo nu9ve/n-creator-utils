@@ -342,11 +342,10 @@ struct StalkerFolderChoice: View {
     var body: some View {
         if model.sourceKind == "stalker", model.pendingCaptureRoots.count > 1, model.captureRoots.contains(model.source) {
             VStack(alignment: .leading, spacing: 4) {
-                Picker("Carpeta", selection: Binding(get: { model.source }, set: { model.prepareSource($0, kind: "stalker") })) {
-                    ForEach(model.pendingCaptureRoots, id: \.self) { root in
-                        Text(URL(fileURLWithPath: root).lastPathComponent + " · \(model.pendingSessions(in: root))").tag(root)
-                    }
-                }.pickerStyle(.segmented).fixedSize()
+                SkinTabs("Carpeta", selection: Binding(get: { model.source }, set: { model.prepareSource($0, kind: "stalker") }),
+                         tabs: model.pendingCaptureRoots.map { root in
+                             SkinTab(root, text: Text(verbatim: URL(fileURLWithPath: root).lastPathComponent), count: model.pendingSessions(in: root))
+                         })
                 Text("Hay sesiones en varias carpetas; cada una se respalda en su propio plan.").font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -431,6 +430,15 @@ struct ProjectField: View {
             VStack(alignment: .leading, spacing: 8) {
                 input
                 ProjectNamePreview(model: model, name: model.project)
+                let nearby = model.daySuggestions
+                if model.project.isEmpty, let first = nearby.first {
+                    Button { model.acceptDaySuggestions() } label: {
+                        Label(nearby.count == 1 ? "Según Stalker de ese día: \(first.project) · \(first.count) clips"
+                              : "Según Stalker de esos días: \(nearby.map(\.project).joined(separator: ", "))", systemImage: "record.circle")
+                    }
+                    .buttonStyle(.link).font(.caption).lineLimit(1)
+                    .help(Text(verbatim: nearby.map { "\($0.project) · \($0.count)" }.joined(separator: "\n")))
+                }
                 if model.project.isEmpty, !hint["last_project"].string.isEmpty {
                     Button("Usado antes con esta tarjeta: \(hint["last_project"].string)") {
                         model.project = hint["last_project"].string

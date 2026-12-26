@@ -10,7 +10,8 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::time::Instant;
 
-const MIN_FREE: u64 = 512 * 1024 * 1024;
+/// Below this the index is not written: it must never be what fills an almost full disk.
+pub const MIN_FREE: u64 = 512 * 1024 * 1024;
 const MIN_ENTRY: u64 = 10 * 1024 * 1024;
 const MIN_FOLDER: u64 = 50 * 1024 * 1024;
 

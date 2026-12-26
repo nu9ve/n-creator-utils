@@ -41,23 +41,17 @@ struct ProjectsView: View {
             PageHeader(title: "Proyectos", subtitle: "Qué tienes, en qué estado y cuánto tiene ligado", count: showsCode ? model.codeRepos.count : rows.count)
             HStack {
                 if !model.codeRepos.isEmpty || showsCode {
-                    Picker("Tipo de proyecto", selection: $kind) {
-                        Text("Medios").tag("media")
-                        Text("Código").tag("code")
-                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    SkinTabs("Tipo de proyecto", selection: $kind, tabs: [SkinTab("media", "Medios"), SkinTab("code", "Código")]).fixedSize()
                 }
-                TextField("Buscar proyecto", text: $model.projectsQuery).frame(maxWidth: 260)
+                TextField("Buscar proyecto", text: $model.projectsQuery).frame(minWidth: 130, maxWidth: 260)
                 if !showsCode {
-                Picker("Estado", selection: $filter) {
-                    ForEach(shownFilters, id: \.0) { key, title in Text(title) + Text(" \(count(key))").foregroundStyle(.secondary) }
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                SkinTabs("Estado", selection: $filter, tabs: shownFilters.map { SkinTab($0.0, $0.1, count: count($0.0)) })
+                    .layoutPriority(1)
                 facetMenu
                 }
                 Spacer()
-                Picker("Vista", selection: $layout) {
-                    Image(systemName: "list.bullet").help("Lista").tag("list")
-                    Image(systemName: "square.grid.2x2").help("Cuadrícula").tag("grid")
-                }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("Vista")
+                SkinTabs("Vista", selection: $layout, iconsOnly: true,
+                         tabs: [SkinTab("list", "Lista", symbol: "list.bullet"), SkinTab("grid", "Cuadrícula", symbol: "square.grid.2x2")])
             }
             if showsCode {
                 CodeProjectsList(model: model, layout: layout)

@@ -393,19 +393,21 @@ struct SquareIconMenu<Content: View>: View {
     }
 }
 
-/// The head of Inicio's right column (2026-12-18, before: one row over the whole page): two rows of fixed height.
-/// The first, its state, the summary, «Elegir fuente…» as its secondary option and the batch button; the second, one
-/// chip per kind of row that would be caught up. Always in view; the column's panels scroll below it.
+/// The head of Inicio's right column (2026-12-18, before: one row over the whole page): two rows of fixed height and,
+/// beside them, the batch button as tall as both (26 dic: in the first row it looked like one more button). The first
+/// row, its state, the summary and «Elegir fuente…»; the second, one chip per kind of row that would be caught up.
+/// Always in view; the column's panels scroll below it.
 struct CatchupPanel: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var model: Model
-    static let height: CGFloat = 76
+    static let height: CGFloat = 84
     var body: some View {
         let items = model.saveAllItems
         let entries = model.catchupEntries(items)
         let chips = CatchupChips.chips(entries)
         let summary = CatchupChips.summary(entries)
         let checked = entries.filter(\.checked).count
+        HStack(spacing: 10) {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: stateSymbol(summary))
@@ -429,11 +431,6 @@ struct CatchupPanel: View {
                     .disabled(model.busy)
                 SquareIconButton("Elegir fuente…", systemImage: "folder") { model.chooseSource() }
                     .disabled(model.busy)
-                Button(model.saveAllPlans.isEmpty ? (checked > 0 ? "Poner al día · \(checked)" : "Poner al día…") : "Retomar lote…",
-                       systemImage: "tray.full") { model.openSaveAll() }
-                    .buttonStyle(Nu9veButtonStyle(prominent: true))
-                    .disabled(model.busy)
-                    .fixedSize()
             }
             if summary.isEmpty {
                 Text("Conecta una SD, termina una sesión de Stalker o deja una tanda en Descargas.")
@@ -450,7 +447,10 @@ struct CatchupPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
+        CatchupButton(resumes: !model.saveAllPlans.isEmpty, count: checked) { model.openSaveAll() }
+            .disabled(model.busy)
+        }
+        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 8)
         .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(summary.isEmpty ? palette.raised.opacity(0.35) : palette.accentSoft.opacity(0.55), in: palette.panel)
@@ -483,6 +483,36 @@ struct CatchupPanel: View {
         func line(_ auto: String) -> String { [summary.auto > 0 ? auto : nil, review, blocked].compactMap { $0 }.joined(separator: " · ") }
         let full = line(String(localized: "\(summary.auto) se preparan solos")), short = line(String(localized: "\(summary.auto) solos"))
         return [full, short, blocked ?? review ?? short].reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+}
+
+/// Inicio's main action: as tall as the panel, nearly square, its symbol large and how many rows go in it.
+struct CatchupButton: View {
+    @Environment(\.creatorPalette) private var palette
+    let resumes: Bool
+    let count: Int
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: resumes ? "arrow.uturn.forward" : "tray.full.fill")
+                    .font(.system(size: 24, weight: .semibold))
+                    .frame(height: 28)
+                    .overlay(alignment: .topTrailing) {
+                        if count > 0 && !resumes {
+                            Text(verbatim: "\(count)").font(.caption2.monospacedDigit().weight(.bold))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(palette.ink, in: palette.pill).foregroundStyle(palette.canvas)
+                                .offset(x: 14, y: -3)
+                        }
+                    }
+                Text(resumes ? "Retomar lote…" : "Poner al día").font(.callout).lineLimit(1).fixedSize()
+            }
+            .frame(minWidth: 76, maxHeight: .infinity)
+        }
+        .buttonStyle(Nu9veButtonStyle(prominent: true))
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(resumes ? Text("Retomar lote…") : count > 0 ? Text("Poner al día · \(count)") : Text("Poner al día…"))
     }
 }
 

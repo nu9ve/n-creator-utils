@@ -65,4 +65,12 @@ struct RemoteCapturesTests {
         #expect(RemoteCaptures.problem("peer_unreachable") != nil)
         #expect(RemoteCaptures.problem("disk_full") == nil)
     }
+
+    /// What `discover` gets to suggest a card's project: only the sessions that say one.
+    @Test func nearbyCarriesOnlySessionsWithAProject() {
+        let nearby = RemoteCaptures.nearby(RemoteCaptures.devices(Self.answer)).array
+        #expect(nearby.count == 1)
+        #expect(nearby[0]["session_id"].string == "s1" && nearby[0]["name"].string == "intro")
+        #expect(nearby[0]["created_at_local"].string == "2026-12-17T10:00-07:00" && nearby[0]["duration_seconds"].double == 60)
+    }
 }

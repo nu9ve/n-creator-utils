@@ -15,10 +15,8 @@ struct AccountSettings: View {
     @State private var revoking: AccountDevice?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Cuenta de la suite", systemImage: "person.crop.circle").font(palette.heading(.title3))
-            Text("La cuenta la guarda el agente de la suite. nüün nunca guarda una contraseña, un token ni una llave.")
-                .foregroundStyle(.secondary)
+        SettingsPage("Cuenta de la suite", symbol: "person.crop.circle", id: "account",
+                     info: "La cuenta la guarda el agente de la suite. nüün nunca guarda una contraseña, un token ni una llave.", parts: parts) { part in
             if let notice = store.notice { banner(notice) }
             switch store.phase {
             case .unknown:
@@ -28,7 +26,15 @@ struct AccountSettings: View {
             case .waiting(let w):
                 waiting(w)
             case .signedIn:
-                signedIn
+                switch part {
+                case "key": AccountSpaceSettings(store: store, showsNotes: false)
+                case "notes": AccountSpaceSettings(store: store, showsNotes: true)
+                case "projects":
+                    AccountProjectsSettings(publisher: model.projectsPublisher, keyReady: store.space?.here == .ready) {
+                        try await model.oneShot("code_projects_snapshot", [:])
+                    }
+                default: signedIn
+                }
             }
         }
         .disabled(store.busy)
@@ -43,6 +49,14 @@ struct AccountSettings: View {
             Text(device.current ? "Esta máquina sale de la cuenta: se borran aquí su llave y su sesión. Para volver, hay que entrar de nuevo."
                  : "Esa máquina sale de la cuenta y tendrá que volver a entrar.")
         }
+    }
+
+    /// Only once signed in; the devices waiting for the key call from their tab.
+    private var parts: [SkinTab<String>] {
+        guard case .signedIn = store.phase else { return [] }
+        return [SkinTab("devices", "Máquinas", count: store.devices.count),
+                SkinTab("key", "Llave", badge: store.space?.here == .ready ? store.space?.pending.count ?? 0 : 0), SkinTab("notes", "Notas")]
+            + (model.projectsPublisher.isAvailable ? [SkinTab("projects", "Proyectos")] : [])
     }
 
     private func revokeTitle(_ device: AccountDevice) -> String {
@@ -110,16 +124,10 @@ struct AccountSettings: View {
                 row(device)
                 Divider()
             }
-            AccountSpaceSettings(store: store)
-            AccountProjectsSettings(publisher: model.projectsPublisher, keyReady: store.space?.here == .ready) {
-                try await model.oneShot("code_projects_snapshot", [:])
-            }
-            HStack {
-                Spacer()
+            HStack(spacing: 6) {
                 Button("Salir") { Task { await store.logout() } }
+                SettingsInfo("Salir cierra la sesión en esta máquina; la máquina sigue en la cuenta. Revocarla la saca de la cuenta.")
             }
-            Text("Salir cierra la sesión en esta máquina; la máquina sigue en la cuenta. Revocarla la saca de la cuenta.")
-                .font(.caption).foregroundStyle(.secondary)
         }
     }
 

@@ -535,6 +535,17 @@ fn volume_now(path: &Path, settings: &Value) -> Value {
            "free_bytes": free, "min_free_bytes": min_free, "almost_full": total > 0 && free < min_free})
 }
 
+/// `internal_space`: how full this machine's own disk is, by the person's threshold, and whether the storage index
+/// still fits (`storage::MIN_FREE`). One `statfs`, no scan; Inicio asks when it opens.
+pub fn internal_space(home: &Path) -> Result<Value> {
+    let settings = settings_of(&Catalog::open(home)?)?;
+    let mut value = volume_now(home, &settings);
+    let free = value["free_bytes"].as_u64().unwrap_or(0);
+    let known = value["total_bytes"].as_u64().unwrap_or(0) > 0;
+    value["index_fits"] = json!(!known || free >= crate::storage::MIN_FREE);
+    Ok(value)
+}
+
 // ------------------------------------------------------------------ settings
 
 fn settings_of(catalog: &Catalog) -> Result<Value> {

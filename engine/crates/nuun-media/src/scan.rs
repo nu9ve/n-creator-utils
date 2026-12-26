@@ -659,6 +659,13 @@ pub fn discover(
             &found.manifest_shas,
         )?;
     }
+    // Which project each clip may be of, by the Stalker sessions of its day. A help: without it, no suggestion.
+    let days = match catalog {
+        Some(c) if !stalker => {
+            crate::day_projects::DayProjects::load(c, &params["nearby_sessions"]).ok()
+        }
+        _ => None,
+    };
     let mut units = Vec::new();
     let mut missions = false;
     for (key, members) in grouped_files(&found.files) {
@@ -725,6 +732,9 @@ pub fn discover(
         }
         if let Some(captured) = captured {
             extra.insert("created_at".into(), json!(captured)); // camera time (EXIF), for date filters
+            if let Some(found) = days.as_ref().and_then(|d| d.suggest(captured)) {
+                extra.insert("project_suggestion".into(), found);
+            }
         }
         if let Some(bundle) = bundle.as_str() {
             let manifest = &found.manifests[bundle];

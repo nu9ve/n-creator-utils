@@ -17,7 +17,7 @@ use std::path::Path;
 #[cfg(any(target_os = "macos", windows))]
 mod write;
 #[cfg(any(target_os = "macos", windows))]
-pub use write::{compare, scan};
+pub use write::{MIN_FREE, compare, scan};
 
 const SCHEMA: i64 = 1;
 const SAFETY: [&str; 5] = ["verified", "probable", "only_here", "derived", "unknown"];

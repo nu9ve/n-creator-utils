@@ -20,10 +20,11 @@ struct HomeSectionHeader<Actions: View>: View {
     var loading = false
     var empty: LocalizedStringKey? = nil
     @ViewBuilder var actions: Actions
+    @Environment(\.skinMotion) private var motion
     var body: some View {
         HStack(spacing: 6) {
             if let collapsed {
-                Button { collapsed.wrappedValue.toggle() } label: {
+                Button { withAnimation(motion) { collapsed.wrappedValue.toggle() } } label: {
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
                         .rotationEffect(.degrees(collapsed.wrappedValue ? 0 : 90))
                         .frame(width: 14, height: 22).contentShape(Rectangle())

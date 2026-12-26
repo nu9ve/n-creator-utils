@@ -377,7 +377,7 @@ private extension NSToolbarItem.Identifier {
     @objc func settings() { openSettings("") }
     func openSettings(_ section: String) {
         AppSounds.nuun.play(SoundCue(.windowOpen))
-        if !section.isEmpty { UserDefaults.standard.set(section, forKey: "settingsSection") }
+        if !section.isEmpty { SettingsPart.open(section) }
         if settingsWindow == nil {
             let value = ShellWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             value.title = String(localized: "Ajustes de nüün"); value.isReleasedWhenClosed = false

@@ -72,6 +72,15 @@ public struct RemoteCaptureDevice: Identifiable, Sendable, Equatable {
 }
 
 public enum RemoteCaptures {
+    /// What `discover` needs to suggest a card's project by the sessions of the other Macs: when, how long and which
+    /// project that Mac says. Only a suggestion the person accepts.
+    public static func nearby(_ devices: [RemoteCaptureDevice]) -> JSONValue {
+        .array(devices.flatMap(\.sessions).filter { !$0.projectHint.isEmpty }.prefix(500).map {
+            .object(["session_id": .string($0.sessionID), "created_at_local": .string($0.createdAtLocal),
+                     "duration_seconds": .number($0.durationSeconds), "name": .string($0.projectHint)])
+        })
+    }
+
     /// The answer of `remote_captures`. Devices without anything to show and online are left out of Inicio.
     public static func devices(_ data: JSONValue) -> [RemoteCaptureDevice] {
         data["devices"].array.map { device in

@@ -194,3 +194,20 @@ public struct CodeRepoPiles: Equatable, Sendable {
         prunableWorktrees = Int(repo["worktrees"]["prunable"].double)
     }
 }
+
+extension CodeProjects {
+    /// Every folder that holds `path`, the outermost first: what «Toda la carpeta…» offers for .gitignore.
+    public static func folders(of path: String) -> [String] {
+        let parts = path.split(separator: "/").map(String.init)
+        guard parts.count > 1 else { return [] }
+        return (1..<parts.count).map { parts[0..<$0].joined(separator: "/") }
+    }
+
+    /// The name's ending as the engine reads it: none for `.env` or a name without a dot.
+    public static func ending(of path: String) -> String? {
+        let name = path.split(separator: "/").last.map(String.init) ?? path
+        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return nil }
+        let ending = String(name[name.index(after: dot)...])
+        return ending.isEmpty ? nil : ending
+    }
+}

@@ -36,7 +36,9 @@ struct InboxView: View {
                     LinksView(model: model, expanded: $model.homeLinksExpanded)
                         .frame(maxHeight: .infinity, alignment: .top)
                 } else {
-                    PageHeader(title: "Inicio") { HomePanelsMenu(workspace: model.homeWorkspace) }
+                    PageHeader(title: "Inicio") {
+                        HStack(spacing: 10) { LowSpaceNotice(model: model); HomePanelsMenu(workspace: model.homeWorkspace) }
+                    }
                     HomeColumns(model: model, workspace: model.homeWorkspace, width: geometry.size.width)
                 }
             }
@@ -55,10 +57,12 @@ struct InboxView: View {
         .onAppear { model.checkFinals(); model.saveAllHomeTarget = nil }
         .task { await model.checkConversationUpdates() }
         .task { await model.refreshMusic() }
+        .task { await model.loadInternalSpace() }
         .task { await lights.follow() }
         .task { await model.openHomeWorkspace() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !model.busy { Task { await model.refreshMusic() } }
+            Task { await model.loadInternalSpace() }
         }
         .onDisappear {
             model.conversationUpdateResult = ""
@@ -69,9 +73,35 @@ struct InboxView: View {
             Task { await model.homeWorkspace.flush() }
         }
         // «Commit…» from the Código panel (18 dic) opens the same sheet as the view.
-        .sheet(item: $model.codeCommit) { target in CodeCommitSheet(model: model, repo: target.repo) }
+        .skinSheet(item: $model.codeCommit) { target in CodeCommitSheet(model: model, repo: target.repo) }
         .skinSheet(item: $model.musicReview) {
             MusicBatchSheet(model: model, request: $0).windowNotices(model, visible: noticeSurface == .music)
+        }
+    }
+}
+
+extension Model {
+    /// One `statfs` when Inicio opens or nüün comes back to the front; an engine without it shows nothing.
+    func loadInternalSpace() async {
+        if let read = try? await oneShot("internal_space", [:]) { internalSpace = read }
+    }
+}
+
+/// This Mac's own disk below the threshold of Acumulados, with what frees it one click away. Quiet above it.
+struct LowSpaceNotice: View {
+    @Environment(\.creatorPalette) private var palette
+    @Bindable var model: Model
+    var body: some View {
+        let space = model.internalSpace
+        if space["almost_full"].bool {
+            Button { model.showAccumulations = true } label: {
+                Label("Esta Mac: \(bytesLabel(space["free_bytes"].double)) libres", systemImage: "internaldrive")
+                    .foregroundStyle(space["index_fits"].bool ? palette.warning : palette.danger).lineLimit(1).fixedSize()
+            }
+            .buttonStyle(.plain).font(.callout)
+            .help(space["index_fits"].bool
+                  ? Text("Quedan menos de \(bytesLabel(space["min_free_bytes"].double)). Abre Acumulados para ver qué se puede liberar.")
+                  : Text("Tan poco espacio que nüün ya no puede guardar el análisis de discos. Abre Acumulados para ver qué se puede liberar."))
         }
     }
 }

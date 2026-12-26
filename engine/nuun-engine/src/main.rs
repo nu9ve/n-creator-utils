@@ -149,7 +149,7 @@ const ORACLE_METHODS: [&str; 93] = [
     "volumes",
 ];
 /// Methods only this engine has (no oracle, so no shadow): `native` in `engine_info` when this platform answers them.
-const NATIVE: [&str; 75] = [
+const NATIVE: [&str; 77] = [
     "catalog_snapshots",
     "catalog_snapshot_verify",
     "catalog_snapshot_restore",
@@ -177,6 +177,7 @@ const NATIVE: [&str; 75] = [
     "suite_profiles",
     "suite_profiles_register",
     "storage_accumulations",
+    "internal_space",
     "storage_accumulations_scan",
     "storage_accumulations_settings",
     // C1: the person's git repos, read only and without network; the roots and loose repos in the catalog.
@@ -193,6 +194,8 @@ const NATIVE: [&str; 75] = [
     // C4: the uncommitted paths of a repo, and a commit of the picked ones.
     "code_project_changes",
     "code_project_commit",
+    // C5: one line in the repo's own .gitignore, for something git does not track yet.
+    "code_project_ignore",
     // P1b: this machine's repos as nu9ve-projects-snapshot/1 for the agent; read only over the repos, and only the
     // catalog is written (each repo's opaque id).
     "code_projects_snapshot",
@@ -384,6 +387,7 @@ fn writes_for(
         "code_project_push",
         "code_project_groups",
         "code_project_commit",
+        "code_project_ignore",
         // P1b: only the catalog, to keep each repo's opaque snapshot id.
         "code_projects_snapshot",
     ]);
@@ -548,7 +552,7 @@ fn write_backend(platform: Option<&dyn Backend>) -> Result<&dyn Backend> {
 }
 
 /// Reads that Python answers only through the one-shot `rpc` (not in `READ_METHODS`): `discover` walks a source.
-const ONCE_READS: [&str; 35] = [
+const ONCE_READS: [&str; 36] = [
     // What the paired Macs offer, through the suite agent (nu9ve-link-v1); nothing here is written.
     "remote_captures",
     // R3: an archive's catalog snapshots and the check of one (a private copy in the state folder).
@@ -562,6 +566,7 @@ const ONCE_READS: [&str; 35] = [
     "project_keys",
     "suite_profiles",
     "storage_accumulations",
+    "internal_space",
     "code_projects",
     "code_projects_accumulations",
     "code_project_changes",
@@ -734,6 +739,7 @@ impl Engine {
                 )
             }
             "storage_accumulations" => nuun_media::accumulations::read(&self.home()),
+            "internal_space" => nuun_media::accumulations::internal_space(&self.home()),
             "code_projects" => nuun_media::code_projects::inventory(&self.home(), &user_home()?),
             "code_projects_accumulations" => nuun_media::accumulations::by_repo(&self.home()),
             "code_projects_settings" => nuun_media::code_projects::settings(&self.home(), params),
@@ -743,6 +749,7 @@ impl Engine {
             "code_project_groups" => nuun_media::code_projects::groups(&self.home(), params),
             "code_project_changes" => nuun_media::code_projects::changes(params),
             "code_project_commit" => nuun_media::code_projects::commit(params),
+            "code_project_ignore" => nuun_media::code_projects::ignore(params),
             "code_projects_snapshot" => nuun_media::code_projects::snapshot(
                 &self.home(),
                 &user_home()?,

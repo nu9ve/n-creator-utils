@@ -18,6 +18,7 @@ pub mod code_projects;
 pub mod collection_release;
 pub mod conversations;
 pub mod coverage;
+pub mod day_projects;
 pub mod delivery;
 pub mod devices;
 #[cfg(any(target_os = "macos", windows))]

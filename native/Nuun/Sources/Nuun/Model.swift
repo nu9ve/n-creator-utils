@@ -34,6 +34,8 @@ struct DraftUnit: Identifiable, Equatable {
     var country = ""
     var suggestedProject = ""
     var suggestedCountry = ""
+    /// Said next to the suggestion when it comes from a Stalker session of that day, not from the file itself.
+    var suggestedNote = ""
     /// Device decided from the file's own EXIF (recipe or confirmed registry); empty when it still needs a choice.
     var deviceCategory = ""
     var deviceLabel = ""
@@ -324,6 +326,8 @@ enum OperationScope { case ingest, library, space, settings, source }
     var pendingCaptures: [JSONValue] = []
     /// «Capturas en la M4» (E2 of stalker-other-mac): what the paired Macs offer through the suite agent.
     var remoteCaptureDevices: [RemoteCaptureDevice] = []
+    /// `internal_space`: this Mac's own disk against the person's threshold.
+    var internalSpace: JSONValue = .null
     var remoteCaptureError = ""
     @ObservationIgnored var remoteCaptureTask: Task<Void, Never>?
     /// Three frames of each recording of another Mac, by `<device>/<session>`, and those already here (RemotePreview.swift).
@@ -1323,7 +1327,8 @@ enum OperationScope { case ingest, library, space, settings, source }
         do {
             try await Task.sleep(for: .milliseconds(150))
             let data = try await withTaskCancellationHandler {
-                try await reader.call("discover", ["source": .string(path), "source_kind": .string(sourceKind), "archive": .string(archive)])
+                try await reader.call("discover", ["source": .string(path), "source_kind": .string(sourceKind), "archive": .string(archive),
+                                                        "nearby_sessions": RemoteCaptures.nearby(remoteCaptureDevices)])
             } onCancel: { reader.cancel() }
             guard !Task.isCancelled, sourceKey == key, pendingReadID == readID else { return }
             let existing = Dictionary(uniqueKeysWithValues: units.map { ($0.id, $0) })
@@ -1338,6 +1343,13 @@ enum OperationScope { case ingest, library, space, settings, source }
                 unit.sessionID = value["session_id"].string
                 unit.suggestedProject = value["project_hint"]["name"].string
                 unit.suggestedCountry = value["project_hint"]["country"].string
+                // A card's clip has no project of its own: the one of the Stalker session of that hour, to accept.
+                let nearby = value["project_suggestion"]
+                if unit.suggestedProject.isEmpty, !nearby["name"].string.isEmpty {
+                    unit.suggestedProject = nearby["name"].string; unit.suggestedCountry = nearby["country"].string
+                    unit.suggestedNote = nearby["during"].bool ? String(localized: "Se grabó durante una sesión de Stalker de ese proyecto")
+                        : String(localized: "A \(Self.nearbyText(Int(nearby["minutes"].double))) de una sesión de Stalker de ese proyecto")
+                }
                 if existing[value["id"].string] == nil {
                     unit.project = value["tag"]["name"].string
                     unit.country = value["tag"]["country"].string
@@ -1509,6 +1521,35 @@ enum OperationScope { case ingest, library, space, settings, source }
         if plan != nil {
             plan = nil
             if !busy { message = String(localized: "Cambios pendientes · revisa el plan de nuevo") }
+        }
+    }
+
+    static func nearbyText(_ minutes: Int) -> String {
+        minutes < 60 ? String(localized: "\(max(1, minutes)) min") : String(localized: "\(minutes / 60) h")
+    }
+    /// The projects the card's clips seem to belong to by the Stalker sessions of their day, the one with more clips
+    /// first. Only what nobody named yet.
+    var daySuggestions: [(project: String, country: String, count: Int)] {
+        let open = units.filter { !$0.suggestedNote.isEmpty && $0.project.isEmpty && !$0.isSupport && !$0.isOther && !$0.discard }
+        return Dictionary(grouping: open, by: \.suggestedProject).map { ($0.key, $0.value[0].suggestedCountry, $0.value.count) }
+            .sorted { ($1.count, $0.project) < ($0.count, $1.project) }
+    }
+    /// One project for everything fills the common field, as typing it would; several go each to its clips.
+    func acceptDaySuggestions() {
+        let found = daySuggestions
+        let media = units.filter { !$0.isSupport && !$0.isOther && !$0.discard }
+        if let only = found.first, found.count == 1, only.count == media.count, project.isEmpty {
+            project = only.project
+            // The field beside it shows the change; the same country written «mx» or «MX» stays as it was.
+            if !only.country.isEmpty, only.country.lowercased() != country.lowercased() { country = only.country }
+            return
+        }
+        units = units.map { unit in
+            guard !unit.suggestedNote.isEmpty, unit.project.isEmpty, !unit.isSupport, !unit.isOther, !unit.discard else { return unit }
+            var named = unit
+            named.project = unit.suggestedProject
+            if named.country.isEmpty { named.country = unit.suggestedCountry }
+            return named
         }
     }
 

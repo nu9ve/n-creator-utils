@@ -9,6 +9,8 @@ import NuunCore
 struct AccountSpaceSettings: View {
     @Environment(\.creatorPalette) private var palette
     @Bindable var store: SuiteAccountStore
+    /// Two tabs of the page: the key with the devices waiting for it, or the notes that arrive.
+    let showsNotes: Bool
     @State private var recovering = false
     @State private var typed = ""
     @State private var rejecting: PendingDevice?
@@ -18,9 +20,12 @@ struct AccountSpaceSettings: View {
             if !store.spaceSupported {
                 Nu9veBanner(.info, message: String(localized: "El agente de esta Mac todavía no trae la llave de tus archivos ni las notas de otros dispositivos (hace falta la versión 0.12)."))
             } else if let space = store.space {
-                key(space)
-                if space.here == .ready { pending(space) }
-                if let sync = store.sync { feeds(sync) }
+                if showsNotes {
+                    if let sync = store.sync { feeds(sync) }
+                } else {
+                    if space.here == .ready { pending(space) }
+                    key(space)
+                }
             }
         }
         .confirmationDialog(rejecting.map { String(localized: "¿Rechazar «\($0.name)»?") } ?? "",

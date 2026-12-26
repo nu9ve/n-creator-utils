@@ -15,8 +15,7 @@ struct CatalogSnapshotsSettings: View {
     private var archives: [JSONValue] { model.volumes.filter { $0["role"].string == "archive" } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Respaldos del catálogo", systemImage: "clock.arrow.circlepath").font(palette.heading(.title3))
+        SettingsPage("Respaldos del catálogo", symbol: "clock.arrow.circlepath", id: "snapshots") { _ in
             Text("Copias completas del catálogo (proyectos, etiquetas, decisiones y journals) en el disco de respaldo. Se guardan las últimas \(number(listing["policy"]["keep_last"], 10)), una por día durante \(number(listing["policy"]["daily_days"], 30)) días y una por semana durante \(number(listing["policy"]["weekly_weeks"], 52)) semanas.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {

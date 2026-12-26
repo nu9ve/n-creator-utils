@@ -99,4 +99,12 @@ import Testing
         #expect(CodeRepoPiles(repo: .object(["path": .string("/c/other")]), accumulations: acc).isEmpty)
         #expect(CodeRepoPiles(repo: repo, accumulations: .null).oldBuildIDs.isEmpty)
     }
+
+    /// «Toda la carpeta…» of the commit sheet: every folder above a file, and the ending only when there is one.
+    @Test func whatGitignoreCanTakeFromAFile() {
+        #expect(CodeProjects.folders(of: ".cache/a/b.txt") == [".cache", ".cache/a"])
+        #expect(CodeProjects.folders(of: "solo.txt").isEmpty)
+        #expect(CodeProjects.ending(of: "a/b.tar.gz") == "gz")
+        #expect(CodeProjects.ending(of: ".env") == nil && CodeProjects.ending(of: "a.b/Makefile") == nil && CodeProjects.ending(of: "x.") == nil)
+    }
 }

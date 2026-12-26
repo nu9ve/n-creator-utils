@@ -387,6 +387,7 @@ import NuunCore
             "suite_device": json(#"{"state": "ok", "device": {"name": "Mac del estudio"}}"#), "suite_suggestions": .object(["suggestions": .array([])]),
             "conversations_status": .object([:]), "project_keys": .object([:]), "project_picks": .object(["projects": .array(projects)]),
             "suite_profiles": .object([:]), "save_all_review": .object([:]),
+            "internal_space": json(#"{"internal": true, "total_bytes": 494000000000, "free_bytes": 182000000000, "min_free_bytes": 21474836480, "almost_full": false, "index_fits": true}"#),
         ]
         return { method, params in
             if let answer = known[method] { return answer }

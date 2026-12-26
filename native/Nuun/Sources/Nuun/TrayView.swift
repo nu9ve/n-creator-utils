@@ -298,14 +298,11 @@ struct TrayFilterBar: View {
 
     @ViewBuilder private var kindPicker: some View {
         if !lockKind {
-            Picker("Tipo", selection: $store.filter.kind) {
-                Text("Todo").tag(String?.none)
-                ForEach(Tray.kinds, id: \.self) { kind in
-                    let count = store.page.kinds[kind] ?? 0
-                    Text(verbatim: count > 0 ? "\(TrayText.kinds(kind)) · \(count)" : TrayText.kinds(kind)).tag(Optional(kind))
-                }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            SkinTabs("Tipo", selection: $store.filter.kind,
+                     tabs: [SkinTab(String?.none, "Todo")] + Tray.kinds.map { kind in
+                         let count = store.page.kinds[kind] ?? 0
+                         return SkinTab(Optional(kind), text: Text(verbatim: TrayText.kinds(kind)), count: count > 0 ? count : nil)
+                     })
         }
     }
 
