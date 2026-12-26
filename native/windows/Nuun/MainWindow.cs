@@ -76,7 +76,7 @@ public sealed partial class MainWindow : Window
     {
         State = new AppState(DispatcherQueue);
         Title = "nüün";
-        AppWindow.SetIcon(IconPath());
+        ApplyIcon(this);
 
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -179,6 +179,13 @@ public sealed partial class MainWindow : Window
         return File.Exists(chosen) ? chosen : Path.Combine(AppContext.BaseDirectory, "Assets", "nuun.ico");
     }
 
+    /// <summary>The chosen icon on a window of nüün and on its taskbar button (nu9ve-icon-v1 §6).</summary>
+    public static void ApplyIcon(Window window)
+    {
+        if (!AppIcon.Apply(window, ThemeService.Current.Preferences.Icon, Path.Combine(AppContext.BaseDirectory, "Assets", "icons"), "nüün", Path.Combine(Storage.Root, "icons")))
+            window.AppWindow.SetIcon(IconPath());
+    }
+
     // ---------- Theme and bar ----------
 
     /// <summary>Macintosh or Windows 9x: nüün's row sits on the period caption (theme §8, «una sola fila»).</summary>
@@ -188,7 +195,7 @@ public sealed partial class MainWindow : Window
     {
         var theme = ThemeService.Current;
         WindowChrome.Apply(this, root);
-        AppWindow.SetIcon(IconPath());
+        ApplyIcon(this);
         var roles = theme.Roles;
         scanlines.Visibility = roles.Skin == ThemeSkin.Terminal && !theme.HighContrast ? Visibility.Visible : Visibility.Collapsed;
         // Terminal writes its name as a prompt, as on Mac; Narrador still reads «nüün».

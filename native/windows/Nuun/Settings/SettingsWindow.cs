@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow : Window
         this.shell = shell;
         section = Sections.Any(s => s.Id == AppPreferences.SettingsSection) ? AppPreferences.SettingsSection : "profiles";
         Title = Loc.T("Ajustes") + " · nüün";
-        AppWindow.SetIcon(MainWindow.IconPath());
+        MainWindow.ApplyIcon(this);
         ExtendsContentIntoTitleBar = true;
 
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -144,7 +144,7 @@ public sealed partial class SettingsWindow : Window
     {
         var theme = ThemeService.Current;
         WindowChrome.Apply(this, root);
-        AppWindow.SetIcon(MainWindow.IconPath());
+        MainWindow.ApplyIcon(this);
         root.Background = theme.Brush("backdrop");
         sidebarHost.Background = theme.Brush("surface");
         sidebarHost.BorderBrush = theme.Brush("line");

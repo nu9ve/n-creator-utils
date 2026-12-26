@@ -9,7 +9,7 @@ Cliente WinUI 3 de nüün, que se está igualando con la app de Mac por fases ([
 | `Nu9ve.Core`, `Nu9ve.WinUI` | La base de Windows de la suite, desde la copia fijada en [`vendor/nu9ve-core/windows`](../../vendor/nu9ve-core/windows). No se edita aquí: el cambio va a `nu9ve/core` y se sincroniza. Compila en `vendor/.nu9ve-core-build/` | Windows App SDK |
 | `Nuun.Core` | Lo propio de nüün sin WinUI, y por eso probable: identidad de tema (`Theme/NuunTheme.cs`), transporte con `rpc-serve` y trabajadores `rpc` (`Engine/`), catálogo de atajos y modos de ventana (`Shell/`), lógica de Ingreso (`Ingest/`), de «Poner al día» (`CatchUp/`) y de Biblioteca (`Library/`), y la maqueta (`Fixtures/`) | `Nu9ve.Core` |
 | `Nuun` | La ventana (`MainWindow`), sus páginas (`Pages/`: Inicio, Ingreso, el recorrido de «Poner al día» en `FlowRun/`, Flujos, Biblioteca, Acerca de), Ajustes en su propia ventana (`Settings/`), las piezas comunes (`Ui/`) y lo del sistema (`Platform/`: área de notificación, avisos, barra de tareas, sonidos, `nuun://`) | todo lo anterior |
-| `Nuun.Setup` | `NuunSetup.exe`: instalador con identidad (forma de SD, skins, `PackageManager`, `--package`, `--quiet`) | `Nu9ve.WinUI`, `Nuun.Core` |
+| `Nuun.Setup` | `NuunSetup.exe`: el instalador, un solo archivo con el paquete dentro; la escena es un tablero de andén, en dos estilos | `Nu9ve.Stage`, `Nuun.Core` |
 | `Nuun.Core.Tests` | La identidad de tema, atajos, ventana, transporte, maqueta y el contrato con el motor de Rust, incluido el ingreso de una carpeta temporal con pausa y reanudación. Las de contrato se omiten sin `nuun-engine.exe`. La matriz de contraste, los vectores y el instalador se prueban en `nu9ve/core` | `Nuun.Core` |
 | `Package` | Plantilla del manifiesto MSIX (`app.nu9ve.media`, la misma identidad que en Mac) | — |
 
@@ -124,45 +124,36 @@ CI: el job manual `windows-client` de [checks](../../.github/workflows/checks.ym
 powershell -File scripts\windows\release.ps1
 ```
 
-Corre `package-msix.ps1 -Sign -Setup` y arma `dist\windows\release\nuun-<versión>-windows-x64\` (y su `.zip` con `.sha256`), como el `windows-release` de curado:
-- `Setup\NuunSetup.exe`: con doble clic instala el `.msix` de la carpeta de arriba, sin `--package`;
-- `nuun-<versión>-x64.msix`, firmado con el certificado de desarrollo;
-- `nu9ve-dev.cer`: si Windows no confía en él, el Setup ofrece «Confiar en nu9ve e instalar», con un solo permiso de administrador (UAC). Nunca corre como administrador por su cuenta;
-- `LEEME.txt` y `SHA256SUMS.txt`.
-
-No publica nada: subirlo a GitHub Releases es otro paso, a mano. Con `-SkipPackage` sólo vuelve a armar la carpeta.
+Corre `package-msix.ps1` y deja en `dist\windows\release` lo que alguien bajaría: `NuunSetup-<versión>-windows-x64.exe`, un solo archivo con el paquete dentro, su `.sha256` y el manifiesto `nuun-<versión>-windows.json`. No publica nada: subirlo es otro paso, a mano. Con `-SkipPackage` toma el último paquete.
 
 Por partes:
 
 ```powershell
 powershell -File scripts\windows\package-msix.ps1 -NoSign
-powershell -File scripts\windows\package-msix.ps1 -Sign -Setup
-dist\windows\setup\NuunSetup.exe --package dist\windows\nuun-<versión>-x64.msix
+powershell -File scripts\windows\package-msix.ps1
 ```
 
-`package-msix.ps1` hace esto:
-1. Compila el motor (`cargo --release`) y publica el cliente en `dist\windows\stage`.
-2. Llena el manifiesto: identidad, protocolo `nuun://` y avisos con activación COM.
-3. Arma el MSIX con el `makeappx` del Windows SDK más nuevo que encuentre.
+`package-msix.ps1` genera los íconos, compila el motor (`cargo --release`) y le pasa el resto al [script común de la suite](../../vendor/nu9ve-core/scripts/windows/package-msix.ps1): publica el cliente en `dist\windows\stage`, llena el manifiesto, registra los logos, arma el MSIX, lo firma y pega el paquete al final de `dist\windows\setup\NuunSetup.exe`.
+- **Versión:** `<Version de Directory.Build.props>.<revisión>`. La revisión sólo sube, también sobre la que esté instalada: Windows no instala encima la misma versión ni una menor.
+- **Firma:** con el certificado de desarrollo de la suite, `CN=nu9ve dev (local)`, que crea en `CurrentUser\My` si falta. `-NoSign` sólo valida el manifiesto, en `dist\windows\unsigned`, y no hace Setup.
+- **Para repetir más rápido:** `-SkipEngine` usa el motor ya compilado y `-SkipBuild`, todo `dist\windows\stage`.
 
-Detalles:
-- **Versión:** `<Version de Directory.Build.props>.<revisión>`. La revisión sólo sube: la última queda en `dist\windows\last-revision.txt`, y un `-Revision` menor o igual se rechaza, porque Windows no instala encima la misma versión ni una menor.
-- **Firma:** `-NoSign` sólo valida el paquete. `-Sign` firma con el certificado de desarrollo `CN=nu9ve dev (local)`: lo crea en `CurrentUser\My` si falta y deja su parte pública en `dist\windows\nu9ve-dev.cer`.
-- **Setup:** `-Setup` publica también `NuunSetup.exe` en `dist\windows\setup`.
+**El Setup.** La ventana, las páginas, el sonido y la instalación son de la suite (`vendor/nu9ve-core/windows/Nu9ve.Stage`); aquí están la escena, los textos y el arte:
+- **El tablero** (`BoardScene.cs`): Ingreso, Flujos y Biblioteca pasan de «En andén» a «Listo» con el porcentaje real. Son las partes de nüün, no pasos de Windows.
+- **Dos estilos:** Moderno y Cartel. El que se elige queda como ícono de la app (Bender u Original) en `theme.json`; lo demás del tema no se toca.
+- **Si nüün está abierto**, espera a que se cierre y nunca lo cierra: puede estar copiando (`RunningNuun.cs`).
+- **Si Windows no conoce el certificado**, ofrece confiar en él con un solo permiso de administrador. A mano, como administrador: `scripts\windows\trust-dev-cert.ps1`; `-Remove` lo quita.
+- **Sin paquete dentro**, o con `--demo`, es una demostración rotulada que no escribe nada. Con `--quiet` instala sin ventana y devuelve un código de salida.
+- **Sus textos están sólo en español.** El anterior seguía el idioma de Windows; `Nu9ve.Stage` todavía no.
 
-Confiar en el certificado es otro paso, una sola vez y como administrador:
+El arte y la música salen de `Nuun.Setup/Arte`, que no se empaqueta (hacen falta bun, ffmpeg y Edge):
 
-```powershell
-powershell -File scripts\windows\trust-dev-cert.ps1
+```sh
+bun native/windows/Nuun.Setup/Arte/exporta.js
+bun native/windows/Nuun.Setup/Arte/musica.js
 ```
 
-Lo agrega a `LocalMachine\TrustedPeople`; `-Remove` lo quita. El Setup explica con ese mismo comando el error de un certificado sin confianza.
-
-El Setup:
-- sin `--package` es una demostración rotulada;
-- con `--package <msix>` instala de verdad con `PackageManager`, con progreso real y cancelable;
-- con `--quiet` instala sin ventana y devuelve los códigos 0/1/2/3;
-- «Abrir nüün» abre la app por su protocolo.
+`exporta.js` guarda por capas el dibujo de `tablero.html`. `musica.js` sintetiza la música y los efectos, sin muestras; si cambia el tempo, cámbialo también en `NuunSetup.cs`.
 
 Instala tú, desde el Explorador o tu terminal: una app agente empaquetada como MSIX virtualiza lo que sus procesos hijos escriben en `AppData` (lección de curado).
 
@@ -172,7 +163,7 @@ Instala tú, desde el Explorador o tu terminal: una app agente empaquetada como 
 py -3 -I vendor/nu9ve-core/brand/scripts/make-icons.py nuun --out build/icons
 ```
 
-Con `-Icons` se toma la carpeta de otra máquina. Sin ellos, el paquete sale igual con el ícono del ejecutable y el script lo avisa. Los mosaicos de Inicio (`Assets\Square*.png`, `StoreLogo.png`, `nuun.ico`) salen de `scripts\windows\make-icons.ps1`, sin dependencias.
+Los mosaicos de Inicio y la barra de tareas del paquete salen del mismo generador (`build\icons\nuun\bender\msix`). Los de `Assets` y `nuun.ico`, de `scripts\windows\make-icons.ps1`, quedan para compilar sin Python.
 
 ## Límites
 

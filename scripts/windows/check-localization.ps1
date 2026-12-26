@@ -1,7 +1,7 @@
 # English coverage of the Windows client, the Windows twin of scripts/check_localization.py (Mac). No dependencies:
 # Windows PowerShell 5.1 or PowerShell 7, nothing to build.
 #
-# 1. Every key that goes through Nuun.Core.Localization.Loc in native/windows/Nuun, Nuun.Core and Nuun.Setup
+# 1. Every key that goes through Nuun.Core.Localization.Loc in native/windows/Nuun and Nuun.Core
 #    (Loc.T("..."), Loc.F("...", ...), Loc.Count(n, "...", "...")) must be in a table: Windows' own
 #    native/windows/Nuun.Core/Localization/en*.strings, or the Mac's native/Nuun/Localization/en.lproj/Localizable.strings
 #    with its %@ / %lld / %2$@ read as {0}, {1}... (the same conversion as Loc.FromApple).
@@ -79,7 +79,7 @@ foreach ($file in Get-ChildItem (Join-Path $windows 'Nuun.Core\Localization') -F
 
 # ----- The sources -----
 
-$sources = foreach ($project in 'Nuun', 'Nuun.Core', 'Nuun.Setup') {
+$sources = foreach ($project in 'Nuun', 'Nuun.Core') {
     $folder = Join-Path $windows $project
     if (Test-Path $folder) {
         Get-ChildItem $folder -Recurse -Filter '*.cs' |
@@ -167,7 +167,7 @@ foreach ($source in $sources) {
                 $value = $m.Groups[1].Value
                 # Only text with words: not empty, not a glyph, not the brand alone.
                 if ($value -notmatch '\p{L}{2}' -or $value -ceq 'n' + [char]0x00FC + [char]0x00FC + 'n') { continue }
-                $unwrapped.Add([pscustomobject]@{ Where = '{0}:{1}' -f $relative, ($n + 1); Text = $value })
+                $unwrapped.Add([pscustomobject]@{ Where = ('{0}:{1}' -f $relative, ($n + 1)); Text = $value })
             }
         }
     }

@@ -69,8 +69,9 @@ foreach ($skin in $Skins) {
             if ($Compact) { $name += '-compact' }
             $file = Join-Path $Out "$skin-$name.png"
             if ($page -eq 'settings') {
-                # Ajustes opens over the main window at its own size (760x600): only that window, untouched.
-                & $capture -ProcessId $process.Id -Out $file -Title 'Ajustes' | Out-Null
+                # Ajustes opens over the main window at its own size (760x600): only that window, untouched. Its title is
+                # the only one with a middle dot, in any language.
+                & $capture -ProcessId $process.Id -Out $file -Title ([string][char]0xB7) | Out-Null
             }
             elseif ($Compact) { & $capture -ProcessId $process.Id -Out $file | Out-Null }
             else { & $capture -ProcessId $process.Id -Out $file -Width $Width -Height $Height | Out-Null }

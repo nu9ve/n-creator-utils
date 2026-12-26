@@ -212,7 +212,7 @@ Línea base del 18 dic por la mañana. Lo que cambió desde entonces está en el
 | Acerca de | Ventana del core | Página que siempre dice «· maqueta». |
 | Sistema | Ícono en la barra de menús, avisos, sonidos, montaje de SD, FSEvents y `nuun://` | Instancia única y atajos. Sin bandeja, avisos, sonidos, detección de montaje ni vigilancia de Stalker. |
 | Transporte | `rpc-serve` para leer y `rpc` por escritura | Igual, pero con la rama de Python todavía primera, el evento `NUUN_CANCEL_EVENT` sin Job Object y el `OneShotWorker` del core sin usar. |
-| Paquete | Instalación de desarrollo | MSIX sin firmar y un Setup probado sólo en demostración. `Installer.cs` cita `scripts\windows\trust-dev-cert.ps1`, que no existe. |
+| Paquete | Instalación de desarrollo | MSIX firmado con el certificado de desarrollo y `NuunSetup.exe`, un solo archivo con el paquete dentro ([README](../../native/windows/README.md#paquete-y-setup)). Falta instalarlo. |
 
 **Lo visual que ya coincide.** Los radios, los roles, los skins, la derivación de color y los presets salen de la misma base (`Nu9ve.Core`). Lo que falta es usarlos igual:
 - Los tokens `Space4…Space32` existen y ninguna página los usa.
@@ -275,8 +275,7 @@ Cada fase cierra con su criterio. Ninguna toca media real: pruebas en raíces te
 
    Ya estaba en el PLAN como «`OneShotWorker`».
 6. **Al core**, como nota para su sesión:
-   - la fila de nüün en `windows-app-v1` §0 y en la guía §1 sigue diciendo Python o maqueta;
-   - falta `trust-dev-cert.ps1`.
+   - la fila de nüün en `windows-app-v1` §0 y en la guía §1 sigue diciendo Python o maqueta.
 
 ### W1 · Shell y sistema visual uno a uno
 
@@ -403,7 +402,7 @@ Una está tomada, otra quedó atrás por los hechos y cuatro siguen abiertas. La
 ## 9. Para la sesión del core
 
 - `windows-app-v1` §0 y la guía §1 todavía describen nüün en Windows como maqueta con Python.
-- `trust-dev-cert.ps1` ya existe aquí (`scripts/windows`, lote 2) y `Installer.cs` lo cita con su comando. Si el core quiere uno común para la suite, éste sirve de punto de partida.
+- `trust-dev-cert.ps1` llama al del core; `NuunSetup.exe` ofrece lo mismo sin abrir PowerShell.
 - Las piezas de `Nuun/Ui` y la regla de letras Alt (`Nuun/Ui/AccessKeys.cs`) convienen en `Nu9ve.WinUI`, para que las demás apps de Windows no las copien.
 - El agente necesita un servidor en named pipe, su instalación en Windows y MIDI en Windows (§4) para que W6 sea posible.
 - Las piezas visuales de W1.4 que la Mac ya tiene en el core (`Nu9veSection`, `Nu9veBanner`, `SkinCard`) convienen como par en `Nu9ve.WinUI`, no como copia en nüün.

@@ -52,7 +52,7 @@ native/Nuun → WindowRoot (3 modes) / Model / JSON bridge / FSEvents
 nuun-media settings.rs → creative profile registry; planner freezes profile_routes
 engine/crates/nuun-recipe → devices, card families, categories, mission flows as data (frozen per plan)
 manager/file.py → legacy-save + existing downloads/stems
-native/windows → Windows maqueta (WinUI 3): Nuun.Core (rpc, fixtures, NuunTheme), Nuun, Nuun.Setup; la base Nu9ve.Core + Nu9ve.WinUI viene de vendor/nu9ve-core/windows
+native/windows → Windows maqueta (WinUI 3): Nuun.Core (rpc, fixtures, NuunTheme), Nuun, Nuun.Setup (el tablero de andén); la base Nu9ve.Core + Nu9ve.WinUI + Nu9ve.Stage viene de vendor/nu9ve-core/windows
 engine → Rust engine (adopted 2026-11-09, the only one since 2026-11-29): ported method by method from the deleted media/cli.py
 ```
 
