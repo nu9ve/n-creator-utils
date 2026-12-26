@@ -83,7 +83,7 @@ fn only_app_state_files_are_listed() {
 fn every_state_file_gets_its_problem() {
     let root = examples();
     let records = cases(&root, "records");
-    assert_eq!(records.len(), 36);
+    assert_eq!(records.len(), 39);
     for case in records {
         let file = case["file"].as_str().unwrap();
         let found = problem(file, &bytes(case));

@@ -115,7 +115,7 @@ Con `deleted: true`, la versión **debe** llevar `title: null`, `text: null` y `
 `{"role", "path", "sha256", "bytes"}`:
 
 - `role`: `^[a-z][a-z0-9_]{0,31}$` (`audio`, `transcript`, `image`).
-- `path`: ruta **absoluta** de hasta 4096 bytes (`/…` en macOS y Android, `X:\…` en Windows), sin segmentos `.` ni `..`. El archivo vive donde lo guarda su app; si lo mueve, escribe otra versión.
+- `path`: ruta **absoluta** de hasta 4096 bytes (`/…` en macOS y Android, `X:\…` o `\\servidor\recurso\…` en Windows; nunca una ruta de dispositivo, `\\?\…`), sin segmentos `.` ni `..`. El archivo vive donde lo guarda su app; si lo mueve, escribe otra versión.
 - `sha256`: 64 caracteres hexadecimales en minúsculas, o `null` mientras no se calcula.
 - `bytes`: entero ≥ 0, o `null`.
 
@@ -285,5 +285,7 @@ Con una cabeza válida y el `seq_applied` de su `replica.json` (0 sin réplica):
 - Al reconstruir, primero van las versiones de la base, por `id`, y después las de los lotes y `tail`.
 
 ## Cambios
+
+- **2026-12-24:** `files[].path` admite la carpeta de red de Windows (§2.3), para una biblioteca en un servidor. Un lector anterior toma esa versión como inválida (`bad_files`).
 
 Un tipo nuevo, un campo opcional nuevo o un `rel` nuevo es una versión menor, con los ejemplos al día en su commit. Cambiar el significado de un campo, de §4 o de §5 es `nu9ve-items/2`.

@@ -30,8 +30,8 @@ public sealed record EnginePipeEndpoint(string Pipe, uint Pid, ulong? ProcessSta
             : null;
 
     /// <summary>
-    /// <c>{"pipe": "\\.\pipe\&lt;prefix&gt;&lt;hex&gt;", "pid": n}</c>: the name must be <paramref name="namePrefix"/>
-    /// followed by 16 to 64 lowercase hex digits, the unpredictable part §9 asks for. Null when it is not that.
+    /// <c>{"pipe": "\\.\pipe\&lt;prefix&gt;&lt;hex&gt;", "pid": n, "process_start_us": n}</c>: the name must be <paramref name="namePrefix"/>
+    /// followed by 16 to 64 lowercase hex digits, the unpredictable part §9 asks for. The start time is optional: with it, a pid the system gave to another process is told apart (registry §4). Null when it is not that.
     /// </summary>
     public static EnginePipeEndpoint? FromEndpointFile(ReadOnlyMemory<byte> utf8, string namePrefix)
     {
@@ -50,7 +50,13 @@ public sealed record EnginePipeEndpoint(string Pipe, uint Pid, ulong? ProcessSta
             if (!name.StartsWith(head, StringComparison.Ordinal) || !IsPipeName(name)) return null;
             var random = name[head.Length..];
             if (random.Length is < 16 or > 64 || !random.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'))) return null;
-            return new EnginePipeEndpoint(name, processId);
+            ulong? start = null;
+            if (root.TryGetProperty("process_start_us", out var started) && started.ValueKind != JsonValueKind.Null)
+            {
+                if (started.ValueKind != JsonValueKind.Number || !started.TryGetUInt64(out var us) || us is 0 or > EngineRegistryRecord.MaxSafe) return null;
+                start = us;
+            }
+            return new EnginePipeEndpoint(name, processId, start);
         }
         catch (JsonException)
         {

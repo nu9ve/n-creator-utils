@@ -191,18 +191,26 @@ public final class ShellWindow: NSWindow {
         invalidateShadow()
     }
 
-    /// Without a title bar AppKit offers no resizable edges, so an overlay provides them.
+    /// Without a title bar AppKit offers no resizable edges, so an overlay provides them. It sits beside the
+    /// content, over it: SwiftUI's hosting view does not support subviews of others. AppKit swaps the view around
+    /// the content when `.titled` comes or goes and leaves the overlay in the old one, so it is placed again
+    /// every time the window becomes square.
     private func updateResizeOverlay() {
-        guard let contentView else { return }
-        let isNeeded = usesSquareCorners && isUserResizable
-        if isNeeded, resizeOverlay == nil {
-            let overlay = ShellWindowResizeOverlay(frame: contentView.bounds)
-            overlay.autoresizingMask = [.width, .height]
-            contentView.addSubview(overlay)
-            resizeOverlay = overlay
+        guard let contentView, let frameView = contentView.superview else { return }
+        guard usesSquareCorners, isUserResizable else {
+            resizeOverlay?.removeFromSuperview()
+            resizeOverlay = nil
+            invalidateCursorRects(for: contentView)
+            return
         }
-        resizeOverlay?.isHidden = !isNeeded
-        invalidateCursorRects(for: resizeOverlay ?? contentView)
+        let overlay = resizeOverlay ?? ShellWindowResizeOverlay(frame: contentView.frame)
+        resizeOverlay = overlay
+        if overlay.superview !== frameView {
+            overlay.frame = contentView.frame
+            overlay.autoresizingMask = [.width, .height]
+            frameView.addSubview(overlay, positioned: .above, relativeTo: contentView)
+        }
+        invalidateCursorRects(for: overlay)
     }
 }
 

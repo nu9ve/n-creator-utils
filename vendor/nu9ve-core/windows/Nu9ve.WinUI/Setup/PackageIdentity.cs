@@ -17,13 +17,24 @@ public sealed record PackageIdentity(string Name, string Version, string Publish
     {
         try
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var file = File.OpenRead(path);
+            return Read(file);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The same, from an .msix that is not a file of its own.</summary>
+    public static PackageIdentity? Read(Stream msix)
+    {
+        try
+        {
+            using var zip = new ZipArchive(msix, ZipArchiveMode.Read, leaveOpen: true);
             var entry = zip.GetEntry("AppxManifest.xml");
             if (entry is null) return null;
             using var stream = entry.Open();
-            return FromManifest(XDocument.Load(stream), new FileInfo(path).Length);
+            return FromManifest(XDocument.Load(stream), msix.Length);
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or XmlException) { return null; }
+        catch (Exception error) when (error is IOException or InvalidDataException or XmlException) { return null; }
     }
 
     /// <summary>The <c>Identity</c> element of a manifest, whatever its namespace; null without one.</summary>

@@ -77,10 +77,10 @@ Cómo firma cada app de Mac hoy (releído el 2026-12-14):
 | kyu | `nu9ve_sign.py` en `package-app.sh` | `KYU_SIGN_IDENTITY` | No | Sí | No |
 | jiu | `nu9ve_sign.py` en `package-app.sh` | `JIU_SIGN_IDENTITY` | No | Sí | No |
 | neuf | `nu9ve_sign.py` en `install.sh` | — (`NU9VE_SIGN_IDENTITY`) | No | No | No |
-| curado | `nu9ve_sign.py` en `sign-local.ts` (Tauri) | `CURADO_SIGNING_IDENTITY` | No | No | No en la Mac; Windows tiene el suyo |
+| curado | `nu9ve_sign.py` en `sign-local.ts` (Tauri) | `CURADO_SIGNING_IDENTITY` | `Contents/Helpers/nu9ve` | Sí, con `Nu9veBuildID` | `bun run desktop:release` sobre `nu9ve_sign.py release`, publicada con `nu9ve_release.py`; Windows tiene el suyo |
 | Fractos | Xcode, firma manual con Apple Development | — | No | Sí | No |
 
-Ninguna tiene todavía Developer ID. Las dos que traen el agente no lo ofrecen al primer uso todavía (sólo en Ajustes), y lo ponen en carpetas distintas.
+Sólo curado se ha publicado con Developer ID. De las tres que traen el agente, cada una en una carpeta distinta, curado lo ofrece al primer uso; Stalker y nüün, sólo en Ajustes.
 
 ### 2.2 Publicar una release
 
@@ -108,9 +108,9 @@ Una release es la `.app` que la persona descarga: firmada con Developer ID, nota
        --inner Contents/Helpers/app-engine --inner Contents/MacOS/nu9ve \
        --team-requirement Contents/MacOS/nu9ve --entitlements packaging/App.entitlements
    ```
-   Elige la única «Developer ID Application» del llavero si la app no pasa `--identity`, y se niega con ad hoc. Firma con sello de tiempo, notariza y engrapa la app; la empaqueta en `App-<versión>.dmg` con un enlace a Aplicaciones, firma ese `.dmg`, lo notariza y lo engrapa también (es lo que se descarga). Con `--format zip`, un `.zip` de `ditto` de la app engrapada. Al lado deja `App-<versión>.dmg.sha256` y, al final, el manifiesto `<producto>-<versión>.json`.
+   Elige la única «Developer ID Application» del llavero si la app no pasa `--identity`, y se niega con ad hoc. Firma con sello de tiempo, notariza y engrapa la app; la empaqueta en `App-<versión>.dmg` con un enlace a Aplicaciones, firma ese `.dmg`, lo notariza y lo engrapa también (es lo que se descarga). Con `--format zip`, un `.zip` de `ditto` de la app engrapada. Al lado deja `App-<versión>.dmg.sha256` y, al final, el manifiesto `<producto>-<versión>-macos.json`.
 4. **Probar la descarga** en otra cuenta o Mac: abrir el `.dmg`, arrastrar la app y abrirla sin aviso de Gatekeeper.
-5. **Subir el archivo, su `sha256` y el manifiesto** al sitio de descargas, y anotar la release en la bitácora de la app.
+5. **Subir el archivo, su `sha256` y el manifiesto** ([abajo](#publicar-una-app-abierta)), y anotar la release en la bitácora de la app.
 
 Nunca sobrescribe: si en `--out` ya está esa versión (el archivo, su `sha256` o el manifiesto), se niega antes de firmar. Las releases anteriores se quedan donde estaban; `--out` vive fuera de git (`releases/` en el `.gitignore` de la app). Si algo falla al empaquetar o notarizar el `.dmg`, lo borra y no escribe el manifiesto: un manifiesto presente quiere decir una release completa.
 
@@ -126,10 +126,13 @@ El manifiesto:
   "build_date": "2026-12-14",
   "built_at": "2026-12-14T09:30:00Z",
   "build_id": "abc1234",
+  "platform": "macos",
+  "arch": "arm64",
   "minimum_system": "14.0",
   "file": "App-1.2.0.dmg",
   "size": 48123904,
   "sha256": "…",
+  "signature": "public",
   "notarized": true
 }
 ```
@@ -137,7 +140,44 @@ El manifiesto:
 - `product` es la clave del producto con que se emiten sus licencias (minúsculas, cifras y guiones).
 - `build_date` es el día de `Nu9veBuildDate`, `AAAA-MM-DD`: una licencia cubre esta build si su `updates_until` es ese día o posterior. La página de descargas lo usa para decir qué licencias la abren.
 - `built_at` y `build_id` son los de `Info.plist` sin tocar; `build_id` y `minimum_system` son `null` si la app no los trae.
+- `platform` es `macos` o `windows`, y `arch`, `arm64`, `x64` o `universal` (en la Mac, leída del ejecutable).
+- `signature` es `public` (Developer ID, o una autoridad que Windows reconoce), `development` (un certificado propio) o `none`. `notarized` es sólo de la Mac.
 - `manifest` sube si un campo cambia de sentido; uno nuevo no lo sube.
+
+**En Windows,** el `release.ps1` común deja `<App>Setup-<versión>-windows-x64.exe`, el Setup con el paquete dentro, o `<App>-<versión>-windows-x64.zip` si el Setup de la app es una carpeta, con su `sha256` y su manifiesto ([scripts de Windows](../windows/README.md#scripts-de-windows-scriptswindows)). La versión es la de la Mac: la cuarta cifra del MSIX sólo va en `build`. Una app con otro instalador escribe los dos con `nu9ve_release.py windows <archivo> --product app --version 1.2.0 --signature …`.
+
+#### La ventana del `.dmg`
+
+Sin más, el `.dmg` abre una ventana blanca con la app y Aplicaciones. Con `--window <carpeta>`, `release` le pone la imagen de la app: es lo que en la Mac corresponde al Setup con identidad de Windows ([`Nu9ve.Stage`](../windows/README.md#escena-de-un-setup-nu9vestage)). macOS sólo admite ahí una imagen quieta y los dos íconos: sin animación, música ni botones, así que la identidad va en el dibujo.
+
+La carpeta lleva `window.json` y su PNG al doble de tamaño; [`nu9ve_dmg.py`](../scripts/nu9ve_dmg.py) dice los campos. La app fija ese script junto a `nu9ve_sign.py`.
+
+- **Los dos lugares se entienden solos:** dónde está la app, dónde se suelta y el camino entre los dos, con una línea que lo diga.
+- **Los nombres los escribe el Finder,** en negro o en blanco según la apariencia de la persona. Debajo de cada uno va un tono medio liso; se niega por debajo de 3:1 con cualquiera de los dos.
+- **Nada importante en los últimos 64 puntos:** quien tiene visibles las barras de pestañas y de estado del Finder no los ve.
+- **El dibujo sale de un script** de la app, con sus colores y su letra, como los íconos.
+
+Para verla sin firmar ni notarizar: `nu9ve_dmg.py App.app prueba.dmg --window carpeta`. No abre el Finder ni pide permisos.
+
+#### Publicar una app abierta
+
+Sus releases viven en GitHub, en su repo público, con el tag `v<versión>`. Las sube [`nu9ve_release.py`](../scripts/nu9ve_release.py) con `gh`, que cada máquina deja con sesión una vez (`gh auth login`, a mano). Cada máquina construye desde el mismo commit, ya subido, y suma lo suyo a un solo borrador, que nadie más ve:
+
+```bash
+python3 -I vendor/nu9ve-core/scripts/nu9ve_release.py upload --repo owner/app releases/app-1.2.0-macos.json --notes-file notas.md
+```
+
+En el PC es lo mismo con `py -3 -I` y el manifiesto de `dist\windows\release\`. Después, en la Mac, `check` baja lo que GitHub guarda y lo comprueba, y `publish` hace lo mismo y lo vuelve público:
+
+```bash
+python3 -I vendor/nu9ve-core/scripts/nu9ve_release.py publish --repo owner/app --version 1.2.0 --platform macos --platform windows
+```
+
+- Se nombran las plataformas que debe traer, ni una más ni una menos: así no sale una a medias por olvido.
+- Se niega si el repo es privado, si faltan notas, si un archivo no es el de su manifiesto, si la build es de otro commit, si Gatekeeper no acepta el de la Mac o si el de Windows no lleva firma pública.
+- Una release ya pública sólo recibe otra plataforma con `upload --published`, porque sus archivos quedan públicos al momento. Un archivo que ya está no se cambia sin `--replace`.
+
+Publicar es un paso aparte y siempre a pedido de quien publica la app. Una app de pago no pasa por aquí.
 
 ## 3. El gate local
 
@@ -189,7 +229,7 @@ Releído en los repos el 2026-11-28. Cada práctica, con quién ya la tiene; la 
 | `vendor/nu9ve-core/** -text` en `.gitattributes` ([README](../README.md#cómo-lo-usa-una-app)) | neuf; nüün y curado fuerzan LF en todo el repo | Clipper, kyu, SoundBender, Stalker y Fractos; nove pasa de `text eol=lf` a `-text` |
 | Un gate local de un comando que corre `--check` (§3) | kyu y SoundBender (`scripts/validate.sh`), Stalker (`scripts/check.sh`), Fractos (`scripts/verify-packages.sh`) | Clipper, nove y nüün (está en su CI, no en un script); neuf (lo corre al construir); curado (repartido en varios comandos) |
 | Firmar con `scripts/nu9ve_sign.py` (§2.1) | SoundBender, Stalker, nüün, nove, kyu, jiu, neuf y curado | Fractos (firma con Xcode) |
-| Publicar con `nu9ve_sign.py release` y estampar `Nu9veBuildDate` (§2.2) | SoundBender (lista, sin publicar: espera el Developer ID); la fecha, también Stalker, nüün, kyu, jiu y Fractos | Las demás |
+| Publicar con `nu9ve_sign.py release` y estampar `Nu9veBuildDate` (§2.2) | curado; SoundBender (lista, sin publicar); la fecha, también Stalker, nüün, kyu, jiu y Fractos | Las demás |
 | Guardar la build anterior al instalar (§2) | nüün, Fractos | kyu (la borra), Stalker (copia encima), nove (a mano), Clipper (sin instalador) |
 | QA por `<APP>_QA_ROOT` (§1) | nüün, nove, Stalker, neuf | curado (sólo propuesto), kyu (un argumento), Clipper (raíces sueltas), Fractos (`MAC_QA_*`); SoundBender usa el nombre viejo `SOUNDSHOP_` |
 | Comprobar que no falte ninguna cadena traducida (`scripts/check_localization.py`) | nüün | curado, nove y SoundBender, que tienen interfaz en dos idiomas |
@@ -226,7 +266,7 @@ Lo que aprendió nüün en E2 (efectos en el controlador (documento retirado)) a
 - **Al salir, apagar y esperar antes del `bye`.** Acciones a `off`, efectos fuera, unos 350 ms y `bye`: `SurfaceClient.leave(after:then:)` de `Nu9veSurface`, o `Client::leave(LEAVE_DELAY)` de [`nu9ve-surface`](../rust/nu9ve-surface/README.md) en Rust. En `applicationShouldTerminate`, `surface.leave { NSApp.reply(toApplicationShouldTerminate: true) }` y `return .terminateLater`. Desde la 0.5.1 el agente también apaga el aparato al irse la última app, pero así la app no depende de eso y otra app que siga conectada no hereda sus luces.
 - **La ventana cerrada, minimizada u oculta cuenta como «fuera» si sin ventana las acciones no sirven** (nüün). La app apaga lo suyo (`off` y `stopAllEffects`) y lo vuelve a poner al volver. Escuchar `NSWindow.willCloseNotification`, `didMiniaturizeNotification` y `didDeminiaturizeNotification`, y `NSApplication.didHideNotification` y `didUnhideNotification`; `didBecomeActive` sigue siendo el `focus` (§5). Una app cuyas acciones siguen sirviendo sin ventana (un reproductor que sigue sonando desde la bandeja) deja sus luces. En los dos casos esconder no es salir: la conexión sigue abierta ([surface §7.1](../contracts/nu9ve-surface-v1.md#71-la-vida-del-aparato)).
 - **Un registro `controller` por app.** `Logger(subsystem: <id de la app>, category: "controller")` con el modo de la superficie (`agent`, `waiting`, `direct`), la página, los aparatos con su `modeOK`, cada cambio de pantalla y cada pulsación con su estado. Con él se vio en nüün que llegaba la conexión pero no el `welcome` (el agente trabado). Se lee con `log stream --predicate 'category == "controller"'`.
-- **Pruebas con un agente falso, nunca con CoreMIDI real.** `FakeAgent` de `Nu9veSurfaceTesting` (target de ayuda en `swift/`), o en Rust un `UnixListener` en un `runtime/surface` temporal como en `rust/nu9ve-surface/tests/client.rs`, escucha en un `runtime/surface` temporal; la app se prueba con su controlador en `opensMIDI: false` (o lo que tenga para no abrir CoreMIDI). Abrir CoreMIDI en una prueba toca el aparato de la persona y puede pisar al agente. Las pruebas de CoreMIDI de verdad son del core (`nu9ve-midi`, con puertos virtuales).
+- **Pruebas con un agente falso, nunca con CoreMIDI real.** `FakeAgent` de `Nu9veSurfaceTesting` (target de ayuda en `swift/`), o en Rust un `UnixListener` (en Windows, un `nu9ve_ipc::pipe::StreamServer` y su archivo) como en `rust/nu9ve-surface/tests/client.rs`, escucha en un `runtime/surface` temporal; la app se prueba con su controlador en `opensMIDI: false` (o lo que tenga para no abrir CoreMIDI). Abrir CoreMIDI en una prueba toca el aparato de la persona y puede pisar al agente. Las pruebas de CoreMIDI de verdad son del core (`nu9ve-midi`, con puertos virtuales).
 - **En las pruebas, esperar «contiene», no «el último efecto».** El orden de los mensajes varía (estados, efectos y `focus` salen por caminos distintos): esperar con un plazo (`eventually`) a que lo enviado contenga lo esperado, nunca a que el último mensaje sea uno dado. En nüün dos esperas por tiempo eran frágiles y se pasaron a `eventually`.
 - **Firmar siempre con la identidad del equipo.** Una build ad hoc (por ejemplo, olvidar `--identity`) hace que macOS vuelva a pedir permisos y el llavero vuelva a preguntar ([§2.1](#21-firmar-y-notarizar)). Si una build salió ad hoc, se reinstala firmada.
 

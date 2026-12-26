@@ -62,6 +62,22 @@ public sealed record AccountRevocation
     public required string RevokedAt { get; init; }
 }
 
+/// <summary>A license of the account (<c>cloud_license_claim</c>).</summary>
+public sealed record AccountLicense
+{
+    public required string Id { get; init; }
+    public required string Product { get; init; }
+    /// <summary><c>YYYY-MM-DD</c>: the last build date it covers.</summary>
+    public required string UpdatesUntil { get; init; }
+    /// <summary><c>active</c> or <c>revoked</c>.</summary>
+    public required string State { get; init; }
+    /// <summary>The license file as text, not checked; null when it was born revoked.</summary>
+    public string? File { get; init; }
+
+    /// <summary>Refunded or withdrawn. A state this client does not know is not a revocation.</summary>
+    [JsonIgnore] public bool Revoked => State == "revoked";
+}
+
 /// <summary>Where this machine stands with the space's key.</summary>
 public enum SpaceHere
 {
@@ -259,6 +275,7 @@ public sealed record ForeignDoc
 
 sealed record Cancelled { [JsonPropertyName("cancelled")] public required bool Value { get; init; } }
 sealed record DeviceList { public required IReadOnlyList<AccountDevice> Devices { get; init; } }
+sealed record ClaimedLicense { public required AccountLicense License { get; init; } }
 sealed record EpochAnswer { public required int Epoch { get; init; } }
 sealed record EnabledAnswer { public required bool Enabled { get; init; } }
 sealed record StartedAnswer { public required bool Started { get; init; } }
@@ -271,5 +288,5 @@ sealed record RemovedAnswer { public required bool Removed { get; init; } }
 [JsonSerializable(typeof(SpaceRejection)), JsonSerializable(typeof(SyncState)), JsonSerializable(typeof(PublishState))]
 [JsonSerializable(typeof(DocPublication)), JsonSerializable(typeof(DocReading)), JsonSerializable(typeof(Cancelled))]
 [JsonSerializable(typeof(DeviceList)), JsonSerializable(typeof(EpochAnswer)), JsonSerializable(typeof(EnabledAnswer))]
-[JsonSerializable(typeof(StartedAnswer)), JsonSerializable(typeof(RemovedAnswer))]
+[JsonSerializable(typeof(StartedAnswer)), JsonSerializable(typeof(RemovedAnswer)), JsonSerializable(typeof(ClaimedLicense))]
 sealed partial class AccountJson : JsonSerializerContext;

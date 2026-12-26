@@ -35,7 +35,8 @@ public sealed record EngineRegistryRecord(
     public const string UnixKind = "unix";
     /// <summary>What every Windows pipe name starts with (portable, so the record checks it off Windows too).</summary>
     public const string PipePrefix = @"\\.\pipe\";
-    const ulong MaxSafe = (1UL << 53) - 1;
+    /// <summary>The largest integer every JSON reader keeps exact.</summary>
+    public const ulong MaxSafe = (1UL << 53) - 1;
 
     /// <summary>
     /// §1: the registry folder, or null when there is none. A relative <c>NU9VE_ENGINES_DIR</c> disables the registry,

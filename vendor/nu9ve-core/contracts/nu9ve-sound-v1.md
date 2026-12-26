@@ -114,19 +114,20 @@ Fractos ya empareja cada tema con un material (`ios-fractos`: `docs/DESIGN_SYSTE
 | --- | --- | --- | --- |
 | **Motor Swift** | `Nu9veSound` y su reproductor, en el core | Ya existe y está calibrado; expresión completa | Sólo Apple |
 | **A. Paquete de archivos** | El motor nativo exporta cada voz, gesto, variante y dirección a archivos; la app los reproduce | Sin DSP nuevo; cualquier lenguaje reproduce un archivo; se puede escuchar y auditar | Pierde lo que Fractos llama «lo que un archivo fijo no podría»: dirección continua, duración atada a la animación, fuerza por presión y variantes sin fin |
-| **B. Puerto a Rust (`nu9ve-sound`)** | El motor en un crate para Windows, Linux y Tauri | Expresión completa en todo sistema; una implementación para todo lo que no es Apple | Tercera implementación de la receta (web, Swift, Rust). Unas 4 000 líneas de DSP que portar |
+| **B. Puerto a Rust (`nu9ve-sound`)** | El motor en un crate para Windows, Linux y Tauri | Ya existe ([`nu9ve-sound`](../rust/nu9ve-sound/)): expresión completa en todo sistema; una implementación para todo lo que no es Apple | Tercera implementación de la receta (web, Swift, Rust). Falta un reproductor que lo use en vivo |
 | C. Cada app porta lo suyo | — | — | Rechazado |
 
 **Recomendación por plataforma:**
 
 - **Mac (nüün, SoundShop, nove, neuf, kyu):** el motor Swift de `Nu9veSound`, en el core (2026-12-08). Sólo depende de Apple (`Accelerate`, `AVFoundation`, `Synchronization`, `os`).
 - **Windows, primera adopción (nüün):** camino **A**. Sirve para resolver lo que no es DSP: señales en los controles, Ajustes, reglas de silencio, latencia y reproducción. Lo que el reproductor sí conserva con archivos: el lugar (paneo al reproducir), los límites de redisparo, el máximo de voces y la fatiga.
-- **Después:** camino **B**, cuando una segunda app que no es de Apple lo adopte o cuando la dirección y la duración importen. El método para medirlo ya existe en Fractos: la misma referencia y las mismas tolerancias que usó el puerto de Swift. Lo único de Apple en el motor es `Accelerate`.
+- **Después:** camino **B** en vivo, cuando la dirección y la duración importen. El motor ya está en Rust y pasa la referencia con las tolerancias del puerto de Swift; hoy lo usa el exportador del camino A.
 
 Para el camino A:
 
 - **Qué se exporta:** por voz y gesto, 3 variantes; para `tab` y `nav`, además las direcciones −1 y +1; para `expand` y `collapse`, la duración por defecto. Estéreo a 48 kHz.
-- **De qué motor sale.** El usuario quiere que toda la suite use los mismos sonidos, y el motor real y más probado es el de la web. Hay dos orígenes posibles y la sesión de la Mac elige uno (S19 (documento retirado)):
+- **Con qué:** `nu9ve-sound-export` ([guía](../rust/nu9ve-sound/README.md#exportador)), en Windows, macOS o Linux: `cargo run --release -p nu9ve-sound --bin nu9ve-sound-export -- <carpeta> --voices … --gestures … --commit <core>`. Los nombres son los que busca `SoundRecipe.PackPath`: `<voz>/<gesto>-<n>.wav`, con `n` desde 0, y `tab-1-<n>.wav` y `tab+1-<n>.wav` para las direcciones. Una app que busca `tab*.wav` mezclaría las direcciones: que arme el nombre entero.
+- **De qué motor sale.** El usuario quiere que toda la suite use los mismos sonidos, y el motor real y más probado es el de la web. El exportador usa el puerto en Rust, que está dentro de las mismas tolerancias que el de Swift. Los otros dos orígenes posibles:
   - **La web** (canónico): `ios-fractos`: `scripts/generate-sound-reference.ts --wav` ya renderiza cada celda con el motor de la web en Chrome, pero **antes de normalizar** y con dos rarezas de Chrome que el puerto nativo evita. Para servir de paquete, cada archivo se lleva después a su objetivo de sonoridad (`FRACTOS_LEVEL_TARGETS`) midiéndolo, sin depender de ninguna de las dos tablas de niveles.
   - **El puerto de Swift:** `FractosSoundEngine.render` ya entrega el sonido calibrado y sin rarezas. Es el mismo sonido dentro de las tolerancias de sus pruebas, no bit a bit.
 - **Manifiesto:** versión de receta, commit del motor de origen, y por archivo la sonoridad y el pico medidos más su hash.
@@ -170,7 +171,7 @@ Encendido por defecto obliga a que silenciar sea inmediato y a que el sonido nun
 - **Debe:** silenciar es durable, sobrevive a reinstalar y también calla el sonido de tema de los avisos del sistema ([avisos §7](nu9ve-notifications-v1.md#7-sonido)).
 - **Debe:** las reglas de [§6](#6-cuándo-calla) pesan más que el valor por defecto: con el sistema en silencio, con sus efectos de sonido apagados, o al reproducir o grabar si la persona eligió callar, la app calla aunque esté «encendida».
 - **Debe:** el volumen por defecto es moderado y lo frecuente es lo más bajo, como ya fija la receta (`hover` a −37 dB de sonoridad).
-- El Setup con identidad es la excepción: sigue arrancando en silencio, porque todavía no hay preferencia de nadie ([windows-app-v1 §9](windows-app-v1.md#instalador-con-identidad)).
+- El Setup con identidad sigue la misma regla: puede sonar desde que abre, moderado y con su botón de silencio siempre a la vista ([windows-app-v1 §9](windows-app-v1.md#instalador-con-identidad)).
 
 Ajustes → Apariencia, después de Tipografía:
 
@@ -225,10 +226,10 @@ Los **datos** (receta, referencia, paquete) se comparten desde el primer día; l
 | Puente de los controles a `SoundCue` y al tacto | Cada app | Fractos: `FractosCue.swift` y `SoundCues.swift` |
 | Háptica | Fractos | `NuMacShell` `HapticPlayer.swift` |
 | Referencia medida y calibración | Fractos mide la web; el core la guarda y calibra | `ios-fractos` `scripts/generate-sound-reference.ts`; aquí [`sound/web-reference-v3.json`](../data/sound/web-reference-v3.json) y `SoundEngineTests` |
-| Exportador del paquete | El core | Por escribir, sobre `SoundEngine.render` |
+| Exportador del paquete | El core | `nu9ve-sound-export`, en [`rust/nu9ve-sound`](../rust/nu9ve-sound/) |
 | Tablas de §2 y §3 | Este contrato | Aquí |
 | Reproductor C# | Primera app de Windows que lo adopte | `Nu9ve.WinUI` |
-| Motor en Rust | Cuando se justifique | Candidato a `nu9ve-sound` |
+| Motor en Rust | El core | [`nu9ve-sound`](../rust/nu9ve-sound/): puerto de `SoundEngine`, sin reproductor. Pasa las 520 celdas de la referencia; nadie lo ha escuchado todavía |
 
 ## 10. Validación
 

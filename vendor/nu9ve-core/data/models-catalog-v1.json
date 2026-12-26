@@ -1,0 +1,87 @@
+{
+ "contract": "nu9ve-models-catalog/1",
+ "defaults": {
+  "asr": "whisper-large-v3-turbo-q5"
+ },
+ "runners": [
+  {
+   "id": "whisper-cpp",
+   "revision": "b5907",
+   "title": "whisper.cpp",
+   "license": "MIT",
+   "program": "whisper-cli",
+   "builds": [
+    {
+     "os": "windows",
+     "arch": "x86_64",
+     "path": "whisper-bin-x64.zip",
+     "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",
+     "bytes": 9168428,
+     "sha256": "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b"
+    },
+    {
+     "os": "windows",
+     "arch": "aarch64",
+     "path": "whisper-bin-win-cpu-arm64.zip",
+     "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cpu-arm64.zip",
+     "bytes": 4379517,
+     "sha256": "4e522946827dcbc517d3cd7ee8d6cfe760e8143076924ac8513622694aa3ccfd"
+    },
+    {
+     "os": "linux",
+     "arch": "x86_64",
+     "path": "whisper-bin-ubuntu-x64.tar.gz",
+     "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-ubuntu-x64.tar.gz",
+     "bytes": 10413708,
+     "sha256": "a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd"
+    }
+   ]
+  }
+ ],
+ "models": [
+  {
+   "id": "whisper-large-v3-turbo-q5",
+   "task": "asr",
+   "title": "Whisper large-v3-turbo",
+   "runs": "local",
+   "runner": "whisper-cpp",
+   "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+   "license": "MIT",
+   "commercial": true,
+   "languages": [
+    "*"
+   ],
+   "memory_bytes": 1200000000,
+   "files": [
+    {
+     "path": "ggml-large-v3-turbo-q5_0.bin",
+     "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+     "bytes": 574041195,
+     "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+    }
+   ]
+  },
+  {
+   "id": "whisper-small-q5",
+   "task": "asr",
+   "title": "Whisper small",
+   "runs": "local",
+   "runner": "whisper-cpp",
+   "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+   "license": "MIT",
+   "commercial": true,
+   "languages": [
+    "*"
+   ],
+   "memory_bytes": 600000000,
+   "files": [
+    {
+     "path": "ggml-small-q5_1.bin",
+     "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+     "bytes": 190085487,
+     "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+    }
+   ]
+  }
+ ]
+}

@@ -114,6 +114,28 @@ struct PeriodWindowBarTests {
         #expect(host.fittingSize.height == PeriodEra.win9x.captionHeight)
     }
 
+    /// Windows 9x: on the one row a plate holds a whole 24 pt item with its margin, and the navigation inside it
+    /// draws no container of its own, so the selector has one panel and one edge.
+    @Test func win9xNavigationIsOneSelector() throws {
+        let surface = SkinSurface(style: .win9x, canvas: .red, surface: .red, ink: .black, line: .gray, accent: .blue,
+                                  accentSoft: .green, pillRadius: 0)
+        func bitmap(plated: Bool, bare: Bool) throws -> NSBitmapImageRep {
+            let items = Color.clear.frame(width: 60, height: 24).padding(2)
+            let group = Group { if bare { items } else { items.navigationSurface(glass: false) } }.environment(\.skinSurface, surface)
+            let placement = PeriodBarPlacement(era: .win9x, colors: colors, onCaption: plated,
+                                               plateHeight: PeriodBarPlacement.singleRowPlateHeight)
+            let view = group.periodPlate().environment(\.periodBarPlacement, placement)
+            return NSBitmapImageRep(cgImage: try #require(ImageRenderer(content: view).cgImage))
+        }
+        let plated = try bitmap(plated: true, bare: false), bare = try bitmap(plated: true, bare: true)
+        #expect(plated.pixelsHigh == 28)
+        #expect(plated.pixelsWide == 76)
+        #expect(plated.representation(using: .png, properties: [:]) == bare.representation(using: .png, properties: [:]))
+        // Without a plate around it, the surface still draws its own.
+        let alone = try bitmap(plated: false, bare: false)
+        #expect(alone.representation(using: .png, properties: [:]) != (try bitmap(plated: false, bare: true)).representation(using: .png, properties: [:]))
+    }
+
     /// The app's actions slot keeps every height, in one row and in two, and is on the caption.
     @Test func actionsKeepTheHeights() {
         for era in PeriodEra.allCases {

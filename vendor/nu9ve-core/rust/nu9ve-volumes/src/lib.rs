@@ -568,7 +568,6 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
     const OPEN_EXISTING: u32 = 3;
     const BACKUP_SEMANTICS: u32 = 0x0200_0000;
     const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    const EPOCH_DIFF: i64 = 116_444_736_000_000_000; // 1601 → 1970 in 100 ns
     let wide = wide_path(path);
     // SAFETY: valid NUL-terminated path; only attributes are read and the handle never follows a reparse point.
     let handle = unsafe {
@@ -618,17 +617,29 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
         EntryKind::File
     };
     let filetime = |high: u32, low: u32| (i64::from(high) << 32) | i64::from(low);
-    let ns = |ticks: i64| (ticks - EPOCH_DIFF) * 100;
     Ok(Stamp {
         kind,
         size: (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow),
-        mtime_ns: ns(filetime(
+        mtime_ns: unix_ns(filetime(
             info.ftLastWriteTime.dwHighDateTime,
             info.ftLastWriteTime.dwLowDateTime,
         )),
-        ctime_ns: ns(basic.ChangeTime),
+        ctime_ns: unix_ns(basic.ChangeTime),
         inode: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
     })
+}
+
+/// 1601 → 1970 in 100 ns.
+#[cfg(windows)]
+const EPOCH_DIFF: i64 = 116_444_736_000_000_000;
+
+/// A Windows time (100 ns since 1601) as Unix nanoseconds. 0 is "no date", as the root of a FAT card has, and stays 0.
+#[cfg(windows)]
+fn unix_ns(ticks: i64) -> i64 {
+    if ticks == 0 {
+        return 0;
+    }
+    ticks.saturating_sub(EPOCH_DIFF).saturating_mul(100)
 }
 
 #[cfg(unix)]
@@ -658,6 +669,15 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
 #[cfg(test)]
 mod stamp_tests {
     use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn a_folder_without_a_date_has_none() {
+        assert_eq!(unix_ns(0), 0);
+        assert_eq!(unix_ns(EPOCH_DIFF + 7), 700);
+        assert_eq!(unix_ns(1), i64::MIN);
+        assert_eq!(unix_ns(i64::MAX), i64::MAX);
+    }
 
     #[test]
     fn stamps_files_and_folders_without_following_anything() {

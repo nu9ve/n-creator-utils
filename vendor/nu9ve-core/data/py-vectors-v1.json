@@ -129,6 +129,34 @@
    {
     "bits": "4345ee2a2eb5a5c4",
     "repr": "1.2345678901234568e+16"
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "repr": "0.5914077758789062"
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "repr": "-1737136758.3164062"
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "repr": "800238925.6914062"
+   },
+   {
+    "bits": "431213d5b542292d",
+    "repr": "1272089542691403.2"
+   },
+   {
+    "bits": "3d30000000000000",
+    "repr": "5.684341886080802e-14"
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "repr": "10.478027277614267"
+   },
+   {
+    "bits": "41daab981eca5616",
+    "repr": "1789812859.1615043"
    }
   ],
   "format_g": [
@@ -255,6 +283,34 @@
    {
     "bits": "4345ee2a2eb5a5c4",
     "text": "1.23457e+16"
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "text": "0.591408"
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "text": "-1.73714e+09"
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "text": "8.00239e+08"
+   },
+   {
+    "bits": "431213d5b542292d",
+    "text": "1.27209e+15"
+   },
+   {
+    "bits": "3d30000000000000",
+    "text": "5.68434e-14"
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "text": "10.478"
+   },
+   {
+    "bits": "41daab981eca5616",
+    "text": "1.78981e+09"
    }
   ],
   "round_to": [
@@ -857,6 +913,146 @@
     "bits": "4345ee2a2eb5a5c4",
     "digits": 3,
     "result": "4345ee2a2eb5a5c4"
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "digits": 0,
+    "result": "3ff0000000000000"
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "digits": 1,
+    "result": "3fe3333333333333"
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "digits": 2,
+    "result": "3fe2e147ae147ae1"
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "digits": 3,
+    "result": "3fe2e978d4fdf3b6"
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "digits": 0,
+    "result": "c1d9e2a69d800000"
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "digits": 1,
+    "result": "c1d9e2a69d933333"
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "digits": 2,
+    "result": "c1d9e2a69d947ae1"
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "digits": 3,
+    "result": "c1d9e2a69d943958"
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "digits": 0,
+    "result": "41c7d956a7000000"
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "digits": 1,
+    "result": "41c7d956a6d9999a"
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "digits": 2,
+    "result": "41c7d956a6d851ec"
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "digits": 3,
+    "result": "41c7d956a6d872b0"
+   },
+   {
+    "bits": "431213d5b542292d",
+    "digits": 0,
+    "result": "431213d5b542292c"
+   },
+   {
+    "bits": "431213d5b542292d",
+    "digits": 1,
+    "result": "431213d5b542292d"
+   },
+   {
+    "bits": "431213d5b542292d",
+    "digits": 2,
+    "result": "431213d5b542292d"
+   },
+   {
+    "bits": "431213d5b542292d",
+    "digits": 3,
+    "result": "431213d5b542292d"
+   },
+   {
+    "bits": "3d30000000000000",
+    "digits": 0,
+    "result": "0000000000000000"
+   },
+   {
+    "bits": "3d30000000000000",
+    "digits": 1,
+    "result": "0000000000000000"
+   },
+   {
+    "bits": "3d30000000000000",
+    "digits": 2,
+    "result": "0000000000000000"
+   },
+   {
+    "bits": "3d30000000000000",
+    "digits": 3,
+    "result": "0000000000000000"
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "digits": 0,
+    "result": "4024000000000000"
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "digits": 1,
+    "result": "4025000000000000"
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "digits": 2,
+    "result": "4024f5c28f5c28f6"
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "digits": 3,
+    "result": "4024f4bc6a7ef9db"
+   },
+   {
+    "bits": "41daab981eca5616",
+    "digits": 0,
+    "result": "41daab981ec00000"
+   },
+   {
+    "bits": "41daab981eca5616",
+    "digits": 1,
+    "result": "41daab981ecccccd"
+   },
+   {
+    "bits": "41daab981eca5616",
+    "digits": 2,
+    "result": "41daab981eca3d71"
+   },
+   {
+    "bits": "41daab981eca5616",
+    "digits": 3,
+    "result": "41daab981eca5e35"
    }
   ],
   "round_int": [
@@ -963,6 +1159,34 @@
    {
     "bits": "c004000000000000",
     "result": -2
+   },
+   {
+    "bits": "3fe2ecd000000000",
+    "result": 1
+   },
+   {
+    "bits": "c1d9e2a69d944000",
+    "result": -1737136758
+   },
+   {
+    "bits": "41c7d956a6d88000",
+    "result": 800238926
+   },
+   {
+    "bits": "431213d5b542292d",
+    "result": 1272089542691403
+   },
+   {
+    "bits": "3d30000000000000",
+    "result": 0
+   },
+   {
+    "bits": "4024f4bffdc7e5fc",
+    "result": 10
+   },
+   {
+    "bits": "41daab981eca5616",
+    "result": 1789812859
    }
   ],
   "parse_float": [

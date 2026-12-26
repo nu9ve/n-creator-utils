@@ -33,7 +33,10 @@ public final class WindowShellState: ObservableObject {
     private func follow(_ window: NSWindow?) {
         fullScreenWatch = []
         guard let window else { return }
-        isFullScreen = window.styleMask.contains(.fullScreen)
+        // A window arrives while SwiftUI lays out the bridge: publishing the value it already had
+        // would warn «Publishing changes from within view updates».
+        let full = window.styleMask.contains(.fullScreen)
+        if isFullScreen != full { isFullScreen = full }
         let center = NotificationCenter.default
         center.publisher(for: NSWindow.willEnterFullScreenNotification, object: window)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.isFullScreen = true } }

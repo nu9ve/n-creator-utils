@@ -24,7 +24,6 @@ Estado: **vigente** desde el 2026-12-04. Cambia sólo por versión. Dice a cualq
 - **Debe:** la variable `NU9VE_RECORDING_DIR` (ruta absoluta) reemplaza la carpeta, para el productor y para el consumidor. Si la variable no es absoluta, no se escribe ni se lee nada.
 - **Debe:** una app en su modo QA (`STALKER_QA_ROOT` o similar) **no** escribe ni lee la carpeta de la persona, porque callaría las apps de verdad. Sin `NU9VE_RECORDING_DIR`, la carpeta cuelga de su raíz de QA, en la misma ruta relativa que bajo la carpeta de usuario (`<raíz de QA>/Library/Application Support/nu9ve/recording/` en macOS). Así una app en QA nunca se cruza con la señal real, aunque falte la variable. Las pruebas la fijan igual (versión menor del 2026-11-27, pedido de Stalker).
 - **Debe:** carpeta, permisos, temporales y lectura con tope como el [registro de motores §5](nu9ve-registry-v1.md#5-escribir-reemplazar-borrar): carpeta `0700` y archivo `0600` en macOS, sin seguir enlaces, y en Windows la DACL del perfil.
-- Windows no tiene productor todavía. La carpeta queda escrita para cuando exista la captura allí (§9).
 
 ## 2. Archivo de estado
 
@@ -57,7 +56,7 @@ Un archivo por productor: `<app>.json`, con `<app>` como en el [registro §2](nu
 | `seq` | Sí | Entero ≥ 1 que sube en cada escritura del mismo proceso. Sirve para ignorar una notificación vieja (§4) |
 | `state` | Sí | `idle`, `preparing`, `recording` o `finalizing` (tabla de abajo) |
 | `session_id` | En `preparing`, `recording` y `finalizing`; `null` en `idle` | UUID de la sesión, en minúsculas con guiones ([JSON §7](nu9ve-json-v1.md#7-ids)). Es el `sessionID` del manifiesto de Stalker, que lo escribe en mayúsculas: se compara sin distinguir mayúsculas |
-| `epoch` | En `recording` y `finalizing`; `null` en los demás | El t = 0 de la sesión: `clock`, `value` (entero) y `timescale` (entero > 0). En v1, `clock` sólo puede ser `coremedia-host-clock` (§5) |
+| `epoch` | En `recording` y `finalizing`; `null` en los demás | El t = 0 de la sesión: `clock`, `value` (entero) y `timescale` (entero > 0). `clock` es `coremedia-host-clock` en macOS y `qpc` en Windows (§5); cualquier otro es inválido |
 | `epoch_wall_clock` | Con `epoch`; `null` sin él | Hora civil muestreada junto al epoch, RFC 3339 en UTC con milisegundos. Sólo para personas y para agrupar: **nunca** para alinear (§5) |
 | `captures` | Sí | Qué se graba: subconjunto sin repetir de `screen`, `system_audio`, `microphone` y `camera`. Vacío en `idle` |
 | `ended_at` | En `finalizing`; `null` en los demás | Cuándo dejó de capturar, RFC 3339 en UTC |
@@ -89,7 +88,7 @@ El productor:
 
 - **macOS, Debe:** después de cada escritura, `DistributedNotificationCenter.default().postNotificationName("app.nu9ve.recording.changed", object: "<app>", userInfo: …, deliverImmediately: true)`. `object` es el nombre del productor. `deliverImmediately` llega también a un observador suspendido.
 - **Conviene:** `userInfo` con `state`, `session_id` y `seq`, copiados del archivo, para un consumidor que sólo necesita saber si graba. Es una pista: **Debe** al consumidor releer el archivo antes de actuar sobre algo que no sea callar un sonido.
-- **Windows:** sin notificación en v1 (§9). El consumidor vigila la carpeta (`ReadDirectoryChangesW`) o la relee como dice la §4.
+- **Windows:** sin notificación. El consumidor vigila la carpeta (`ReadDirectoryChangesW`) o la relee como dice la §4.
 - «Empezó» es el paso a `recording`; «terminó» es el paso de `recording` a `finalizing`. No hay nombres de notificación aparte: una sola notificación con el estado nuevo.
 
 ## 4. Cómo lee un consumidor
@@ -119,9 +118,16 @@ Es la regla de `stalker-clipper` §3, para quien no es Stalker: **`t` es el tiem
   t        = floor((ahora_ns − epoch_ns) / 1000)        // µs, entero
   ```
 
+- **Windows, Debe:** `qpc` es `QueryPerformanceCounter`. `value` son sus unidades y `timescale`, las que hay en un segundo (`QueryPerformanceFrequency`): 10 000 000, es decir, unidades de 100 ns, en Windows 10 y posteriores. El consumidor pasa «ahora» a nanosegundos y sigue con la misma cuenta de arriba:
+
+  ```text
+  ahora_ns = floor(QueryPerformanceCounter() × 1 000 000 000 / QueryPerformanceFrequency())
+  ```
+
+- **Debe:** el lector acepta los dos valores en cualquier sistema, para que un archivo valga o no valga igual en todas partes. Sólo alinea quien está en la máquina que graba, con su propio reloj: los dos no se comparan entre sí.
 - **Debe:** no escribir eventos con `t < 0` (antes del epoch) ni después de que el productor pasó a `finalizing`.
 - **No debe:** alinear con la hora civil (`epoch_wall_clock`, `Date()`, `SystemTime`). En una sesión real de Stalker difirió 219 s del offset acústico ([`stalker-clipper` §3](https://github.com/nu9ve/stalker/blob/main/docs/clipper-contract.md#3-reloj-la-regla-única)).
-- Ese reloj no avanza con la Mac dormida, igual que la captura: los dos siguen alineados.
+- `coremedia-host-clock` no avanza con la Mac dormida, igual que la captura: los dos siguen alineados. `qpc` sí cuenta el tiempo suspendido: quien siga escribiendo después de una suspensión tiene un hueco en `t`, no un error.
 - Lo que el consumidor escribe lleva el `session_id` y llega a la sesión por su propio contrato (por ejemplo `web.ndjson` dentro del bundle, navegador §7). Cómo se entrega no es parte de este contrato.
 
 ## 6. Privacidad
@@ -146,7 +152,7 @@ Es la regla de `stalker-clipper` §3, para quien no es Stalker: **`t` es el tiem
 
 ## 9. Decisiones abiertas
 
-1. **Windows.** Ni productor ni notificación todavía. Candidatos: un evento con nombre por productor, o sólo vigilar la carpeta. Se decide cuando haya captura en Windows. El reloj de allí (QPC) sería otro valor de `clock` en una versión menor.
+1. **Notificación en Windows.** Decidido: ninguna, se vigila la carpeta (§3). Un evento con nombre por productor se vuelve a mirar si un consumidor necesita enterarse antes.
 2. **`userInfo` y el sandbox.** No se ha probado que un consumidor con App Sandbox reciba `userInfo` de una notificación distribuida. Por eso el archivo es la autoridad. Lo prueba la primera app con sandbox que consuma la señal.
 3. **Pausa.** Stalker no pausa hoy. Si llega, sería un estado `paused` en una versión menor: el epoch no cambia y `t` sigue corriendo.
 4. **Control.** Empezar o detener desde otra app (MCP, un atajo de la suite) queda fuera de v1. Si llega, irá por el motor del productor ([`nu9ve-engine-v1`](nu9ve-engine-v1.md)), no por esta carpeta.
@@ -157,3 +163,4 @@ Un campo, un estado o un valor de `clock` nuevo es una versión menor, con el es
 
 - **2026-11-27, versión menor** (pedidos de Stalker tras implementarlo): en QA, la carpeta cuelga de la raíz de QA aunque falte `NU9VE_RECORDING_DIR` (§1); `quiet` sólo calla la interfaz, nunca el sonido del programa (§0); el ejemplo con BOM trae sus bytes en base64 (§7). Nadie cambia de comportamiento: Stalker ya lo hacía así.
 - **2026-12-16:** la señal no cambia. Lo que hace un consumidor con `quiet` lo decide la persona: callar la interfaz al grabar es una opción, apagada por omisión ([sonido v1 §6](nu9ve-sound-v1.md#6-cuándo-calla), versión 1.1).
+- **2026-12-24, versión menor:** `clock` admite `qpc`, el reloj de Windows (§2, §5), y allí no hay notificación: se vigila la carpeta (§3). Un lector anterior da por inválido un archivo con `qpc` mientras se graba, así que hay que volver a fijarlo donde se lean grabaciones de Windows. En macOS no cambia nada.

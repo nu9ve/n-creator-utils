@@ -1,6 +1,6 @@
 # Transcripción v1
 
-Estado: **borrador** (2026-12-13). Define cómo se guarda lo que dijo una grabación: el texto, las palabras con sus tiempos, los segmentos y los eventos de audio, en un archivo que cualquier app de la suite lee igual, venga de un motor local, de uno en la nube o del sistema. Define también la **forma normal**, que convierte la salida de cualquier motor en algo ordenado y dentro del audio, y las líneas de subtítulos en vivo. La referencia es [`scripts/transcript-examples.py`](../scripts/transcript-examples.py); en Swift, `Nu9veTranscript`; en Kotlin, [`nu9ve-transcript`](../kotlin/README.md). Ejemplos y vectores: [`data/transcript-examples-v1.json`](../data/transcript-examples-v1.json).
+Estado: **borrador** (2026-12-13). Define cómo se guarda lo que dijo una grabación: el texto, las palabras con sus tiempos, los segmentos y los eventos de audio, en un archivo que cualquier app de la suite lee igual, venga de un motor local, de uno en la nube o del sistema. Define también la **forma normal**, que convierte la salida de cualquier motor en algo ordenado y dentro del audio, y las líneas de subtítulos en vivo. La referencia es [`scripts/transcript-examples.py`](../scripts/transcript-examples.py); en Swift, `Nu9veTranscript`; en Kotlin, [`nu9ve-transcript`](../kotlin/README.md); en Rust, [`nu9ve-transcript`](../rust/nu9ve-transcript/). Ejemplos y vectores: [`data/transcript-examples-v1.json`](../data/transcript-examples-v1.json).
 
 **Debe** es obligatorio. **Conviene** es lo recomendado. «Escritor» es quien guarda una transcripción; «lector», quien la usa.
 
@@ -168,10 +168,10 @@ Una transcripción es lo que dijo una persona: tiene la privacidad del elemento 
 
 - **Un escritor nuevo** (una app que transcribe por primera vez) escribe este formato desde el principio, con la forma normal antes de guardar.
 - **Un escritor con formato propio** puede seguir leyendo el suyo y adoptar este al escribir: si su formato ya es un superconjunto (mismos nombres de campos y de filas), basta con agregar `contract` y mover lo propio a §2.3.
-- **En Swift**, `Nu9veTranscript` valida, normaliza y lee subtítulos, y `Nu9veSpeech` escribe en vivo. **En Rust**, la pieza llega con la primera app que la necesite.
+- **En Swift**, `Nu9veTranscript` valida, normaliza y lee subtítulos, y `Nu9veSpeech` escribe en vivo. **En Rust**, `nu9ve-transcript` hace lo mismo que `Nu9veTranscript`, y el agente transcribe una grabación con un modelo local ([voz a texto](nu9ve-speech-v1.md)).
 
 ## 9. Lo abierto
 
-- El id del modelo en el catálogo de la suite, cuando exista: por ahora, `provider` y `model` como los nombra el motor.
+- El id del modelo es el del [catálogo](nu9ve-speech-v1.md#2-el-catálogo) cuando transcribe el agente; en un motor propio de la app, `provider` y `model` como los nombra el motor.
 - Si una transcripción de varios canales (dos micrófonos) es un documento con `channel` en cada palabra o un documento por canal.
 - Las marcas de edición (lo que se corta, lo que se resalta) quedan en cada app hasta que dos las compartan.

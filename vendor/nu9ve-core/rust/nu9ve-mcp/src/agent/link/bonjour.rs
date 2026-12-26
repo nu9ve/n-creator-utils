@@ -3,8 +3,7 @@
 //! device is kept in `link/seen.json` by its host name (`M4.local.`) and port: the address is looked up
 //! again at each connection, and the TLS handshake decides whether it is that device.
 
-use super::{Link, locked, log, read_json, tls, write_json};
-use serde_json::json;
+use super::{Link, log, note, pairs_at, tls};
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -256,31 +255,21 @@ fn found(link: &Link, name: &str, interface: u32, domain: &str) -> bool {
     if name == link.device_id || !super::device_like(name) {
         return false;
     }
-    let Some(key) = tls::paired(&link.dir).get(name).copied() else {
+    if !tls::paired(&link.dir).contains_key(name) {
         return false;
-    };
+    }
     let Some((host, port, txt)) = resolve(name, interface, domain) else {
         return false;
     };
-    if txt_get(&txt, "id").as_deref() != Some(name)
-        || txt_get(&txt, "fp") != Some(nu9ve_exchange::fingerprint(&key))
-    {
-        return false;
-    }
-    let address = format!("{host}:{port}");
-    let path = link.file("seen.json");
-    let saved = locked(&link.dir, || {
-        let mut all = read_json(&path)?.unwrap_or_else(|| json!({}));
-        if all[name]["address"] == address.as_str() {
-            return Ok(false);
-        }
-        all[name] = json!({"address": address, "at": nu9ve_device::now_utc()});
-        write_json(&path, &all).map(|()| true)
-    });
-    if let Ok(true) = saved {
-        log(&format!("link: {name} is at {address}"));
-    }
-    true
+    let (id, fingerprint) = (txt_get(&txt, "id"), txt_get(&txt, "fp"));
+    note(
+        link,
+        name,
+        &host,
+        port,
+        id.as_deref(),
+        fingerprint.as_deref(),
+    )
 }
 
 impl Bonjour {
@@ -324,13 +313,6 @@ impl Bonjour {
             _registered: registered,
         })
     }
-}
-
-/// When the list of pairs was last written.
-fn pairs_at(link: &Link) -> Option<std::time::SystemTime> {
-    std::fs::metadata(link.dir.join("paired.json"))
-        .and_then(|m| m.modified())
-        .ok()
 }
 
 fn browse(link: &Link, stop: &AtomicBool) {

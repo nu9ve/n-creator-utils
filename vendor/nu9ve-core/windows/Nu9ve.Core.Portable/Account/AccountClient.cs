@@ -40,13 +40,15 @@ public sealed class AccountClient(IAgentLink link, TimeSpan? timeout = null)
     /// <summary>
     /// Starts a login in the system browser, or answers the one in progress (unless <paramref name="restart"/>). It does
     /// not wait for the person: <see cref="WaitForLoginAsync"/> does. Without <paramref name="deviceName"/>, the module
-    /// uses the computer's name.
+    /// uses the computer's name. <paramref name="claim"/> also asks for what <see cref="ClaimLicenseAsync"/> needs (agent
+    /// 0.22); give it with <paramref name="restart"/>, since a login in progress may not ask for it.
     /// </summary>
-    public async Task<AccountLogin> LoginAsync(string? deviceName = null, bool openBrowser = true, bool restart = false, CancellationToken cancel = default)
+    public async Task<AccountLogin> LoginAsync(string? deviceName = null, bool openBrowser = true, bool restart = false, bool claim = false, CancellationToken cancel = default)
     {
         var p = new JsonObject { ["open_browser"] = openBrowser };
         if (deviceName is not null) p["device_name"] = deviceName;
         if (restart) p["restart"] = true;
+        if (claim) p["claim"] = true;
         var login = Checked(await CallAsync("cloud_login", p, AccountJson.Default.AccountLogin, cancel).ConfigureAwait(false), "cloud_login");
         return login.IsWaiting ? login : throw Invalid("cloud_login no respondió un login en curso.");
     }
@@ -87,6 +89,15 @@ public sealed class AccountClient(IAgentLink link, TimeSpan? timeout = null)
     /// <summary>Revokes a device. Revoking this machine also erases its key and session here.</summary>
     public Task<AccountRevocation> RevokeAsync(string thumbprint, CancellationToken cancel = default) =>
         CallAsync("cloud_device_revoke", new() { ["key_thumbprint"] = Thumbprint(thumbprint) }, AccountJson.Default.AccountRevocation, cancel);
+
+    /// <summary>
+    /// Keeps a license without account in this one (<c>cloud_license_claim</c>, agent 0.22): the same license, signed for
+    /// the account. It goes to one account only, so the app asks the person first; then it checks the signature with its own
+    /// keys, and that the id and the product are the same, before replacing its file. <c>missing_scope</c>: this session
+    /// cannot, and <see cref="LoginAsync"/> with <c>restart</c> and <c>claim</c> gives one that can.
+    /// </summary>
+    public async Task<AccountLicense> ClaimLicenseAsync(string file, CancellationToken cancel = default) =>
+        (await CallAsync("cloud_license_claim", new() { ["file"] = file }, AccountJson.Default.ClaimedLicense, cancel).ConfigureAwait(false)).License;
 
     // The space's key and the notes of other devices (§5.3)
 

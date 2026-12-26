@@ -3,9 +3,10 @@
 //!
 //! - [`Session`] is the protocol without sockets or threads: what `hello` says, which states changed,
 //!   which effects go to this agent, and what each message from the agent means ([`Event`]).
-//! - [`Client`] (Unix) is the connection: it checks and connects to `<agent folder>/runtime/surface`,
-//!   reads frames on its own thread, waits up to 2 s for an agent that went away and then tells the app
-//!   to open the controller itself ([`Mode::Direct`]), and connects again when the agent comes back.
+//! - [`Client`] is the connection: it checks and connects to `<agent folder>/runtime/surface` (a socket, or
+//!   on Windows the file that names the pipe), reads frames on its own thread, waits up to 2 s for an agent
+//!   that went away and then tells the app to open the controller itself ([`Mode::Direct`]), and connects
+//!   again when the agent comes back.
 //! - [`pages`] are pages inside an app (`surface.page.next`, `surface.page.previous`,
 //!   `surface.page.<id>`) with capability conditions (`when` and `unless`). The app resolves them: the
 //!   agent does not know them yet (contract §11, a proposal).
@@ -20,7 +21,7 @@ pub mod pages;
 mod session;
 pub mod suite_link;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod client;
 
 pub use nu9ve_midi::effect::EffectKind;
@@ -29,7 +30,7 @@ pub use session::{
     Action, Choice, Device, Effect, Event, Item, Kind, Region, Session, State, argument_key,
 };
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use client::{Client, Config, Mode, Notice, agent_folder, trusted};
 
 use std::time::Duration;

@@ -99,6 +99,7 @@ extension View {
 struct NavigationSurfaceModifier: ViewModifier {
     let glass: Bool
     @Environment(\.skinSurface) private var surface
+    @Environment(\.insidePeriodPlate) private var insidePlate
 
     func body(content: Content) -> some View {
         if let surface {
@@ -114,7 +115,8 @@ struct NavigationSurfaceModifier: ViewModifier {
                 content.background(surface.surface, in: shape).overlay(shape.stroke(surface.ink, lineWidth: 1))
                     .background(shape.fill(surface.ink).offset(x: 2, y: 2))
             case .win9x:
-                content.background(surface.canvas).overlay(Win9xBevel())
+                // On a plate the panel and its bevel are the plate's: one container, one edge.
+                if insidePlate { content } else { content.background(surface.canvas).overlay(Win9xBevel()) }
             case .terminal:
                 content.background(surface.surface, in: shape).overlay(shape.stroke(surface.line, lineWidth: 1))
             case .gothic:

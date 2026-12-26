@@ -117,12 +117,12 @@ fn awake() -> Duration {
     START.get_or_init(Instant::now).elapsed()
 }
 
-/// Posts [`NOTICE`] by the distributed notification center, without object or data.
+/// Posts [`NOTICE`], without object or data.
 pub fn notify() {
     post(NOTICE);
 }
 
-/// Posts a notice by its name, without object or data.
+/// Posts a notice by its name, without object or data, by the distributed notification center.
 #[cfg(target_os = "macos")]
 pub fn post(name: &str) {
     use std::ffi::{CString, c_void};
@@ -164,7 +164,22 @@ pub fn post(name: &str) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows has no notification center between processes: the notice is `notices\\<name>` in the agent folder, written
+/// anew. An app watches that folder and rereads; what the file says is only so it changes.
+#[cfg(windows)]
+pub fn post(name: &str) {
+    let Some(folder) = super::agent_dir().map(|dir| dir.join("notices")) else {
+        return;
+    };
+    let now = format!("{}\n", nu9ve_device::now_utc());
+    let posted = std::fs::create_dir_all(&folder)
+        .and_then(|()| std::fs::write(folder.join(name), now.as_bytes()));
+    if let Err(e) = posted {
+        super::serve::log(&format!("notice {name}: {e}"));
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn post(_: &str) {}
 
 #[derive(Default)]

@@ -434,12 +434,12 @@ public struct PeriodWindowBar<Row: View, Actions: View>: View {
     private var hasActions: Bool { Actions.self != EmptyView.self }
 
     /// The app's actions at the right edge, on the caption.
-    @ViewBuilder private var trailingActions: some View {
+    @ViewBuilder private func trailingActions(plateHeight: CGFloat) -> some View {
         if hasActions {
             actions
                 .periodPlate()
                 .padding(.trailing, PeriodEra.inset)
-                .environment(\.periodBarPlacement, PeriodBarPlacement(era: era, colors: colors, onCaption: true))
+                .environment(\.periodBarPlacement, PeriodBarPlacement(era: era, colors: colors, onCaption: true, plateHeight: plateHeight))
         }
     }
 
@@ -472,10 +472,11 @@ public struct PeriodWindowBar<Row: View, Actions: View>: View {
                         .padding(.horizontal, 7).frame(maxHeight: .infinity).background(colors.surface)
                         .padding(.top, 2).padding(.bottom, 1).allowsHitTesting(false)
                 }
-                row.environment(\.periodBarPlacement, PeriodBarPlacement(era: era, colors: colors, onCaption: true))
+                row.environment(\.periodBarPlacement, PeriodBarPlacement(era: era, colors: colors, onCaption: true,
+                                                                         plateHeight: PeriodBarPlacement.singleRowPlateHeight))
                 if hasActions {
                     Spacer(minLength: 8)
-                    trailingActions
+                    trailingActions(plateHeight: PeriodBarPlacement.singleRowPlateHeight)
                 }
             }
         }
@@ -489,7 +490,7 @@ public struct PeriodWindowBar<Row: View, Actions: View>: View {
         VStack(spacing: 0) {
             if era.captionHeight > 0 {
                 PeriodCaption(title: title, era: era, colors: colors, controls: controls)
-                    .overlay(alignment: .trailing) { trailingActions }
+                    .overlay(alignment: .trailing) { trailingActions(plateHeight: PeriodBarPlacement.captionPlateHeight) }
                     .frame(height: era.captionHeight)
                 if showsRow { rowView { row } }
             } else {
@@ -499,7 +500,7 @@ public struct PeriodWindowBar<Row: View, Actions: View>: View {
                         row
                         if hasActions {
                             Spacer(minLength: 8)
-                            trailingActions
+                            trailingActions(plateHeight: PeriodBarPlacement.captionPlateHeight)
                         }
                     } else {
                         PeriodMark(tint: colors.accent)
@@ -549,17 +550,28 @@ public struct PeriodBarPlacement: Equatable, Sendable {
     public var colors: PeriodBarColors
     /// True when the row sits on the era's caption (`singleRow`) instead of in a row of its own.
     public var onCaption: Bool
+    /// How tall Windows 9x draws a plate here: a whole control fits inside its bevel.
+    public var plateHeight: CGFloat
 
-    public init(era: PeriodEra, colors: PeriodBarColors, onCaption: Bool) {
+    /// On a caption of its own (`stacked`), the caption's room; on the one row (`singleRow`), the navigation's
+    /// 24 pt items with 2 pt around, so every group of the row is as tall as the selector.
+    public static let captionPlateHeight: CGFloat = 22
+    public static let singleRowPlateHeight: CGFloat = 28
+
+    public init(era: PeriodEra, colors: PeriodBarColors, onCaption: Bool, plateHeight: CGFloat = captionPlateHeight) {
         self.era = era
         self.colors = colors
         self.onCaption = onCaption
+        self.plateHeight = plateHeight
     }
 }
 
 extension EnvironmentValues {
     /// Nil outside a `PeriodWindowBar`'s row.
     @Entry public var periodBarPlacement: PeriodBarPlacement?
+    /// True inside a plate that already draws its panel and edge: a surface inside draws none of its own, so the
+    /// navigation reads as one selector and not as a frame inside another.
+    @Entry var insidePeriodPlate = false
 }
 
 /// Macintosh: a margin of paper around what sits on the pinstripes, as the title box had in System 7, so the
@@ -584,7 +596,8 @@ struct PeriodPlate: ViewModifier {
 
     func body(content: Content) -> some View {
         if let placement, placement.onCaption, placement.era == .win9x {
-            content.padding(.horizontal, 6).frame(height: 22)
+            content.environment(\.insidePeriodPlate, true)
+                .padding(.horizontal, 6).frame(height: placement.plateHeight)
                 .background(placement.colors.face).overlay(Win9xBevel(palette: placement.colors.bevel))
         } else {
             content.modifier(PeriodClearing())

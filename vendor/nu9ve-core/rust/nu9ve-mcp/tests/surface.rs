@@ -1,13 +1,12 @@
 //! nu9ve-surface-v1 end to end with fake clients: apps talk to the agent's surface socket with frames, and a
 //! fake MIDI system stands for the controller (what it opens, what lights it is sent, and the presses the
-//! test plays). Nothing touches CoreMIDI or the person's folders.
-#![cfg(target_os = "macos")]
+//! test plays). Nothing touches CoreMIDI, WinMM or the person's folders.
+#![cfg(any(target_os = "macos", windows))]
 
 use nu9ve_mcp::agent::surface::{Config, Do, LookView, Server, Stuck};
 use nu9ve_midi::{MidiSystem, PortEvent, Sink};
 use serde_json::{Value, json};
 use std::io::{self, Read, Write};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -45,6 +44,8 @@ struct Wire {
     delay: Duration,
     /// An open that does not return while this is set, like `MIDIPortConnectSource` in a deadlock.
     hang: bool,
+    /// Another program has the port: it does not open.
+    taken: bool,
     systems: usize,
     /// Sources that are not devices: a virtual port of another app, the IAC Driver.
     software: Vec<String>,
@@ -66,7 +67,11 @@ impl MidiSystem for FakeSystem {
         while self.0.lock().unwrap().hang {
             std::thread::sleep(Duration::from_millis(10));
         }
-        self.0.lock().unwrap().open.push(name.into());
+        let mut wire = self.0.lock().unwrap();
+        if wire.taken {
+            return Err(io::Error::other("the port is taken"));
+        }
+        wire.open.push(name.into());
         Ok(())
     }
     fn close(&mut self, name: &str) {
@@ -164,13 +169,44 @@ impl FakeMidi {
     }
 }
 
+#[cfg(windows)]
+use nu9ve_ipc::pipe::Stream;
+#[cfg(unix)]
+use std::os::unix::net::UnixStream as Stream;
+
+/// As an app connects: to the socket or, on Windows, to the pipe the file names (§2).
+#[cfg(unix)]
+fn connect(socket: &Path) -> Stream {
+    Stream::connect(socket).unwrap()
+}
+
+#[cfg(windows)]
+fn connect(socket: &Path) -> Stream {
+    let file: Value = serde_json::from_slice(&std::fs::read(socket).unwrap()).unwrap();
+    assert_eq!(file["contract"], "nu9ve-surface/1");
+    let pid = file["pid"].as_u64().unwrap() as u32;
+    nu9ve_ipc::pipe::connect(file["pipe"].as_str().unwrap(), pid, Duration::from_secs(5)).unwrap()
+}
+
+/// Only this user reads and writes it.
+fn make_private(path: &Path, mode: u32) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+    #[cfg(windows)]
+    let _ = (path, mode);
+}
+
 struct App {
-    stream: UnixStream,
+    stream: Stream,
 }
 
 impl App {
     fn connect(socket: &Path) -> Self {
-        let stream = UnixStream::connect(socket).unwrap();
+        #[cfg_attr(unix, allow(unused_mut))]
+        let mut stream = connect(socket);
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
@@ -276,18 +312,24 @@ impl Setup {
     }
     /// nu9ve-registry-v1 §10: an installed app with its bundle, a folder.
     fn install(&self, app: &str) {
-        use std::os::unix::fs::PermissionsExt;
         let dir = self.root.join("installed");
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        make_private(&dir, 0o700);
         let bundle = self.root.join(format!("apps/{app}.app"));
         std::fs::create_dir_all(&bundle).unwrap();
+        // On Windows the bundle is a package (§12.2).
+        #[cfg(windows)]
+        std::fs::write(
+            bundle.join("AppxManifest.xml"),
+            format!("<Identity Name='test.{app}' Publisher='CN=Test'/><Application Id='App'/>"),
+        )
+        .unwrap();
         let record = json!({"contract":"nu9ve-installed/1","app":app,"app_version":"1.0",
             "bundle":bundle,"engine":"Contents/MacOS/engine","serve":"lines","profile_arg":false,
             "team_id":null,"written_at":"2026-12-13T12:00:00Z"});
         let path = dir.join(format!("{app}.json"));
         std::fs::write(&path, serde_json::to_vec(&record).unwrap()).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        make_private(&path, 0o600);
     }
     fn suite_json(&self, v: Value) {
         let path = self.root.join("controllers/suite.json");
@@ -690,6 +732,7 @@ fn a_controllers_folder_created_after_the_agent_started_is_seen() {
     let mut s = Setup::new();
     std::fs::remove_dir_all(s.root.join("controllers")).unwrap();
     let socket = s.start();
+    #[cfg(unix)]
     assert!(
         std::fs::symlink_metadata(&socket).is_ok_and(|m| {
             use std::os::unix::fs::PermissionsExt;
@@ -1141,6 +1184,39 @@ fn a_loop_stuck_on_one_event_calls_the_watchdog() {
     assert!(why.contains("surface loop"), "{why}");
     s.midi.0.lock().unwrap().hang = false;
     assert!(eventually(|| s.midi.is_open()));
+}
+
+#[test]
+fn a_port_another_program_has_is_opened_once_it_is_free() {
+    let mut s = Setup::new();
+    s.midi.0.lock().unwrap().taken = true;
+    for app in ["recorder", "player"] {
+        s.map(
+            app,
+            launchpad(json!([{"control":"pad-1-1","action":"recording.toggle","color":"red"}])),
+        );
+    }
+    let socket = s.start();
+    let mut recorder = App::connect(&socket);
+    recorder.hello("recorder", catalog(), json!([]));
+    // It does not open: to the app it is not there, and nothing is drawn.
+    assert!(eventually(|| s.midi.systems() == 1));
+    while recorder.next("devices")["devices"] != json!([]) {}
+    assert!(s.midi.raw().is_empty(), "{:?}", s.midi.raw());
+
+    // The program that had it lets go and connects, as §1 asks: the port opens with its whole frame.
+    s.midi.0.lock().unwrap().taken = false;
+    let mut player = App::connect(&socket);
+    player.hello("player", catalog(), json!([]));
+    assert!(eventually(|| s.midi.is_open()));
+    assert_eq!(recorder.next("devices")["devices"][0]["port"], PORT);
+    assert!(
+        eventually(|| s.midi.sent().iter().any(|m| m == "90 51 07")),
+        "{:?}",
+        s.midi.sent()
+    );
+    s.midi.play([0x90, 81, 127], 1_000);
+    assert_eq!(recorder.next("action")["action"], "recording.toggle");
 }
 
 #[test]
@@ -1777,7 +1853,6 @@ fn an_app_that_starts_hidden_never_takes_the_page() {
 
 #[test]
 fn an_installed_app_color_is_read_for_the_suite_page() {
-    use std::os::unix::fs::PermissionsExt;
     let s = Setup::new();
     s.install("demo");
     s.install("extra");
@@ -1785,7 +1860,7 @@ fn an_installed_app_color_is_read_for_the_suite_page() {
     let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     record["color"] = json!("cyan");
     std::fs::write(&path, serde_json::to_vec(&record).unwrap()).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    make_private(&path, 0o600);
     let apps = nu9ve_mcp::agent::surface::read_installed(Some(&s.root.join("installed")));
     assert_eq!(apps["demo"].color, Some(nu9ve_midi::Color::Cyan));
     assert_eq!(apps["extra"].color, None);

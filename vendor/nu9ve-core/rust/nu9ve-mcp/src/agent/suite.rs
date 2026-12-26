@@ -14,7 +14,9 @@ use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 pub const APP: &str = "suite";
@@ -438,6 +440,12 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
             Some(models) => models.method(method, args),
             None => Err(RpcError::new("internal_error", "no usage folder")),
         }
+    } else if super::speech::owns(method) {
+        // Its queue lives in the agent that serves.
+        Err(RpcError::new(
+            "unknown_method",
+            "Only the agent that serves has this.",
+        ))
     } else if super::cloud::owns(method) {
         match super::cloud::Service::find(&a.dir, a.device_id()) {
             Some(cloud) => cloud
@@ -465,15 +473,20 @@ pub(super) fn run(a: &Agent, method: &str, args: &Map<String, Value>) -> Result<
     result.map_err(|e| e.to_string())
 }
 
-fn dispatch(
-    agent: &Mutex<Agent>,
-    lights: Option<&super::lights::Service>,
-    models: Option<&super::models::Service>,
-    cloud: Option<&super::cloud::Service>,
-    link: Option<&super::link::Link>,
-    stopper: Stopper,
-    request: Request<'_>,
-) -> nu9ve_engine::Result {
+fn dispatch(served: &Served, request: Request<'_>) -> nu9ve_engine::Result {
+    let Served {
+        agent,
+        stopper,
+        services:
+            Services {
+                lights,
+                models,
+                speech,
+                cloud,
+            },
+        link,
+        ..
+    } = served;
     // The link waits on the other machine: never under the agent's lock. `link_sync` reads what it pulled.
     if super::link::owns(request.method) {
         let Some(link) = link else {
@@ -515,6 +528,16 @@ fn dispatch(
             None => Err(RpcError::new(
                 "unknown_method",
                 "This agent serves no models.",
+            )),
+        };
+    }
+    // The queue of the heavy work: a download never waits for the agent.
+    if super::speech::owns(request.method) {
+        return match speech {
+            Some(s) => s.method(request.method, request.params).map(Reply::Data),
+            None => Err(RpcError::new(
+                "unknown_method",
+                "This agent serves no speech.",
             )),
         };
     }
@@ -603,10 +626,13 @@ struct Listening(#[allow(dead_code)] nu9ve_ipc::pipe::Server);
 #[cfg(not(any(unix, windows)))]
 struct Listening;
 
-fn native(lights: bool, cloud: bool, link: bool) -> Vec<&'static str> {
+fn native(services: &Services, link: bool) -> Vec<&'static str> {
     let mut all = vec!["engine_shutdown", "mcp_tools", "mcp_call"];
     all.extend(super::models::METHODS);
-    if cloud {
+    if services.speech.is_some() {
+        all.extend(super::speech::METHODS);
+    }
+    if services.cloud.is_some() {
         all.extend(super::cloud::METHODS);
     }
     if link {
@@ -615,7 +641,7 @@ fn native(lights: bool, cloud: bool, link: bool) -> Vec<&'static str> {
     all.extend(READ_TOOLS);
     all.extend(EDIT_TOOLS);
     all.extend(super::trade::METHODS);
-    if lights {
+    if services.lights.is_some() {
         all.extend(super::lights::method_names());
     }
     all
@@ -660,13 +686,19 @@ pub(super) fn socket_named(dir: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(short.join(name))
 }
 
+/// What the agent does besides its folder, without its lock.
+pub(super) struct Services {
+    pub lights: Option<Arc<super::lights::Service>>,
+    pub models: Option<Arc<super::models::Service>>,
+    pub speech: Option<Arc<super::speech::Service>>,
+    pub cloud: Option<Arc<super::cloud::Service>>,
+}
+
 /// What a connection needs to answer, the same on every system.
 struct Served {
     agent: Arc<Mutex<Agent>>,
     stopper: Stopper,
-    lights: Option<Arc<super::lights::Service>>,
-    models: Option<Arc<super::models::Service>>,
-    cloud: Option<Arc<super::cloud::Service>>,
+    services: Services,
     link: Option<Arc<super::link::Link>>,
     methods: Vec<&'static str>,
     capabilities: Vec<&'static str>,
@@ -686,15 +718,7 @@ impl Served {
     }
 
     fn dispatch(&self, request: Request<'_>) -> Result<Reply, RpcError> {
-        dispatch(
-            &self.agent,
-            self.lights.as_deref(),
-            self.models.as_deref(),
-            self.cloud.as_deref(),
-            self.link.as_deref(),
-            self.stopper,
-            request,
-        )
+        dispatch(self, request)
     }
 }
 
@@ -775,11 +799,9 @@ fn listen(_: &Path, _: Arc<Served>) -> io::Result<(nu9ve_ipc::Transport, Listeni
 pub(super) fn start(
     agent: Arc<Mutex<Agent>>,
     stopper: Stopper,
-    surface: Option<PathBuf>,
-    lights: Option<Arc<super::lights::Service>>,
-    models: Option<Arc<super::models::Service>>,
-    cloud: Option<Arc<super::cloud::Service>>,
-    link: Option<(Arc<super::link::Link>, Option<PathBuf>, u16)>,
+    surface: Option<String>,
+    services: Services,
+    link: Option<(Arc<super::link::Link>, Option<String>, u16)>,
 ) -> io::Result<Option<Engine>> {
     let Some(registry) = nu9ve_ipc::default_dir() else {
         log("no engine registry folder: the suite engine is not served");
@@ -794,18 +816,18 @@ pub(super) fn start(
     let mut extra = Map::new();
     if let Some(socket) = &surface {
         capabilities.push(SURFACE);
-        extra.insert(
-            "surface".into(),
-            serde_json::json!({"socket": socket.to_string_lossy()}),
-        );
+        extra.insert("surface".into(), serde_json::json!({"socket": socket}));
     }
-    if lights.is_some() {
+    if services.lights.is_some() {
         capabilities.push(super::lights::CAPABILITY);
     }
-    if models.is_some() {
+    if services.models.is_some() {
         capabilities.push(super::models::CAPABILITY);
     }
-    if cloud.is_some() {
+    if services.speech.is_some() {
+        capabilities.extend(super::speech::CAPABILITIES);
+    }
+    if services.cloud.is_some() {
         capabilities.push(super::cloud::CAPABILITY);
     }
     // nu9ve-link-v1 §6: the local link socket and the port, for the apps.
@@ -813,17 +835,15 @@ pub(super) fn start(
         capabilities.push(super::link::CAPABILITY);
         extra.insert(
             "link".into(),
-            serde_json::json!({"socket": socket.as_ref().map(|s| s.to_string_lossy()), "port": port}),
+            serde_json::json!({"socket": socket, "port": port}),
         );
     }
     let announced = capabilities.iter().map(|c| (*c).to_owned()).collect();
     let served = Arc::new(Served {
-        methods: native(lights.is_some(), cloud.is_some(), link.is_some()),
+        methods: native(&services, link.is_some()),
         agent,
         stopper,
-        lights,
-        models,
-        cloud,
+        services,
         link: link.map(|(l, _, _)| l),
         capabilities,
         extra,

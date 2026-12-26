@@ -113,11 +113,34 @@ fn valid_engine(engine: &str) -> bool {
             .any(|part| part.is_empty() || part == "." || part == "..")
 }
 
-fn valid_team_id(team: &str) -> bool {
+/// Apple's team: `^[A-Z0-9]{10}$`.
+fn apple_team(team: &str) -> bool {
     team.len() == 10
         && team
             .bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+}
+
+/// Windows' publisher id, the end of a package's family name: `^[0-9a-hjkmnp-tv-z]{13}$`.
+fn windows_publisher(team: &str) -> bool {
+    team.len() == 13
+        && team.bytes().all(|b| {
+            b.is_ascii_digit()
+                || (b.is_ascii_lowercase() && !matches!(b, b'i' | b'l' | b'o' | b'u'))
+        })
+}
+
+fn valid_team_id(team: &str) -> bool {
+    apple_team(team) || windows_publisher(team)
+}
+
+/// One of this system: a signature here can never carry one of another.
+fn team_of_this_system(team: &str) -> bool {
+    if cfg!(windows) {
+        windows_publisher(team)
+    } else {
+        apple_team(team)
+    }
 }
 
 fn text(map: &Map<String, Value>, key: &str) -> String {
@@ -250,13 +273,55 @@ pub fn publish(dir: &Path, record: &Installed) -> io::Result<bool> {
 
 /// [`publish`] with the app's own `color` (§10.1), one of [`COLORS`]; another is not written.
 pub fn publish_with_color(dir: &Path, record: &Installed, color: Option<&str>) -> io::Result<bool> {
+    publish_with(dir, record, color, None)
+}
+
+/// The `open` of a record's bytes, if it reads as an engine does.
+fn open_of(bytes: &[u8]) -> Option<String> {
+    let value: Value = serde_json::from_slice(bytes).ok()?;
+    let open = value.get("open")?.as_str()?;
+    valid_engine(open).then(|| open.to_owned())
+}
+
+/// §10.1: the program that opens an app of Windows that is not in a package, checked like an engine (§10.4), or
+/// `None` when its record does not say one or it does not pass.
+#[cfg(windows)]
+pub fn opener(dir: &Path, app: &str) -> Option<PathBuf> {
+    let Ok(Some(Ok(record))) = read(dir, app) else {
+        return None;
+    };
+    let engine = open_of(&read_private(&dir.join(format!("{app}.json"))).ok()?)?;
+    check(&Installed { engine, ..record }).ok()
+}
+
+/// Where the app of `record` is now, canonical: on Windows an update moves a package, and its record says the folder
+/// of before until the app starts. `None` when it is not there.
+pub fn folder(record: &Installed) -> Option<PathBuf> {
+    let real = |path: &Path| fs::canonicalize(path).ok().filter(|path| path.is_dir());
+    let found = real(&record.bundle);
+    #[cfg(windows)]
+    let found = found.or_else(|| real(&windows::moved(&record.bundle)?));
+    found
+}
+
+/// [`publish_with_color`] and, for an app of Windows that is not in a package, `open`: the program that opens it,
+/// relative to its folder like `engine`. One that is not such a path is not written.
+pub fn publish_with(
+    dir: &Path,
+    record: &Installed,
+    color: Option<&str>,
+    open: Option<&str>,
+) -> io::Result<bool> {
     let color = color.and_then(|c| COLORS.into_iter().find(|k| *k == c));
+    let open = open.filter(|path| valid_engine(path));
+    let written = |file: &str| read_private(&dir.join(file)).ok().and_then(|b| open_of(&b));
     if let Ok(Some(Ok(current))) = read(dir, &record.app)
         && (Installed {
             written_at: record.written_at.clone(),
             ..current
         }) == *record
         && self::color(dir, &record.app) == color
+        && written(&format!("{}.json", record.app)).as_deref() == open
     {
         return Ok(false);
     }
@@ -264,6 +329,9 @@ pub fn publish_with_color(dir: &Path, record: &Installed, color: Option<&str>) -
     let mut value = record.to_json();
     if let Some(color) = color {
         value["color"] = json!(color);
+    }
+    if let Some(open) = open {
+        value["open"] = json!(open);
     }
     let bytes = serde_json::to_vec(&value).map_err(io::Error::other)?;
     let path = dir.join(format!("{}.json", record.app));
@@ -373,17 +441,25 @@ pub fn find(
 }
 
 /// The code at `path` (a bundle or an executable) has a valid signature, strict and with its resources,
-/// from `team`: `Ok`, or `team_mismatch` (signed by another team), `signature_invalid` (no team signature,
-/// ad hoc included, or a broken one) or, outside macOS, `unsupported`. Registry §10.4 and agent §3.1.
+/// from `team` (on Windows, a publisher id: the package `path` is in, or the Authenticode signature of the file):
+/// `Ok`, or `team_mismatch` (signed by another team), `signature_invalid` (no team signature, ad hoc included, or a
+/// broken one) or `unsupported`, on Linux or for a team of another system. Registry §10.4 and agent §3.1.
 pub fn verify_signature(path: &Path, team: &str) -> Result<(), &'static str> {
     if !valid_team_id(team) {
         return Err("bad_team_id");
+    }
+    if !team_of_this_system(team) {
+        return Err("unsupported");
     }
     #[cfg(target_os = "macos")]
     {
         signature::check(path, team)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        windows::check_signature(path, None, team)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = path;
         Err("unsupported")
@@ -395,10 +471,7 @@ pub fn check(record: &Installed) -> Result<PathBuf, &'static str> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
-        let bundle = fs::canonicalize(&record.bundle)
-            .ok()
-            .filter(|path| path.is_dir())
-            .ok_or("bundle_missing")?;
+        let bundle = folder(record).ok_or("bundle_missing")?;
         let joined = record.bundle.join(&record.engine);
         if fs::symlink_metadata(&joined).is_err() {
             return Err("engine_missing");
@@ -414,16 +487,47 @@ pub fn check(record: &Installed) -> Result<PathBuf, &'static str> {
             return Err("engine_unsafe");
         }
         if let Some(team) = &record.team_id {
+            if !team_of_this_system(team) {
+                return Err("unsupported");
+            }
             signature::check(&bundle, team)?;
         }
         Ok(engine)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let bundle = folder(record).ok_or("bundle_missing")?;
+        let engine = fs::canonicalize(bundle.join(record.engine.replace('/', "\\")))
+            .map_err(|_| "engine_missing")?;
+        if !engine.starts_with(&bundle) || engine == bundle {
+            return Err("engine_outside_bundle");
+        }
+        let program = engine
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
+        if !program || !engine.is_file() || !windows::only_ours(&engine).unwrap_or(false) {
+            return Err("engine_unsafe");
+        }
+        if let Some(team) = &record.team_id {
+            if !team_of_this_system(team) {
+                return Err("unsupported");
+            }
+            windows::check_signature(&bundle, Some(&engine), team)?;
+        }
+        Ok(windows::plain(engine))
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = record;
         Err("unsupported")
     }
 }
+
+#[cfg(windows)]
+#[path = "installed_windows.rs"]
+mod windows;
+#[cfg(windows)]
+pub use windows::publisher_id;
 
 #[cfg(target_os = "macos")]
 mod signature {

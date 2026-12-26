@@ -153,7 +153,7 @@ Los bytes no caben en un marco del motor (1 MiB), así que **la entrega va por u
 ## 9. Sistemas
 
 - **macOS:** Bonjour con `DNSServiceRegister` y `DNSServiceBrowse` del sistema. Al anunciar y conectar, macOS pide una vez el permiso de **Red local**; al aceptar conexiones entrantes, el cortafuegos puede preguntar una vez si el agente está firmado.
-- **Windows:** el mismo canal y el mismo puerto; Bonjour con `DnsServiceRegister` y `DnsServiceBrowse` de Windows 10 o más nuevo, y el cortafuegos de Windows pide permiso para el puerto la primera vez. El socket local del §6 es un named pipe. **Sin implementar:** el named pipe y `DnsService`.
+- **Windows** (desde el agente 0.20.0): el mismo canal y el mismo puerto. Bonjour es el del sistema (`DnsServiceRegister` y `DnsServiceBrowse`, Windows 10 o más nuevo), y se anuncia con el nombre del equipo (`<nombre>.local`). El cortafuegos de Windows pregunta la primera vez que el agente abre el puerto. El socket local del §6 es un **named pipe** con un nombre nuevo en cada arranque: `engine_info.link.socket` da ese nombre (`null` si no se pudo abrir), y la app lo abre comprobando que lo sirve el `pid` del registro (`nu9ve_ipc::pipe::connect`, y `nu9ve_link::fetch_on` sobre él). El aviso `app.nu9ve.link.changed` es un archivo ([agente §5.3](nu9ve-agent-v1.md)).
 
 ## 10. Ejemplos
 
@@ -162,4 +162,4 @@ Los bytes no caben en un marco del motor (1 MiB), así que **la entrega va por u
 ## 11. Decisiones abiertas
 
 1. **Emparejar por el canal, sin cuenta.** Sin la cuenta (§2.1) se empareja leyendo `device.json` del otro en la carpeta de intercambio. Sin carpeta compartida haría falta escribir la huella y aceptar la primera conexión que la presente.
-2. **Windows** (§9): el agente escucha y ofrece por el motor `suite`; faltan el named pipe del §6 (`engine_info.link.socket` es `null`), `DnsService` y probarlo entre máquinas.
+2. **Windows** (§9): probado en un PC con dos agentes de prueba (la entrega entera por el pipe, encontrarse por Bonjour y despedirse). Falta entre dos máquinas, y con una Mac.

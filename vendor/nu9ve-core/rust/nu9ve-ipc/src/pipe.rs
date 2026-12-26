@@ -11,6 +11,9 @@
 //! - after each connect, the client process must run as the current user;
 //! - a listening instance always exists, so the name is never free while the server runs.
 //!
+//! [`StreamServer`] and [`connect`] are the same pipe for a conversation: one connection that stays open, both
+//! ways at once, as nu9ve-surface-v1 §2 needs.
+//!
 //! The client ([`call`]) checks that the server is the published pid and runs as the current user,
 //! and asks for identification only, so the server cannot act as the client.
 
@@ -28,9 +31,9 @@ use std::time::{Duration, Instant};
 
 use nu9ve_json::Error;
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_BUSY,
-    ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GetLastError, HANDLE, HLOCAL,
-    INVALID_HANDLE_VALUE, LocalFree, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED,
+    ERROR_PIPE_NOT_CONNECTED, GetLastError, HANDLE, HLOCAL, INVALID_HANDLE_VALUE, LocalFree,
+    WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -50,11 +53,15 @@ use windows_sys::Win32::System::Pipes::{
     PIPE_WAIT, WaitNamedPipeW,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, GetCurrentProcess, OpenProcess, OpenProcessToken,
-    PROCESS_QUERY_LIMITED_INFORMATION, WaitForSingleObject,
+    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    WaitForSingleObject,
 };
 
 use crate::client::MAX_FRAME_BYTES;
+use crate::win::{self, Handle};
+
+mod stream;
+pub use stream::{Stream, StreamServer, connect};
 
 /// Where every pipe name starts.
 pub const PIPE_ROOT: &str = r"\\.\pipe\";
@@ -94,21 +101,6 @@ fn wide(text: &str) -> Vec<u16> {
 
 fn os_error(code: u32) -> io::Error {
     io::Error::from_raw_os_error(code as i32)
-}
-
-/// Owned kernel handle, closed on drop.
-struct Handle(HANDLE);
-// SAFETY: kernel handles may be used and closed from any thread.
-unsafe impl Send for Handle {}
-// SAFETY: as above; the handle value is never changed after creation.
-unsafe impl Sync for Handle {}
-impl Drop for Handle {
-    fn drop(&mut self) {
-        if !self.0.is_null() && self.0 != INVALID_HANDLE_VALUE {
-            // SAFETY: owned handle, closed exactly once.
-            unsafe { CloseHandle(self.0) };
-        }
-    }
 }
 
 /// The user SID of a process token, as its bytes.
@@ -157,6 +149,11 @@ struct UserSid {
     bytes: Vec<u8>,
     /// SDDL form, `S-1-5-21-…`.
     sddl: String,
+}
+
+/// The bytes of [`current_user`]'s SID.
+pub(crate) fn user_sid_bytes() -> io::Result<&'static [u8]> {
+    current_user().map(|user| user.bytes.as_slice())
 }
 
 /// The SID of the user running this process, read once.
@@ -260,11 +257,7 @@ struct Channel {
 
 impl Channel {
     fn new(handle: Handle) -> io::Result<Self> {
-        // SAFETY: a manual-reset event with default security, owned by `Handle`.
-        let event = Handle(unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) });
-        if event.0.is_null() {
-            return Err(io::Error::last_os_error());
-        }
+        let event = win::event()?;
         Ok(Self { handle, event })
     }
 
@@ -689,25 +682,15 @@ fn accept(
     }
 }
 
-/// Send one frame to the pipe `name` served by process `pid`, and return the reply frame.
-///
-/// Before sending it checks that the server is `pid` and runs as the current user
-/// (`peer_user` when not). Errors use the client codes of engine §7: `engine_unavailable`,
-/// `timeout`, `connection_lost`, `unsafe_endpoint`.
-pub fn call(name: &str, pid: u32, request: &[u8], timeout: Duration) -> Result<Vec<u8>, Error> {
+/// Opens the pipe `name`, waiting until `until` for a free instance, and checks that its server is `pid` and
+/// runs as the current user (`peer_user` when not).
+fn open(name: &str, pid: u32, until: Instant) -> Result<Channel, Error> {
     if !name.starts_with(PIPE_ROOT) || name.len() <= PIPE_ROOT.len() || name.contains('\0') {
         return Err(Error::new(
             "unsafe_endpoint",
             "The pipe name is not a local pipe.",
         ));
     }
-    if request.is_empty() || request.len() > MAX_FRAME_BYTES {
-        return Err(Error::new(
-            "request_too_large",
-            "The request does not fit in one frame.",
-        ));
-    }
-    let until = Instant::now() + timeout;
     let wide_name = wide(name);
     let file = loop {
         let opened = std::fs::OpenOptions::new()
@@ -751,6 +734,23 @@ pub fn call(name: &str, pid: u32, request: &[u8], timeout: Duration) -> Result<V
             "The pipe server is not the recorded engine of this user.",
         ));
     }
+    Ok(channel)
+}
+
+/// Send one frame to the pipe `name` served by process `pid`, and return the reply frame.
+///
+/// Before sending it checks that the server is `pid` and runs as the current user
+/// (`peer_user` when not). Errors use the client codes of engine §7: `engine_unavailable`,
+/// `timeout`, `connection_lost`, `unsafe_endpoint`.
+pub fn call(name: &str, pid: u32, request: &[u8], timeout: Duration) -> Result<Vec<u8>, Error> {
+    if request.is_empty() || request.len() > MAX_FRAME_BYTES {
+        return Err(Error::new(
+            "request_too_large",
+            "The request does not fit in one frame.",
+        ));
+    }
+    let until = Instant::now() + timeout;
+    let channel = open(name, pid, until)?;
     let io_error = |e: io::Error| {
         if e.kind() == io::ErrorKind::TimedOut {
             Error::new("timeout", "The engine did not answer in time.")

@@ -1,0 +1,19 @@
+[package]
+name = "nu9ve-transcript"
+description = "Transcripts (nu9ve-transcript-v1): checks a document, puts it in its normal form, and reads the lines of live captions"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# Documents and caption lines are JSON. With `float_roundtrip`, as nu9ve-json: without it some decimals of 16 or 17
+# digits read as the double next to theirs, and the normal form (§3) has to give the same bits in every language.
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

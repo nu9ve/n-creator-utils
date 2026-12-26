@@ -52,21 +52,31 @@ BRAND = os.path.normpath(os.path.join(HERE, ".."))
 ICONS = os.path.join(BRAND, "icons")
 # La copia fijada de una app (vendor/nu9ve-core/brand) no se toca: ahí --out es obligatorio.
 VENDORED = os.sep + os.path.join("vendor", "nu9ve-core", "brand") in BRAND
+# Windows no reserva el margen que macOS deja alrededor de la loseta: sus íconos la llevan hasta el borde, sin sombra
+# (nu9ve-icon-v1 §4). La loseta es 824 sobre 1024, con radio 186.
+TILE, TILE_MARGIN, TILE_RADIUS = 824, 100, 186
+# Hasta este lado, el Bender de Windows sale del dibujo del favicon (trazo más grueso, sin grano ni retícula).
+SMALL = 48
+# Los tamaños que Windows pide de la barra de tareas, Inicio y los menús, de 100 a 400 %.
+TARGET_SIZES = (16, 20, 24, 30, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 256)
 # Los logos del MSIX (windows-app-v1 §9), en <clave>/bender/msix/: el lado cuadrado o (ancho, alto) de cada uno. Una
-# loseta ancha lleva el ícono centrado al 60 % de su alto.
+# loseta ancha lleva el ícono centrado al 60 % de su alto. Sin las variantes «unplated» Windows achica el ícono y le
+# pone detrás una placa del color de acento de la persona.
 MSIX_LOGOS = {
     "Square44x44Logo.png": 44,
     "Square44x44Logo.scale-200.png": 88,
-    "Square44x44Logo.targetsize-24_altform-unplated.png": 24,
-    "Square44x44Logo.targetsize-48_altform-unplated.png": 48,
+    "Square44x44Logo.scale-400.png": 176,
+    **{f"Square44x44Logo.targetsize-{size}{form}.png": size
+       for size in TARGET_SIZES for form in ("", "_altform-unplated", "_altform-lightunplated")},
     "Square150x150Logo.png": 150,
     "Square150x150Logo.scale-200.png": 300,
+    "Square150x150Logo.scale-400.png": 600,
     "StoreLogo.png": 50,
     "Wide310x150Logo.png": (310, 150),
     "Wide310x150Logo.scale-200.png": (620, 300),
     "SplashScreen.png": (620, 300),
 }
-ICO_SIZES = (256, 64, 48, 32, 24, 16)
+ICO_SIZES = (256, 64, 48, 40, 32, 24, 20, 16)
 TILE_BACKGROUND = None  # fondo de las losetas anchas, "#RRGGBB"; transparente por omisión (--tile-background)
 PNG_FLAGS = ["-define", "png:exclude-chunks=date,time", "-strip"]
 
@@ -106,41 +116,59 @@ def resvg(svg, png, width=None, height=None):
 
 
 def package(folder):
-    """AppIcon.icns (sólo en macOS) y app.ico (Windows) desde icon-1024.png."""
+    """AppIcon.icns, sólo en macOS, desde icon-1024.png."""
+    if not DARWIN:
+        return
     src = os.path.join(folder, "icon-1024.png")
-    if DARWIN:
-        with tempfile.TemporaryDirectory() as tmp:
-            iconset = os.path.join(tmp, "AppIcon.iconset")
-            os.mkdir(iconset)
-            for size in (16, 32, 128, 256, 512):
-                for scale in (1, 2):
-                    name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
-                    run("magick", src, "-resize", f"{size*scale}x{size*scale}", *PNG_FLAGS, os.path.join(iconset, name))
-            run("iconutil", "-c", "icns", iconset, "-o", os.path.join(folder, "AppIcon.icns"))
-        run("magick", src, "-define", "icon:auto-resize=" + ",".join(map(str, ICO_SIZES)), os.path.join(folder, "app.ico"))
-    else:
-        # Pillow guarda cada tamaño como PNG dentro del .ico (el formato de Vista en adelante), reducido con Lanczos.
-        from PIL import Image
-        with Image.open(src) as image:
-            image.convert("RGBA").save(os.path.join(folder, "app.ico"), sizes=[(s, s) for s in ICO_SIZES])
+    with tempfile.TemporaryDirectory() as tmp:
+        iconset = os.path.join(tmp, "AppIcon.iconset")
+        os.mkdir(iconset)
+        for size in (16, 32, 128, 256, 512):
+            for scale in (1, 2):
+                name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
+                run("magick", src, "-resize", f"{size*scale}x{size*scale}", *PNG_FLAGS, os.path.join(iconset, name))
+        run("iconutil", "-c", "icns", iconset, "-o", os.path.join(folder, "AppIcon.icns"))
+
+
+def windows_icon(folder):
+    """El ícono de Windows a un lado dado: la loseta de icon-1024.png recortada a su borde, sin la sombra; hasta SMALL,
+    la del favicon si la variante lo tiene."""
+    from PIL import Image, ImageChops, ImageDraw
+    with Image.open(os.path.join(folder, "icon-1024.png")) as image:
+        tile = image.convert("RGBA").crop((TILE_MARGIN, TILE_MARGIN, TILE_MARGIN + TILE, TILE_MARGIN + TILE))
+    corners = Image.new("L", (TILE * 4, TILE * 4), 0)
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, TILE * 4 - 1, TILE * 4 - 1), TILE_RADIUS * 4, fill=255)
+    tile.putalpha(ImageChops.multiply(tile.getchannel("A"), corners.resize((TILE, TILE), Image.Resampling.LANCZOS)))
+    small = tile
+    favicon = os.path.join(folder, "favicon-180.png")
+    if os.path.exists(favicon):
+        with Image.open(favicon) as image:
+            small = image.convert("RGBA")
+    return lambda size: (small if size <= SMALL else tile).resize((size, size), Image.Resampling.LANCZOS)
+
+
+def windows_ico(folder):
+    """app.ico: cada tamaño como PNG dentro del .ico (el formato de Vista en adelante)."""
+    icon = windows_icon(folder)
+    images = [icon(size) for size in ICO_SIZES]
+    images[0].save(os.path.join(folder, "app.ico"), sizes=[(s, s) for s in ICO_SIZES], append_images=images[1:])
 
 
 def msix_logos(folder):
-    """Los logos del MSIX desde icon-1024.png del Bender, en <folder>/msix/: el ícono del paquete es el Bender (§6)."""
+    """Los logos del MSIX del Bender, en <folder>/msix/: el ícono del paquete es el Bender (§6)."""
     from PIL import Image
     out = os.path.join(folder, "msix")
     os.makedirs(out, exist_ok=True)
-    with Image.open(os.path.join(folder, "icon-1024.png")) as image:
-        icon = image.convert("RGBA")
+    icon = windows_icon(folder)
     for name, size in MSIX_LOGOS.items():
         if isinstance(size, int):
-            logo = icon.resize((size, size), Image.Resampling.LANCZOS)
+            logo = icon(size)
         else:
             width, height = size
             fill = TILE_BACKGROUND or (0, 0, 0, 0)
             logo = Image.new("RGBA", (width, height), fill)
             side = int(height * 0.6)
-            logo.alpha_composite(icon.resize((side, side), Image.Resampling.LANCZOS), ((width - side) // 2, (height - side) // 2))
+            logo.alpha_composite(icon(side), ((width - side) // 2, (height - side) // 2))
         logo.save(os.path.join(out, name), optimize=False)
 
 
@@ -161,6 +189,7 @@ def make_bender(key, accent, glyph):
     write(folder, "template", bender.icon(key, accent, glyph, "template"), [18, 36])
     make_mark(folder, bender.icon(key, accent, glyph, "mark"))
     package(folder)
+    windows_ico(folder)
     msix_logos(folder)
 
 
@@ -276,6 +305,7 @@ def make_original(key, draw):
     folder = os.path.join(ICONS, key, "original")
     write(folder, "icon", draw(), [1024])
     package(folder)
+    windows_ico(folder)
 
 
 def sheet(variant, keys, out):

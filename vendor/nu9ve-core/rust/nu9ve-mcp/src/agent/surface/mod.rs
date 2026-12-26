@@ -1,25 +1,24 @@
 //! nu9ve-surface-v1: the agent as the only owner of the controller. Apps connect to
-//! `<agent folder>/runtime/surface` (frames of 4 bytes big-endian plus JSON, at most 64 KiB), declare
+//! `<agent folder>/runtime/surface` (`listen`; frames of 4 bytes big-endian plus JSON, at most 64 KiB), declare
 //! their catalog and states, and receive the actions of the controls they own. The agent reads every
-//! app's map from the controllers folder and the recording signal, both by kqueue: nothing polls.
-//! MIDI opens only while a connected app has a map turned on, or the suite page is on (§8, §12). macOS only,
-//! like CoreMIDI.
+//! app's map from the controllers folder and the recording signal, both by the events of the system: nothing polls.
+//! MIDI opens only while a connected app has a map turned on, or the suite page is on (§8, §12): CoreMIDI
+//! on macOS, WinMM on Windows.
 
 pub mod keys;
+mod listen;
 mod route;
 pub mod suite_page;
 
 pub use route::{CONTRACT, Conn, Out, SUITE, SuiteFile, Surface};
 pub use suite_page::{Do, LookView};
 
+use listen::{Listener, Stream, close};
 use nu9ve_midi::{MapFile, MidiSystem, PortEvent, Sink};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::io::AsRawFd;
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -52,7 +51,7 @@ pub struct Stuck {
 }
 
 pub struct Config {
-    /// `<agent folder>/runtime/surface`.
+    /// `<agent folder>/runtime/surface`: the socket, or on Windows the file that names the pipe.
     pub socket: PathBuf,
     /// §6: `controllers/<profile>/<app>.json` and `controllers/suite.json`.
     pub controllers: PathBuf,
@@ -86,7 +85,7 @@ pub fn paths(agent_dir: &Path) -> (PathBuf, PathBuf, Option<PathBuf>) {
         None => Some(base.join("recording")),
     };
     (
-        agent_dir.join("runtime/surface"),
+        agent_dir.join("runtime").join("surface"),
         over("NU9VE_CONTROLLERS_DIR").unwrap_or_else(|| base.join("controllers")),
         recording,
     )
@@ -131,7 +130,8 @@ pub fn read_maps(dir: &Path) -> (BTreeMap<(String, String), MapFile>, SuiteFile)
     (maps, suite)
 }
 
-/// §12: the installed apps whose record reads and whose bundle is a folder, by app.
+/// §12: the installed apps whose record reads and whose bundle is a folder, by app. On Windows, a package or
+/// one whose record says the program that opens it: the agent opens no other (§12.2).
 pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, suite_page::InstalledApp> {
     let mut apps = BTreeMap::new();
     let Some(dir) = dir else { return apps };
@@ -141,8 +141,8 @@ pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, suite_page::Instal
             continue;
         };
         if let Ok(Some(Ok(record))) = nu9ve_ipc::installed::read(dir, app)
-            && let Ok(bundle) = fs::canonicalize(&record.bundle)
-            && bundle.is_dir()
+            && let Some(bundle) = nu9ve_ipc::installed::folder(&record)
+            && openable(dir, app, &bundle)
         {
             let color = nu9ve_ipc::installed::color(dir, app)
                 .and_then(|c| serde_json::from_value(Value::from(c)).ok());
@@ -150,6 +150,17 @@ pub fn read_installed(dir: Option<&Path>) -> BTreeMap<String, suite_page::Instal
         }
     }
     apps
+}
+
+fn openable(dir: &Path, app: &str, bundle: &Path) -> bool {
+    #[cfg(windows)]
+    let can = super::launch::target(Some(dir), app, bundle).is_some();
+    #[cfg(not(windows))]
+    let can = {
+        let _ = (dir, app, bundle);
+        true
+    };
+    can
 }
 
 /// nu9ve-recording-v1 §4, with `nu9ve-recording`: the apps with a live file in `recording`, and whether
@@ -185,7 +196,6 @@ enum Event {
 type Queue = (VecDeque<(Option<String>, Vec<u8>)>, bool);
 
 struct Outbox {
-    stream: UnixStream,
     queue: Mutex<Queue>,
     ready: Condvar,
 }
@@ -220,8 +230,9 @@ impl Outbox {
         self.ready.notify_one();
     }
 
-    fn write_all(&self) {
-        let mut stream = &self.stream;
+    /// Writes what is pushed, in order, until [`Outbox::finish`] or a write that fails; then the connection
+    /// ends for its reader too.
+    fn write_all(&self, mut stream: Stream) {
         loop {
             let next = {
                 let Ok(mut q) = self.queue.lock() else { break };
@@ -243,11 +254,11 @@ impl Outbox {
                 break;
             }
         }
-        let _ = self.stream.shutdown(std::net::Shutdown::Both);
+        close(&stream);
     }
 }
 
-fn read_frame(stream: &mut UnixStream) -> Option<Value> {
+fn read_frame(stream: &mut Stream) -> Option<Value> {
     let mut header = [0; 4];
     stream.read_exact(&mut header).ok()?;
     let size = u32::from_be_bytes(header) as usize;
@@ -259,92 +270,51 @@ fn read_frame(stream: &mut UnixStream) -> Option<Value> {
     serde_json::from_slice(&payload).ok()
 }
 
-/// §2: only this user may connect.
-fn same_user(stream: &UnixStream) -> bool {
-    let (mut uid, mut gid) = (0, 0);
-    // SAFETY: a connected socket of ours and two out pointers.
-    let rc = unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) };
-    // SAFETY: no arguments.
-    rc == 0 && uid == unsafe { libc::geteuid() }
-}
-
 /// The surface server. `stop` (or dropping it) darkens the controller and sends `released` (§7).
 pub struct Server {
     tx: Sender<Event>,
     threads: Vec<JoinHandle<()>>,
     socket: PathBuf,
-    closing: Arc<AtomicBool>,
-    /// The write end of the pipe that wakes the accepting thread.
-    wake: i32,
-    watch: Arc<Mutex<Option<super::watch::Stopper>>>,
-}
-
-fn wake(fd: i32) {
-    // SAFETY: one byte to our own pipe.
-    unsafe { libc::write(fd, [1u8].as_ptr().cast(), 1) };
+    listener: Option<Listener>,
+    watch: Option<super::watch::Stopper>,
 }
 
 impl Server {
+    /// [`Config::socket`].
     pub fn socket(&self) -> &Path {
         &self.socket
     }
 
+    /// What `engine_info` says as `surface.socket` (§2): the socket's path, or the pipe's name on Windows.
+    pub fn address(&self) -> String {
+        self.listener
+            .as_ref()
+            .map(Listener::address)
+            .unwrap_or_default()
+    }
+
     pub fn start(config: Config) -> io::Result<Self> {
         let socket = config.socket.clone();
-        let runtime = socket
-            .parent()
-            .ok_or_else(|| io::Error::other("no folder for the socket"))?;
-        fs::create_dir_all(runtime)?;
-        fs::set_permissions(runtime, fs::Permissions::from_mode(0o700))?;
-        if fs::symlink_metadata(&config.socket).is_ok() {
-            // The serve lock is held: a socket left here is from an agent that did not stop in order.
-            fs::remove_file(&config.socket)?;
-        }
-        // Bound under a temporary name and renamed once it is 0600: an app that sees the socket appear
-        // always finds it private, and the rename is the one event its folder watch needs (§2).
-        let staging = runtime.join(format!(".surface.{}", std::process::id()));
-        let _ = fs::remove_file(&staging);
-        let listener = UnixListener::bind(&staging)?;
-        fs::set_permissions(&staging, fs::Permissions::from_mode(0o600))?;
-        fs::rename(&staging, &config.socket)?;
-
         let (tx, rx) = mpsc::channel();
-        let closing = Arc::new(AtomicBool::new(false));
+        let listener = Listener::start(&socket, greeter(tx.clone()))?;
         let mut threads = Vec::new();
-
-        let mut pipe = [0; 2];
-        // SAFETY: room for the two ends.
-        if unsafe { libc::pipe(pipe.as_mut_ptr()) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let accept_tx = tx.clone();
-        let accept_closing = closing.clone();
-        let stop_fd = pipe[0];
-        threads.push(std::thread::spawn(move || {
-            accept(listener, stop_fd, accept_tx, accept_closing);
-            // SAFETY: the read end, ours, closed once.
-            unsafe { libc::close(stop_fd) };
-        }));
 
         let mut folders = vec![config.controllers.clone()];
         folders.extend(config.recording.clone());
         folders.extend(config.installed.clone());
         folders.extend(config.lights.clone());
-        let watch = Arc::new(Mutex::new(None));
-        let watch_tx = tx.clone();
-        let stopper = watch.clone();
-        threads.push(std::thread::spawn(move || {
-            if let Ok(mut w) = super::watch::Watcher::new(folders) {
-                if let Ok(mut s) = stopper.lock() {
-                    *s = Some(w.stopper());
-                }
-                while w.wait() {
+        let watcher = super::watch::Watcher::new(folders).ok();
+        let watch = watcher.as_ref().map(|w| w.stopper());
+        if let Some(mut watcher) = watcher {
+            let watch_tx = tx.clone();
+            threads.push(std::thread::spawn(move || {
+                while watcher.wait() {
                     if watch_tx.send(Event::Files).is_err() {
                         break;
                     }
                 }
-            }
-        }));
+            }));
+        }
 
         let central_tx = tx.clone();
         threads.push(std::thread::spawn(move || central(config, rx, central_tx)));
@@ -353,8 +323,7 @@ impl Server {
             tx,
             threads,
             socket,
-            closing,
-            wake: pipe[1],
+            listener: Some(listener),
             watch,
         })
     }
@@ -365,22 +334,19 @@ impl Server {
     }
 
     fn shutdown(&mut self) {
-        if self.threads.is_empty() {
+        let Some(mut listener) = self.listener.take() else {
             return;
-        }
+        };
+        // First the door, so whoever got in is in the queue before the stop and hears `released`.
+        listener.stop();
         let _ = self.tx.send(Event::Stop);
-        self.closing.store(true, Ordering::SeqCst);
-        // Wakes the accepting thread, even if the socket file is gone.
-        wake(self.wake);
-        if let Ok(Some(s)) = self.watch.lock().map(|w| *w) {
+        if let Some(s) = self.watch.take() {
             s.stop();
         }
         for t in self.threads.drain(..) {
             let _ = t.join();
         }
-        // SAFETY: the write end, ours, closed once.
-        unsafe { libc::close(self.wake) };
-        let _ = fs::remove_file(&self.socket);
+        // Dropping `listener` removes the file.
     }
 }
 
@@ -390,56 +356,26 @@ impl Drop for Server {
     }
 }
 
-/// Waits on the socket and the stop pipe at once: it sleeps in the kernel until one is ready.
-fn accept(listener: UnixListener, stop: i32, tx: Sender<Event>, closing: Arc<AtomicBool>) {
+/// What happens to each new connection: a thread writes its outbox, another reads its frames, and the central
+/// loop hears of both.
+fn greeter(tx: Sender<Event>) -> impl FnMut(Stream) + Send + 'static {
     let next = AtomicU64::new(1);
-    loop {
-        let mut fds = [
-            libc::pollfd {
-                fd: listener.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            },
-            libc::pollfd {
-                fd: stop,
-                events: libc::POLLIN,
-                revents: 0,
-            },
-        ];
-        // SAFETY: two valid pollfds; no timeout.
-        let n = unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) };
-        if n < 0 {
-            if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
-                continue;
-            }
-            break;
-        }
-        if closing.load(Ordering::SeqCst) || fds[1].revents != 0 {
-            break;
-        }
-        if fds[0].revents == 0 {
-            continue;
-        }
-        let Ok((stream, _)) = listener.accept() else {
-            continue;
+    move |stream| {
+        #[cfg_attr(unix, allow(unused_mut))]
+        let (Ok(mut writer), mut reader) = (stream.try_clone(), stream) else {
+            return;
         };
-        if !same_user(&stream) {
-            continue;
-        }
-        let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
-        let (Ok(mut reader), Ok(writer)) = (stream.try_clone(), stream.try_clone()) else {
-            continue;
-        };
+        let _ = writer.set_write_timeout(Some(Duration::from_secs(2)));
         let conn = next.fetch_add(1, Ordering::SeqCst);
         let outbox = Arc::new(Outbox {
-            stream: writer,
             queue: Mutex::new((VecDeque::new(), false)),
             ready: Condvar::new(),
         });
         let out = outbox.clone();
-        std::thread::spawn(move || out.write_all());
-        if tx.send(Event::Accepted(conn, outbox)).is_err() {
-            break;
+        std::thread::spawn(move || out.write_all(writer));
+        if tx.send(Event::Accepted(conn, outbox.clone())).is_err() {
+            outbox.finish();
+            return;
         }
         let tx = tx.clone();
         std::thread::spawn(move || {
@@ -536,6 +472,9 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
     let mut hello: BTreeSet<Conn> = BTreeSet::new();
     let blinking = Arc::new(AtomicBool::new(false));
     let mut phase = true;
+    // Ports that did not open: another program has them (WinMM gives most devices to one at a time). Tried
+    // again when something may have let them go, never by time.
+    let mut refused: BTreeSet<String> = BTreeSet::new();
     // Events read ahead while a file change settled, in order.
     let mut pending: VecDeque<Event> = VecDeque::new();
     // §4.1: one monotonic clock for every effect. Nothing waits on it unless the surface asks.
@@ -569,7 +508,8 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
         beat.set(true);
         surface.set_now(clock());
         let ticked = matches!(event, Event::Tick);
-        let outs = match event {
+        let mut again = matches!(event, Event::Closed(_) | Event::Files);
+        let mut outs = match event {
             Event::Accepted(conn, outbox) => {
                 apps.insert(conn, outbox);
                 Vec::new()
@@ -578,6 +518,8 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
                 let outs = surface.hello(conn, &v);
                 if !outs.contains(&Out::Drop(conn)) {
                     hello.insert(conn);
+                    // §1: an app lets go of its controller before it connects.
+                    again = true;
                 }
                 outs
             }
@@ -599,7 +541,10 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
                 let device = midi.as_ref().is_none_or(|m| m.is_device(&name));
                 surface.source_connected(&name, device)
             }
-            Event::Port(PortEvent::Disconnected { name }) => surface.port_gone(&name),
+            Event::Port(PortEvent::Disconnected { name }) => {
+                refused.remove(&name);
+                surface.port_gone(&name)
+            }
             Event::Port(PortEvent::Message {
                 name,
                 bytes,
@@ -646,7 +591,21 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
                 return;
             }
         };
-        deliver(outs, &mut apps, &mut midi, &mut config.suite);
+        let before = refused.clone();
+        if again && let Some(m) = &midi {
+            for port in std::mem::take(&mut refused) {
+                outs.extend(surface.source_connected(&port, m.is_device(&port)));
+            }
+        }
+        for (port, e) in deliver(outs, &mut apps, &mut midi, &mut config.suite) {
+            if !before.contains(&port) {
+                super::serve::log(&format!("surface: open {port}: {e}"));
+            }
+            // To the apps it is not there.
+            let outs = surface.port_gone(&port);
+            deliver(outs, &mut apps, &mut midi, &mut config.suite);
+            refused.insert(port);
+        }
         if ticked {
             surface.set_now(clock());
             surface.frame_sent();
@@ -665,6 +624,7 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
             }
         } else if !surface.wants_midi() && midi.is_some() {
             midi = None;
+            refused.clear();
             surface.midi_closed();
         }
         // The software blink runs only while something blinks.
@@ -689,12 +649,15 @@ fn central_loop(mut config: Config, rx: Receiver<Event>, tx: Sender<Event>, beat
     }
 }
 
+/// Does what the surface says, in order. Gives the ports that did not open, each with why; what was for one of
+/// them is dropped.
 fn deliver(
     outs: Vec<Out>,
     apps: &mut BTreeMap<Conn, Arc<Outbox>>,
     midi: &mut Option<Box<dyn MidiSystem>>,
     suite: &mut Option<SuiteFn>,
-) {
+) -> BTreeMap<String, io::Error> {
+    let mut closed = BTreeMap::new();
     for out in outs {
         match out {
             Out::Send {
@@ -715,7 +678,7 @@ fn deliver(
                 if let Some(m) = midi
                     && let Err(e) = m.open(&port)
                 {
-                    super::serve::log(&format!("surface: open {port}: {e}"));
+                    closed.insert(port, e);
                 }
             }
             Out::Close(port) => {
@@ -729,6 +692,7 @@ fn deliver(
                 }
             }
             Out::Log(line) => super::serve::log(&line),
+            Out::Midi(port, _) if closed.contains_key(&port) => {}
             Out::Midi(port, messages) => {
                 if let Some(m) = midi
                     && let Err(e) = m.send(&port, &messages)
@@ -738,4 +702,5 @@ fn deliver(
             }
         }
     }
+    closed
 }

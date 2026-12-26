@@ -1,0 +1,27 @@
+[package]
+name = "nu9ve-speech"
+description = "Speech to text on this machine (nu9ve-speech-v1): the catalog of models, the store of their weights, and one transcription with whisper.cpp as a process apart, written as nu9ve-transcript-v1"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# The catalog, the manifests and what the runner writes are JSON.
+serde_json = "=1.0.157"
+# The SHA-256 of what is downloaded, read in parts.
+nu9ve-json = { path = "../nu9ve-json", version = "=0.1.0" }
+# The normal form of a transcript.
+nu9ve-transcript = { path = "../nu9ve-transcript", version = "=0.1.0" }
+
+[target.'cfg(windows)'.dependencies]
+# Plain types of the system; Media Foundation, which reads the compressed audio, is not in it and is declared here.
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_Com"] }
+
+[dev-dependencies]
+# Stores and audio in a temporary folder.
+tempfile = "=3.27.0"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

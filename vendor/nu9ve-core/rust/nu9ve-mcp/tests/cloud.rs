@@ -220,6 +220,38 @@ fn an_app_logs_in_and_manages_devices_through_the_agent() {
             "invalid_params"
         );
     }
+    // A license to keep in the account goes on stdin, as it is, and its refusals keep their code.
+    let file = "{\"license\":{\"licensee\":\"Eva Ñ\"}}\n";
+    let claimed = ask(&record, "cloud_license_claim", json!({ "file": file })).unwrap();
+    assert_eq!(claimed["license"]["source"], "claim");
+    let left = |name: &str| std::fs::read_to_string(s.state.join(name)).unwrap();
+    assert_eq!(left("claim-args"), "license-claim");
+    assert_eq!(left("claim-input"), file);
+    for code in [
+        "missing_scope",
+        "bad_license",
+        "already_claimed",
+        "license_revoked",
+    ] {
+        std::fs::write(s.state.join("claim-refusal"), code).unwrap();
+        assert_eq!(
+            ask(&record, "cloud_license_claim", json!({ "file": file })).unwrap_err(),
+            code
+        );
+    }
+    std::fs::remove_file(s.state.join("claim-input")).unwrap();
+    for bad in [
+        json!(null),
+        json!(" \n"),
+        json!(3),
+        json!("a".repeat(16 * 1024 + 1)),
+    ] {
+        assert_eq!(
+            ask(&record, "cloud_license_claim", json!({ "file": bad })).unwrap_err(),
+            "invalid_params"
+        );
+    }
+    assert!(!s.state.join("claim-input").exists());
     // A name that looks like an option is still a name.
     assert_eq!(
         ask(&record, "cloud_device_rename", json!({"name": "--json"})).unwrap()["name"],
@@ -263,6 +295,19 @@ fn an_app_logs_in_and_manages_devices_through_the_agent() {
     // One that is cancelled leaves nothing behind.
     std::fs::remove_file(s.state.join("browser")).unwrap();
     ask(&record, "cloud_login", json!({"open_browser": false})).unwrap();
+    assert_eq!(left("login-args").trim(), "--no-open");
+    // One to claim asks for that permission too, instead of the one that waits.
+    ask(
+        &record,
+        "cloud_login",
+        json!({"open_browser": false, "claim": true, "restart": true}),
+    )
+    .unwrap();
+    assert_eq!(left("login-args").trim(), "--no-open --claim");
+    assert_eq!(
+        ask(&record, "cloud_login", json!({"claim": "yes"})).unwrap_err(),
+        "invalid_params"
+    );
     assert_eq!(
         ask(&record, "cloud_login_cancel", json!({})).unwrap(),
         json!({"cancelled": true})

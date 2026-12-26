@@ -7,6 +7,7 @@
 //! - `cloud_login`: starts a login in the system's browser and answers with its URL; `cloud_login_cancel` ends it.
 //! - `cloud_logout`, `cloud_devices`, `cloud_device_rename`, `cloud_device_revoke`.
 //! - 0.18: `cloud_licenses`, the licenses of the account, for the app that asks for its own.
+//! - 0.22: `cloud_license_claim`, a license without account kept in this one; its file goes to the module's stdin.
 //! - 0.12 (§5.3): the space's key (`cloud_space_*`), approving and rejecting a device with its six words, and the
 //!   sources of other devices (`cloud_sync_*`). The module does the work; the agent asks it for a pass at the moments
 //!   of [`super::sync`] and posts `app.nu9ve.items.changed` after a pass that wrote a replica.
@@ -23,7 +24,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 pub const CAPABILITY: &str = "cloud_v1";
-pub const METHODS: [&str; 23] = [
+pub const METHODS: [&str; 24] = [
     "cloud_state",
     "cloud_login",
     "cloud_login_cancel",
@@ -32,6 +33,7 @@ pub const METHODS: [&str; 23] = [
     "cloud_device_rename",
     "cloud_device_revoke",
     "cloud_licenses",
+    "cloud_license_claim",
     "cloud_space_state",
     "cloud_space_create",
     "cloud_space_create_confirm",
@@ -52,6 +54,8 @@ pub const METHODS: [&str; 23] = [
 const MODULE_OVERRIDE: &str = "NU9VE_CLOUD_BIN";
 /// A request to the module, whole: it may refresh its session first (two calls to the network).
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+/// A license file, at most.
+const MAX_LICENSE: usize = 16 * 1024;
 /// How long the module may take to give the login URL (it reads the server's metadata first).
 const URL_TIMEOUT: Duration = Duration::from_secs(20);
 /// A pass over the sources: a few small requests per source, and a rebuild may fetch a base.
@@ -196,6 +200,10 @@ fn mapped(code: &str, message: &str) -> RpcError {
         "not_enabled" => "not_enabled",
         "no_device" => "no_device",
         "folder_behind" => "folder_behind",
+        "missing_scope" => "missing_scope",
+        "bad_license" => "bad_license",
+        "already_claimed" => "already_claimed",
+        "license_revoked" => "license_revoked",
         "too_large" => "invalid_params",
         _ => "cloud_module_error",
     };
@@ -632,6 +640,12 @@ impl Service {
                 Some(_) => Err(invalid("product es el nombre de una app.")),
                 None => self.run(&["licenses"]),
             },
+            "cloud_license_claim" => {
+                let file = text(args, "file")?
+                    .filter(|f| !f.trim().is_empty() && f.len() <= MAX_LICENSE)
+                    .ok_or_else(|| invalid("file es el texto de una licencia."))?;
+                self.run_for(&["license-claim"], Some(file.as_bytes()), REQUEST_TIMEOUT)
+            }
             "cloud_space_state" => self.run(&["space-state"]),
             "cloud_space_create" => self.run(&["space-create"]),
             "cloud_space_create_confirm" => {
@@ -816,6 +830,7 @@ impl Service {
             Some(_) => return Err(invalid("open_browser es true o false.")),
         };
         let restart = args.get("restart") == Some(&Value::Bool(true));
+        let claim = flag(args, "claim")? == Some(true);
         let mut state = self
             .login
             .lock()
@@ -838,6 +853,9 @@ impl Service {
         let mut words = vec!["login"];
         if !open {
             words.push("--no-open");
+        }
+        if claim {
+            words.push("--claim");
         }
         if let Some(n) = name {
             words.extend(["--name", n]);

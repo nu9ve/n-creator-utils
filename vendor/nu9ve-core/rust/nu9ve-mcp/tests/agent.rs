@@ -813,6 +813,54 @@ fn two_machines_hand_over_leases_pull_objects_and_share_app_files() {
     );
 }
 
+/// nu9ve-surface-v1 §2 on Windows, by the program itself: the file names its pipe, the client gets through, and
+/// `engine_info` says the same name. An agent started by another that has to start again waits for its place.
+#[cfg(windows)]
+#[test]
+fn serve_opens_the_surface_and_hands_over_to_the_agent_it_starts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let m = Machine::new(tmp.path(), "m2");
+    m.ok(&["init"]);
+    let start = |after: Option<u32>| {
+        let mut command = m.command(&["serve"]);
+        if let Some(pid) = after {
+            command.env("NU9VE_AGENT_AFTER", pid.to_string());
+        }
+        command
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap()
+    };
+    let surface = m.agent.join("runtime").join("surface");
+    let served_by = |pid: u32| {
+        nu9ve_surface::trusted(&surface) && read_json(&surface).is_some_and(|f| f["pid"] == pid)
+    };
+    let mut first = start(None);
+    assert!(eventually(10, || served_by(first.id())));
+    let record = || match nu9ve_ipc::read_entry(&m.engines, "suite") {
+        Ok(Some(nu9ve_ipc::Entry {
+            state: nu9ve_ipc::State::Live(record),
+            ..
+        })) => Some(record),
+        _ => None,
+    };
+    assert!(eventually(10, || record().is_some()));
+    let wait = nu9ve_ipc::DEFAULT_TIMEOUT;
+    let info = nu9ve_ipc::request(&record().unwrap(), "engine_info", None, None, wait).unwrap();
+    let pipe = read_json(&surface).unwrap()["pipe"].clone();
+    assert!(info.to_string().contains(&pipe.to_string()), "{info}");
+
+    let mut second = start(Some(first.id()));
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(second.try_wait().unwrap().is_none(), "it did not wait");
+    assert!(stop(&m, &mut first).success());
+    assert!(eventually(10, || served_by(second.id())));
+    assert!(eventually(10, || record().is_some_and(|r| r.pid == second.id())));
+    assert!(stop(&m, &mut second).success());
+    assert!(!surface.exists());
+}
+
 #[cfg(unix)]
 #[test]
 fn a_long_agent_folder_still_serves_the_suite_engine() {

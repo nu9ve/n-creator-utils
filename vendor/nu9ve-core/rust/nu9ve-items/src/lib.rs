@@ -109,6 +109,19 @@ fn drive_absolute(value: &str) -> bool {
     b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\'
 }
 
+/// `\\server\share\…`, a network folder of Windows. Not a device path (`\\?\`, `\\.\`).
+fn unc(value: &str) -> bool {
+    value.strip_prefix("\\\\").is_some_and(|rest| {
+        let mut parts = rest.split('\\');
+        let mut name = || {
+            parts
+                .next()
+                .is_some_and(|p| !p.is_empty() && p != "?" && !p.contains('/'))
+        };
+        name() && name() && parts.next().is_some()
+    })
+}
+
 fn lower_dash(name: &str, max: usize) -> bool {
     let b = name.as_bytes();
     (1..=max).contains(&b.len())
@@ -294,7 +307,7 @@ fn absolute_path(value: &str) -> bool {
     if value.is_empty() || value.len() > 4096 || value.chars().any(|c| control(c, false)) {
         return false;
     }
-    if !(value.starts_with('/') || drive_absolute(value)) {
+    if !(value.starts_with('/') || drive_absolute(value) || unc(value)) {
         return false;
     }
     !value.split(['/', '\\']).any(|p| p == "." || p == "..")

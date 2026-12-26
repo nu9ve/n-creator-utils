@@ -9,7 +9,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const CONTRACT: &str = "nu9ve-recording/1";
+/// §5: the clock of a session recorded on macOS.
 pub const HOST_CLOCK: &str = "coremedia-host-clock";
+/// §5: the clock of a session recorded on Windows, `QueryPerformanceCounter`.
+pub const QPC_CLOCK: &str = "qpc";
 /// §2: a state file is at most 4 KiB.
 pub const MAX_BYTES: usize = 4 * 1024;
 const MAX_SAFE: i64 = (1 << 53) - 1;
@@ -237,8 +240,10 @@ fn check(file_name: &str, doc: &Map<String, Value>) -> Result<(), &'static str> 
     let (epoch, wall) = (&doc["epoch"], &doc["epoch_wall_clock"]);
     if matches!(state, State::Recording | State::Finalizing) {
         let ok = epoch.as_object().is_some_and(|e| {
-            e.get("clock").and_then(Value::as_str) == Some(HOST_CLOCK)
-                && integer(e.get("timescale")).is_some_and(|t| (1..=MAX_SAFE).contains(&t))
+            matches!(
+                e.get("clock").and_then(Value::as_str),
+                Some(HOST_CLOCK | QPC_CLOCK)
+            ) && integer(e.get("timescale")).is_some_and(|t| (1..=MAX_SAFE).contains(&t))
                 && integer(e.get("value")).is_some_and(|v| (-MAX_SAFE..=MAX_SAFE).contains(&v))
         });
         if !ok {
@@ -461,7 +466,8 @@ pub fn is_newer(seen: Option<Seen>, file: Seen) -> bool {
     }
 }
 
-/// §5: µs since the epoch, or `None` before it (no event is written then).
+/// §5: µs since the epoch, or `None` before it (no event is written then). `now_ns` comes from the epoch's own
+/// clock: `mach_absolute_time` or `QueryPerformanceCounter`, in nanoseconds.
 pub fn session_time(epoch: &Epoch, now_ns: i64) -> Option<i64> {
     if epoch.timescale <= 0 {
         return None;

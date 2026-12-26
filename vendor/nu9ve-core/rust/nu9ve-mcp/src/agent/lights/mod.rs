@@ -567,7 +567,7 @@ fn drive(mut p: Box<dyn Protocol>, key: String, shared: Arc<Shared>, signal: Arc
 }
 
 /// A look's id and its pad color (nu9ve-surface-v1 §12).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // La superficie, que sólo existe en macOS.
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))] // La superficie, que no existe en Linux.
 pub type LookColor = (String, Option<String>);
 
 pub struct Service {
@@ -581,7 +581,7 @@ pub struct Service {
     discovery: Mutex<Option<JoinHandle<()>>>,
     /// §6.1: the thread that follows the recording signal, and how to wake it to stop.
     recording: Mutex<Option<JoinHandle<()>>>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     recording_stopper: Mutex<Option<super::watch::Stopper>>,
 }
 
@@ -594,7 +594,7 @@ impl Drop for Service {
         if let Some(t) = self.discovery.lock().ok().and_then(|mut d| d.take()) {
             let _ = t.join();
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(s) = self
             .recording_stopper
             .lock()
@@ -620,10 +620,10 @@ pub fn recording_dir(agent_dir: &Path) -> Option<PathBuf> {
 
 /// While something records, the signal is read again this often too: a producer that dies leaves its
 /// file in `recording`, and no write says so (nu9ve-recording-v1 §4).
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 const RECORDING_RECHECK: Duration = Duration::from_secs(5);
 /// Where no folder change wakes the thread, how often it reads the signal: how late the light can be.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 const RECORDING_POLL: Duration = Duration::from_secs(1);
 
 /// §5: `NU9VE_LIGHTS_DIR` (absolute), or `lights/` beside the agent folder.
@@ -655,7 +655,7 @@ impl Service {
             stop: Arc::new(AtomicBool::new(false)),
             discovery: Mutex::new(None),
             recording: Mutex::new(None),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             recording_stopper: Mutex::new(None),
         });
         if let Some(dir) = recording_dir(agent_dir) {
@@ -713,21 +713,21 @@ impl Service {
     }
 
     /// §6.1: follows the recording signal in `dir` and tells `recording_changed` each time capturing
-    /// starts or stops. By kqueue on macOS (nothing polls while nothing records); elsewhere it reads the
-    /// folder every second.
+    /// starts or stops. By the events of the folder on macOS and Windows (nothing polls while nothing
+    /// records); elsewhere it reads the folder every second.
     fn follow_recording(self: &Arc<Self>, dir: PathBuf) {
         let weak = Arc::downgrade(self);
         let stop = self.stop.clone();
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         let watcher = super::watch::Watcher::new(vec![dir.clone()]).ok();
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let (Some(w), Ok(mut s)) = (&watcher, self.recording_stopper.lock()) {
             *s = Some(w.stopper());
         }
         let thread = std::thread::Builder::new()
             .name("nu9ve lights recording".into())
             .spawn(move || {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 let mut watcher = watcher;
                 let mut capturing = false;
                 loop {
@@ -740,15 +740,15 @@ impl Service {
                         let Some(s) = weak.upgrade() else { return };
                         s.recording_changed(now);
                     }
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", windows))]
                     let poll = if capturing {
                         RECORDING_RECHECK
                     } else {
                         Duration::from_secs(2)
                     };
-                    #[cfg(not(target_os = "macos"))]
+                    #[cfg(not(any(target_os = "macos", windows)))]
                     let poll = RECORDING_POLL;
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", windows))]
                     if let Some(w) = watcher.as_mut() {
                         if w.wait_for(capturing.then_some(RECORDING_RECHECK))
                             == super::watch::Wait::Stopped
@@ -1197,7 +1197,7 @@ impl Service {
 
     /// nu9ve-surface-v1 §12: an app's favorite looks, in order, and every look it can use with its pad
     /// color. `None` for an app name that is not valid.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     pub fn look_view(&self, app: &str) -> Option<(Vec<String>, Vec<LookColor>)> {
         let mut args = Map::new();
         args.insert("app".into(), json!(app));

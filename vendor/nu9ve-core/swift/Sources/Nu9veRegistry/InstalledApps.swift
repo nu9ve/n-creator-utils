@@ -61,7 +61,7 @@ public enum InstalledApps {
         guard validEngine(engine) else { return .failure(.code("bad_engine")) }
         guard let serve = InstalledApp.Serve(rawValue: text("serve")) else { return .failure(.code("bad_serve")) }
         let team = map["team_id"]?.stringValue
-        if let team, !validTeam(team) { return .failure(.code("bad_team_id")) }
+        if let team, !validTeam(team), !windowsPublisher(team) { return .failure(.code("bad_team_id")) }
         let written = text("written_at")
         guard validUTC(written) else { return .failure(.code("bad_time")) }
         // An unknown color is ignored, not the record.
@@ -138,6 +138,7 @@ public enum InstalledApps {
               info.st_uid == 0 || info.st_uid == getuid() else {
             return .failure(.code("engine_unsafe"))
         }
+        if let team = record.teamID, !validTeam(team) { return .failure(.code("unsupported")) }
         if let team = record.teamID, let problem = signatureProblem(bundle: bundle, team: team) {
             return .failure(.code(problem))
         }
@@ -272,6 +273,14 @@ public enum InstalledApps {
         (1...512).contains(engine.unicodeScalars.count) && !hasControl(engine) && !engine.contains("\\")
             && !engine.hasPrefix("/")
             && !engine.split(separator: "/", omittingEmptySubsequences: false).contains { $0.isEmpty || $0 == "." || $0 == ".." }
+    }
+
+    /// Windows' publisher id, the `team_id` of an app there (§10.6): 13 of `0-9a-z` without `i`, `l`, `o` and `u`.
+    static func windowsPublisher(_ team: String) -> Bool {
+        let bytes = Array(team.utf8)
+        return bytes.count == 13 && bytes.allSatisfy {
+            (0x30...0x39).contains($0) || ((0x61...0x7a).contains($0) && ![0x69, 0x6c, 0x6f, 0x75].contains($0))
+        }
     }
 
     static func validTeam(_ team: String) -> Bool {

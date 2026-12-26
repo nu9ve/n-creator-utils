@@ -12,6 +12,9 @@ import Nu9veAgentLinkTesting
 /// and the ones that went out (`publishedDocs(_:)`), a document of another device to read (`addForeignDoc`), and
 /// `holdDocTurns(_:)` to make the next documents wait for their turn.
 ///
+/// Since 0.22 it keeps a license in the account: `setClaim(file:)` says what the cloud signs for the next
+/// `cloud_license_claim`, and `setClaimScope(_:)` whether the session has that permission (a login with `claim` gives it).
+///
 /// `cloud_login` answers a waiting login at once; the test then calls `finishLogin()` (the person came back) or
 /// `failLogin(code:message:)`. `fail(_:code:message:)` makes the next calls of one method fail, to show errors.
 ///
@@ -47,6 +50,9 @@ public final class FakeAccount: @unchecked Sendable {
     private var foreignDocs: [String: [[String: Any]]] = [:]
     private var lastPublished: [[String: Any]] = []
     private var licenses: [[String: Any]] = []
+    private var claim: [String: Any]?
+    private var claimScope = false
+    private var loginClaims = false
     let principal = "00000000-0000-4000-8000-000000000001"
 
     public static let space = "k7q2m9x4b8c1d5f6g0h3j7n2p4"
@@ -89,6 +95,7 @@ public final class FakeAccount: @unchecked Sendable {
     public func finishLogin() {
         lock.withLock {
             login = nil; loggedIn = true; revoked = false
+            claimScope = loginClaims
             if !devices.contains(where: { $0["key_thumbprint"] as? String == Self.thisMachine }) {
                 devices.insert(Self.device(name: "Mac de prueba", thumbprint: Self.thisMachine, platform: "macos"), at: 0)
             }
@@ -162,13 +169,27 @@ public final class FakeAccount: @unchecked Sendable {
     public func setLicense(id: String, product: String, updatesUntil: String, revoked: Bool = false, file: String?) {
         lock.withLock {
             licenses.removeAll { $0["id"] as? String == id }
-            licenses.append(["id": id, "product": product, "edition": "full", "kind": "purchase", "licensee": "Eva",
-                             "issued_at": "2026-12-14T18:30:00Z", "updates_until": updatesUntil,
-                             "state": revoked ? "revoked" : "active",
-                             "revoked_at": revoked ? "2026-12-20T10:00:00Z" : NSNull() as Any,
-                             "source": "purchase", "order": NSNull(), "file": file ?? NSNull() as Any])
+            licenses.append(Self.license(id: id, product: product, updatesUntil: updatesUntil, revoked: revoked, source: "purchase", file: file))
         }
     }
+
+    static func license(id: String, product: String, updatesUntil: String, revoked: Bool, source: String, file: String?) -> [String: Any] {
+        ["id": id, "product": product, "edition": "full", "kind": source == "claim" ? "gift" : "purchase", "licensee": "Eva",
+         "issued_at": "2026-12-14T18:30:00Z", "updates_until": updatesUntil, "state": revoked ? "revoked" : "active",
+         "revoked_at": revoked ? "2026-12-20T10:00:00Z" : NSNull() as Any, "source": source, "order": NSNull(),
+         "file": file ?? NSNull() as Any]
+    }
+
+    /// What the cloud answers to the next claims: that license, with `file` as it signs it for the account. Without it a
+    /// claim is `bad_license`. For a refusal, `fail("cloud_license_claim", code: "already_claimed")`.
+    public func setClaim(id: String, product: String, updatesUntil: String, file: String) {
+        lock.withLock {
+            claim = Self.license(id: id, product: product, updatesUntil: updatesUntil, revoked: false, source: "claim", file: file)
+        }
+    }
+
+    /// Whether the session may claim; a session from before may not, and answers `missing_scope`.
+    public func setClaimScope(_ on: Bool) { lock.withLock { claimScope = on } }
 
     /// The account no longer has any license.
     public func removeLicenses() { lock.withLock { licenses = [] } }
@@ -204,6 +225,7 @@ public final class FakeAccount: @unchecked Sendable {
                 if let l = login, l["state"] as? String == "waiting", params["restart"] as? Bool != true {
                     return ["data": l]
                 }
+                loginClaims = params["claim"] as? Bool == true
                 login = ["state": "waiting", "url": "http://localhost:8790/auth?client_id=nu9ve-agent",
                          "since": "2026-12-14T12:00:00Z"]
                 return ["data": login!]
@@ -220,6 +242,14 @@ public final class FakeAccount: @unchecked Sendable {
                 guard loggedIn else { return needLogin }
                 let product = params["product"] as? String
                 return ["data": ["licenses": licenses.filter { product == nil || $0["product"] as? String == product }]]
+            case "cloud_license_claim":
+                guard loggedIn else { return needLogin }
+                guard let file = params["file"] as? String, !file.isEmpty else { return error("invalid_params", "file.") }
+                guard claimScope else { return error("missing_scope", "Vuelve a entrar para dar ese permiso.") }
+                guard let claim else { return error("bad_license", "Esa licencia no sirve.") }
+                licenses.removeAll { $0["id"] as? String == claim["id"] as? String }
+                licenses.append(claim)
+                return ["data": ["license": claim]]
             case "cloud_device_rename":
                 guard loggedIn else { return needLogin }
                 let target = params["key_thumbprint"] as? String ?? Self.thisMachine

@@ -36,11 +36,14 @@ public final class AccountClient: Sendable {
     }
 
     /// Starts a login in the system browser, or answers the one in progress (unless `restart`). `deviceName`
-    /// names this machine when it registers; without one, the module uses the computer's name.
-    public func login(deviceName: String? = nil, openBrowser: Bool = true, restart: Bool = false) async throws -> AccountLoginWaiting {
+    /// names this machine when it registers; without one, the module uses the computer's name. `claim` also asks for
+    /// what `claimLicense` needs (agent 0.22); give it with `restart`, since a login in progress may not ask for it. The
+    /// session of now stays until the new one ends well.
+    public func login(deviceName: String? = nil, openBrowser: Bool = true, restart: Bool = false, claim: Bool = false) async throws -> AccountLoginWaiting {
         var p: [String: Any] = ["open_browser": openBrowser]
         if let deviceName { p["device_name"] = deviceName }
         if restart { p["restart"] = true }
+        if claim { p["claim"] = true }
         let progress = try await call("cloud_login", p, as: AccountLogin.self)
         guard case .waiting(let waiting) = progress else {
             throw AccountError(code: "invalid_response", message: "cloud_login no respondió un login en curso.")
@@ -100,6 +103,16 @@ public final class AccountClient: Sendable {
         try await call("cloud_licenses", product.map { ["product": $0] } ?? [:], as: Licenses.self).licenses
     }
 
+    /// Keeps a license without account in this one (`cloud_license_claim`, agent 0.22): the same license, signed for
+    /// the account. A license goes to one account only, so the app asks the person first; then it checks the signature
+    /// with its own keys, and that `id` and `product` are the same, before replacing its file.
+    ///
+    /// `missing_scope`: this session cannot; `login(restart: true, claim: true)` gives one that can. `already_claimed`,
+    /// `license_revoked` and `bad_license` are the cloud's refusals. An older agent answers `unknown_method`.
+    public func claimLicense(file: String) async throws -> AccountLicense {
+        try await call("cloud_license_claim", ["file": file], as: Claimed.self).license
+    }
+
     /// A device's key thumbprint: 43 base64url characters (§5.2).
     public static func isThumbprint(_ s: String) -> Bool {
         s.utf8.count == 43 && s.utf8.allSatisfy { c in
@@ -118,6 +131,7 @@ public final class AccountClient: Sendable {
     struct Cancelled: Decodable, Sendable { let cancelled: Bool }
     struct Devices: Decodable, Sendable { let devices: [AccountDevice] }
     struct Licenses: Decodable, Sendable { let licenses: [AccountLicense] }
+    struct Claimed: Decodable, Sendable { let license: AccountLicense }
 
     func call<T: Decodable & Sendable>(_ method: String, _ params: [String: Any], as type: T.Type) async throws -> T {
         let bytes = try await data(method, params)
@@ -136,7 +150,7 @@ public final class AccountClient: Sendable {
 }
 
 /// An error of the account (§5.2: `not_logged_in`, `device_revoked`, `cloud_unreachable`, `auth_error`,
-/// `cloud_error`, `cloud_module_error`, `invalid_params`) or of the link to the agent (`engine_unavailable`,
+/// `cloud_error`, `cloud_module_error`, `invalid_params`, and those of `claimLicense`) or of the link to the agent (`engine_unavailable`,
 /// `not_supported`, `timeout`…). A `cloud_error` message comes from the cloud: show it as text, nothing more.
 public struct AccountError: Error, Sendable, Equatable, CustomStringConvertible {
     public let code: String, message: String

@@ -191,6 +191,21 @@ def facts_cases(root):
             failures.append('accepted: ' + name)
         except sign.SignError:
             pass
+    def macho(name, data):
+        path = Path(root) / name
+        path.write_bytes(data)
+        return path
+    thin = lambda kind: b'\xcf\xfa\xed\xfe' + kind.to_bytes(4, 'little')
+    fat = lambda *kinds: b'\xca\xfe\xba\xbe' + len(kinds).to_bytes(4, 'big') + b''.join(
+        kind.to_bytes(4, 'big') + bytes(16) for kind in kinds)
+    check('arm64', sign.architecture(macho('arm', thin(0x0100000c))), 'arm64')
+    check('x64', sign.architecture(macho('intel', thin(0x01000007))), 'x64')
+    check('universal', sign.architecture(macho('both', fat(0x01000007, 0x0100000c))), 'universal')
+    try:
+        sign.architecture(macho('script', b'#!/bin/sh\n'))
+        failures.append('a script has an architecture')
+    except sign.SignError:
+        pass
     check('file stem', sign.file_stem('/x/Sound Bender QA.app', '1.2.0'), 'Sound-Bender-QA-1.2.0')
 
 
@@ -219,9 +234,10 @@ def release_cases(root):
     check('manifest', shown, {
         'manifest': 1, 'product': 'qa', 'version': '1.2.0', 'build': '42', 'bundle_id': 'xyz.nu9ve.qa.sign',
         'build_date': '2026-12-14', 'built_at': '2026-12-14T09:30:00Z', 'build_id': 'abc1234',
-        'minimum_system': '14.0', 'file': 'QA-1.2.0.dmg', 'size': artifact.stat().st_size, 'sha256': digest,
+        'platform': 'macos', 'arch': sign.architecture('/usr/bin/true'), 'minimum_system': '14.0',
+        'file': 'QA-1.2.0.dmg', 'size': artifact.stat().st_size, 'sha256': digest, 'signature': 'public',
         'notarized': True})
-    check('manifest name', described.name, 'qa-1.2.0.json')
+    check('manifest name', described.name, 'qa-1.2.0-macos.json')
 
     runner = Packer()
     try:
@@ -250,6 +266,28 @@ def release_cases(root):
     except subprocess.CalledProcessError:
         pass
     check('a failed pack leaves nothing', sorted(p.name for p in failing.iterdir()), [])
+
+    # --window: the folder is read before anything is signed or sent, and only a .dmg has one.
+    for name, args in (('a window that does not exist', {}), ('a window in a zip', dict(fmt='zip'))):
+        runner = Packer()
+        try:
+            sign.release(app, 'qa', 'p', Path(root) / 'refused', DIST, run=runner, window=str(Path(root) / 'none'), **args)
+            failures.append('released: ' + name)
+        except ValueError:
+            pass
+        except sign.SignError:
+            pass
+        check(name + ': nothing ran', runner.calls, [])
+
+    # Reading the window leaves no __pycache__ beside the pinned scripts: sync-core.sh --check would refuse it.
+    pinned = Path(root) / 'pinned'
+    pinned.mkdir()
+    for script in ('nu9ve_sign.py', 'nu9ve_dmg.py'):
+        (pinned / script).write_bytes((Path(sign.__file__).resolve().parent / script).read_bytes())
+    code = 'import runpy, sys; runpy.run_path(sys.argv[1])["window_tool"]()'
+    ran = subprocess.run([sys.executable, '-I', '-c', code, str(pinned / 'nu9ve_sign.py')], capture_output=True, text=True)
+    check('the window tool leaves nothing behind', (ran.stderr, sorted(p.name for p in pinned.iterdir())),
+          ('', ['nu9ve_dmg.py', 'nu9ve_sign.py']))
 
     for name, args in (('ad hoc', dict(identity='-')), ('a product with capitals', dict(product='QA')),
                        ('a format that is not dmg or zip', dict(fmt='pkg')),

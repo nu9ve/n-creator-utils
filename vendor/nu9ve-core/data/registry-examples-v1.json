@@ -503,6 +503,18 @@
       "problem": "bad_serve"
     },
     {
+      "name": "a Windows publisher",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"8wekyb3d8bbwe\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": null
+    },
+    {
+      "name": "a Windows publisher with a letter it never has",
+      "file": "nuun.json",
+      "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"8wekyb3d8bblo\",\"written_at\":\"2026-11-28T18:00:00Z\"}",
+      "problem": "bad_team_id"
+    },
+    {
       "name": "team_id in lower case",
       "file": "nuun.json",
       "text": "{\"contract\":\"nu9ve-installed/1\",\"app\":\"nuun\",\"app_version\":\"0.40.0\",\"bundle\":\"/Users/qa/Applications/nuun.app\",\"engine\":\"Contents/Resources/backend/nuun-engine\",\"serve\":\"lines\",\"profile_arg\":true,\"team_id\":\"ab12cd34ef\",\"written_at\":\"2026-11-28T18:00:00Z\"}",

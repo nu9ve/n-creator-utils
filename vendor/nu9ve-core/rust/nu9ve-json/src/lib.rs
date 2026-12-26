@@ -66,6 +66,20 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
+/// SHA-256 hex of everything `reader` gives, in parts of 64 KiB: for a file that must not be in memory whole.
+pub fn sha256_hex_of(mut reader: impl std::io::Read) -> std::io::Result<String> {
+    let mut hash = Sha256::new();
+    let mut part = vec![0u8; 64 * 1024];
+    loop {
+        match reader.read(&mut part) {
+            Ok(0) => return Ok(hex(&hash.finalize())),
+            Ok(read) => hash.update(&part[..read]),
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+}
+
 pub fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(bytes.len() * 2);
@@ -222,6 +236,15 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         assert_eq!(digest(&json!({"a": 1})), sha256_hex(b"{\"a\":1}"));
+    }
+
+    #[test]
+    fn sha256_in_parts_is_the_same() {
+        let bytes: Vec<u8> = (0..200_000u32).map(|n| (n % 251) as u8).collect();
+        for length in [0, 1, 65_535, 65_536, 65_537, bytes.len()] {
+            let part = &bytes[..length];
+            assert_eq!(sha256_hex_of(part).unwrap(), sha256_hex(part));
+        }
     }
 
     #[test]

@@ -34,6 +34,9 @@ rust/nu9ve-kasa
 rust/nu9ve-mcp-server
 # Desde nu9ve-mcp 0.6.0 (core 2b7f026, 2026-12-08): el agente sirve models_v1 (nu9ve-usage-v1) con este crate.
 rust/nu9ve-models
+# Desde nu9ve-mcp 0.21.0 (core 0408c25, 2026-12-25): el agente transcribe en la máquina (speech_v1).
+rust/nu9ve-speech
+rust/nu9ve-transcript
 
 # Correr ffprobe con plazo sobre un archivo local (core 0750325, 2026-12-07): layout.rs lo usa en `probe`.
 rust/nu9ve-probe
@@ -48,6 +51,8 @@ windows/Directory.Build.props
 windows/Nu9ve.Core.Portable
 windows/Nu9ve.Core
 windows/Nu9ve.WinUI
+# Desde core e01c17b (2026-12-26): la escena de NuunSetup.exe (windows-app-v1 §9). Sólo la usa Nuun.Setup.
+windows/Nu9ve.Stage
 
 # Perfiles en esta máquina (nu9ve-profile-v1): nüün lee profiles.json y agrega su entrada `nuun`. El crate lo usa
 # el motor; el ayudante de Python y sus ejemplos los corre el gate (`profile-examples.py --check`).
@@ -97,9 +102,12 @@ rust/nu9ve-link
 rust/nu9ve-projects
 
 # El catálogo de pantallas (nu9ve-screens-v1, core aa4d33d, 2026-12-21): el comando, su visor y los guiones que capturan
-# en Windows (`nu9ve_screens.py` llama a scripts/windows/qa-skins.ps1 a su lado). El catálogo de nüün es screens.json.
+# en Windows (`nu9ve_screens.py` llama a scripts/windows/qa-skins.ps1 a su lado, que llega con scripts/windows). El catálogo de nüün es screens.json.
 scripts/nu9ve_screens.py
 scripts/nu9ve_screens_viewer.html
 scripts/screens-examples.py
-scripts/windows/capture-window.ps1
-scripts/windows/qa-skins.ps1
+
+# Empaquetar, firmar y armar el release en Windows como la suite (windows-app-v1 §9): los llaman package-msix.ps1 y
+# release.ps1 de aquí. nu9ve_release.py escribe el manifiesto del release.
+scripts/windows
+scripts/nu9ve_release.py

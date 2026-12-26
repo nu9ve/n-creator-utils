@@ -71,7 +71,26 @@ fn copy_new_locked(from: &Path, to: &Path, mode: SyncMode) -> io::Result<Placeme
     Ok(Placement::Copied)
 }
 
-/// Rename and replace an existing file. Windows requests a write-through rename.
+/// Waits, in milliseconds, before replacing again a file that another program holds: under a second in all.
+#[cfg(windows)]
+const PATIENCE: [u64; 9] = [1, 2, 5, 10, 25, 50, 100, 250, 500];
+
+/// Whether a failed replacement may work in a moment: Windows does not replace a file while another program
+/// has it open. It says the same of a folder or a read-only file, which waiting does not change.
+#[cfg(windows)]
+fn is_held(error: &io::Error, to: &Path) -> bool {
+    use windows_sys::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
+    };
+    let code = error.raw_os_error().map(|code| code as u32);
+    matches!(
+        code,
+        Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+    ) && fs::symlink_metadata(to).map_or(true, |m| !m.is_dir() && !m.permissions().readonly())
+}
+
+/// Rename and replace an existing file. Windows requests a write-through rename, and waits up to a second
+/// for a program that has the file open.
 pub fn replace(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -79,6 +98,14 @@ pub fn replace(from: &Path, to: &Path) -> io::Result<()> {
     }
     #[cfg(windows)]
     {
+        for wait in PATIENCE {
+            match move_file(from, to, true) {
+                Err(error) if is_held(&error, to) => {
+                    std::thread::sleep(std::time::Duration::from_millis(wait));
+                }
+                result => return result,
+            }
+        }
         move_file(from, to, true)
     }
 }
@@ -168,6 +195,67 @@ fn move_file(from: &Path, to: &Path, replace: bool) -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::atomic_write;
+
+    /// Windows: a reader that shares the file only for reading, or for everything, as `File::open` does.
+    #[cfg(windows)]
+    fn reader(path: &Path, share: u32) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        let mut options = fs::OpenOptions::new();
+        options.read(true).share_mode(share).open(path).unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_waits_for_a_reader() {
+        use std::time::Duration;
+        for share in [1, 7] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("read");
+            atomic_write(&path, b"previous").unwrap();
+            let open = reader(&path, share);
+            let done = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(150));
+                drop(open);
+            });
+            atomic_write(&path, b"new").unwrap();
+            done.join().unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"new");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_gives_up_on_a_reader_that_stays_and_at_once_when_waiting_is_useless() {
+        use std::time::{Duration, Instant};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("read");
+        atomic_write(&path, b"previous").unwrap();
+        let open = reader(&path, 1);
+        let start = Instant::now();
+        assert!(atomic_write(&path, b"new").is_err());
+        assert!(start.elapsed() >= Duration::from_millis(PATIENCE.iter().sum()));
+        drop(open);
+        assert_eq!(fs::read(&path).unwrap(), b"previous");
+
+        let folder = dir.path().join("folder");
+        fs::create_dir(&folder).unwrap();
+        let mut only_read = fs::metadata(&path).unwrap().permissions();
+        only_read.set_readonly(true);
+        fs::set_permissions(&path, only_read.clone()).unwrap();
+        for target in [&folder, &path] {
+            let from = dir.path().join("from");
+            fs::write(&from, b"new").unwrap();
+            let start = Instant::now();
+            assert!(replace(&from, target).is_err());
+            assert!(start.elapsed() < Duration::from_millis(400));
+        }
+        #[allow(clippy::permissions_set_readonly_false)]
+        // Windows only, so the folder can be deleted.
+        only_read.set_readonly(false);
+        fs::set_permissions(&path, only_read).unwrap();
+        // No temporary is left behind.
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3);
+    }
 
     #[test]
     fn staged_copy_keeps_the_original_and_cleans_up_on_conflict() {

@@ -58,7 +58,7 @@ private func folder() throws -> URL {
 
 @Test func everyStateFileExampleGetsItsProblem() {
     let records = cases("records")
-    #expect(records.count == 36)
+    #expect(records.count == 39)
     for example in records {
         var data = Data((example["text"] as! String).utf8)
         // JSONSerialization drops a leading U+FEFF inside a string, so the BOM example loses it on the way in.

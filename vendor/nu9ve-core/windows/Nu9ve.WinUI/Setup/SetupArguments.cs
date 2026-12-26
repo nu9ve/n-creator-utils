@@ -20,6 +20,22 @@ public static class SetupArguments
     public static string Usage(string executable, string packageHint, IReadOnlyList<string> skins) =>
         $"Uso: {executable} [--package <{packageHint}>] [--quiet] [--skin <{string.Join('|', skins)}>] [--demo]";
 
+    /// <summary>
+    /// The words as this Setup reads them: <c>/quiet</c>, as other Windows installers write it, is <c>--quiet</c>. The
+    /// value of an option stays as it is, and so does any word it does not know.
+    /// </summary>
+    public static string[] Usual(IReadOnlyList<string> args)
+    {
+        var words = args.ToArray();
+        for (var i = 0; i < words.Length; i++)
+        {
+            var name = words[i].StartsWith('/') ? "--" + words[i][1..].ToLowerInvariant() : words[i];
+            if (Flags.Contains(name)) words[i] = name;
+            else if (Options.Contains(name)) words[i++] = name;
+        }
+        return words;
+    }
+
     /// <summary>The first word the Setup does not know, or an option without its value; null when every word is known.</summary>
     public static string? Unknown(IReadOnlyList<string> args)
     {

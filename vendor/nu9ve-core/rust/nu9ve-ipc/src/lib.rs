@@ -13,6 +13,10 @@ pub mod pipe;
 mod process;
 mod registry;
 mod time;
+#[cfg(windows)]
+pub mod watch;
+#[cfg(windows)]
+mod win;
 
 pub use client::{
     BUSY_RETRY_DELAYS, DEFAULT_TIMEOUT, MAX_FRAME_BYTES, call, request, request_retrying_busy,

@@ -392,6 +392,24 @@
       "problem": "bad_files"
     },
     {
+      "name": "a Windows network path",
+      "text": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-13T18:02:11.204Z\",\"updated_at\":\"2026-12-13T18:02:11.204Z\",\"device_id\":\"6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"profile_id\":\"e64\",\"deleted\":false,\"privacy\":\"personal\",\"title\":null,\"text\":\"Claude, en el grabador revisa por qué la escena tarda en abrir\",\"language\":\"es\",\"tags\":[],\"links\":[],\"files\":[{\"role\":\"audio\",\"path\":\"\\\\\\\\nas\\\\media\\\\a.m4a\",\"sha256\":null,\"bytes\":null}],\"refs\":[{\"rel\":\"during\",\"target\":{\"app\":\"example-app\",\"kind\":\"session\",\"id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\"},\"t_us\":812400000}],\"source\":{\"trigger\":\"midi\",\"command\":\"notes.capture\"},\"body\":{\"input\":\"voice\",\"duration_s\":6.4,\"transcript\":{\"model\":\"apple-speech\",\"revision\":null,\"final\":true}}}",
+      "pad": 0,
+      "problem": null
+    },
+    {
+      "name": "a network path without a share",
+      "text": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-13T18:02:11.204Z\",\"updated_at\":\"2026-12-13T18:02:11.204Z\",\"device_id\":\"6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"profile_id\":\"e64\",\"deleted\":false,\"privacy\":\"personal\",\"title\":null,\"text\":\"Claude, en el grabador revisa por qué la escena tarda en abrir\",\"language\":\"es\",\"tags\":[],\"links\":[],\"files\":[{\"role\":\"audio\",\"path\":\"\\\\\\\\nas\\\\a.m4a\",\"sha256\":null,\"bytes\":null}],\"refs\":[{\"rel\":\"during\",\"target\":{\"app\":\"example-app\",\"kind\":\"session\",\"id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\"},\"t_us\":812400000}],\"source\":{\"trigger\":\"midi\",\"command\":\"notes.capture\"},\"body\":{\"input\":\"voice\",\"duration_s\":6.4,\"transcript\":{\"model\":\"apple-speech\",\"revision\":null,\"final\":true}}}",
+      "pad": 0,
+      "problem": "bad_files"
+    },
+    {
+      "name": "a device path",
+      "text": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-13T18:02:11.204Z\",\"updated_at\":\"2026-12-13T18:02:11.204Z\",\"device_id\":\"6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"profile_id\":\"e64\",\"deleted\":false,\"privacy\":\"personal\",\"title\":null,\"text\":\"Claude, en el grabador revisa por qué la escena tarda en abrir\",\"language\":\"es\",\"tags\":[],\"links\":[],\"files\":[{\"role\":\"audio\",\"path\":\"\\\\\\\\?\\\\C:\\\\a.m4a\",\"sha256\":null,\"bytes\":null}],\"refs\":[{\"rel\":\"during\",\"target\":{\"app\":\"example-app\",\"kind\":\"session\",\"id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\"},\"t_us\":812400000}],\"source\":{\"trigger\":\"midi\",\"command\":\"notes.capture\"},\"body\":{\"input\":\"voice\",\"duration_s\":6.4,\"transcript\":{\"model\":\"apple-speech\",\"revision\":null,\"final\":true}}}",
+      "pad": 0,
+      "problem": "bad_files"
+    },
+    {
       "name": "a Windows file path",
       "text": "{\"contract\":\"nu9ve-items/1\",\"id\":\"3f1c9a2e-7b4d-4e8f-9a1b-2c3d4e5f6a7b\",\"app\":\"example-app\",\"kind\":\"note\",\"rev\":1,\"seq\":1,\"created_at\":\"2026-12-13T18:02:11.204Z\",\"updated_at\":\"2026-12-13T18:02:11.204Z\",\"device_id\":\"6f0c2a4e-9b1d-4c3a-8e5f-0a1b2c3d4e5f\",\"profile_id\":\"e64\",\"deleted\":false,\"privacy\":\"personal\",\"title\":null,\"text\":\"Claude, en el grabador revisa por qué la escena tarda en abrir\",\"language\":\"es\",\"tags\":[],\"links\":[],\"files\":[{\"role\":\"audio\",\"path\":\"C:\\\\Users\\\\ana\\\\a.m4a\",\"sha256\":null,\"bytes\":null}],\"refs\":[{\"rel\":\"during\",\"target\":{\"app\":\"example-app\",\"kind\":\"session\",\"id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\"},\"t_us\":812400000}],\"source\":{\"trigger\":\"midi\",\"command\":\"notes.capture\"},\"body\":{\"input\":\"voice\",\"duration_s\":6.4,\"transcript\":{\"model\":\"apple-speech\",\"revision\":null,\"final\":true}}}",
       "pad": 0,

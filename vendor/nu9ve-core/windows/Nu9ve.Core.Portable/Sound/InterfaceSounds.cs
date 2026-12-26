@@ -66,11 +66,7 @@ public static class SoundRecipe
     /// <summary>The variants of each file of a pack (§4, path A).</summary>
     public const int Variants = 3;
 
-    /// <summary>
-    /// Where a pack keeps one file, relative to its folder: <c>win99/tab+1-0.wav</c>, <c>light/select-2.wav</c>. A
-    /// proposal of this port: the contract fixes what is exported (§4) but not yet the names; the exporter that writes
-    /// the pack decides, and the player takes any other layout through its resolver.
-    /// </summary>
+    /// <summary>Where a file of the pack is, as <c>nu9ve-sound-export</c> writes it (§4).</summary>
     public static string PackPath(SoundTheme theme, SoundGesture gesture, int direction, int variant)
     {
         var turn = HasDirections(gesture) && direction != 0 ? (direction > 0 ? "+1" : "-1") : "";

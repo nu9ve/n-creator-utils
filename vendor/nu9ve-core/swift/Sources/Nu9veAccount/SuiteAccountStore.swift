@@ -171,14 +171,16 @@ public final class SuiteAccountStore {
 
     /// Opens the login in the system browser and waits for the person to come back. `deviceName` names this machine
     /// when it registers (without one, the computer's name); `openBrowser` false is for tests. After a revocation it
-    /// starts anew instead of answering a login already in progress.
-    public func login(deviceName: String? = nil, openBrowser: Bool = true) async {
+    /// starts anew instead of answering a login already in progress, and so it does with `claim`, which also asks for
+    /// what `AccountClient.claimLicense` needs.
+    public func login(deviceName: String? = nil, openBrowser: Bool = true, claim: Bool = false) async {
         guard let client else { return }
         busy = true
         defer { busy = false }
         notice = nil
         do {
-            let w = try await client.login(deviceName: deviceName, openBrowser: openBrowser, restart: state?.revoked == true)
+            let w = try await client.login(deviceName: deviceName, openBrowser: openBrowser,
+                                           restart: claim || state?.revoked == true, claim: claim)
             phase = .waiting(w)
             startWaiting()
         } catch { show(error) }

@@ -228,6 +228,12 @@ impl Spawn {
             use std::os::unix::process::CommandExt;
             command.process_group(0);
         }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // An app without a console would otherwise flash one for each engine.
+            command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+        }
         Ok(command)
     }
 }

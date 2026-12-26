@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 @testable import NuMacShell
+import SwiftUI
 import Testing
 
 @Suite("Window without a title bar")
@@ -143,10 +144,46 @@ struct ShellWindowTests {
     @Test func squareWindowsResizeOnlyIfTheyMay() {
         let fixed = squareWindow(resizable: false)
         #expect(!fixed.styleMask.contains(.resizable))
-        #expect(!(fixed.contentView?.subviews.contains { $0 is ShellWindowResizeOverlay } ?? true))
+        #expect(resizeOverlays(of: fixed).isEmpty)
         let free = squareWindow()
         #expect(free.styleMask.contains(.resizable))
-        #expect(free.contentView?.subviews.contains { $0 is ShellWindowResizeOverlay } == true)
+        #expect(resizeOverlays(of: free).count == 1)
+    }
+
+    /// The overlays beside the content, where a click on the window finds them.
+    private func resizeOverlays(of window: NSWindow) -> [ShellWindowResizeOverlay] {
+        (window.contentView?.superview?.subviews ?? []).compactMap { $0 as? ShellWindowResizeOverlay }
+    }
+
+    /// AppKit changes the view around the content with `.titled`: the edges come back every time the window is
+    /// square again, also after a full screen, and never go inside SwiftUI's view, which does not support it.
+    @Test func theEdgesFollowTheWindowStyle() async throws {
+        let window = squareWindow()
+        let content = NSHostingView(rootView: Color.clear)
+        window.usesSquareCorners = false
+        window.contentView = content
+        #expect(resizeOverlays(of: window).isEmpty)
+        for turn in 0 ..< 2 {
+            window.usesSquareCorners = true
+            // What `toggleFullScreen` and AppKit do around a full screen.
+            if turn == 1 {
+                window.styleMask.insert(.titled)
+                #expect(resizeOverlays(of: window).isEmpty)
+                NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
+                for _ in 0 ..< 100 where window.styleMask.contains(.titled) { try await Task.sleep(for: .milliseconds(10)) }
+            }
+            #expect(!window.styleMask.contains(.titled))
+            let overlay = try #require(resizeOverlays(of: window).first)
+            #expect(resizeOverlays(of: window).count == 1)
+            #expect(!content.subviews.contains { $0 is ShellWindowResizeOverlay })
+            window.setContentSize(NSSize(width: 900 + CGFloat(turn) * 40, height: 640))
+            #expect(overlay.frame == content.frame)
+            let frameView = try #require(content.superview)
+            #expect(frameView.hitTest(NSPoint(x: 2, y: 320)) === overlay)
+            #expect(frameView.hitTest(NSPoint(x: 450, y: 320)) !== overlay)
+            window.usesSquareCorners = false
+            #expect(resizeOverlays(of: window).isEmpty)
+        }
     }
 
     /// Only the edges take clicks; the content keeps everything else.

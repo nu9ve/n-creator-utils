@@ -220,16 +220,17 @@ public sealed class SuiteAccountStore
 
     /// <summary>
     /// Opens the login in the system browser and waits for the person to come back. <paramref name="openBrowser"/> false
-    /// is for tests. After a revocation it starts anew instead of answering a login already in progress.
+    /// is for tests. After a revocation it starts anew instead of answering a login already in progress, and so it does with
+    /// <paramref name="claim"/>, which also asks for what <see cref="AccountClient.ClaimLicenseAsync"/> needs.
     /// </summary>
-    public async Task LoginAsync(string? deviceName = null, bool openBrowser = true)
+    public async Task LoginAsync(string? deviceName = null, bool openBrowser = true, bool claim = false)
     {
         if (client is null) return;
         using var _ = Work();
         Notice = null;
         try
         {
-            Login = await client.LoginAsync(deviceName, openBrowser, restart: State?.Revoked == true);
+            Login = await client.LoginAsync(deviceName, openBrowser, restart: claim || State?.Revoked == true, claim: claim);
             Phase = AccountPhase.Waiting;
             StartWaiting();
         }

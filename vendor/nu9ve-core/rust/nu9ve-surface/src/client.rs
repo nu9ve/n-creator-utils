@@ -1,15 +1,24 @@
-//! The connection to the agent (§2, §7): a framed Unix socket read on its own thread, the wait for an
-//! agent that went away, and direct mode until it comes back.
+//! The connection to the agent (§2, §7): a framed Unix socket, or a named pipe on Windows, read on its own
+//! thread, the wait for an agent that went away, and direct mode until it comes back.
 
 use crate::frame::{self, Decoder};
 use crate::{Effect, Event, GRACE, Item, LEAVE_DELAY, Session, State};
 use serde_json::Value;
 use std::io::{Read, Write};
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+
+#[cfg(unix)]
+use unix as system;
+#[cfg(windows)]
+use windows as system;
+
+pub use system::trusted;
+use system::{Stream, close, connect};
+
+/// How long a write may wait for an agent that does not read.
+const WRITE_LIMIT: Duration = Duration::from_secs(1);
 
 /// Who owns the controller now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +44,7 @@ pub enum Notice {
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// `<agent folder>/runtime/surface`.
+    /// `<agent folder>/runtime/surface`: the socket, or on Windows the file that names the pipe.
     pub socket: PathBuf,
     /// §7: how long to wait for an agent that went away. [`GRACE`] but in tests.
     pub grace: Duration,
@@ -45,14 +54,14 @@ impl Config {
     /// The socket of an agent folder ([`agent_folder`]).
     pub fn new(agent_folder: &Path) -> Self {
         Self {
-            socket: agent_folder.join("runtime/surface"),
+            socket: agent_folder.join("runtime").join("surface"),
             grace: GRACE,
         }
     }
 }
 
-/// nu9ve-agent-v1 §1: `NU9VE_AGENT_DIR` (absolute only) or, on macOS,
-/// `~/Library/Application Support/nu9ve/agent`.
+/// nu9ve-agent-v1 §1: `NU9VE_AGENT_DIR` (absolute only) or `~/Library/Application Support/nu9ve/agent` on
+/// macOS and `%LOCALAPPDATA%\nu9ve\agent` on Windows.
 pub fn agent_folder() -> Option<PathBuf> {
     if let Some(over) = std::env::var_os("NU9VE_AGENT_DIR") {
         let over = PathBuf::from(over);
@@ -62,30 +71,115 @@ pub fn agent_folder() -> Option<PathBuf> {
         let home = std::env::var_os("HOME")?;
         return Some(PathBuf::from(home).join("Library/Application Support/nu9ve/agent"));
     }
+    if cfg!(windows) {
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+        return local
+            .is_absolute()
+            .then(|| local.join("nu9ve").join("agent"));
+    }
     None
 }
 
-/// §2: a socket of this user, `0600` or tighter, never through a link.
-pub fn trusted(path: &Path) -> bool {
-    let Ok(meta) = std::fs::symlink_metadata(path) else {
-        return false;
-    };
-    meta.file_type().is_socket()
-        && Some(meta.uid()) == nu9ve_ipc::current_uid()
-        && meta.mode() & 0o077 == 0
+#[cfg(unix)]
+mod unix {
+    use std::io;
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    use std::path::Path;
+
+    pub use std::os::unix::net::UnixStream as Stream;
+
+    /// §2: a socket of this user, `0600` or tighter, never through a link.
+    pub fn trusted(path: &Path) -> bool {
+        let Ok(meta) = std::fs::symlink_metadata(path) else {
+            return false;
+        };
+        meta.file_type().is_socket()
+            && Some(meta.uid()) == nu9ve_ipc::current_uid()
+            && meta.mode() & 0o077 == 0
+    }
+
+    pub fn connect(path: &Path) -> io::Result<Stream> {
+        let stream = Stream::connect(path)?;
+        stream.set_write_timeout(Some(super::WRITE_LIMIT))?;
+        Ok(stream)
+    }
+
+    /// Ends the reads and writes of every clone.
+    pub fn close(stream: &Stream) {
+        let _ = stream.shutdown(std::net::Shutdown::Both);
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use serde_json::Value;
+    use std::io::{self, Read};
+    use std::path::Path;
+    use std::time::Duration;
+
+    pub use nu9ve_ipc::pipe::Stream;
+
+    /// §2: every surface pipe is called like this, with 32 hex digits after it.
+    const PIPE: &str = r"\\.\pipe\nu9ve-surface-";
+    const MAX_FILE: u64 = 4096;
+    /// How long to wait for a free instance of the pipe.
+    const CONNECT_LIMIT: Duration = Duration::from_secs(1);
+
+    /// The pipe that `runtime\surface` names and the agent that serves it, if that agent still runs.
+    fn endpoint(path: &Path) -> Option<(String, u32)> {
+        // Never through a link.
+        if !std::fs::symlink_metadata(path).ok()?.is_file() {
+            return None;
+        }
+        let mut text = String::new();
+        std::fs::File::open(path)
+            .ok()?
+            .take(MAX_FILE)
+            .read_to_string(&mut text)
+            .ok()?;
+        let v: Value = serde_json::from_str(&text).ok()?;
+        let pipe = v["pipe"].as_str()?;
+        let pid = u32::try_from(v["pid"].as_u64()?).ok()?;
+        let random = pipe.strip_prefix(PIPE)?;
+        let named = random.len() == 32 && random.bytes().all(|b| b.is_ascii_hexdigit());
+        let alive = nu9ve_ipc::process(pid)
+            .is_some_and(|p| Some(p.start_us) == v["process_start_us"].as_u64());
+        (v["contract"] == crate::CONTRACT && named && alive).then(|| (pipe.to_owned(), pid))
+    }
+
+    /// §2: the file names a pipe of an agent that still runs. That its process is this user's is checked on
+    /// the pipe itself, when connecting.
+    pub fn trusted(path: &Path) -> bool {
+        endpoint(path).is_some()
+    }
+
+    pub fn connect(path: &Path) -> io::Result<Stream> {
+        let (pipe, pid) = endpoint(path).ok_or(io::ErrorKind::NotFound)?;
+        let mut stream = nu9ve_ipc::pipe::connect(&pipe, pid, CONNECT_LIMIT)
+            .map_err(|e| io::Error::other(e.to_string()))?;
+        stream.set_write_timeout(Some(super::WRITE_LIMIT))?;
+        Ok(stream)
+    }
+
+    /// Ends the reads and writes of every clone.
+    pub fn close(stream: &Stream) {
+        stream.shutdown();
+    }
 }
 
 type Callback = Box<dyn Fn(Notice) + Send + Sync>;
 
 struct Inner {
     session: Session,
-    stream: Option<UnixStream>,
+    stream: Option<Stream>,
     generation: u64,
     mode: Mode,
     stopped: bool,
     /// The kqueue of the direct-mode watch, to wake it on `stop`.
     #[cfg(target_os = "macos")]
     watch: Option<i32>,
+    #[cfg(windows)]
+    watch: Option<nu9ve_ipc::watch::Stopper>,
 }
 
 struct Shared {
@@ -106,7 +200,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn write(stream: &mut Option<UnixStream>, message: &Value) {
+fn write(stream: &mut Option<Stream>, message: &Value) {
     let (Some(s), Some(bytes)) = (stream.as_mut(), frame::encode(message)) else {
         return;
     };
@@ -139,8 +233,7 @@ impl Shared {
             return false;
         }
         self.set_mode(Mode::Agent);
-        let stream = UnixStream::connect(&self.config.socket).and_then(|s| {
-            s.set_write_timeout(Some(Duration::from_secs(1)))?;
+        let stream = connect(&self.config.socket).and_then(|s| {
             let reader = s.try_clone()?;
             Ok((s, reader))
         });
@@ -164,7 +257,7 @@ impl Shared {
         true
     }
 
-    fn read(self: Arc<Self>, mut stream: UnixStream, generation: u64) {
+    fn read(self: Arc<Self>, mut stream: Stream, generation: u64) {
         let mut decoder = Decoder::default();
         let mut chunk = vec![0u8; 16 * 1024];
         'read: loop {
@@ -193,7 +286,7 @@ impl Shared {
                     if event == Some(Event::Released) {
                         // §7: the agent lets go; the end of the connection comes next.
                         if let Some(s) = &inner.stream {
-                            let _ = s.shutdown(std::net::Shutdown::Both);
+                            close(s);
                         }
                     }
                     event
@@ -203,6 +296,8 @@ impl Shared {
                 }
             }
         }
+        // The agent sees the end when the last clone goes, on Windows; `lost` may take the whole grace.
+        drop(stream);
         self.lost(generation);
     }
 
@@ -338,8 +433,32 @@ impl Shared {
         }
     }
 
-    /// Without kqueue: a look every half second (only Linux tests; the agent serves macOS today).
-    #[cfg(not(target_os = "macos"))]
+    /// The agent's file in the runtime folder, by the change notifications of the system.
+    #[cfg(windows)]
+    fn watch(self: Arc<Self>, generation: u64) {
+        let folder = self.config.socket.parent().map(Path::to_path_buf);
+        let Ok(mut watcher) =
+            nu9ve_ipc::watch::Watcher::new(folder.into_iter().collect::<Vec<_>>())
+        else {
+            return;
+        };
+        {
+            let mut inner = lock(&self.inner);
+            if inner.stopped {
+                return;
+            }
+            inner.watch = Some(watcher.stopper());
+        }
+        // The agent may have come back between the last attempt and the watch.
+        let mut done = self.look(generation);
+        while !done {
+            done = !watcher.wait() || self.looks(generation);
+        }
+        lock(&self.inner).watch = None;
+    }
+
+    /// Without kqueue: a look every half second (only Linux tests; the agent serves macOS and Windows).
+    #[cfg(not(any(target_os = "macos", windows)))]
     fn watch(self: Arc<Self>, generation: u64) {
         while !self.look(generation) {
             std::thread::sleep(Duration::from_millis(500));
@@ -470,7 +589,7 @@ impl Client {
                 // Neither agent nor direct until the first notice.
                 mode: Mode::Waiting,
                 stopped: false,
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 watch: None,
             }),
             delivery: Mutex::new(()),
@@ -574,12 +693,16 @@ impl Client {
         let bye = inner.session.bye();
         write(&mut inner.stream, &bye);
         if let Some(s) = inner.stream.take() {
-            let _ = s.shutdown(std::net::Shutdown::Both);
+            close(&s);
         }
         inner.session.lost();
         #[cfg(target_os = "macos")]
         if let Some(kq) = inner.watch.take() {
             kqueue::wake(kq);
+        }
+        #[cfg(windows)]
+        if let Some(watch) = inner.watch.take() {
+            watch.stop();
         }
     }
 }

@@ -106,6 +106,18 @@ fn main() {
                 r#"{"licenses":[{"id":"1345b4a9-888f-469f-bc6d-ff77c93420ca","product":"studio","edition":"full","kind":"purchase","licensee":"Eva","issued_at":"2026-12-14T18:30:00Z","updates_until":"2027-12-14","state":"active","revoked_at":null,"source":"purchase","order":null,"file":"{}\n"}]}"#,
             )
         }
+        "license-claim" => {
+            logged_in();
+            write(file("claim-args"), &all).unwrap();
+            write(file("claim-input"), stdin()).unwrap();
+            // The test may leave a refusal.
+            if let Ok(code) = read_to_string(file("claim-refusal")) {
+                fail(&code, "refused", 1);
+            }
+            ok(
+                r#"{"license":{"id":"8d7e6f50-4132-4a2b-9c0d-e1f2a3b4c5d6","product":"studio","edition":"full","kind":"gift","licensee":"Eva","issued_at":"2026-12-07T18:00:00Z","updates_until":"2027-12-07","state":"active","revoked_at":null,"source":"claim","order":null,"file":"{}\n"}}"#,
+            )
+        }
         "rename" => {
             logged_in();
             ok(&device(args.last().unwrap()))

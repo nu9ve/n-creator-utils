@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 @testable import NuMacShell
 import SwiftUI
 import Testing
@@ -77,6 +78,25 @@ struct WindowChromeTests {
         other.orderFront(nil)
         shell.close()
         #expect(!other.isVisible)
+    }
+
+    /// The bridge gives the state its window during a SwiftUI update, where publishing is an error: a window
+    /// whose fullscreen state is the one already known publishes nothing.
+    @Test func aWindowThatChangesNothingPublishesNothing() {
+        let shell = WindowShellState()
+        var published = 0
+        let watch = shell.objectWillChange.sink { published += 1 }
+        defer { watch.cancel() }
+        let window = window(with: NSView())
+        shell.window = window
+        #expect(published == 0)
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+        #expect(published == 1)
+        #expect(shell.isFullScreen)
+        // The next window is not in fullscreen: that one is a change.
+        shell.window = self.window(with: NSView())
+        #expect(published == 2)
+        #expect(!shell.isFullScreen)
     }
 
     /// The tabs of a `Settings` window are a toolbar SwiftUI installs: with `keepsWindowToolbar` the bridge leaves

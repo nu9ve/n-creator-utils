@@ -77,7 +77,11 @@ estable y sus escrituras previas sincronizadas.
 - **Windows.** Ambos modos usan `File::sync_all` (`FlushFileBuffers`).
   El temporal hereda las ACL de la carpeta. Para publicar, se usa
   `MoveFileExW` con `MOVEFILE_WRITE_THROUGH`, con la opción de reemplazo
-  sólo cuando se pide. Es el mecanismo de persistencia disponible para
+  sólo cuando se pide. Windows no reemplaza un archivo que otro programa
+  tiene abierto: si el reemplazo falla con acceso denegado, uso compartido
+  o bloqueo (5, 32 o 33), se reintenta durante menos de un segundo y
+  después se devuelve el error, con el destino intacto. Una carpeta o un
+  archivo de sólo lectura en el destino falla sin esperar. Es el mecanismo de persistencia disponible para
   estos renames y sus fallos se propagan. Un flush de carpeta explícito
   usa un handle con `FILE_FLAG_BACKUP_SEMANTICS` y propaga los fallos que
   devuelve Windows. Los candados usan `LockFileEx` sobre archivos abiertos

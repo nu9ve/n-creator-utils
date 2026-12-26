@@ -184,7 +184,7 @@ impl Action {
                 };
                 let keys = match a.get("keys") {
                     None => None,
-                    Some(Value::String(k)) if super::keys::parse(k).is_some() => Some(k.clone()),
+                    Some(Value::String(k)) if super::keys::can_press(k) => Some(k.clone()),
                     Some(_) => return None,
                 };
                 Some(Self::Open { app, url, keys })

@@ -141,6 +141,18 @@
       "problem": null
     },
     {
+      "name": "recording on Windows",
+      "file": "stalker.json",
+      "text": "{\"contract\":\"nu9ve-recording/1\",\"app\":\"stalker\",\"app_version\":\"0.6.0\",\"pid\":5120,\"process_start_us\":1795600000123456,\"seq\":7,\"state\":\"recording\",\"session_id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\",\"epoch\":{\"clock\":\"qpc\",\"value\":987654321012,\"timescale\":10000000},\"epoch_wall_clock\":\"2026-11-27T18:00:00.123Z\",\"captures\":[\"screen\",\"system_audio\",\"microphone\"],\"ended_at\":null,\"written_at\":\"2026-11-27T18:00:00.125Z\"}",
+      "problem": null
+    },
+    {
+      "name": "finalizing on Windows",
+      "file": "stalker.json",
+      "text": "{\"contract\":\"nu9ve-recording/1\",\"app\":\"stalker\",\"app_version\":\"0.6.0\",\"pid\":5120,\"process_start_us\":1795600000123456,\"seq\":8,\"state\":\"finalizing\",\"session_id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\",\"epoch\":{\"clock\":\"qpc\",\"value\":987654321012,\"timescale\":10000000},\"epoch_wall_clock\":\"2026-11-27T18:00:00.123Z\",\"captures\":[\"screen\",\"system_audio\",\"microphone\"],\"ended_at\":\"2026-11-27T18:12:31Z\",\"written_at\":\"2026-11-27T18:00:00.125Z\"}",
+      "problem": null
+    },
+    {
       "name": "not JSON",
       "file": "stalker.json",
       "text": "{\"contract\":",
@@ -253,6 +265,12 @@
       "name": "epoch from another clock",
       "file": "stalker.json",
       "text": "{\"contract\":\"nu9ve-recording/1\",\"app\":\"stalker\",\"app_version\":\"0.6.0\",\"pid\":5120,\"process_start_us\":1795600000123456,\"seq\":7,\"state\":\"recording\",\"session_id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\",\"epoch\":{\"clock\":\"wall-clock\",\"value\":123456789000,\"timescale\":1000000000},\"epoch_wall_clock\":\"2026-11-27T18:00:00.123Z\",\"captures\":[\"screen\",\"system_audio\",\"microphone\"],\"ended_at\":null,\"written_at\":\"2026-11-27T18:00:00.125Z\"}",
+      "problem": "bad_epoch"
+    },
+    {
+      "name": "clock names are exact",
+      "file": "stalker.json",
+      "text": "{\"contract\":\"nu9ve-recording/1\",\"app\":\"stalker\",\"app_version\":\"0.6.0\",\"pid\":5120,\"process_start_us\":1795600000123456,\"seq\":7,\"state\":\"recording\",\"session_id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\",\"epoch\":{\"clock\":\"QPC\",\"value\":987654321012,\"timescale\":10000000},\"epoch_wall_clock\":\"2026-11-27T18:00:00.123Z\",\"captures\":[\"screen\",\"system_audio\",\"microphone\"],\"ended_at\":null,\"written_at\":\"2026-11-27T18:00:00.125Z\"}",
       "problem": "bad_epoch"
     },
     {
@@ -411,6 +429,39 @@
               "clock": "coremedia-host-clock",
               "value": 123456789000,
               "timescale": 1000000000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "recording on Windows",
+      "files": {
+        "stalker.json": "{\"contract\":\"nu9ve-recording/1\",\"app\":\"stalker\",\"app_version\":\"0.6.0\",\"pid\":5120,\"process_start_us\":1795600000123456,\"seq\":7,\"state\":\"recording\",\"session_id\":\"ded6fcd1-7019-42e1-835e-c25896147a7f\",\"epoch\":{\"clock\":\"qpc\",\"value\":987654321012,\"timescale\":10000000},\"epoch_wall_clock\":\"2026-11-27T18:00:00.123Z\",\"captures\":[\"screen\",\"system_audio\",\"microphone\"],\"ended_at\":null,\"written_at\":\"2026-11-27T18:00:00.125Z\"}"
+      },
+      "processes": {
+        "5120": {
+          "own_user": true,
+          "start_us": 1795600000123456
+        }
+      },
+      "derived": {
+        "capturing": true,
+        "quiet": true,
+        "sessions": [
+          {
+            "app": "stalker",
+            "session_id": "ded6fcd1-7019-42e1-835e-c25896147a7f",
+            "state": "recording",
+            "captures": [
+              "screen",
+              "system_audio",
+              "microphone"
+            ],
+            "epoch": {
+              "clock": "qpc",
+              "value": 987654321012,
+              "timescale": 10000000
             }
           }
         ]
@@ -711,6 +762,46 @@
       },
       "now_ns": 123457000000,
       "t_us": 1000
+    },
+    {
+      "name": "qpc: at the epoch",
+      "epoch": {
+        "clock": "qpc",
+        "value": 987654321012,
+        "timescale": 10000000
+      },
+      "now_ns": 98765432101200,
+      "t_us": 0
+    },
+    {
+      "name": "qpc: 12.5 s later",
+      "epoch": {
+        "clock": "qpc",
+        "value": 987654321012,
+        "timescale": 10000000
+      },
+      "now_ns": 98777932101200,
+      "t_us": 12500000
+    },
+    {
+      "name": "qpc: nine units are not a microsecond",
+      "epoch": {
+        "clock": "qpc",
+        "value": 987654321012,
+        "timescale": 10000000
+      },
+      "now_ns": 98765432102100,
+      "t_us": 0
+    },
+    {
+      "name": "qpc: one unit before the epoch",
+      "epoch": {
+        "clock": "qpc",
+        "value": 987654321012,
+        "timescale": 10000000
+      },
+      "now_ns": 98765432101100,
+      "t_us": null
     },
     {
       "name": "timescale that does not divide",

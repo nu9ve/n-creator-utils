@@ -121,3 +121,124 @@ fn a_bounded_stop_does_not_wait_for_a_long_request() {
     // The request in flight still answers while the process lives.
     assert_eq!(slow.join().expect("client").expect("reply"), b"{}");
 }
+
+/// A stream server that hands its connections to the test.
+fn streams() -> (
+    nu9ve_ipc::pipe::StreamServer,
+    std::sync::mpsc::Receiver<nu9ve_ipc::pipe::Stream>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let server = pipe::StreamServer::start("nu9ve-ipc-stream", move |s| {
+        let _ = tx.send(s);
+    })
+    .expect("server");
+    (server, rx)
+}
+
+fn meet(
+    server: &pipe::StreamServer,
+    accepted: &std::sync::mpsc::Receiver<pipe::Stream>,
+) -> (pipe::Stream, pipe::Stream) {
+    let client = pipe::connect(server.name(), std::process::id(), TIMEOUT).expect("connect");
+    (client, accepted.recv_timeout(TIMEOUT).expect("accepted"))
+}
+
+#[test]
+fn a_stream_is_read_and_written_at_the_same_time() {
+    use std::io::{Read, Write};
+    let (server, accepted) = streams();
+    let (client, mut peer) = meet(&server, &accepted);
+    let mut reader = client.try_clone().unwrap();
+    // The reader waits with nothing to read while the writer of the same connection sends.
+    let reading = std::thread::spawn(move || {
+        let mut got = [0; 5];
+        reader.read_exact(&mut got).unwrap();
+        got
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let mut writer = client;
+    // More than the pipe holds, both ways, over one connection.
+    let sent = vec![7_u8; 300_000];
+    let bytes = sent.clone();
+    let writing = std::thread::spawn(move || {
+        writer.write_all(&bytes).unwrap();
+        writer
+    });
+    let mut got = vec![0; sent.len()];
+    peer.read_exact(&mut got).unwrap();
+    assert_eq!(got, sent);
+    peer.write_all(b"hello").unwrap();
+    assert_eq!(&reading.join().unwrap(), b"hello");
+    // Two connections at once are two conversations.
+    let (mut other, mut other_peer) = meet(&server, &accepted);
+    other.write_all(b"two").unwrap();
+    let mut got = [0; 3];
+    other_peer.read_exact(&mut got).unwrap();
+    assert_eq!(&got, b"two");
+    drop(writing.join().unwrap());
+    assert_eq!(peer.read(&mut got).unwrap(), 0, "the client closed");
+}
+
+#[test]
+fn what_was_written_before_closing_still_arrives() {
+    use std::io::{Read, Write};
+    let (server, accepted) = streams();
+    for client_closes in [true, false] {
+        let (a, b) = meet(&server, &accepted);
+        let (mut from, mut to) = if client_closes { (a, b) } else { (b, a) };
+        from.write_all(b"last words").unwrap();
+        from.shutdown();
+        drop(from);
+        std::thread::sleep(Duration::from_millis(50));
+        let mut got = String::new();
+        to.read_to_string(&mut got).unwrap();
+        assert_eq!(got, "last words");
+        assert!(to.write_all(b"x").is_err());
+    }
+}
+
+#[test]
+fn a_stream_waits_only_as_long_as_it_is_told() {
+    use std::io::{ErrorKind, Read, Write};
+    let (server, accepted) = streams();
+    let (mut client, peer) = meet(&server, &accepted);
+    let limit = Some(Duration::from_millis(100));
+    client.set_read_timeout(limit).unwrap();
+    client.set_write_timeout(limit).unwrap();
+    let mut byte = [0];
+    assert_eq!(
+        client.read(&mut byte).unwrap_err().kind(),
+        ErrorKind::TimedOut
+    );
+    // A peer that never reads: the pipe fills and the write gives up.
+    let error = client.write_all(&vec![0; 4 << 20]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::TimedOut);
+    // Shutting down one clone ends a read of another that waits for ever.
+    let mut waiting = peer.try_clone().unwrap();
+    let reading = std::thread::spawn(move || {
+        let mut all = Vec::new();
+        waiting.read_to_end(&mut all).unwrap();
+    });
+    std::thread::sleep(Duration::from_millis(100));
+    peer.shutdown();
+    reading.join().unwrap();
+}
+
+#[test]
+fn a_stopped_stream_server_frees_its_name_and_a_stranger_is_not_trusted() {
+    let (server, accepted) = streams();
+    let name = server.name().to_owned();
+    let error = pipe::connect(&name, 4, TIMEOUT).err().expect("another pid");
+    assert_eq!(error.code, "peer_user");
+    let (mut client, peer) = meet(&server, &accepted);
+    let started = Instant::now();
+    drop(server);
+    assert!(started.elapsed() < Duration::from_secs(1));
+    // The conversation goes on without the server; the name is free when it ends.
+    std::io::Write::write_all(&mut client, b"x").unwrap();
+    drop((client, peer));
+    let error = pipe::connect(&name, std::process::id(), Duration::from_millis(200))
+        .err()
+        .expect("gone");
+    assert_eq!(error.code, "engine_unavailable");
+}

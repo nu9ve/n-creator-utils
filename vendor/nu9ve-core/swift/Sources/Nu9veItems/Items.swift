@@ -49,6 +49,13 @@ public enum Items {
         return b.count >= 3 && isAlpha(b[0]) && b[1] == UInt8(ascii: ":") && b[2] == UInt8(ascii: "\\")
     }
 
+    /// `\\server\share\…`, a network folder of Windows. Not a device path (`\\?\`, `\\.\`).
+    static func unc(_ value: String) -> Bool {
+        guard value.hasPrefix("\\\\") else { return false }
+        let parts = value.dropFirst(2).split(separator: "\\", omittingEmptySubsequences: false)
+        return parts.count >= 3 && parts.prefix(2).allSatisfy { !$0.isEmpty && $0 != "?" && !$0.contains("/") }
+    }
+
     static func isAlpha(_ c: UInt8) -> Bool { (0x41...0x5A).contains(c) || (0x61...0x7A).contains(c) }
     static func isDigit(_ c: UInt8) -> Bool { (0x30...0x39).contains(c) }
     static func isLower(_ c: UInt8) -> Bool { (0x61...0x7A).contains(c) }
@@ -175,7 +182,7 @@ public enum Items {
 
     static func absolutePath(_ value: String) -> Bool {
         guard !value.isEmpty, value.utf8.count <= 4096, !value.unicodeScalars.contains(where: { control($0) }),
-              value.hasPrefix("/") || driveAbsolute(value) else { return false }
+              value.hasPrefix("/") || driveAbsolute(value) || unc(value) else { return false }
         let parts = value.split(omittingEmptySubsequences: false) { $0 == "/" || $0 == "\\" }
         return !parts.contains { $0 == "." || $0 == ".." }
     }

@@ -19,8 +19,8 @@ const ORPHAN_CHECK: Duration = Duration::from_secs(2);
 /// A change is published once things settle for this long: an engine writes its record, a disk mounts.
 const SETTLE: Duration = Duration::from_millis(800);
 
-/// The surface loop on one event longer than this is stuck (a call into CoreMIDI that never returns).
-#[cfg(target_os = "macos")]
+/// The surface loop on one event longer than this is stuck (a call into the MIDI system that never returns).
+#[cfg(any(target_os = "macos", windows))]
 const STUCK: Duration = Duration::from_secs(20);
 /// After this many refused CoreMIDI clients the agent starts again.
 #[cfg(target_os = "macos")]
@@ -89,6 +89,35 @@ pub(super) fn restart(reason: &str) -> ! {
     unsafe { libc::_exit(75) }
 }
 
+/// Windows has no `exec`, and its task starts the agent only at login: the agent starts another like itself and
+/// ends. The new one waits for the serve lock, which goes with this process ([`ServeLock::take`]).
+#[cfg(windows)]
+pub(super) fn restart(reason: &str) -> ! {
+    log(&format!("starting again: {reason}"));
+    let next = std::env::current_exe().and_then(|exe| {
+        std::process::Command::new(exe)
+            .args(std::env::args_os().skip(1))
+            .env(AFTER, std::process::id().to_string())
+            .spawn()
+    });
+    if let Err(e) = next {
+        log(&format!("could not run again: {e}"));
+    }
+    // SAFETY: this process, with no destructors: a thread stuck in a driver must not hold its end.
+    unsafe {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        TerminateProcess(GetCurrentProcess(), 75);
+    }
+    std::process::exit(75)
+}
+
+/// In the environment of an agent that takes over from the one that started it: its pid.
+#[cfg(windows)]
+const AFTER: &str = "NU9VE_AGENT_AFTER";
+/// How long the new agent waits for the old one to let the serve lock go.
+#[cfg(windows)]
+const TAKE_OVER: Duration = Duration::from_secs(10);
+
 /// The lock that makes this the only agent serving from its folder. Its text says who holds it.
 pub(super) struct ServeLock {
     file: fs::File,
@@ -119,6 +148,17 @@ impl ServeLock {
             .create(true)
             .truncate(false)
             .open(lock_path(dir))?;
+        #[cfg(windows)]
+        if std::env::var_os(AFTER).is_some() {
+            let deadline = Instant::now() + TAKE_OVER;
+            while matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+                && Instant::now() < deadline
+            {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            // Taken again below, once for both ways in.
+            let _ = file.unlock();
+        }
         match file.try_lock() {
             Ok(()) => {}
             Err(fs::TryLockError::WouldBlock) => {
@@ -391,8 +431,146 @@ mod watch {
     }
 }
 
+/// Windows tells of a change in a folder, and of a disk that comes or goes: nothing here looks by time.
+#[cfg(windows)]
+mod watch {
+    use super::{STOP, Wake};
+    use nu9ve_ipc::watch;
+    use std::ffi::c_void;
+    use std::io;
+    use std::path::PathBuf;
+    use std::ptr;
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+    use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
+        CM_NOTIFY_ACTION, CM_NOTIFY_EVENT_DATA, CM_NOTIFY_FILTER, CM_NOTIFY_FILTER_0,
+        CM_NOTIFY_FILTER_0_0, CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE, CM_Register_Notification,
+        CM_Unregister_Notification, CR_SUCCESS, HCMNOTIFICATION,
+    };
+    use windows_sys::core::GUID;
+
+    /// `GUID_DEVINTERFACE_VOLUME`.
+    const VOLUME: GUID = GUID::from_u128(0x53f5630d_b6bf_11d0_94f2_00a0c91efb8b);
+    /// A volume gets its letter a moment after the notice: the folders are looked at again then.
+    const MOUNTED: Duration = Duration::from_secs(3);
+
+    /// The notice of the system for volumes that come and go.
+    struct Volumes {
+        notice: HCMNOTIFICATION,
+        nudger: *mut watch::Nudger,
+    }
+
+    // SAFETY: the registration may be ended from any thread, and its context is only read by the callback.
+    unsafe impl Send for Volumes {}
+
+    unsafe extern "system" fn on_volume(
+        _: HCMNOTIFICATION,
+        context: *const c_void,
+        _: CM_NOTIFY_ACTION,
+        _: *const CM_NOTIFY_EVENT_DATA,
+        _: u32,
+    ) -> u32 {
+        // SAFETY: the context of the registration, freed only once it is over.
+        unsafe { &*context.cast::<watch::Nudger>() }.nudge();
+        0
+    }
+
+    impl Volumes {
+        fn new(nudger: watch::Nudger) -> Option<Self> {
+            let nudger = Box::into_raw(Box::new(nudger));
+            let filter = CM_NOTIFY_FILTER {
+                cbSize: size_of::<CM_NOTIFY_FILTER>() as u32,
+                FilterType: CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE,
+                u: CM_NOTIFY_FILTER_0 {
+                    DeviceInterface: CM_NOTIFY_FILTER_0_0 { ClassGuid: VOLUME },
+                },
+                ..CM_NOTIFY_FILTER::default()
+            };
+            let mut notice: HCMNOTIFICATION = ptr::null_mut();
+            // SAFETY: a filled filter and a context that lives until the registration is over.
+            let status = unsafe {
+                CM_Register_Notification(&filter, nudger.cast(), Some(on_volume), &mut notice)
+            };
+            if status != CR_SUCCESS {
+                // SAFETY: never handed to a live registration.
+                drop(unsafe { Box::from_raw(nudger) });
+                return None;
+            }
+            Some(Self { notice, nudger })
+        }
+    }
+
+    impl Drop for Volumes {
+        fn drop(&mut self) {
+            // SAFETY: our registration; ending it waits for a callback in flight, and then its context goes.
+            unsafe {
+                CM_Unregister_Notification(self.notice);
+                drop(Box::from_raw(self.nudger));
+            }
+        }
+    }
+
+    pub struct Watcher {
+        // Before the folders: its callback wakes them.
+        volumes: Option<Volumes>,
+        folders: watch::Watcher,
+        again: Option<Instant>,
+    }
+
+    #[derive(Clone)]
+    pub struct Stopper(watch::Stopper);
+
+    impl Stopper {
+        pub fn stop(&self) {
+            STOP.store(true, Ordering::SeqCst);
+            self.0.clone().stop();
+        }
+    }
+
+    impl Watcher {
+        pub fn new(paths: Vec<PathBuf>) -> io::Result<Self> {
+            let folders = watch::Watcher::new(paths)?;
+            let volumes = Volumes::new(folders.nudger());
+            if volumes.is_none() {
+                super::log("no notice of disks: they are read every so often");
+            }
+            Ok(Self {
+                volumes,
+                folders,
+                again: None,
+            })
+        }
+
+        pub fn stopper(&self) -> Stopper {
+            Stopper(self.folders.stopper())
+        }
+
+        pub fn wait(&mut self, timeout: Duration) -> Wake {
+            if STOP.load(Ordering::SeqCst) {
+                return Wake::Stop;
+            }
+            let now = Instant::now();
+            let again = self.again.map(|at| at.saturating_duration_since(now));
+            let sooner = again.filter(|left| *left <= timeout);
+            match self.folders.wait_for(Some(sooner.unwrap_or(timeout))) {
+                watch::Wait::Stopped => Wake::Stop,
+                watch::Wait::Changed => Wake::Changed,
+                watch::Wait::Nudged => {
+                    self.again = self.volumes.as_ref().map(|_| Instant::now() + MOUNTED);
+                    Wake::Changed
+                }
+                watch::Wait::Timeout if sooner.is_some() => {
+                    self.again = None;
+                    Wake::Changed
+                }
+                watch::Wait::Timeout => Wake::Timeout,
+            }
+        }
+    }
+}
+
 /// Other systems compare a listing of the folders every two seconds; [`Stopper::stop`] wakes them at once.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 mod watch {
     use super::{STOP, Wake};
     use std::io;
@@ -496,9 +674,12 @@ fn watched() -> Vec<PathBuf> {
     if let Some(dir) = nu9ve_ipc::default_dir() {
         paths.push(dir);
     }
-    paths.push(PathBuf::from(
-        std::env::var("NU9VE_VOLUMES_DIR").unwrap_or_else(|_| "/Volumes".into()),
-    ));
+    match std::env::var("NU9VE_VOLUMES_DIR") {
+        Ok(over) => paths.push(over.into()),
+        // On Windows a disk has a letter, not a folder.
+        Err(_) if cfg!(windows) => {}
+        Err(_) => paths.push("/Volumes".into()),
+    }
     paths
 }
 
@@ -536,38 +717,51 @@ fn cycle(agent: &Mutex<Agent>, reading: bool) {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 type SurfaceServer = Option<super::surface::Server>;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 type SurfaceServer = ();
 
-/// The surface socket, with CoreMIDI. If it cannot be served the agent goes on without it: apps then
-/// open their controller directly (surface §1).
+/// CoreMIDI. A client it refuses for a reason other than the server starting is refused for ever in this
+/// process (-2 on the M1): after a few, the agent starts again.
 #[cfg(target_os = "macos")]
+fn midi() -> super::surface::MidiFactory {
+    use nu9ve_midi::coremidi::{CoreMidi, SERVER_STARTING, client_status};
+    let mut refused = 0;
+    Box::new(move |sink| match CoreMidi::new("nu9ve agent", sink) {
+        Ok(midi) => Ok(Box::new(midi) as Box<dyn nu9ve_midi::MidiSystem>),
+        Err(e) => {
+            if client_status(&e).is_some_and(|s| !SERVER_STARTING.contains(&s)) {
+                refused += 1;
+                if refused >= CLIENT_REFUSED {
+                    restart(&format!("{e}, {refused} times in this process"));
+                }
+            }
+            Err(e)
+        }
+    })
+}
+
+/// WinMM.
+#[cfg(windows)]
+fn midi() -> super::surface::MidiFactory {
+    Box::new(|sink| {
+        let midi = nu9ve_midi::winmm::WinMidi::new("nu9ve agent", sink)?;
+        Ok(Box::new(midi) as Box<dyn nu9ve_midi::MidiSystem>)
+    })
+}
+
+/// The surface socket, with the MIDI of this system. If it cannot be served the agent goes on without it:
+/// apps then open their controller directly (surface §1).
+#[cfg(any(target_os = "macos", windows))]
 fn start_surface(dir: &Path, lights: Option<Arc<super::lights::Service>>) -> SurfaceServer {
     use super::surface::{Do, LookView};
-    use nu9ve_midi::coremidi::{SERVER_STARTING, client_status};
-    use nu9ve_midi::{MidiSystem, coremidi::CoreMidi};
     let (socket, controllers, recording) = super::surface::paths(dir);
-    // A client CoreMIDI refuses for a reason other than the server starting is refused for ever in this
-    // process (-2 on the M1): after a few, the agent starts again.
-    let mut refused = 0;
     let config = super::surface::Config {
         socket,
         controllers,
         recording,
-        midi: Box::new(move |sink| match CoreMidi::new("nu9ve agent", sink) {
-            Ok(midi) => Ok(Box::new(midi) as Box<dyn MidiSystem>),
-            Err(e) => {
-                if client_status(&e).is_some_and(|s| !SERVER_STARTING.contains(&s)) {
-                    refused += 1;
-                    if refused >= CLIENT_REFUSED {
-                        restart(&format!("{e}, {refused} times in this process"));
-                    }
-                }
-                Err(e)
-            }
-        }),
+        midi: midi(),
         stuck: Some(super::surface::Stuck {
             after: STUCK,
             then: Box::new(|why| restart(why)),
@@ -622,17 +816,29 @@ fn start_surface(dir: &Path, lights: Option<Arc<super::lights::Service>>) -> Sur
     }
 }
 
-#[cfg(target_os = "macos")]
-fn surface_socket(surface: &SurfaceServer) -> Option<PathBuf> {
-    surface.as_ref().map(|s| s.socket().to_path_buf())
+/// What the engine says as `surface.socket` (surface §2).
+#[cfg(any(target_os = "macos", windows))]
+fn surface_address(surface: &SurfaceServer) -> Option<String> {
+    surface.as_ref().map(super::surface::Server::address)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 fn start_surface(_: &Path, _: Option<Arc<super::lights::Service>>) -> SurfaceServer {}
 
-#[cfg(not(target_os = "macos"))]
-fn surface_socket(_: &SurfaceServer) -> Option<PathBuf> {
+#[cfg(not(any(target_os = "macos", windows)))]
+fn surface_address(_: &SurfaceServer) -> Option<String> {
     None
+}
+
+/// Ends what the speech service runs when the agent stops.
+struct Stopped(Option<Arc<super::speech::Service>>);
+
+impl Drop for Stopped {
+    fn drop(&mut self) {
+        if let Some(speech) = &self.0 {
+            speech.stop();
+        }
+    }
 }
 
 /// Runs until a signal or `engine_shutdown`. Returns why it stopped.
@@ -655,14 +861,17 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     // because the surface's suite page sets looks (surface §12).
     let lights = super::lights::Service::start(&agent.dir);
     // nu9ve-surface-v1: dropped on every way out, which darkens the controller and tells the apps (§7).
-    // Fuera de macOS la superficie es `()`.
-    #[cfg_attr(not(target_os = "macos"), allow(clippy::let_unit_value))]
+    // En Linux la superficie es `()`.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(clippy::let_unit_value))]
     let surface = start_surface(&agent.dir, lights.clone());
-    let socket = surface_socket(&surface);
+    let surface_at = surface_address(&surface);
     // A QA agent whose test went away without stopping it (its temporary folder deleted) stops too.
     let qa_dir = super::qa().then(|| agent.dir.clone());
     // nu9ve-usage-v1: model calls and their usage entries, served without the agent's lock.
     let models = super::models::Service::new(&agent.dir, agent.device_id()).map(Arc::new);
+    // nu9ve-speech-v1: what is heavy, one at a time. Its programs end with the agent, on every way out.
+    let speech = super::speech::Service::start(&agent.dir).map(Arc::new);
+    let _speaking = Stopped(speech.clone());
     // nu9ve-agent-v1 §5.2: the account, only when the cloud module is beside this binary and trusted.
     let cloud = super::cloud::Service::find(&agent.dir, agent.device_id())
         .map(|c| Arc::new(c.with_link(super::link::Link::of(&agent))));
@@ -675,10 +884,13 @@ pub(super) fn serve(agent: Agent) -> io::Result<Value> {
     let _engine = super::suite::start(
         agent.clone(),
         watcher.stopper(),
-        socket,
-        lights,
-        models,
-        cloud,
+        surface_at,
+        super::suite::Services {
+            lights,
+            models,
+            speech,
+            cloud,
+        },
         link.as_ref()
             .map(|l| (l.link.clone(), l.socket.clone(), l.port)),
     )?;

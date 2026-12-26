@@ -1,8 +1,8 @@
 //! nu9ve-registry-v1 §1: with `NU9VE_AGENT_DIR` and no `NU9VE_ENGINES_DIR`, no command reads or writes the
-//! person's folders. The person is a temporary HOME with a live agent and a live app in its registry; the
+//! person's folders. The person is a temporary home with a live agent and a live app in its registry; the
 //! real one is never used.
-// The default folder of the other systems is not under HOME, so a test there could reach the real one.
-#![cfg(target_os = "macos")]
+// The default folder of the other systems is not under one of these, so a test there could reach the real one.
+#![cfg(any(target_os = "macos", windows))]
 
 mod common;
 
@@ -15,6 +15,18 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// The suite's folder of the person, in their home.
+const SUITE: &str = if cfg!(windows) {
+    "nu9ve"
+} else {
+    "Library/Application Support/nu9ve"
+};
+/// What says where that home is.
+const HOME: &str = if cfg!(windows) {
+    "LOCALAPPDATA"
+} else {
+    "HOME"
+};
 const APP: &str = "una-app";
 /// A small public dataset of the export examples, whose app is `APP`.
 const DATASET: &str = "baches-2026-11";
@@ -50,7 +62,7 @@ impl World {
     fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let suite = home.join("Library/Application Support/nu9ve");
+        let suite = home.join(SUITE);
         let (engines, sockets) = (suite.join("engines"), tmp.path().join("sockets"));
         for folder in ["engines", "installed"] {
             std::fs::create_dir_all(suite.join(folder)).unwrap();
@@ -87,7 +99,7 @@ impl World {
     }
 
     fn engines(&self) -> PathBuf {
-        self.home.join("Library/Application Support/nu9ve/engines")
+        self.home.join(SUITE).join("engines")
     }
 
     /// `nu9ve` in QA, with this HOME and without `NU9VE_ENGINES_DIR` nor `NU9VE_INSTALLED_DIR`.
@@ -97,7 +109,7 @@ impl World {
         let mut command = Command::new(env!("CARGO_BIN_EXE_nu9ve"));
         command
             .args(args)
-            .env("HOME", &self.home)
+            .env(HOME, &self.home)
             .env("NU9VE_AGENT_DIR", root.join("agent"))
             .env("NU9VE_DEVICE_FILE", root.join("device.json"))
             .env("NU9VE_VOLUMES_DIR", root.join("volumes"))
@@ -170,6 +182,14 @@ impl World {
             .collect();
         assert!(differ.is_empty(), "the person's folders: {differ:?}");
         assert!(self.exports.asked().is_empty(), "their app was asked");
+    }
+}
+
+/// Windows asks an agent to stop through the registry, and this one has none: the test ends it.
+fn end_unregistered(child: &mut Child) {
+    if cfg!(windows) {
+        child.kill().unwrap();
+        child.wait().unwrap();
     }
 }
 
@@ -246,8 +266,9 @@ fn serve_and_uninstall() {
     w.untouched();
     assert!(serve.try_wait().unwrap().is_none());
     // It stops the QA agent, and only that one.
+    end_unregistered(&mut serve);
     let out = w.agent(&["uninstall"]);
-    assert_eq!(out["stopped_running"], true);
+    assert_eq!(out["stopped_running"], !cfg!(windows));
     assert!(ended(serve));
     w.untouched();
 }
@@ -256,7 +277,8 @@ fn serve_and_uninstall() {
 fn install_over_a_running_agent() {
     let w = World::new();
     w.ready_with_exchange("qa");
-    let serve = w.serve();
+    let mut serve = w.serve();
+    end_unregistered(&mut serve);
     w.agent(&["install", "--by", APP]);
     assert!(ended(serve), "the QA agent stops to be replaced");
     w.untouched();
@@ -266,12 +288,12 @@ fn install_over_a_running_agent() {
 fn serve_creates_no_registry() {
     // A person without a registry: nothing appears in their home.
     let mut w = World::new();
-    let suite = w.home.join("Library/Application Support/nu9ve");
+    let suite = w.home.join(SUITE);
     std::fs::remove_dir_all(&suite).unwrap();
     w.before.clear();
     snapshot(&w.home, &mut w.before);
     w.ready_with_exchange("qa");
-    let serve = w.serve();
+    let mut serve = w.serve();
     // Its first pass is over once it has published.
     let devices = w.tmp.path().join("exchange/devices");
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -284,6 +306,7 @@ fn serve_creates_no_registry() {
         std::thread::sleep(Duration::from_millis(50));
     }
     w.untouched();
+    end_unregistered(&mut serve);
     w.agent(&["uninstall"]);
     assert!(ended(serve));
     w.untouched();

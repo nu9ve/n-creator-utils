@@ -19,6 +19,9 @@ public enum RecordingSignal {
 
     public struct Epoch: Equatable, Sendable {
         public static let hostClock = "coremedia-host-clock"
+        /// `QueryPerformanceCounter`, the clock of a session recorded on Windows (§5).
+        public static let qpcClock = "qpc"
+        static let clocks = [hostClock, qpcClock]
         public var clock: String, value: Int64, timescale: Int64
         public init(clock: String = Self.hostClock, value: Int64, timescale: Int64) {
             self.clock = clock; self.value = value; self.timescale = timescale
@@ -113,7 +116,7 @@ public enum RecordingSignal {
 
         let epoch = doc["epoch"], wall = doc["epoch_wall_clock"]
         if state == .recording || state == .finalizing {
-            guard let fields = epoch as? [String: Any], fields["clock"] as? String == Epoch.hostClock,
+            guard let fields = epoch as? [String: Any], let clock = fields["clock"] as? String, Epoch.clocks.contains(clock),
                   let value = integer(fields["value"]), let scale = integer(fields["timescale"]),
                   (1...maxSafe).contains(scale), (-maxSafe...maxSafe).contains(value) else { return "bad_epoch" }
             guard matches(utcMillisPattern, wall) else { return "bad_epoch_wall_clock" }

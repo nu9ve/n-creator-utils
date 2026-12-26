@@ -333,3 +333,32 @@ import Nu9veAgentLinkTesting
     account.fail("cloud_licenses", code: "unknown_method")
     await #expect(throws: AccountError(code: "unknown_method", message: "")) { try await client.licenses() }
 }
+
+@Test func aLicenseWithoutAccountIsKeptInTheAccount() async throws {
+    let account = try FakeAccount()
+    defer { account.stop() }
+    let client = AccountClient(engines: account.engines)
+    await #expect(throws: AccountError.self) { try await client.claimLicense(file: "{}") }
+    account.finishLogin()
+    account.setClaim(id: "a", product: "studio", updatesUntil: "2027-12-07", file: "{\"signed\":1}\n")
+    // A session that did not ask for it stays, and answers its own code.
+    do {
+        _ = try await client.claimLicense(file: "{}")
+        Issue.record("claimed without the permission")
+    } catch let e as AccountError { #expect(e.code == "missing_scope" && !e.needsLogin && !e.isTransient) }
+    #expect(try await client.state().loggedIn)
+    _ = try await client.login(openBrowser: false, restart: true, claim: true)
+    #expect(account.agent.params(of: "cloud_login").last?["claim"] as? Bool == true)
+    account.finishLogin()
+    let kept = try await client.claimLicense(file: "{\"license\":\"ñ\"}\n")
+    #expect(kept == AccountLicense(id: "a", product: "studio", updatesUntil: "2027-12-07", file: "{\"signed\":1}\n"))
+    #expect(account.agent.params(of: "cloud_license_claim").last?["file"] as? String == "{\"license\":\"ñ\"}\n")
+    #expect(try await client.licenses(product: "studio") == [kept])
+    account.fail("cloud_license_claim", code: "already_claimed", message: "Esa licencia ya es de otra cuenta.")
+    await #expect(throws: AccountError(code: "already_claimed", message: "Esa licencia ya es de otra cuenta.")) {
+        try await client.claimLicense(file: "{}")
+    }
+    // A login like any other does not ask for it.
+    _ = try await client.login(openBrowser: false)
+    #expect(account.agent.params(of: "cloud_login").last?["claim"] == nil)
+}

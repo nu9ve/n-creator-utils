@@ -679,7 +679,34 @@ pub fn read_fetch(stream: &mut impl Read, sink: &mut impl Write) -> Result<Fetch
     })
 }
 
-/// §6, the app: one `fetch` through the agent's local link socket (`link.socket` of its registry record).
+/// §6, the app: one `fetch` on a connection to the agent's local link: the socket of `link.socket`, or on Windows the
+/// pipe of that name, which `nu9ve_ipc::pipe::connect` opens and checks.
+pub fn fetch_on(
+    stream: &mut (impl Read + Write),
+    device: &str,
+    offer_id: &str,
+    path: &str,
+    offset: u64,
+    length: Option<u64>,
+    sink: &mut impl Write,
+) -> Result<Fetched, FetchError> {
+    write_frame(
+        stream,
+        &local_request(device, offer_id, path, offset, length),
+    )
+    .map_err(|e| no_agent(&e))?;
+    read_fetch(stream, sink)
+}
+
+fn no_agent(e: &io::Error) -> FetchError {
+    FetchError {
+        code: "no_agent".into(),
+        message: e.to_string(),
+        written: 0,
+    }
+}
+
+/// [`fetch_on`] through the socket at `link.socket` of the agent's registry record.
 #[cfg(unix)]
 pub fn fetch(
     socket: &Path,
@@ -690,19 +717,6 @@ pub fn fetch(
     length: Option<u64>,
     sink: &mut impl Write,
 ) -> Result<Fetched, FetchError> {
-    let mut stream = std::os::unix::net::UnixStream::connect(socket).map_err(|e| FetchError {
-        code: "no_agent".into(),
-        message: e.to_string(),
-        written: 0,
-    })?;
-    write_frame(
-        &mut stream,
-        &local_request(device, offer_id, path, offset, length),
-    )
-    .map_err(|e| FetchError {
-        code: "no_agent".into(),
-        message: e.to_string(),
-        written: 0,
-    })?;
-    read_fetch(&mut stream, sink)
+    let mut stream = std::os::unix::net::UnixStream::connect(socket).map_err(|e| no_agent(&e))?;
+    fetch_on(&mut stream, device, offer_id, path, offset, length, sink)
 }

@@ -8,7 +8,7 @@
 //!
 //! Ports come and go through `CM_Register_Notification` (any device interface): the dispatcher reads
 //! the list again 250 ms and 1.5 s after a notice, since WinMM sees a new device late. It also reads it
-//! every 2 s, in case the notice never comes (a driver with no interface, or a failed registration).
+//! every 15 s, for a driver with no interface, and every 2 s when the registration failed.
 //!
 //! Names are WinMM's (`szPname`, at most 31 characters). A second device with the same name is
 //! `"<name> #2"`. The destination of a source is the output with the same name; drivers that name them
@@ -31,9 +31,9 @@ use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
 use windows_sys::Win32::Media::Audio::{
     CALLBACK_FUNCTION, CALLBACK_NULL, HMIDIIN, HMIDIOUT, MIDIERR_STILLPLAYING, MIDIHDR,
     MIDIINCAPSW, MIDIOUTCAPSW, midiInAddBuffer, midiInClose, midiInGetDevCapsW, midiInGetNumDevs,
-    midiInOpen, midiInPrepareHeader, midiInReset, midiInStart, midiInStop, midiInUnprepareHeader,
-    midiOutClose, midiOutGetDevCapsW, midiOutGetNumDevs, midiOutLongMsg, midiOutOpen,
-    midiOutPrepareHeader, midiOutReset, midiOutShortMsg, midiOutUnprepareHeader,
+    midiInMessage, midiInOpen, midiInPrepareHeader, midiInReset, midiInStart, midiInStop,
+    midiInUnprepareHeader, midiOutClose, midiOutGetDevCapsW, midiOutGetNumDevs, midiOutLongMsg,
+    midiOutOpen, midiOutPrepareHeader, midiOutReset, midiOutShortMsg, midiOutUnprepareHeader,
 };
 use windows_sys::Win32::Media::{MM_MIM_DATA, MM_MIM_LONGDATA, MMSYSERR_NOERROR};
 use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
@@ -45,7 +45,8 @@ use crate::port::{MAX_SYSEX, MidiSystem, Piece, PortEvent, Sink, Splitter};
 const SYSEX_BUFFERS: usize = 4;
 const SYSEX_BUFFER_BYTES: usize = 1024;
 /// How often the list is read with no notice, and after a notice.
-const RESCAN_EVERY: Duration = Duration::from_secs(2);
+const RESCAN_EVERY: Duration = Duration::from_secs(15);
+const RESCAN_WITHOUT_NOTICES: Duration = Duration::from_secs(2);
 const RESCAN_AFTER_NOTICE: [Duration; 2] =
     [Duration::from_millis(250), Duration::from_millis(1500)];
 /// A SysEx being sent may take this long before it is cut off.
@@ -155,6 +156,30 @@ fn destination_index(name: &str, outputs: &[String]) -> Option<u32> {
         .position(|o| o == name)
         .or_else(|| swapped.and_then(|s| outputs.iter().position(|o| *o == s)))
         .and_then(|i| u32::try_from(i).ok())
+}
+
+/// The device interface behind the input `index`, as `\\\\?\\usb#vid_…`, if the driver says.
+fn interface_path(index: u32) -> Option<String> {
+    // mmddk.h: DRV_QUERYDEVICEINTERFACE and DRV_QUERYDEVICEINTERFACESIZE.
+    const PATH: u32 = 0x80c;
+    const SIZE: u32 = 0x80d;
+    let device = index as usize as HMIDIIN;
+    let mut size = 0_u32;
+    // SAFETY: a query by index, which these two messages take in place of a handle, and an out pointer.
+    let status = unsafe { midiInMessage(device, SIZE, &raw mut size as usize, 0) };
+    if status != MMSYSERR_NOERROR || size == 0 || size > 4096 {
+        return None;
+    }
+    let mut path = vec![0_u16; (size as usize).div_ceil(2)];
+    // SAFETY: as above, with a buffer of `size` bytes.
+    let status = unsafe { midiInMessage(device, PATH, path.as_mut_ptr() as usize, size as usize) };
+    (status == MMSYSERR_NOERROR).then(|| wide_name(&path))
+}
+
+/// Whether an interface is of something plugged in: not of the `ROOT` enumerator, where Windows puts the
+/// devices that are only a driver, as a virtual MIDI cable.
+fn is_hardware(path: &str) -> bool {
+    !path.to_lowercase().starts_with(r"\\?\root#")
 }
 
 /// How many bytes a short message from WinMM has, by its status.
@@ -457,12 +482,13 @@ struct Dispatcher {
     known: Vec<String>,
     open: BTreeMap<String, Port>,
     next_id: u64,
+    rescan_every: Duration,
 }
 
 impl Dispatcher {
     fn run(mut self, receiver: Receiver<Work>) {
         self.rescan();
-        let mut next_scan = Instant::now() + RESCAN_EVERY;
+        let mut next_scan = Instant::now() + self.rescan_every;
         let mut soon: Vec<Instant> = Vec::new();
         loop {
             let wake = soon
@@ -486,7 +512,7 @@ impl Dispatcher {
             let due = soon.iter().any(|t| *t <= now) || next_scan <= now;
             if due {
                 soon.retain(|t| *t > now);
-                next_scan = now + RESCAN_EVERY;
+                next_scan = now + self.rescan_every;
                 self.rescan();
             }
         }
@@ -682,17 +708,21 @@ impl WinMidi {
                     }
                 }
             })?;
+        let notices = Notices::register(work.clone());
         let dispatcher = Dispatcher {
             work: work.clone(),
             events,
             known: Vec::new(),
             open: BTreeMap::new(),
             next_id: 0,
+            rescan_every: match notices {
+                Some(_) => RESCAN_EVERY,
+                None => RESCAN_WITHOUT_NOTICES,
+            },
         };
         let dispatcher = thread::Builder::new()
             .name(format!("{name} midi"))
             .spawn(move || dispatcher.run(receiver))?;
-        let notices = Notices::register(work.clone());
         Ok(Self {
             work,
             notices,
@@ -711,6 +741,15 @@ impl WinMidi {
 impl MidiSystem for WinMidi {
     fn sources(&self) -> Vec<String> {
         input_names()
+    }
+
+    /// A source whose driver does not say what it is counts as a device.
+    fn is_device(&self, name: &str) -> bool {
+        input_names()
+            .iter()
+            .position(|n| n == name)
+            .and_then(|i| interface_path(i as u32))
+            .is_none_or(|path| is_hardware(&path))
     }
 
     fn open(&mut self, name: &str) -> io::Result<()> {
@@ -774,6 +813,15 @@ mod tests {
         assert_eq!(destination_index("LPX", &outputs), Some(2));
         assert_eq!(destination_index("MIDIIN2 (LPX)", &outputs), Some(1));
         assert_eq!(destination_index("Other", &outputs), None);
+    }
+
+    #[test]
+    fn a_virtual_cable_is_not_hardware() {
+        assert!(is_hardware(
+            r"\\?\usb#vid_1235&pid_0051&mi_00#7&1#{6994ad04}\global"
+        ));
+        assert!(!is_hardware(r"\\?\ROOT#MEDIA#0000#{6994ad04}\port"));
+        assert_eq!(interface_path(u32::MAX - 1), None);
     }
 
     #[test]

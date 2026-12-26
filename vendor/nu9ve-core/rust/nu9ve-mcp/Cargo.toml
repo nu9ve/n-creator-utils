@@ -3,7 +3,7 @@ name = "nu9ve-mcp"
 description = "MCP server of the suite: tools of every registered engine with its prefix, levels and session grants (nu9ve-mcp-v1)"
 edition = "2024"
 rust-version = "1.89"
-version = "0.18.0"
+version = "0.22.0"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -31,7 +31,11 @@ nu9ve-fs = { path = "../nu9ve-fs", version = "=0.1.0" }
 nu9ve-volumes = { path = "../nu9ve-volumes", version = "=0.1.0" }
 # models_v1: the OpenRouter client, the usage entry and its folder (nu9ve-usage-v1).
 nu9ve-models = { path = "../nu9ve-models", version = "=0.1.0" }
-# The agent owns the suite's controller (nu9ve-surface-v1): profiles, maps, lights and CoreMIDI.
+# speech_v1: the catalog of models, their store and whisper.cpp (nu9ve-speech-v1), as long actions
+# (nu9ve-action-v1).
+nu9ve-speech = { path = "../nu9ve-speech", version = "=0.1.0" }
+nu9ve-progress = { path = "../nu9ve-progress", version = "=0.1.0" }
+# The agent owns the suite's controller (nu9ve-surface-v1): profiles, maps, lights, CoreMIDI and WinMM.
 nu9ve-midi = { path = "../nu9ve-midi", version = "=0.3.1" }
 # The recording signal, for the surface's recording mode and zones (nu9ve-recording-v1).
 nu9ve-recording = { path = "../nu9ve-recording", version = "=0.1.0" }
@@ -62,11 +66,14 @@ security-framework = "=3.7.0"
 
 [target.'cfg(windows)'.dependencies]
 # The device key and the other secrets in the Credential Manager, and ending an agent that does not answer.
-# For cloud_v1: who can change the module, the clock that stops in sleep, the last input and Battery Saver. Already
-# locked by nu9ve-ipc. MIT or Apache-2.0.
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse"] }
+# For cloud_v1: who can change the module, the clock that stops in sleep, the last input and Battery Saver. For the
+# suite page (surface §12): activating a package by COM, the window in front and a shortcut's keys. Already locked
+# by nu9ve-ipc. MIT or Apache-2.0.
+windows-sys = { version = "=0.61.2", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_NetworkManagement_Dns", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Diagnostics_Debug", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
+# What speech_v1 writes is a nu9ve-transcript-v1.
+nu9ve-transcript = { path = "../nu9ve-transcript", version = "=0.1.0" }
 # Isolated registry folders and sockets.
 tempfile = "=3.27.0"
 # The app side of nu9ve-surface-v1, end to end against the agent's surface.

@@ -1,7 +1,7 @@
 //! nu9ve-link-v1 end to end: three QA agents (the M1, the M4 and a third machine) in temporary folders,
 //! each with its own exchange folder, served on 127.0.0.1 with Bonjour off. The M1 and the M4 are paired;
 //! the third pairs the M4 one way only. Nothing touches the person's machines, keychain, disks or network.
-#![cfg(unix)]
+#![cfg(any(unix, windows))]
 
 use serde_json::{Value, json};
 use std::io::Read;
@@ -30,6 +30,7 @@ struct Machine {
     id: String,
     shown: String,
     serving: Option<Child>,
+    announced: bool,
 }
 
 impl Machine {
@@ -42,6 +43,7 @@ impl Machine {
             id: String::new(),
             shown: String::new(),
             serving: None,
+            announced: false,
         };
         let init = m.ok(&["init"]);
         m.id = init["device_id"].as_str().unwrap().to_owned();
@@ -66,7 +68,7 @@ impl Machine {
             .env("NU9VE_ENGINES_DIR", self.root.join("engines"))
             .env("NU9VE_VOLUMES_DIR", self.root.join("volumes"))
             .env("NU9VE_LINK_BIND", "127.0.0.1:0")
-            .env("NU9VE_LINK_BONJOUR", "0")
+            .env("NU9VE_LINK_BONJOUR", if self.announced { "1" } else { "0" })
             .env("NU9VE_AGENT_EVERY_SECS", "3600");
         command
     }
@@ -106,7 +108,7 @@ impl Machine {
             .unwrap();
         self.serving = Some(child);
         assert!(
-            eventually(20, || self.port().is_some() && self.link_socket().exists()),
+            eventually(20, || self.port().is_some() && self.listens()),
             "the link of {} did not start",
             self.root.display()
         );
@@ -116,7 +118,44 @@ impl Machine {
         read_json(&self.agent().join("link/listen.json"))?["port"].as_u64()
     }
 
+    #[cfg(unix)]
+    fn listens(&self) -> bool {
+        self.link_socket().exists()
+    }
+
+    #[cfg(windows)]
+    fn listens(&self) -> bool {
+        self.record().is_some()
+    }
+
+    /// The record of the agent's engine: its pid, and where its engine and its local link answer.
+    #[cfg(windows)]
+    fn record(&self) -> Option<nu9ve_ipc::Record> {
+        match nu9ve_ipc::read_entry(&self.root.join("engines"), "suite") {
+            Ok(Some(nu9ve_ipc::Entry {
+                state: nu9ve_ipc::State::Live(record),
+                ..
+            })) => Some(record),
+            _ => None,
+        }
+    }
+
+    /// A connection to the local link, as an app opens it.
+    #[cfg(unix)]
+    fn local(&self) -> std::os::unix::net::UnixStream {
+        std::os::unix::net::UnixStream::connect(self.link_socket()).unwrap()
+    }
+
+    #[cfg(windows)]
+    fn local(&self) -> nu9ve_ipc::pipe::Stream {
+        let (record, wait) = (self.record().unwrap(), Duration::from_secs(5));
+        let info = nu9ve_ipc::request(&record, "engine_info", None, None, wait).unwrap();
+        let pipe = info["link"]["socket"].as_str().unwrap();
+        nu9ve_ipc::pipe::connect(pipe, record.pid, wait).unwrap()
+    }
+
     /// The local link socket: in the agent folder, or the short private folder when the path is too long.
+    #[cfg(unix)]
     fn link_socket(&self) -> PathBuf {
         use std::os::unix::ffi::OsStrExt;
         let own = self.agent().join("link.sock");
@@ -138,8 +177,8 @@ impl Machine {
         length: Option<u64>,
         sink: &mut Vec<u8>,
     ) -> Result<nu9ve_link::Fetched, nu9ve_link::FetchError> {
-        nu9ve_link::fetch(
-            &self.link_socket(),
+        nu9ve_link::fetch_on(
+            &mut self.local(),
             &from.id,
             offer,
             path,
@@ -153,9 +192,17 @@ impl Machine {
 impl Drop for Machine {
     fn drop(&mut self) {
         if let Some(mut child) = self.serving.take() {
-            let _ = Command::new("kill")
-                .args(["-TERM", &child.id().to_string()])
-                .status();
+            if cfg!(unix) {
+                let _ = Command::new("kill")
+                    .args(["-TERM", &child.id().to_string()])
+                    .status();
+            } else {
+                #[cfg(windows)]
+                if let Some(record) = self.record() {
+                    let wait = Duration::from_secs(5);
+                    let _ = nu9ve_ipc::request(&record, "engine_shutdown", None, None, wait);
+                }
+            }
             let deadline = Instant::now() + Duration::from_secs(10);
             while Instant::now() < deadline {
                 if let Ok(Some(_)) = child.try_wait() {
@@ -165,6 +212,31 @@ impl Drop for Machine {
             }
             let _ = child.kill();
         }
+    }
+}
+
+/// A way out of the folder `at` is in: a symbolic link, or on Windows, where a person may not make one, a junction to
+/// the folder of `target`.
+fn link_out(target: PathBuf, at: PathBuf) -> std::io::Result<()> {
+    #[cfg(unix)]
+    return std::os::unix::fs::symlink(target, at);
+    #[cfg(windows)]
+    {
+        let made = Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([at.as_path(), target.parent().unwrap()])
+            .output()?;
+        assert!(made.status.success(), "{made:?}");
+        Ok(())
+    }
+}
+
+/// The offered path that leaves its folder by [`link_out`].
+fn way_out(at: &str) -> String {
+    if cfg!(windows) {
+        format!("{at}/secret.txt")
+    } else {
+        at.to_owned()
     }
 }
 
@@ -227,13 +299,13 @@ fn two_agents_on_127_0_0_1_serve_only_what_was_offered_to_paired_devices() {
     std::fs::write(capture.join("c.txt"), b"notes").unwrap();
     std::fs::write(capture.join("not-offered.txt"), b"here but not offered").unwrap();
     std::fs::write(m4.root.join("secret.txt"), b"outside the root").unwrap();
-    std::os::unix::fs::symlink(m4.root.join("secret.txt"), capture.join("out-link")).unwrap();
+    link_out(m4.root.join("secret.txt"), capture.join("out-link")).unwrap();
 
     // §4: an offer with a link that leaves the root is refused whole.
     let refused = m4
         .call(
             "link_offer",
-            json!({"app": "media", "root": capture, "files": [{"path": "a.mov"}, {"path": "out-link"}]}),
+            json!({"app": "media", "root": capture, "files": [{"path": "a.mov"}, {"path": way_out("out-link")}]}),
         )
         .unwrap_err();
     assert!(refused.contains("outside_root"), "{refused}");
@@ -290,7 +362,7 @@ fn two_agents_on_127_0_0_1_serve_only_what_was_offered_to_paired_devices() {
 
     // Cut in the middle: the app goes away after part of the bytes, and resumes from what it has.
     let mut cut = {
-        let mut stream = std::os::unix::net::UnixStream::connect(m1.link_socket()).unwrap();
+        let mut stream = m1.local();
         nu9ve_link::write_frame(
             &mut stream,
             &nu9ve_link::local_request(&m4.id, &offer_id, "a.mov", 0, None),
@@ -343,10 +415,20 @@ fn two_agents_on_127_0_0_1_serve_only_what_was_offered_to_paired_devices() {
         .fetch(&m4, &offer_id, "sub/b.wav", 0, None, &mut sink)
         .unwrap_err();
     assert_eq!(e.code, "changed");
-    std::fs::remove_file(capture.join("c.txt")).unwrap();
-    std::os::unix::fs::symlink(m4.root.join("secret.txt"), capture.join("c.txt")).unwrap();
+    let replaced = if cfg!(windows) {
+        // A junction is a folder: the one the file is in.
+        std::fs::remove_dir_all(capture.join("sub")).unwrap();
+        std::fs::create_dir(m4.root.join("elsewhere")).unwrap();
+        std::fs::write(m4.root.join("elsewhere").join("b.wav"), b"wave").unwrap();
+        link_out(m4.root.join("elsewhere").join("b.wav"), capture.join("sub")).unwrap();
+        "sub/b.wav"
+    } else {
+        std::fs::remove_file(capture.join("c.txt")).unwrap();
+        link_out(m4.root.join("secret.txt"), capture.join("c.txt")).unwrap();
+        "c.txt"
+    };
     let e = m1
-        .fetch(&m4, &offer_id, "c.txt", 0, None, &mut sink)
+        .fetch(&m4, &offer_id, replaced, 0, None, &mut sink)
         .unwrap_err();
     assert_eq!(e.code, "outside_root");
     assert!(sink.is_empty(), "nothing of a refused file arrives");
@@ -378,6 +460,7 @@ fn two_agents_on_127_0_0_1_serve_only_what_was_offered_to_paired_devices() {
                 id: stranger.into(),
                 shown: String::new(),
                 serving: None,
+                announced: false,
             },
             &offer_id,
             "a.mov",
@@ -432,4 +515,40 @@ fn two_agents_on_127_0_0_1_serve_only_what_was_offered_to_paired_devices() {
         .call("link_remote", json!({"device": m4.id}))
         .unwrap_err();
     assert!(e.contains("refused"), "{e}");
+}
+
+/// By hand, because it announces two test devices on the person's network for some seconds:
+/// `cargo test -p nu9ve-mcp --test link bonjour -- --ignored`
+#[test]
+#[ignore = "announces on the real network"]
+fn paired_agents_find_each_other_by_bonjour() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut m1 = Machine::new(tmp.path(), "M1");
+    let mut m4 = Machine::new(tmp.path(), "M4");
+    m1.announced = true;
+    m4.announced = true;
+    m1.serve();
+    m4.serve();
+    let seen = |m: &Machine, of: &Machine| {
+        read_json(&m.agent().join("link/seen.json"))
+            .and_then(|v| v[&of.id]["address"].as_str().map(str::to_owned))
+    };
+    // Announced before they are paired: nobody is written down.
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!((seen(&m1, &m4), seen(&m4, &m1)), (None, None));
+    m1.pair(&m4);
+    m4.pair(&m1);
+    let start = Instant::now();
+    assert!(eventually(20, || seen(&m1, &m4).is_some() && seen(&m4, &m1).is_some()));
+    eprintln!("found in {:?}", start.elapsed());
+    let address = seen(&m1, &m4).unwrap();
+    assert!(
+        address.ends_with(&format!(".local:{}", m4.port().unwrap())),
+        "{address}"
+    );
+    // A goodbye: the M1 tells its apps.
+    let notices = || read_json(&m1.agent().join("link/notices.qa.json")).and_then(|v| v.as_u64());
+    let before = notices();
+    drop(m4);
+    assert!(eventually(20, || notices() > before), "no goodbye");
 }

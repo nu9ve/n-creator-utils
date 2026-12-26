@@ -1,7 +1,7 @@
 //! nu9ve-link-v1: the channel between the agents of two paired machines. Offers published by apps
 //! (`link_offer`), the TLS server that answers `hello`, `exchange`, `offers` and `fetch` to paired devices
 //! only, the client side of those requests, the local link socket that passes a `fetch` on to the app that
-//! asked for it, and Bonjour on macOS. Nothing here writes, deletes or runs anything on the other machine;
+//! asked for it, and Bonjour on macOS and Windows. Nothing here writes, deletes or runs anything on the other machine;
 //! the bytes of a fetch are never stored by the agent.
 //!
 //! Files in the agent folder, under `link/`: `offers.json` (this machine's offers, with their roots),
@@ -11,6 +11,9 @@
 
 pub(super) mod account;
 #[cfg(target_os = "macos")]
+mod bonjour;
+#[cfg(windows)]
+#[path = "bonjour_windows.rs"]
 mod bonjour;
 mod tls;
 
@@ -816,9 +819,12 @@ pub(super) fn method(
 pub(super) struct Service {
     pub(super) link: Arc<Link>,
     pub(super) port: u16,
-    pub(super) socket: Option<PathBuf>,
+    /// The path of the socket, or the name of the pipe on Windows.
+    pub(super) socket: Option<String>,
     stop: Arc<AtomicBool>,
-    #[cfg(target_os = "macos")]
+    #[cfg(windows)]
+    _local: Option<nu9ve_ipc::pipe::StreamServer>,
+    #[cfg(any(target_os = "macos", windows))]
     _bonjour: Option<bonjour::Bonjour>,
 }
 
@@ -826,7 +832,9 @@ impl Drop for Service {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         self.link.changed.wake.notify_all();
-        if let Some(s) = &self.socket {
+        if cfg!(unix)
+            && let Some(s) = &self.socket
+        {
             let _ = fs::remove_file(s);
         }
         let _ = fs::remove_file(self.link.file("listen.json"));
@@ -847,13 +855,54 @@ fn bind_address() -> String {
 }
 
 /// Bonjour runs out of QA, and in QA only when `NU9VE_LINK_BONJOUR=1`; `NU9VE_LINK_BONJOUR=0` turns it off.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn bonjour_on() -> bool {
     match std::env::var("NU9VE_LINK_BONJOUR").as_deref() {
         Ok("1") => true,
         Ok("0") => false,
         _ => !super::qa(),
     }
+}
+
+/// §1: a device that Bonjour found, kept by its host name and port if it is paired and announces the fingerprint
+/// paired for it. Whether it is that device.
+#[cfg(any(target_os = "macos", windows))]
+fn note(
+    link: &Link,
+    name: &str,
+    host: &str,
+    port: u16,
+    id: Option<&str>,
+    fingerprint: Option<&str>,
+) -> bool {
+    let Some(key) = tls::paired(&link.dir).get(name).copied() else {
+        return false;
+    };
+    if id != Some(name) || fingerprint != Some(&nu9ve_exchange::fingerprint(&key)) {
+        return false;
+    }
+    let address = format!("{host}:{port}");
+    let path = link.file("seen.json");
+    let saved = locked(&link.dir, || {
+        let mut all = read_json(&path)?.unwrap_or_else(|| json!({}));
+        if all[name]["address"] == address.as_str() {
+            return Ok(false);
+        }
+        all[name] = json!({"address": address, "at": nu9ve_device::now_utc()});
+        write_json(&path, &all).map(|()| true)
+    });
+    if let Ok(true) = saved {
+        log(&format!("link: {name} is at {address}"));
+    }
+    true
+}
+
+/// When the list of pairs was last written.
+#[cfg(any(target_os = "macos", windows))]
+fn pairs_at(link: &Link) -> Option<std::time::SystemTime> {
+    fs::metadata(link.dir.join("paired.json"))
+        .and_then(|m| m.modified())
+        .ok()
 }
 
 /// Counts of the connections served now, in all and by peer (§7).
@@ -923,9 +972,14 @@ fn accept_one(link: &Link, config: Arc<rustls::ServerConfig>, mut tcp: TcpStream
     slots.give_peer(&peer);
 }
 
-/// §6: one request of an app on the local link socket, passed on to the peer as it comes.
 #[cfg(unix)]
-fn local_one(link: &Link, mut app: std::os::unix::net::UnixStream) {
+type Local = std::os::unix::net::UnixStream;
+#[cfg(windows)]
+type Local = nu9ve_ipc::pipe::Stream;
+
+/// §6: one request of an app on the local link socket, passed on to the peer as it comes.
+#[cfg(any(unix, windows))]
+fn local_one(link: &Link, mut app: Local) {
     let _ = app.set_read_timeout(Some(Duration::from_secs(10)));
     let request = match read_frame(&mut app, nu9ve_link::MAX_REQUEST) {
         Ok(Some(r)) => r,
@@ -1020,6 +1074,18 @@ fn serve_local(link: Arc<Link>, stop: Arc<AtomicBool>) -> io::Result<PathBuf> {
     Ok(socket)
 }
 
+/// §6 on Windows: a named pipe with a new name on every start, which `engine_info` gives. Only this user's processes
+/// get through.
+#[cfg(windows)]
+fn serve_local(link: Arc<Link>) -> Result<nu9ve_ipc::pipe::StreamServer, impl std::fmt::Display> {
+    nu9ve_ipc::pipe::StreamServer::start("nu9ve-link", move |app| {
+        let link = link.clone();
+        let _ = std::thread::Builder::new()
+            .name("nu9ve link fetch".into())
+            .spawn(move || local_one(&link, app));
+    })
+}
+
 /// Starts the listener, the local socket and Bonjour. Without a listener there is no link, and the agent
 /// goes on without it.
 pub(super) fn start(agent: &Agent) -> Option<Service> {
@@ -1077,13 +1143,19 @@ pub(super) fn start(agent: &Agent) -> Option<Service> {
     }
     #[cfg(unix)]
     let socket = match serve_local(link.clone(), stop.clone()) {
-        Ok(s) => Some(s),
+        Ok(s) => Some(s.to_string_lossy().into_owned()),
         Err(e) => {
             log(&format!("link: no local socket: {e}"));
             None
         }
     };
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    let local = serve_local(link.clone())
+        .map_err(|e| log(&format!("link: no local pipe: {e}")))
+        .ok();
+    #[cfg(windows)]
+    let socket = local.as_ref().map(|l| l.name().to_owned());
+    #[cfg(not(any(unix, windows)))]
     let socket = None;
     {
         let (link, stop) = (link.clone(), stop.clone());
@@ -1102,7 +1174,7 @@ pub(super) fn start(agent: &Agent) -> Option<Service> {
     }
     let _ = write_json(&link.file("listen.json"), &json!({"port": port}));
     log(&format!("link: listening on port {port}"));
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     let bonjour = bonjour_on()
         .then(|| bonjour::Bonjour::start(link.clone(), port, stop.clone()))
         .flatten();
@@ -1111,7 +1183,9 @@ pub(super) fn start(agent: &Agent) -> Option<Service> {
         port,
         socket,
         stop,
-        #[cfg(target_os = "macos")]
+        #[cfg(windows)]
+        _local: local,
+        #[cfg(any(target_os = "macos", windows))]
         _bonjour: bonjour,
     })
 }

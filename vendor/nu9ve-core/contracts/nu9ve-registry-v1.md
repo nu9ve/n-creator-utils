@@ -144,7 +144,7 @@ Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el
 | Sistema | Carpeta |
 | --- | --- |
 | macOS | `~/Library/Application Support/nu9ve/installed/` |
-| Windows | `%LOCALAPPDATA%\nu9ve\installed\` (sin probar, §10.6) |
+| Windows | `%LOCALAPPDATA%\nu9ve\installed\` |
 
 - **Debe:** `NU9VE_INSTALLED_DIR` (ruta absoluta) reemplaza la carpeta, como `NU9VE_ENGINES_DIR` en §1, con las mismas reglas: la QA la usa siempre, y una ruta relativa, o `NU9VE_AGENT_DIR` sin ella, apaga la carpeta.
 - Un archivo por app, `<app>.json`, con el nombre de §2 y los permisos de §5 (carpeta `0700`, archivo `0600`, regular, del usuario). Como mucho 16 KiB.
@@ -173,9 +173,10 @@ Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el
 | `engine` | Sí | Ruta **relativa** del ejecutable del motor **dentro** de `bundle`, con `/` como separador, hasta 512 caracteres, sin componentes vacíos, `.` ni `..`, sin `\` y sin caracteres de control |
 | `serve` | Sí | `lines` o `frames`: el modo de [motor §1](nu9ve-engine-v1.md#1-transporte) en que el motor habla por stdin y stdout cuando se lanza con `serve` (§10.3) |
 | `profile_arg` | Sí | `true` si el motor acepta `--profile <profile_id>` ([`nu9ve-profile-v1`](nu9ve-profile-v1.md)) |
-| `team_id` | Sí | El identificador de equipo de la firma de la app (`^[A-Z0-9]{10}$`), o `null` si va firmada ad hoc o sin firmar |
+| `team_id` | Sí | Quién firmó la app, o `null` si va firmada ad hoc o sin firmar. En macOS, el identificador de equipo (`^[A-Z0-9]{10}$`); en Windows, el del editor (`^[0-9a-hjkmnp-tv-z]{13}$`, §10.6) |
 | `written_at` | Sí | RFC 3339 en UTC con `Z` |
 | `color` | No | El color propio de la app, uno de los nueve de [mapa §2](nu9ve-controller-map-v1.md#2-luces-que-pide-una-app) (`red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `white`), para lo que muestra la app entre otras: la página de la suite la pinta con él ([surface §12.4](nu9ve-surface-v1.md#124-luces)). Lo elige la app, distinto del de las demás; la persona lo cambia en cada mapeo. Uno que no es de los nueve se ignora, no el archivo. Versión menor del 2026-12-14 |
+| `open` | No | Sólo en Windows y fuera de un paquete (NSIS, una carpeta): el ejecutable que abre la app, relativo a `bundle` y con las reglas de `engine`. Lo usa quien abre la app sin ser ella, como la página de la suite ([surface §12.2](nu9ve-surface-v1.md#122-dónde-y-cómo-se-configura)). Un paquete no lo lleva: lo dice su manifiesto. Uno que no cumple se ignora, no el archivo. Versión menor del 2026-12-24 |
 
 - **Debe** al cliente: ignorar campos que no conoce. El primer problema da su código, en este orden: `unsafe_permissions`, `too_large`, `not_json`, `not_object`, `missing_field`/`wrong_type` (en el orden de la tabla), `unknown_contract`, `bad_app`, `app_mismatch`, `bad_version`, `bad_bundle`, `bad_engine`, `bad_serve`, `bad_team_id`, `bad_time`.
 - **No debe:** argumentos, variables de entorno, ni nada que se ejecute tal cual. El archivo dice **dónde** está la app; qué se ejecuta lo dice este contrato.
@@ -186,7 +187,7 @@ Decisión del usuario del 2026-11-28: **el motor de otra app se encuentra por el
 - **Debe:** una build de desarrollo (Xcode, `swift run`, una carpeta de build) o una app con raíz de QA escribe **sólo** en un `NU9VE_INSTALLED_DIR` explícito. Si no, una build de prueba robaría el lugar de la instalada.
 - **Conviene:** contar como instalada una app `.app` que está justo dentro de `/Applications` o `~/Applications`, o una carpeta más abajo. Así lo hace `Nu9veRegistry`; una herramienta dentro de otra app (el ejecutor de pruebas de Xcode) no cuenta.
 - **Debe:** escribe como §5, con [`nu9ve-fs`](nu9ve-fs-v1.md) (temporal hermano y rename), y pisa lo que haya: la última app que arrancó es la instalada (si hay dos copias, la que la persona abrió por última vez).
-- **Debe:** `team_id` es el de la firma **de la app que corre**, leído del sistema (en macOS `SecCodeCopySelf` y `kSecCodeInfoTeamIdentifier`), nunca escrito a mano.
+- **Debe:** `team_id` es el de la firma **de la app que corre**, leído del sistema (en macOS `SecCodeCopySelf` y `kSecCodeInfoTeamIdentifier`), nunca escrito a mano. En Windows, el final del nombre de familia de su paquete (`Package.Current.Id.PublisherId`).
 - Nadie borra el archivo: si la persona borra la app, el cliente ve `bundle_missing` (§10.4) y dice que no está instalada.
 
 ### 10.3 Cómo se lanza
@@ -223,6 +224,7 @@ Cada vez, en este orden; la primera que falla da el motivo y no se lanza nada:
 | `signature_invalid` | Con `team_id`: la firma de `bundle` es válida (en macOS, `SecStaticCodeCheckValidity` estricta, con sus recursos, que cubren el motor) |
 | `team_mismatch` | Con `team_id`: la firma es de ese equipo (`anchor apple generic and certificate leaf[subject.OU] = "<team_id>"`) |
 
+- En Windows, lo mismo con sus medios: [§10.6](#106-en-windows). Un `team_id` de otro sistema es `unsupported`.
 - Con `team_id: null` no se mira la firma: la app va ad hoc. El cliente lanza igual y lo dice (`signed: false`), para que la interfaz pueda decir «sin firma».
 - Estas comprobaciones no prueban quién escribió el archivo (cualquier proceso de la persona puede), igual que §4. Lo que evitan es ejecutar algo que no esté dentro de una app instalada, o una app firmada que alguien cambió.
 
@@ -239,9 +241,21 @@ Cada vez, en este orden; la primera que falla da el motivo y no se lanza nada:
 - **Debe:** `bundle_missing` se dice como `not_installed`: la app se borró o se movió y no ha vuelto a arrancar.
 - `not_installed` y `engine_rejected` son códigos del cliente ([motor §7](nu9ve-engine-v1.md)), con `details.app` y, en el segundo, `details.reason`. Nunca la ruta: en un registro de errores, la ruta dice el nombre de la persona.
 
-### 10.6 Implementaciones y lo abierto
+### 10.6 En Windows
 
-- **Rust:** `nu9ve_ipc::installed` (`parse`, `read`, `publish` y `publish_with_color`, `color`, `find`, que da la línea de comando de §10.3).
+Versión menor del 2026-12-24. Antes, `find` daba `unsupported` en Windows.
+
+- **El editor.** Windows resume el asunto del certificado (`CN=…, O=…`) en 13 caracteres: el final del nombre de familia de un paquete. Es el mismo para un MSIX y para un ejecutable firmado con ese certificado, así que `team_id` vale para los dos.
+- **La firma de un paquete (MSIX)** la comprueba Windows al instalarlo, y sólo el sistema escribe en su carpeta. `signature_invalid` si `bundle` no es la carpeta donde Windows lo tiene, o si se registró sin firmar (modo de desarrollador). Un paquete con el certificado de desarrollo cuenta como firmado: la persona confió en él para instalarlo.
+- **La firma fuera de un paquete** es la Authenticode **del motor**, no la de la carpeta: Windows no firma carpetas. Se comprueba sin red, así que un certificado revocado sólo se nota si el sistema ya lo sabía.
+- **`engine_unsafe`:** el motor es un `.exe`, de la persona, de los administradores o del sistema, y nadie más puede escribirlo según sus permisos. El de una carpeta creada en la raíz del disco suele heredar que cualquiera escriba.
+- **La carpeta de un paquete cambia en cada actualización**, y la app sólo reescribe su archivo al arrancar. **Debe** el cliente, si `bundle` ya no está y su nombre es el de un paquete, buscar dónde está hoy ese mismo paquete.
+- **Debe** la app empaquetada: declarar su motor con un alias en el manifiesto (`windows.appExecutionAlias`, uno propio por app). Sin él, Windows niega lanzarlo a cualquier programa de fuera del paquete (`ERROR_ACCESS_DENIED`), aunque se pueda leer. Con él se lanza por su ruta; el alias no hace falta.
+- **Debe** la app escribir en el `%LOCALAPPDATA%` real: Windows puede dar a una app empaquetada una copia privada de una carpeta nueva, que nadie más ve. Su manifiesto pide datos sin virtualizar (`unvirtualizedResources`, [app de Windows](windows-app-v1.md)).
+
+### 10.7 Implementaciones
+
+- **Rust:** `nu9ve_ipc::installed` (`parse`, `read`, `publish`, `publish_with_color` y `publish_with`, `color`, `folder`, `find`, que da la línea de comando de §10.3, `verify_signature` y, en Windows, `opener` y `publisher_id`).
 - **Swift:** `Nu9veRegistry` (`InstalledApps.publish(…, color:)` desde la propia app y `InstalledApps.find`, que da un `EngineConfiguration` de `Nu9veEngine`).
 - **Una app sin motor en Rust** sirve su motor con el servidor de `Nu9veEngine` en Swift: su propio ejecutable con el argumento `serve`, que habla por stdin y stdout y empieza con `engine_info` como cualquier motor ([motor](nu9ve-engine-v1.md)).
-- **Abierto:** Windows. La carpeta sin virtualizar, la firma con Authenticode (`WinVerifyTrust`) y que la carpeta de un paquete MSIX cambia en cada actualización (la app reescribe al arrancar) están sin escribir ni probar. Hoy en Windows `find` da `rejected` con `unsupported`.
+- **Sin probar:** en Windows, una app fuera de un paquete firmada con un certificado de la suite: todavía no hay uno.

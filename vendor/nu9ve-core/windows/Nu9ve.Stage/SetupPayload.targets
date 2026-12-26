@@ -1,0 +1,36 @@
+<Project>
+  <!-- El Setup de un solo archivo, con el paquete dentro (windows-app-v1 §9). El .csproj del Setup lo importa:
+         <Import Project="…\vendor\nu9ve-core\windows\Nu9ve.Stage\SetupPayload.targets" />
+       y scripts\windows\package-msix.ps1 -SetupProject le pasa lo que lleva:
+         Nu9veSetupPackage, Nu9veSetupPackageSha256          el MSIX firmado y su huella; ese script lo pega después al .exe
+         Nu9veSetupCertificate, Nu9veSetupCertificateSha256  la parte pública del certificado, sólo si es de desarrollo
+       Sin ellos se compila como siempre: una carpeta, que instala el paquete que tenga al lado o es una demostración.
+       SetupPayload.cs lo comprueba al abrir. -->
+  <PropertyGroup>
+    <!-- package-msix.ps1 lo pregunta para saber si este Setup sale en un solo archivo. -->
+    <Nu9veSetupPayload>true</Nu9veSetupPayload>
+  </PropertyGroup>
+  <!-- Aquí y no con -p: en la línea de órdenes, que llegaría también a las bibliotecas. WinUI necesita sus archivos en
+       disco: .NET los extrae a %TEMP%\.net\<Setup> la primera vez. El paquete no va entre ellos: el antivirus lo revisa entero
+       antes de dejar seguir, y la ventana tardaba medio minuto en salir. Sin comprimir: el contrato no lo permite. -->
+  <PropertyGroup Condition="'$(Nu9veSetupPackage)' != ''">
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <!-- El aviso del SDK propone no extraer; WinUI no arranca así. Un Setup con TreatWarningsAsErrors fallaría por él. -->
+    <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Nu9veSetupPackage)' != ''">
+    <AssemblyMetadata Include="Nu9veSetupPackage" Value="$([System.IO.Path]::GetFileName('$(Nu9veSetupPackage)'))" />
+    <AssemblyMetadata Include="Nu9veSetupPackageSha256" Value="$(Nu9veSetupPackageSha256)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Nu9veSetupPackage)' != '' and '$(Nu9veSetupCertificate)' != ''">
+    <None Include="$(Nu9veSetupCertificate)" Link="package\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="Nu9veSetupCertificateSha256" Value="$(Nu9veSetupCertificateSha256)" />
+  </ItemGroup>
+  <Target Name="Nu9veCheckSetupPayload" BeforeTargets="BeforeBuild" Condition="'$(Nu9veSetupPackage)' != ''">
+    <Error Condition="!Exists('$(Nu9veSetupPackage)')" Text="No existe el paquete $(Nu9veSetupPackage)." />
+    <Error Condition="'$(Nu9veSetupPackageSha256)' == ''" Text="Falta Nu9veSetupPackageSha256: el Setup no lleva un paquete que no pueda comprobar." />
+    <Error Condition="'$(Nu9veSetupCertificate)' != '' and !Exists('$(Nu9veSetupCertificate)')" Text="No existe el certificado $(Nu9veSetupCertificate)." />
+    <Error Condition="'$(Nu9veSetupCertificate)' != '' and '$(Nu9veSetupCertificateSha256)' == ''" Text="Falta Nu9veSetupCertificateSha256." />
+  </Target>
+</Project>
